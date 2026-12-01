@@ -100,10 +100,15 @@ export default defineConfig({
         minify: isProduction,
         sourcemap: !isProduction, // Disable sourcemaps in production to reduce bundle size
         // Code splitting
-        rollupOptions: {
+        rolldownOptions: {
             output: {
-                manualChunks: {
-                    vendor: ["react", "react-dom"],
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: "vendor",
+                            test: /[/\\]node_modules[/\\]react(?:-dom)?[/\\]/,
+                        },
+                    ],
                 },
             },
         },
@@ -112,7 +117,8 @@ export default defineConfig({
         plugins: () => [tsconfigPaths()],
     },
     optimizeDeps: {
-        include: ["react", "react-dom"],
+        // Prebundle buffer before the save import worker starts.
+        include: ["react", "react-dom", "buffer"],
     },
     ssr: {
         noExternal: ["react-dnd", "react-dnd-html5-backend"],
