@@ -117,7 +117,8 @@ export default defineConfig({
         plugins: () => [tsconfigPaths()],
     },
     optimizeDeps: {
-        include: ["react", "react-dom"],
+        // Prebundle buffer before the save import worker starts.
+        include: ["react", "react-dom", "buffer"],
     },
     ssr: {
         noExternal: ["react-dnd", "react-dnd-html5-backend"],
