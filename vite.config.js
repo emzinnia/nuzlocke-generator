@@ -100,10 +100,15 @@ export default defineConfig({
         minify: isProduction,
         sourcemap: !isProduction, // Disable sourcemaps in production to reduce bundle size
         // Code splitting
-        rollupOptions: {
+        rolldownOptions: {
             output: {
-                manualChunks: {
-                    vendor: ["react", "react-dom"],
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: "vendor",
+                            test: /[/\\]node_modules[/\\]react(?:-dom)?[/\\]/,
+                        },
+                    ],
                 },
             },
         },
