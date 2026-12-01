@@ -32,9 +32,12 @@ const hoopa = "icons/pokemon/regular/hoopa.png";
 const rayquaza = "icons/pokemon/regular/rayquaza.png";
 const darkrai = "icons/pokemon/regular/darkrai.png";
 const keldeo = "icons/pokemon/regular/keldeo.png";
+const tatsugiri = "icons/pokemon/regular/tatsugiri.png";
 
 export const getMascot = (v) => {
     switch (v) {
+        case "1.25":
+            return tatsugiri;
         case "1.23":
             return keldeo;
         case "1.22":
