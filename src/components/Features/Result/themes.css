@@ -118,6 +118,9 @@
     border-radius: 0;
     background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
 }
+.cards .pokemon-info-inner {
+    display: block;
+}
 .cards .boxed-pokemon-container {
     background: rgba(0, 0, 0, 0.4);
     border: unset;
