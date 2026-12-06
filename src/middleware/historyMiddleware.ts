@@ -81,6 +81,18 @@ export const historyMiddleware: Middleware = (store) => {
     // Track if we've initialized history
     let initialized = false;
 
+    // Seeds history to the post-replace state after the current turn.
+    // Callers such as JSON import dispatch more actions immediately after
+    // REPLACE_STATE; baselining in a later turn includes those updates.
+    let replaceBaselineTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const cancelReplaceBaseline = () => {
+        if (replaceBaselineTimer !== undefined) {
+            clearTimeout(replaceBaselineTimer);
+            replaceBaselineTimer = undefined;
+        }
+    };
+
     // Debounced function to commit history updates
     const debouncedCommit = debounce((newState: Omit<State, "editorHistory">) => {
         if (lastCommittedState) {
@@ -120,13 +132,30 @@ export const historyMiddleware: Middleware = (store) => {
             // When undo/redo/jump starts, cancel any pending debounced commits
             if (action.type === UNDO_EDITOR_HISTORY || action.type === REDO_EDITOR_HISTORY || action.type === JUMP_TO_HISTORY_STATE) {
                 debouncedCommit.cancel();
+                cancelReplaceBaseline();
             }
             
             // Update lastCommittedState ONLY after SYNC_STATE_FROM_HISTORY
             // This is when all reducers have been updated to the undo/redo state
             if (action.type === SYNC_STATE_FROM_HISTORY) {
                 debouncedCommit.cancel();
+                cancelReplaceBaseline();
                 lastCommittedState = newState;
+            }
+
+            // REPLACE_STATE resets editorHistory, but a debounced commit from
+            // the previous run may still be queued. Letting it land makes the
+            // next undo write that run's Pokémon into the destination save.
+            // Drop it and baseline to the state after this turn instead.
+            if (action.type === REPLACE_STATE && initialized) {
+                debouncedCommit.cancel();
+                cancelReplaceBaseline();
+                replaceBaselineTimer = setTimeout(() => {
+                    replaceBaselineTimer = undefined;
+                    const baselined = getTrackableState(store.getState() as State);
+                    lastCommittedState = baselined;
+                    store.dispatch(initEditorHistory(baselined) as AnyAction);
+                }, 0);
             }
             return result;
         }
