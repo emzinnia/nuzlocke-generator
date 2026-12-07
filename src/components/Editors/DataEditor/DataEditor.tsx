@@ -48,6 +48,7 @@ import {
     serializeNuzlockeSaveData,
 } from "utils/nuzlockeJson";
 import { normalizeImportedJsonData } from "utils/pkhexJsonImport";
+import { mergeImportedPokemon } from "./mergeImportedPokemon";
 import { syncCurrentNuzlocke } from "./syncCurrentNuzlocke";
 import { getCheckpointsForSaveImport } from "./importCheckpoints";
 
@@ -424,24 +425,6 @@ export class DataEditorBase extends React.Component<
         return { name: "Red", customName: "" };
     }
 
-    private static pokeMerge = (
-        pokemonListA: Pokemon[],
-        pokemonListB: Pokemon[],
-    ) => {
-        return pokemonListB.map((poke) => {
-            const id = poke.id;
-            const aListPoke = pokemonListA.find((p) => p.id === id);
-            if (aListPoke) {
-                return {
-                    ...aListPoke,
-                    ...poke,
-                };
-            } else {
-                return poke;
-            }
-        });
-    };
-
     private saveFileImportRequest = 0;
 
     private handleFileSelect = (
@@ -479,7 +462,7 @@ export class DataEditorBase extends React.Component<
                 }
 
                 const mergedPokemon = mergeDataMode
-                    ? DataEditorBase.pokeMerge(
+                    ? mergeImportedPokemon(
                           state.pokemon,
                           result.pokemon as Pokemon[],
                       )
@@ -500,8 +483,9 @@ export class DataEditorBase extends React.Component<
                 const data = {
                     game,
                     pokemon: ensurePokemonCheckpoints(mergedPokemon),
-                    checkpoints,
+                    checkpoints: mergeDataMode ? state.checkpoints : checkpoints,
                     trainer: {
+                        ...(mergeDataMode ? state.trainer : {}),
                         ...result.trainer,
                         badges: normalizeImportedBadges(
                             result.trainer.badges as unknown[] | undefined,
