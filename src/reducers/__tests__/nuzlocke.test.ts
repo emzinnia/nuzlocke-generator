@@ -1,4 +1,6 @@
-import { newNuzlocke, updateNuzlocke, updateSwitchNuzlocke, deleteNuzlocke } from "actions";
+import { newNuzlocke, updateNuzlocke, updateSwitchNuzlocke, deleteNuzlocke, replaceState } from "actions";
+import { createDefaultState } from "store";
+import { omitNuzlockeIndex } from "utils/nuzlockeJson";
 import { nuzlockes, Nuzlockes } from "../nuzlocke";
 
 describe("nuzlockes", () => {
@@ -64,5 +66,28 @@ describe("nuzlockes reducer", () => {
 
         expect(result.currentId).toBe("b-next");
         expect(result.saves.map((save) => save.id)).toEqual(["b-next"]);
+    });
+
+    it("replaces the save index when a replace payload includes one", () => {
+        const result = nuzlockes(
+            {
+                currentId: "save-a",
+                saves: [{ id: "save-a", data: "kept" }],
+            },
+            replaceState(createDefaultState()),
+        );
+
+        expect(result).toEqual(createDefaultState().nuzlockes);
+    });
+
+    it("keeps the save index when a replace payload omits it", () => {
+        const existing: Nuzlockes = {
+            currentId: "save-a",
+            saves: [{ id: "save-a", data: "kept" }],
+        };
+
+        expect(
+            nuzlockes(existing, replaceState(omitNuzlockeIndex(createDefaultState()))),
+        ).toEqual(existing);
     });
 });

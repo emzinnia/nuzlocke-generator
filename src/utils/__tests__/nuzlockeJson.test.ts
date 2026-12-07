@@ -6,6 +6,7 @@ import { createDefaultState } from "store";
 import { TeamFixture } from "utils/fixtures";
 import {
     formatNuzlockeSaveData,
+    omitNuzlockeIndex,
     serializeNuzlockeSaveData,
     serializeNuzlockeJson,
     stripNuzlockeSaveData,
@@ -79,5 +80,14 @@ describe("nuzlocke.json export compatibility", () => {
         expect(saved.style).not.toHaveProperty("editorDarkMode");
         expect(JSON.parse(serializeNuzlockeSaveData(state))).toEqual(saved);
         expect(JSON.parse(formatNuzlockeSaveData(state))).toEqual(saved);
+    });
+
+    it("removes the save index from a blank editor payload", () => {
+        const blank = createDefaultState();
+        const editorState = omitNuzlockeIndex(blank);
+
+        expect(editorState).not.toHaveProperty("nuzlockes");
+        expect(editorState.pokemon).toEqual(blank.pokemon);
+        expect(editorState.game).toEqual(blank.game);
     });
 });
