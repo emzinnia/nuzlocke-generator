@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "url";
 import { Buffer } from "buffer";
-import { refreshBlockChecksum } from "./gen4FixtureChecksum";
+import { refreshBlockChecksum } from "../fixtures/gen4FixtureChecksum";
 import { parseGen4Save } from "../gen4";
 
 const __filename = fileURLToPath(import.meta.url);

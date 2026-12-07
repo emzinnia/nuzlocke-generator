@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { refreshBlockChecksum } from "./gen4FixtureChecksum";
+import { refreshBlockChecksum } from "../fixtures/gen4FixtureChecksum";
 import { parseGen4Save } from "../gen4";
 import { existsSync, readFileSync } from "fs";
 import { fileURLToPath } from "url";
