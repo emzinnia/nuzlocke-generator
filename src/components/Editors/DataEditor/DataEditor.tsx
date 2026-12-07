@@ -47,6 +47,7 @@ import {
     serializeNuzlockeJson,
     serializeNuzlockeSaveData,
 } from "utils/nuzlockeJson";
+import { normalizeImportedJsonData } from "utils/pkhexJsonImport";
 import { syncCurrentNuzlocke } from "./syncCurrentNuzlocke";
 import { getCheckpointsForSaveImport } from "./importCheckpoints";
 
@@ -72,7 +73,7 @@ export interface DataEditorState {
 
 const isValidJSON = (data: string): boolean => {
     try {
-        const parsed: unknown = JSON.parse(data);
+        const parsed: unknown = normalizeImportedJsonData(JSON.parse(data));
         return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
     } catch {
         return false;
@@ -332,7 +333,7 @@ export class DataEditorBase extends React.Component<
             });
             return;
         }
-        const data = handleExceptions(JSON.parse(this.state.data));
+        const data = normalizeImportedJsonData(handleExceptions(JSON.parse(this.state.data))) as Partial<State>;
         const nuz = this.props.state;
         // Omit auxiliary slices when the import does not include them so
         // REPLACE_STATE reducers keep the current run's values instead of
