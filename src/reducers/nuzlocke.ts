@@ -21,6 +21,18 @@ export interface Nuzlockes {
     saves: NuzlockeSaveEntry[];
 }
 
+const blankSaveIndex = (value: Nuzlockes | undefined) =>
+    !!value &&
+    value.currentId === "" &&
+    Array.isArray(value.saves) &&
+    value.saves.length === 0;
+
+// New Nuzlocke saves the current run, appends the new one, then replaceState()s
+// createDefaultState(). That default always carries this reducer's empty index.
+// Applying it deletes every run that was just written.
+const saveIndexFromPayload = (state: Nuzlockes, incoming: Nuzlockes | undefined) =>
+    !incoming || blankSaveIndex(incoming) ? state : incoming;
+
 const updateSaveInPlace = (
     saves: NuzlockeSaveEntry[],
     id: string,
@@ -122,9 +134,9 @@ export function nuzlockes(
                 saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
         case REPLACE_STATE:
-            return action.replaceWith?.nuzlockes ?? state;
+            return saveIndexFromPayload(state, action.replaceWith?.nuzlockes);
         case SYNC_STATE_FROM_HISTORY:
-            return action.syncWith?.nuzlockes ?? state;
+            return saveIndexFromPayload(state, action.syncWith?.nuzlockes);
         default:
             return state;
     }
