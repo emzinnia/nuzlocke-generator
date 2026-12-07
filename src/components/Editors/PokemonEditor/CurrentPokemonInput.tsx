@@ -7,6 +7,7 @@ import {
     formatBallText,
     typeToColor,
     getContrastColor,
+    movesByType,
     matchNatureToToxtricityForme,
     Species,
     listOfPokemon,
@@ -443,6 +444,19 @@ export function PokemonMoveInput({
         [customMoveMap],
     );
     const values = Array.isArray(value) ? value.map(String) : [];
+    const moveSuggestionListId = `move-suggestions-${selectedId || "pokemon"}`;
+    const moveSuggestions = useMemo(() => {
+        const standardMoves = Object.values(movesByType).flat();
+        const customMoves =
+            customMoveMap
+                ?.map((move) => move?.move)
+                .filter((move): move is string => Boolean(move)) ?? [];
+
+        return Array.from(new Set([...standardMoves, ...customMoves])).sort(
+            (a, b) => a.localeCompare(b),
+        );
+    }, [customMoveMap]);
+
     const slotValues = Array.from(
         { length: MAX_MOVE_SLOTS },
         (_, index) => values[index] ?? "",
@@ -477,6 +491,9 @@ export function PokemonMoveInput({
                     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                 }}
             >
+                <datalist id={moveSuggestionListId}>
+                    {moveSuggestions.map((move) => <option key={move} value={move} />)}
+                </datalist>
                 {slotValues.map((move, index) => {
                     const background = getMoveColor(move);
                     const color = background
@@ -499,6 +516,7 @@ export function PokemonMoveInput({
                                 aria-label={`Move ${index + 1}`}
                                 className={Classes.INPUT}
                                 name={`move-${index + 1}`}
+                                list={moveSuggestionListId}
                                 onChange={updateMoveSlot(index)}
                                 placeholder={`Move ${index + 1}`}
                                 style={{
