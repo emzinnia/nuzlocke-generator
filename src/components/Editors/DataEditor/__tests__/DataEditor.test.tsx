@@ -66,6 +66,8 @@ const originalFileReader = globalThis.FileReader;
 
 const createProps = (state: State): DataEditorProps => ({
     state,
+    getState: () => state,
+    updateNuzlocke: vi.fn(),
     replaceState: vi.fn(),
     newNuzlocke: vi.fn(),
 });
@@ -136,6 +138,7 @@ describe("<DataEditorBase /> save imports", () => {
         (component as unknown as { props: DataEditorProps }).props = {
             ...props,
             state: currentState,
+            getState: () => currentState,
         };
 
         mockWorkerState.instances[1].onmessage?.({

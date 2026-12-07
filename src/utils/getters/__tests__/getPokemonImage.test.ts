@@ -468,12 +468,9 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             );
         });
 
-        it("uses pokearth sprites for Gen 1 and Gen 2 games whose old serebii paths 404", async () => {
+        it("uses Pokéarth sprites for Green, Gold and Silver", async () => {
             const cases = [
-                ["Blue", "rb"],
-                ["Red", "rb"],
                 ["Green", "green"],
-                ["Yellow", "yellow"],
                 ["Gold", "gold"],
                 ["Silver", "silver"],
             ] as const;

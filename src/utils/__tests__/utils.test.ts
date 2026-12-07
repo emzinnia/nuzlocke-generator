@@ -13,7 +13,6 @@ import {
     getIconFormeSuffix,
     formatBallText,
     normalizePokeballName,
-    getIconFormeSuffix,
 } from "utils";
 import * as React from "react";
 import * as Color from "color";
