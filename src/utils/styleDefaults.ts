@@ -63,6 +63,7 @@ export interface Styles {
     displayGameOriginForBoxedAndDead: boolean;
     displayBackgroundInsteadOfBadge: boolean;
     pokemonBackgroundSource: PokemonBackgroundSource;
+    displayTeamBackgroundInsteadOfBadge: boolean;
     displayExtraData: boolean;
     useAutoHeight: boolean;
     displayItemAsText: boolean;
@@ -113,6 +114,7 @@ export const styleDefaults: Styles = {
     displayGameOriginForBoxedAndDead: false,
     displayBackgroundInsteadOfBadge: false,
     pokemonBackgroundSource: "accent",
+    displayTeamBackgroundInsteadOfBadge: false,
     displayExtraData: true,
     useAutoHeight: true,
     usePokemonGBAFont: false,
