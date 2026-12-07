@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { newNuzlocke, replaceState, updateNuzlocke } from "actions";
 import { HotkeysBase, HotkeysProps } from "../Hotkeys";
+import { appReducers } from "reducers";
 import { createDefaultState } from "store";
-import { generateEmptyPokemon } from "utils";
+import { State } from "state";
+import { generateEmptyPokemon, omitNuzlockeIndex } from "utils";
 
 const createProps = (
     overrides: Partial<HotkeysProps> = {},
@@ -58,7 +61,9 @@ describe("<Hotkeys />", () => {
         expect(props.newNuzlocke).toHaveBeenCalledWith(expect.any(String), {
             isCopy: false,
         });
-        expect(props.replaceState).toHaveBeenCalledWith(createDefaultState());
+        expect(props.replaceState).toHaveBeenCalledWith(
+            omitNuzlockeIndex(createDefaultState()),
+        );
 
         const outgoingSave = JSON.parse(
             (props.updateNuzlocke as unknown as ReturnType<typeof vi.fn>).mock
@@ -110,5 +115,62 @@ describe("<Hotkeys />", () => {
         expect(props.newNuzlocke).toHaveBeenCalledOnce();
         expect(props.replaceState).toHaveBeenCalledOnce();
         expect(props.addPokemon).not.toHaveBeenCalled();
+    });
+
+    it("keeps previously saved runs when Shift+N resets the editor", () => {
+        const blank = createDefaultState();
+        const pikachu = {
+            ...generateEmptyPokemon(),
+            id: "pika",
+            species: "Pikachu",
+        };
+        let state: State = {
+            ...blank,
+            pokemon: [pikachu],
+            nuzlockes: {
+                currentId: "save-a",
+                saves: [
+                    { id: "save-a", data: "stale" },
+                    {
+                        id: "save-b",
+                        data: JSON.stringify({ note: "Mudkip" }),
+                    },
+                ],
+            },
+        };
+        const apply = (action: Parameters<typeof appReducers>[1]) => {
+            state = appReducers(
+                state as unknown as Parameters<typeof appReducers>[0],
+                action,
+            ) as unknown as State;
+        };
+        const props = createProps({
+            currentState: state,
+            nuzlockes: state.nuzlockes,
+            pokemon: state.pokemon,
+            updateNuzlocke: ((id: string, data: string) => {
+                apply(updateNuzlocke(id, data));
+            }) as HotkeysProps["updateNuzlocke"],
+            newNuzlocke: ((data: string, options: { isCopy: boolean }) => {
+                apply(newNuzlocke(data, options));
+            }) as HotkeysProps["newNuzlocke"],
+            replaceState: ((next: Partial<State>) => {
+                apply(replaceState(next));
+            }) as HotkeysProps["replaceState"],
+        });
+
+        (new HotkeysBase(props) as unknown as { newNuzlocke: () => void }).newNuzlocke();
+
+        expect(state.nuzlockes.saves.map((save) => save.id)).toEqual([
+            "save-a",
+            "save-b",
+            state.nuzlockes.currentId,
+        ]);
+        expect(JSON.parse(state.nuzlockes.saves[0].data).pokemon[0].species).toBe(
+            "Pikachu",
+        );
+        expect(state.nuzlockes.saves[1].data).toContain("Mudkip");
+        expect(state.pokemon).toEqual(blank.pokemon);
+        expect(state.nuzlockes.currentId).not.toBe("save-a");
     });
 });

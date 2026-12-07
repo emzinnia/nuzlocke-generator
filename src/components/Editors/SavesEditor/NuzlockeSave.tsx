@@ -22,6 +22,7 @@ import {
     feature,
     gameOfOriginToColor,
     getContrastColor,
+    omitNuzlockeIndex,
     serializeNuzlockeSaveData,
 } from "utils";
 import { createDefaultState } from "store";
@@ -97,13 +98,23 @@ export class NuzlockeSaveBase extends React.Component<
         replaceState(parsedCopyData);
     };
 
+    private createNewNuzlocke = () => {
+        const { currentId } = this.props.nuzlockes;
+        const { newNuzlocke, replaceState, state, updateNuzlocke } = this.props;
+        const data = createDefaultState();
+
+        updateNuzlocke(currentId, state);
+        newNuzlocke(serializeNuzlockeSaveData(data), {
+            isCopy: false,
+        });
+        replaceState(omitNuzlockeIndex(data));
+    };
+
     public renderMenu() {
         const {
             state,
             replaceState,
             updateSwitchNuzlocke,
-            newNuzlocke,
-            updateNuzlocke,
             deleteNuzlocke,
             switchNuzlocke,
             darkMode,
@@ -123,14 +134,7 @@ export class NuzlockeSaveBase extends React.Component<
                     intent={Intent.SUCCESS}
                     icon="add"
                     style={{ marginBottom: "0.25rem" }}
-                    onClick={() => {
-                        updateNuzlocke(currentId, state);
-                        const data = createDefaultState();
-                        newNuzlocke(serializeNuzlockeSaveData(data), {
-                            isCopy: false,
-                        });
-                        replaceState(data);
-                    }}
+                    onClick={this.createNewNuzlocke}
                 >
                     New Nuzlocke{" "}
                     <HotkeyIndicator
