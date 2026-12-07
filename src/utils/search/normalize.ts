@@ -46,6 +46,7 @@ export function normalizePokemon(pokemon: Pokemon): NormalizedPokemon {
         shiny: Boolean(pokemon.shiny),
         egg: Boolean(pokemon.egg),
         hidden: Boolean(pokemon.hidden),
+        staticEncounter: Boolean(pokemon.staticEncounter),
         alpha: Boolean(pokemon.alpha),
         mvp: Boolean(pokemon.mvp),
         gift: Boolean(pokemon.gift),

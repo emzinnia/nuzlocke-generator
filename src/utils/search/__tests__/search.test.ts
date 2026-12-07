@@ -25,6 +25,7 @@ const createPokemon = (overrides: Partial<Pokemon> = {}): Pokemon => ({
     alpha: false,
     mvp: false,
     gift: false,
+    staticEncounter: false,
     ...overrides,
 });
 
@@ -401,4 +402,23 @@ describe("searchPokemon", () => {
         // Fallback prefix "\"br" won't match, but it should not throw
         expect(fallbackIds.size).toBe(0); // No matches expected
     });
+
+
+    it("filters by static encounters", () => {
+        const { matchedIds } = searchPokemon(
+            [
+                ...testTeam,
+                createPokemon({
+                    id: "8",
+                    species: "Snorlax",
+                    staticEncounter: true,
+                }),
+            ],
+            "static:true",
+        );
+
+        expect(matchedIds.size).toBe(1);
+        expect(matchedIds.has("8")).toBe(true);
+    });
+
 });

@@ -158,6 +158,7 @@ export const PokemonLocationChecklist = ({
         for (const poke of pokemon) {
             if (!poke || poke.hidden) continue;
             if ((excludeGifts && poke.gift)) continue;
+            if (poke.staticEncounter) continue;
             if (!pokemonMatchesChecklistGame(poke, currentGame, runGame))
                 continue;
             if (!encounterSet.has(normalizeEncounterArea(poke.met))) continue;
@@ -187,6 +188,7 @@ export const PokemonLocationChecklist = ({
             const met = poke?.met?.trim();
             if (!met) continue;
             if ((excludeGifts && poke.gift)) continue;
+            if (poke.staticEncounter) continue;
             if (!pokemonMatchesChecklistGame(poke, currentGame, game.name))
                 continue;
             const key = normalizeEncounterArea(met);

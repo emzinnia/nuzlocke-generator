@@ -626,7 +626,7 @@ export class DataEditorBase extends React.Component<
             !pokemon.customImage &&
             !pokemon.customIcon &&
             !pokemon.notes &&
-            !pokemon.extraNotes;
+            !pokemon.staticEncounter && !pokemon.extraNotes;
 
         return (
             isSpeciesEmpty &&

@@ -49,6 +49,7 @@ export function generateEmptyPokemon(
         egg: false,
         gift: false,
         customItemImageScale: 100,
+        staticEncounter: false,
         ...(overrides ?? {}),
     };
 }
