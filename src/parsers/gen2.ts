@@ -16,8 +16,6 @@ import { Pokemon } from "models";
 import { parseTime } from "./utils/parseTime";
 import { ParserOptions } from "./utils/parserOptions";
 
-const BOX_CAPACITY = 20;
-
 // Offset	Contents	Size
 // 0x00	Index number of the species	1 byte
 // 0x01	Index number of held item	1 byte
