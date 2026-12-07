@@ -444,6 +444,7 @@ describe(getEncounterMap.name, () => {
         expect(KantoGen3).not.toContain("Tohjo Falls");
         expect(JohtoGen4).toContain("Tohjo Falls");
         expect(SinnohGen4).toContain("Verity Lakefront");
+        expect(JohtoGen4).toContain("Mahogany Town");
     });
 });
 
