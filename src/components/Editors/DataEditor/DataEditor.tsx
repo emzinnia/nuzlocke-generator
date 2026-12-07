@@ -509,7 +509,7 @@ export class DataEditorBase extends React.Component<
                 const data = {
                     game,
                     pokemon: ensurePokemonCheckpoints(mergedPokemon),
-                    checkpoints: mergeDataMode ? state.checkpoints : checkpoints,
+                    checkpoints,
                     trainer: {
                         ...(mergeDataMode ? state.trainer : {}),
                         ...result.trainer,

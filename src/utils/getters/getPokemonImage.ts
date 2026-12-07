@@ -426,8 +426,16 @@ export async function getPokemonImage({
         );
     }
 
-    if (style?.spritesMode && (name === "Sword" || name === "Shield" || name === "Brilliant Diamond" || name === "Shining Pearl" || (name === "Legends: Arceus" && shiny))) {
-        const spriteSuffix = name === "Legends: Arceus" ? legendsArceusSpriteSuffix(forme, leadingZerosNumber) : getSwordShieldSpriteSuffix(forme, species, gender);
+    const usesSwordShieldSprites =
+        name === "Sword" ||
+        name === "Shield" ||
+        name === "Brilliant Diamond" ||
+        name === "Shining Pearl" ||
+        (name === "Legends: Arceus" && shiny);
+    if (style?.spritesMode && usesSwordShieldSprites) {
+        const spriteSuffix = name === "Legends: Arceus"
+            ? legendsArceusSpriteSuffix(forme, leadingZerosNumber)
+            : getSwordShieldSpriteSuffix(forme, species, gender);
         if (!shiny) {
             const url = `https://www.serebii.net/${getGameName(
                 name,
