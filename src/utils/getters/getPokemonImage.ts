@@ -1,3 +1,4 @@
+import { getAssetCssUrl } from "utils/assets";
 import { addForme, speciesToNumber, getForme } from "utils";
 import {
     capitalize,
@@ -324,11 +325,11 @@ export async function getPokemonImage({
     }
 
     if (editor?.temtemMode) {
-        return `url(img/temtem/${species?.trim()}.png)`;
+        return getAssetCssUrl(`img/temtem/${species?.trim()}.png`);
     }
 
     if (egg) {
-        return "url(img/egg.jpg)";
+        return getAssetCssUrl("img/egg.jpg");
     }
 
     if (
@@ -463,39 +464,39 @@ export async function getPokemonImage({
         const override = sugimoriImageOverrides[
             getLocalImageOverrideKey(species, forme)
         ];
-        if (override) return `url(${override})`;
+        if (override) return getAssetCssUrl(override);
 
         if (
             [521, 592, 593, 668, 678].includes(regularNumber || 0) &&
             (gender === "f" || gender === "Female")
         ) {
-            return `url(img/sugimori/female/${regularNumber}${getIconFormeSuffix(
+            return getAssetCssUrl(`img/sugimori/female/${regularNumber}${getIconFormeSuffix(
                 forme as keyof typeof Forme,
-            )}.png)`;
+            )}.png`);
         }
-        return `url(img/sugimori/${regularNumber}${getIconFormeSuffix(
+        return getAssetCssUrl(`img/sugimori/${regularNumber}${getIconFormeSuffix(
             forme as keyof typeof Forme,
-        )}.png)`;
+        )}.png`);
     }
 
     if (style?.teamImages === "dream world") {
-        return `url(img/dw/${regularNumber || 1}.svg)`;
+        return getAssetCssUrl(`img/dw/${regularNumber || 1}.svg`);
     }
 
     if (style?.teamImages === "shuffle") {
         const shuffleSpecies =
             shuffleSpeciesOverrides[species ?? ""] ?? species ?? "Ditto";
 
-        return `url(img/shuffle/${shuffleSpecies
+        return getAssetCssUrl(`img/shuffle/${shuffleSpecies
             .trim()
             .replace(/\'/g, "")
             .replace(/\s/g, "-")
             .replace(/\./g, "-")
-            .toLocaleLowerCase()}${getIconFormeSuffix(forme as keyof typeof Forme)}.png)`;
+            .toLocaleLowerCase()}${getIconFormeSuffix(forme as keyof typeof Forme)}.png`);
     }
 
     if (style?.teamImages === "tcg") {
-        return `url(img/tcg/${(
+        return getAssetCssUrl(`img/tcg/${(
             handleTcgTransforms(
                 addForme(
                     (species || "").replace(/\s/g, "").replace(/'/g, ""),
@@ -503,28 +504,28 @@ export async function getPokemonImage({
                 ),
                 gender,
             ) || "missingno"
-        ).toLowerCase()}.jpg)`;
+        ).toLowerCase()}.jpg`);
     }
     // TEMPORARY STOPGAPS & Edge Cases & Special favors
     if (species === "Dugtrio" && forme === "Alolan" && shiny) {
-        return "url(img/alolan-dugtrio-shiny.jpg)";
+        return getAssetCssUrl("img/alolan-dugtrio-shiny.jpg");
     }
     if (species === "Gyarados" && shiny) {
-        return "url(img/gyarados-shiny.jpg)";
+        return getAssetCssUrl("img/gyarados-shiny.jpg");
     }
     if (species === "Indeedee" && gender === "Male") {
-        return "url(img/indeedee-m.jpg)";
+        return getAssetCssUrl("img/indeedee-m.jpg");
     }
     if (species === "Basculegion" && gender === "Female") {
-        return "url(img/basculegion-f.jpg)";
+        return getAssetCssUrl("img/basculegion-f.jpg");
     }
 
     const standardOverride = standardImageOverrides[
         getLocalImageOverrideKey(species, forme)
     ];
-    if (standardOverride) return `url(${standardOverride})`;
+    if (standardOverride) return getAssetCssUrl(standardOverride);
 
-    return `url(img/${(
+    return getAssetCssUrl(`img/${(
         addForme(
             (species || "")
                 .trim()
@@ -533,7 +534,7 @@ export async function getPokemonImage({
                 .replace(/:/g, "-"),
             forme as keyof typeof Forme,
         ) || "missingno"
-    ).toLowerCase()}.jpg)`;
+    ).toLowerCase()}.jpg`);
 }
 
 export const stripURLCSS = (str) =>

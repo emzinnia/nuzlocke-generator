@@ -1,3 +1,4 @@
+import { getAssetUrl } from "utils/assets";
 import { listOfTrainers } from "utils";
 
 const trainerImageOverrides: Record<string, string> = {
@@ -8,11 +9,11 @@ export const mapTrainerImage = (trainer: string) => {
     const trainerKey = trainer.toLowerCase();
 
     if (trainerImageOverrides[trainerKey]) {
-        return trainerImageOverrides[trainerKey];
+        return getAssetUrl(trainerImageOverrides[trainerKey]);
     }
 
     if (listOfTrainers.includes(trainerKey)) {
-        return `img/${trainerKey}.jpg`;
+        return getAssetUrl(`img/${trainerKey}.jpg`);
     } else {
         return trainer;
     }
