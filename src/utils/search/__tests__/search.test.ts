@@ -403,7 +403,6 @@ describe("searchPokemon", () => {
         expect(fallbackIds.size).toBe(0); // No matches expected
     });
 
-
     it("filters by static encounters", () => {
         const { matchedIds } = searchPokemon(
             [

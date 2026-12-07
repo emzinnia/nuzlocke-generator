@@ -27,7 +27,6 @@ describe("<PokemonTextInput />", () => {
     });
 });
 
-
 describe("<PokemonMoveInput />", () => {
     it("attaches standard and custom move suggestions to the move input", () => {
         const { container } = render(
@@ -60,4 +59,3 @@ describe("<PokemonMoveInput />", () => {
         expect(options).toContain("Volt Crash");
     });
 });
-

@@ -27,8 +27,6 @@ describe("<TrainerResult />", () => {
 });
 import { describe, expect, it } from "vitest";
 
-
-
 describe(isCustomCheckpointImage.name, () => {
     it("identifies uploaded and remote checkpoint images", () => {
         expect(isCustomCheckpointImage("https://example.com/badge.png")).toBe(
@@ -40,4 +38,3 @@ describe(isCustomCheckpointImage.name, () => {
         expect(isCustomCheckpointImage("boulder-badge")).toBe(false);
     });
 });
-

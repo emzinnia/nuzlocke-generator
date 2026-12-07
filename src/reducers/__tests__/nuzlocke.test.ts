@@ -50,8 +50,6 @@ describe("nuzlockes", () => {
 });
 import { describe, expect, it } from "vitest";
 
-
-
 describe("nuzlockes reducer", () => {
     it("moves currentId to a remaining save when deleting the current save", () => {
         const state: Nuzlockes = {
@@ -68,4 +66,3 @@ describe("nuzlockes reducer", () => {
         expect(result.saves.map((save) => save.id)).toEqual(["b-next"]);
     });
 });
-

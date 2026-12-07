@@ -63,15 +63,10 @@ describe("selectedId", () => {
 });
 import { describe, expect, it } from "vitest";
 
-
 import { Pokemon } from "models";
-
-
 
 const createPokemon = (id: string): Pokemon =>
     generateEmptyPokemon(undefined, { id });
-
-
 
 describe("selectedId reducer", () => {
     it("selects a valid restored Pokemon when replacing state", () => {
@@ -107,4 +102,3 @@ describe("selectedId reducer", () => {
         );
     });
 });
-

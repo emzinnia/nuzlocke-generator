@@ -35,10 +35,7 @@ describe(PokemonIconPlain.name, () => {
 });
 import { describe, expect, it } from "vitest";
 
-
 import { Forme } from "utils";
-
-
 
 describe("getIconURL", () => {
     it("builds Paldean Tauros icon URLs for each breed", () => {
@@ -65,4 +62,3 @@ describe("getIconURL", () => {
         ).toEqual("icons/pokemon/regular/tauros-paldea-blaze.png");
     });
 });
-

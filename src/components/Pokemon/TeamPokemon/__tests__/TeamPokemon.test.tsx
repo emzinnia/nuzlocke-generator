@@ -265,7 +265,6 @@ describe("TeamPokemonBase", () => {
         });
     });
 
-
     it("renders a shiny indicator next to the pokemon name when shiny", () => {
         render(
             <TeamPokemonInfo
@@ -280,8 +279,6 @@ describe("TeamPokemonBase", () => {
 
         expect(screen.getByAltText("Shiny")).toBeTruthy();
     });
-
-
 
     it("omits the shiny indicator for non-shiny pokemon", () => {
         render(
@@ -468,7 +465,6 @@ describe("TeamPokemonInfo", () => {
         );
     });
 
-
     it("renders primary and extra notes as separate multiline blocks", () => {
         const { container } = render(
             <TeamPokemonInfo
@@ -492,7 +488,6 @@ describe("TeamPokemonInfo", () => {
         expect(noteBlocks[1].textContent).toBe("Keep for Rival");
         expect(noteBlocks[1].className).toContain("pokemon-extra-notes");
     });
-
 
     it("keeps team game origin as a badge when only boxed background is enabled", () => {
         const styleWithBoxedBackground = {
@@ -520,8 +515,6 @@ describe("TeamPokemonInfo", () => {
             "White 2",
         );
     });
-
-
 
     it("uses game origin background for boxed pokemon when boxed background is enabled", () => {
         const styleWithBoxedBackground = {
@@ -551,8 +544,6 @@ describe("TeamPokemonInfo", () => {
         ).toBe("rgb(242, 232, 232)");
     });
 
-
-
     it("uses game origin background for team pokemon only when team background is enabled", () => {
         const styleWithTeamBackground = {
             ...baseStyle,
@@ -581,6 +572,5 @@ describe("TeamPokemonInfo", () => {
                 .backgroundColor,
         ).toBe("rgb(242, 232, 232)");
     });
-
 
 });

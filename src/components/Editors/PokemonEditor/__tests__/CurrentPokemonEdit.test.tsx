@@ -222,7 +222,6 @@ describe("<CurrentPokemonEdit />", () => {
     });
 });
 
-
 describe(EvolutionSelection.name, () => {
     it("evolves Alolan Meowth into Alolan Persian", () => {
         const handleEvolve = vi.fn(() => vi.fn());
@@ -254,4 +253,3 @@ describe(EvolutionSelection.name, () => {
         expect(handleEvolve).toHaveBeenCalledWith("Perrserker", "Normal");
     });
 });
-

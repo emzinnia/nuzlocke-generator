@@ -125,13 +125,7 @@ describe("<StatsBase /> level cap", () => {
     });
 });
 
-
-
 import { Pokemon } from "models";
-
-
-
-
 
 const pokemon = (overrides: Partial<Pokemon>): Pokemon => ({
     id: "pokemon-id",
@@ -140,8 +134,6 @@ const pokemon = (overrides: Partial<Pokemon>): Pokemon => ({
     egg: false,
     ...overrides,
 });
-
-
 
 describe("StatsBase", () => {
     it("averages only visible pokemon with valid levels", () => {
@@ -219,7 +211,6 @@ describe("StatsBase", () => {
     });
 });
 
-
 describe("<Stats />", () => {
     it("does not count missing secondary types as undefined", () => {
         render(
@@ -258,5 +249,3 @@ describe("<Stats />", () => {
         expect(mostCommonTypes.textContent).not.toContain("undefined");
     });
 });
-
-

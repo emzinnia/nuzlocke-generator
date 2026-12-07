@@ -74,7 +74,6 @@ describe("addForme", () => {
         );
     });
 
-
 });
 
 describe(getIconFormeSuffix.name, () => {
@@ -569,8 +568,6 @@ describe(getAdditionalFormes.name, () => {
         expect(getAdditionalFormes("Arcanine")).toEqual(["Hisuian"]);
     });
 
-    
-
     it("maps Flabebe line flower colors to icon suffixes", () => {
         expect(getIconFormeSuffix("Yellow")).toBe("-yellow");
         expect(getIconFormeSuffix("Orange")).toBe("-orange");
@@ -581,7 +578,6 @@ describe(getAdditionalFormes.name, () => {
     it("returns Gigantamax for Corviknight", () => {
         expect(getAdditionalFormes("Corviknight")).toEqual(["Gigantamax"]);
     });
-
 
 });
 
@@ -618,9 +614,6 @@ describe.skip(getEvolutionLine.name, () => {
     });
 });
 
-
-
-
 describe("pokeball formatters", () => {
     it("uses official Poké Ball display text", () => {
         expect(normalizePokeballName("Poke Ball")).toBe("Poké Ball");
@@ -632,5 +625,3 @@ describe("pokeball formatters", () => {
         expect(formatBallText("Poke Ball")).toBe("poke");
     });
 });
-
-

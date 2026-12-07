@@ -75,15 +75,9 @@ describe("PokemonItem", () => {
 
 import { describe, expect, it, vi } from "vitest";
 
-
-
-
-
 vi.mock("components/Common/Shared/PokemonImage", () => ({
     PokemonImage: ({ children }) => children("custom-item.png"),
 }));
-
-
 
 const basePokemon: Pokemon = {
     id: "item-test",
@@ -92,8 +86,6 @@ const basePokemon: Pokemon = {
     customItemImage: "custom-lucky-egg",
     types: [Types.Electric, Types.Electric],
 };
-
-
 
 describe(getCustomItemImageScale.name, () => {
     it("defaults blank or invalid scales and clamps out-of-range values", () => {
@@ -104,4 +96,3 @@ describe(getCustomItemImageScale.name, () => {
         expect(getCustomItemImageScale(250)).toBe(200);
     });
 });
-

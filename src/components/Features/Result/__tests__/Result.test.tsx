@@ -212,7 +212,6 @@ describe("<ResultBase />", () => {
         expect(deadPokemon).toEqual(["Early", "Late"]);
     });
 
-
     it("falls back to the run game for Champs sprites without a Pokemon origin", () => {
         render(
             <ResultBase
@@ -267,4 +266,3 @@ type ChampsPokemonProps = PokemonSpeciesProps & {
     gameOfOrigin?: string;
     useSprites?: boolean;
 };
-

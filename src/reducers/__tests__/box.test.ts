@@ -126,8 +126,6 @@ describe("box reducer", () => {
 
 import { Boxes } from "models";
 
-
-
 describe("box", () => {
     const boxes = (): Boxes => [
         { id: 0, name: "Team", position: 0 },
@@ -226,7 +224,4 @@ describe("box", () => {
 
 });
 
-
 const defaultState = box(undefined, { type: "@@INIT" } as never);
-
-

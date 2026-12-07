@@ -32,7 +32,6 @@ describe("getNextPokemonPosition", () => {
         expect(pokemon.map((p) => p.id)).toEqual(before);
     });
 
-
     it("returns max(position)+1 even when positions have gaps", () => {
         const pokemon = [
             { position: 0 },
@@ -42,8 +41,6 @@ describe("getNextPokemonPosition", () => {
 
         expect(getNextPokemonPosition(pokemon)).toBe(6);
     });
-
-
 
     it("does not collide with an existing neighbor at position+1", () => {
         // Copying the mon at position 0 used to assign position 1, colliding

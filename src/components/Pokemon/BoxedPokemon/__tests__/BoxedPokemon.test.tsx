@@ -35,7 +35,6 @@ describe(BoxedPokemonBase.name, () => {
         expect(boxedPokemon.style.backgroundImage).toContain("#E3E039");
     });
 
-
     it("renders a shiny indicator for shiny boxed pokemon", async () => {
         // @ts-expect-error - Test props may not match full interface
         const props: BoxedPokemonProps = {

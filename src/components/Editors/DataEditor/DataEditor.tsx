@@ -446,6 +446,10 @@ export class DataEditorBase extends React.Component<
 
     private saveFileImportRequest = 0;
 
+    public componentWillUnmount() {
+        this.saveFileImportRequest++;
+    }
+
     private handleFileSelect = (
         file: File,
         settings: import("./AdvancedImportOptions").AdvancedImportSettings
@@ -467,7 +471,10 @@ export class DataEditorBase extends React.Component<
             const save = new Uint8Array(this.result as ArrayBuffer);
 
             worker.onmessage = (e: MessageEvent<SaveWorkerMessage>) => {
-                if (!current()) { worker.terminate(); return; }
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
                 const state = getState();
                 const result = e.data;
                 if ("error" in result) {
@@ -540,7 +547,10 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onmessageerror = (err) => {
-                if (!current()) { worker.terminate(); return; }
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
                 showToast({
                     message: `Failed to parse save file. ${err}`,
                     intent: Intent.DANGER,
@@ -550,7 +560,10 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onerror = (err) => {
-                if (!current()) { worker.terminate(); return; }
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
                 showToast({
                     message: `Failed to parse save file. ${err.message}`,
                     intent: Intent.DANGER,

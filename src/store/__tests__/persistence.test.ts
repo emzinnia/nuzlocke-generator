@@ -279,7 +279,6 @@ describe("Zustand persistence compatibility", () => {
         unsubscribePersistence();
     });
 
-
     it("rehydrates saves without metadata without overriding default boxes", () => {
         const legacyEnvelope = JSON.stringify({
             trainer: JSON.stringify({
@@ -305,8 +304,6 @@ describe("Zustand persistence compatibility", () => {
 
         unsubscribePersistence();
     });
-
-
 
     it("normalizes numeric persisted versions before choosing migrations", () => {
         const defaultState = createDefaultState();

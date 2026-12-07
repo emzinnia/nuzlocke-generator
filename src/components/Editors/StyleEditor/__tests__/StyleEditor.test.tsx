@@ -38,7 +38,6 @@ describe("<TextAreaDebounced />", () => {
     });
 });
 
-
 const createProps = (): StyleEditorProps => ({
     style: {
         ...styleDefaults,
@@ -47,8 +46,6 @@ const createProps = (): StyleEditorProps => ({
     editStyle: vi.fn(),
     game: { name: "Gold", customName: "" },
 });
-
-
 
 describe("<StyleEditor />", () => {
     it("renders a separate Minimal Champs Layout toggle", () => {
@@ -73,4 +70,3 @@ describe("<StyleEditor />", () => {
         });
     });
 });
-

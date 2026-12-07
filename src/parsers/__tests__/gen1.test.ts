@@ -68,31 +68,21 @@ describe("Gen 1 parser Pokemon IDs", () => {
 
 import { readFileSync } from "fs";
 
-
 import { fileURLToPath } from "url";
-
 
 import { dirname, join } from "node:path";
 
-
 import { Buffer } from "buffer";
-
-
 
 const __filename = fileURLToPath(import.meta.url);
 
-
 const __dirname = dirname(__filename);
-
-
 
 const boxMappings = Array.from({ length: 12 }, (_, i) => ({
     key: i + 1,
     name: `Box ${i + 1}`,
     status: "Boxed",
 }));
-
-
 
 describe("Gen 1 Save Parser", () => {
     describe("Red Save File", () => {
@@ -133,4 +123,3 @@ describe("Gen 1 Save Parser", () => {
         });
     });
 });
-
