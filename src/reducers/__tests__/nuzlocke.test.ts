@@ -1,5 +1,14 @@
-import { newNuzlocke, updateNuzlocke, updateSwitchNuzlocke, deleteNuzlocke } from "actions";
+import {
+    newNuzlocke,
+    updateNuzlocke,
+    updateSwitchNuzlocke,
+    deleteNuzlocke,
+    replaceState,
+    editPokemon,
+} from "actions";
 import { nuzlockes, Nuzlockes } from "../nuzlocke";
+import { createDefaultState, createNuzlockeStore } from "store";
+import { serializeNuzlockeSaveData } from "utils/nuzlockeJson";
 
 describe("nuzlockes", () => {
     const savedRuns: Nuzlockes = {
@@ -64,5 +73,78 @@ describe("nuzlockes reducer", () => {
 
         expect(result.currentId).toBe("b-next");
         expect(result.saves.map((save) => save.id)).toEqual(["b-next"]);
+    });
+
+    it("keeps saved runs when replaceState carries the empty default catalog", () => {
+        const state: Nuzlockes = {
+            currentId: "run-a",
+            saves: [
+                { id: "run-a", data: "{\"game\":{\"name\":\"Red\"}}" },
+                { id: "run-b", data: "{\"game\":{\"name\":\"Blue\"}}" },
+            ],
+        };
+
+        const result = nuzlockes(state, replaceState(createDefaultState()));
+
+        expect(createDefaultState().nuzlockes.saves).toEqual([]);
+        expect(result).toEqual(state);
+    });
+
+    it("still restores an explicit non-empty saves catalog", () => {
+        const state: Nuzlockes = {
+            currentId: "run-a",
+            saves: [{ id: "run-a", data: "red" }],
+        };
+        const restored: Nuzlockes = {
+            currentId: "run-b",
+            saves: [
+                { id: "run-a", data: "red" },
+                { id: "run-b", data: "blue" },
+            ],
+        };
+
+        expect(nuzlockes(state, replaceState({ nuzlockes: restored }))).toEqual(
+            restored,
+        );
+    });
+});
+
+describe("new nuzlocke save catalog", () => {
+    it("keeps earlier runs when Shift+N replaces the live editor", () => {
+        window.localStorage.clear();
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+            storage: window.localStorage,
+        });
+
+        store.dispatch(newNuzlocke("{}", { isCopy: false }));
+        const currentId = store.getState().nuzlockes.currentId;
+        const pokemonId = store.getState().pokemon[0].id;
+        store.dispatch(editPokemon({ species: "Pikachu" }, pokemonId));
+        store.dispatch(
+            updateNuzlocke(
+                currentId,
+                serializeNuzlockeSaveData(store.getState()),
+            ),
+        );
+
+        const data = createDefaultState();
+        store.dispatch(
+            newNuzlocke(serializeNuzlockeSaveData(data), { isCopy: false }),
+        );
+        store.dispatch(replaceState(data));
+
+        const { nuzlockes: catalog, pokemon } = store.getState();
+        const previousRun = catalog.saves.find((save) => save.id === currentId);
+        expect(catalog.saves).toHaveLength(2);
+        expect(catalog.currentId).not.toBe(currentId);
+        expect(catalog.currentId).not.toBe("");
+        expect(JSON.parse(previousRun?.data ?? "{}").pokemon[0].species).toBe(
+            "Pikachu",
+        );
+        expect(pokemon[0].species).toBe("");
+
+        unsubscribePersistence();
+        window.localStorage.clear();
     });
 });
