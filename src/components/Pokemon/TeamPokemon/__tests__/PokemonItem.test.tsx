@@ -2,8 +2,8 @@ import * as React from "react";
 import { render, screen } from "utils/testUtils";
 import { Pokemon } from "models";
 import { styleDefaults } from "utils/styleDefaults";
-import { TemplateName, Types } from "utils";
-import { PokemonItem } from "../PokemonItem";
+import { TemplateName, Types, styleDefaults } from "utils";
+import { PokemonItem, getCustomItemImageScale } from "../PokemonItem";
 
 const pokemon: Pokemon = {
     id: "poke-item-test",
@@ -73,3 +73,37 @@ describe("PokemonItem", () => {
         );
     });
 });
+
+import { describe, expect, it, vi } from "vitest";
+
+
+import { render, screen } from "@testing-library/react";
+
+
+
+vi.mock("components/Common/Shared/PokemonImage", () => ({
+    PokemonImage: ({ children }) => children("custom-item.png"),
+}));
+
+
+
+const basePokemon: Pokemon = {
+    id: "item-test",
+    species: "Pikachu",
+    item: "Lucky Egg",
+    customItemImage: "custom-lucky-egg",
+    types: [Types.Electric, Types.Electric],
+};
+
+
+
+describe(getCustomItemImageScale.name, () => {
+    it("defaults blank or invalid scales and clamps out-of-range values", () => {
+        expect(getCustomItemImageScale(undefined)).toBe(100);
+        expect(getCustomItemImageScale("")).toBe(100);
+        expect(getCustomItemImageScale("not a number")).toBe(100);
+        expect(getCustomItemImageScale(-10)).toBe(1);
+        expect(getCustomItemImageScale(250)).toBe(200);
+    });
+});
+
