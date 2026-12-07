@@ -122,7 +122,11 @@ export function nuzlockes(
                 saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
         case REPLACE_STATE:
-            return action.replaceWith?.nuzlockes ?? state;
+            // The save list is app-level. New-run and import payloads still
+            // carry a nuzlockes object (createDefaultState is empty; import
+            // spreads the pre-sync snapshot). Applying it drops saved runs.
+            // Undo restores this slice through SYNC_STATE_FROM_HISTORY.
+            return state;
         case SYNC_STATE_FROM_HISTORY:
             return action.syncWith?.nuzlockes ?? state;
         default:
