@@ -66,6 +66,10 @@ describe(getIconFormeSuffix.name, () => {
     it("keeps Spring as the default icon suffix from forme names and normalized values", () => {
         expect(getIconFormeSuffix("Spring")).toEqual("");
         expect(getIconFormeSuffix(Forme.Spring)).toEqual("");
+    it("returns Castform weather formes", () => {
+        expect(addForme("castform", "Sunny")).toEqual("castform-sunny");
+        expect(addForme("castform", "Rainy")).toEqual("castform-rainy");
+        expect(addForme("castform", "Snowy")).toEqual("castform-snowy");
     });
 });
 
