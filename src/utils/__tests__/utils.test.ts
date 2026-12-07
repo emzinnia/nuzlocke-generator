@@ -560,6 +560,8 @@ describe(matchNatureToToxtricityForme.name, () => {
 describe(getAdditionalFormes.name, () => {
     it("includes Hisuian Arcanine", () => {
         expect(getAdditionalFormes("Arcanine")).toEqual(["Hisuian"]);
+    it("returns Gigantamax for Corviknight", () => {
+        expect(getAdditionalFormes("Corviknight")).toEqual(["Gigantamax"]);
     });
 
     it("matches snapshot for all species", () => {
