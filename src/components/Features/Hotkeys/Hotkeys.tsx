@@ -19,6 +19,7 @@ import {
     noop,
     generateEmptyPokemon,
     serializeNuzlockeSaveData,
+    stateWithoutNuzlockes,
 } from "utils";
 import { listOfHotkeys, HotkeyList } from "utils";
 import { createDefaultState, persistor } from "store";
@@ -300,7 +301,7 @@ export class HotkeysBase extends React.PureComponent<HotkeysProps> {
         this.props.newNuzlocke(serializeNuzlockeSaveData(data), {
             isCopy: false,
         });
-        this.props.replaceState(data);
+        this.props.replaceState(stateWithoutNuzlockes(data));
     }
 
     private toggleEditor() {

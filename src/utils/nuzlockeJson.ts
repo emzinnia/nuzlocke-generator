@@ -39,5 +39,10 @@ export const stripNuzlockeSaveData = (state: State) => {
 export const serializeNuzlockeSaveData = (state: State) =>
     JSON.stringify(stripNuzlockeSaveData(state));
 
+// createDefaultState() carries an empty save index. REPLACE_STATE applies
+// that index and would delete every saved run, so new-run resets omit it.
+export const stateWithoutNuzlockes = (state: State) =>
+    omit(["nuzlockes"], state) as Omit<State, "nuzlockes">;
+
 export const formatNuzlockeSaveData = (state: State) =>
     JSON.stringify(stripNuzlockeSaveData(state), null, 2);

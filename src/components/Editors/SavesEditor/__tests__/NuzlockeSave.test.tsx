@@ -1,6 +1,8 @@
 import { vi } from "vitest";
+import { editPokemon, newNuzlocke, replaceState, updateNuzlocke } from "actions";
 import { State } from "state";
-import { createDefaultState } from "store";
+import { createDefaultState, createNuzlockeStore } from "store";
+import { serializeNuzlockeSaveData } from "utils";
 import { NuzlockeSaveBase, NuzlockeSaveControlsProps } from "../NuzlockeSave";
 
 type CopyableNuzlockeSave = {
@@ -101,5 +103,63 @@ describe("NuzlockeSave helpers", () => {
         expect(getReplacementNuzlockeSave(saves, "a-save")?.id).toBe(
             "b-save",
         );
+    });
+
+    it("keeps existing saves when New Nuzlocke replaces the editor", () => {
+        vi.useFakeTimers();
+        window.localStorage.clear();
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+            storage: window.localStorage,
+        });
+
+        try {
+            const pokemonId = store.getState().pokemon[0].id;
+            store.dispatch(editPokemon({ nickname: "Keeper" }, pokemonId));
+            store.dispatch(
+                newNuzlocke(serializeNuzlockeSaveData(store.getState()), {
+                    isCopy: false,
+                }),
+            );
+
+            const before = store.getState();
+            const props = createProps(serializeNuzlockeSaveData(before));
+            props.nuzlockes = before.nuzlockes;
+            props.updateNuzlocke = ((id: string, data: string) => {
+                store.dispatch(updateNuzlocke(id, data));
+            }) as NuzlockeSaveControlsProps["updateNuzlocke"];
+            props.newNuzlocke = ((data: string, meta: { isCopy: boolean }) => {
+                store.dispatch(newNuzlocke(data, meta));
+            }) as NuzlockeSaveControlsProps["newNuzlocke"];
+            props.replaceState = ((next) => {
+                store.dispatch(replaceState(next));
+            }) as NuzlockeSaveControlsProps["replaceState"];
+
+            const component = new NuzlockeSaveBase(
+                props,
+            ) as unknown as {
+                startNewNuzlocke: () => void;
+            };
+            component.startNewNuzlocke();
+
+            const after = store.getState();
+            const kept = after.nuzlockes.saves.find(
+                (save) => save.id === before.nuzlockes.currentId,
+            );
+
+            expect(after.nuzlockes.saves).toHaveLength(2);
+            expect(JSON.parse(kept?.data ?? "{}").pokemon[0].nickname).toBe(
+                "Keeper",
+            );
+            expect(after.nuzlockes.currentId).not.toBe(
+                before.nuzlockes.currentId,
+            );
+            expect(after.pokemon[0].nickname).toBe("");
+            vi.runAllTimers();
+        } finally {
+            unsubscribePersistence();
+            vi.useRealTimers();
+            window.localStorage.clear();
+        }
     });
 });

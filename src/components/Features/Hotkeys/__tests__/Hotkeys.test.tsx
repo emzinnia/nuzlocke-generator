@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { editPokemon, newNuzlocke, replaceState, updateNuzlocke } from "actions";
 import { HotkeysBase, HotkeysProps } from "../Hotkeys";
-import { createDefaultState } from "store";
-import { generateEmptyPokemon } from "utils";
+import { createDefaultState, createNuzlockeStore } from "store";
+import {
+    generateEmptyPokemon,
+    serializeNuzlockeSaveData,
+    stateWithoutNuzlockes,
+} from "utils";
 
 const createProps = (
     overrides: Partial<HotkeysProps> = {},
@@ -58,7 +63,9 @@ describe("<Hotkeys />", () => {
         expect(props.newNuzlocke).toHaveBeenCalledWith(expect.any(String), {
             isCopy: false,
         });
-        expect(props.replaceState).toHaveBeenCalledWith(createDefaultState());
+        expect(props.replaceState).toHaveBeenCalledWith(
+            stateWithoutNuzlockes(createDefaultState()),
+        );
 
         const outgoingSave = JSON.parse(
             (props.updateNuzlocke as unknown as ReturnType<typeof vi.fn>).mock
@@ -110,5 +117,65 @@ describe("<Hotkeys />", () => {
         expect(props.newNuzlocke).toHaveBeenCalledOnce();
         expect(props.replaceState).toHaveBeenCalledOnce();
         expect(props.addPokemon).not.toHaveBeenCalled();
+    });
+
+    it("keeps existing saves when Shift+N starts a new run", () => {
+        vi.useFakeTimers();
+        window.localStorage.clear();
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+            storage: window.localStorage,
+        });
+
+        try {
+            const pokemonId = store.getState().pokemon[0].id;
+            store.dispatch(editPokemon({ nickname: "Keeper" }, pokemonId));
+            store.dispatch(
+                newNuzlocke(serializeNuzlockeSaveData(store.getState()), {
+                    isCopy: false,
+                }),
+            );
+
+            const before = store.getState();
+            const props = createProps({
+                currentState: before,
+                nuzlockes: before.nuzlockes,
+                pokemon: before.pokemon,
+                updateNuzlocke: ((id: string, data: string) => {
+                    store.dispatch(updateNuzlocke(id, data));
+                }) as HotkeysProps["updateNuzlocke"],
+                newNuzlocke: ((
+                    data: string,
+                    meta: { isCopy: boolean },
+                ) => {
+                    store.dispatch(newNuzlocke(data, meta));
+                }) as HotkeysProps["newNuzlocke"],
+                replaceState: ((next) => {
+                    store.dispatch(replaceState(next));
+                }) as HotkeysProps["replaceState"],
+            });
+
+            const hotkeys = new HotkeysBase(props);
+            (hotkeys as unknown as { newNuzlocke: () => void }).newNuzlocke();
+
+            const after = store.getState();
+            const kept = after.nuzlockes.saves.find(
+                (save) => save.id === before.nuzlockes.currentId,
+            );
+
+            expect(after.nuzlockes.saves).toHaveLength(2);
+            expect(JSON.parse(kept?.data ?? "{}").pokemon[0].nickname).toBe(
+                "Keeper",
+            );
+            expect(after.nuzlockes.currentId).not.toBe(
+                before.nuzlockes.currentId,
+            );
+            expect(after.pokemon[0].nickname).toBe("");
+            vi.runAllTimers();
+        } finally {
+            unsubscribePersistence();
+            vi.useRealTimers();
+            window.localStorage.clear();
+        }
     });
 });
