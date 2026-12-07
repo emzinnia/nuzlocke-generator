@@ -65,6 +65,17 @@ describe("addForme", () => {
         expect(addForme("castform", "Snowy")).toEqual("castform-snowy");
     });
 
+    it("returns paldean Tauros formes", () => {
+        expect(addForme("tauros", "Paldean")).toEqual("paldean-tauros");
+        expect(addForme("tauros", "Paldean-Aqua")).toEqual(
+            "paldean-aqua-tauros",
+        );
+        expect(addForme("tauros", "Paldean-Blaze")).toEqual(
+            "paldean-blaze-tauros",
+        );
+    });
+
+
 });
 
 describe(getIconFormeSuffix.name, () => {
