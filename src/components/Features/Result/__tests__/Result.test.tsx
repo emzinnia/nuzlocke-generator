@@ -7,10 +7,6 @@ import { Editor, Box, Pokemon } from "models";
 
 type ResultBaseProps = React.ComponentProps<typeof ResultBase>;
 type PokemonSpeciesProps = { species: string };
-type ChampsPokemonProps = PokemonSpeciesProps & {
-    gameOfOrigin?: string;
-    useSprites?: boolean;
-};
 type PokemonProp = { pokemon: Pokemon };
 type ChildrenProps = { children?: React.ReactNode };
 
@@ -214,6 +210,9 @@ describe("<ResultBase />", () => {
             .map((node) => node.textContent);
 
         expect(deadPokemon).toEqual(["Early", "Late"]);
+    });
+
+
     it("falls back to the run game for Champs sprites without a Pokemon origin", () => {
         render(
             <ResultBase
@@ -246,6 +245,7 @@ describe("<ResultBase />", () => {
         expect(champ.getAttribute("data-game-origin")).toBe("Emerald");
         expect(champ.getAttribute("data-use-sprites")).toBe("true");
     });
+
 });
 
 describe("<BackspriteMontage />", () => {
@@ -262,3 +262,9 @@ describe("<BackspriteMontage />", () => {
         expect(sprites[0].getAttribute("data-sprite-species")).toBe("Pikachu");
     });
 });
+
+type ChampsPokemonProps = PokemonSpeciesProps & {
+    gameOfOrigin?: string;
+    useSprites?: boolean;
+};
+

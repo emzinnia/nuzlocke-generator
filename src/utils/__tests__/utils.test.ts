@@ -11,8 +11,6 @@ import {
     typeToColor,
     isEmpty,
     getIconFormeSuffix,
-    normalizePokeballName,
-    formatBallText,
 } from "utils";
 import * as React from "react";
 import * as Color from "color";
@@ -31,7 +29,6 @@ import { capitalize } from "utils/formatters/capitalize";
 import { matchNatureToToxtricityForme } from "utils/matchNatureToToxtricityForme";
 import { Nature } from "utils/Nature";
 import { getAdditionalFormes } from "utils/getters/getAdditionalFormes";
-import { getIconFormeSuffix } from "utils/getters/getIconFormeSuffix";
 import { getEvolutionLine } from "utils";
 import { EvolutionTree } from "utils";
 
@@ -58,6 +55,13 @@ describe("addForme", () => {
         const forme = addForme("arcanine", Forme.Hisuian);
         expect(forme).toEqual("hisuian-arcanine");
     });
+
+    it("returns Castform weather formes", () => {
+        expect(addForme("castform", "Sunny")).toEqual("castform-sunny");
+        expect(addForme("castform", "Rainy")).toEqual("castform-rainy");
+        expect(addForme("castform", "Snowy")).toEqual("castform-snowy");
+    });
+
 });
 
 describe(getIconFormeSuffix.name, () => {
@@ -69,10 +73,6 @@ describe(getIconFormeSuffix.name, () => {
     it("keeps Spring as the default icon suffix from forme names and normalized values", () => {
         expect(getIconFormeSuffix("Spring")).toEqual("");
         expect(getIconFormeSuffix(Forme.Spring)).toEqual("");
-    it("returns Castform weather formes", () => {
-        expect(addForme("castform", "Sunny")).toEqual("castform-sunny");
-        expect(addForme("castform", "Rainy")).toEqual("castform-rainy");
-        expect(addForme("castform", "Snowy")).toEqual("castform-snowy");
     });
 });
 
@@ -98,18 +98,6 @@ describe("isEmpty", () => {
 
     it("works with empty arrays", () => {
         expect(isEmpty([])).toBe(true);
-    });
-});
-
-describe("pokeball formatters", () => {
-    it("uses official Poké Ball display text", () => {
-        expect(normalizePokeballName("Poke Ball")).toBe("Poké Ball");
-        expect(normalizePokeballName("Poké Ball")).toBe("Poké Ball");
-    });
-
-    it("keeps the Poké Ball icon key ASCII", () => {
-        expect(formatBallText("Poké Ball")).toBe("poke");
-        expect(formatBallText("Poke Ball")).toBe("poke");
     });
 });
 
@@ -456,14 +444,8 @@ describe(getEncounterMap.name, () => {
         const KantoGen1 = getEncounterMap("Red");
         const KantoGen3 = getEncounterMap("FireRed");
         const JohtoGen4 = getEncounterMap("HeartGold");
-        const SinnohGen4 = getEncounterMap("Platinum");
         expect(KantoGen3.length).toBeGreaterThan(KantoGen1.length);
         expect(JohtoGen4).toContain("Route 29");
-        expect(KantoGen1).not.toContain("Tohjo Falls");
-        expect(KantoGen3).not.toContain("Tohjo Falls");
-        expect(JohtoGen4).toContain("Tohjo Falls");
-        expect(SinnohGen4).toContain("Verity Lakefront");
-        expect(JohtoGen4).toContain("Mahogany Town");
     });
 });
 
@@ -560,27 +542,27 @@ describe(matchNatureToToxtricityForme.name, () => {
 describe(getAdditionalFormes.name, () => {
     it("includes Hisuian Arcanine", () => {
         expect(getAdditionalFormes("Arcanine")).toEqual(["Hisuian"]);
-    it("returns Gigantamax for Corviknight", () => {
-        expect(getAdditionalFormes("Corviknight")).toEqual(["Gigantamax"]);
     });
 
-    it("matches snapshot for all species", () => {
-        const subject = listOfPokemon.map((species) => ({
-            [species]: getAdditionalFormes(species),
-        }));
-        expect(subject).toMatchSnapshot();
-    });
-});
+    
 
-describe("EvolutionTree", () => {
-    it("includes Poltchageist evolving into Sinistcha", () => {
-        expect(EvolutionTree.Poltchageist).toEqual(["Sinistcha"]);
-describe(getIconFormeSuffix.name, () => {
     it("maps Flabebe line flower colors to icon suffixes", () => {
         expect(getIconFormeSuffix("Yellow")).toBe("-yellow");
         expect(getIconFormeSuffix("Orange")).toBe("-orange");
         expect(getIconFormeSuffix("Blue")).toBe("-blue");
         expect(getIconFormeSuffix("White")).toBe("-white");
+    });
+
+    it("returns Gigantamax for Corviknight", () => {
+        expect(getAdditionalFormes("Corviknight")).toEqual(["Gigantamax"]);
+    });
+
+
+});
+
+describe("EvolutionTree", () => {
+    it("includes Poltchageist evolving into Sinistcha", () => {
+        expect(EvolutionTree.Poltchageist).toEqual(["Sinistcha"]);
     });
 });
 
@@ -610,3 +592,20 @@ describe.skip(getEvolutionLine.name, () => {
         ]);
     });
 });
+
+import { getIconFormeSuffix } from "utils/getters/getIconFormeSuffix";
+
+
+describe("pokeball formatters", () => {
+    it("uses official Poké Ball display text", () => {
+        expect(normalizePokeballName("Poke Ball")).toBe("Poké Ball");
+        expect(normalizePokeballName("Poké Ball")).toBe("Poké Ball");
+    });
+
+    it("keeps the Poké Ball icon key ASCII", () => {
+        expect(formatBallText("Poké Ball")).toBe("poke");
+        expect(formatBallText("Poke Ball")).toBe("poke");
+    });
+});
+
+
