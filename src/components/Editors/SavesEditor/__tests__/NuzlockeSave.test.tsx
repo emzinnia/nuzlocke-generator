@@ -88,3 +88,18 @@ describe("<NuzlockeSave />", () => {
         );
     });
 });
+
+import { getReplacementNuzlockeSave } from "../NuzlockeSave";
+
+describe("NuzlockeSave helpers", () => {
+    const saves = [
+        { id: "b-save", data: "{\"game\":{\"name\":\"Blue\"}}" },
+        { id: "a-save", data: "{\"game\":{\"name\":\"Red\"}}" },
+    ];
+
+    it("selects a remaining save when the current first save is deleted", () => {
+        expect(getReplacementNuzlockeSave(saves, "a-save")?.id).toBe(
+            "b-save",
+        );
+    });
+});

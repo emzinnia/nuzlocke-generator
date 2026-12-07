@@ -49,6 +49,9 @@ export interface NuzlockeSaveControlsState {
     deletionFunction?: () => void;
 }
 
+export const getReplacementNuzlockeSave = (saves: State["nuzlockes"]["saves"], deletedId: string) =>
+    saves.find((save) => save.id !== deletedId);
+
 export class NuzlockeSaveBase extends React.Component<
     NuzlockeSaveControlsProps,
     NuzlockeSaveControlsState
@@ -263,16 +266,16 @@ export class NuzlockeSaveBase extends React.Component<
                                             onClick={() => {
                                                 const deletionFunction = () => {
                                                     try {
+                                                        const next = getReplacementNuzlockeSave(saves, id);
+                                                        const restored = isCurrent && next ? JSON.parse(next.data) : undefined;
+                                                        if (isCurrent && !next) return;
                                                         deleteNuzlocke(id);
-                                                        if (isCurrent) {
+                                                        if (isCurrent && next) {
                                                             switchNuzlocke(
-                                                                saves[0].id,
+                                                                next.id,
                                                             );
                                                             replaceState(
-                                                                JSON.parse(
-                                                                    saves[0]
-                                                                        .data,
-                                                                ),
+                                                                restored,
                                                             );
                                                         }
                                                         this.toggleIsDeletingNuzlocke();
