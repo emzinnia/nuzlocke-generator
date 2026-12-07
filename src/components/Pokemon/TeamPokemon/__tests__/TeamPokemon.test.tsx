@@ -264,6 +264,40 @@ describe("TeamPokemonBase", () => {
             expect(screen.queryByTestId("moves")).toBeNull();
         });
     });
+
+
+    it("renders a shiny indicator next to the pokemon name when shiny", () => {
+        render(
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={baseStyle}
+                pokemon={{ ...basePokemon, shiny: true }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.getByAltText("Shiny")).toBeTruthy();
+    });
+
+
+
+    it("omits the shiny indicator for non-shiny pokemon", () => {
+        render(
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={baseStyle}
+                pokemon={{ ...basePokemon, shiny: false }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.queryByAltText("Shiny")).toBeNull();
+    });
+
 });
 
 describe("TeamPokemonInfo", () => {

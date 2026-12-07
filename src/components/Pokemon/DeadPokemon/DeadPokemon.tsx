@@ -1,3 +1,4 @@
+import { PokemonShinyIndicator } from "components/Pokemon/PokemonShinyIndicator";
 import * as React from "react";
 import { connect } from "store/reactZustand";
 
@@ -159,7 +160,7 @@ export const DeadPokemonBase = (poke: DeadPokemonProps) => {
                         }}
                     >
                         <div>
-                            {poke.nickname} {GenderElement(poke.gender)}{" "}
+                            {poke.nickname}<PokemonShinyIndicator shiny={poke.shiny} /> {GenderElement(poke.gender)}{" "}
                             Levels&nbsp;
                             {poke.metLevel}
                             &mdash;
@@ -227,7 +228,7 @@ export const DeadPokemonBase = (poke: DeadPokemonProps) => {
                     }}
                 >
                     <div>
-                        {poke.nickname} {GenderElement(poke.gender)}{" "}
+                        {poke.nickname}<PokemonShinyIndicator shiny={poke.shiny} /> {GenderElement(poke.gender)}{" "}
                         Levels&nbsp;
                         {poke.metLevel}&mdash;
                         {poke.level}
@@ -303,7 +304,7 @@ export const DeadPokemonBase = (poke: DeadPokemonProps) => {
             )}
             <div className="dead-pokemon-info">
                 <div className="pokemon-d-nickname">
-                    {poke.nickname} {GenderElement(poke.gender)}
+                    {poke.nickname}<PokemonShinyIndicator shiny={poke.shiny} /> {GenderElement(poke.gender)}
                 </div>
                 <div className="pokemon-levels">
                     Levels&nbsp;{poke.metLevel}&mdash;{poke.level}
