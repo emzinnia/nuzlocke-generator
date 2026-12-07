@@ -654,6 +654,25 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             expect(result).toBe("url(img/shuffle/mime-jr.png)");
         });
 
+        it("returns shuffle assets with Mr. Mime special-cased", async () => {
+            const result = await getPokemonImage({
+                species: "Mr. Mime",
+                style: imageStyle({ teamImages: "shuffle" }),
+            });
+
+            expect(result).toBe("url(img/shuffle/mr-mime.png)");
+        });
+
+        it("returns the Galarian Darumaka Sugimori override", async () => {
+            const result = await getPokemonImage({
+                species: "Darumaka",
+                forme: imageForme("Galarian"),
+                style: imageStyle({ teamImages: "sugimori" }),
+            });
+
+            expect(result).toBe("url(img/sugimori/554-galar.jpg)");
+        });
+
         it("returns tcg assets, adding -f when a female asset exists", async () => {
             const result = await getPokemonImage({
                 species: "Unfezant",
