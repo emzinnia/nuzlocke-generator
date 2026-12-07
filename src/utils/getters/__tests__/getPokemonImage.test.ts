@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
                 Gyarados: 130,
                 Dugtrio: 51,
                 Obstagoon: 862,
+                Slowpoke: 79,
                 Indeedee: 876,
                 Basculegion: 902,
                 "Mime Jr.": 439,
@@ -389,6 +390,20 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             );
             expect(shiny).toBe(
                 "cors(https://www.serebii.net/Shiny/SWSH/025.png)",
+            );
+        });
+
+        it("keeps forme suffixes when building shiny Sword/Shield sprite URLs", async () => {
+            const result = await getPokemonImage({
+                species: "Slowpoke",
+                forme: imageForme("Galarian"),
+                name: imageGame("Sword"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(result).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/079-Galarian.png)",
             );
         });
 
