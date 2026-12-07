@@ -122,7 +122,12 @@ export function nuzlockes(
                 saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
         case REPLACE_STATE:
-            return action.replaceWith?.nuzlockes ?? state;
+            // Run snapshots passed to replaceState include `nuzlockes`.
+            // New Nuzlocke sends the empty default library and would wipe
+            // every save; import and switch can send a stale library and
+            // drop the snapshot just written. Library edits go through
+            // NEW/UPDATE/DELETE/SWITCH. Undo restores it via sync.
+            return state;
         case SYNC_STATE_FROM_HISTORY:
             return action.syncWith?.nuzlockes ?? state;
         default:
