@@ -442,6 +442,8 @@ export class DataEditorBase extends React.Component<
         });
     };
 
+    private saveFileImportRequest = 0;
+
     private handleFileSelect = (
         file: File,
         settings: import("./AdvancedImportOptions").AdvancedImportSettings
@@ -449,7 +451,10 @@ export class DataEditorBase extends React.Component<
         const t0 = performance.now();
         const worker = new SaveFileWorker();
         const reader = new FileReader();
-        const { replaceState, state, updateNuzlocke } = this.props;
+        const { replaceState, updateNuzlocke } = this.props;
+        const request = ++this.saveFileImportRequest;
+        const current = () => request === this.saveFileImportRequest;
+        const getState = () => this.props.getState();
         const { selectedGame, boxMappings, mergeDataMode } = settings;
 
         console.log(file, reader, settings, worker);
@@ -460,6 +465,8 @@ export class DataEditorBase extends React.Component<
             const save = new Uint8Array(this.result as ArrayBuffer);
 
             worker.onmessage = (e: MessageEvent<SaveWorkerMessage>) => {
+                if (!current()) { worker.terminate(); return; }
+                const state = getState();
                 const result = e.data;
                 if ("error" in result) {
                     showToast({
@@ -530,6 +537,7 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onmessageerror = (err) => {
+                if (!current()) { worker.terminate(); return; }
                 showToast({
                     message: `Failed to parse save file. ${err}`,
                     intent: Intent.DANGER,
@@ -539,6 +547,7 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onerror = (err) => {
+                if (!current()) { worker.terminate(); return; }
                 showToast({
                     message: `Failed to parse save file. ${err.message}`,
                     intent: Intent.DANGER,
