@@ -36,6 +36,7 @@ const getSwordShieldSpriteSuffix = (
     species?: string,
     gender?: GenderElementProps,
 ) => {
+    if (species === "Obstagoon" && (forme === "Galarian" || forme === Forme.Galarian)) return "";
     const formeSuffix = getForme(forme);
     if (formeSuffix) return formeSuffix;
     if (species === "Indeedee" && isFemaleGender(gender)) return "-f";
