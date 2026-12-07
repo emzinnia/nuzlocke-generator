@@ -7,16 +7,21 @@ import {
 } from "../actions";
 import { State } from "state";
 
-const reconcileSelectedId = (
-    selectedId: string,
-    pokemon: State["pokemon"] | undefined,
+const getRestoredSelectedId = (
+    currentId: State["selectedId"],
+    restoredState: Partial<State> | undefined,
 ) => {
+    const pokemon = restoredState?.pokemon;
     if (!Array.isArray(pokemon)) {
-        return selectedId;
+        return currentId;
     }
 
-    if (selectedId && pokemon.some((poke) => poke.id === selectedId)) {
-        return selectedId;
+    if (pokemon.some((poke) => poke.id === restoredState?.selectedId)) {
+        return restoredState?.selectedId ?? "";
+    }
+
+    if (pokemon.some((poke) => poke.id === currentId)) {
+        return currentId;
     }
 
     return pokemon[0]?.id ?? "";
@@ -24,25 +29,17 @@ const reconcileSelectedId = (
 
 export function selectedId(
     state: State["selectedId"] = "",
-    action: Action<
-        SELECT_POKEMON | DELETE_POKEMON | REPLACE_STATE | SYNC_STATE_FROM_HISTORY
-    >,
+    action: Action<SELECT_POKEMON | DELETE_POKEMON | REPLACE_STATE | SYNC_STATE_FROM_HISTORY>,
 ) {
     switch (action.type) {
-        case SELECT_POKEMON:
-            return action.id;
         case DELETE_POKEMON:
             return action.id === state ? "" : state;
+        case SELECT_POKEMON:
+            return action.id;
         case REPLACE_STATE:
-            return reconcileSelectedId(
-                action.replaceWith.selectedId ?? state,
-                action.replaceWith.pokemon,
-            );
+            return getRestoredSelectedId(state, action.replaceWith);
         case SYNC_STATE_FROM_HISTORY:
-            return reconcileSelectedId(
-                action.syncWith.selectedId ?? state,
-                action.syncWith.pokemon,
-            );
+            return getRestoredSelectedId(state, action.syncWith);
         default:
             return state;
     }
