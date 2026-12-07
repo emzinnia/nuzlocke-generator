@@ -100,7 +100,6 @@ const OFFSETS = {
     ],
 };
 const PARTY_CAPACITY = 6;
-const BOX_CAPACITY = 20;
 const PARTY_POKEMON_SIZE = 48;
 const BOX_POKEMON_SIZE = 32;
 const POKEMON_NAME_SIZE = 11;

@@ -11,6 +11,8 @@ import {
     typeToColor,
     isEmpty,
     getIconFormeSuffix,
+    formatBallText,
+    normalizePokeballName,
 } from "utils";
 import * as React from "react";
 import * as Color from "color";
@@ -593,7 +595,7 @@ describe.skip(getEvolutionLine.name, () => {
     });
 });
 
-import { getIconFormeSuffix } from "utils/getters/getIconFormeSuffix";
+
 
 
 describe("pokeball formatters", () => {

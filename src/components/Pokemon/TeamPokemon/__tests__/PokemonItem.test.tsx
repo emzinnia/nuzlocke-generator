@@ -1,7 +1,6 @@
 import * as React from "react";
 import { render, screen } from "utils/testUtils";
 import { Pokemon } from "models";
-import { styleDefaults } from "utils/styleDefaults";
 import { TemplateName, Types, styleDefaults } from "utils";
 import { PokemonItem, getCustomItemImageScale } from "../PokemonItem";
 
@@ -77,7 +76,6 @@ describe("PokemonItem", () => {
 import { describe, expect, it, vi } from "vitest";
 
 
-import { render, screen } from "@testing-library/react";
 
 
 

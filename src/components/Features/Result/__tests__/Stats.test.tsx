@@ -125,13 +125,11 @@ describe("<StatsBase /> level cap", () => {
     });
 });
 
-import { render, screen } from "utils/testUtils";
 
 
 import { Pokemon } from "models";
 
 
-import { styleDefaults } from "utils/styleDefaults";
 
 
 

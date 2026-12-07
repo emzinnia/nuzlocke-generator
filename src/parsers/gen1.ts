@@ -65,7 +65,6 @@ export const parseGen1Badges = (badgesByte: number) =>
         (badge) => ({ ...badge }),
     );
 
-const BOX_CAPACITY = 20;
 
 const checksum = (data: Uint8Array) => {
     let checksumN = 255;
