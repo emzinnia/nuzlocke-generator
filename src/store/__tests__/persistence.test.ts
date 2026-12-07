@@ -149,6 +149,8 @@ describe("Zustand persistence compatibility", () => {
         expect(savedState?.style?.bgColor).toBe("#fedcba");
 
         unsubscribePersistence();
+    });
+
     it("rehydrates saves without metadata without overriding default boxes", () => {
         const legacyEnvelope = JSON.stringify({
             trainer: JSON.stringify({

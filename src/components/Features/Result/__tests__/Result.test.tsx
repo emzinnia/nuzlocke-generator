@@ -214,6 +214,8 @@ describe("<ResultBase />", () => {
             .map((node) => node.textContent);
 
         expect(deadPokemon).toEqual(["Early", "Late"]);
+    });
+
     it("falls back to the run game for Champs sprites without a Pokemon origin", () => {
         render(
             <ResultBase

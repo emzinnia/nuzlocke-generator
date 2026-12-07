@@ -316,6 +316,8 @@ describe("TeamPokemonInfo", () => {
         ) as HTMLElement;
         expect(pokemonInfo.style.backgroundImage).toContain("#39BF3C");
         expect(pokemonInfo.style.backgroundImage).toContain("#75226B");
+    });
+
     it("renders primary and extra notes as separate multiline blocks", () => {
         const { container } = render(
             <TeamPokemonInfo
