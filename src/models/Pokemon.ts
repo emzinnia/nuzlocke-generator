@@ -17,7 +17,7 @@ export interface Pokemon {
     moves?: string[];
     causeOfDeath?: string;
     deathTimestamp?: string | number;
-    forme?: Forme;
+    forme?: Forme | string;
     item?: string;
     types?: [Types, Types];
     teraType?: Types;
