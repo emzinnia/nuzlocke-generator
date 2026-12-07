@@ -40,7 +40,7 @@ const hoopa = pokemonIcon("hoopa");
 const rayquaza = pokemonIcon("rayquaza");
 const darkrai = pokemonIcon("darkrai");
 const keldeo = pokemonIcon("keldeo");
-const tatsugiri = "icons/pokemon/regular/tatsugiri.png";
+const tatsugiri = pokemonIcon("tatsugiri");
 
 export const getMascot = (v) => {
     switch (v) {

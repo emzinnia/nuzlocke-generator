@@ -15,13 +15,13 @@ export interface PokemonBackgroundStyle {
     usesGameOriginBackground: boolean;
 }
 
-const getBackgroundSource = (style: Styles): PokemonBackgroundSource => {
-    if (style.pokemonBackgroundSource) {
+const getBackgroundSource = (style: Styles, status?: string): PokemonBackgroundSource => {
+    if (style.pokemonBackgroundSource && style.pokemonBackgroundSource !== "auto") {
         return style.pokemonBackgroundSource;
     }
 
     return style.displayGameOriginForBoxedAndDead &&
-        style.displayBackgroundInsteadOfBadge
+        (status === "Team" ? style.displayTeamBackgroundInsteadOfBadge : style.displayBackgroundInsteadOfBadge)
         ? "game-origin"
         : "accent";
 };
@@ -37,10 +37,10 @@ export const getPokemonBackgroundStyle = ({
 }: {
     accentFallback?: string;
     customTypes?: State["customTypes"];
-    pokemon: Pick<Pokemon, "gameOfOrigin" | "types">;
+    pokemon: Pick<Pokemon, "gameOfOrigin" | "types" | "status">;
     style: Styles;
 }): PokemonBackgroundStyle => {
-    const source = getBackgroundSource(style);
+    const source = getBackgroundSource(style, pokemon.status);
     const accentColor = getAccentColor(style, accentFallback);
 
     if (source === "type" && pokemon.types?.[0]) {

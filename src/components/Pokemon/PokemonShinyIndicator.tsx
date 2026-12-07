@@ -1,5 +1,6 @@
 import * as React from "react";
 import { css } from "emotion";
+import { getAssetUrl } from "utils/assets";
 import { Pokemon } from "models";
 
 const shinyIndicatorStyle = css`
@@ -21,7 +22,7 @@ export function PokemonShinyIndicator({
         <img
             alt="Shiny"
             className={`pokemon-shiny-indicator ${shinyIndicatorStyle}`}
-            src="icons/key-item/shiny-charm.png"
+            src={getAssetUrl("icons/key-item/shiny-charm.png")}
             title="Shiny"
         />
     );

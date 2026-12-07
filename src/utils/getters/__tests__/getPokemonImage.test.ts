@@ -795,12 +795,8 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
                 forme: imageForme("Galarian"),
             });
 
-            // The base normalizer in getPokemonImage keeps '.' but lowercases the final string.
-            expect(mocks.addForme).toHaveBeenCalledWith(
-                "Mr.-Mime",
-                "Galarian",
-            );
-            expect(result).toBe("url(img/mr.-mime-galarian.jpg)");
+            expect(mocks.addForme).not.toHaveBeenCalled();
+            expect(result).toBe("url(img/galarian-mr.mime.jpg)");
         });
     });
 

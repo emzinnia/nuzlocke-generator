@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { refreshBlockChecksum } from "./gen4FixtureChecksum";
 import { parseGen4Save } from "../gen4";
 import { existsSync, readFileSync } from "fs";
 import { fileURLToPath } from "url";
@@ -9,19 +10,6 @@ import { formatHeldItemIconFileName } from "../../utils/formatters/formatHeldIte
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-const crc16Ccitt = (buffer: Buffer) => {
-    let crc = 0xffff;
-    for (let i = 0; i < buffer.length; i++) {
-        crc ^= buffer[i] << 8;
-        for (let b = 0; b < 8; b++) {
-            const carry = crc & 0x8000;
-            crc = (crc << 1) & 0xffff;
-            if (carry) crc ^= 0x1021;
-        }
-    }
-    return crc & 0xffff;
-};
 
 const writeGen4AsciiString = (
     buffer: Buffer,
@@ -66,18 +54,6 @@ const setFooterCounters = (
     const footerStart = blockStart + blockSize - 0x14;
     buffer.writeUInt32LE(major, footerStart);
     buffer.writeUInt32LE(minor, footerStart + 0x04);
-};
-
-const refreshBlockChecksum = (
-    buffer: Buffer,
-    blockStart: number,
-    blockSize: number,
-    checksumFooterSize: number,
-) => {
-    const checksum = crc16Ccitt(
-        buffer.subarray(blockStart, blockStart + blockSize - checksumFooterSize),
-    );
-    buffer.writeUInt16LE(checksum, blockStart + blockSize - 0x02);
 };
 
 describe("Gen 4 Save Parser", () => {

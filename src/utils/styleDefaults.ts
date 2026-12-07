@@ -9,7 +9,7 @@ export type TeamImagesType =
 export type IconRenderingType = "pixelated" | "auto";
 export type RulesLocation = "inside trainer section" | "bottom" | "top";
 export type ItemStyle = "outer glow" | "round" | "square" | "text";
-export type PokemonBackgroundSource = "accent" | "game-origin" | "type";
+export type PokemonBackgroundSource = "auto" | "accent" | "game-origin" | "type";
 
 export interface StatsOptions {
     averageLevel: boolean;
@@ -113,7 +113,7 @@ export const styleDefaults: Styles = {
     boxedPokemonPerLine: 6,
     displayGameOriginForBoxedAndDead: false,
     displayBackgroundInsteadOfBadge: false,
-    pokemonBackgroundSource: "accent",
+    pokemonBackgroundSource: "auto",
     displayTeamBackgroundInsteadOfBadge: false,
     displayExtraData: true,
     useAutoHeight: true,

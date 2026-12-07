@@ -24,7 +24,7 @@ export const getAssetUrl = (
     const normalizedPath = normalizeAssetPath(assetPath);
     const normalizedBaseUrl = trimTrailingSlashes(baseUrl.trim());
 
-    if (!normalizedBaseUrl) {
+    if (!normalizedBaseUrl || normalizedPath.startsWith("assets/")) {
         return normalizedPath;
     }
 

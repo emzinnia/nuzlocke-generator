@@ -833,8 +833,9 @@ export class StyleEditorBase extends React.Component<
                     <HTMLSelect
                         name="pokemonBackgroundSource"
                         onChange={(e) => editEvent(e, props)}
-                        value={props.style.pokemonBackgroundSource ?? "accent"}
+                        value={props.style.pokemonBackgroundSource ?? "auto"}
                     >
+                        <option value="auto">Use game origin settings</option>
                         <option value="accent">Accent Color</option>
                         <option value="game-origin">Game Origin</option>
                         <option value="type">Pokémon Types</option>

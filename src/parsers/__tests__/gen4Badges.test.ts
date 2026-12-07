@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "url";
 import { Buffer } from "buffer";
+import { refreshBlockChecksum } from "./gen4FixtureChecksum";
 import { parseGen4Save } from "../gen4";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -35,6 +36,9 @@ describe("Gen 4 badge bitfield parsing", () => {
         // Update both DP general mirrors so block selection cannot keep the full set.
         save.writeUInt8(0x02, 0x7e);
         save.writeUInt8(0x02, 0x40000 + 0x7e);
+        for (const base of [0, 0x40000]) {
+            refreshBlockChecksum(save, base, 0x0c100, 0x14);
+        }
 
         const result = await parseGen4Save(save, {
             boxMappings: [],
@@ -52,6 +56,9 @@ describe("Gen 4 badge bitfield parsing", () => {
         // Boulder + Thunder (bits 0 and 2). Write both general mirrors.
         save.writeUInt8(0x05, 0x83);
         save.writeUInt8(0x05, 0x40000 + 0x83);
+        for (const base of [0, 0x40000]) {
+            refreshBlockChecksum(save, base, 0x0f628, 0x10);
+        }
 
         const result = await parseGen4Save(save, {
             boxMappings: [],
