@@ -50,6 +50,7 @@ export function normalizePokemon(pokemon: Pokemon): NormalizedPokemon {
         mvp: Boolean(pokemon.mvp),
         gift: Boolean(pokemon.gift),
         notes: normalizeString(pokemon.notes),
+        extraNotes: normalizeString(pokemon.extraNotes),
     };
 }
 

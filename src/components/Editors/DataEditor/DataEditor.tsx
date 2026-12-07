@@ -622,7 +622,10 @@ export class DataEditorBase extends React.Component<
         const hasNoAbility = !pokemon.ability;
         const hasNoCharacteristic = !pokemon.characteristic;
         const hasNoCustomizations =
-            !pokemon.customImage && !pokemon.customIcon && !pokemon.notes;
+            !pokemon.customImage &&
+            !pokemon.customIcon &&
+            !pokemon.notes &&
+            !pokemon.extraNotes;
 
         return (
             isSpeciesEmpty &&
