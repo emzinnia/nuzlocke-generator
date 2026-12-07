@@ -1,4 +1,12 @@
-import { newNuzlocke, updateNuzlocke, updateSwitchNuzlocke, deleteNuzlocke } from "actions";
+import {
+    deleteNuzlocke,
+    newNuzlocke,
+    replaceState,
+    syncStateFromHistory,
+    updateNuzlocke,
+    updateSwitchNuzlocke,
+} from "actions";
+import { createDefaultState, createNuzlockeStore } from "store";
 import { nuzlockes, Nuzlockes } from "../nuzlocke";
 
 describe("nuzlockes", () => {
@@ -64,5 +72,73 @@ describe("nuzlockes reducer", () => {
 
         expect(result.currentId).toBe("b-next");
         expect(result.saves.map((save) => save.id)).toEqual(["b-next"]);
+    });
+
+    it("keeps saved runs when a new run replaces state with the default index", () => {
+        window.localStorage.clear();
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+            storage: window.localStorage,
+        });
+
+        try {
+            store.dispatch(
+                newNuzlocke(JSON.stringify({ trainer: { name: "Ash" } }), {
+                    isCopy: false,
+                }),
+            );
+            const firstId = store.getState().nuzlockes.currentId;
+            store.dispatch(
+                updateNuzlocke(
+                    firstId,
+                    JSON.stringify({
+                        trainer: { name: "Ash" },
+                        game: { name: "Red", customName: "" },
+                    }),
+                ),
+            );
+            store.dispatch(newNuzlocke("{}", { isCopy: false }));
+            const secondId = store.getState().nuzlockes.currentId;
+            store.dispatch(replaceState(createDefaultState()));
+
+            const saved = store.getState().nuzlockes;
+            expect(saved.saves.map((save) => save.id)).toEqual([
+                firstId,
+                secondId,
+            ]);
+            expect(saved.currentId).toBe(secondId);
+            expect(JSON.parse(saved.saves[0].data).trainer.name).toBe("Ash");
+            expect(store.getState().game.name).toBe("None");
+        } finally {
+            unsubscribePersistence();
+            window.localStorage.clear();
+        }
+    });
+
+    it("still applies an explicit save index from replace and undo", () => {
+        const current: Nuzlockes = {
+            currentId: "run-a",
+            saves: [{ id: "run-a", data: "red" }],
+        };
+        const restored: Nuzlockes = {
+            currentId: "run-b",
+            saves: [
+                { id: "run-a", data: "red" },
+                { id: "run-b", data: "blue" },
+            ],
+        };
+
+        expect(
+            nuzlockes(current, replaceState({ nuzlockes: restored })),
+        ).toEqual(restored);
+        expect(
+            nuzlockes(current, syncStateFromHistory({ nuzlockes: restored })),
+        ).toEqual(restored);
+        expect(
+            nuzlockes(current, replaceState(createDefaultState())),
+        ).toBe(current);
+        expect(
+            nuzlockes(current, syncStateFromHistory(createDefaultState())),
+        ).toBe(current);
     });
 });
