@@ -121,8 +121,16 @@ export function nuzlockes(
                 ...state,
                 saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
-        case REPLACE_STATE:
-            return action.replaceWith?.nuzlockes ?? state;
+        case REPLACE_STATE: {
+            const incoming = action.replaceWith?.nuzlockes;
+            // New Nuzlocke resets the editor with createDefaultState(), and
+            // that object includes the empty initial catalog. Applying it
+            // deletes every saved run, including the one just added.
+            if (!incoming?.saves?.length) {
+                return state;
+            }
+            return incoming;
+        }
         case SYNC_STATE_FROM_HISTORY:
             return action.syncWith?.nuzlockes ?? state;
         default:
