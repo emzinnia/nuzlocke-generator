@@ -449,7 +449,7 @@ export class DataEditorBase extends React.Component<
         const t0 = performance.now();
         const worker = new SaveFileWorker();
         const reader = new FileReader();
-        const { replaceState, state } = this.props;
+        const { replaceState, state, updateNuzlocke } = this.props;
         const { selectedGame, boxMappings, mergeDataMode } = settings;
 
         console.log(file, reader, settings, worker);
@@ -519,6 +519,7 @@ export class DataEditorBase extends React.Component<
 
                 const newState = { ...state, ...data, style: nextStyle };
                 replaceState(newState);
+                syncCurrentNuzlocke(newState, updateNuzlocke);
                 if (result.detectedGame) {
                     showToast({
                         message: `Detected game: ${result.detectedGame.name}`,
@@ -566,6 +567,7 @@ export class DataEditorBase extends React.Component<
     };
 
     private writeAllData = () => {
+        syncCurrentNuzlocke(this.props.getState(), this.props.updateNuzlocke);
         Promise.resolve(persistor.flush())
             .then(() => {
                 showToast({
@@ -687,6 +689,7 @@ export class DataEditorBase extends React.Component<
         const mergedPokemon = [...existingPokemon, ...newPokemon];
         const newState = { ...state, pokemon: mergedPokemon };
         replaceState(newState);
+        syncCurrentNuzlocke(newState, this.props.updateNuzlocke);
 
         showToast({
             message: `Imported ${newPokemon.length} Pokémon from Showdown format!`,
