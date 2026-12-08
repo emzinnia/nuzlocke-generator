@@ -49,6 +49,7 @@ import {
 import { normalizeImportedJsonData } from "utils/pkhexJsonImport";
 import { mergeImportedPokemon } from "./mergeImportedPokemon";
 import { syncCurrentNuzlocke } from "./syncCurrentNuzlocke";
+import { prepareImportedNuzlockeState } from "./prepareImportedState";
 import { getCheckpointsForSaveImport } from "./importCheckpoints";
 
 export interface DataEditorProps {
@@ -338,14 +339,8 @@ export class DataEditorBase extends React.Component<
         // Omit auxiliary slices when the import does not include them so
         // REPLACE_STATE reducers keep the current run's values instead of
         // wiping custom types/moves/stats/areas (and hotkeys) to defaults.
-        const nextState: Partial<State> = {
-            ...(override ? data : nuz),
-        };
-        if (Array.isArray(data.customMoveMap)) {
-            nextState.customMoveMap = data.customMoveMap;
-        } else {
-            delete nextState.customMoveMap;
-        }
+        // Also drop an embedded save catalog. See prepareImportedNuzlockeState.
+        const nextState = prepareImportedNuzlockeState(nuz, data, override);
         syncCurrentNuzlocke(nuz, this.props.updateNuzlocke);
         this.props.replaceState(nextState);
         this.props.newNuzlocke(
