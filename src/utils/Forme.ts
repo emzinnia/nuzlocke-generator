@@ -88,10 +88,17 @@ export enum Forme {
     "East Sea" = "east",
     "West Sea" = "west",
 
+    Midday = "midday",
+    Midnight = "midnight",
+    Dusk = "dusk",
+
     Lowkey = "lowkey",
     AmpedUp = "amped",
 
+    Blue = "blue",
+    Orange = "orange",
     White = "white",
+    Yellow = "yellow",
     Black = "black",
     Zen = "zen",
 

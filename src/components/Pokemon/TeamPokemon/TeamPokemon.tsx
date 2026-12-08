@@ -11,9 +11,11 @@ import {
     getGameGeneration,
     getContrastColor,
     gameOfOriginToColor,
+    getPokemonBackgroundStyle,
     TemplateName,
     Types,
     Forme,
+    getAssetUrl,
 } from "utils";
 import { GenderElement, ErrorBoundary } from "components/Common/Shared";
 import { selectPokemon } from "actions";
@@ -29,6 +31,8 @@ import { PokemonPokeball } from "./PokemonPokeball";
 import { PokemonFriendship } from "./PokemonFriendship";
 import { normalizePokeballName } from "utils";
 import { PokemonExtraDataStats } from "./PokemonExtraDataStats";
+import { PokemonShinyIndicator } from "components/Pokemon/PokemonShinyIndicator";
+import { getPokemonImageBackgroundStyle } from "../getPokemonImageBackgroundStyle";
 
 export interface TeamPokemonInfoProps {
     generation: Generation;
@@ -46,9 +50,14 @@ const GameOfOriginBadge = ({
     pokemon: Pokemon;
     style: Styles;
 }) => {
+    const usesGameOriginBackground = getPokemonBackgroundStyle({
+        pokemon,
+        style,
+    }).usesGameOriginBackground;
+
     if (
         !style.displayGameOriginForBoxedAndDead ||
-        style.displayBackgroundInsteadOfBadge ||
+        usesGameOriginBackground ||
         !pokemon.gameOfOrigin ||
         pokemon.gameOfOrigin === "None"
     ) {
@@ -77,33 +86,6 @@ const GameOfOriginBadge = ({
     );
 };
 
-function getSpriteStyle({ spritesMode, scaleSprites, teamImages }) {
-    if (spritesMode) {
-        if (scaleSprites) {
-            return {
-                backgroundSize: "auto",
-                backgroundRepeat: "no-repeat",
-            };
-        } else {
-            return {
-                backgroundSize: "cover",
-                backgroundRepeat: "no-repeat",
-            };
-        }
-    }
-    if (teamImages === "dream world") {
-        return {
-            backgroundSize: "contain",
-            backgroundRepeat: "no-repeat",
-        };
-    } else {
-        return {
-            backgroundSize: "cover",
-            backgroundRepeat: "no-repeat",
-        };
-    }
-}
-
 export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
     public render() {
         const { pokemon, style, customTypes, linkedPokemon, game, generation } =
@@ -119,11 +101,13 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
         const gameOfOriginColor = pokemon.gameOfOrigin
             ? gameOfOriginToColor(pokemon.gameOfOrigin)
             : "";
-        const useGameOfOriginBackground = Boolean(
-            style.displayGameOriginForBoxedAndDead &&
-                style.displayBackgroundInsteadOfBadge &&
-                gameOfOriginColor,
-        );
+        const pokemonBackground = getPokemonBackgroundStyle({
+            customTypes,
+            pokemon,
+            style,
+        });
+        const useGameOfOriginBackground =
+            pokemonBackground.usesGameOriginBackground && Boolean(gameOfOriginColor);
         const isCompactTheme =
             style.template === TemplateName.Compact ||
             style.template === TemplateName.CompactWithIcons;
@@ -160,11 +144,11 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                     style={{
                         backgroundColor: isCardsTheme
                             ? undefined
-                            : useGameOfOriginBackground
-                              ? gameOfOriginColor
-                              : accentColor,
+                            : pokemonBackground.source === "type"
+                              ? undefined
+                              : pokemonBackground.background,
                         // backgroundImage: isCardsTheme ? undefined : `linear-gradient(to right, #2d2d2d 1px, transparent 1px), linear-gradient(to bottom, #2d2d2d 1px, transparent 1px)`,
-                        backgroundImage: isCompactTheme
+                        backgroundImage: isCompactTheme || pokemonBackground.source === "type"
                             ? getBackgroundGradient(
                                   pokemon.types != null && !pokemon.egg
                                       ? pokemon?.types[1]
@@ -179,9 +163,7 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                             ? getContrastColor(
                                   typeToColor(getTypeOrNone(), customTypes),
                               )
-                            : useGameOfOriginBackground
-                              ? getContrastColor(gameOfOriginColor)
-                            : getContrastColor(accentColor),
+                            : pokemonBackground.color,
                     }}
                 >
                     <div className="pokemon-info-inner">
@@ -194,6 +176,9 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                             </span>
                             <span className="pokemon-name">
                                 {!pokemon.egg ? pokemon.species : "???"}
+                                <PokemonShinyIndicator
+                                    shiny={pokemon.shiny}
+                                />
                                 {pokemon.item && style.itemStyle === "text"
                                     ? ` @ ${pokemon.item}`
                                     : null}
@@ -203,7 +188,7 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                                     <img
                                         alt={"alpha"}
                                         style={{ height: "1rem" }}
-                                        src={"icons/alpha-icon.png"}
+                                        src={getAssetUrl("icons/alpha-icon.png")}
                                     />
                                 </span>
                             )}
@@ -215,7 +200,9 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                                     <img
                                         alt={`Tera: ${pokemon.teraType}`}
                                         style={{ height: "1rem" }}
-                                        src={`icons/tera/${pokemon.teraType?.toLowerCase()}.png`}
+                                        src={getAssetUrl(
+                                            `icons/tera/${pokemon.teraType?.toLowerCase()}.png`,
+                                        )}
                                     />
                                 </span>
                             )}
@@ -245,6 +232,11 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                                 <strong>{pokemon.nature}</strong> nature
                             </div>
                         ) : null}
+                        {pokemon.characteristic ? (
+                            <div className="pokemon-characteristic">
+                                {pokemon.characteristic}
+                            </div>
+                        ) : null}
                         {pokemon.ability ? (
                             <div className="pokemon-ability">
                                 {pokemon.ability}
@@ -253,8 +245,18 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                         {pokemon.notes && (
                             <div
                                 className="pokemon-notes"
+                                style={{ whiteSpace: "pre-wrap" }}
                                 dangerouslySetInnerHTML={{
                                     __html: pokemon.notes,
+                                }}
+                            />
+                        )}
+                        {pokemon.extraNotes && (
+                            <div
+                                className="pokemon-notes pokemon-extra-notes"
+                                style={{ whiteSpace: "pre-wrap" }}
+                                dangerouslySetInnerHTML={{
+                                    __html: pokemon.extraNotes,
                                 }}
                             />
                         )}
@@ -385,6 +387,7 @@ export function TeamPokemonBaseMinimal(
                     <span className="pokemon-nickname">{pokemon.nickname}</span>
                     <span className="pokemon-name">
                         {!pokemon.egg ? pokemon.species : "???"}
+                        <PokemonShinyIndicator shiny={pokemon.shiny} />
                     </span>
                     {pokemon.level ? (
                         <span className="pokemon-level">
@@ -456,7 +459,7 @@ export class TeamPokemonBase extends React.Component<
         const getFirstType = poke.types ? poke.types[0] : "Normal";
         const getSecondType = poke.types ? poke.types[1] : "Normal";
         const { spritesMode, scaleSprites, teamImages } = style;
-        const spriteStyle = getSpriteStyle({
+        const spriteStyle = getPokemonImageBackgroundStyle({
             spritesMode,
             scaleSprites,
             teamImages,
@@ -486,6 +489,7 @@ export class TeamPokemonBase extends React.Component<
             "level",
             "metLevel",
             "nature",
+            "characteristic",
             "ability",
             "item",
             "types",
@@ -494,6 +498,7 @@ export class TeamPokemonBase extends React.Component<
             "causeOfDeath",
             "shiny",
             "champion",
+            "staticEncounter",
             "num",
             "wonderTradedFor",
             "mvp",
@@ -712,7 +717,7 @@ export class TeamPokemonBase extends React.Component<
                             style={{ height: "1rem" }}
                             alt=""
                             role="presentation"
-                            src="./assets/mvp-crown.png"
+                            src={getAssetUrl("assets/mvp-crown.png")}
                         />
                     </div>
                 )}

@@ -20,7 +20,7 @@ export const addForme = (
             return `paldean-${species}`;
         }
         if (normalizedForme === "Paldean-Aqua") {
-            return `palden-aqua-${species}`;
+            return `paldean-aqua-${species}`;
         }
         if (normalizedForme === "Paldean-Blaze") {
             return `paldean-blaze-${species}`;
@@ -80,6 +80,10 @@ export const addForme = (
 
                 "Origin",
                 "Sky",
+
+                "Sunny",
+                "Rainy",
+                "Snowy",
 
                 "Attack",
                 "Defense",

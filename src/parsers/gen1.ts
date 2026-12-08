@@ -65,6 +65,7 @@ export const parseGen1Badges = (badgesByte: number) =>
         (badge) => ({ ...badge }),
     );
 
+
 const checksum = (data: Uint8Array) => {
     let checksumN = 255;
     for (let i = 0x2598; i < OFFSETS.CHECKSUM; ++i) {
@@ -293,13 +294,17 @@ const getUniqueSavePokemonId = (
 export const transformPokemon = (
     pokemonObject: Gen1PokemonObject,
     status: string,
+    // 1-based box ordinal: party defaults to 1; PC boxes pass boxIndex+1.
     boxIndex = 1,
     idTracker = new Map<string, number>(),
 ) => {
     return pokemonObject.pokemonList
         .map((poke, index) => {
             return {
-                position: (index + 1) * boxIndex,
+                // Linear positions keep entries unique across boxes. The old
+                // (index+1)*boxIndex formula collided heavily (e.g. box0 slot1
+                // and box1 slot0 both became position 2).
+                position: (boxIndex - 1) * BOX_CAPACITY + (index + 1),
                 species: poke.species,
                 status: status,
                 level: poke.level,

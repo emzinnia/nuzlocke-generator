@@ -14,10 +14,18 @@ const mocks = vi.hoisted(() => {
                 Sneasel: 215,
                 Basculin: 550,
                 Decidueye: 724,
+                Chikorita: 152,
+                Treecko: 252,
+                Torchic: 255,
+                Shaymin: 492,
+                Turtwig: 387,
                 Unfezant: 521,
                 Gyarados: 130,
                 Dugtrio: 51,
+                Obstagoon: 862,
+                Slowpoke: 79,
                 Indeedee: 876,
+                Kleavor: 900,
                 Basculegion: 902,
                 "Mime Jr.": 439,
                 "Mr. Mime": 122,
@@ -25,9 +33,13 @@ const mocks = vi.hoisted(() => {
             return map[species] ?? 0;
         }),
         getForme: vi.fn((forme?: string) => (forme ? `-${forme}` : "")),
-        addForme: vi.fn((species: string, forme?: string) =>
-            species ? `${species}${forme ? `-${forme}` : ""}` : "",
-        ),
+        addForme: vi.fn((species: string, forme?: string) => {
+            if (!species || forme === "Normal") {
+                return species;
+            }
+
+            return `${species}${forme ? `-${forme}` : ""}`;
+        }),
         normalizeSpeciesName: vi.fn((species: string) =>
             species
                 .trim()
@@ -63,7 +75,7 @@ vi.mock("utils", () => ({
         Alolan: "alolan",
         Galarian: "galarian",
     },
-    significantGenderDifferenceList: ["Pikachu"],
+    significantGenderDifferenceList: ["Frillish", "Jellicent", "Unfezant"],
     speciesToNumber: mocks.speciesToNumber,
     getForme: mocks.getForme,
     addForme: mocks.addForme,
@@ -93,6 +105,9 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
     let consoleLogSpy: ReturnType<typeof vi.spyOn> | undefined;
 
     beforeEach(() => {
+        vi.stubEnv("VITE_STATIC_ASSETS_BASE_URL", "");
+        vi.stubEnv("VITE_ASSET_BASE_URL", "");
+
         // Some utility imports still log feature flags; silence for deterministic tests.
         consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -106,6 +121,7 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
     });
 
     afterEach(() => {
+        vi.unstubAllEnvs();
         consoleLogSpy?.mockRestore();
     });
 
@@ -198,6 +214,26 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             expect(result).toBe(`cors(${expectedUrl})`);
         });
 
+        it("builds PokeAPI sprite URLs for generation one games and wraps them", async () => {
+            const red = await getPokemonImage({
+                species: "Pikachu",
+                name: imageGame("Red"),
+                style: imageStyle({ spritesMode: true }),
+            });
+            const yellow = await getPokemonImage({
+                species: "Pikachu",
+                name: imageGame("Yellow"),
+                style: imageStyle({ spritesMode: true }),
+            });
+
+            expect(red).toBe(
+                "cors(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-i/red-blue/transparent/25.png)",
+            );
+            expect(yellow).toBe(
+                "cors(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-i/yellow/transparent/25.png)",
+            );
+        });
+
         it("builds Scarlet/Violet sprite URLs and wraps them", async () => {
             const nonShiny = await getPokemonImage({
                 species: "Pikachu",
@@ -220,7 +256,31 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             );
         });
 
+        it("uses PokemonDB Emerald sprite assets for Ruby/Sapphire/Emerald sprite mode", async () => {
+            const normal = await getPokemonImage({
+                species: "Treecko",
+                name: imageGame("Ruby"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: false,
+            });
+            const shiny = await getPokemonImage({
+                species: "Treecko",
+                name: imageGame("Emerald"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(normal).toBe(
+                "cors(https://img.pokemondb.net/sprites/emerald/normal/treecko.png)",
+            );
+            expect(shiny).toBe(
+                "cors(https://img.pokemondb.net/sprites/emerald/shiny/treecko.png)",
+            );
+        });
+
         it("builds DP/HGSS sprite URLs and wraps them", async () => {
+            mocks.getForme.mockReturnValueOnce("").mockReturnValueOnce("");
+
             const nonShiny = await getPokemonImage({
                 species: "Pikachu",
                 name: imageGame("Diamond"),
@@ -238,6 +298,37 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
                 "cors(https://www.serebii.net/pokearth/sprites/dp/025.png)",
             );
             expect(shiny).toBe("cors(https://www.serebii.net/Shiny/DP/025.png)");
+        });
+
+        it("includes the East Sea Shellos forme in DP/HGSS sprite URLs", async () => {
+            mocks.speciesToNumber
+                .mockReturnValueOnce(422)
+                .mockReturnValueOnce(422)
+                .mockReturnValueOnce(422)
+                .mockReturnValueOnce(422);
+            mocks.getForme.mockReturnValueOnce("-e").mockReturnValueOnce("-e");
+
+            const nonShiny = await getPokemonImage({
+                species: "Shellos",
+                name: imageGame("SoulSilver"),
+                style: imageStyle({ spritesMode: true }),
+                forme: imageForme("East Sea"),
+                shiny: false,
+            });
+            const shiny = await getPokemonImage({
+                species: "Shellos",
+                name: imageGame("Pearl"),
+                style: imageStyle({ spritesMode: true }),
+                forme: imageForme("East Sea"),
+                shiny: true,
+            });
+
+            expect(nonShiny).toBe(
+                "cors(https://www.serebii.net/pokearth/sprites/dp/422-e.png)",
+            );
+            expect(shiny).toBe(
+                "cors(https://www.serebii.net/Shiny/DP/422-e.png)",
+            );
         });
 
         it("builds FRLG sprite URLs via pokemondb and wraps them", async () => {
@@ -260,6 +351,28 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             );
             expect(shiny).toBe(
                 "cors(https://img.pokemondb.net/sprites/firered-leafgreen/shiny/pikachu.png)",
+            );
+        });
+
+        it("uses Emerald sprite assets for Gen 2 and Gen 3 Pokemon in FRLG sprite mode", async () => {
+            const gen2 = await getPokemonImage({
+                species: "Chikorita",
+                name: imageGame("FireRed"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: false,
+            });
+            const gen3 = await getPokemonImage({
+                species: "Torchic",
+                name: imageGame("LeafGreen"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(gen2).toBe(
+                "cors(https://img.pokemondb.net/sprites/emerald/normal/chikorita.png)",
+            );
+            expect(gen3).toBe(
+                "cors(https://img.pokemondb.net/sprites/emerald/shiny/torchic.png)",
             );
         });
 
@@ -286,12 +399,106 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             );
         });
 
-        it("uses pokearth sprites for Gen 1 and Gen 2 games whose old serebii paths 404", async () => {
+        it("uses the SWSH sprite table for BDSP and Legends: Arceus sprite mode", async () => {
+            const bdsp = await getPokemonImage({
+                species: "Turtwig",
+                name: imageGame("Shining Pearl"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: false,
+            });
+            const legendsArceus = await getPokemonImage({
+                species: "Kleavor",
+                name: imageGame("Legends: Arceus"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(bdsp).toBe(
+                "cors(https://www.serebii.net/swordshield/pokemon/387.png)",
+            );
+            expect(legendsArceus).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/900.png)",
+            );
+        });
+
+        it("keeps forme suffixes when building shiny Sword/Shield sprite URLs", async () => {
+            const result = await getPokemonImage({
+                species: "Slowpoke",
+                forme: imageForme("Galarian"),
+                name: imageGame("Sword"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(result).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/079-Galarian.png)",
+            );
+        });
+
+        it("omits the Galarian suffix for Obstagoon Sword/Shield sprites", async () => {
+            const nonShiny = await getPokemonImage({
+                species: "Obstagoon",
+                forme: imageForme("Galarian"),
+                name: imageGame("Sword"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: false,
+            });
+            const shiny = await getPokemonImage({
+                species: "Obstagoon",
+                forme: imageForme("Galarian"),
+                name: imageGame("Shield"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(nonShiny).toBe(
+                "cors(https://www.serebii.net/swordshield/pokemon/862.png)",
+            );
+            expect(shiny).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/862.png)",
+            );
+        });
+
+        it("uses SWSH shiny assets for shiny Pokemon in Sword sprite mode", async () => {
+            const result = await getPokemonImage({
+                species: "Shaymin",
+                name: imageGame("Sword"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(result).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/492.png)",
+            );
+        });
+
+        it("builds female Indeedee Sword/Shield sprite URLs", async () => {
+            const nonShiny = await getPokemonImage({
+                species: "Indeedee",
+                gender: imageGender("Female"),
+                name: imageGame("Sword"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: false,
+            });
+            const shiny = await getPokemonImage({
+                species: "Indeedee",
+                gender: imageGender("f"),
+                name: imageGame("Shield"),
+                style: imageStyle({ spritesMode: true }),
+                shiny: true,
+            });
+
+            expect(nonShiny).toBe(
+                "cors(https://www.serebii.net/swordshield/pokemon/876-f.png)",
+            );
+            expect(shiny).toBe(
+                "cors(https://www.serebii.net/Shiny/SWSH/876-f.png)",
+            );
+        });
+
+        it("uses Pokéarth sprites for Green, Gold and Silver", async () => {
             const cases = [
-                ["Blue", "rb"],
-                ["Red", "rb"],
                 ["Green", "green"],
-                ["Yellow", "yellow"],
                 ["Gold", "gold"],
                 ["Silver", "silver"],
             ] as const;
@@ -436,6 +643,21 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
     });
 
     describe("teamImages modes (local assets)", () => {
+        it("prefixes local team image assets when external asset storage is configured", async () => {
+            vi.stubEnv(
+                "VITE_STATIC_ASSETS_BASE_URL",
+                "https://assets.example.com/nuzlocke",
+            );
+
+            const result = await getPokemonImage({
+                species: "Pikachu",
+            });
+
+            expect(result).toBe(
+                "url(https://assets.example.com/nuzlocke/img/pikachu.jpg)",
+            );
+        });
+
         it("returns sugimori female folder for known gender-dimorphic species", async () => {
             const result = await getPokemonImage({
                 species: "Unfezant",
@@ -475,14 +697,78 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
             expect(result).toBe("url(img/shuffle/mime-jr.png)");
         });
 
-        it("returns tcg assets, adding -f for significant gender differences", async () => {
+        it("returns shuffle assets with Mr. Mime special-cased", async () => {
             const result = await getPokemonImage({
-                species: "Pikachu",
+                species: "Mr. Mime",
+                style: imageStyle({ teamImages: "shuffle" }),
+            });
+
+            expect(result).toBe("url(img/shuffle/mr-mime.png)");
+        });
+
+        it("returns the Galarian Darumaka Sugimori override", async () => {
+            const result = await getPokemonImage({
+                species: "Darumaka",
+                forme: imageForme("Galarian"),
+                style: imageStyle({ teamImages: "sugimori" }),
+            });
+
+            expect(result).toBe("url(img/sugimori/554-galar.jpg)");
+        });
+
+        it("returns tcg assets, adding -f when a female asset exists", async () => {
+            const result = await getPokemonImage({
+                species: "Unfezant",
                 gender: imageGender("Female"),
                 style: imageStyle({ teamImages: "tcg" }),
             });
 
-            expect(result).toBe("url(img/tcg/pikachu-f.jpg)");
+            expect(result).toBe("url(img/tcg/unfezant-f.jpg)");
+        });
+
+        it("returns base tcg assets for female Frillish and Jellicent", async () => {
+            const frillish = await getPokemonImage({
+                species: "Frillish",
+                gender: imageGender("Female"),
+                style: imageStyle({ teamImages: "tcg" }),
+            });
+            const jellicent = await getPokemonImage({
+                species: "Jellicent",
+                gender: imageGender("Female"),
+                style: imageStyle({ teamImages: "tcg" }),
+            });
+
+            expect(frillish).toBe("url(img/tcg/frillish.jpg)");
+            expect(jellicent).toBe("url(img/tcg/jellicent.jpg)");
+        });
+
+        it("keeps base Giratina on the Altered Forme TCG asset", async () => {
+            const result = await getPokemonImage({
+                species: "Giratina",
+                style: imageStyle({ teamImages: "tcg" }),
+            });
+
+            expect(result).toBe("url(img/tcg/giratina.jpg)");
+        });
+
+        it("keeps Normal Giratina on the Altered Forme TCG asset", async () => {
+            const result = await getPokemonImage({
+                species: "Giratina",
+                forme: imageForme("Normal"),
+                style: imageStyle({ teamImages: "tcg" }),
+            });
+
+            expect(result).toBe("url(img/tcg/giratina.jpg)");
+        });
+
+        it("keeps Origin Giratina on the Origin Forme TCG asset", async () => {
+            const result = await getPokemonImage({
+                species: "Giratina",
+                forme: imageForme("Origin"),
+                style: imageStyle({ teamImages: "tcg" }),
+            });
+
+            expect(result).toBe("url(img/tcg/giratina-origin.jpg)");
         });
     });
 
@@ -533,12 +819,8 @@ describe("@src/utils/getters/getPokemonImage.ts", () => {
                 forme: imageForme("Galarian"),
             });
 
-            // The base normalizer in getPokemonImage keeps '.' but lowercases the final string.
-            expect(mocks.addForme).toHaveBeenCalledWith(
-                "Mr.-Mime",
-                "Galarian",
-            );
-            expect(result).toBe("url(img/mr.-mime-galarian.jpg)");
+            expect(mocks.addForme).not.toHaveBeenCalled();
+            expect(result).toBe("url(img/galarian-mr.mime.jpg)");
         });
     });
 

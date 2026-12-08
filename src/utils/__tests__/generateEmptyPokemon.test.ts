@@ -31,6 +31,29 @@ describe("getNextPokemonPosition", () => {
         getNextPokemonPosition(pokemon);
         expect(pokemon.map((p) => p.id)).toEqual(before);
     });
+
+    it("returns max(position)+1 even when positions have gaps", () => {
+        const pokemon = [
+            { position: 0 },
+            { position: 2 },
+            { position: 5 },
+        ] as Pokemon[];
+
+        expect(getNextPokemonPosition(pokemon)).toBe(6);
+    });
+
+    it("does not collide with an existing neighbor at position+1", () => {
+        // Copying the mon at position 0 used to assign position 1, colliding
+        // with the existing mon already at 1.
+        const pokemon = [
+            { position: 0 },
+            { position: 1 },
+            { position: 2 },
+        ] as Pokemon[];
+
+        expect(getNextPokemonPosition(pokemon)).toBe(3);
+    });
+
 });
 
 describe("generateEmptyPokemon", () => {

@@ -1,9 +1,9 @@
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "utils/testUtils";
-import { CurrentPokemonEditBase } from "../CurrentPokemonEdit";
+import { CurrentPokemonEditBase, EvolutionSelection, getEvolutionOptions } from "../CurrentPokemonEdit";
 import { Pokemon } from "models";
-import { generateEmptyPokemon } from "utils";
+import { generateEmptyPokemon, Forme } from "utils";
 import type { addPokemon, editPokemon, selectPokemon } from "actions";
 import type { AnyAction, Reducer } from "redux";
 import { appReducers } from "reducers";
@@ -219,5 +219,37 @@ describe("<CurrentPokemonEdit />", () => {
             expect(editPokemon).toHaveBeenCalledWith({ met: "" }, selectedId);
         });
         expect(selectPokemon).toHaveBeenCalledWith(selectedId);
+    });
+});
+
+describe(EvolutionSelection.name, () => {
+    it("evolves Alolan Meowth into Alolan Persian", () => {
+        const handleEvolve = vi.fn(() => vi.fn());
+
+        render(
+            <EvolutionSelection
+                currentPokemon={{ species: "Meowth", forme: "Alolan" }}
+                onEvolve={handleEvolve}
+            />,
+        );
+
+        fireEvent.click(screen.getByText("Evolve"));
+
+        expect(handleEvolve).toHaveBeenCalledWith("Persian", "Alolan");
+    });
+
+    it("evolves Galarian Meowth into regular Perrserker", () => {
+        const handleEvolve = vi.fn(() => vi.fn());
+
+        render(
+            <EvolutionSelection
+                currentPokemon={{ species: "Meowth", forme: "Galarian" }}
+                onEvolve={handleEvolve}
+            />,
+        );
+
+        fireEvent.click(screen.getByText("Evolve"));
+
+        expect(handleEvolve).toHaveBeenCalledWith("Perrserker", "Normal");
     });
 });

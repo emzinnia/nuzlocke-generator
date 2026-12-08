@@ -8,6 +8,7 @@ import {
     editBox,
     deleteBox,
     deletePokemon,
+    reorderBoxes,
     updateBoxes,
 } from "actions";
 import { Box as BoxType } from "models";
@@ -38,6 +39,7 @@ import {
     PokemonIconProps,
 } from "components/Pokemon/PokemonIcon/PokemonIcon";
 import { showToast } from "components/Common/Shared/appToaster";
+import { getAssetCssUrl } from "utils";
 
 export type BoxProps = {
     pokemon: Pokemon[];
@@ -157,20 +159,10 @@ export const Box: React.FC<BoxProps> = (props) => {
             if (itemType === "BOX") {
                 const boxItem = item as { id: number; position: number };
                 if (props.id == null || boxItem.id == null || boxItem.id === props.id) {
-                    return; // Don't swap with self
+                    return;
                 }
-                
-                // Swap positions between the two boxes
-                dispatch(
-                    editBox(props.id, {
-                        position: boxItem.position,
-                    }),
-                );
-                dispatch(
-                    editBox(boxItem.id, {
-                        position: props.position,
-                    }),
-                );
+
+                dispatch(reorderBoxes(boxItem.id, props.id));
             }
         },
         collect: (monitor) => ({
@@ -187,7 +179,7 @@ export const Box: React.FC<BoxProps> = (props) => {
 
         pokemon
             .filter((p) => p.status === name)
-            .forEach((p) => deletePokemon(p.id));
+            .forEach((p) => dispatch(deletePokemon(p.id)));
 
         setDeleteConfirmationOpen(false);
     };
@@ -208,7 +200,7 @@ export const Box: React.FC<BoxProps> = (props) => {
         const bg = background || getDefaultBackground(name);
         return bg?.startsWith("http")
             ? `url(${bg})`
-            : `url(./assets/img/box/${bg}.png)`;
+            : getAssetCssUrl(`assets/img/box/${bg}.png`);
     };
 
     const getDefaultBackground = (boxName: string) => {
@@ -332,22 +324,7 @@ export const Box: React.FC<BoxProps> = (props) => {
                 }
             >
                 <span
-                    style={{
-                        alignItems: "center",
-                        background: canDrop
-                            ? "black"
-                            : "rgba(33, 33, 33, 0.33)",
-                        borderRadius: ".25rem",
-                        color: "#eee",
-                        display: "inline-flex",
-                        minHeight: "2rem",
-                        gap: "0.25rem",
-                        margin: ".25rem",
-                        padding: ".25rem .5rem",
-                        textAlign: "center",
-                        minWidth: "5rem",
-                        userSelect: "none",
-                    }}
+                    className={`box-label${canDrop ? " box-label-can-drop" : ""}`}
                 >
                     <span
                         ref={dragRef}
@@ -360,6 +337,7 @@ export const Box: React.FC<BoxProps> = (props) => {
                             borderRadius: "0.125rem",
                         }}
                         title="Drag to reorder"
+                        aria-label={`Drag ${name} box to reorder`}
                     >
                         <Icon style={{ opacity: 0.5 }} icon="drag-handle-vertical" />
                     </span>

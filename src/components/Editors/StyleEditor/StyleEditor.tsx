@@ -633,7 +633,7 @@ export class StyleEditorBase extends React.Component<
                         htmlFor="boxedPokemonPerLine"
                         className={cx(Classes.LABEL, Classes.INLINE)}
                     >
-                        Pokemon Per Line (Boxed)
+                        Pokémon Per Line (Boxed)
                     </label>
                     <input
                         name="boxedPokemonPerLine"
@@ -652,7 +652,7 @@ export class StyleEditorBase extends React.Component<
                         htmlFor="linkedPokemonText"
                         className={cx(Classes.LABEL, Classes.INLINE)}
                     >
-                        Linked Pokemon Text
+                        Linked Pokémon Text
                     </label>
                     <input
                         name="linkedPokemonText"
@@ -824,6 +824,25 @@ export class StyleEditorBase extends React.Component<
                 </div>
 
                 <div className={styleEdit}>
+                    <label
+                        htmlFor="pokemonBackgroundSource"
+                        className={cx(Classes.LABEL, Classes.INLINE)}
+                    >
+                        Pokémon Backgrounds
+                    </label>
+                    <HTMLSelect
+                        name="pokemonBackgroundSource"
+                        onChange={(e) => editEvent(e, props)}
+                        value={props.style.pokemonBackgroundSource ?? "auto"}
+                    >
+                        <option value="auto">Use game origin settings</option>
+                        <option value="accent">Accent Color</option>
+                        <option value="game-origin">Game Origin</option>
+                        <option value="type">Pokémon Types</option>
+                    </HTMLSelect>
+                </div>
+
+                <div className={styleEdit}>
                     <Checkbox
                         checked={props.style.displayGameOriginForBoxedAndDead}
                         name="displayGameOriginForBoxedAndDead"
@@ -851,8 +870,14 @@ export class StyleEditorBase extends React.Component<
                     <Checkbox
                         checked={props.style.displayBackgroundInsteadOfBadge}
                         name="displayBackgroundInsteadOfBadge"
-                        label="Display Background Color Instead of Badge"
+                        label="Display Boxed Background Color Instead of Badge"
                         onChange={(e) => editCheckboxEvent(e, props, "displayBackgroundInsteadOfBadge")}
+                    />
+                    <Checkbox
+                        checked={props.style.displayTeamBackgroundInsteadOfBadge}
+                        name="displayTeamBackgroundInsteadOfBadge"
+                        label="Display Team Background Color Instead of Badge"
+                        onChange={(e) => editCheckboxEvent(e, props, "displayTeamBackgroundInsteadOfBadge")}
                     />
                 </div>
 

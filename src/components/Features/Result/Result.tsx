@@ -44,6 +44,7 @@ import { PokemonImage } from "components/Common/Shared/PokemonImage";
 import { normalizeSpeciesName } from "utils/getters/normalizeSpeciesName";
 import { Select } from "@blueprintjs/select";
 import { getResultImageDownloadOptions } from "./downloadImage";
+import { downloadImageDataUrl } from "utils/downloadImage";
 
 async function load() {
     const resource = await import("@emmaramirez/dom-to-image");
@@ -247,11 +248,7 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                 resultNode,
                 getResultImageDownloadOptions(resultNode),
             );
-            console.log(dataUrl, resultNode);
-            const link = document.createElement("a");
-            link.download = `nuzlocke-${uuid()}.png`;
-            link.href = dataUrl;
-            link.click();
+            await downloadImageDataUrl(dataUrl, `nuzlocke-${uuid()}.png`);
             this.setState({ downloadError: null, isDownloading: false });
         } catch (e) {
             console.log(e);
@@ -360,6 +357,9 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                                     }
                                     key={poke.id}
                                     {...poke}
+                                    gameOfOrigin={
+                                        poke.gameOfOrigin || this.props.game.name
+                                    }
                                 />
                             );
                         if (box?.name === "Team" || box?.inheritFrom === "Team")

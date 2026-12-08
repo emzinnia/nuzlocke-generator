@@ -7,6 +7,7 @@ import {
     getAdditionalFormes,
     getGameGeneration,
     getListOfTypes,
+    getNextPokemonPosition,
     listOfAbilities,
     listOfItems,
     listOfLocations,
@@ -15,6 +16,7 @@ import {
     listOfPokemon,
     matchSpeciesToTypes,
     Species,
+    getAssetUrl,
 } from "utils";
 import { Pokemon, Editor } from "models";
 import { CurrentPokemonInput } from "./CurrentPokemonInput";
@@ -47,7 +49,12 @@ import { getImages, Image } from "components/Common/Shared/ImagesDrawer";
 import { DexieImagePickerPopover } from "components/Common/Shared/DexieImagePickerPopover";
 import { normalizePokeballName } from "utils";
 
-const pokeball = "./assets/pokeball.png";
+const pokeball = getAssetUrl("assets/pokeball.png");
+
+const formatPokeballOption = (ball: string) => {
+    const label = `${ball.charAt(0).toUpperCase() + ball.slice(1)} Ball`;
+    return normalizePokeballName(label) ?? label;
+};
 
 export interface CopyPokemonButtonProps {
     onClick: (event: React.MouseEvent<HTMLElement>) => void;
@@ -67,7 +74,7 @@ export const CopyPokemonButton: React.FunctionComponent<
             }
         >
             <Icon
-                title="Copy Pokemon"
+                title="Copy Pokémon"
                 icon="duplicate"
                 className={cx(Styles.copyButton)}
                 onClick={onClick}
@@ -97,22 +104,87 @@ export interface CurrentPokemonEditState {
     images?: Image[];
 }
 
-const getEvos = (species): string[] | undefined => {
-    return EvolutionTree?.[species];
+export interface EvolutionOption {
+    species: Species;
+    forme?: keyof typeof Forme;
+}
+
+const getFormeKey = (
+    forme?: Pokemon["forme"] | keyof typeof Forme,
+): keyof typeof Forme | undefined => {
+    if (!forme) {
+        return undefined;
+    }
+
+    if (forme in Forme) {
+        return forme as keyof typeof Forme;
+    }
+
+    return Object.entries(Forme).find(([, value]) => value === forme)?.[0] as
+        | keyof typeof Forme
+        | undefined;
+};
+
+export const getEvolutionOptions = (
+    currentPokemon?: Pick<Pokemon, "species"> & {
+        forme?: Pokemon["forme"] | keyof typeof Forme;
+    },
+): EvolutionOption[] => {
+    const species = currentPokemon?.species as Species | undefined;
+    const forme = getFormeKey(currentPokemon?.forme);
+
+    if (!species) {
+        return [];
+    }
+
+    if (species === "Meowth") {
+        if (forme === "Alolan") {
+            return [{ species: "Persian", forme: "Alolan" }];
+        }
+
+        if (forme === "Galarian") {
+            return [{ species: "Perrserker", forme: "Normal" }];
+        }
+
+        return [{ species: "Persian", forme: "Normal" }];
+    }
+
+    return (
+        EvolutionTree?.[species]?.map((evolution) => ({
+            species: evolution,
+        })) ?? []
+    );
+};
+
+export const getFormeInputConfig = (species: Pokemon["species"]) => {
+    const isCustomSpecies =
+        Boolean(species) && !listOfPokemon.includes(species as Species);
+
+    if (isCustomSpecies) {
+        return {
+            type: "text" as const,
+            options: undefined,
+        };
+    }
+
+    return {
+        type: "select" as const,
+        options: ["Normal", ...getAdditionalFormes(species)],
+    };
 };
 
 export function EvolutionSelection({ currentPokemon, onEvolve }) {
-    const evos = getEvos(currentPokemon?.species);
+    const evos = getEvolutionOptions(currentPokemon);
 
     if (!evos?.length) {
         return null;
     }
 
     if (evos?.length === 1) {
-        const species = evos?.[0];
+        const { species, forme } = evos[0];
         return (
             <Button
-                onClick={onEvolve(species)}
+                onClick={onEvolve(species, forme)}
                 className={Classes.MINIMAL}
                 intent={Intent.PRIMARY}
             >
@@ -133,11 +205,11 @@ export function EvolutionSelection({ currentPokemon, onEvolve }) {
                                 role="button"
                                 tabIndex={-2}
                                 className={Styles.evoMenuItem}
-                                key={evo}
-                                onClick={onEvolve(evo)}
-                                onKeyPress={onEvolve(evo)}
+                                key={`${evo.species}-${evo.forme ?? "current"}`}
+                                onClick={onEvolve(evo.species, evo.forme)}
+                                onKeyPress={onEvolve(evo.species, evo.forme)}
                             >
-                                {evo}
+                                {evo.species}
                             </div>
                         ))}
                     </>
@@ -201,7 +273,9 @@ export class CurrentPokemonEditBase extends React.Component<
             const newPokemon = {
                 ...currentPokemon,
                 id: uuid(),
-                position: currentPokemon.position! + 1,
+                // Allocate past the current max so copies never collide with an
+                // existing mon at position+1 (breaks hotkey nav and ordering).
+                position: getNextPokemonPosition(this.props.pokemon),
             };
             this.props.addPokemon(newPokemon);
         }
@@ -219,14 +293,14 @@ export class CurrentPokemonEditBase extends React.Component<
         );
     }
 
-    private evolvePokemon = (species: Species) => (_e) => {
+    private evolvePokemon =
+        (species: Species, nextForme?: keyof typeof Forme) => (_e) => {
         const pokemon = this.getCurrentPokemon();
+        const forme = nextForme || getFormeKey(pokemon?.forme) || "Normal";
         const edit = {
             species,
-            types: matchSpeciesToTypes(
-                species,
-                (pokemon?.forme || "Normal") as keyof typeof Forme,
-            ),
+            ...(nextForme ? { forme: nextForme } : {}),
+            types: matchSpeciesToTypes(species, forme as keyof typeof Forme),
         };
 
         this.props.editPokemon(edit, this.state.selectedId);
@@ -263,6 +337,7 @@ export class CurrentPokemonEditBase extends React.Component<
             key: `${p.nickname} (${p.species})`,
             value: p.id,
         }));
+        const formeInputConfig = getFormeInputConfig(currentPokemon.species);
 
         return (
             <div className="expanded-edit">
@@ -271,11 +346,8 @@ export class CurrentPokemonEditBase extends React.Component<
                     inputName="forme"
                     placeholder=""
                     value={currentPokemon.forme}
-                    type="select"
-                    options={[
-                        "Normal",
-                        ...getAdditionalFormes(currentPokemon.species),
-                    ]}
+                    type={formeInputConfig.type}
+                    options={formeInputConfig.options}
                     pokemon={currentPokemon}
                     key={this.state.selectedId + "forme"}
                 />
@@ -333,6 +405,13 @@ export class CurrentPokemonEditBase extends React.Component<
                         value={currentPokemon?.gift}
                         type="checkbox"
                         key={this.state.selectedId + "gift"}
+                    />
+                    <CurrentPokemonInput
+                        labelName="Static"
+                        inputName="staticEncounter"
+                        value={currentPokemon?.staticEncounter}
+                        type="checkbox"
+                        key={this.state.selectedId + "staticEncounter"}
                     />
                     <CurrentPokemonInput
                         labelName="Alpha"
@@ -450,16 +529,24 @@ export class CurrentPokemonEditBase extends React.Component<
                     key={this.state.selectedId + "customItemImage"}
                 />
                 <CurrentPokemonInput
+                    labelName="Custom Item Image Scale (%)"
+                    inputName="customItemImageScale"
+                    placeholder="100"
+                    value={currentPokemon.customItemImageScale ?? 100}
+                    type="number"
+                    min="1"
+                    max="200"
+                    step="5"
+                    key={this.state.selectedId + "customItemImageScale"}
+                />
+                <CurrentPokemonInput
                     labelName="Poké Ball"
                     inputName="pokeball"
                     value={normalizePokeballName(currentPokemon.pokeball)}
                     type="select"
                     options={[
                         "None",
-                        ...listOfPokeballs.map(
-                            (ball) =>
-                                `${ball.charAt(0).toUpperCase() + ball.slice(1, ball.length)} Ball`,
-                        ),
+                        ...listOfPokeballs.map(formatPokeballOption),
                     ]}
                     key={this.state.selectedId + "ball"}
                 />
@@ -519,6 +606,13 @@ export class CurrentPokemonEditBase extends React.Component<
                         value={currentPokemon.notes}
                         type="textArea"
                         key={this.state.selectedId + "notes"}
+                    />
+                    <CurrentPokemonInput
+                        labelName="Extra Notes"
+                        inputName="extraNotes"
+                        value={currentPokemon.extraNotes}
+                        type="textArea"
+                        key={this.state.selectedId + "extraNotes"}
                     />
                     {/* <PokemonNotes /> */}
                 </CurrentPokemonLayoutItem>
@@ -717,6 +811,14 @@ export class CurrentPokemonEditBase extends React.Component<
                         items={listOfNatures}
                         pokemon={currentPokemon}
                         key={this.state.selectedId + "nature"}
+                    />
+                    <CurrentPokemonInput
+                        labelName="Characteristic"
+                        inputName="characteristic"
+                        placeholder="Alert to sounds"
+                        value={currentPokemon.characteristic}
+                        type="text"
+                        key={this.state.selectedId + "characteristic"}
                     />
                     <Autocomplete
                         items={listOfAbilities}

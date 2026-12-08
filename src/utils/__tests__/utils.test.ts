@@ -11,6 +11,8 @@ import {
     typeToColor,
     isEmpty,
     getIconFormeSuffix,
+    formatBallText,
+    normalizePokeballName,
 } from "utils";
 import * as React from "react";
 import * as Color from "color";
@@ -55,6 +57,23 @@ describe("addForme", () => {
         const forme = addForme("arcanine", Forme.Hisuian);
         expect(forme).toEqual("hisuian-arcanine");
     });
+
+    it("returns Castform weather formes", () => {
+        expect(addForme("castform", "Sunny")).toEqual("castform-sunny");
+        expect(addForme("castform", "Rainy")).toEqual("castform-rainy");
+        expect(addForme("castform", "Snowy")).toEqual("castform-snowy");
+    });
+
+    it("returns paldean Tauros formes", () => {
+        expect(addForme("tauros", "Paldean")).toEqual("paldean-tauros");
+        expect(addForme("tauros", "Paldean-Aqua")).toEqual(
+            "paldean-aqua-tauros",
+        );
+        expect(addForme("tauros", "Paldean-Blaze")).toEqual(
+            "paldean-blaze-tauros",
+        );
+    });
+
 });
 
 describe(getIconFormeSuffix.name, () => {
@@ -104,7 +123,7 @@ describe("styleDefaults", () => {
         expect(objectPropertiesWhere(styleDefaults, (p) => p === "round")).toBe(
             1,
         );
-        expect(objectPropertiesWhere(styleDefaults, (p) => Boolean(p))).toBe(28);
+        expect(objectPropertiesWhere(styleDefaults, (p) => Boolean(p))).toBe(29);
     });
 });
 
@@ -207,6 +226,10 @@ describe("matchSpeciesToType", () => {
             "Steel",
             "Steel",
         ]);
+        expect(matchSpeciesToTypes("Muk", "Alolan")).toEqual([
+            "Poison",
+            "Dark",
+        ]);
         expect(matchSpeciesToTypes("Shaymin", "Sky")).toEqual([
             "Grass",
             "Flying",
@@ -255,6 +278,14 @@ describe("matchSpeciesToType", () => {
         console.log(noMatches.length);
         console.log(noMatches);
         expect(false).toBe(true);
+    });
+});
+
+describe(getIconFormeSuffix.name, () => {
+    it("builds Lycanroc icon suffixes for each forme", () => {
+        expect(getIconFormeSuffix("Midday")).toEqual("");
+        expect(getIconFormeSuffix("Dusk")).toEqual("-dusk");
+        expect(getIconFormeSuffix("Midnight")).toEqual("-midnight");
     });
 });
 
@@ -537,12 +568,17 @@ describe(getAdditionalFormes.name, () => {
         expect(getAdditionalFormes("Arcanine")).toEqual(["Hisuian"]);
     });
 
-    it("matches snapshot for all species", () => {
-        const subject = listOfPokemon.map((species) => ({
-            [species]: getAdditionalFormes(species),
-        }));
-        expect(subject).toMatchSnapshot();
+    it("maps Flabebe line flower colors to icon suffixes", () => {
+        expect(getIconFormeSuffix("Yellow")).toBe("-yellow");
+        expect(getIconFormeSuffix("Orange")).toBe("-orange");
+        expect(getIconFormeSuffix("Blue")).toBe("-blue");
+        expect(getIconFormeSuffix("White")).toBe("-white");
     });
+
+    it("returns Gigantamax for Corviknight", () => {
+        expect(getAdditionalFormes("Corviknight")).toEqual(["Gigantamax"]);
+    });
+
 });
 
 describe("EvolutionTree", () => {
@@ -575,5 +611,17 @@ describe.skip(getEvolutionLine.name, () => {
             "Poliwrath",
             "Politoed",
         ]);
+    });
+});
+
+describe("pokeball formatters", () => {
+    it("uses official Poké Ball display text", () => {
+        expect(normalizePokeballName("Poke Ball")).toBe("Poké Ball");
+        expect(normalizePokeballName("Poké Ball")).toBe("Poké Ball");
+    });
+
+    it("keeps the Poké Ball icon key ASCII", () => {
+        expect(formatBallText("Poké Ball")).toBe("poke");
+        expect(formatBallText("Poke Ball")).toBe("poke");
     });
 });

@@ -57,7 +57,7 @@ vi.mock("components/Pokemon/PokemonIcon/PokemonIcon", () => ({
 import * as React from "react";
 import { fireEvent, render, screen } from "utils/testUtils";
 import { styleDefaults } from "utils/styleDefaults";
-import { Generation, Types } from "utils";
+import { Game as GameName, Generation, Types } from "utils";
 import { Editor, Game, Pokemon } from "models";
 import { TeamPokemonBase, TeamPokemonInfo } from "../TeamPokemon";
 
@@ -72,6 +72,7 @@ const basePokemon: Pokemon = {
     level: 10,
     types: [Types.Grass, Types.Poison],
     ability: "Overgrow",
+    characteristic: "Alert to sounds",
     moves: ["Tackle", "Growl"],
 };
 
@@ -91,6 +92,7 @@ describe("TeamPokemonBase", () => {
         expect(screen.getByText("Bulby")).toBeTruthy();
         expect(screen.getByText("Bulbasaur")).toBeTruthy();
         expect(screen.getByText(/lv\. 10/i)).toBeTruthy();
+        expect(screen.getByText("Alert to sounds")).toBeTruthy();
     });
 
     it("invokes selectPokemon when the image wrapper is clicked", () => {
@@ -165,25 +167,134 @@ describe("TeamPokemonBase", () => {
         expect(screen.getByAltText("Tera: Fire")).toBeTruthy();
     });
 
-    it("uses minimal layout when enabled", () => {
-        const minimalStyle = { ...baseStyle, minimalTeamLayout: true };
+    const minimalLayoutCases = [
+        {
+            label: "issue #417 saved Platinum team with sprite mode",
+            pokemon: {
+                ...basePokemon,
+                id: "issue-417",
+                species: "Venusaur",
+                nickname: "",
+                level: undefined,
+                position: 11,
+                moves: [
+                    "synthesis",
+                    "leaf blade",
+                    "earth power",
+                    "sleep powder",
+                ],
+            },
+            style: {
+                ...baseStyle,
+                minimalTeamLayout: true,
+                spritesMode: true,
+                scaleSprites: true,
+                showPokemonMoves: true,
+                usePokemonGBAFont: true,
+            },
+            game: { name: "Platinum", customName: "" } as Game,
+            expectedText: "Venusaur",
+        },
+        {
+            label: "issue #493 LeafGreen team with minimal layout enabled",
+            pokemon: {
+                ...basePokemon,
+                id: "issue-493",
+                species: "Charmander",
+                nickname: "Cinna",
+                level: 5,
+                gameOfOrigin: "LeafGreen" as GameName,
+            },
+            style: {
+                ...baseStyle,
+                minimalTeamLayout: true,
+                minimalBoxedLayout: true,
+                minimalDeadLayout: true,
+                spritesMode: true,
+                showPokemonMoves: false,
+                teamPokemonBorder: false,
+            },
+            game: { name: "LeafGreen", customName: "Genlocke" } as Game,
+            expectedText: "Cinna",
+        },
+        {
+            label: "issue #509 newly added FireRed Pokemon",
+            pokemon: {
+                ...basePokemon,
+                id: "issue-509",
+                species: "Charmander",
+                nickname: "",
+                level: undefined,
+                gameOfOrigin: "FireRed" as GameName,
+            },
+            style: {
+                ...baseStyle,
+                minimalTeamLayout: true,
+                minimalBoxedLayout: true,
+                grayScaleDeadPokemon: true,
+                showPokemonMoves: false,
+                oldMetLocationFormat: true,
+                resultWidth: "800",
+            },
+            game: { name: "FireRed", customName: "" } as Game,
+            expectedText: "Charmander",
+        },
+    ];
 
+    minimalLayoutCases.forEach(({ label, pokemon, style, game, expectedText }) => {
+        it(`uses minimal layout without blanking for ${label}`, () => {
+            render(
+                <TeamPokemonBase
+                    pokemon={pokemon}
+                    style={style}
+                    game={game}
+                    selectPokemon={vi.fn()}
+                    editor={baseEditor}
+                    customTypes={[]}
+                />,
+            );
+
+            const wrapper = screen.getByRole("presentation").parentElement;
+            expect(wrapper?.className ?? "").toContain("pokemon-container");
+            expect(wrapper?.className ?? "").toContain("minimal");
+            expect(screen.getByText(expectedText)).toBeTruthy();
+            expect(
+                screen.queryByText("A Pokémon could not be rendered."),
+            ).toBeNull();
+            expect(screen.queryByTestId("moves")).toBeNull();
+        });
+    });
+
+    it("renders a shiny indicator next to the pokemon name when shiny", () => {
         render(
-            <TeamPokemonBase
-                pokemon={basePokemon}
-                style={minimalStyle}
-                game={baseGame}
-                selectPokemon={vi.fn()}
-                editor={baseEditor}
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={baseStyle}
+                pokemon={{ ...basePokemon, shiny: true }}
                 customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
             />,
         );
 
-        const wrapper = screen.getByRole("presentation").parentElement;
-        expect(wrapper?.className ?? "").toContain("pokemon-container");
-        expect(wrapper?.className ?? "").toContain("minimal");
-        expect(screen.queryByTestId("moves")).toBeNull();
+        expect(screen.getByAltText("Shiny")).toBeTruthy();
     });
+
+    it("omits the shiny indicator for non-shiny pokemon", () => {
+        render(
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={baseStyle}
+                pokemon={{ ...basePokemon, shiny: false }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.queryByAltText("Shiny")).toBeNull();
+    });
+
 });
 
 describe("TeamPokemonInfo", () => {
@@ -217,6 +328,25 @@ describe("TeamPokemonInfo", () => {
         );
 
         expect(screen.queryByTestId("moves")).toBeNull();
+    });
+
+    it("uses type-colored backgrounds when selected", () => {
+        const { container } = render(
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={{ ...baseStyle, pokemonBackgroundSource: "type" }}
+                pokemon={basePokemon}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        const pokemonInfo = container.querySelector(
+            ".pokemon-info",
+        ) as HTMLElement;
+        expect(pokemonInfo.style.backgroundImage).toContain("#39BF3C");
+        expect(pokemonInfo.style.backgroundImage).toContain("#75226B");
     });
 
     it("shows Gen 1 special stat label", () => {
@@ -334,4 +464,113 @@ describe("TeamPokemonInfo", () => {
             "White 2",
         );
     });
+
+    it("renders primary and extra notes as separate multiline blocks", () => {
+        const { container } = render(
+            <TeamPokemonInfo
+                generation={Generation.Gen3}
+                style={baseStyle}
+                pokemon={{
+                    ...basePokemon,
+                    notes: "EVs: 252 HP\n252 Defense",
+                    extraNotes: "Keep for Rival",
+                }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        const noteBlocks = container.querySelectorAll(".pokemon-notes");
+        expect(noteBlocks).toHaveLength(2);
+        expect(noteBlocks[0].textContent).toBe("EVs: 252 HP\n252 Defense");
+        expect((noteBlocks[0] as HTMLElement).style.whiteSpace).toBe("pre-wrap");
+        expect(noteBlocks[1].textContent).toBe("Keep for Rival");
+        expect(noteBlocks[1].className).toContain("pokemon-extra-notes");
+    });
+
+    it("keeps team game origin as a badge when only boxed background is enabled", () => {
+        const styleWithBoxedBackground = {
+            ...baseStyle,
+            displayGameOriginForBoxedAndDead: true,
+            displayBackgroundInsteadOfBadge: true,
+        };
+
+        render(
+            <TeamPokemonInfo
+                generation={Generation.Gen5}
+                style={styleWithBoxedBackground}
+                pokemon={{
+                    ...basePokemon,
+                    status: "Team",
+                    gameOfOrigin: "White 2",
+                }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.getByTestId("pokemon-gameoforigin").textContent).toBe(
+            "White 2",
+        );
+    });
+
+    it("uses game origin background for boxed pokemon when boxed background is enabled", () => {
+        const styleWithBoxedBackground = {
+            ...baseStyle,
+            displayGameOriginForBoxedAndDead: true,
+            displayBackgroundInsteadOfBadge: true,
+        };
+        const { container } = render(
+            <TeamPokemonInfo
+                generation={Generation.Gen5}
+                style={styleWithBoxedBackground}
+                pokemon={{
+                    ...basePokemon,
+                    status: "Boxed",
+                    gameOfOrigin: "White 2",
+                }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.queryByTestId("pokemon-gameoforigin")).toBeNull();
+        expect(
+            (container.querySelector(".pokemon-info") as HTMLElement).style
+                .backgroundColor,
+        ).toBe("rgb(242, 232, 232)");
+    });
+
+    it("uses game origin background for team pokemon only when team background is enabled", () => {
+        const styleWithTeamBackground = {
+            ...baseStyle,
+            displayGameOriginForBoxedAndDead: true,
+            displayBackgroundInsteadOfBadge: true,
+            displayTeamBackgroundInsteadOfBadge: true,
+        };
+        const { container } = render(
+            <TeamPokemonInfo
+                generation={Generation.Gen5}
+                style={styleWithTeamBackground}
+                pokemon={{
+                    ...basePokemon,
+                    status: "Team",
+                    gameOfOrigin: "White 2",
+                }}
+                customTypes={[]}
+                linkedPokemon={undefined}
+                game={baseGame}
+            />,
+        );
+
+        expect(screen.queryByTestId("pokemon-gameoforigin")).toBeNull();
+        expect(
+            (container.querySelector(".pokemon-info") as HTMLElement).style
+                .backgroundColor,
+        ).toBe("rgb(242, 232, 232)");
+    });
+
 });

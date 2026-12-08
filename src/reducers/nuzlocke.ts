@@ -2,6 +2,8 @@ import {
     Action,
     NEW_NUZLOCKE,
     DELETE_NUZLOCKE,
+    REPLACE_STATE,
+    SYNC_STATE_FROM_HISTORY,
     SWITCH_NUZLOCKE,
     UPDATE_NUZLOCKE,
     UPDATE_SWITCH_NUZLOCKE,
@@ -19,6 +21,44 @@ export interface Nuzlockes {
     saves: NuzlockeSaveEntry[];
 }
 
+const blankSaveIndex = (value: Nuzlockes | undefined) =>
+    !!value &&
+    value.currentId === "" &&
+    Array.isArray(value.saves) &&
+    value.saves.length === 0;
+
+// New Nuzlocke saves the current run, appends the new one, then replaceState()s
+// createDefaultState(). That default always carries this reducer's empty index.
+// Applying it deletes every run that was just written.
+const saveIndexFromPayload = (state: Nuzlockes, incoming: Nuzlockes | undefined) =>
+    !incoming || blankSaveIndex(incoming) ? state : incoming;
+
+const updateSaveInPlace = (
+    saves: NuzlockeSaveEntry[],
+    id: string,
+    data: string,
+): NuzlockeSaveEntry[] => {
+    const index = saves.findIndex((save) => save.id === id);
+    if (index === -1) {
+        return [
+            ...saves,
+            {
+                id,
+                data,
+            },
+        ];
+    }
+
+    return saves.map((save, saveIndex) =>
+        saveIndex === index
+            ? {
+                  ...save,
+                  data,
+              }
+            : save,
+    );
+};
+
 export function nuzlockes(
     state: Nuzlockes = {
         currentId: "",
@@ -27,6 +67,8 @@ export function nuzlockes(
     action: Action<
         | NEW_NUZLOCKE
         | DELETE_NUZLOCKE
+        | REPLACE_STATE
+        | SYNC_STATE_FROM_HISTORY
         | SWITCH_NUZLOCKE
         | UPDATE_NUZLOCKE
         | UPDATE_SWITCH_NUZLOCKE
@@ -49,11 +91,17 @@ export function nuzlockes(
             };
         }
 
-        case DELETE_NUZLOCKE:
+        case DELETE_NUZLOCKE: {
+            const saves = state.saves.filter((s) => s.id !== action.id);
             return {
                 ...state,
-                saves: state.saves.filter((s) => s.id !== action.id),
+                currentId:
+                    state.currentId === action.id
+                        ? saves[0]?.id ?? ""
+                        : state.currentId,
+                saves,
             };
+        }
         case SWITCH_NUZLOCKE:
             return {
                 ...state,
@@ -63,13 +111,7 @@ export function nuzlockes(
             return {
                 ...state,
                 currentId: action.newId,
-                saves: [
-                    ...state.saves.filter((s) => s.id !== action.id),
-                    {
-                        id: action.id,
-                        data: action.data,
-                    },
-                ],
+                saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
         case UPDATE_NUZLOCKE:
             // const updateItem = state.saves.find(s => s.id === action.id);
@@ -89,14 +131,12 @@ export function nuzlockes(
             // }
             return {
                 ...state,
-                saves: [
-                    ...state.saves.filter((s) => s.id !== action.id),
-                    {
-                        id: action.id,
-                        data: action.data,
-                    },
-                ],
+                saves: updateSaveInPlace(state.saves, action.id, action.data),
             };
+        case REPLACE_STATE:
+            return saveIndexFromPayload(state, action.replaceWith?.nuzlockes);
+        case SYNC_STATE_FROM_HISTORY:
+            return saveIndexFromPayload(state, action.syncWith?.nuzlockes);
         default:
             return state;
     }

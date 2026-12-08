@@ -12,17 +12,19 @@ export interface Pokemon {
     met?: string;
     metLevel?: number;
     nature?: string;
+    characteristic?: string;
     ability?: string;
     moves?: string[];
     causeOfDeath?: string;
     deathTimestamp?: string | number;
-    forme?: Forme;
+    forme?: Forme | string;
     item?: string;
     types?: [Types, Types];
     teraType?: Types;
     customImage?: string;
     customIcon?: string;
     customItemImage?: string;
+    customItemImageScale?: number | string;
     shiny?: boolean;
     badges?: string[];
     num?: string;
@@ -32,9 +34,11 @@ export interface Pokemon {
     gameOfOrigin?: Game;
     egg?: boolean;
     hidden?: boolean;
+    staticEncounter?: boolean;
     extraData?: object;
     pokeball?: string;
     notes?: string;
+    extraNotes?: string;
     linkedTo?: Pokemon["id"] | null;
     checkpoints?: Checkpoints;
     gift?: boolean;
@@ -54,6 +58,7 @@ export const PokemonKeys: Pokemon = {
     met: "",
     metLevel: 0,
     nature: "",
+    characteristic: "",
     ability: "",
     moves: [],
     causeOfDeath: "",
@@ -65,6 +70,7 @@ export const PokemonKeys: Pokemon = {
     customImage: "",
     customIcon: "",
     customItemImage: "",
+    customItemImageScale: 100,
     shiny: false,
     champion: false,
     badges: [],
@@ -75,9 +81,11 @@ export const PokemonKeys: Pokemon = {
     gameOfOrigin: "Red",
     egg: false,
     hidden: false,
+    staticEncounter: false,
     extraData: {},
     pokeball: "None",
     notes: "",
+    extraNotes: "",
     checkpoints: [],
     gift: false,
     linkedTo: null,
