@@ -245,6 +245,47 @@ describe("<ResultBase />", () => {
         expect(champ.getAttribute("data-use-sprites")).toBe("true");
     });
 
+    it("orders boxed Pokemon by position when array order differs", () => {
+        const pokemon = [
+            generateEmptyPokemon([], {
+                id: "boxed-later",
+                species: "Abra",
+                status: "Boxed",
+                position: 11,
+            }),
+            generateEmptyPokemon([], {
+                id: "boxed-first",
+                species: "Meowth",
+                status: "Boxed",
+                position: 7,
+            }),
+        ];
+
+        render(
+            <ResultBase
+                pokemon={pokemon}
+                game={{ name: "Red", customName: "" }}
+                trainer={{ notes: "", badges: [] }}
+                box={boxes}
+                editor={baseEditor}
+                selectPokemon={vi.fn() as unknown as ResultBaseProps["selectPokemon"]}
+                toggleMobileResultView={
+                    vi.fn() as unknown as ResultBaseProps["toggleMobileResultView"]
+                }
+                toggleDialog={vi.fn() as unknown as ResultBaseProps["toggleDialog"]}
+                style={{
+                    ...styleDefaults,
+                    trainerSectionOrientation: "horizontal",
+                }}
+                rules={[]}
+                customTypes={[]}
+            />,
+        );
+
+        expect(
+            screen.getAllByTestId(/^boxed-/).map((node) => node.textContent),
+        ).toEqual(["Meowth", "Abra"]);
+    });
 });
 
 describe("<BackspriteMontage />", () => {

@@ -205,7 +205,9 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
             });
         }
 
-        return pokemon;
+        // The editor and team image order by `position`. Edits append the
+        // Pokémon to the array, so an unsorted box list jumps to the end.
+        return pokemon.slice().sort(sortPokes);
     }
 
     private getCorrectStatusWrapper(
