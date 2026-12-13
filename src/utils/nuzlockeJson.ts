@@ -4,7 +4,7 @@ import { omit } from "ramda";
 
 export const stripEditorDarkModeForExport = (state: State) => {
     const baseState = omit(
-        ["router", "._persist", "_persist", "editorHistory"],
+        ["nuzlockes", "router", "._persist", "_persist", "editorHistory"],
         state,
     ) as {
         style?: Styles;

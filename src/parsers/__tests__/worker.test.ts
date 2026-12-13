@@ -77,6 +77,23 @@ describe("parsers worker", () => {
         expect(call.detectedSaveFormat).toBe("FRLG");
     });
 
+    it("rejects unvalidated 512 KiB saves instead of importing Gen 4 garbage", async () => {
+        const selfRef = globalThis.self as unknown as WorkerSelf;
+
+        await selfRef.onmessage?.({
+            data: {
+                save: Buffer.alloc(0x80000),
+                selectedGame: "Auto",
+                boxMappings: [],
+                fileName: "unknown.sav",
+            },
+        });
+
+        const call = (selfRef.postMessage as PostMessageMock).mock.calls.at(-1)?.[0] as WorkerResult;
+        expect(call.error).toBe("Unable to validate Gen 4 save data.");
+        expect(call.detectedSaveFormat).toBeUndefined();
+    });
+
     it.each([
         {
             fixture: "emerald.sav",

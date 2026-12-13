@@ -62,6 +62,34 @@ describe("<Autcomplete />", () => {
                 block: "nearest",
             });
         });
+
+        it("keeps broad filtered results in view when arrowing through matches", async () => {
+            const items = Array.from({ length: 20 }, (_v, i) => `area-${i}`);
+
+            render(
+                <Autocomplete
+                    value=""
+                    onChange={() => {}}
+                    items={items}
+                />,
+            );
+
+            const input = screen.getByTestId("autocomplete");
+
+            fireEvent.focus(input);
+            fireEvent.change(input, { target: { value: "a" } });
+            fireEvent.keyDown(input, { key: "ArrowDown", which: 40 });
+            fireEvent.keyDown(input, { key: "ArrowDown", which: 40 });
+            fireEvent.keyDown(input, { key: "ArrowDown", which: 40 });
+
+            await waitFor(() => {
+                expect(scrollIntoViewMock).toHaveBeenCalledTimes(3);
+            });
+
+            expect(scrollIntoViewMock).toHaveBeenLastCalledWith({
+                block: "nearest",
+            });
+        });
     });
 
     it("keeps in-progress text when the suggestion list is a new array", () => {
@@ -178,5 +206,41 @@ describe("<Autcomplete />", () => {
         await waitFor(() => {
             expect(document.querySelector(".autocomplete-items")).not.toBeNull();
         });
+    });
+
+    it("commits the highlighted item immediately when pressing Enter", async () => {
+        vi.useFakeTimers();
+        const onChange = vi.fn();
+
+        render(
+            <Autocomplete
+                value=""
+                onChange={onChange}
+                items={["Pickup", "Pikachu"]}
+            />,
+        );
+
+        const input = screen.getByTestId("autocomplete");
+
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: "Pi" } });
+        fireEvent.keyDown(input, { key: "ArrowDown", which: 40 });
+
+        await waitFor(() => {
+            expect(
+                document.querySelector(".autocomplete-selected")?.textContent,
+            ).toBe("Pickup");
+        });
+
+        fireEvent.keyDown(input, { key: "Enter", which: 13 });
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenLastCalledWith({
+            target: { value: "Pickup" },
+        });
+
+        vi.runAllTimers();
+
+        expect(onChange).toHaveBeenCalledTimes(1);
     });
 });

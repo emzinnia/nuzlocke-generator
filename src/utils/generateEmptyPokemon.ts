@@ -43,10 +43,13 @@ export function generateEmptyPokemon(
         met: "",
         metLevel: undefined,
         nature: "None",
+        characteristic: "",
         ability: "",
         types: [Types.Normal, Types.Normal],
         egg: false,
         gift: false,
+        customItemImageScale: 100,
+        staticEncounter: false,
         ...(overrides ?? {}),
     };
 }

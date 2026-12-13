@@ -7,20 +7,25 @@ import {
     formatBallText,
     typeToColor,
     getContrastColor,
+    movesByType,
     matchNatureToToxtricityForme,
     Species,
+    listOfPokemon,
     normalizePokeballName,
+    getAssetUrl,
 } from "utils";
 import { editPokemon } from "actions";
 
 import { ErrorBoundary } from "components/Common/Shared";
 
-import { TagInput, Classes, TextArea, HTMLSelect } from "@blueprintjs/core";
+import { Classes, TextArea, HTMLSelect } from "@blueprintjs/core";
 import { State } from "state";
 import { Pokemon } from "models";
 import { cx } from "emotion";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useMemo } from "react";
+
+const MAX_MOVE_SLOTS = 4;
 
 type PokemonInputValue =
     | Pokemon[keyof Pokemon]
@@ -47,6 +52,9 @@ interface CurrentPokemonInputProps {
         | "rich-text";
     value: PokemonInputValue;
     placeholder?: string;
+    min?: string | number;
+    max?: string | number;
+    step?: string | number;
     transform?: (v: PokemonInputValue) => string;
     disabled?: boolean;
     options?: SelectOption[];
@@ -65,7 +73,7 @@ interface ChangeArgs {
     edit: PokemonEditDraft;
 }
 
-const createEdit = ({ inputName, value, pokemon, edit }: ChangeArgs) => {
+export const createEdit = ({ inputName, value, pokemon, edit }: ChangeArgs) => {
     if (inputName === "species") {
         const species = edit["species"];
         return {
@@ -88,6 +96,13 @@ const createEdit = ({ inputName, value, pokemon, edit }: ChangeArgs) => {
                     : pokemon.forme,
         };
     } else if (inputName === "forme") {
+        if (
+            pokemon?.species &&
+            !listOfPokemon.includes(pokemon.species as Species)
+        ) {
+            return edit;
+        }
+
         return {
             ...edit,
             types:
@@ -247,9 +262,11 @@ export function PokemonTextAreaInput({
 export function PokemonNumberInput({
     inputName,
     type,
-    value,
     placeholder,
     disabled,
+    min,
+    max,
+    step,
     onChange,
     setEdit,
     edit,
@@ -263,6 +280,9 @@ export function PokemonNumberInput({
             value={String(edit[inputName] ?? "")}
             placeholder={placeholder}
             disabled={disabled}
+            min={min}
+            max={max}
+            step={step}
         />
     );
 }
@@ -289,7 +309,9 @@ export function PokemonSelectInput({
             <img
                 style={{ position: "absolute" }}
                 alt={normalizedPokeball}
-                src={`icons/pokeball/${formatBallText(normalizedPokeball)}.png`}
+                src={getAssetUrl(
+                    `icons/pokeball/${formatBallText(normalizedPokeball)}.png`,
+                )}
             />
         ) : null;
 
@@ -420,46 +442,118 @@ export function PokemonMoveInput({
     selectedId,
 }: PokemonInputProps) {
     const dispatch = useDispatch();
-    const moves = useMemo(
+    const getCustomMoveType = useMemo(
         () => (v: string) => customMoveMap?.find((m) => m?.move === v)?.type,
         [customMoveMap],
     );
+    const values = Array.isArray(value) ? value.map(String) : [];
+    const moveSuggestionListId = `move-suggestions-${selectedId || "pokemon"}`;
+    const moveSuggestions = useMemo(() => {
+        const standardMoves = Object.values(movesByType).flat();
+        const customMoves =
+            customMoveMap
+                ?.map((move) => move?.move)
+                .filter((move): move is string => Boolean(move)) ?? [];
+
+        return Array.from(new Set([...standardMoves, ...customMoves])).sort(
+            (a, b) => a.localeCompare(b),
+        );
+    }, [customMoveMap]);
+
+    const slotValues = Array.from(
+        { length: MAX_MOVE_SLOTS },
+        (_, index) => values[index] ?? "",
+    );
+    const getMoveColor = (move: string) => {
+        if (!move.trim()) return undefined;
+
+        return (
+            typeToColor(
+                (getCustomMoveType(move) ||
+                    getMoveType(move.trim())) as Parameters<
+                    typeof typeToColor
+                >[0],
+                customTypes,
+            ) || undefined
+        );
+    };
+    const updateMoveSlot =
+        (index: number) => (event: React.ChangeEvent<HTMLInputElement>) => {
+            const moves = setMoveAtSlot(values, index, event.currentTarget.value);
+            if (selectedId) {
+                dispatch(editPokemon({ moves }, selectedId));
+            }
+        };
 
     return (
         <ErrorBoundary>
-            <TagInput
-                fill
-                leftIcon="ninja"
-                tagProps={(v, _i) => {
-                    // @TODO: Fix inconsitencies with bad parameter types
-                    const background =
-                        typeToColor(
-                            // @ts-expect-error @TODO: fix mapping
-                            moves(v) ||
-                                getMoveType(v?.toString()?.trim() || ""),
-                            customTypes,
-                        ) || "transparent";
-                    const color = getContrastColor(background);
-                    return {
-                        style: {
-                            background,
-                            color,
-                        },
-                    };
+            <div
+                style={{
+                    display: "grid",
+                    gap: "0.25rem",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                 }}
-                onChange={(values) => {
-                    const edit = {
-                        moves: values,
-                    };
-                    if (selectedId) {
-                        dispatch(editPokemon(edit, selectedId));
-                    }
-                }}
-                values={Array.isArray(value) ? value.map(String) : []}
-            />
+            >
+                <datalist id={moveSuggestionListId}>
+                    {moveSuggestions.map((move) => <option key={move} value={move} />)}
+                </datalist>
+                {slotValues.map((move, index) => {
+                    const background = getMoveColor(move);
+                    const color = background
+                        ? getContrastColor(background)
+                        : undefined;
+
+                    return (
+                        <label
+                            key={index}
+                            style={{
+                                display: "grid",
+                                gap: "0.125rem",
+                                minWidth: 0,
+                            }}
+                        >
+                            <span className={Classes.TEXT_MUTED}>
+                                Move {index + 1}
+                            </span>
+                            <input
+                                aria-label={`Move ${index + 1}`}
+                                className={Classes.INPUT}
+                                name={`move-${index + 1}`}
+                                list={moveSuggestionListId}
+                                onChange={updateMoveSlot(index)}
+                                placeholder={`Move ${index + 1}`}
+                                style={{
+                                    background,
+                                    color,
+                                    minWidth: 0,
+                                }}
+                                value={move}
+                            />
+                        </label>
+                    );
+                })}
+            </div>
         </ErrorBoundary>
     );
 }
+
+export const setMoveAtSlot = (
+    moves: string[],
+    slot: number,
+    value: string,
+) => {
+    const nextMoves = Array.from(
+        { length: MAX_MOVE_SLOTS },
+        (_, index) => moves[index] ?? "",
+    );
+    nextMoves[slot] = value;
+
+    while (nextMoves.length && nextMoves[nextMoves.length - 1].trim() === "") {
+        nextMoves.pop();
+    }
+
+    return nextMoves;
+};
 
 export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
     const { inputName, value, className } = props;

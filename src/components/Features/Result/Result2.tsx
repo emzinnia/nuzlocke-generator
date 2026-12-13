@@ -27,6 +27,7 @@ import {
     DomToImageDownloadOptions,
     getResultImageDownloadOptions,
 } from "./downloadImage";
+import { downloadImageDataUrl } from "utils/downloadImage";
 
 import { v4 as uuid } from "uuid";
 
@@ -97,10 +98,7 @@ const toImage =
                 resultNode,
                 getResultImageDownloadOptions(resultNode),
             );
-            const link = document.createElement("a");
-            link.download = `nuzlocke-${uuid()}.png`;
-            link.href = dataUrl;
-            link.click();
+            await downloadImageDataUrl(dataUrl, `nuzlocke-${uuid()}.png`);
             setDS(DownloadStatus.done);
         } catch (e) {
             setDS(DownloadStatus.error);

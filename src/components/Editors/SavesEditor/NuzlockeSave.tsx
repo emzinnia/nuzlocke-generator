@@ -49,10 +49,8 @@ export interface NuzlockeSaveControlsState {
     deletionFunction?: () => void;
 }
 
-const sort = (
-    a: State["nuzlockes"]["saves"][number],
-    b: State["nuzlockes"]["saves"][number],
-) => a.id.localeCompare(b.id);
+export const getReplacementNuzlockeSave = (saves: State["nuzlockes"]["saves"], deletedId: string) =>
+    saves.find((save) => save.id !== deletedId);
 
 export class NuzlockeSaveBase extends React.Component<
     NuzlockeSaveControlsProps,
@@ -81,6 +79,24 @@ export class NuzlockeSaveBase extends React.Component<
         this.setState((state) => ({ isHofOpen: !state.isHofOpen }));
     };
 
+    private copyNuzlocke = (data: string, isCurrent: boolean) => {
+        const { currentId } = this.props.nuzlockes;
+        const { newNuzlocke, replaceState, state, updateNuzlocke } = this.props;
+        const copyData = isCurrent ? state : data;
+
+        if (typeof copyData !== "string") {
+            throw new Error("Data is not in correct format.");
+        }
+
+        const parsedCopyData = JSON.parse(copyData) as State;
+
+        updateNuzlocke(currentId, state);
+        newNuzlocke(copyData, {
+            isCopy: true,
+        });
+        replaceState(parsedCopyData);
+    };
+
     public renderMenu() {
         const {
             state,
@@ -95,7 +111,7 @@ export class NuzlockeSaveBase extends React.Component<
         const { nuzlockes } = this.props;
         const { currentId } = this.props.nuzlockes;
         const { isHofOpen, isDeletingNuzlocke, deletionFunction } = this.state;
-        const saves = nuzlockes.saves.sort(sort);
+        const saves = nuzlockes.saves;
 
         return (
             <div
@@ -125,7 +141,6 @@ export class NuzlockeSaveBase extends React.Component<
                 </Button>
                 {saves.map((nuzlocke) => {
                     const id = nuzlocke.id;
-                    console.log(nuzlocke.id);
                     const { isCopy } = nuzlocke;
                     const isCurrent = currentId === id;
                     const data = nuzlocke.data;
@@ -222,16 +237,10 @@ export class NuzlockeSaveBase extends React.Component<
                                             icon="clipboard"
                                             onClick={() => {
                                                 try {
-                                                    if (
-                                                        typeof data !== "string"
-                                                    ) {
-                                                        throw new Error(
-                                                            "Data is not in correct format.",
-                                                        );
-                                                    }
-                                                    newNuzlocke(data, {
-                                                        isCopy: true,
-                                                    });
+                                                    this.copyNuzlocke(
+                                                        data,
+                                                        isCurrent,
+                                                    );
                                                 } catch (e) {
                                                     showToast({
                                                         message: `Failed to copy nuzlocke. ${e}`,
@@ -257,16 +266,16 @@ export class NuzlockeSaveBase extends React.Component<
                                             onClick={() => {
                                                 const deletionFunction = () => {
                                                     try {
+                                                        const next = getReplacementNuzlockeSave(saves, id);
+                                                        const restored = isCurrent && next ? JSON.parse(next.data) : undefined;
+                                                        if (isCurrent && !next) return;
                                                         deleteNuzlocke(id);
-                                                        if (isCurrent) {
+                                                        if (isCurrent && next) {
                                                             switchNuzlocke(
-                                                                saves[0].id,
+                                                                next.id,
                                                             );
                                                             replaceState(
-                                                                JSON.parse(
-                                                                    saves[0]
-                                                                        .data,
-                                                                ),
+                                                                restored,
                                                             );
                                                         }
                                                         this.toggleIsDeletingNuzlocke();

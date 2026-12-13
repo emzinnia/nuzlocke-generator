@@ -19,6 +19,10 @@
     width: 100%;
     height: 100%;
 }
+.result.ng-container {
+    color-scheme: only light;
+    forced-color-adjust: none;
+}
 .ng-container h3 {
     text-transform: uppercase;
     margin: 0.5rem;
@@ -57,6 +61,8 @@
 }
 .pokemon-image-wrapper {
     align-self: center;
+    align-items: center;
+    justify-content: center;
 }
 .logo {
     height: 2.5rem;
@@ -77,6 +83,7 @@
     display: inline-flex;
     font-size: 1.5rem;
     font-weight: light;
+    white-space: nowrap;
 }
 .badge-wrapper {
     width: 216px;
@@ -87,6 +94,11 @@
 }
 .badge-wrapper img {
     height: 1.5rem;
+}
+.badge-wrapper img.custom-checkpoint {
+    flex: 0 0 1.5rem;
+    object-fit: contain;
+    width: 1.5rem;
 }
 .pokemon-shiny {
     background: #eee;
@@ -252,6 +264,7 @@
 }
 .pokemon-levels {
     margin: 0 !important;
+    white-space: nowrap;
 }
 .trainer-container {
     background: #333;
@@ -454,6 +467,11 @@
     height: 24px;
     margin: 0 2px 0 0;
 }
+.pokemon-checkpoint.custom-checkpoint {
+    flex: 0 0 24px;
+    object-fit: contain;
+    width: 24px;
+}
 
 .pokemon-checkpoint.not-obtained {
     display: none;
@@ -462,4 +480,3 @@
 .pokemon-checkpoint.obtained {
     display: flex;
 }
-

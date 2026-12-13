@@ -1,4 +1,5 @@
 import * as React from "react";
+import { vi } from "vitest";
 import { BoxedPokemonBase, BoxedPokemonProps } from "../BoxedPokemon";
 import { render, screen, waitFor } from "utils/testUtils";
 import { PokemonFixtures } from "utils/fixtures";
@@ -18,4 +19,34 @@ describe(BoxedPokemonBase.name, () => {
             PokemonFixtures.Pikachu.nickname,
         );
     });
+
+    it("uses type-colored backgrounds when selected", () => {
+        const props: BoxedPokemonProps = {
+            ...PokemonFixtures.Pikachu,
+            selectPokemon: vi.fn(),
+            style: { ...styleDefaults, pokemonBackgroundSource: "type" },
+        };
+
+        const { container } = render(<BoxedPokemonBase {...props} />);
+
+        const boxedPokemon = container.querySelector(
+            ".boxed-pokemon-container",
+        ) as HTMLElement;
+        expect(boxedPokemon.style.backgroundImage).toContain("#E3E039");
+    });
+
+    it("renders a shiny indicator for shiny boxed pokemon", async () => {
+        // @ts-expect-error - Test props may not match full interface
+        const props: BoxedPokemonProps = {
+            ...PokemonFixtures.Pikachu,
+            shiny: true,
+            style: styleDefaults,
+        };
+
+        render(<BoxedPokemonBase {...props} />);
+
+        await waitFor(() => screen.getByTestId("boxed-pokemon-name"));
+        expect(screen.getByAltText("Shiny")).toBeTruthy();
+    });
+
 });

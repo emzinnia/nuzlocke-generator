@@ -43,11 +43,13 @@ import SaveFileWorker from "parsers/worker?worker";
 import { cx } from "emotion";
 import { StatusDropZone } from "./StatusDropZone";
 import {
-    formatNuzlockeSaveData,
     serializeNuzlockeJson,
     serializeNuzlockeSaveData,
 } from "utils/nuzlockeJson";
+import { normalizeImportedJsonData } from "utils/pkhexJsonImport";
+import { mergeImportedPokemon } from "./mergeImportedPokemon";
 import { syncCurrentNuzlocke } from "./syncCurrentNuzlocke";
+import { prepareImportedNuzlockeState } from "./prepareImportedState";
 import { getCheckpointsForSaveImport } from "./importCheckpoints";
 
 export interface DataEditorProps {
@@ -62,7 +64,7 @@ export interface DataEditorState {
     isOpen: boolean;
     isClearAllDataOpen: boolean;
     isShowdownOpen: boolean;
-    mode: "import" | "export";
+    mode: "import" | "export" | "share";
     data: string;
     showdownData: string;
     showdownGeneration: Generation;
@@ -72,7 +74,7 @@ export interface DataEditorState {
 
 const isValidJSON = (data: string): boolean => {
     try {
-        const parsed: unknown = JSON.parse(data);
+        const parsed: unknown = normalizeImportedJsonData(JSON.parse(data));
         return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
     } catch {
         return false;
@@ -332,19 +334,13 @@ export class DataEditorBase extends React.Component<
             });
             return;
         }
-        const data = handleExceptions(JSON.parse(this.state.data));
+        const data = normalizeImportedJsonData(handleExceptions(JSON.parse(this.state.data))) as Partial<State>;
         const nuz = this.props.state;
         // Omit auxiliary slices when the import does not include them so
         // REPLACE_STATE reducers keep the current run's values instead of
         // wiping custom types/moves/stats/areas (and hotkeys) to defaults.
-        const nextState: Partial<State> = {
-            ...(override ? data : nuz),
-        };
-        if (Array.isArray(data.customMoveMap)) {
-            nextState.customMoveMap = data.customMoveMap;
-        } else {
-            delete nextState.customMoveMap;
-        }
+        // Also drop an embedded save catalog. See prepareImportedNuzlockeState.
+        const nextState = prepareImportedNuzlockeState(nuz, data, override);
         syncCurrentNuzlocke(nuz, this.props.updateNuzlocke);
         this.props.replaceState(nextState);
         this.props.newNuzlocke(
@@ -360,9 +356,12 @@ export class DataEditorBase extends React.Component<
         this.setState({ isOpen: true });
     };
 
-    private exportState = (state) => {
+    private exportState = (
+        state: State,
+        mode: DataEditorState["mode"] = "export",
+    ) => {
         this.setState({
-            mode: "export",
+            mode,
         });
         this.setState({ isOpen: true });
         this.setState({
@@ -371,6 +370,23 @@ export class DataEditorBase extends React.Component<
             )}`,
         });
     };
+
+    private getDownloadFileName = () => {
+        const slug =
+            this.props?.state?.trainer?.title?.toLowerCase().replace(/\s/g, "-") ||
+            this.props?.state?.game?.name?.toLowerCase().replace(/\s/g, "-") ||
+            "";
+        const prefix = this.state.mode === "share" ? "shared_nuzlocke" : "nuzlocke";
+
+        return `${prefix}_${slug}_${uuid().slice(0, 4)}.json`;
+    };
+
+    private getExportedJsonPreview = () =>
+        JSON.stringify(
+            JSON.parse(serializeNuzlockeJson(this.props.state)),
+            null,
+            2,
+        );
 
     private renderTeam(data: string) {
         let d: { pokemon?: Pokemon[] };
@@ -423,23 +439,11 @@ export class DataEditorBase extends React.Component<
         return { name: "Red", customName: "" };
     }
 
-    private static pokeMerge = (
-        pokemonListA: Pokemon[],
-        pokemonListB: Pokemon[],
-    ) => {
-        return pokemonListB.map((poke) => {
-            const id = poke.id;
-            const aListPoke = pokemonListA.find((p) => p.id === id);
-            if (aListPoke) {
-                return {
-                    ...aListPoke,
-                    ...poke,
-                };
-            } else {
-                return poke;
-            }
-        });
-    };
+    private saveFileImportRequest = 0;
+
+    public componentWillUnmount() {
+        this.saveFileImportRequest++;
+    }
 
     private handleFileSelect = (
         file: File,
@@ -448,7 +452,10 @@ export class DataEditorBase extends React.Component<
         const t0 = performance.now();
         const worker = new SaveFileWorker();
         const reader = new FileReader();
-        const { replaceState, state } = this.props;
+        const { replaceState, updateNuzlocke } = this.props;
+        const request = ++this.saveFileImportRequest;
+        const current = () => request === this.saveFileImportRequest;
+        const getState = () => this.props.getState();
         const { selectedGame, boxMappings, mergeDataMode } = settings;
 
         console.log(file, reader, settings, worker);
@@ -459,6 +466,11 @@ export class DataEditorBase extends React.Component<
             const save = new Uint8Array(this.result as ArrayBuffer);
 
             worker.onmessage = (e: MessageEvent<SaveWorkerMessage>) => {
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
+                const state = getState();
                 const result = e.data;
                 if ("error" in result) {
                     showToast({
@@ -471,7 +483,7 @@ export class DataEditorBase extends React.Component<
                 }
 
                 const mergedPokemon = mergeDataMode
-                    ? DataEditorBase.pokeMerge(
+                    ? mergeImportedPokemon(
                           state.pokemon,
                           result.pokemon as Pokemon[],
                       )
@@ -494,6 +506,7 @@ export class DataEditorBase extends React.Component<
                     pokemon: ensurePokemonCheckpoints(mergedPokemon),
                     checkpoints,
                     trainer: {
+                        ...(mergeDataMode ? state.trainer : {}),
                         ...result.trainer,
                         badges: normalizeImportedBadges(
                             result.trainer.badges as unknown[] | undefined,
@@ -518,6 +531,7 @@ export class DataEditorBase extends React.Component<
 
                 const newState = { ...state, ...data, style: nextStyle };
                 replaceState(newState);
+                syncCurrentNuzlocke(newState, updateNuzlocke);
                 if (result.detectedGame) {
                     showToast({
                         message: `Detected game: ${result.detectedGame.name}`,
@@ -528,6 +542,10 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onmessageerror = (err) => {
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
                 showToast({
                     message: `Failed to parse save file. ${err}`,
                     intent: Intent.DANGER,
@@ -537,6 +555,10 @@ export class DataEditorBase extends React.Component<
             };
 
             worker.onerror = (err) => {
+                if (!current()) {
+                    worker.terminate();
+                    return;
+                }
                 showToast({
                     message: `Failed to parse save file. ${err.message}`,
                     intent: Intent.DANGER,
@@ -565,6 +587,7 @@ export class DataEditorBase extends React.Component<
     };
 
     private writeAllData = () => {
+        syncCurrentNuzlocke(this.props.getState(), this.props.updateNuzlocke);
         Promise.resolve(persistor.flush())
             .then(() => {
                 showToast({
@@ -620,8 +643,12 @@ export class DataEditorBase extends React.Component<
         const hasNoItem = !pokemon.item;
         const hasNoMoves = !pokemon.moves || pokemon.moves.length === 0;
         const hasNoAbility = !pokemon.ability;
+        const hasNoCharacteristic = !pokemon.characteristic;
         const hasNoCustomizations =
-            !pokemon.customImage && !pokemon.customIcon && !pokemon.notes;
+            !pokemon.customImage &&
+            !pokemon.customIcon &&
+            !pokemon.notes &&
+            !pokemon.staticEncounter && !pokemon.extraNotes;
 
         return (
             isSpeciesEmpty &&
@@ -629,6 +656,7 @@ export class DataEditorBase extends React.Component<
             hasNoItem &&
             hasNoMoves &&
             hasNoAbility &&
+            hasNoCharacteristic &&
             hasNoCustomizations
         );
     };
@@ -659,7 +687,7 @@ export class DataEditorBase extends React.Component<
 
         if (parsedPokemon.length === 0) {
             showToast({
-                message: "No Pokemon found in the input.",
+                message: "No Pokémon found in the input.",
                 intent: Intent.WARNING,
             });
             return;
@@ -681,9 +709,10 @@ export class DataEditorBase extends React.Component<
         const mergedPokemon = [...existingPokemon, ...newPokemon];
         const newState = { ...state, pokemon: mergedPokemon };
         replaceState(newState);
+        syncCurrentNuzlocke(newState, this.props.updateNuzlocke);
 
         showToast({
-            message: `Imported ${newPokemon.length} Pokemon from Showdown format!`,
+            message: `Imported ${newPokemon.length} Pokémon from Showdown format!`,
             intent: Intent.SUCCESS,
         });
 
@@ -717,7 +746,7 @@ export class DataEditorBase extends React.Component<
                 }}
             >
                 <div style={{ marginBottom: "0.5rem", fontWeight: 500 }}>
-                    Preview: {pokemon.length} Pokemon found
+                    Preview: {pokemon.length} Pokémon found
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
                     {pokemon.map((p) => (
@@ -740,9 +769,11 @@ export class DataEditorBase extends React.Component<
                     isOpen={this.state.isOpen}
                     onClose={() => this.setState({ isOpen: false })}
                     title={
-                        this.state.mode === "export"
-                            ? "Exported Nuzlocke Save"
-                            : "Import Nuzlocke Save"
+                        this.state.mode === "import"
+                            ? "Import Nuzlocke Save"
+                            : this.state.mode === "share"
+                              ? "Share Nuzlocke Save"
+                              : "Exported Nuzlocke Save"
                     }
                     className={
                         this.props.state.style.editorDarkMode
@@ -751,10 +782,12 @@ export class DataEditorBase extends React.Component<
                     }
                     icon="floppy-disk"
                 >
-                    {this.state.mode === "export" ? (
+                    {this.state.mode !== "import" ? (
                         <>
-                            <Callout>
-                                Copy this and paste it somewhere safe!
+                            <Callout intent={this.state.mode === "share" ? Intent.PRIMARY : Intent.NONE}>
+                                {this.state.mode === "share"
+                                    ? "Download this file and send it to another person. Importing creates a local copy; edits do not stay synced between browsers."
+                                    : "Copy this and paste it somewhere safe!"}
                             </Callout>
                             <div
                                 style={{ height: "40vh", overflow: "auto" }}
@@ -767,27 +800,21 @@ export class DataEditorBase extends React.Component<
                                     suppressContentEditableWarning={true}
                                     contentEditable={true}
                                 >
-                                    {formatNuzlockeSaveData(this.props.state)}
+                                    {this.getExportedJsonPreview()}
                                 </span>
                             </div>
                             <div className={Classes.DIALOG_FOOTER}>
                                 <a
                                     href={this.state.href}
-                                    download={`nuzlocke_${
-                                        this.props?.state?.trainer?.title
-                                            ?.toLowerCase()
-                                            .replace(/\s/g, "-") ||
-                                        this.props?.state?.game?.name
-                                            ?.toLowerCase()
-                                            .replace(/\s/g, "-") ||
-                                        ""
-                                    }_${uuid().slice(0, 4)}.json`}
+                                    download={this.getDownloadFileName()}
                                 >
                                     <Button
                                         icon={"download"}
                                         intent={Intent.PRIMARY}
                                     >
-                                        Download
+                                        {this.state.mode === "share"
+                                            ? "Download Shared Run"
+                                            : "Download"}
                                     </Button>
                                 </a>
                             </div>
@@ -800,6 +827,9 @@ export class DataEditorBase extends React.Component<
                                     "has-nice-scrollbars",
                                 )}
                             >
+                                <Callout intent={Intent.PRIMARY} style={{ marginBottom: "0.5rem" }}>
+                                    Imported files become a local copy in this browser. They do not stay synced with the sender.
+                                </Callout>
                                 <TextArea
                                     className={cx(
                                         "custom-css-input",
@@ -881,7 +911,7 @@ export class DataEditorBase extends React.Component<
                         )}
                     >
                         <Callout intent={Intent.PRIMARY} style={{ marginBottom: "0.5rem" }}>
-                            Paste your Pokemon Showdown format text below. Each Pokemon
+                            Paste your Pokémon Showdown format text below. Each Pokémon
                             will be added to your Team.
                         </Callout>
                         <div style={{ marginBottom: "0.5rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -935,7 +965,7 @@ export class DataEditorBase extends React.Component<
                                 onClick={this.confirmShowdownImport}
                                 disabled={this.state.showdownData.trim() === ""}
                             >
-                                Import Pokemon
+                                Import Pokémon
                             </Button>
                         </div>
                     </div>
@@ -967,6 +997,15 @@ export class DataEditorBase extends React.Component<
                                 showModifier={false}
                                 style={{ marginLeft: "0.35rem" }}
                             />
+                        </Button>
+                        <Button
+                            data-testid="share-run-button"
+                            onClick={() =>
+                                this.exportState(this.props.state, "share")
+                            }
+                            icon="share"
+                        >
+                            Share Run
                         </Button>
                         <Button
                             icon="folder-open"

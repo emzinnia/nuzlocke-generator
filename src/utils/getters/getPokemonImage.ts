@@ -1,3 +1,4 @@
+import { getAssetCssUrl } from "utils/assets";
 import { addForme, speciesToNumber, getForme } from "utils";
 import {
     capitalize,
@@ -14,13 +15,47 @@ import { State } from "state";
 import { GenderElementProps } from "components";
 import { getImages } from "components/Common/Shared/ImagesDrawer";
 
+const speciesWithFemaleTcgAsset = ["Meowstic", "Pyroar", "Unfezant"];
+
 const handleTcgTransforms = (species?: string, gender?: GenderElementProps) => {
     if (gender === "Female") {
-        if (species && significantGenderDifferenceList.includes(species))
+        if (
+            species &&
+            significantGenderDifferenceList.includes(species) &&
+            speciesWithFemaleTcgAsset.includes(species)
+        )
             return `${species}-f`;
     }
     return species;
 };
+
+const isFemaleGender = (gender?: GenderElementProps) =>
+    gender === "Female" || gender === "f";
+
+const getSwordShieldSpriteSuffix = (
+    forme?: Pokemon["forme"] | keyof typeof Forme,
+    species?: string,
+    gender?: GenderElementProps,
+) => {
+    if (species === "Obstagoon" && (forme === "Galarian" || forme === Forme.Galarian)) return "";
+    const formeSuffix = getForme(forme);
+    if (formeSuffix) return formeSuffix;
+    if (species === "Indeedee" && isFemaleGender(gender)) return "-f";
+    return "";
+};
+
+const getPokemonDbSpriteUrl = ({
+    folder,
+    shiny,
+    species,
+}: {
+    folder: string;
+    shiny?: boolean;
+    species?: string;
+}) =>
+    `https://img.pokemondb.net/sprites/${folder}/${shiny ? "shiny" : "normal"}/${normalizeSpeciesName(
+        species as Species,
+    )}.png`;
 
 const getGameName = (name: Game) => {
     if (name === "Red" || name === "Blue") return "rb";
@@ -205,6 +240,58 @@ export interface GetPokemonImage {
     egg?: Pokemon["egg"];
 }
 
+const legacyFormeAliases: Record<string, keyof typeof Forme> = {
+    alola: "Alolan",
+    alolan: "Alolan",
+    galar: "Galarian",
+    galarian: "Galarian",
+    amped: "AmpedUp",
+    "amped-up": "AmpedUp",
+    ampedup: "AmpedUp",
+    lowkey: "Lowkey",
+    "low-key": "Lowkey",
+};
+
+const normalizeFormeKey = (
+    forme?: Pokemon["forme"] | keyof typeof Forme,
+): keyof typeof Forme | undefined => {
+    if (!forme) return undefined;
+    if (forme in Forme) return forme as keyof typeof Forme;
+
+    const formeText = forme.toString();
+    const match = (
+        Object.entries(Forme) as Array<[keyof typeof Forme, string]>
+    ).find(([, value]) => value === formeText);
+    if (match) return match[0];
+
+    return legacyFormeAliases[formeText.toLowerCase()] ?? undefined;
+};
+
+const getLocalImageOverrideKey = (
+    species?: string,
+    forme?: Pokemon["forme"] | keyof typeof Forme,
+) => `${species ?? ""}|${normalizeFormeKey(forme) ?? ""}`;
+
+const standardImageOverrides: Record<string, string> = {
+    "Mime Jr.|": "img/mimejr.jpg",
+    "Mr. Mime|": "img/mr.mime.jpg",
+    "Mr. Mime|Galarian": "img/galarian-mr.mime.jpg",
+    "Mr. Rime|": "img/mr.rime.jpg",
+    "Toxtricity|AmpedUp": "img/toxtricity-amped-up.jpg",
+    "Toxtricity|Lowkey": "img/toxtricity-lowkey.jpg",
+};
+
+const sugimoriImageOverrides: Record<string, string> = {
+    "Darumaka|Galarian": "img/sugimori/554-galar.jpg",
+    "Toxtricity|Lowkey": "img/sugimori/849-low-key.png",
+};
+
+const shuffleSpeciesOverrides: Record<string, string> = {
+    "Mime Jr.": "mime-jr",
+    "Mr. Mime": "mr-mime",
+    "Mr. Rime": "mr-rime",
+};
+
 export async function getPokemonImage({
     customImage,
     forme,
@@ -238,19 +325,40 @@ export async function getPokemonImage({
     }
 
     if (editor?.temtemMode) {
-        return `url(img/temtem/${species?.trim()}.png)`;
+        return getAssetCssUrl(`img/temtem/${species?.trim()}.png`);
     }
 
     if (egg) {
-        return "url(img/egg.jpg)";
+        return getAssetCssUrl("img/egg.jpg");
+    }
+
+    if (
+        style?.spritesMode &&
+        (name === "Ruby" || name === "Sapphire" || name === "Emerald")
+    ) {
+        return await wrapImageInCORS(
+            getPokemonDbSpriteUrl({
+                folder: "emerald",
+                shiny,
+                species,
+            }),
+        );
+    }
+
+    if (
+        style?.spritesMode &&
+        (name === "Red" || name === "Blue" || name === "Yellow")
+    ) {
+        const version = name === "Yellow" ? "yellow" : "red-blue";
+        const url =
+            `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-i/${version}/transparent/${regularNumber}.png`;
+
+        return await wrapImageInCORS(url);
     }
 
     if (
         style?.spritesMode &&
         (name === "Black" ||
-            name === "Emerald" ||
-            name === "Ruby" ||
-            name === "Sapphire" ||
             name === "White" ||
             name === "Black 2" ||
             name === "White 2" ||
@@ -276,7 +384,7 @@ export async function getPokemonImage({
         } else {
             const url = `https://www.serebii.net/Shiny/${capitalize(
                 getGameNameSerebii(name as Game),
-            )}/${leadingZerosNumber}.png`;
+            )}/${leadingZerosNumber}${getForme(forme)}.png`;
 
             return await wrapImageInCORS(url);
         }
@@ -296,41 +404,46 @@ export async function getPokemonImage({
 
     if (style?.spritesMode && (name === "Diamond" || name === "Pearl" || name === "Platinum" || name === "HeartGold" || name === "SoulSilver")) {
         if (!shiny) {
-            const url = `https://www.serebii.net/pokearth/sprites/dp/${leadingZerosNumber}.png`;
+            const url = `https://www.serebii.net/pokearth/sprites/dp/${leadingZerosNumber}${getForme(forme)}.png`;
 
             return await wrapImageInCORS(url);
         } else {
-            const url = `https://www.serebii.net/Shiny/DP/${leadingZerosNumber}.png`;
+            const url = `https://www.serebii.net/Shiny/DP/${leadingZerosNumber}${getForme(forme)}.png`;
 
             return await wrapImageInCORS(url);
         }
     }
 
     if (style?.spritesMode && (name === "LeafGreen" || name === "FireRed")) {
-        if (!shiny) {
-            const url = `https://img.pokemondb.net/sprites/firered-leafgreen/normal/${normalizeSpeciesName(
-                species as Species,
-            )}.png`;
-
-            return await wrapImageInCORS(url);
-        } else {
-            const url = `https://img.pokemondb.net/sprites/firered-leafgreen/shiny/${normalizeSpeciesName(
-                species as Species,
-            )}.png`;
-
-            return await wrapImageInCORS(url);
-        }
+        const frlgSpriteFolder =
+            (regularNumber ?? 0) > 151 ? "emerald" : "firered-leafgreen";
+        return await wrapImageInCORS(
+            getPokemonDbSpriteUrl({
+                folder: frlgSpriteFolder,
+                shiny,
+                species,
+            }),
+        );
     }
 
-    if (style?.spritesMode && (name === "Sword" || name === "Shield")) {
+    const usesSwordShieldSprites =
+        name === "Sword" ||
+        name === "Shield" ||
+        name === "Brilliant Diamond" ||
+        name === "Shining Pearl" ||
+        (name === "Legends: Arceus" && shiny);
+    if (style?.spritesMode && usesSwordShieldSprites) {
+        const spriteSuffix = name === "Legends: Arceus"
+            ? legendsArceusSpriteSuffix(forme, leadingZerosNumber)
+            : getSwordShieldSpriteSuffix(forme, species, gender);
         if (!shiny) {
             const url = `https://www.serebii.net/${getGameName(
                 name,
-            )}/pokemon/${leadingZerosNumber}${getForme(forme)}.png`;
+            )}/pokemon/${leadingZerosNumber}${spriteSuffix}.png`;
 
             return await wrapImageInCORS(url);
         }
-        const url = `https://www.serebii.net/Shiny/SWSH/${leadingZerosNumber}.png`;
+        const url = `https://www.serebii.net/Shiny/SWSH/${leadingZerosNumber}${spriteSuffix}.png`;
         return await wrapImageInCORS(url);
     }
 
@@ -349,43 +462,49 @@ export async function getPokemonImage({
         const url = shiny
             ? `https://www.serebii.net/Shiny/${getGameNameSerebii(
                   name as Game,
-              )}/${leadingZerosNumber}.png`
+              )}/${leadingZerosNumber}${getForme(forme)}.png`
             : `https://www.serebii.net/${getGameName(name as Game)}/pokemon/${leadingZerosNumber}${formeSuffix}.png`;
 
         return await wrapImageInCORS(url);
     }
 
     if (style?.teamImages === "sugimori") {
+        const override = sugimoriImageOverrides[
+            getLocalImageOverrideKey(species, forme)
+        ];
+        if (override) return getAssetCssUrl(override);
+
         if (
             [521, 592, 593, 668, 678].includes(regularNumber || 0) &&
             (gender === "f" || gender === "Female")
         ) {
-            return `url(img/sugimori/female/${regularNumber}${getIconFormeSuffix(
+            return getAssetCssUrl(`img/sugimori/female/${regularNumber}${getIconFormeSuffix(
                 forme as keyof typeof Forme,
-            )}.png)`;
+            )}.png`);
         }
-        return `url(img/sugimori/${regularNumber}${getIconFormeSuffix(
+        return getAssetCssUrl(`img/sugimori/${regularNumber}${getIconFormeSuffix(
             forme as keyof typeof Forme,
-        )}.png)`;
+        )}.png`);
     }
 
     if (style?.teamImages === "dream world") {
-        return `url(img/dw/${regularNumber || 1}.svg)`;
+        return getAssetCssUrl(`img/dw/${regularNumber || 1}.svg`);
     }
 
-    const handleMimeJr = (s?: string) => (s === "Mime Jr." ? "mime-jr" : s);
-
     if (style?.teamImages === "shuffle") {
-        return `url(img/shuffle/${(handleMimeJr(species) || "Ditto")
+        const shuffleSpecies =
+            shuffleSpeciesOverrides[species ?? ""] ?? species ?? "Ditto";
+
+        return getAssetCssUrl(`img/shuffle/${shuffleSpecies
             .trim()
             .replace(/\'/g, "")
             .replace(/\s/g, "-")
             .replace(/\./g, "-")
-            .toLocaleLowerCase()}${getIconFormeSuffix(forme as keyof typeof Forme)}.png)`;
+            .toLocaleLowerCase()}${getIconFormeSuffix(forme as keyof typeof Forme)}.png`);
     }
 
     if (style?.teamImages === "tcg") {
-        return `url(img/tcg/${(
+        return getAssetCssUrl(`img/tcg/${(
             handleTcgTransforms(
                 addForme(
                     (species || "").replace(/\s/g, "").replace(/'/g, ""),
@@ -393,23 +512,28 @@ export async function getPokemonImage({
                 ),
                 gender,
             ) || "missingno"
-        ).toLowerCase()}.jpg)`;
+        ).toLowerCase()}.jpg`);
     }
     // TEMPORARY STOPGAPS & Edge Cases & Special favors
     if (species === "Dugtrio" && forme === "Alolan" && shiny) {
-        return "url(img/alolan-dugtrio-shiny.jpg)";
+        return getAssetCssUrl("img/alolan-dugtrio-shiny.jpg");
     }
     if (species === "Gyarados" && shiny) {
-        return "url(img/gyarados-shiny.jpg)";
+        return getAssetCssUrl("img/gyarados-shiny.jpg");
     }
     if (species === "Indeedee" && gender === "Male") {
-        return "url(img/indeedee-m.jpg)";
+        return getAssetCssUrl("img/indeedee-m.jpg");
     }
     if (species === "Basculegion" && gender === "Female") {
-        return "url(img/basculegion-f.jpg)";
+        return getAssetCssUrl("img/basculegion-f.jpg");
     }
 
-    return `url(img/${(
+    const standardOverride = standardImageOverrides[
+        getLocalImageOverrideKey(species, forme)
+    ];
+    if (standardOverride) return getAssetCssUrl(standardOverride);
+
+    return getAssetCssUrl(`img/${(
         addForme(
             (species || "")
                 .trim()
@@ -418,7 +542,7 @@ export async function getPokemonImage({
                 .replace(/:/g, "-"),
             forme as keyof typeof Forme,
         ) || "missingno"
-    ).toLowerCase()}.jpg)`;
+    ).toLowerCase()}.jpg`);
 }
 
 export const stripURLCSS = (str) =>

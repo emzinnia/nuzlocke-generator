@@ -25,6 +25,7 @@ const createPokemon = (overrides: Partial<Pokemon> = {}): Pokemon => ({
     alpha: false,
     mvp: false,
     gift: false,
+    staticEncounter: false,
     ...overrides,
 });
 
@@ -228,6 +229,15 @@ describe("compileQuery", () => {
             expect(match('move:"ice beam"', testTeam[6])).toBe(true);
             expect(match("move:shadow", testTeam[6])).toBe(true); // has "Shadow Ball"
         });
+
+        it("matches extra notes field", () => {
+            const pokemon = createPokemon({
+                extraNotes: "EV spread: 252 HP / 252 Defense",
+            });
+
+            expect(match("extranotes:defense", pokemon)).toBe(true);
+            expect(match("extranotes:speed", pokemon)).toBe(false);
+        });
     });
 
     describe("numeric filters", () => {
@@ -343,6 +353,23 @@ describe("searchPokemon", () => {
         expect(matchedIds.size).toBe(4);
     });
 
+    it("filters by characteristic", () => {
+        const { matchedIds } = searchPokemon(
+            [
+                ...testTeam,
+                createPokemon({
+                    id: "8",
+                    species: "Raichu",
+                    characteristic: "Alert to sounds",
+                }),
+            ],
+            "characteristic:sounds",
+        );
+
+        expect(matchedIds.size).toBe(1);
+        expect(matchedIds.has("8")).toBe(true);
+    });
+
     it("filters by negation", () => {
         const { matchedIds } = searchPokemon(testTeam, "!species:Bulbasaur");
         expect(matchedIds.size).toBe(6);
@@ -375,4 +402,22 @@ describe("searchPokemon", () => {
         // Fallback prefix "\"br" won't match, but it should not throw
         expect(fallbackIds.size).toBe(0); // No matches expected
     });
+
+    it("filters by static encounters", () => {
+        const { matchedIds } = searchPokemon(
+            [
+                ...testTeam,
+                createPokemon({
+                    id: "8",
+                    species: "Snorlax",
+                    staticEncounter: true,
+                }),
+            ],
+            "static:true",
+        );
+
+        expect(matchedIds.size).toBe(1);
+        expect(matchedIds.has("8")).toBe(true);
+    });
+
 });

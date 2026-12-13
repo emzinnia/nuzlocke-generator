@@ -6,6 +6,7 @@ export const getIconFormeSuffix = (
     const normalizedForme = normalizeFormeKey(forme) ?? forme;
 
     if (normalizedForme == null) return "";
+    if (normalizedForme === "Midday") return "";
     if (normalizedForme === "Normal") return "";
     if (normalizedForme === "Spring") return "";
     if (
@@ -18,6 +19,8 @@ export const getIconFormeSuffix = (
             "Summer",
             "Winter",
             "Autumn",
+            "Dusk",
+            "Midnight",
         ].includes(normalizedForme)
     )
         return `-${normalizedForme.toLowerCase()}`;
