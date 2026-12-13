@@ -656,10 +656,15 @@ const detectAutoGameChoice = (context: ParseContext): NonAutoGameSaveFormat => {
     return context.buf.length > SAVE_SIZE_GEN1_GEN2 ? "Emerald" : "GS";
 };
 
-const selectGameChoice = (context: ParseContext): NonAutoGameSaveFormat =>
-    isExplicitGameChoice(context.selectedGame)
+const isGen1Title = (game?: GameSaveFormat): game is "Red" | "Blue" | "Yellow" =>
+    game === "Red" || game === "Blue" || game === "Yellow";
+
+const selectGameChoice = (context: ParseContext): NonAutoGameSaveFormat => {
+    if (isGen1Title(context.selectedGame)) return "RBY";
+    return isExplicitGameChoice(context.selectedGame)
         ? context.selectedGame
         : detectAutoGameChoice(context);
+};
 
 const parseGen1Choice = async (context: ParseContext) =>
     asSaveParseResult(
@@ -765,7 +770,16 @@ const detectGen1Game = (
     context: ParseContext,
     gameChoice: NonAutoGameSaveFormat,
     result: SaveParseResult,
-) => makeGame(result.isYellow ? "Yellow" : "Red");
+) => {
+    if (isGen1Title(context.selectedGame)) return makeGame(context.selectedGame);
+    const tokens = getHintTokens(context.fileName ?? "");
+    for (const title of ["Red", "Blue", "Yellow"] as const) {
+        if (hasHintToken(tokens, title.toUpperCase(), "POKEMON" + title.toUpperCase())) {
+            return makeGame(title);
+        }
+    }
+    return makeGame(result.isYellow ? "Yellow" : "Red");
+};
 
 const detectGen2Game = (
     context: ParseContext,

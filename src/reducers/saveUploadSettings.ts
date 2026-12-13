@@ -17,6 +17,9 @@ const getGameNumberOfBoxes = (game: GameSaveFormat): number => {
     switch (game) {
         case "Auto":
             return 14;
+        case "Red":
+        case "Blue":
+        case "Yellow":
         case "RBY":
             return 12;
         case "GS":

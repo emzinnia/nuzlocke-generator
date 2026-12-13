@@ -39,6 +39,24 @@ describe("parsers worker", () => {
         await import("../worker");
     });
 
+    it.each([
+        ["blue.sav", "Pokémon Blue Version (USA).sav", "Auto", "Blue"],
+        ["blue.sav", "PokemonBlue.sav", "RBY", "Blue"],
+        ["blue.sav", "save.sav", "Blue", "Blue"],
+        ["red.sav", "blue.sav", "Red", "Red"],
+        ["yellow.sav", "save.sav", "Auto", "Yellow"],
+        ["red.sav", "blueberry.sav", "Auto", "Red"],
+    ])("imports %s named %s with %s as %s", async (fixture, fileName, selectedGame, name) => {
+        const selfRef = globalThis.self as unknown as WorkerSelf;
+        await selfRef.onmessage?.({
+            data: { save: loadSav(fixture), fileName, selectedGame, boxMappings: [] },
+        });
+        expect(selfRef.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+            detectedGame: expect.objectContaining({ name }),
+            detectedSaveFormat: "RBY",
+        }));
+    });
+
     it("detects Emerald from emerald.sav", async () => {
         const save = loadSav("emerald.sav");
         const selfRef = globalThis.self as unknown as WorkerSelf;
