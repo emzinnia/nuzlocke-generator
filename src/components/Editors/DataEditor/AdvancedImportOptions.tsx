@@ -53,7 +53,7 @@ export const AdvancedImportOptions = React.forwardRef<
     const gen4Enabled = import.meta.env.VITE_GEN4_SAVES !== "false";
     const gen5Enabled = import.meta.env.VITE_GEN5_SAVES !== "false";
     
-    const gen1And2Games: GameSaveFormat[] = ["RBY", "GS", "Crystal"];
+    const gen1And2Games: GameSaveFormat[] = ["RBY", "Red", "Blue", "Yellow", "GS", "Crystal"];
     const gen3Games: GameSaveFormat[] = ["RS", "FRLG", "Emerald"];
     const gen4Games: GameSaveFormat[] = ["DP", "Platinum", "HGSS"];
     const gen5Games: GameSaveFormat[] = ["BW", "B2W2"];

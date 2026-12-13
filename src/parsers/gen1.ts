@@ -6,7 +6,6 @@ import {
     MOVES_ARRAY,
 } from "./utils";
 import { Buffer } from "buffer";
-import { parseTime } from "./utils/parseTime";
 import { ParserOptions } from "./utils/parserOptions";
 import { v4 as uuid } from "uuid";
 
@@ -135,10 +134,7 @@ const getSpeciesList = (buf: Buffer) => {
 const parsePartyPokemon = (buf: Buffer, boxed = false) => {
     const pokemon = Buffer.from(buf);
     const species = GEN_1_POKEMON_MAP[pokemon[0x00]];
-    const levelA = pokemon[0x21];
-    const levelB = pokemon[0x03];
-    // Level is stored in two places, so we need to determine the true level
-    const level = levelA ? levelA : levelB;
+    const level = pokemon[boxed ? 0x03 : 0x21];
     const type1 = TYPE[pokemon[0x05]];
     const type2 = TYPE[pokemon[0x06]];
     const moves = [
@@ -258,7 +254,8 @@ const parsePokemonParty = (buf: Buffer) => {
 
 const parseBoxedPokemon = (buf: Buffer): Gen1PokemonObject => {
     const box = Buffer.from(buf);
-    const entriesUsed = Math.min(box[0x0000], BOX_CAPACITY);
+    // Erased SRAM uses 0xff for the count. It has no occupied records.
+    const entriesUsed = box[0] <= BOX_CAPACITY ? box[0] : 0;
     const rawSpeciesList = box.slice(0x0001, 0x0001 + 21);
     const speciesList = getSpeciesList(rawSpeciesList);
     const pokemonList = getPokemonListForBox(
@@ -324,18 +321,15 @@ export const parseGen1Save = async (file: Buffer, options: ParserOptions) => {
         file.slice(OFFSETS.PLAYER_NAME, OFFSETS.PLAYER_NAME + 11),
         true,
     );
-    const trainerID = file
-        .slice(OFFSETS.PLAYER_ID, OFFSETS.PLAYER_ID + 2)
-        // @ts-expect-error Buffer matches this
-        .map((char) => char.toString())
-        .join("");
+    const trainerID = String(file.readUInt16BE(OFFSETS.PLAYER_ID)).padStart(5, "0");
     const rivalName = convertWithCharMap(
         file.slice(OFFSETS.RIVAL_NAME, OFFSETS.RIVAL_NAME + 11),
     );
     const badgesByte = file[OFFSETS.BADGES];
-    const timePlayed = parseTime(
-        file.slice(OFFSETS.TIME_PLAYED, OFFSETS.TIME_PLAYED + 4),
-    );
+    // The intervening byte is the max-playtime flag.
+    const hours = file[OFFSETS.TIME_PLAYED];
+    const minutes = file[OFFSETS.TIME_PLAYED + 2];
+    const timePlayed = `${hours}:${String(minutes).padStart(2, "0")}`;
     const pokedexOwned = file.slice(
         OFFSETS.POKEDEX_OWNED,
         OFFSETS.POKEDEX_OWNED + 19,
@@ -344,13 +338,8 @@ export const parseGen1Save = async (file: Buffer, options: ParserOptions) => {
         OFFSETS.POKEDEX_SEEN,
         OFFSETS.POKEDEX_SEEN + 19,
     );
-    const money = parseInt(
-        file
-            .slice(OFFSETS.MONEY, OFFSETS.MONEY + 3)
-            // @ts-expect-error Buffer matches this
-            .map((d) => d.toString(16))
-            .join(""),
-    );
+    // Each nibble stores one decimal digit, including leading zeroes.
+    const money = Number(file.subarray(OFFSETS.MONEY, OFFSETS.MONEY + 3).toString("hex"));
     const pokemonParty = parsePokemonParty(
         file.slice(OFFSETS.POKEMON_PARTY, OFFSETS.POKEMON_PARTY + 404),
     );
@@ -365,10 +354,14 @@ export const parseGen1Save = async (file: Buffer, options: ParserOptions) => {
     // Deposits/withdrawals update the Current Box cache at 0x30C0. The matching
     // banked box in BOX_OFFSETS stays stale until the player switches boxes, so
     // imports must read the cache for the active box index.
-    const currentBoxIndex = file[OFFSETS.CURRENT_POKEMON_BOX_NUM] & 0x0f;
+    const boxFlags = file[OFFSETS.CURRENT_POKEMON_BOX_NUM];
+    const currentBoxIndex = boxFlags & 0x0f;
+    // Before the first box switch only the current-box cache belongs to this run.
+    const hasSwitchedBoxes = (boxFlags & 0x80) !== 0 || currentBoxIndex !== 0;
     const idTracker = new Map<string, number>();
     const partyPokemon = transformPokemon(pokemonParty, "Team", 1, idTracker);
     const pokemonFromBoxes = BOX_OFFSETS.map((box, boxIndex) => {
+        if (!hasSwitchedBoxes && boxIndex !== currentBoxIndex) return [];
         const boxData =
             boxIndex === currentBoxIndex
                 ? file.slice(OFFSETS.CURRENT_BOX, OFFSETS.CURRENT_BOX + 0x462)
