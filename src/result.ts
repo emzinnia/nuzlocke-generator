@@ -1,5 +1,5 @@
-import { createRenderer, type Scene, type Layer } from "./renderer/index.ts";
-import type { Member } from "./run.ts";
+import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
+import type { Member, Run } from "./run.ts";
 import pidgey from "./img/pidgey.jpg";
 import bulbasaur from "./img/bulbasaur.jpg";
 import rattata from "./img/rattata.jpg";
@@ -93,6 +93,17 @@ function portrait(members: Member[], revision: number): Scene {
       fill: "#737881",
     });
   return { revision, width: 1440, height: 1080, images, layers };
+}
+
+export async function downloadPortrait(run: Run) {
+  // Freeze the local team at click time, independent of scroll and preview zoom.
+  const { blob } = await exportPng(portrait(run.members, run.revision));
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = "pokemon-red-team.png";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 export function preview(container: HTMLElement) {

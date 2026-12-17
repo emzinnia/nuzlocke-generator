@@ -1,6 +1,6 @@
 import { session, type View } from "./sync.ts";
 import { team, place, occupied, valid, type Field } from "./run.ts";
-import { preview } from "./result.ts";
+import { preview, downloadPortrait } from "./result.ts";
 import pidgey from "./assets/icons/pokemon/regular/pidgey.png";
 import bulbasaur from "./assets/icons/pokemon/regular/bulbasaur.png";
 import rattata from "./assets/icons/pokemon/regular/rattata.png";
@@ -36,6 +36,20 @@ function setZoom(percent: number) {
 zoomIn.onclick = () => setZoom(zoom + 25);
 zoomOut.onclick = () => setZoom(zoom - 25);
 reset.onclick = () => setZoom(100);
+
+const download = find<HTMLButtonElement>("#download");
+download.onclick = async () => {
+  const error = find("#export-error");
+  error.hidden = true;
+  download.disabled = true;
+  try {
+    await downloadPortrait(view.run);
+  } catch {
+    error.hidden = false;
+  } finally {
+    download.disabled = false;
+  }
+};
 
 let selected = 0;
 let view: View;

@@ -209,6 +209,25 @@ label select,
   padding: 0;
   font-size: 18px;
 }
+#download {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-left: 6px;
+}
+#download::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  height: 16px;
+  border-left: 1px solid var(--line);
+}
+#export-error {
+  text-align: center;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #9b3131;
+}
 #tools #zoom-reset {
   font-size: 12px;
   font-variant-numeric: tabular-nums;

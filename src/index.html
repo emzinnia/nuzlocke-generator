@@ -60,7 +60,23 @@
           <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
           <button id="zoom-reset" title="Fit to view" aria-label="Fit to view">100%</button>
           <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button id="download" aria-label="Download PNG" title="Download PNG · 1440 × 1080">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+            </svg>
+          </button>
         </div>
+        <span id="export-error" role="alert" hidden>PNG download failed. Try again.</span>
       </section>
       <section id="timeline" aria-label="Run timeline">
         <h2>Timeline</h2>

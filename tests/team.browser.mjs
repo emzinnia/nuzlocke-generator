@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import { DatabaseSync } from "node:sqlite";
@@ -254,4 +254,47 @@ test("zoom stays local, keeps overflow scrollable and resets to fit", async (t) 
     assert.equal(await width(), fit);
   }
   assert.deepEqual(await p.locator("ol li").allTextContents(), ["Run started"]);
+});
+
+test("PNG download preserves the whole frame at any zoom and includes offline edits", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const download = async () => {
+    const [file] = await Promise.all([
+      p.waitForEvent("download"),
+      p.getByRole("button", { name: "Download PNG" }).click(),
+    ]);
+    assert.equal(file.suggestedFilename(), "pokemon-red-team.png");
+    const bytes = await readFile(await file.path());
+    assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a");
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 1080]);
+    return p.evaluate(async (data) => {
+      const image = await createImageBitmap(
+        await (await fetch("data:image/png;base64," + data)).blob(),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      image.close();
+      return [280, 720, 1160].flatMap((x) =>
+        [230, 720].map((y) => {
+          const pixels = ctx.getImageData(x - 50, y - 50, 100, 100).data;
+          return pixels.some((value) => value < 200);
+        }),
+      );
+    }, bytes.toString("base64"));
+  };
+  const full = [true, true, true, true, true, true];
+  assert.deepEqual(await download(), full);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.locator("#zoom-in").click({ clickCount: 8 });
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  assert.deepEqual(await download(), full);
+  await p.locator("#slot").selectOption("0");
+  await p.getByText("Offline · saved here").waitFor();
+  assert.deepEqual(await download(), [false, ...full.slice(1)]);
 });
