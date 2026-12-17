@@ -56,6 +56,10 @@ The timing check alternates 60 level clicks between two Chromium profiles on one
 
 Artwork and fonts live in `src/img` and `src/assets`.
 
+The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](https://github.com/bamq/pokemon-sprites/tree/c1958e7260a4bce93bd104e79966a27fb333c7aa/pokemon), copied unchanged into `src/assets/icons/pokemon` with their original paths. The [National Pokédex Version Delta Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex-Icon-Dex-824897934) and its [contributors](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?gid=0#gid=0) created the artwork. Earlier icons remain in use for species outside this set. The 128 replaced originals are in `reference/legacy-pokemon-icons`.
+
+Import individual icons as in [mascots.ts](src/mascots.ts). Only Koraidon and Miraidon from this set ship with the current editor. Vite bundles them with the app, so the offline worker can serve both without a third-party request. If the full roster or alternate artwork grows large, load those images on demand, cache the active team's assets for offline use and measure cold loads before adding a separate CDN. Keep image URLs same-origin for PNG exports, or configure CORS for any separate host.
+
 `reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The app does not load these files.
 
 Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.

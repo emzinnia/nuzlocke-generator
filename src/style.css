@@ -904,6 +904,10 @@ main[hidden],
   image-rendering: pixelated;
   filter: url(#sprite-outline);
 }
+/* The 68×56 Icon Dex frames have extra space above the Pokémon. */
+:is([data-game="scarlet"], [data-game="violet"]) .mascot img {
+  transform: translateY(-9%) scale(1.2);
+}
 .game-choice {
   width: 100%;
   margin: 12px 0 22px;

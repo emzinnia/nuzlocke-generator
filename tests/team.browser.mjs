@@ -571,6 +571,19 @@ test("offline library changes survive reload, switching runs and a server restar
   await a.context().setOffline(true);
   await a.reload();
   await named(a, "Sunny");
+  await a.locator("#game-version").click();
+  for (const [game, mascot] of [["scarlet", "koraidon"], ["violet", "miraidon"]]) {
+    const image = a.locator(`#game-results [data-game="${game}"] img`);
+    const bytes = await image.evaluate(async (img) => {
+      await img.decode();
+      return Array.from(new Uint8Array(await (await fetch(img.currentSrc)).arrayBuffer()));
+    });
+    assert.deepEqual(
+      Buffer.from(bytes),
+      await readFile(`src/assets/icons/pokemon/regular/${mascot}.png`),
+    );
+  }
+  await a.keyboard.press("Escape");
   await openLibrary(a);
   await card(a, "Night").locator(".open-run").click();
   await named(a, "Moon");
