@@ -111,6 +111,8 @@ Allow automatic updates for selected fields such as level. Keep player-authored 
 
 Design once against a selected team, checkpoint or trainer. Use the same rendering rules for preview, exported images and live scenes. Keep the editor controls outside the output.
 
+Start with Canvas 2D as the reference for stills. [Compare image renderers](image-rendering.md) using the same team portrait, full run and live overlay in Canvas 2D, WebGL 2, WebGPU and Skia via WebAssembly. Keep the choice open until visual checks, export timings and collaboration tests pass.
+
 | Need | Player controls |
 | --- | --- |
 | Compose | Start with a preset or an empty canvas. Add team cards, boxes, memorials, trainers, badges, route lists, counters, captions and custom images. Bind fields or enter static text. |
