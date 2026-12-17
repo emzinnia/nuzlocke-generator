@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodeSave, decodeSave, maxBytes } from "../src/save.ts";
+import { team } from "../src/run.ts";
+import { crc32 } from "node:zlib";
+const save = {
+  title: "Johto · 水 🌿",
+  members: team,
+  activity: [{ id: crypto.randomUUID(), text: "Pip → Pío" }],
+};
+test("schema 1 round trips Unicode, large boxes, and sliced buffers", () => {
+  for (const size of [0, 6, 546, 1000, 8192]) {
+    const data = {
+      ...save,
+      members: Array.from({ length: size }, (_, i) => ({
+        ...team[i % 6],
+        id: "#" + i,
+        name: "フシギ🌱" + i,
+        slot: i < 6 ? i + 1 : 0,
+      })),
+    };
+    const bytes = encodeSave(data);
+    assert.equal(Buffer.from(bytes.subarray(0, 8)).toString("hex"), "4e5a4c4b01000000");
+    assert.equal(crc32(bytes.subarray(16)), new DataView(bytes.buffer).getUint32(12, true));
+    const padded = new Uint8Array(bytes.length + 3);
+    padded.set(bytes, 3);
+    assert.deepEqual(decodeSave(padded.subarray(3)), data);
+  }
+});
+test("schema 1 rejects unknown versions, invalid entries, truncation and corruption", () => {
+  const bytes = encodeSave(save);
+  for (let i = 0; i < bytes.length; i++) {
+    assert.throws(() => decodeSave(bytes.subarray(0, i)));
+    const bad = bytes.slice();
+    bad[i] ^= 1;
+    assert.throws(() => decodeSave(bad));
+  }
+  assert.throws(() => decodeSave(new Uint8Array(maxBytes + 1)));
+  for (const bad of [
+    { level: 256 },
+    { name: "a\0b" },
+    { name: "\ud800" },
+    { slot: 7 },
+    { slot: 2 },
+    { id: team[1].id },
+  ])
+    assert.throws(() => encodeSave({ ...save, members: [{ ...team[0], ...bad }, team[1]] }));
+});
+
+test("UUID keys pack losslessly while mixed keys keep their spelling", () => {
+  const members = team.map((m) => ({ ...m, id: crypto.randomUUID() }));
+  const packed = encodeSave({ ...save, members });
+  assert.deepEqual(decodeSave(packed), { ...save, members });
+  members[0].id = members[0].id.toUpperCase().replace(/^./, "A");
+  const mixed = encodeSave({ ...save, members });
+  assert.equal(mixed.length - packed.length, 21 * members.length);
+  assert.deepEqual(decodeSave(mixed), { ...save, members });
+});
+
+test("a fixed schema 1 file stays readable across app releases", () => {
+  const file = Buffer.from(
+    "4e5a4c4b0100000028000000e0de87a3010000800301526564007069700050696467657900506970",
+    "hex",
+  );
+  const expected = {
+    title: "Red",
+    members: [{ id: "pip", species: "Pidgey", name: "Pip", level: 3, slot: 1 }],
+    activity: [],
+  };
+  assert.deepEqual(decodeSave(file), expected);
+  assert.deepEqual(Buffer.from(encodeSave(expected)), file);
+});

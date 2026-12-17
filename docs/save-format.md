@@ -1,0 +1,55 @@
+# Portable Nuzlocke files
+
+The beta writes **NZLK schema 1** in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+
+The snapshot contains a title, members in roster order and up to 12 recent timeline entries. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
+
+## Byte layout
+
+All integers are unsigned and little-endian. Text is strict UTF-8. The maximum file size is 4 MiB.
+
+| Offset | Size | Value |
+| --- | --- | --- |
+| 0 | 4 | ASCII NZLK |
+| 4 | 2 | Schema version, currently 1 |
+| 6 | 2 | Reserved, must be zero |
+| 8 | 4 | Total byte length including header |
+| 12 | 4 | CRC-32 (IEEE) of bytes 16 through EOF |
+| 16 | 2 | Member count, up to 8,192, plus packed-ID bit |
+| 18 | 2 | Activity count, up to 12, plus packed-ID bit |
+| 20 | 2 per member | Level (1–100) then party slot (0 for boxed, 1–6 for party) |
+
+Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
+
+## Browser benchmark
+
+Run `node tests/save-format.mjs` under Node 24 with Playwright Chromium. This run used Chromium 143.0.7499.4. The test compares equivalent snapshots after validation and checks round trips before timing. JSON stores field names, tuples use positional JSON arrays, and NZLK includes a checksum. Both gzip cases include browser stream creation, compression or decompression and conversion to bytes. The other three include UTF-8 conversion. All formats use the same field validator.
+
+Columns show median and p95 milliseconds per operation from 31 rotating timed batches after five warmups. Each uncompressed batch runs max(3, ceil(1800 / members)) operations. Each gzip batch runs once. These are batch averages subject to timer resolution and machine load.
+
+| Members | Format | Bytes | Encode median / p95 | Decode median / p95 |
+| ---: | --- | ---: | ---: | ---: |
+| 6 | JSON | 1332 | 0.0047 / 0.005 | 0.005 / 0.0057 |
+| 6 | Tuples | 1072 | 0.0047 / 0.0053 | 0.0043 / 0.0057 |
+| 6 | NZLK | 553 | 0.008 / 0.0097 | 0.0077 / 0.009 |
+| 6 | JSON.gz | 587 | 0.6 / 0.9 | 0.3 / 0.5 |
+| 6 | NZLK.gz | 409 | 0.3 / 0.5 | 0.3 / 0.6 |
+| 100 | JSON | 11112 | 0.0444 / 0.05 | 0.0389 / 0.0444 |
+| 100 | Tuples | 7374 | 0.0389 / 0.0444 | 0.0389 / 0.0556 |
+| 100 | NZLK | 3724 | 0.0556 / 0.0722 | 0.0556 / 0.0667 |
+| 100 | JSON.gz | 3389 | 0.7 / 1.2 | 0.4 / 0.5 |
+| 100 | NZLK.gz | 2479 | 0.5 / 0.7 | 0.3 / 0.4 |
+| 546 | JSON | 57160 | 0.225 / 0.25 | 0.225 / 0.25 |
+| 546 | Tuples | 36920 | 0.175 / 0.2 | 0.2 / 0.3 |
+| 546 | NZLK | 19039 | 0.325 / 0.4 | 0.275 / 0.4 |
+| 546 | JSON.gz | 15117 | 1.6 / 1.8 | 0.7 / 0.9 |
+| 546 | NZLK.gz | 11148 | 1 / 1.2 | 0.7 / 0.8 |
+| 1000 | JSON | 104040 | 0.4 / 0.4333 | 0.4 / 0.5 |
+| 1000 | Tuples | 67002 | 0.3333 / 0.3667 | 0.3667 / 0.4333 |
+| 1000 | NZLK | 34624 | 0.6333 / 0.7 | 0.5333 / 0.6333 |
+| 1000 | JSON.gz | 26799 | 2.6 / 4.8 | 1.1 / 1.4 |
+| 1000 | NZLK.gz | 19083 | 1.6 / 2 | 1 / 1.1 |
+
+The six-member fixture uses the Red team template. The larger synthetic rosters repeat those species with deterministic UUIDs, varying levels, mixed Latin and Japanese names and six occupied party slots. Every fixture has 12 synthetic timeline entries. Compression ratios depend on repetition. This measures whole-file serialization in memory. It excludes filesystem latency, database writes, sync, rendering and unimplemented fields such as move sets.
+
+At 546 members NZLK saves 67% over JSON and 48% over tuple JSON. Tuple JSON encoded fastest at that size. Gzipped NZLK gave the smallest file, with higher stream overhead. Use plain NZLK for a compact, checksummed snapshot and keep live edits incremental. The current editor still supports its six-species template. Larger rosters exercise the codec only.
