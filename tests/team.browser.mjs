@@ -819,3 +819,54 @@ test("component preview renders both themes and keeps its controls independent",
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
+
+test("game selection carries its color, readable text and matching icons across themes", async (t) => {
+  const { games } = await import("../src/games.ts");
+  const { contrastRatio } = await import("../src/utils/color.ts");
+  const p = await (await fixture(t)).page();
+  async function check(selector, game, hover = false) {
+    const button = p.locator(selector);
+    if (hover) await button.hover();
+    else await p.mouse.move(0, 0);
+    const [fill, ink, icon, edge, surface] = await button.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const after = getComputedStyle(el, "::after");
+      const ctx = document.createElement("canvas").getContext("2d");
+      function hex(css) {
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        return "#" + Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3))
+          .map((c) => c.toString(16).padStart(2, "0")).join("");
+      }
+      return [
+        style.backgroundColor, style.color,
+        el.hasAttribute("aria-current") ? after.borderRightColor : after.backgroundColor,
+        style.borderColor, getComputedStyle(el.closest("dialog") ?? document.documentElement).backgroundColor,
+      ].map(hex);
+    });
+    if (!hover) assert.equal(fill, games[game].color);
+    else assert.notEqual(fill, games[game].color);
+    assert.ok(contrastRatio(fill, ink) >= 4.5);
+    assert.equal(icon, ink);
+    assert.ok(contrastRatio(edge, surface) >= 3);
+  }
+  for (const colorScheme of ["light", "dark"]) {
+    await p.emulateMedia({ colorScheme });
+    await p.locator("#menu-button").click();
+    await p.locator("#new-run").click();
+    await p.locator('[data-game="yellow"]:visible').click();
+    await check("#chosen-game", "yellow");
+    await p.locator("#cancel-run").click();
+    for (const game of ["red", "yellow", "black", "white", "violet"]) {
+      await p.locator("#game-version").click();
+      await p.locator(`#game-results [data-game="${game}"]`).click();
+      await synced(p);
+      await check("#game-version", game);
+      await check("#game-version", game, true);
+      await p.locator("#game-version").click();
+      await p.locator("#game-sort").selectOption("name");
+      await check("#game-results [aria-current]", game);
+      await p.keyboard.press("Escape");
+    }
+  }
+});

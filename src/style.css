@@ -558,6 +558,7 @@ h1 {
   mask: var(--chevron) center / contain no-repeat;
 }
 .game-choice::after {
+  background: currentColor;
   margin-inline-start: auto;
 }
 #status,
@@ -866,8 +867,22 @@ main[hidden],
   border: 0;
   scroll-margin: 5px;
 }
+#game-results button:not([aria-current]):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--game) 10%, var(--surface));
+}
+button.game-choice[data-game],
 #game-results button[aria-current] {
-  background: var(--selected);
+  color: var(--game-ink);
+  background: var(--game);
+  border: 1px solid color-mix(in srgb, var(--game) 45%, var(--text));
+  font-weight: 600;
+}
+button.game-choice[data-game]:hover,
+#game-results button[aria-current]:hover {
+  background: var(--game-hover);
+}
+#game-results button[aria-current] small {
+  color: inherit;
 }
 #game-results small {
   margin-left: auto;
@@ -882,20 +897,30 @@ main[hidden],
   transform: rotate(45deg);
   width: 5px;
   height: 10px;
-  border: solid var(--focus);
+  border: solid currentColor;
   border-width: 0 2px 2px 0;
 }
 .mascot {
-  background-color: light-dark(
-    var(--mascot),
-    color-mix(in srgb, var(--mascot) 24%, var(--surface))
-  );
+  background-color: color-mix(in srgb, var(--game) 18%, var(--surface));
   display: grid;
   place-content: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   flex: none;
+}
+.game-choice .mascot,
+[aria-current] .mascot {
+  background: #fff3;
+}
+@media (forced-colors: active) {
+  .game-choice::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  #game-results button[aria-current] {
+    border-color: Highlight;
+  }
 }
 .mascot img {
   width: 50px;

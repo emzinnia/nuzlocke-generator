@@ -1,3 +1,4 @@
+import { controlColors } from "./utils/color.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import { games, type Game } from "./games.ts";
 import { mascots } from "./mascots.ts";
@@ -10,7 +11,10 @@ export function showGame(button: HTMLButtonElement, id: Game) {
   const { name, sprite, color } = games[id];
   const art = document.createElement("span");
   art.className = "mascot";
-  art.style.setProperty("--mascot", color);
+  const { fill, ink, hover } = controlColors(color);
+  button.style.setProperty("--game", fill);
+  button.style.setProperty("--game-ink", ink);
+  button.style.setProperty("--game-hover", hover);
   const image = new Image();
   image.alt = "";
   image.src = mascots[sprite];
