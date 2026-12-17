@@ -1,5 +1,9 @@
 :root {
   color-scheme: light dark;
+}
+/* Resolve palette values again at nested theme boundaries in production CSS. */
+:root,
+[data-theme] {
   --surface: light-dark(#ffffff, #1c1f25);
   --subtle: light-dark(#f8f9fa, #181b21);
   --workspace: light-dark(#f5f6f8, #111419);

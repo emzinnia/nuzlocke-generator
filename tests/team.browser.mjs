@@ -785,3 +785,24 @@ test("native game selects keep a chevron inset, keyboard navigation and stable w
   await p.setViewportSize({ width: 320, height: 720 });
   assert.ok(await p.locator("#game-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
 });
+
+test("component preview renders both themes and keeps its controls independent", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.goto(new URL("/ui/", p.url()).href);
+  const panels = p.locator("section");
+  assert.equal(await panels.count(), 2);
+  const colors = await panels.evaluateAll((els) =>
+    els.map((el) => getComputedStyle(el).backgroundColor),
+  );
+  assert.notEqual(colors[0], colors[1]);
+  const required = panels.first().getByRole("combobox", { name: "Required" });
+  await required.selectOption("Johto");
+  assert.equal(await required.getAttribute("aria-invalid"), "false");
+  assert.equal(await panels.last().getByRole("combobox", { name: "Required" }).inputValue(), "");
+  await panels.first().getByRole("button", { name: "Reset" }).click();
+  assert.equal(await required.getAttribute("aria-invalid"), "true");
+  for (const width of [1080, 390, 320]) {
+    await p.setViewportSize({ width, height: 780 });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+});

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Component library · Nuzlocke Generator</title>
+    <link rel="icon" href="/assets/pokeball.png" />
+    <link rel="stylesheet" href="./index.css" />
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body>
+    <main>
+      <a href="/"
+        ><img src="/assets/pokeball.png" width="22" height="22" alt="" /> Nuzlocke Generator</a
+      >
+      <h1>Component library</h1>
+      <div class="themes">
+        <section data-theme="light" aria-label="Light"><h2>Light</h2></section>
+        <section data-theme="dark" aria-label="Dark"><h2>Dark</h2></section>
+      </div>
+    </main>
+    <template>
+      <div class="swatches">
+        <span style="--color: var(--surface)">Surface</span>
+        <span style="--color: var(--field)">Field</span>
+        <span style="--color: var(--hover)">Hover</span>
+        <span style="--color: var(--selected)">Selected</span>
+        <span style="--color: var(--focus)">Focus</span>
+      </div>
+      <form>
+        <h3>Native selects</h3>
+        <div class="pair">
+          <label
+            >Generation
+            <select>
+              <option>All gens</option>
+              <option>Gen I</option>
+              <option>Gen II</option>
+              <option>Gen III</option>
+              <option>Gen IV</option>
+              <option>Gen V</option>
+              <option>Gen VI</option>
+              <option>Gen VII</option>
+              <option>Gen VIII</option>
+              <option>Gen IX</option>
+            </select>
+          </label>
+          <label
+            >Sort games
+            <select>
+              <option>Gen I first</option>
+              <option>Newest first</option>
+              <option>A–Z</option>
+              <option>Z–A</option>
+            </select>
+          </label>
+        </div>
+        <label
+          >Location
+          <select>
+            <option>Party 1</option>
+            <option disabled>Party 2 · occupied</option>
+            <option>Party 3</option>
+            <option>Box 1</option>
+          </select>
+        </label>
+        <div class="pair">
+          <label
+            >Disabled<select disabled>
+              <option>Box 1</option>
+            </select></label
+          >
+          <label
+            >Required
+            <select required aria-invalid="true">
+              <option value="">Choose…</option>
+              <option>Kanto</option>
+              <option>Johto</option>
+              <option>Hoenn</option>
+            </select>
+          </label>
+        </div>
+        <button type="reset">Reset</button>
+      </form>
+    </template>
+    <script>
+      const example = document.querySelector("template");
+      for (const panel of document.querySelectorAll("section")) {
+        panel.append(example.content.cloneNode(true));
+        const required = panel.querySelector("[required]");
+        required.onchange = () =>
+          required.setAttribute("aria-invalid", String(!required.validity.valid));
+        panel.querySelector("form").onreset = () => required.setAttribute("aria-invalid", "true");
+      }
+    </script>
+  </body>
+</html>
