@@ -138,3 +138,36 @@ test("game changes persist independently of team edits and custom titles", (t) =
   assert.equal(log.runs.get(runId).title, "Forest");
   assert.equal(log.runs.get(runId).game, "black-2");
 });
+
+test("party moves and named boxes replay, merge and copy independently", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-boxes-"));
+  const path = join(dir, "boxes.sqlite");
+  let log = openRun(path);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const box = { action: "box", runId: "red", id: crypto.randomUUID(), name: "Champs", base: "" };
+  assert.equal(log.submit({ ...box, name: " " }), "invalid");
+  assert.equal(log.submit(box), "accepted");
+  assert.equal(log.submit(box), "duplicate");
+  const move = edit("slot", box.id);
+  assert.equal(log.submit(move), "accepted");
+  assert.equal(log.submit(edit("slot", crypto.randomUUID(), "pikachu")), "conflict");
+  const rename = { ...box, id: crypto.randomUUID(), boxId: box.id, name: "Hall of Fame" };
+  assert.equal(log.submit(rename), "accepted");
+  assert.equal(log.submit({ ...rename, id: crypto.randomUUID() }), "conflict");
+  const copy = { action: "create", id: crypto.randomUUID(), title: "Next", copy: log.state };
+  assert.equal(log.submit(copy), "accepted");
+  assert.equal(log.submit({ ...edit("slot", "party"), base: move.id }), "accepted");
+  log.close();
+  log = openRun(path);
+  assert.equal(log.state.members[0].slot, 1);
+  assert.equal(log.state.members[0].box, undefined);
+  assert.equal(log.state.activity[0].text, "Pip → Party");
+  const next = log.runs.get(copy.id);
+  assert.equal(next.boxes[1].name, "Hall of Fame");
+  assert.equal(next.boxes[1].version, "");
+  assert.equal(next.members[0].box, box.id);
+  assert.equal(next.members[0].slot, 0);
+});

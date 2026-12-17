@@ -62,7 +62,7 @@ export function openRun(path) {
 
 export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
   const run = openRun(path);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };

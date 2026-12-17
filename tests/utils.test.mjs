@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gridPosition, squareCrop } from "../src/utils/layout.ts";
-import { isLevel, isSlot, partyMembers, searchKey, slotTaken } from "../src/utils/pokemon.ts";
+import {
+  boxedMembers,
+  isLevel,
+  isSlot,
+  partyMembers,
+  searchKey,
+  slotTaken,
+} from "../src/utils/pokemon.ts";
 
 test("Pokémon searches handle accents, punctuation, gender and form names", () => {
   assert.equal(searchKey("Pokémon Let’s Go, Pikachu!"), "letsgopikachu");
@@ -12,9 +19,19 @@ test("Pokémon searches handle accents, punctuation, gender and form names", () 
 });
 
 test("party helpers leave the roster in save order and allow shared box slots", () => {
-  const members = [{ id: "a", slot: 6 }, { id: "b", slot: 0 }, { id: "c", slot: 2 }];
-  assert.deepEqual(partyMembers(members).map((m) => m.id), ["c", "a"]);
-  assert.deepEqual(members.map((m) => m.id), ["a", "b", "c"]);
+  const members = [
+    { id: "a", slot: 6 },
+    { id: "b", slot: 0 },
+    { id: "c", slot: 2 },
+  ];
+  assert.deepEqual(
+    partyMembers(members).map((m) => m.id),
+    ["c", "a"],
+  );
+  assert.deepEqual(
+    members.map((m) => m.id),
+    ["a", "b", "c"],
+  );
   assert.equal(slotTaken(members, 0), false);
   assert.equal(slotTaken(members, 6, "a"), false);
   assert.equal(slotTaken(members, 6, "b"), true);
@@ -31,4 +48,12 @@ test("portrait geometry keeps slot positions and centers integer crops", () => {
   assert.throws(() => gridPosition(0, 0), RangeError);
   assert.throws(() => gridPosition(-1, 3), RangeError);
   assert.throws(() => squareCrop(0, 1), RangeError);
+});
+
+test("box grouping skips the party and preserves boxed order and the legacy destination", () => {
+  const roster = [{ slot: 0, box: "champs" }, { slot: 1 }, { slot: 0 }, { slot: 0, box: "champs" }];
+  const groups = boxedMembers(roster);
+  assert.equal(groups.size, 2);
+  assert.deepEqual(groups.get("0"), [roster[2]]);
+  assert.deepEqual(groups.get("champs"), [roster[0], roster[3]]);
 });

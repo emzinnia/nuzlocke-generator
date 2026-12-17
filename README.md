@@ -6,7 +6,7 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 Click the run title to open the library. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
 
-Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six available Pokémon start in Box 1 unless selected. Use **Location** to move them into the party. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
+Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six available Pokémon start in Box 1 unless selected. **Location** moves a Pokémon between one Party and your named boxes. Choose **New box…** to create a destination and move the selected Pokémon there. **Rename box…** also works for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
@@ -14,7 +14,7 @@ Use **Export save…** to download a portable `.nuz` snapshot of the active team
 
 ## Try the shared team
 
-Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to Box 1 to free its party slot. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
+Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to a box, then back to Party. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
 
 Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300%. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
 
@@ -40,7 +40,7 @@ Click the version in the top right to read the latest notes or select a previous
 <label>
   Location
   <select name="location">
-    <option value="1">Party 1</option>
+    <option value="party">Party</option>
     <option value="0">Box 1</option>
   </select>
 </label>

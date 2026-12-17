@@ -23,7 +23,7 @@ function transact(db: IDBDatabase, ids?: string[], change?: (s: Snapshot) => voi
     const store = tx.objectStore("runs");
     const results: Snapshot[] = [];
     function read(snapshot: Snapshot) {
-      if (!snapshot.confirmed.game) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
+      if (!snapshot.confirmed.boxes) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
       if (change) {
         change(snapshot);
         store.put(snapshot, snapshot.confirmed.id);
@@ -127,7 +127,7 @@ export async function session(display: (views: Map<string, View>) => void) {
     }
     const states = new Map<string, Run>();
     if (message.state) states.set("red", { ...initial(), ...message.state });
-    for (const run of message.others ?? []) states.set(run.id, run);
+    for (const run of message.others ?? []) states.set(run.id, { ...initial(), ...run });
     if (!states.size) return;
     void sync(
       [...states.keys()],

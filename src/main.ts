@@ -1,11 +1,11 @@
-import { partySize, slotTaken } from "./utils/pokemon.ts";
+import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { games } from "./games.ts";
 import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
-import { team, place, occupied, valid, type Field } from "./run.ts";
+import { team, locationOf, place, occupied, valid, type Field } from "./run.ts";
 import { preview, downloadPortrait } from "./result.ts";
 import pidgey from "./assets/icons/pokemon/regular/pidgey.png";
 import bulbasaur from "./assets/icons/pokemon/regular/bulbasaur.png";
@@ -19,7 +19,6 @@ const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const name = find<HTMLInputElement>("#name");
 const level = find<HTMLInputElement>("#level");
-const slot = find<HTMLSelectElement>("#slot");
 const status = find("#status");
 navigation(find("#viewport"));
 const draw = preview(find("#stage"));
@@ -96,11 +95,9 @@ const buttons = team.map((member, i) => {
       display(view);
     }
   };
-  find("#picker").append(button);
   return button;
 });
-for (let n = 1; n <= partySize; n++) slot.add(new Option(place(n), String(n)));
-slot.add(new Option(place(0), "0"));
+const showLocations = locations(buttons, () => client);
 
 function display(next: View) {
   if (view?.run.id !== next.run.id) {
@@ -123,10 +120,7 @@ function display(next: View) {
   for (const key of ["name", "level"] as const) {
     if (document.activeElement !== fields[key]) fields[key].value = String(member[key]);
   }
-  slot.value = String(member.slot);
-  for (const option of slot.options) {
-    option.disabled = slotTaken(view.run.members, Number(option.value), member.id);
-  }
+  showLocations(view.run, member);
   find<HTMLButtonElement>("#down").disabled = member.level <= 1;
   find<HTMLButtonElement>("#up").disabled = member.level >= 100;
   const entries = view.run.activity.map((change) => change.text);
@@ -140,7 +134,15 @@ function display(next: View) {
   );
   const edit = view.conflict;
   find("#conflict").hidden = !edit;
-  if (edit && "action" in edit && edit.action === "game") {
+  if (edit && "action" in edit && edit.action === "box") {
+    const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);
+    find("#conflict p").textContent = box
+      ? "Box name · Shared: " + box.name + ". Yours: " + edit.name + "."
+      : "Could not save box “" + edit.name + "”.";
+    find("#mine").hidden = !box;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, box!.version);
+  } else if (edit && "action" in edit && edit.action === "game") {
     find("#conflict p").textContent =
       "Game Version · Shared: " +
       games[view.confirmed.game].name +
@@ -160,14 +162,15 @@ function display(next: View) {
       client.resolve(view.run.id, edit.id, true, view.confirmed.titleVersion);
   } else if (edit && !("action" in edit)) {
     const current = view.confirmed.members.find((m) => m.id === edit.member)!;
-    const label = (v: string | number) => (edit.field === "slot" ? place(Number(v)) : String(v));
+    const label = (v: string | number) =>
+      edit.field === "slot" ? place(view.confirmed, v) : String(v);
     const taken = occupied(view.confirmed, edit);
     find("#conflict p").textContent =
       current.species +
       " · " +
-      edit.field +
+      (edit.field === "slot" ? "Location" : edit.field) +
       ". Shared: " +
-      label(current[edit.field]) +
+      label(edit.field === "slot" ? locationOf(current) : current[edit.field]) +
       ". Yours: " +
       label(edit.value) +
       (taken ? " (occupied)." : ".");
@@ -218,7 +221,6 @@ for (const key of ["name", "level"] as const) {
 find("#details form").onsubmit = (e) => e.preventDefault();
 find("#up").onclick = () => update("level", view.run.members[selected].level + 1);
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
-slot.onchange = () => update("slot", Number(slot.value));
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(icons, () => client, display);

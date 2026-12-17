@@ -870,3 +870,75 @@ test("game selection carries its color, readable text and matching icons across 
     }
   }
 });
+
+test("one Party and custom boxes survive offline moves, shared renames and portable saves", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page();
+  const b = await f.page();
+  const select = a.locator("#slot");
+  const group = (p, name) => p.locator("#picker").getByRole("heading", { name, exact: true });
+  const nameBox = async (p, action, name) => {
+    await p.locator("#slot").selectOption(action);
+    await p.getByLabel("Box name").fill(name);
+    await p.locator("#box-dialog [type=submit]").click();
+  };
+  assert.deepEqual(await select.locator("option").allTextContents(), [
+    "Party", "Box 1", "New box…", "Rename box…",
+  ]);
+  await select.selectOption("new");
+  await a.keyboard.press("Escape");
+  assert.equal(await select.inputValue(), "party");
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await nameBox(a, "new", "Champs");
+  await group(a, "Champs").waitFor();
+  await a.getByText("Offline · saved here").waitFor();
+  await a.reload();
+  await named(a, "Pip");
+  await group(a, "Champs").waitFor();
+  const id = await select.inputValue();
+  await a.context().setOffline(false);
+  await synced(a);
+  await group(b, "Champs").waitFor();
+  assert.equal(await b.locator("#slot").inputValue(), id);
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await nameBox(a, "rename", "Hall of Fame");
+  await nameBox(b, "rename", "Champions");
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.getByText("Review edit").waitFor();
+  await a.locator("#mine").click();
+  await group(b, "Hall of Fame").waitFor();
+  await a.locator("#picker [title=Pikachu]").click();
+  await select.selectOption(id);
+  await synced(a);
+  assert.equal(await a.locator("#picker h2").count(), 2);
+  await a.setViewportSize({ width: 375, height: 740 });
+  assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const menu = async (selector) => {
+    await a.locator("#menu-button").click();
+    await a.locator(selector).click();
+  };
+  const pending = a.waitForEvent("download");
+  await menu("#export-run");
+  const buffer = await readFile(await (await pending).path());
+  const chooser = a.waitForEvent("filechooser");
+  await menu("#import-run");
+  await (await chooser).setFiles({ name: "team.nuz", mimeType: "application/octet-stream", buffer });
+  await titleRun(a, "League");
+  await synced(a);
+  await group(a, "Hall of Fame").waitFor();
+  await a.locator("#picker [title=Pikachu]").click();
+  assert.equal(await select.inputValue(), id);
+  await select.selectOption("party");
+  await synced(a);
+  assert.equal(await select.inputValue(), "party");
+  await a.locator("#picker [title=Pidgey]").click();
+  assert.equal(await select.inputValue(), id);
+  await select.selectOption("party");
+  await synced(a);
+  assert.ok(await group(a, "Hall of Fame").isHidden());
+  assert.equal(await select.locator("option", { hasText: "Hall of Fame" }).count(), 1);
+});

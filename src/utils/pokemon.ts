@@ -31,3 +31,16 @@ export function slotTaken(
 ) {
   return slot !== 0 && members.some((m) => m.slot === slot && m.id !== exceptId);
 }
+
+// Preserve roster order within each box. Old saves implicitly use the first box.
+export function boxedMembers<T extends { slot: number; box?: string }>(members: readonly T[]) {
+  const boxes = new Map<string, T[]>();
+  for (const member of members) {
+    if (member.slot) continue;
+    const id = member.box ?? "0";
+    const group = boxes.get(id);
+    if (group) group.push(member);
+    else boxes.set(id, [member]);
+  }
+  return boxes;
+}

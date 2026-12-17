@@ -207,7 +207,8 @@ export function manager(
         const change: Create = { action: "create", title: name, id, game };
         if (run)
           change.copy = {
-            members: run.members.map(({ name, level, slot }) => ({ name, level, slot })),
+            boxes: run.boxes.map(({ id, name }) => ({ id, name })),
+            members: run.members.map(({ name, level, slot, box }) => ({ name, level, slot, box })),
             activity: run.activity,
           };
         else

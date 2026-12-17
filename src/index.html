@@ -85,7 +85,6 @@
           aria-haspopup="dialog"
           aria-labelledby="version-label game-version"
         ></button>
-        <h2>Pokémon</h2>
         <div id="picker"></div>
         <h3 id="species"></h3>
         <form>
@@ -200,6 +199,17 @@
         </filter>
       </defs>
     </svg>
+    <dialog id="box-dialog" aria-labelledby="box-heading">
+      <form>
+        <h2 id="box-heading">New box</h2>
+        <label>Box<select></select></label>
+        <label>Box name<input maxlength="32" autocomplete="off" required autofocus /></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button type="submit" class="primary">Create and move</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
         <h2 id="game-heading">Choose a game</h2>

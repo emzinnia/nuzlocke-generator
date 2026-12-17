@@ -18,7 +18,7 @@ export type Edit = {
   value: string | number;
   base: string;
 };
-export type Member = (typeof team)[number] & { versions: Record<Field, string> };
+export type Member = (typeof team)[number] & { box?: string; versions: Record<Field, string> };
 export type Run = {
   id: string;
   title: string;
@@ -27,6 +27,7 @@ export type Run = {
   gameVersion: string;
   deleted: boolean;
   revision: number;
+  boxes: { id: string; name: string; version: string }[];
   members: Member[];
   activity: { id: string; text: string }[];
 };
@@ -39,6 +40,7 @@ export function initial(): Run {
     gameVersion: "",
     deleted: false,
     revision: 0,
+    boxes: [{ id: "0", name: "Box 1", version: "" }],
     members: team.map((m) => ({ ...m, versions: { name: "", level: "", slot: "" } })),
     activity: [],
   };
@@ -59,17 +61,28 @@ export function valid(edit: Edit) {
       typeof v === "string" && !!v && v === v.trim() && v.length <= 16 && !/[\x00-\x1f]/.test(v)
     );
   if (edit.field === "level") return isLevel(v);
-  return edit.field === "slot" && isSlot(v);
+  return edit.field === "slot" && (isSlot(v) || v === "party" || isBoxId(v));
 }
-export function occupied(run: Run, edit: Edit) {
+
+export function isBoxId(id: unknown): id is string {
   return (
-    edit.field === "slot" &&
-    typeof edit.value === "number" &&
-    slotTaken(run.members, edit.value, edit.member)
+    typeof id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
   );
 }
-export function place(slot: number) {
-  return slot ? "Party " + slot : "Box 1";
+export function occupied(run: Run, edit: Edit) {
+  if (edit.field !== "slot" || edit.value === "party") return false;
+  if (typeof edit.value === "string") return !run.boxes.some((box) => box.id === edit.value);
+  return slotTaken(run.members, edit.value, edit.member);
+}
+
+export function locationOf(member: Member) {
+  return member.slot ? "party" : (member.box ?? "0");
+}
+
+export function place(run: Run, value: number | string) {
+  if (value === "party" || (typeof value === "number" && value > 0)) return "Party";
+  return run.boxes.find((box) => box.id === String(value))?.name ?? "Unavailable box";
 }
 // Apply a validated edit to a private copy. The server assigns the revision.
 export function apply(run: Run, edit: Edit) {
@@ -83,8 +96,19 @@ export function apply(run: Run, edit: Edit) {
     m.level = Number(edit.value);
     text = before + " · Lv. " + m.level;
   } else {
-    m.slot = Number(edit.value);
-    text = before + " → " + place(m.slot);
+    // Numeric positions still replay historical edits. New moves target the party as a whole.
+    delete m.box;
+    if (edit.value === "party") {
+      if (!m.slot) {
+        let next = 1;
+        while (slotTaken(run.members, next)) next++;
+        m.slot = next;
+      }
+    } else if (typeof edit.value === "string") {
+      m.slot = 0;
+      m.box = edit.value;
+    } else m.slot = edit.value;
+    text = before + " → " + place(run, locationOf(m));
   }
   m.versions[edit.field] = edit.id;
   run.activity.unshift({ id: edit.id, text });

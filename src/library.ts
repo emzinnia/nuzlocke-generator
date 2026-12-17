@@ -1,5 +1,7 @@
+import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
+import { isSlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, type Game } from "./games.ts";
-import { apply, initial, occupied, team, valid, type Edit, type Run } from "./run.ts";
+import { apply, initial, isBoxId, occupied, team, valid, type Edit, type Run } from "./run.ts";
 
 export type Create = {
   action: "create";
@@ -8,12 +10,14 @@ export type Create = {
   game?: Game;
   starter?: string;
   copy?: {
-    members: Pick<Run["members"][number], "name" | "level" | "slot">[];
+    boxes?: { id: string; name: string }[];
+    members: Pick<Run["members"][number], "name" | "level" | "slot" | "box">[];
     activity: Run["activity"];
   };
 };
 export type Change =
   | Edit
+  | { action: "box"; id: string; runId: string; boxId?: string; name: string; base: string }
   | Create
   | { action: "game"; id: string; runId: string; game: Game; base: string }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
@@ -45,7 +49,8 @@ export function validChange(change: Change) {
       return false;
     if (!change.copy)
       return change.starter === undefined || team.some((m) => m.id === change.starter);
-    const { members, activity } = change.copy;
+    const { members, activity, boxes } = change.copy;
+    if (boxes !== undefined && !validBoxes(boxes)) return false;
     if (
       !Array.isArray(members) ||
       members.length !== team.length ||
@@ -55,7 +60,9 @@ export function validChange(change: Change) {
       return false;
     const slots = new Set<number>();
     for (const [i, m] of members.entries()) {
-      if (!m || (m.slot && slots.has(m.slot))) return false;
+      if (!m || !isSlot(m.slot) || (m.slot && slots.has(m.slot))) return false;
+      if (m.box !== undefined && (m.slot || m.box === "0" || !boxes?.some((b) => b.id === m.box)))
+        return false;
       slots.add(m.slot);
       for (const field of ["name", "level", "slot"] as const) {
         if (!valid({ id: change.id, member: team[i].id, field, value: m[field], base: "" }))
@@ -68,6 +75,13 @@ export function validChange(change: Change) {
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
+  if (change.action === "box") {
+    if (!validBoxName(change.name) || !isBoxId(change.id)) return false;
+    if (change.boxId === undefined) return change.base === "";
+    return (
+      (change.boxId === "0" || isBoxId(change.boxId)) && (change.base === "" || uuid(change.base))
+    );
+  }
   if (change.action === "game")
     return isGame(change.game) && (change.base === "" || uuid(change.base));
   if (change.action === "rename")
@@ -82,10 +96,13 @@ export function createRun(change: Create): Run {
   run.id = change.id;
   run.title = change.title;
   run.game = change.game ?? "red";
+  if (change.copy?.boxes)
+    run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
   run.members.forEach((member, i) => {
     const source = change.copy?.members[i];
     member.name = source?.name ?? member.species;
     member.level = source?.level ?? (member.id === change.starter ? 5 : 1);
+    if (source?.box) member.box = source.box;
     member.slot = source?.slot ?? (member.id === change.starter ? 1 : 0);
   });
   run.activity = change.copy?.activity.map(({ id, text }) => ({ id, text })) ?? [];
@@ -94,6 +111,11 @@ export function createRun(change: Create): Run {
 
 export function conflicts(run: Run, change: Change) {
   if ("action" in change) {
+    if (change.action === "box") {
+      if (change.boxId === undefined)
+        return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
+      return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
+    }
     if (change.action === "game") return run.gameVersion !== change.base;
     return change.action === "rename" && run.titleVersion !== change.base;
   }
@@ -103,7 +125,17 @@ export function conflicts(run: Run, change: Change) {
 
 export function applyChange(run: Run, change: Change) {
   if (!("action" in change)) return apply(run, change);
-  if (change.action === "game") {
+  if (change.action === "box") {
+    const box = run.boxes.find((b) => b.id === (change.boxId ?? change.id));
+    if (change.boxId === undefined) {
+      // An unacknowledged creation can already be present after reconnecting.
+      if (!box && run.boxes.length < maxBoxes)
+        run.boxes.push({ id: change.id, name: change.name, version: "" });
+    } else if (box) {
+      box.name = change.name;
+      box.version = change.id;
+    }
+  } else if (change.action === "game") {
     if (!run.titleVersion && run.title === gameTitle(run.game)) run.title = gameTitle(change.game);
     run.game = change.game;
     run.gameVersion = change.id;
