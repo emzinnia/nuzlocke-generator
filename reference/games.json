@@ -1,0 +1,1777 @@
+[
+  {
+    "name": "None",
+    "generation": 7,
+    "region": "other",
+    "badges": []
+  },
+  {
+    "name": "Custom",
+    "generation": 8,
+    "region": "other",
+    "badges": []
+  },
+  {
+    "name": "Red",
+    "generation": 1,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Blue",
+    "generation": 1,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Green",
+    "generation": 1,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Yellow",
+    "generation": 1,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Gold",
+    "generation": 2,
+    "region": "johto",
+    "badges": [
+      {
+        "name": "Zephyr Badge",
+        "image": "zephyr-badge"
+      },
+      {
+        "name": "Hive Badge",
+        "image": "hive-badge"
+      },
+      {
+        "name": "Plain Badge",
+        "image": "plain-badge"
+      },
+      {
+        "name": "Fog Badge",
+        "image": "fog-badge"
+      },
+      {
+        "name": "Storm Badge",
+        "image": "storm-badge"
+      },
+      {
+        "name": "Mineral Badge",
+        "image": "mineral-badge"
+      },
+      {
+        "name": "Glacier Badge",
+        "image": "glacier-badge"
+      },
+      {
+        "name": "Rising Badge",
+        "image": "rising-badge"
+      },
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Silver",
+    "generation": 2,
+    "region": "johto",
+    "badges": [
+      {
+        "name": "Zephyr Badge",
+        "image": "zephyr-badge"
+      },
+      {
+        "name": "Hive Badge",
+        "image": "hive-badge"
+      },
+      {
+        "name": "Plain Badge",
+        "image": "plain-badge"
+      },
+      {
+        "name": "Fog Badge",
+        "image": "fog-badge"
+      },
+      {
+        "name": "Storm Badge",
+        "image": "storm-badge"
+      },
+      {
+        "name": "Mineral Badge",
+        "image": "mineral-badge"
+      },
+      {
+        "name": "Glacier Badge",
+        "image": "glacier-badge"
+      },
+      {
+        "name": "Rising Badge",
+        "image": "rising-badge"
+      },
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Crystal",
+    "generation": 2,
+    "region": "johto",
+    "badges": [
+      {
+        "name": "Zephyr Badge",
+        "image": "zephyr-badge"
+      },
+      {
+        "name": "Hive Badge",
+        "image": "hive-badge"
+      },
+      {
+        "name": "Plain Badge",
+        "image": "plain-badge"
+      },
+      {
+        "name": "Fog Badge",
+        "image": "fog-badge"
+      },
+      {
+        "name": "Storm Badge",
+        "image": "storm-badge"
+      },
+      {
+        "name": "Mineral Badge",
+        "image": "mineral-badge"
+      },
+      {
+        "name": "Glacier Badge",
+        "image": "glacier-badge"
+      },
+      {
+        "name": "Rising Badge",
+        "image": "rising-badge"
+      },
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Ruby",
+    "generation": 3,
+    "region": "hoenn",
+    "badges": [
+      {
+        "name": "Stone Badge",
+        "image": "stone-badge"
+      },
+      {
+        "name": "Knuckle Badge",
+        "image": "knuckle-badge"
+      },
+      {
+        "name": "Dynamo Badge",
+        "image": "dynamo-badge"
+      },
+      {
+        "name": "Heat Badge",
+        "image": "heat-badge"
+      },
+      {
+        "name": "Balance Badge",
+        "image": "balance-badge"
+      },
+      {
+        "name": "Feather Badge",
+        "image": "feather-badge"
+      },
+      {
+        "name": "Mind Badge",
+        "image": "mind-badge"
+      },
+      {
+        "name": "Rain Badge",
+        "image": "rain-badge"
+      }
+    ]
+  },
+  {
+    "name": "Sapphire",
+    "generation": 3,
+    "region": "hoenn",
+    "badges": [
+      {
+        "name": "Stone Badge",
+        "image": "stone-badge"
+      },
+      {
+        "name": "Knuckle Badge",
+        "image": "knuckle-badge"
+      },
+      {
+        "name": "Dynamo Badge",
+        "image": "dynamo-badge"
+      },
+      {
+        "name": "Heat Badge",
+        "image": "heat-badge"
+      },
+      {
+        "name": "Balance Badge",
+        "image": "balance-badge"
+      },
+      {
+        "name": "Feather Badge",
+        "image": "feather-badge"
+      },
+      {
+        "name": "Mind Badge",
+        "image": "mind-badge"
+      },
+      {
+        "name": "Rain Badge",
+        "image": "rain-badge"
+      }
+    ]
+  },
+  {
+    "name": "FireRed",
+    "generation": 3,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "LeafGreen",
+    "generation": 3,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Emerald",
+    "generation": 3,
+    "region": "hoenn",
+    "badges": [
+      {
+        "name": "Stone Badge",
+        "image": "stone-badge"
+      },
+      {
+        "name": "Knuckle Badge",
+        "image": "knuckle-badge"
+      },
+      {
+        "name": "Dynamo Badge",
+        "image": "dynamo-badge"
+      },
+      {
+        "name": "Heat Badge",
+        "image": "heat-badge"
+      },
+      {
+        "name": "Balance Badge",
+        "image": "balance-badge"
+      },
+      {
+        "name": "Feather Badge",
+        "image": "feather-badge"
+      },
+      {
+        "name": "Mind Badge",
+        "image": "mind-badge"
+      },
+      {
+        "name": "Rain Badge",
+        "image": "rain-badge"
+      }
+    ]
+  },
+  {
+    "name": "Diamond",
+    "generation": 4,
+    "region": "sinnoh",
+    "badges": [
+      {
+        "name": "Coal Badge",
+        "image": "coal-badge"
+      },
+      {
+        "name": "Forest Badge",
+        "image": "forest-badge"
+      },
+      {
+        "name": "Cobble Badge",
+        "image": "cobble-badge"
+      },
+      {
+        "name": "Fen Badge",
+        "image": "fen-badge"
+      },
+      {
+        "name": "Relic Badge",
+        "image": "relic-badge"
+      },
+      {
+        "name": "Mine Badge",
+        "image": "mine-badge"
+      },
+      {
+        "name": "Icicle Badge",
+        "image": "icicle-badge"
+      },
+      {
+        "name": "Beacon Badge",
+        "image": "beacon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Pearl",
+    "generation": 4,
+    "region": "sinnoh",
+    "badges": [
+      {
+        "name": "Coal Badge",
+        "image": "coal-badge"
+      },
+      {
+        "name": "Forest Badge",
+        "image": "forest-badge"
+      },
+      {
+        "name": "Cobble Badge",
+        "image": "cobble-badge"
+      },
+      {
+        "name": "Fen Badge",
+        "image": "fen-badge"
+      },
+      {
+        "name": "Relic Badge",
+        "image": "relic-badge"
+      },
+      {
+        "name": "Mine Badge",
+        "image": "mine-badge"
+      },
+      {
+        "name": "Icicle Badge",
+        "image": "icicle-badge"
+      },
+      {
+        "name": "Beacon Badge",
+        "image": "beacon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Platinum",
+    "generation": 4,
+    "region": "sinnoh",
+    "badges": [
+      {
+        "name": "Coal Badge",
+        "image": "coal-badge"
+      },
+      {
+        "name": "Forest Badge",
+        "image": "forest-badge"
+      },
+      {
+        "name": "Cobble Badge",
+        "image": "cobble-badge"
+      },
+      {
+        "name": "Fen Badge",
+        "image": "fen-badge"
+      },
+      {
+        "name": "Relic Badge",
+        "image": "relic-badge"
+      },
+      {
+        "name": "Mine Badge",
+        "image": "mine-badge"
+      },
+      {
+        "name": "Icicle Badge",
+        "image": "icicle-badge"
+      },
+      {
+        "name": "Beacon Badge",
+        "image": "beacon-badge"
+      }
+    ]
+  },
+  {
+    "name": "HeartGold",
+    "generation": 4,
+    "region": "johto",
+    "badges": [
+      {
+        "name": "Zephyr Badge",
+        "image": "zephyr-badge"
+      },
+      {
+        "name": "Hive Badge",
+        "image": "hive-badge"
+      },
+      {
+        "name": "Plain Badge",
+        "image": "plain-badge"
+      },
+      {
+        "name": "Fog Badge",
+        "image": "fog-badge"
+      },
+      {
+        "name": "Storm Badge",
+        "image": "storm-badge"
+      },
+      {
+        "name": "Mineral Badge",
+        "image": "mineral-badge"
+      },
+      {
+        "name": "Glacier Badge",
+        "image": "glacier-badge"
+      },
+      {
+        "name": "Rising Badge",
+        "image": "rising-badge"
+      },
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "SoulSilver",
+    "generation": 4,
+    "region": "johto",
+    "badges": [
+      {
+        "name": "Zephyr Badge",
+        "image": "zephyr-badge"
+      },
+      {
+        "name": "Hive Badge",
+        "image": "hive-badge"
+      },
+      {
+        "name": "Plain Badge",
+        "image": "plain-badge"
+      },
+      {
+        "name": "Fog Badge",
+        "image": "fog-badge"
+      },
+      {
+        "name": "Storm Badge",
+        "image": "storm-badge"
+      },
+      {
+        "name": "Mineral Badge",
+        "image": "mineral-badge"
+      },
+      {
+        "name": "Glacier Badge",
+        "image": "glacier-badge"
+      },
+      {
+        "name": "Rising Badge",
+        "image": "rising-badge"
+      },
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Black",
+    "generation": 5,
+    "region": "unova",
+    "badges": [
+      {
+        "name": "Trio Badge",
+        "image": "trio-badge"
+      },
+      {
+        "name": "Basic Badge",
+        "image": "basic-badge"
+      },
+      {
+        "name": "Insect Badge",
+        "image": "insect-badge"
+      },
+      {
+        "name": "Bolt Badge",
+        "image": "bolt-badge"
+      },
+      {
+        "name": "Quake Badge",
+        "image": "quake-badge"
+      },
+      {
+        "name": "Jet Badge",
+        "image": "jet-badge"
+      },
+      {
+        "name": "Freeze Badge",
+        "image": "freeze-badge"
+      },
+      {
+        "name": "Legend Badge",
+        "image": "legend-badge"
+      }
+    ]
+  },
+  {
+    "name": "White",
+    "generation": 5,
+    "region": "unova",
+    "badges": [
+      {
+        "name": "Trio Badge",
+        "image": "trio-badge"
+      },
+      {
+        "name": "Basic Badge",
+        "image": "basic-badge"
+      },
+      {
+        "name": "Insect Badge",
+        "image": "insect-badge"
+      },
+      {
+        "name": "Bolt Badge",
+        "image": "bolt-badge"
+      },
+      {
+        "name": "Quake Badge",
+        "image": "quake-badge"
+      },
+      {
+        "name": "Jet Badge",
+        "image": "jet-badge"
+      },
+      {
+        "name": "Freeze Badge",
+        "image": "freeze-badge"
+      },
+      {
+        "name": "Legend Badge",
+        "image": "legend-badge"
+      }
+    ]
+  },
+  {
+    "name": "Black 2",
+    "generation": 5,
+    "region": "unova",
+    "badges": [
+      {
+        "name": "Basic Badge",
+        "image": "basic-badge"
+      },
+      {
+        "name": "Toxic Badge",
+        "image": "toxic-badge"
+      },
+      {
+        "name": "Insect Badge",
+        "image": "insect-badge"
+      },
+      {
+        "name": "Bolt Badge",
+        "image": "bolt-badge"
+      },
+      {
+        "name": "Quake Badge",
+        "image": "quake-badge"
+      },
+      {
+        "name": "Jet Badge",
+        "image": "jet-badge"
+      },
+      {
+        "name": "Legend Badge",
+        "image": "legend-badge"
+      },
+      {
+        "name": "Wave Badge",
+        "image": "wave-badge"
+      }
+    ]
+  },
+  {
+    "name": "White 2",
+    "generation": 5,
+    "region": "unova",
+    "badges": [
+      {
+        "name": "Basic Badge",
+        "image": "basic-badge"
+      },
+      {
+        "name": "Toxic Badge",
+        "image": "toxic-badge"
+      },
+      {
+        "name": "Insect Badge",
+        "image": "insect-badge"
+      },
+      {
+        "name": "Bolt Badge",
+        "image": "bolt-badge"
+      },
+      {
+        "name": "Quake Badge",
+        "image": "quake-badge"
+      },
+      {
+        "name": "Jet Badge",
+        "image": "jet-badge"
+      },
+      {
+        "name": "Legend Badge",
+        "image": "legend-badge"
+      },
+      {
+        "name": "Wave Badge",
+        "image": "wave-badge"
+      }
+    ]
+  },
+  {
+    "name": "X",
+    "generation": 6,
+    "region": "kalos",
+    "badges": [
+      {
+        "name": "Bug Badge",
+        "image": "bug-badge"
+      },
+      {
+        "name": "Cliff Badge",
+        "image": "cliff-badge"
+      },
+      {
+        "name": "Rumble Badge",
+        "image": "rumble-badge"
+      },
+      {
+        "name": "Plant Badge",
+        "image": "plant-badge"
+      },
+      {
+        "name": "Voltage Badge",
+        "image": "voltage-badge"
+      },
+      {
+        "name": "Fairy Badge",
+        "image": "fairy-badge"
+      },
+      {
+        "name": "Psychic Badge",
+        "image": "psychic-badge"
+      },
+      {
+        "name": "Iceberg Badge",
+        "image": "iceberg-badge"
+      }
+    ]
+  },
+  {
+    "name": "Y",
+    "generation": 6,
+    "region": "kalos",
+    "badges": [
+      {
+        "name": "Bug Badge",
+        "image": "bug-badge"
+      },
+      {
+        "name": "Cliff Badge",
+        "image": "cliff-badge"
+      },
+      {
+        "name": "Rumble Badge",
+        "image": "rumble-badge"
+      },
+      {
+        "name": "Plant Badge",
+        "image": "plant-badge"
+      },
+      {
+        "name": "Voltage Badge",
+        "image": "voltage-badge"
+      },
+      {
+        "name": "Fairy Badge",
+        "image": "fairy-badge"
+      },
+      {
+        "name": "Psychic Badge",
+        "image": "psychic-badge"
+      },
+      {
+        "name": "Iceberg Badge",
+        "image": "iceberg-badge"
+      }
+    ]
+  },
+  {
+    "name": "OmegaRuby",
+    "generation": 6,
+    "region": "hoenn",
+    "badges": [
+      {
+        "name": "Stone Badge",
+        "image": "stone-badge"
+      },
+      {
+        "name": "Knuckle Badge",
+        "image": "knuckle-badge"
+      },
+      {
+        "name": "Dynamo Badge",
+        "image": "dynamo-badge"
+      },
+      {
+        "name": "Heat Badge",
+        "image": "heat-badge"
+      },
+      {
+        "name": "Balance Badge",
+        "image": "balance-badge"
+      },
+      {
+        "name": "Feather Badge",
+        "image": "feather-badge"
+      },
+      {
+        "name": "Mind Badge",
+        "image": "mind-badge"
+      },
+      {
+        "name": "Rain Badge",
+        "image": "rain-badge"
+      }
+    ]
+  },
+  {
+    "name": "AlphaSapphire",
+    "generation": 6,
+    "region": "hoenn",
+    "badges": [
+      {
+        "name": "Stone Badge",
+        "image": "stone-badge"
+      },
+      {
+        "name": "Knuckle Badge",
+        "image": "knuckle-badge"
+      },
+      {
+        "name": "Dynamo Badge",
+        "image": "dynamo-badge"
+      },
+      {
+        "name": "Heat Badge",
+        "image": "heat-badge"
+      },
+      {
+        "name": "Balance Badge",
+        "image": "balance-badge"
+      },
+      {
+        "name": "Feather Badge",
+        "image": "feather-badge"
+      },
+      {
+        "name": "Mind Badge",
+        "image": "mind-badge"
+      },
+      {
+        "name": "Rain Badge",
+        "image": "rain-badge"
+      }
+    ]
+  },
+  {
+    "name": "Sun",
+    "generation": 7,
+    "region": "alola",
+    "badges": [
+      {
+        "name": "Normalium Z",
+        "image": "normalium-z"
+      },
+      {
+        "name": "Fightium Z",
+        "image": "fightium-z"
+      },
+      {
+        "name": "Waterium Z",
+        "image": "waterium-z"
+      },
+      {
+        "name": "Firium Z",
+        "image": "firium-z"
+      },
+      {
+        "name": "Grassium Z",
+        "image": "grassium-z"
+      },
+      {
+        "name": "Rockium Z",
+        "image": "rockium-z"
+      },
+      {
+        "name": "Electrium Z",
+        "image": "electrium-z"
+      },
+      {
+        "name": "Ghostium Z",
+        "image": "ghostium-z"
+      },
+      {
+        "name": "Darkinium Z",
+        "image": "darkinium-z"
+      },
+      {
+        "name": "Dragonium Z",
+        "image": "dragonium-z"
+      },
+      {
+        "name": "Groundium Z",
+        "image": "groundium-z"
+      }
+    ]
+  },
+  {
+    "name": "Moon",
+    "generation": 7,
+    "region": "alola",
+    "badges": [
+      {
+        "name": "Normalium Z",
+        "image": "normalium-z"
+      },
+      {
+        "name": "Fightium Z",
+        "image": "fightium-z"
+      },
+      {
+        "name": "Waterium Z",
+        "image": "waterium-z"
+      },
+      {
+        "name": "Firium Z",
+        "image": "firium-z"
+      },
+      {
+        "name": "Grassium Z",
+        "image": "grassium-z"
+      },
+      {
+        "name": "Rockium Z",
+        "image": "rockium-z"
+      },
+      {
+        "name": "Electrium Z",
+        "image": "electrium-z"
+      },
+      {
+        "name": "Ghostium Z",
+        "image": "ghostium-z"
+      },
+      {
+        "name": "Darkinium Z",
+        "image": "darkinium-z"
+      },
+      {
+        "name": "Dragonium Z",
+        "image": "dragonium-z"
+      },
+      {
+        "name": "Groundium Z",
+        "image": "groundium-z"
+      }
+    ]
+  },
+  {
+    "name": "Ultra Sun",
+    "generation": 7,
+    "region": "alola",
+    "badges": [
+      {
+        "name": "Normalium Z",
+        "image": "normalium-z"
+      },
+      {
+        "name": "Fightium Z",
+        "image": "fightium-z"
+      },
+      {
+        "name": "Waterium Z",
+        "image": "waterium-z"
+      },
+      {
+        "name": "Firium Z",
+        "image": "firium-z"
+      },
+      {
+        "name": "Grassium Z",
+        "image": "grassium-z"
+      },
+      {
+        "name": "Rockium Z",
+        "image": "rockium-z"
+      },
+      {
+        "name": "Electrium Z",
+        "image": "electrium-z"
+      },
+      {
+        "name": "Ghostium Z",
+        "image": "ghostium-z"
+      },
+      {
+        "name": "Darkinium Z",
+        "image": "darkinium-z"
+      },
+      {
+        "name": "Dragonium Z",
+        "image": "dragonium-z"
+      },
+      {
+        "name": "Fairium Z",
+        "image": "fairium-z"
+      },
+      {
+        "name": "Groundium Z",
+        "image": "groundium-z"
+      }
+    ]
+  },
+  {
+    "name": "Ultra Moon",
+    "generation": 7,
+    "region": "alola",
+    "badges": [
+      {
+        "name": "Normalium Z",
+        "image": "normalium-z"
+      },
+      {
+        "name": "Fightium Z",
+        "image": "fightium-z"
+      },
+      {
+        "name": "Waterium Z",
+        "image": "waterium-z"
+      },
+      {
+        "name": "Firium Z",
+        "image": "firium-z"
+      },
+      {
+        "name": "Grassium Z",
+        "image": "grassium-z"
+      },
+      {
+        "name": "Rockium Z",
+        "image": "rockium-z"
+      },
+      {
+        "name": "Electrium Z",
+        "image": "electrium-z"
+      },
+      {
+        "name": "Ghostium Z",
+        "image": "ghostium-z"
+      },
+      {
+        "name": "Darkinium Z",
+        "image": "darkinium-z"
+      },
+      {
+        "name": "Dragonium Z",
+        "image": "dragonium-z"
+      },
+      {
+        "name": "Fairium Z",
+        "image": "fairium-z"
+      },
+      {
+        "name": "Groundium Z",
+        "image": "groundium-z"
+      }
+    ]
+  },
+  {
+    "name": "Colosseum",
+    "generation": 3,
+    "region": "orre",
+    "badges": []
+  },
+  {
+    "name": "XD Gale of Darkness",
+    "generation": 3,
+    "region": "orre",
+    "badges": []
+  },
+  {
+    "name": "Let's Go Eevee",
+    "generation": 7,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Let's Go Pikachu",
+    "generation": 7,
+    "region": "kanto",
+    "badges": [
+      {
+        "name": "Boulder Badge",
+        "image": "boulder-badge"
+      },
+      {
+        "name": "Cascade Badge",
+        "image": "cascade-badge"
+      },
+      {
+        "name": "Thunder Badge",
+        "image": "thunder-badge"
+      },
+      {
+        "name": "Rainbow Badge",
+        "image": "rainbow-badge"
+      },
+      {
+        "name": "Soul Badge",
+        "image": "soul-badge"
+      },
+      {
+        "name": "Marsh Badge",
+        "image": "marsh-badge"
+      },
+      {
+        "name": "Volcano Badge",
+        "image": "volcano-badge"
+      },
+      {
+        "name": "Earth Badge",
+        "image": "earth-badge"
+      }
+    ]
+  },
+  {
+    "name": "Sword",
+    "generation": 8,
+    "region": "galar",
+    "badges": [
+      {
+        "name": "Grass Badge",
+        "image": "grass-badge"
+      },
+      {
+        "name": "Water Badge",
+        "image": "water-badge"
+      },
+      {
+        "name": "Fire Badge",
+        "image": "fire-badge"
+      },
+      {
+        "name": "Fighting Badge",
+        "image": "fighting-badge"
+      },
+      {
+        "name": "Fairy Badge",
+        "image": "galar-fairy-badge"
+      },
+      {
+        "name": "Rock Badge",
+        "image": "rock-badge"
+      },
+      {
+        "name": "Dark Badge",
+        "image": "dark-badge"
+      },
+      {
+        "name": "Dragon Badge",
+        "image": "dragon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Shield",
+    "generation": 8,
+    "region": "galar",
+    "badges": [
+      {
+        "name": "Grass Badge",
+        "image": "grass-badge"
+      },
+      {
+        "name": "Water Badge",
+        "image": "water-badge"
+      },
+      {
+        "name": "Fire Badge",
+        "image": "fire-badge"
+      },
+      {
+        "name": "Ghost Badge",
+        "image": "ghost-badge"
+      },
+      {
+        "name": "Fairy Badge",
+        "image": "galar-fairy-badge"
+      },
+      {
+        "name": "Ice Badge",
+        "image": "ice-badge"
+      },
+      {
+        "name": "Dark Badge",
+        "image": "dark-badge"
+      },
+      {
+        "name": "Dragon Badge",
+        "image": "dragon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Brilliant Diamond",
+    "generation": 8,
+    "region": "sinnoh",
+    "badges": [
+      {
+        "name": "Coal Badge",
+        "image": "coal-badge"
+      },
+      {
+        "name": "Forest Badge",
+        "image": "forest-badge"
+      },
+      {
+        "name": "Cobble Badge",
+        "image": "cobble-badge"
+      },
+      {
+        "name": "Fen Badge",
+        "image": "fen-badge"
+      },
+      {
+        "name": "Relic Badge",
+        "image": "relic-badge"
+      },
+      {
+        "name": "Mine Badge",
+        "image": "mine-badge"
+      },
+      {
+        "name": "Icicle Badge",
+        "image": "icicle-badge"
+      },
+      {
+        "name": "Beacon Badge",
+        "image": "beacon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Shining Pearl",
+    "generation": 8,
+    "region": "sinnoh",
+    "badges": [
+      {
+        "name": "Coal Badge",
+        "image": "coal-badge"
+      },
+      {
+        "name": "Forest Badge",
+        "image": "forest-badge"
+      },
+      {
+        "name": "Cobble Badge",
+        "image": "cobble-badge"
+      },
+      {
+        "name": "Fen Badge",
+        "image": "fen-badge"
+      },
+      {
+        "name": "Relic Badge",
+        "image": "relic-badge"
+      },
+      {
+        "name": "Mine Badge",
+        "image": "mine-badge"
+      },
+      {
+        "name": "Icicle Badge",
+        "image": "icicle-badge"
+      },
+      {
+        "name": "Beacon Badge",
+        "image": "beacon-badge"
+      }
+    ]
+  },
+  {
+    "name": "Legends: Arceus",
+    "generation": 8,
+    "region": "hisui",
+    "badges": []
+  },
+  {
+    "name": "Scarlet",
+    "generation": 9,
+    "region": "Paldea",
+    "badges": [
+      {
+        "name": "Cortondo Gym",
+        "image": "paldea/bug-badge"
+      },
+      {
+        "name": "Stony Cliff Titan",
+        "image": "paldea/rock-badge"
+      },
+      {
+        "name": "Artazon Gym",
+        "image": "paldea/grass-badge"
+      },
+      {
+        "name": "Open Sky Titan",
+        "image": "paldea/flying-badge"
+      },
+      {
+        "name": "Team Star Dark",
+        "image": "paldea/dark-badge"
+      },
+      {
+        "name": "Levincia Gym",
+        "image": "paldea/electric-badge"
+      },
+      {
+        "name": "Team Star Fire",
+        "image": "paldea/fire-badge"
+      },
+      {
+        "name": "Lurking Steel Titan",
+        "image": "paldea/steel-badge"
+      },
+      {
+        "name": "Cascarrafa Gym",
+        "image": "paldea/water-badge"
+      },
+      {
+        "name": "Team Star Poison",
+        "image": "paldea/poison-badge"
+      },
+      {
+        "name": "Medali Gym",
+        "image": "paldea/normal-badge"
+      },
+      {
+        "name": "Montenevera Gym",
+        "image": "paldea/ghost-badge"
+      },
+      {
+        "name": "Quaking Earth Titan",
+        "image": "paldea/ground-badge"
+      },
+      {
+        "name": "Alfornada Gym",
+        "image": "paldea/psychic-badge"
+      },
+      {
+        "name": "Glaseado Gym",
+        "image": "paldea/ice-badge"
+      },
+      {
+        "name": "Team Star Fairy",
+        "image": "paldea/fairy-badge"
+      },
+      {
+        "name": "False Dragon Titan",
+        "image": "paldea/dragon-badge"
+      },
+      {
+        "name": "Team Star Fighting",
+        "image": "paldea/fighting-badge"
+      }
+    ]
+  },
+  {
+    "name": "Violet",
+    "generation": 9,
+    "region": "Paldea",
+    "badges": [
+      {
+        "name": "Cortondo Gym",
+        "image": "paldea/bug-badge"
+      },
+      {
+        "name": "Stony Cliff Titan",
+        "image": "paldea/rock-badge"
+      },
+      {
+        "name": "Artazon Gym",
+        "image": "paldea/grass-badge"
+      },
+      {
+        "name": "Open Sky Titan",
+        "image": "paldea/flying-badge"
+      },
+      {
+        "name": "Team Star Dark",
+        "image": "paldea/dark-badge"
+      },
+      {
+        "name": "Levincia Gym",
+        "image": "paldea/electric-badge"
+      },
+      {
+        "name": "Team Star Fire",
+        "image": "paldea/fire-badge"
+      },
+      {
+        "name": "Lurking Steel Titan",
+        "image": "paldea/steel-badge"
+      },
+      {
+        "name": "Cascarrafa Gym",
+        "image": "paldea/water-badge"
+      },
+      {
+        "name": "Team Star Poison",
+        "image": "paldea/poison-badge"
+      },
+      {
+        "name": "Medali Gym",
+        "image": "paldea/normal-badge"
+      },
+      {
+        "name": "Montenevera Gym",
+        "image": "paldea/ghost-badge"
+      },
+      {
+        "name": "Quaking Earth Titan",
+        "image": "paldea/ground-badge"
+      },
+      {
+        "name": "Alfornada Gym",
+        "image": "paldea/psychic-badge"
+      },
+      {
+        "name": "Glaseado Gym",
+        "image": "paldea/ice-badge"
+      },
+      {
+        "name": "Team Star Fairy",
+        "image": "paldea/fairy-badge"
+      },
+      {
+        "name": "False Dragon Titan",
+        "image": "paldea/dragon-badge"
+      },
+      {
+        "name": "Team Star Fighting",
+        "image": "paldea/fighting-badge"
+      }
+    ]
+  },
+  {
+    "name": "Legends: Z-A",
+    "generation": 9,
+    "region": "LumioseCity",
+    "badges": []
+  }
+]
