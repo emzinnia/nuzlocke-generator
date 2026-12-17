@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.4",
+    notes: [
+      "Choose System, Light or Dark in Settings. Preview the theme before saving it on this device.",
+      "The editor follows your theme while the team portrait keeps its original colors.",
+      "Dropdowns have clearer arrows, consistent spacing and keyboard focus indicators.",
+    ],
+  },
+  {
     version: "2.0.0-beta.3",
     notes: [
       "Choose a game when you start a run. Browse by generation or search by game, region or Pokémon.",
