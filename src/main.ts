@@ -1,3 +1,4 @@
+import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
 import { team, place, occupied, valid, type Field } from "./run.ts";
 import { preview, downloadPortrait } from "./result.ts";
@@ -15,27 +16,8 @@ const name = find<HTMLInputElement>("#name");
 const level = find<HTMLInputElement>("#level");
 const slot = find<HTMLSelectElement>("#slot");
 const status = find("#status");
-const viewport = find("#viewport");
-const draw = preview(viewport);
-const zoomIn = find<HTMLButtonElement>("#zoom-in");
-const zoomOut = find<HTMLButtonElement>("#zoom-out");
-const reset = find("#zoom-reset");
-let zoom = 100;
-function setZoom(percent: number) {
-  // Keep the same point under the center when zooming a scrolled image.
-  const x = (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth;
-  const y = (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight;
-  zoom = percent;
-  viewport.style.setProperty("--zoom", String(zoom / 100));
-  viewport.scrollLeft = x * viewport.scrollWidth - viewport.clientWidth / 2;
-  viewport.scrollTop = y * viewport.scrollHeight - viewport.clientHeight / 2;
-  reset.textContent = zoom + "%";
-  zoomOut.disabled = zoom === 50;
-  zoomIn.disabled = zoom === 300;
-}
-zoomIn.onclick = () => setZoom(zoom + 25);
-zoomOut.onclick = () => setZoom(zoom - 25);
-reset.onclick = () => setZoom(100);
+navigation(find("#viewport"));
+const draw = preview(find("#stage"));
 
 const download = find<HTMLButtonElement>("#download");
 download.onclick = async () => {

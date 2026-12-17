@@ -303,3 +303,87 @@ test("PNG download preserves the whole frame at any zoom and includes offline ed
   await p.getByText("Offline · saved here").waitFor();
   assert.deepEqual(await download(), [false, ...full.slice(1)]);
 });
+
+test("drag, wheel and focused keys move the image without moving the toolbar", async (t) => {
+  const p = await (await fixture(t)).page();
+  const canvas = p.locator("canvas");
+  const toolbar = p.locator("#tools");
+  const start = await canvas.boundingBox();
+  const tools = await toolbar.boundingBox();
+  const x = Math.round(start.x + start.width * 0.4);
+  const y = Math.round(start.y + start.height * 0.45);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 2, `${a} vs ${b}`);
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 50, y - 36, { steps: 5 });
+  await p.mouse.up();
+  const moved = await canvas.boundingBox();
+  near(moved.x, start.x + 50);
+  near(moved.y, start.y - 36);
+  await p.mouse.move(x, y);
+  await p.keyboard.down("Control");
+  await p.mouse.wheel(0, -90);
+  await p.keyboard.up("Control");
+  await p.waitForFunction(
+    (w) => document.querySelector("canvas").getBoundingClientRect().width > w,
+    start.width,
+  );
+  const zoomed = await canvas.boundingBox();
+  const scale = zoomed.width / moved.width;
+  near(zoomed.x + (x - moved.x) * scale, x);
+  near(zoomed.y + (y - moved.y) * scale, y);
+  await p.mouse.wheel(60, 35);
+  await p.waitForFunction(
+    (x) => document.querySelector("canvas").getBoundingClientRect().left < x,
+    zoomed.x - 30,
+  );
+  await p.keyboard.press("0");
+  near((await canvas.boundingBox()).x, start.x);
+  near((await canvas.boundingBox()).y, start.y);
+  await p.keyboard.press("=");
+  near((await canvas.boundingBox()).width, start.width * 1.25);
+  const before = await canvas.boundingBox();
+  await p.keyboard.press("ArrowRight");
+  await p.waitForFunction(
+    (x) => document.querySelector("canvas").getBoundingClientRect().left < x,
+    before.x - 5,
+  );
+  await p.mouse.dblclick(x, y);
+  near((await canvas.boundingBox()).width, start.width);
+  assert.deepEqual(await toolbar.boundingBox(), tools);
+  await p.locator("#name").focus();
+  await p.keyboard.press("-");
+  near((await canvas.boundingBox()).width, start.width);
+  await p.keyboard.press("Escape");
+  assert.deepEqual(await p.locator("ol li").allTextContents(), ["Run started"]);
+});
+test("touch drag and pinch keep working after lifting a finger", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 390, height: 844 });
+  const session = await p.context().newCDPSession(p);
+  const touch = (type, ...xs) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: xs.map((x, id) => ({ id, x, y: 180 })),
+    });
+  const canvas = p.locator("canvas");
+  const before = await canvas.boundingBox();
+  await touch("touchStart", 110);
+  await touch("touchMove", 140);
+  assert.ok(Math.abs((await canvas.boundingBox()).x - before.x - 30) < 2);
+  await touch("touchStart", 140, 240);
+  await touch("touchMove", 100, 280);
+  const enlarged = await canvas.boundingBox();
+  assert.ok(Math.abs(enlarged.width / before.width - 1.8) < 0.02);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [{ id: 1, x: 280, y: 180 }],
+  });
+  await touch("touchMove", 130);
+  await touch("touchEnd");
+  const after = await canvas.boundingBox();
+  assert.ok(Math.abs(after.x - enlarged.x - 30) < 2);
+  assert.ok(!(await p.locator(".dragging").count()));
+  await p.locator("#zoom-reset").click();
+  assert.deepEqual(await canvas.boundingBox(), before);
+});

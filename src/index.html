@@ -55,7 +55,15 @@
         </div>
       </section>
       <section id="result" aria-label="Rendered team">
-        <div id="viewport" tabindex="0" aria-label="Team preview" role="region"></div>
+        <div
+          id="viewport"
+          tabindex="0"
+          aria-label="Team preview"
+          role="region"
+          aria-description="Drag or use arrow keys to pan. Pinch or use plus and minus to zoom. Press 0 to fit."
+        >
+          <div id="stage"></div>
+        </div>
         <div id="tools" role="group" aria-label="Image controls">
           <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
           <button id="zoom-reset" title="Fit to view" aria-label="Fit to view">100%</button>
