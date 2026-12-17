@@ -127,3 +127,29 @@ test("schema 2 preserves the game ID with packed or text keys and rejects mismat
   }
   assert.throws(() => encodeSave({ ...save, game: "bad game" }));
 });
+
+test("schema 3 preserves empty and named boxes with compact per-member references", () => {
+  const boxes = [{ id: "0", name: "Reserve" }, { id: crypto.randomUUID(), name: "Champs 🏆" }];
+  const data = {
+    ...save, game: "blue", boxes,
+    members: team.map((m) => ({ ...m, slot: 0, box: boxes[1].id })),
+  };
+  const bytes = encodeSave(data);
+  assert.equal(bytes[4], 3);
+  assert.equal(bytes[20], 2);
+  assert.equal(bytes[22], 7);
+  assert.deepEqual(decodeSave(bytes), data);
+  const extra = Array.from({ length: 248 }, (_, i) => ({ id: crypto.randomUUID(), name: "Box " + i }));
+  const full = { ...data, boxes: [...boxes, ...extra], members: [
+    team[0], { ...team[1], slot: 0 }, { ...team[2], slot: 0, box: extra.at(-1).id },
+  ] };
+  assert.deepEqual(decodeSave(encodeSave(full)), full);
+  for (const invalid of [
+    { boxes: [] }, { boxes: [boxes[0], boxes[0]] }, { boxes: [boxes[0]] },
+    { boxes: [...boxes, { id: crypto.randomUUID(), name: " " }] },
+    { members: [{ ...team[0], box: boxes[1].id }] },
+  ]) assert.throws(() => encodeSave({ ...data, ...invalid }));
+  bytes[22] = 8;
+  new DataView(bytes.buffer).setUint32(12, crc32(bytes.subarray(16)), true);
+  assert.throws(() => decodeSave(bytes));
+});

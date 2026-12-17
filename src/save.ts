@@ -2,10 +2,13 @@
 export type Save = {
   title: string;
   game?: string; // Absent in schema 1.
-  members: { id: string; species: string; name: string; level: number; slot: number }[];
+  boxes?: { id: string; name: string }[]; // Schema 3. The first box is the legacy destination.
+  members: { id: string; species: string; name: string; level: number; slot: number; box?: string }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 2;
+export const schema = 3;
+// Seven byte values are reserved for the first box and party positions.
+export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
 const magic = 0x4e5a4c4b; // NZLK
 const header = 20;
@@ -24,6 +27,21 @@ function text(s: string, max: number) {
     !/[\x00-\x1f\uD800-\uDFFF]/u.test(s)
   );
 }
+export function validBoxName(name: string) {
+  return text(name, 32);
+}
+
+export function validBoxes(boxes: NonNullable<Save["boxes"]>) {
+  if (!Array.isArray(boxes) || boxes.length > maxBoxes || boxes[0]?.id !== "0") return false;
+  const ids = new Set<string>();
+  for (const box of boxes) {
+    if (!box || typeof box.id !== "string" || (box.id !== "0" && !canonical(box))) return false;
+    if (!validBoxName(box.name) || ids.has(box.id)) return false;
+    ids.add(box.id);
+  }
+  return true;
+}
+
 export function validate(save: Save) {
   return checkFields(save, false, false);
 }
@@ -38,6 +56,8 @@ function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
       Array.isArray(save.activity) &&
       save.activity.length <= 12,
   );
+  if (save.boxes !== undefined) requireValid(save.game !== undefined && validBoxes(save.boxes));
+  const boxIds = save.boxes && new Set(save.boxes.map((box) => box.id));
   const ids = new Set<string>();
   let occupied = 0;
   for (const m of save.members) {
@@ -52,6 +72,7 @@ function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
         Number.isInteger(m.slot) &&
         m.slot >= 0 &&
         m.slot <= 6 &&
+        (m.box === undefined || (m.slot === 0 && m.box !== "0" && boxIds?.has(m.box))) &&
         (!m.slot || !(occupied & (1 << m.slot))),
     );
     ids.add(m.id);
@@ -129,6 +150,11 @@ export function encodeSave(save: Save) {
   validate(save);
   const strings = [save.title];
   if (save.game !== undefined) strings.push(save.game);
+  const boxes = new Map<string, number>();
+  save.boxes?.forEach(({ id, name }, index) => {
+    strings.push(id, name);
+    boxes.set(id, index + 6);
+  });
   const members = save.members.every(canonical);
   const events = save.activity.every(canonical);
   for (const m of save.members) {
@@ -141,19 +167,22 @@ export function encodeSave(save: Save) {
   }
   const ids = (members ? save.members.length : 0) + (events ? save.activity.length : 0);
   const bytes = utf8.encode(strings.join("\0"));
-  const out = new Uint8Array(header + save.members.length * 2 + 16 * ids + bytes.length);
+  const out = new Uint8Array(
+    header + (save.boxes ? 1 : 0) + save.members.length * 2 + 16 * ids + bytes.length,
+  );
   requireValid(out.length <= maxBytes);
   const view = new DataView(out.buffer);
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
-  view.setUint16(4, save.game === undefined ? 1 : schema, true);
+  view.setUint16(4, save.boxes ? schema : save.game === undefined ? 1 : 2, true);
   view.setUint32(8, out.length, true);
   view.setUint16(16, save.members.length | (members ? packed : 0), true);
   view.setUint16(18, save.activity.length | (events ? packed : 0), true);
   let offset = header;
+  if (save.boxes) out[offset++] = save.boxes.length;
   for (const m of save.members) {
     out[offset++] = m.level;
-    out[offset++] = m.slot;
+    out[offset++] = m.box ? boxes.get(m.box)! : m.slot;
   }
   if (members) for (const m of save.members) offset = writeId(out, offset, m.id);
   if (events) for (const e of save.activity) offset = writeId(out, offset, e.id);
@@ -166,7 +195,7 @@ export function decodeSave(bytes: Uint8Array): Save {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   requireValid(view.getUint32(0) === magic);
   const version = view.getUint16(4, true);
-  if ((version !== 1 && version !== schema) || view.getUint16(6, true) !== 0)
+  if ((version !== 1 && version !== 2 && version !== schema) || view.getUint16(6, true) !== 0)
     throw new Error("Unsupported Nuzlocke file version.");
   const m = view.getUint16(16, true),
     a = view.getUint16(18, true);
@@ -178,17 +207,25 @@ export function decodeSave(bytes: Uint8Array): Save {
       view.getUint32(8, true) === bytes.length &&
       view.getUint32(12, true) === crc32(bytes, view),
   );
-  const idPos = header + count * 2;
+  const boxCount = version === 3 ? bytes[header] : 0;
+  if (version === 3) requireValid(boxCount > 0 && boxCount <= maxBoxes);
+  const records = header + (boxCount ? 1 : 0);
+  const idPos = records + count * 2;
   const ids = (m & packed ? count : 0) + (a & packed ? events : 0);
   requireValid(idPos + ids * 16 < bytes.length);
-  const metadata = version === 1 ? 1 : 2;
+  const metadata = version === 1 ? 1 : 2 + boxCount * 2;
   const expected = metadata + count * 3 + events * 2 - ids;
   const fields = decoder.decode(bytes.subarray(idPos + ids * 16)).split("\0", expected + 1);
   requireValid(fields.length === expected);
   const save: Save = { title: fields[0], members: [], activity: [] };
-  if (version === 2) save.game = fields[1];
+  if (version >= 2) save.game = fields[1];
+  if (boxCount) {
+    save.boxes = [];
+    for (let i = 2; i < metadata; i += 2)
+      save.boxes.push({ id: fields[i], name: fields[i + 1] });
+  }
   let k = metadata,
-    offset = header;
+    offset = records;
   const uuids = readIds(bytes, idPos, ids);
   let uuidOffset = 0;
   function id(flag: number) {
@@ -196,14 +233,19 @@ export function decodeSave(bytes: Uint8Array): Save {
     uuidOffset += 36;
     return uuids.slice(uuidOffset - 36, uuidOffset);
   }
-  for (let i = 0; i < count; i++)
+  for (let i = 0; i < count; i++) {
+    const level = bytes[offset++];
+    const location = bytes[offset++];
+    requireValid(location <= 6 || location - 6 < boxCount);
     save.members.push({
       id: id(m),
       species: fields[k++],
       name: fields[k++],
-      level: bytes[offset++],
-      slot: bytes[offset++],
+      level,
+      slot: location <= 6 ? location : 0,
     });
+    if (location > 6) save.members[i].box = save.boxes![location - 6].id;
+  }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   return checkFields(save, !!(m & packed), !!(a & packed));
 }
