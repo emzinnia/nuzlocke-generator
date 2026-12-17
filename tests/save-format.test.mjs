@@ -113,3 +113,17 @@ test("packed IDs still enforce uniqueness and field checks even with a valid che
     assert.throws(() => decodeSave(bytes));
   }
 });
+
+test("schema 2 preserves the game ID with packed or text keys and rejects mismatched layouts", () => {
+  for (const members of [team, team.map((m) => ({ ...m, id: crypto.randomUUID() }))]) {
+    const data = { ...save, members, game: "black-2" };
+    const bytes = encodeSave(data);
+    assert.equal(bytes[4], 2);
+    assert.deepEqual(decodeSave(bytes), data);
+    for (const version of [1, 3]) {
+      bytes[4] = version;
+      assert.throws(() => decodeSave(bytes));
+    }
+  }
+  assert.throws(() => encodeSave({ ...save, game: "bad game" }));
+});

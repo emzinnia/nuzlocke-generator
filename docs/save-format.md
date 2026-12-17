@@ -1,8 +1,8 @@
 # Portable Nuzlocke files
 
-The beta writes **NZLK schema 1** in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+The beta writes **NZLK schema 2** in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
 
-The snapshot contains a title, members in roster order and up to 12 recent timeline entries. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
+The snapshot contains a title, a game version, members in roster order and up to 12 recent timeline entries. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
 
 ## Byte layout
 
@@ -11,7 +11,7 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 4 | ASCII NZLK |
-| 4 | 2 | Schema version, currently 1 |
+| 4 | 2 | Schema version, 1 or 2 |
 | 6 | 2 | Reserved, must be zero |
 | 8 | 4 | Total byte length including header |
 | 12 | 4 | CRC-32 (IEEE) of bytes 16 through EOF |
@@ -19,7 +19,9 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 | 18 | 2 | Activity count, up to 12, plus packed-ID bit |
 | 20 | 2 per member | Level (1–100) then party slot (0 for boxed, 1–6 for party) |
 
-Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
+Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, the game ID in schema 2 only, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
+
+Schema 2 uses the stable lowercase ID from [the game catalog](../src/games.ts), such as `red` or `black-2`. Unknown games are rejected before creating a run. Schema 1 files omit the game field. They still round-trip with the original codec layout and open as Red in the editor.
 
 ## Schema 1 decode performance
 

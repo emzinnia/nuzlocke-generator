@@ -1,3 +1,4 @@
+import { isGame } from "./games.ts";
 import { team, type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
 import { createRun, validTitle, type Create } from "./library.ts";
@@ -162,7 +163,7 @@ export function manager(
       }
       const id = crypto.randomUUID();
       if (mode === "new" || mode === "copy" || mode === "import") {
-        const change: Create = { action: "create", title: name, id };
+        const change: Create = { action: "create", title: name, id, game: run?.game ?? "red" };
         if (run)
           change.copy = {
             members: run.members.map(({ name, level, slot }) => ({ name, level, slot })),
@@ -261,7 +262,10 @@ export function manager(
         )
       )
         throw Error("This beta can only open saves with the original six Pokémon.");
+      const game = save.game ?? "red";
+      if (!isGame(game)) throw Error("This game version is not supported.");
       const run = createRun({
+        game,
         action: "create",
         id: crypto.randomUUID(),
         title: save.title,
