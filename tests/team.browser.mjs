@@ -441,3 +441,51 @@ test("the header opens the current v2 beta and its release notes", async (t) => 
     assert.ok(await trigger.evaluate((button) => document.activeElement === button));
   }
 });
+
+test("an old offline Red snapshot and its pending edit survive the library upgrade", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open("red-team-v1", 1);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("runs", "readwrite");
+          const store = tx.objectStore("runs");
+          const get = store.get("red");
+          get.onsuccess = () => {
+            const { revision, members, activity } = get.result.confirmed;
+            store.put(
+              {
+                confirmed: { revision, members, activity },
+                pending: [
+                  {
+                    id: crypto.randomUUID(),
+                    field: "name",
+                    value: "Legacy",
+                    member: "pidgey",
+                    base: "",
+                  },
+                ],
+              },
+              "red",
+            );
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onabort = () => reject(tx.error);
+        };
+      }),
+  );
+  await p.reload();
+  await named(p, "Legacy");
+  await p.context().setOffline(false);
+  await synced(p);
+  await named(await f.page(), "Legacy");
+});

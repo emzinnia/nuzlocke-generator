@@ -1,9 +1,10 @@
-import { apply, initial, occupied, valid, type Run, type Edit } from "./run.ts";
+import { initial, occupied, type Run } from "./run.ts";
+import { applyChange, createRun, target, validChange, type Change } from "./library.ts";
 
-type Pending = Edit & { conflict?: boolean };
+type Pending = Change & { conflict?: boolean };
 type Snapshot = { confirmed: Run; pending: Pending[] };
-type Message = { state?: Run; id?: string; status?: string; count?: number };
-export type View = { run: Run; status: string; count: number; conflict?: Edit; confirmed: Run };
+type Message = { state?: Run; others?: Run[]; id?: string; status?: string; count?: number };
+export type View = { run: Run; status: string; count: number; conflict?: Change; confirmed: Run };
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -14,30 +15,41 @@ function open() {
   });
 }
 
-// A single bounded team snapshot and its unsent changes commit together. Always
-// read under the write lock so two tabs cannot overwrite each other's queue.
-function transact(db: IDBDatabase, change?: (s: Snapshot) => void) {
-  return new Promise<Snapshot>((resolve, reject) => {
+// Keep the original "red" record and queue. Read under the write lock so two
+// tabs can append without either replacing the other's unacknowledged edits.
+function transact(db: IDBDatabase, ids?: string[], change?: (s: Snapshot) => void) {
+  return new Promise<Snapshot[]>((resolve, reject) => {
     const tx = db.transaction("runs", change ? "readwrite" : "readonly", { durability: "strict" });
     const store = tx.objectStore("runs");
-    const request = store.get("red");
-    let result: Snapshot;
-    request.onsuccess = () => {
-      result = request.result ?? { confirmed: initial(), pending: [] };
+    const results: Snapshot[] = [];
+    function read(snapshot: Snapshot) {
+      if (!snapshot.confirmed.id) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
       if (change) {
-        change(result);
-        store.put(result, "red");
+        change(snapshot);
+        store.put(snapshot, snapshot.confirmed.id);
       }
-    };
-    tx.oncomplete = () => resolve(result);
+      results.push(snapshot);
+    }
+    if (ids) {
+      for (const id of ids) {
+        const request = store.get(id);
+        request.onsuccess = () =>
+          read(request.result ?? { confirmed: { ...initial(), id }, pending: [] });
+      }
+    } else {
+      const request = store.getAll();
+      request.onsuccess = () => request.result.forEach(read);
+    }
+    tx.oncomplete = () => resolve(results);
     tx.onabort = () => reject(tx.error);
   });
 }
 
-export async function session(display: (view: View) => void) {
+export async function session(display: (views: Map<string, View>) => void) {
   const db = await open();
   const tabs = new BroadcastChannel("red-team-v1");
-  let saved = await transact(db);
+  const saved = new Map<string, Snapshot>([["red", { confirmed: initial(), pending: [] }]]);
+  for (const s of await transact(db)) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
   let count = 0,
     delay = 150,
@@ -47,30 +59,37 @@ export async function session(display: (view: View) => void) {
   let inFlight: string | undefined;
   const writing: Pending[] = [];
   let retry: number, receiptTimeout: number;
+
   function render() {
-    const run = structuredClone(saved.confirmed);
-    const conflict = saved.pending.find((e) => e.conflict);
-    for (const edit of [...saved.pending, ...writing]) {
-      if (!edit.conflict && !occupied(run, edit)) apply(run, edit);
+    const views = new Map<string, View>();
+    for (const [id, snapshot] of saved) {
+      const edits = writing.filter((e) => target(e) === id);
+      const run = structuredClone(snapshot.confirmed);
+      const conflict = snapshot.pending.find((e) => e.conflict);
+      for (const edit of [...snapshot.pending, ...edits]) {
+        if (!edit.conflict && ("action" in edit || !occupied(run, edit))) applyChange(run, edit);
+      }
+      const status = failed
+        ? "Save failed"
+        : edits.length
+          ? "Saving"
+          : !ready
+            ? snapshot.pending.length
+              ? "Offline · saved here"
+              : "Offline"
+            : conflict
+              ? "Review edit"
+              : snapshot.pending.length
+                ? "Syncing"
+                : "Synced";
+      views.set(id, { run, status, count, conflict, confirmed: snapshot.confirmed });
     }
-    const status = failed
-      ? "Save failed"
-      : writing.length
-        ? "Saving"
-        : !ready
-          ? saved.pending.length
-            ? "Offline · saved here"
-            : "Offline"
-          : conflict
-            ? "Review edit"
-            : saved.pending.length
-              ? "Syncing"
-              : "Synced";
-    display({ run, status, count, conflict, confirmed: saved.confirmed });
+    display(views);
   }
   function send() {
     if (!ready || failed || inFlight || socket?.readyState !== WebSocket.OPEN) return;
-    const next = saved.pending[0];
+    // A conflict in one run must not block a different run.
+    const next = Array.from(saved.values(), (s) => s.pending[0]).find((e) => e && !e.conflict);
     if (!next || next.conflict) return;
     inFlight = next.id;
     // A socket can remain open even when an acknowledgement never arrives.
@@ -79,22 +98,26 @@ export async function session(display: (view: View) => void) {
     }, 2000);
     socket.send(JSON.stringify(next));
   }
-  function sync(change?: (s: Snapshot) => void, after?: () => void) {
-    // IndexedDB orders these transactions, including incoming acknowledgements.
-    void transact(db, change)
-      .then((result) => {
-        saved = result;
-        after?.();
-        if (change) tabs.postMessage("refresh");
-        render();
-        send();
-      })
-      .catch(() => {
-        failed = true;
-        disconnect();
-      });
+
+  async function sync(
+    ids: string[] | undefined,
+    change?: (s: Snapshot) => void,
+    after?: () => void,
+  ) {
+    try {
+      for (const s of await transact(db, ids, change)) saved.set(s.confirmed.id, s);
+      after?.();
+      if (change) tabs.postMessage(ids);
+      render();
+      send();
+      return true;
+    } catch {
+      failed = true;
+      disconnect();
+      return false;
+    }
   }
-  tabs.onmessage = () => sync();
+  tabs.onmessage = ({ data }) => sync(Array.isArray(data) ? data : ["red"]);
 
   function receive(message: Message, source: WebSocket) {
     lastResponse = Date.now();
@@ -102,10 +125,14 @@ export async function session(display: (view: View) => void) {
       count = message.count;
       render();
     }
-    const state = message.state;
-    if (!state) return;
-    sync(
+    const states = new Map<string, Run>();
+    if (message.state) states.set("red", { ...initial(), ...message.state });
+    for (const run of message.others ?? []) states.set(run.id, run);
+    if (!states.size) return;
+    void sync(
+      [...states.keys()],
       (s) => {
+        const state = states.get(s.confirmed.id)!;
         if (state.revision >= s.confirmed.revision) s.confirmed = state;
         if (!message.id) return;
         const i = s.pending.findIndex((p) => p.id === message.id);
@@ -162,20 +189,37 @@ export async function session(display: (view: View) => void) {
   }, 3000);
   render();
   connect();
+
+  function enqueue(s: Snapshot, edit: Pending) {
+    if (s.pending.some((p) => p.id === edit.id)) return;
+    if ("action" in edit && edit.action === "create" && !s.confirmed.revision)
+      s.confirmed = createRun(edit);
+    s.pending.push(edit);
+  }
   return {
-    change(edit: Edit) {
-      if (!valid(edit) || failed) return;
+    change(edit: Change) {
+      if (!validChange(edit) || failed) return false;
+      const id = target(edit);
+      if ("action" in edit && edit.action === "create")
+        saved.set(id, { confirmed: createRun(edit), pending: [] });
+      if (!saved.has(id)) return false;
       writing.push(edit);
       render();
-      sync(
-        (s) => s.pending.push(edit),
+      void sync(
+        [id],
+        (s) => enqueue(s, edit),
         () => writing.splice(writing.indexOf(edit), 1),
       );
+      return true;
     },
-    resolve(id: string, keep: boolean, version: string) {
-      sync((s) => {
+    // A strict transaction after any blur writes acts as a local save barrier.
+    save(id: string) {
+      return failed ? Promise.resolve(false) : sync([id], () => {});
+    },
+    resolve(runId: string, id: string, keep: boolean, version: string) {
+      void sync([runId], (s) => {
         const first = s.pending[0];
-        if (first?.id !== id || !first.conflict) return;
+        if (first?.id !== id || !first.conflict || !("base" in first)) return;
         if (!keep) s.pending.shift();
         else {
           first.base = version;
@@ -185,10 +229,10 @@ export async function session(display: (view: View) => void) {
     },
     retry() {
       failed = false;
-      sync(
+      void sync(
+        [...saved.keys()],
         (s) => {
-          for (const edit of writing)
-            if (!s.pending.some((p) => p.id === edit.id)) s.pending.push(edit);
+          for (const edit of writing) if (target(edit) === s.confirmed.id) enqueue(s, edit);
         },
         () => {
           writing.length = 0;
@@ -198,3 +242,4 @@ export async function session(display: (view: View) => void) {
     },
   };
 }
+export type Client = Awaited<ReturnType<typeof session>>;

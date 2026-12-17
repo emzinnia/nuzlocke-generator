@@ -97,6 +97,13 @@ const buttons = team.map((member, i) => {
 for (const n of [1, 2, 3, 4, 5, 6, 0]) slot.add(new Option(place(n), String(n)));
 
 function display(next: View) {
+  if (view?.run.id !== next.run.id) {
+    selected = Math.max(
+      0,
+      next.run.members.findIndex((m) => m.slot === 1),
+    );
+    if (view) find("#zoom-reset").click();
+  }
   view = next;
   const member = view.run.members[selected];
   status.textContent = view.status;
@@ -129,7 +136,14 @@ function display(next: View) {
   );
   const edit = view.conflict;
   find("#conflict").hidden = !edit;
-  if (edit) {
+  if (edit && "action" in edit && edit.action === "rename") {
+    find("#conflict p").textContent =
+      "Title · Shared: " + view.confirmed.title + ". Yours: " + edit.title + ".";
+    find("#mine").hidden = false;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () =>
+      client.resolve(view.run.id, edit.id, true, view.confirmed.titleVersion);
+  } else if (edit && !("action" in edit)) {
     const current = view.confirmed.members.find((m) => m.id === edit.member)!;
     const label = (v: string | number) => (edit.field === "slot" ? place(Number(v)) : String(v));
     const taken = occupied(view.confirmed, edit);
@@ -143,8 +157,9 @@ function display(next: View) {
       label(edit.value) +
       (taken ? " (occupied)." : ".");
     find("#mine").hidden = taken;
-    find("#theirs").onclick = () => client.resolve(edit.id, false, "");
-    find("#mine").onclick = () => client.resolve(edit.id, true, current.versions[edit.field]);
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () =>
+      client.resolve(view.run.id, edit.id, true, current.versions[edit.field]);
   }
   void draw(view.run.members);
 }
@@ -153,6 +168,7 @@ function update(field: Field, value: string | number, base?: string) {
   const member = view.run.members[selected];
   const edit = {
     id: crypto.randomUUID(),
+    runId: view.run.id,
     member: member.id,
     field,
     value,
@@ -190,7 +206,7 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 slot.onchange = () => update("slot", Number(slot.value));
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
-session(display)
+session((views) => display(views.get("red")!))
   .then((value) => {
     client = value;
     find("main").inert = false;
