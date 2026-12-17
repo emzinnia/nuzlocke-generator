@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
-import { initial, apply, valid, occupied } from "./src/run.ts";
+import { initial } from "./src/run.ts";
+import { applyChange, conflicts, createRun, target, validChange } from "./src/library.ts";
 
 export function openRun(path) {
   mkdirSync(dirname(path), { recursive: true });
@@ -14,32 +15,46 @@ export function openRun(path) {
     ) STRICT;`);
   const byId = db.prepare("SELECT body FROM edits WHERE id=?");
   const append = db.prepare("INSERT INTO edits (revision,id,body) VALUES(?,?,?)");
-  // One process owns the run. The committed log is the recovery source.
-  let state = initial();
+  // Historical edits without a run ID belong to the original Red run.
+  const runs = new Map([["red", initial()]]);
+  let revision = 0;
+  function nextRun(change) {
+    if (change.action === "create") return createRun(change);
+    const run = structuredClone(runs.get(target(change)));
+    applyChange(run, change);
+    return run;
+  }
   for (const row of db.prepare("SELECT revision,body FROM edits ORDER BY revision").iterate()) {
-    apply(state, JSON.parse(row.body));
-    state.revision = row.revision;
+    const run = nextRun(JSON.parse(row.body));
+    run.revision = revision = row.revision;
+    runs.set(run.id, run);
   }
   return {
+    runs,
     get state() {
-      return state;
+      return runs.get("red");
     },
     close() {
       db.close();
     },
     submit(edit) {
-      if (!valid(edit)) return "invalid";
+      if (!validChange(edit)) return "invalid";
       const { id, member, field, value, base } = edit;
-      const body = JSON.stringify({ id, member, field, value, base });
+      const body = JSON.stringify(
+        edit.action || edit.runId ? edit : { id, member, field, value, base },
+      );
       const existing = byId.get(id);
       if (existing) return existing.body === body ? "duplicate" : "invalid";
-      const current = state.members.find((m) => m.id === member);
-      if (current.versions[field] !== base || occupied(state, edit)) return "conflict";
-      const next = structuredClone(state);
-      apply(next, edit);
-      next.revision++;
+      const current = runs.get(target(edit));
+      if (edit.action !== "create") {
+        if (!current) return "invalid";
+        if (conflicts(current, edit)) return "conflict";
+      }
+      const next = nextRun(edit);
+      next.revision = revision + 1;
       append.run(next.revision, id, body);
-      state = next;
+      revision = next.revision;
+      runs.set(next.id, next);
       return "accepted";
     },
   };
@@ -47,7 +62,7 @@ export function openRun(path) {
 
 export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
   const run = openRun(path);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };
@@ -55,7 +70,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
   const presence = () => everyone({ count: sockets.clients.size });
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
-    // This proof is one local room. Never accept cross-site WebSocket requests.
+    // Never accept cross-site WebSocket requests.
     const origin = req.headers.origin;
     const host = req.headers.host;
     const allowed = [
@@ -70,7 +85,8 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
   sockets.on("connection", (peer) => {
     peer.on("error", () => peer.terminate());
     peer.on("close", presence);
-    send(peer, { state: run.state });
+    // Keep state for existing single-run clients while they finish syncing.
+    send(peer, { state: run.state, others: [...run.runs.values()].filter((r) => r.id !== "red") });
     presence();
     peer.on("message", (raw) => {
       let edit;
@@ -88,7 +104,12 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
         return peer.close(1011);
       }
       if (status === "invalid") return peer.close(1008);
-      const update = { state: run.state, id: edit.id, status };
+      const changed = run.runs.get(target(edit));
+      const update = {
+        ...(changed.id === "red" ? { state: changed } : { others: [changed] }),
+        id: edit.id,
+        status,
+      };
       if (status === "accepted") everyone(update);
       else send(peer, update);
     });

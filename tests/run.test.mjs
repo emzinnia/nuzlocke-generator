@@ -51,3 +51,56 @@ test("two claims on a free slot leave the second member in place", (t) => {
     assert.equal(run.submit(bad), "invalid");
   assert.equal(run.state.revision, 2);
 });
+
+test("named runs, frozen copies, trash and old Red edits survive restart independently", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "library-"));
+  const path = join(dir, "test.sqlite");
+  let log = openRun(path);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const id = () => crypto.randomUUID();
+  assert.equal(log.submit(edit("level", 8)), "accepted");
+  const create = { action: "create", id: id(), title: "Leaf", starter: "bulbasaur" };
+  assert.equal(log.submit(create), "accepted");
+  assert.equal(log.submit(create), "duplicate");
+  const runId = create.id;
+  const run = () => log.runs.get(runId);
+  assert.deepEqual(
+    run().members.map((m) => m.slot),
+    [0, 1, 0, 0, 0, 0],
+  );
+  assert.equal(log.submit({ ...edit("level", 9, "bulbasaur"), runId }), "accepted");
+  const copy = {
+    action: "create",
+    id: id(),
+    title: "Second",
+    copy: { members: run().members, activity: run().activity },
+  };
+  assert.equal(log.submit(copy), "accepted");
+  assert.equal(log.submit({ ...edit("level", 11, "bulbasaur"), runId: copy.id }), "accepted");
+  assert.equal(run().members[1].level, 9);
+  const rename = { action: "rename", id: id(), runId, base: "", title: "Green" };
+  assert.equal(log.submit(rename), "accepted");
+  assert.equal(log.submit({ ...rename, id: id(), title: "Other" }), "conflict");
+  assert.equal(log.submit({ action: "delete", runId, id: id() }), "accepted");
+  log.close();
+  log = openRun(path);
+  assert.equal(log.submit(copy), "duplicate");
+  assert.equal(log.state.members[0].level, 8);
+  assert.equal(log.runs.get(copy.id).members[1].level, 11);
+  assert.equal(run().deleted, true);
+  assert.equal(log.submit({ action: "restore", runId, id: id() }), "accepted");
+  assert.equal(run().deleted, false);
+  assert.equal(run().title, "Green");
+  assert.equal(run().members[1].level, 9);
+  for (const bad of [
+    { ...create, title: " " },
+    { ...create, starter: "bad" },
+    { ...copy, copy: { members: [] } },
+    { ...rename, runId: "__proto__" },
+    { ...edit("name", "Pip"), runId: id() },
+  ])
+    assert.equal(log.submit({ ...bad, id: id() }), "invalid");
+});

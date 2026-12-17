@@ -8,6 +8,7 @@ export const team = [
 ];
 export type Field = "name" | "level" | "slot";
 export type Edit = {
+  runId?: string;
   id: string;
   member: string;
   field: Field;
@@ -15,9 +16,21 @@ export type Edit = {
   base: string;
 };
 export type Member = (typeof team)[number] & { versions: Record<Field, string> };
-export type Run = { revision: number; members: Member[]; activity: { id: string; text: string }[] };
+export type Run = {
+  id: string;
+  title: string;
+  titleVersion: string;
+  deleted: boolean;
+  revision: number;
+  members: Member[];
+  activity: { id: string; text: string }[];
+};
 export function initial(): Run {
   return {
+    id: "red",
+    title: "Pokémon Red",
+    titleVersion: "",
+    deleted: false,
     revision: 0,
     members: team.map((m) => ({ ...m, versions: { name: "", level: "", slot: "" } })),
     activity: [],
