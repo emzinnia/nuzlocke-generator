@@ -2,16 +2,16 @@ import type { Scene, Source, Layer, Font } from "./scene.ts";
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-async function bytes(source: Source) {
+async function bytes(source: Source, signal?: AbortSignal) {
   if (typeof source !== "string") return source;
-  const response = await fetch(source, { mode: "cors" });
+  const response = await fetch(source, { mode: "cors", signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.blob();
 }
 
-async function fontFace(font: Font) {
+async function fontFace(font: Font, signal?: AbortSignal) {
   try {
-    const data = await (await bytes(font.source)).arrayBuffer();
+    const data = await (await bytes(font.source, signal)).arrayBuffer();
     return await new FontFace(font.family, data, {
       weight: font.weight ?? "normal",
       style: font.style ?? "normal",
@@ -31,7 +31,7 @@ export class Resources {
       ? (globalThis as unknown as { fonts: FontFaceSet }).fonts
       : document.fonts;
 
-  async prepare(scene: Scene, isCurrent = () => true) {
+  async prepare(scene: Scene, signal?: AbortSignal) {
     const fonts = scene.fonts ?? [];
     const changed =
       fonts.length !== this.specs.length ||
@@ -50,10 +50,10 @@ export class Resources {
     const pending = Array.from(wanted).filter(([s]) => !this.bitmaps.has(s));
     // Bound simultaneous image decodes for large rosters.
     const jobs = Array.from({ length: Math.min(8, pending.length) }, async () => {
-      while (pending.length) {
+      while (pending.length && !signal?.aborted) {
         const [source, name] = pending.pop()!;
         try {
-          additions.set(source, await createImageBitmap(await bytes(source)));
+          additions.set(source, await createImageBitmap(await bytes(source, signal)));
         } catch (error) {
           throw new Error(`Cannot load image: ${name}`, { cause: error });
         }
@@ -62,13 +62,13 @@ export class Resources {
     let faces: FontFace[] = [];
     if (changed)
       jobs.push(
-        Promise.all(fonts.map(fontFace)).then((loaded) => {
+        Promise.all(fonts.map((font) => fontFace(font, signal))).then((loaded) => {
           faces = loaded;
         }),
       );
     const results = await Promise.allSettled(jobs);
     const failure = results.find((r) => r.status === "rejected");
-    if (failure || !isCurrent()) {
+    if (failure || signal?.aborted) {
       for (const image of additions.values()) image.close();
       if (failure) throw failure.reason;
       return false;

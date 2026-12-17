@@ -376,3 +376,136 @@ test("device loss restores the current revision through WebGL 2", { timeout: 120
   });
   assert.deepEqual(result, ["webgpu", "webgl2", 2, [239, 68, 0, 255]]);
 });
+
+test("a pending fetch cannot block a newer revision or disposal", { timeout: 6000 }, async () => {
+  const result = await page.evaluate(async () => {
+    const r = await engine.createRenderer({ backend: "canvas2d" });
+    const original = window.fetch;
+    let start,
+      aborted = 0;
+    window.fetch = (_, options) =>
+      new Promise((_, reject) => {
+        start();
+        options.signal.addEventListener(
+          "abort",
+          () => {
+            aborted++;
+            reject(options.signal.reason);
+          },
+          { once: true },
+        );
+      });
+    try {
+      const input = {
+        ...scene,
+        images: { x: "./delayed.png" },
+        layers: [{ ...square, kind: "image", asset: "x" }],
+      };
+      const started = new Promise((resolve) => {
+        start = resolve;
+      });
+      const first = r.render(input);
+      await started;
+      const next = await r.render({ ...scene, revision: 2 });
+      const again = new Promise((resolve) => {
+        start = resolve;
+      });
+      const pending = r.render({ ...input, revision: 3 });
+      await again;
+      r.dispose();
+      return [(await first).status, next.status, (await pending).status, aborted];
+    } finally {
+      r.dispose();
+      window.fetch = original;
+    }
+  });
+  assert.deepEqual(result, ["stale", "rendered", "stale", 2]);
+});
+
+test("GPU previews agree with worker PNG for cropped images, paths and text", async () => {
+  const diffs = await page.evaluate(async () => {
+    const input = {
+      ...scene,
+      width: 128,
+      height: 64,
+      fonts: [{ family: "LocalTest", source: "/test.ttf" }],
+      images: { sample: "/image.png" },
+      layers: [
+        {
+          ...square,
+          kind: "image",
+          x: 0,
+          y: 0,
+          width: 32,
+          height: 32,
+          sampling: "pixel",
+          asset: "sample",
+          crop: { x: 0, y: 0, width: 8, height: 8 },
+        },
+        {
+          ...square,
+          id: "path",
+          x: 32,
+          y: 0,
+          width: 32,
+          height: 32,
+          kind: "path",
+          d: "M0 0L32 0L16 32Z",
+          fill: "#114488",
+          opacity: 0.5,
+        },
+        {
+          ...square,
+          id: "type",
+          x: 0,
+          y: 32,
+          width: 128,
+          height: 32,
+          kind: "text",
+          text: "abc 123",
+          font: "24px LocalTest",
+          lineHeight: 26,
+        },
+        { ...square, id: "edge", radius: 6, width: 20, height: 20, x: 70, y: 4 },
+      ],
+    };
+    const exported = await engine.exportPng(input);
+    const png = await pixels(exported.blob);
+    const results = [];
+    for (const backend of ["webgpu", "webgl2"]) {
+      const r = await engine.createRenderer({ backend });
+      try {
+        await r.render(input);
+        const preview = await pixels(r.canvas);
+        const change = {
+          ...input,
+          revision: 2,
+          layers: input.layers.map((l) => (l.kind === "text" ? { ...l, text: "ABC" } : l)),
+        };
+        const edit = await r.render(change);
+        let count = 0,
+          peak = 0;
+        for (let y = 0; y < input.height; y++)
+          for (let x = 0; x < input.width; x++) {
+            const a = png(x, y),
+              b = preview(x, y);
+            // Compare premultiplied channels, ignoring unobservable RGB at zero alpha.
+            for (let j = 0; j < 4; j++) {
+              const delta =
+                j === 3 ? Math.abs(a[j] - b[j]) : Math.abs(a[j] * a[3] - b[j] * b[3]) / 255;
+              if (delta > 2) count++;
+              peak = Math.max(peak, delta);
+            }
+          }
+        results.push({ backend: r.backend, count, peak, updated: edit.rasterized });
+      } finally {
+        r.dispose();
+      }
+    }
+    return results;
+  });
+  for (const d of diffs) {
+    assert.equal(d.updated, 1);
+    assert.equal(d.count, 0, JSON.stringify(diffs));
+  }
+});

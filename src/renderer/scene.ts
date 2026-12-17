@@ -80,7 +80,9 @@ export function snapshot(input: Scene, base: string, scale = 1): Scene {
       default:
         throw new Error("Unknown layer kind");
     }
-    return structuredClone(layer);
+    // Only image crops are nested. Avoid serializing hundreds of flat layers per frame.
+    if (layer.kind === "image" && layer.crop) return { ...layer, crop: { ...layer.crop } };
+    return { ...layer };
   });
   return {
     width: input.width,

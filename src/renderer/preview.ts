@@ -21,6 +21,7 @@ export async function createRenderer(options: PreviewOptions = {}) {
   let committed: Scene | undefined;
   let latest = -1;
   let disposed = false;
+  let loading: AbortController | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
   // Serialize writes to the cache, skipping obsolete requests before they can present.
@@ -36,7 +37,7 @@ export async function createRenderer(options: PreviewOptions = {}) {
     let replacement: Backend | undefined;
     if (old.name === "webgpu") {
       try {
-        replacement = webgl2(lost);
+        replacement = webgl2(lost("webgl2"));
         if (scene) replacement.render(scene, resources, true);
       } catch {
         replacement?.dispose();
@@ -58,12 +59,14 @@ export async function createRenderer(options: PreviewOptions = {}) {
     options.onFallback?.({ from: old.name, to: current.name, canvas, reason });
   }
 
-  const lost: Lost = (reason) => {
-    void enqueue(async () => {
-      if (disposed || current.name === "canvas2d") return;
-      recover(reason);
-    });
-  };
+  const lost =
+    (source: BackendName): Lost =>
+    (reason) => {
+      void enqueue(async () => {
+        if (disposed || current.name !== source) return;
+        recover(reason);
+      });
+    };
 
   const candidates: BackendName[] =
     options.backend === "canvas2d"
@@ -76,7 +79,11 @@ export async function createRenderer(options: PreviewOptions = {}) {
     for (const name of candidates) {
       try {
         const backend =
-          name === "webgpu" ? await webgpu(lost) : name === "webgl2" ? webgl2(lost) : canvas2d();
+          name === "webgpu"
+            ? await webgpu(lost("webgpu"))
+            : name === "webgl2"
+              ? webgl2(lost("webgl2"))
+              : canvas2d();
         if (failure)
           options.onFallback?.({
             from: candidates[0],
@@ -109,13 +116,13 @@ export async function createRenderer(options: PreviewOptions = {}) {
       if (revision <= latest) return stale;
       const scene = snapshot(input, document.baseURI);
       latest = revision;
+      loading?.abort();
       return enqueue(async () => {
         if (disposed || latest !== revision) return stale;
         try {
-          const fontsChanged = await resources.prepare(
-            scene,
-            () => !disposed && latest === revision,
-          );
+          loading = new AbortController();
+          const fontsChanged = await resources.prepare(scene, loading.signal);
+          loading = undefined;
           if (disposed || latest !== revision) return stale;
           let rasterized;
           try {
@@ -128,7 +135,9 @@ export async function createRenderer(options: PreviewOptions = {}) {
           committed = scene;
           return { revision, status: "rendered", rasterized };
         } catch (error) {
-          if (latest === revision) latest = committed?.revision ?? -1;
+          loading = undefined;
+          if (disposed || latest !== revision) return stale;
+          latest = committed?.revision ?? -1;
           throw error;
         }
       });
@@ -136,6 +145,7 @@ export async function createRenderer(options: PreviewOptions = {}) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      loading?.abort();
       current.dispose();
       void queue.then(() => resources.dispose());
     },
