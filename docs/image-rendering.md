@@ -1,10 +1,38 @@
-# Choosing how v2 renders images
+# Image rendering
 
-**Proposed experiment.** [Real-time collaboration](build-order.md#real-time-collaboration-proof) remains the first milestone. Use the minimal shared editor from step 1 to prove sync speed. Run this comparison before committing to the Studio renderer in step 5.
+The [standalone engine](../src/renderer/index.ts) accepts a resolved scene. The caller owns layout, field visibility and when to request a frame. The app page remains empty. [Real-time collaboration](build-order.md#real-time-collaboration-proof) remains the first product milestone.
 
-**Start with Canvas 2D for the team card and PNG export.** A typical edit changes a label, sprite or badge. Draw when something changes and let a static card sit idle. Compare WebGL 2 and WebGPU on moving overlays, where many elements can change together. Try Skia via WebAssembly for text layout, masks and consistent output across browsers. Keep one rendering path if it meets the targets.
+## Using the engine
 
-## What to try
+Run `npm run build:renderer` and serve `dist/renderer/engine.js` as an ES module with its adjacent `assets/` directory. Build the engine last if building both outputs, since the app build clears `dist/`.
+
+```ts
+import { createRenderer, exportPng, type Scene } from "./renderer/index.ts";
+
+async function renderOnce(scene: Scene) {
+  const preview = await createRenderer();
+  try {
+    const frame = await preview.render(scene);
+    const png = await exportPng(scene, { scale: 2 });
+    return { frame, png };
+  } finally {
+    preview.dispose();
+  }
+}
+```
+
+For live use, keep one renderer per surface and attach `preview.canvas`. Send increasing nonnegative integer revisions, including for layout changes. Superseded requests return `status: "stale"`. Updates that need the same assets share pending downloads. A rendered frame reports how many layers were rasterized. Measure display latency separately.
+
+- **Scene.** Supply integer dimensions and an ordered list of [layers](../src/renderer/scene.ts) from back to front. Each has a unique ID, integer pixel bounds, optional opacity and optional corner radius. The engine clips each layer to its bounds. Use rectangles, filled SVG paths, text with explicit line breaks and line height, or images with optional source crops and pixel or smooth sampling.
+- **Assets.** Supply images by key and fonts by family with a URL or Blob. Relative URLs resolve against the document. Use CORS-readable, versioned URLs or fresh Blobs for changed content. Include custom fonts in the scene so the worker can load them too.
+- **Preview.** Auto selection tries WebGPU, WebGL 2, then Canvas 2D. GPU previews cache rasterized layers and composite them in order. Moving a layer reuses its pixels. Changing layer count or sizes rebuilds the cache. Canvas 2D redraws the entire scene. On GPU loss the engine replaces the surface and replays the last rendered revision. Use `onFallback` to refresh stored canvas references or listeners.
+- **Export.** Each call snapshots its own revision. The result contains a PNG `blob`, `revision` and `backend`. Scale defaults to 1 and must be a positive integer. Worker failure or `worker: false` selects main-thread Canvas 2D.
+
+Run `npm run typecheck`, `npm test` and `npm run test:browser` with Playwright Chromium installed. The browser tests use the built engine and worker. The performance targets below still require end-to-end testing.
+
+## Comparison plan
+
+The original comparison included CanvasKit via WebAssembly. It remains an experimental candidate outside the engine.
 
 | Candidate | First implementation | What would justify keeping it |
 | --- | --- | --- |
@@ -21,7 +49,7 @@ WebAssembly is a way to run compiled code. CanvasKit supplies the drawing engine
 2. Resolve layout once in logical coordinates. Produce ordered layers for text, images, paths, clips, colors, transforms and opacity. Reuse the same line breaks and crop rectangles across preview, PNG and stream. Store editable values and asset IDs in the template. Keep textures and browser handles local.
 3. Keep editable text fields, focus, keyboard navigation and selection handles in HTML. Invalidate only the affected layers after an edit. When Pip levels up, reuse the portrait and background. A worker must tag each result with its revision so a slow frame cannot replace a newer one.
 4. Render a still from a frozen scene at the requested pixel dimensions, independent of browser zoom. Wait for fonts and image decoding. Check cross-origin image permissions before drawing. Report a blocked asset by name and offer replacement. Measure through the completed [PNG blob](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob) or [worker export](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas/convertToBlob).
-5. If a GPU context is unavailable or lost, redraw the last permitted scene with Canvas 2D on a fresh surface. Test the same fallback when worker rendering is unavailable. Never require a GPU feature to open a run.
+5. When WebGPU fails, try WebGL 2 before redrawing with Canvas 2D on a fresh surface. Test the same fallback when worker rendering is unavailable. Never require a GPU feature to open a run.
 
 ## Three scenes using the repository assets
 
@@ -47,4 +75,4 @@ Use the [40 × 30 sprite](../src/assets/icons/pokemon/regular/pidgey.png) at who
 
 Use a production build. Test desktop Chromium, Firefox and Safari, a phone and the target OBS browser source. Run all four candidates against every applicable scene. Use OBS for the overlay test. Mark unsupported configurations explicitly. For each supported path, record cold startup and bytes fetched, then repeat three trials of 50 warmed exports per size and three animation trials. Keep input data and cache policy identical. Report median, p95, worst case, peak memory where measurable, device and graphics backend. Include layout, label updates, drawing, GPU completion, readback and encoding in the relevant measurements. Timing JavaScript submission alone misses work.
 
-**Decision rule** — If Canvas 2D passes, ship it alone. If it misses a budget, use the comparison to identify which candidate improves the failing stage. Prefer a single replacement that passes all checks. Add a separate overlay renderer only if the measured improvement justifies maintaining two paths and both reproduce the same approved frame. Save the samples, timings and decision alongside the tested revision.
+**Release criteria** — Verify the selected backends against the same approved frames. Investigate any missed budget at the stage where it occurs. Save the samples, timings and decision alongside the tested revision.

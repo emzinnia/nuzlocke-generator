@@ -111,7 +111,7 @@ Allow automatic updates for selected fields such as level. Keep player-authored 
 
 Design once against a selected team, checkpoint or trainer. Use the same rendering rules for preview, exported images and live scenes. Keep the editor controls outside the output.
 
-Start with Canvas 2D as the reference for stills. [Compare image renderers](image-rendering.md) using the same team portrait, full run and live overlay in Canvas 2D, WebGL 2, WebGPU and Skia via WebAssembly. Keep the choice open until visual checks, export timings and collaboration tests pass.
+The [rendering engine](image-rendering.md) uses WebGPU for previews, with WebGL 2 and Canvas 2D fallbacks. It exports PNGs with Canvas 2D in a worker when available. Check visual quality, export timing and collaboration latency together before shipping Studio.
 
 | Need | Player controls |
 | --- | --- |
