@@ -9,17 +9,9 @@ const errors = [];
 before(async () => {
   // Exercise the production bundle and real module worker without a demo app.
   const bundle = await build({
-    root: "src",
-    configFile: false,
+    configFile: "vite.renderer.config.js",
     logLevel: "error",
-    build: {
-      write: false,
-      rollupOptions: {
-        input: resolve("src/renderer/index.ts"),
-        preserveEntrySignatures: "strict",
-        output: { entryFileNames: "engine.js" },
-      },
-    },
+    build: { write: false },
   });
   const files = new Map(
     bundle.output.map((f) => ["/" + f.fileName, f.type === "chunk" ? f.code : f.source]),
