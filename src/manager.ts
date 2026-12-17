@@ -1,3 +1,4 @@
+import { partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
 import { gamePicker, showGame } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
@@ -96,7 +97,7 @@ export function manager(
         true,
       ) as HTMLElement;
       const open = card.querySelector("button")!;
-      const party = run.members.filter((m) => m.slot).sort((a, b) => a.slot - b.slot);
+      const party = partyMembers(run.members);
       const lineup = card.querySelector(".lineup")!;
       for (const member of party) {
         const image = sprite(member.id);

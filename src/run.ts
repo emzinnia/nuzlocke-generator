@@ -1,3 +1,4 @@
+import { isLevel, isSlot, slotTaken } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
 
 export const team = [
@@ -57,15 +58,14 @@ export function valid(edit: Edit) {
     return (
       typeof v === "string" && !!v && v === v.trim() && v.length <= 16 && !/[\x00-\x1f]/.test(v)
     );
-  if (typeof v !== "number" || !Number.isInteger(v)) return false;
-  if (edit.field === "level") return v >= 1 && v <= 100;
-  return edit.field === "slot" && v >= 0 && v <= 6;
+  if (edit.field === "level") return isLevel(v);
+  return edit.field === "slot" && isSlot(v);
 }
 export function occupied(run: Run, edit: Edit) {
   return (
     edit.field === "slot" &&
-    edit.value !== 0 &&
-    run.members.some((m) => m.id !== edit.member && m.slot === edit.value)
+    typeof edit.value === "number" &&
+    slotTaken(run.members, edit.value, edit.member)
   );
 }
 export function place(slot: number) {

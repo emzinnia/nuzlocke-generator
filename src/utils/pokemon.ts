@@ -1,0 +1,33 @@
+// Search keys are for matching only. Save IDs and display names stay intact.
+export function searchKey(text: string) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replaceAll("♀", "f")
+    .replaceAll("♂", "m")
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/^pokemon/, "");
+}
+
+export const partySize = 6;
+
+export function isLevel(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100;
+}
+
+// Slot 0 is the box and can hold more than one Pokémon.
+export function isSlot(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= partySize;
+}
+
+export function partyMembers<T extends { slot: number }>(members: readonly T[]) {
+  return members.filter((m) => m.slot > 0).sort((a, b) => a.slot - b.slot);
+}
+
+export function slotTaken(
+  members: readonly { id: string; slot: number }[],
+  slot: number,
+  exceptId?: string,
+) {
+  return slot !== 0 && members.some((m) => m.slot === slot && m.id !== exceptId);
+}

@@ -1,3 +1,4 @@
+import { partySize, slotTaken } from "./utils/pokemon.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { games } from "./games.ts";
 import { manager } from "./manager.ts";
@@ -98,7 +99,8 @@ const buttons = team.map((member, i) => {
   find("#picker").append(button);
   return button;
 });
-for (const n of [1, 2, 3, 4, 5, 6, 0]) slot.add(new Option(place(n), String(n)));
+for (let n = 1; n <= partySize; n++) slot.add(new Option(place(n), String(n)));
+slot.add(new Option(place(0), "0"));
 
 function display(next: View) {
   if (view?.run.id !== next.run.id) {
@@ -123,9 +125,7 @@ function display(next: View) {
   }
   slot.value = String(member.slot);
   for (const option of slot.options) {
-    option.disabled = view.run.members.some(
-      (m) => m.id !== member.id && m.slot !== 0 && m.slot === Number(option.value),
-    );
+    option.disabled = slotTaken(view.run.members, Number(option.value), member.id);
   }
   find<HTMLButtonElement>("#down").disabled = member.level <= 1;
   find<HTMLButtonElement>("#up").disabled = member.level >= 100;

@@ -1,14 +1,9 @@
+import { searchKey } from "./utils/pokemon.ts";
 import { games, type Game } from "./games.ts";
 import { mascots } from "./mascots.ts";
 
 const generations = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 const genName = (gen: number) => "Gen " + generations[gen - 1];
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[^a-z0-9]/g, "")
-    .replace(/^pokemon/, "");
 const ids = Object.keys(games) as Game[];
 
 export function showGame(button: HTMLButtonElement, id: Game) {
@@ -38,12 +33,12 @@ export function gamePicker() {
   let select: (id: Game) => void;
 
   function render() {
-    const query = normalize(search.value);
+    const query = searchKey(search.value);
     const filtered = ids.filter((id) => {
       const { name, gen, region, sprite } = games[id];
       if (generation.value && gen !== Number(generation.value)) return false;
       return [id, name, region, sprite, genName(gen), "Gen " + gen].some((value) =>
-        normalize(value).includes(query),
+        searchKey(value).includes(query),
       );
     });
     const alphabetical = sort.value === "name" || sort.value === "reverse";
@@ -99,7 +94,7 @@ export function gamePicker() {
       if (e.key === "Enter") {
         const exact = Array.from(list.querySelectorAll("button")).find(
           (button) =>
-            normalize(games[button.dataset.game as Game].name) === normalize(search.value),
+            searchKey(games[button.dataset.game as Game].name) === searchKey(search.value),
         );
         (exact ?? first)?.click();
       } else first?.focus();

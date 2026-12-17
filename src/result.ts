@@ -1,3 +1,5 @@
+import { partyMembers } from "./utils/pokemon.ts";
+import { gridPosition, squareCrop } from "./utils/layout.ts";
 import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
 import type { Member, Run } from "./run.ts";
 import pidgey from "./img/pidgey.jpg";
@@ -25,10 +27,9 @@ function portrait(members: Member[], revision: number): Scene {
   for (const member of members) {
     if (!member.slot) continue;
     const { id, name, slot, level } = member;
-    const center = 280 + 440 * ((slot - 1) % 3);
-    const y = 80 + 490 * Math.floor((slot - 1) / 3);
-    const [width, height] = sizes[id];
-    const side = Math.min(width, height);
+    const { column, row } = gridPosition(slot - 1, 3);
+    const center = 280 + 440 * column;
+    const y = 80 + 490 * row;
     layers.push({
       id,
       kind: "image",
@@ -38,12 +39,7 @@ function portrait(members: Member[], revision: number): Scene {
       width: 300,
       height: 300,
       radius: 14,
-      crop: {
-        x: Math.floor((width - side) / 2),
-        y: Math.floor((height - side) / 2),
-        width: side,
-        height: side,
-      },
+      crop: squareCrop(...sizes[id]),
     });
     const label = {
       kind: "text",
@@ -120,9 +116,7 @@ export function preview(container: HTMLElement) {
       const frame = await surface.render(scene);
       if (frame.status === "stale") return;
       const canvas = surface.canvas;
-      const summary = members
-        .filter((m) => m.slot)
-        .sort((a, b) => a.slot - b.slot)
+      const summary = partyMembers(members)
         .map((m) => m.name + " Lv. " + m.level)
         .join(", ");
       canvas.setAttribute("role", "img");
