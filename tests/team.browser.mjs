@@ -230,6 +230,10 @@ test("zoom stays local, keeps overflow scrollable and resets to fit", async (t) 
     [390, 844],
   ]) {
     await p.setViewportSize({ width: widthPx, height });
+    const tools = await p.locator("#tools").boundingBox();
+    const viewport = await p.locator("#viewport").boundingBox();
+    assert.ok(tools.y + tools.height < viewport.y + viewport.height);
+    assert.ok(Math.abs(tools.x + tools.width / 2 - viewport.x - viewport.width / 2) < 1);
     const fit = await width();
     assert.ok(fit > 300);
     const plus = p.getByRole("button", { name: "Zoom in" });
@@ -250,6 +254,7 @@ test("zoom stays local, keeps overflow scrollable and resets to fit", async (t) 
             document.documentElement.scrollWidth === innerWidth,
         ),
     );
+    assert.deepEqual(await p.locator("#tools").boundingBox(), tools);
     await p.getByRole("button", { name: "Fit to view" }).click();
     assert.equal(await width(), fit);
   }
