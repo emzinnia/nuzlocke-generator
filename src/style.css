@@ -53,6 +53,57 @@ header {
   padding: 0 22px;
   gap: 10px;
 }
+#menu-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+}
+#menu {
+  position: absolute;
+  inset: 48px auto auto 14px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #202a381a;
+  color: inherit;
+}
+#open-settings {
+  width: 152px;
+  text-align: left;
+  border: 0;
+}
+#settings {
+  width: min(400px, 100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  box-shadow: 0 12px 48px #202a3826;
+}
+#settings::backdrop {
+  background: #181c2459;
+}
+#settings form {
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  min-height: min(200px, 80dvh);
+  padding: 16px;
+  gap: 8px;
+}
+#settings button[value="save"] {
+  background: #24262b;
+  border: 0;
+  color: white;
+  padding: 0 16px;
+}
+#settings button[value="save"]:hover {
+  background: #40434b;
+}
 header img,
 #picker img {
   image-rendering: pixelated;
@@ -329,6 +380,9 @@ li:first-child:before {
     height: 48px;
     padding: 0 15px;
     gap: 7px;
+  }
+  #menu {
+    inset: 44px auto auto 7px;
   }
   h1 {
     font-size: 14px;

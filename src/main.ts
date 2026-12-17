@@ -19,6 +19,12 @@ const status = find("#status");
 navigation(find("#viewport"));
 const draw = preview(find("#stage"));
 
+find("#open-settings").onclick = () => {
+  find("#menu").hidePopover();
+  find("#menu-button").focus();
+  find<HTMLDialogElement>("#settings").showModal();
+};
+
 const download = find<HTMLButtonElement>("#download");
 download.onclick = async () => {
   const error = find("#export-error");
@@ -143,7 +149,7 @@ for (const key of ["name", "level"] as const) {
     else update(key, key === "name" ? input.value.trim() : input.valueAsNumber, base);
   };
 }
-find("form").onsubmit = (e) => e.preventDefault();
+find("#details form").onsubmit = (e) => e.preventDefault();
 find("#up").onclick = () => update("level", view.run.members[selected].level + 1);
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
 slot.onchange = () => update("slot", Number(slot.value));

@@ -10,6 +10,25 @@
   </head>
   <body>
     <header>
+      <button id="menu-button" popovertarget="menu" aria-label="Menu">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 6h18M3 12h18M3 18h18" />
+        </svg>
+      </button>
+      <div id="menu" popover>
+        <button id="open-settings" aria-haspopup="dialog" aria-controls="settings" autofocus>
+          Settings
+        </button>
+      </div>
       <img src="/assets/pokeball.png" alt="" width="22" height="22" />
       <h1>Pokémon Red</h1>
       <span id="status" role="status">Connecting</span>
@@ -91,5 +110,11 @@
         <ol></ol>
       </section>
     </main>
+    <dialog id="settings" aria-label="Settings">
+      <form method="dialog">
+        <button value="close" autofocus>Close</button>
+        <button value="save">Save</button>
+      </form>
+    </dialog>
   </body>
 </html>

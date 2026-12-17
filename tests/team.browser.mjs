@@ -387,3 +387,26 @@ test("touch drag and pinch keep working after lifting a finger", async (t) => {
   await p.locator("#zoom-reset").click();
   assert.deepEqual(await canvas.boundingBox(), before);
 });
+
+test("Settings opens from the menu and dismisses with Close, Save or Escape", async (t) => {
+  const p = await (await fixture(t)).page();
+  const menu = p.getByRole("button", { name: "Menu" });
+  const settings = p.getByRole("button", { name: "Settings" });
+  const dialog = p.getByRole("dialog", { name: "Settings" });
+
+  await menu.click();
+  await p.keyboard.press("Escape");
+  assert.ok(await settings.isHidden());
+
+  for (const action of ["Close", "Save", "Escape"]) {
+    await menu.click();
+    await settings.click();
+    await dialog.waitFor();
+    assert.ok(await settings.isHidden());
+    assert.deepEqual(await dialog.getByRole("button").allTextContents(), ["Close", "Save"]);
+    if (action === "Escape") await p.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: action }).click();
+    assert.ok(await dialog.isHidden());
+    assert.ok(await menu.evaluate((button) => button === document.activeElement));
+  }
+});
