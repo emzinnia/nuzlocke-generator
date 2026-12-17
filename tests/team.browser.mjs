@@ -510,6 +510,7 @@ test("new, save shortcut, rename, copy, trash and restore across profiles", asyn
     b = await f.page();
   await openLibrary(a);
   await a.locator("#create-run").click();
+  await a.locator('#game-results [data-game="leafgreen"]').click();
   await a.locator("#starters").getByRole("button", { name: "Bulbasaur" }).click();
   await titleRun(a, "Green");
   await named(a, "Bulbasaur");
@@ -526,6 +527,7 @@ test("new, save shortcut, rename, copy, trash and restore across profiles", asyn
   await b.locator("#switch").getByText("Leaves").waitFor();
   await card(a, "Leaves").locator(".copy").click();
   await titleRun(a, "Autumn");
+  assert.equal(await a.locator("#game-version").innerText(), "LeafGreen");
   await named(a, "Sprout");
   await a.locator("#up").click();
   await synced(a);
@@ -557,6 +559,7 @@ test("offline library changes survive reload, switching runs and a server restar
   await a.getByText("Offline", { exact: true }).waitFor();
   await openLibrary(a);
   await a.locator("#create-run").click();
+  await a.locator('#game-results [data-game="moon"]').click();
   await titleRun(a, "Night");
   await a.getByRole("img", { name: "Empty party" }).waitFor();
   await rename(a, "Moon");
@@ -579,6 +582,7 @@ test("offline library changes survive reload, switching runs and a server restar
   await openLibrary(b);
   await card(b, "Night").locator(".open-run").click();
   await named(b, "Moon");
+  assert.equal(await b.locator("#game-version").innerText(), "Moon");
 });
 
 test("a portable file restores an independent run and rejects damaged input", async (t) => {
@@ -587,13 +591,17 @@ test("a portable file restores an independent run and rejects damaged input", as
     await p.locator("#menu-button").click();
     await p.locator(id).click();
   };
+  await p.locator("#game-version").click();
+  await p.locator('#game-results [data-game="emerald"]').click();
   await rename(p, "Sparrow");
   await synced(p);
   const pending = p.waitForEvent("download");
   await menu("#export-run");
   const download = await pending;
-  assert.equal(download.suggestedFilename(), "Pokémon Red.nuz");
+  assert.equal(download.suggestedFilename(), "Pokémon Emerald.nuz");
   const bytes = await readFile(await download.path());
+  await p.locator("#game-version").click();
+  await p.locator('#game-results [data-game="red"]').click();
   await rename(p, "Original");
   await synced(p);
   const load = async (buffer) => {
@@ -612,9 +620,92 @@ test("a portable file restores an independent run and rejects damaged input", as
   await load(bytes);
   await titleRun(p, "Restored");
   await named(p, "Sparrow");
+  assert.equal(await p.locator("#game-version").innerText(), "Emerald");
   await synced(p);
   assert.equal(await p.locator("ol li").first().innerText(), "Pip → Sparrow");
   await openLibrary(p);
   await card(p, "Pokémon Red").locator(".open-run").click();
   await named(p, "Original");
+});
+
+test("new run filters and sorts all nine generations and preserves a draft on game changes", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  const list = p.locator("#game-results");
+  const search = p.locator("#game-search");
+  assert.equal(await list.getByRole("button").count(), 41);
+  assert.deepEqual(await list.locator("h3").allTextContents(), [
+    "Gen I",
+    "Gen II",
+    "Gen III",
+    "Gen IV",
+    "Gen V",
+    "Gen VI",
+    "Gen VII",
+    "Gen VIII",
+    "Gen IX",
+  ]);
+  await list.locator("img").evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+  await p.locator("#game-sort").selectOption("latest");
+  assert.equal(await list.locator("h3").first().innerText(), "Gen IX");
+  await search.fill("Johto");
+  await p.locator("#generation").selectOption("2");
+  assert.deepEqual(await list.locator("button").allTextContents(), ["Gold", "Silver", "Crystal"]);
+  await search.fill("Charizard");
+  await p.getByRole("button", { name: "Clear filters" }).click();
+  await search.fill("Charizard");
+  assert.deepEqual(await list.locator("button").allTextContents(), ["FireRed", "Red"]);
+  await p.locator("#game-sort").selectOption("name");
+  assert.equal(await list.locator("button").first().getAttribute("data-game"), "firered");
+  await search.fill("Pokémon Fire Red");
+  await search.press("Enter");
+  assert.equal(await p.locator("#run-title").inputValue(), "Pokémon FireRed");
+  await p.locator("#run-title").fill("Rival");
+  await p.locator("#starters [value=pikachu]").click();
+  await p.setViewportSize({ width: 375, height: 720 });
+  await p.locator("#chosen-game").click();
+  assert.equal(await list.locator("[aria-current=true]").getAttribute("data-game"), "firered");
+  await p.keyboard.press("Escape");
+  await p.locator("#chosen-game").click();
+  await p.locator("#generation").selectOption("9");
+  assert.ok(await list.evaluate((l) => l.scrollWidth <= l.clientWidth));
+  await list.getByRole("button", { name: "Violet" }).click();
+  await p.locator("#confirm-run").click();
+  await synced(p);
+  assert.equal(await p.locator("#switch").innerText(), "Rival");
+  await named(p, "Pikachu");
+  assert.equal(await p.locator("#game-version").innerText(), "Violet");
+  await p.reload();
+  await synced(p);
+  await p.getByRole("button", { name: "Game Version Violet" }).click();
+  await search.fill("Pokémon X");
+  await search.press("Enter");
+  await synced(p);
+  assert.equal(await p.locator("#game-version").innerText(), "X");
+  assert.equal(await p.locator("#switch").innerText(), "Rival");
+  await named(p, "Pikachu");
+});
+test("shared game changes handle offline conflict without losing member edits", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(),
+    b = await f.page();
+  async function change(p, id) {
+    await p.locator("#game-version").click();
+    await p.locator('#game-results [data-game="' + id + '"]').click();
+  }
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await change(a, "gold");
+  await a.getByText("Offline · saved here").waitFor();
+  await change(b, "silver");
+  await rename(b, "Scout");
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.getByText("Review edit").waitFor();
+  assert.match(await a.locator("#conflict").innerText(), /Silver.*Gold/s);
+  await a.locator("#mine").click();
+  await b.locator("#game-version").getByText("Gold").waitFor();
+  await named(a, "Scout");
+  await synced(a);
 });

@@ -1,4 +1,5 @@
-import { isGame } from "./games.ts";
+import { isGame, games, gameTitle, type Game } from "./games.ts";
+import { gamePicker, showGame } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
 import { createRun, validTitle, type Create } from "./library.ts";
@@ -19,6 +20,9 @@ export function manager(
   const cards = get("#cards");
   const trash = get("#trash");
   const menu = get("#menu");
+  const pickGame = gamePicker();
+  const gameButton = get("#game-version");
+  const chosen = get("#chosen-game");
   let views: Map<string, View>;
   let active = sessionStorage.getItem(key) || localStorage.getItem(key) || "red";
   let deleted = false;
@@ -32,11 +36,28 @@ export function manager(
     refresh(views);
   }
 
+  gameButton.onclick = () => {
+    const run = views.get(active)?.run;
+    if (!run || run.deleted) return;
+    pickGame(run.game, (game) => {
+      if (game !== run.game && !views.get(run.id)?.run.deleted) {
+        client().change({
+          action: "game",
+          id: crypto.randomUUID(),
+          runId: run.id,
+          base: run.gameVersion,
+          game,
+        });
+      }
+    });
+  };
+
   function refresh(next: Map<string, View>) {
     views = next;
     const current = views.get(active) ?? views.get("red")!;
     const run = current.run;
     display(current);
+    if (gameButton.dataset.game !== run.game) showGame(gameButton, run.game);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
     get("#save-run").disabled = get("#export-run").disabled = run.deleted;
@@ -90,7 +111,11 @@ export function manager(
         ? "Restore"
         : conflict
           ? "Review edit"
-          : (active === run.id ? "Current · " : "") + party.length + " in party";
+          : (active === run.id ? "Current · " : "") +
+            games[run.game].name +
+            " · " +
+            party.length +
+            " in party";
       open.ariaLabel = (deleted ? "Restore " : "Open ") + run.title;
       if (!deleted && active === run.id) open.ariaCurrent = "true";
       open.onclick = () => {
@@ -127,16 +152,31 @@ export function manager(
     starters.append(button);
   }
 
-  function edit(mode: "new" | "rename" | "copy" | "delete" | "import", run?: Run) {
+  function edit(
+    mode: "new" | "rename" | "copy" | "delete" | "import",
+    run?: Run,
+    game: Game = run?.game ?? "red",
+  ) {
     if (!views) return;
     const deleting = mode === "delete";
     const verb = { new: "New", rename: "Rename", copy: "Copy", delete: "Delete", import: "Import" }[
       mode
     ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
+    chosen.hidden = mode !== "new";
+    if (mode === "new") {
+      showGame(chosen, game);
+      chosen.onclick = () =>
+        pickGame(game, (next) => {
+          if (!title.value.trim() || title.value === gameTitle(game)) title.value = gameTitle(next);
+          game = next;
+          showGame(chosen, game);
+        });
+    }
     title.disabled = deleting;
     get("#run-form label").hidden = deleting;
-    title.value = mode === "copy" ? "Copy of " + run!.title.slice(0, 56) : (run?.title ?? "");
+    title.value =
+      mode === "copy" ? "Copy of " + run!.title.slice(0, 56) : (run?.title ?? gameTitle(game));
     if (
       mode === "import" &&
       [...views.values()].some((v) => !v.run.deleted && v.run.title === title.value)
@@ -163,7 +203,7 @@ export function manager(
       }
       const id = crypto.randomUUID();
       if (mode === "new" || mode === "copy" || mode === "import") {
-        const change: Create = { action: "create", title: name, id, game: run?.game ?? "red" };
+        const change: Create = { action: "create", title: name, id, game };
         if (run)
           change.copy = {
             members: run.members.map(({ name, level, slot }) => ({ name, level, slot })),
@@ -217,7 +257,7 @@ export function manager(
     get("#create-run").onclick =
       () => {
         dismissMenu();
-        edit("new");
+        pickGame(undefined, (game) => edit("new", undefined, game));
       };
   get("#cancel-run").onclick = () => form.close();
 

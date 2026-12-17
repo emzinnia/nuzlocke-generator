@@ -843,3 +843,206 @@ button.danger:enabled:hover {
   display: block;
   margin-left: auto;
 }
+
+#game-picker {
+  width: min(596px, 100% - 24px);
+  height: min(666px, 88dvh);
+  padding: 22px 22px 0;
+}
+#game-picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+#close-games {
+  border: 0;
+  width: 36px;
+  font-size: 23px;
+  color: var(--muted);
+  line-height: 1;
+}
+#game-picker .bar {
+  margin-bottom: 12px;
+}
+#game-tools {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+.search-games {
+  position: relative;
+  min-width: 0;
+}
+.search-games svg {
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  pointer-events: none;
+  color: var(--muted);
+}
+#game-search {
+  width: 100%;
+  padding-left: 34px;
+}
+#game-tools select {
+  font-size: 13px;
+  padding: 0 6px;
+}
+#game-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 2px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px 16px;
+  scroll-padding: 6px;
+}
+#game-results h3 {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.15px;
+  margin: 14px 0 6px;
+}
+#game-results h3::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+#game-results button,
+.game-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  text-align: left;
+  line-height: 1.24;
+  padding: 6px 10px;
+  height: auto;
+  min-height: 50px;
+}
+#game-results button {
+  border: 0;
+  scroll-margin: 5px;
+}
+#game-results button[aria-current] {
+  background: #eef2f6;
+}
+#game-results small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+#game-results button[aria-current]::after,
+.game-choice::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin: 0 4px 3px auto;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#game-results button[aria-current]::after {
+  width: 5px;
+  height: 10px;
+  border-color: #294966;
+  border-width: 0 2px 2px 0;
+}
+.mascot {
+  display: grid;
+  place-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+}
+.mascot img {
+  width: 50px;
+  max-height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: url(#sprite-outline);
+}
+.game-choice {
+  width: 100%;
+  margin: 12px 0 22px;
+}
+#chosen-game {
+  margin: 18px 0 0;
+}
+#game-version {
+  min-height: 46px;
+}
+#game-version .mascot {
+  width: 32px;
+  height: 32px;
+}
+#game-version img {
+  width: 44px;
+  max-height: 40px;
+}
+#no-games {
+  text-align: center;
+  color: var(--muted);
+  padding: 32px 0;
+}
+#no-games button {
+  border: 0;
+  text-decoration: underline;
+}
+body:has(#game-picker[open]) :is(#library, #run-form) {
+  visibility: hidden;
+}
+body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
+  background: transparent;
+}
+@media (max-width: 640px) {
+  #game-picker {
+    padding: 14px 16px 0;
+  }
+  #game-tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .search-games {
+    grid-column: 1/-1;
+  }
+  #game-tools select {
+    font-size: 14px;
+  }
+  #game-results {
+    column-gap: 6px;
+  }
+  #game-results button {
+    padding: 6px;
+    gap: 9px;
+    font-size: 13px;
+  }
+  #game-results .mascot {
+    width: 30px;
+    height: 30px;
+  }
+  #game-results img {
+    width: 42px;
+    max-height: 40px;
+  }
+  #game-results:has(small) {
+    grid-template-columns: 1fr;
+  }
+  #game-version {
+    margin: 6px 0 16px;
+  }
+}
+@media (max-width: 360px) {
+  #game-results {
+    grid-template-columns: 1fr;
+  }
+}

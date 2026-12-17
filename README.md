@@ -4,7 +4,9 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 ## Nuzlockes
 
-Click the run title to open the library. Choose **New Nuzlocke** to name a fresh run. Select a starter at level 5 or leave the party empty. The six available Pokémon start in Box 1 unless selected. Use **Location** to move them into the party. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
+Click the run title to open the library. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
+
+Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six available Pokémon start in Box 1 unless selected. Use **Location** to move them into the party. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 

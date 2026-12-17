@@ -72,6 +72,13 @@
     </div>
     <main>
       <section id="details" aria-label="Pokémon details">
+        <h2 id="version-label">Game Version</h2>
+        <button
+          id="game-version"
+          class="game-choice"
+          aria-haspopup="dialog"
+          aria-labelledby="version-label game-version"
+        ></button>
         <h2>Pokémon</h2>
         <div id="picker"></div>
         <h3 id="species"></h3>
@@ -154,9 +161,10 @@
     <dialog id="run-form" aria-labelledby="run-action">
       <form>
         <h2 id="run-action"></h2>
+        <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
         <fieldset>
-          <legend>Starter</legend>
+          <legend>First Pokémon (optional)</legend>
           <div id="starters"></div>
         </fieldset>
         <p id="delete-message"></p>
@@ -165,6 +173,67 @@
           <button id="confirm-run" class="primary"></button>
         </div>
       </form>
+    </dialog>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <filter id="sprite-outline" x="-30%" y="-30%" width="160%" height="160%">
+          <feMorphology in="SourceAlpha" operator="dilate" radius="1.5" result="edge" />
+          <feFlood flood-color="white" />
+          <feComposite in2="edge" operator="in" result="outline" />
+          <feDropShadow
+            dx="0"
+            dy="1"
+            stdDeviation="1.2"
+            flood-color="#25364a"
+            flood-opacity=".24"
+          />
+          <feMerge>
+            <feMergeNode />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+    </svg>
+    <dialog id="game-picker" aria-labelledby="game-heading">
+      <div class="bar">
+        <h2 id="game-heading">Choose a game</h2>
+        <button id="close-games" aria-label="Close">×</button>
+      </div>
+      <div id="game-tools">
+        <div class="search-games">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            id="game-search"
+            type="search"
+            aria-label="Search games"
+            placeholder="Game, region or Pokémon"
+            autocomplete="off"
+          />
+        </div>
+        <select id="generation" aria-label="Filter by generation">
+          <option value="">All gens</option>
+        </select>
+        <select id="game-sort" aria-label="Sort games">
+          <option value="first">Gen I first</option>
+          <option value="latest">Newest first</option>
+          <option value="name">A–Z</option>
+          <option value="reverse">Z–A</option>
+        </select>
+      </div>
+      <div id="game-results"></div>
+      <div id="no-games" hidden>No games found. <button>Clear filters</button></div>
     </dialog>
     <dialog id="file-error" aria-label="Save file error">
       <form method="dialog">
