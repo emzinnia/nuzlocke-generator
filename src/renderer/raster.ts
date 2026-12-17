@@ -31,7 +31,7 @@ export class Resources {
       ? (globalThis as unknown as { fonts: FontFaceSet }).fonts
       : document.fonts;
 
-  async prepare(scene: Scene) {
+  async prepare(scene: Scene, isCurrent = () => true) {
     const fonts = scene.fonts ?? [];
     const changed =
       fonts.length !== this.specs.length ||
@@ -46,13 +46,14 @@ export class Resources {
       });
     const wanted = new Map<Source, string>();
     for (const [name, source] of Object.entries(scene.images ?? {})) wanted.set(source, name);
+    const additions = new Map<Source, ImageBitmap>();
     const pending = Array.from(wanted).filter(([s]) => !this.bitmaps.has(s));
     // Bound simultaneous image decodes for large rosters.
     const jobs = Array.from({ length: Math.min(8, pending.length) }, async () => {
       while (pending.length) {
         const [source, name] = pending.pop()!;
         try {
-          this.bitmaps.set(source, await createImageBitmap(await bytes(source)));
+          additions.set(source, await createImageBitmap(await bytes(source)));
         } catch (error) {
           throw new Error(`Cannot load image: ${name}`, { cause: error });
         }
@@ -67,7 +68,12 @@ export class Resources {
       );
     const results = await Promise.allSettled(jobs);
     const failure = results.find((r) => r.status === "rejected");
-    if (failure) throw failure.reason;
+    if (failure || !isCurrent()) {
+      for (const image of additions.values()) image.close();
+      if (failure) throw failure.reason;
+      return false;
+    }
+    for (const [source, image] of additions) this.bitmaps.set(source, image);
     for (const [source, image] of this.bitmaps) {
       if (!wanted.has(source)) {
         image.close();

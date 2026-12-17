@@ -157,3 +157,120 @@ test("worker decodes images and fonts, names missing sources, and supports block
     fallback: "canvas2d",
   });
 });
+
+const backends = ["webgl2", "canvas2d"];
+for (const backend of backends) {
+  test(backend + " composites ordered layers and accepts only the latest revision", async () => {
+    const actual = await page.evaluate(async (backend) => {
+      const renderer = await engine.createRenderer({ backend });
+      try {
+        const b = { ...square, id: "b", x: 4, fill: "#0000ff", opacity: 0.5 };
+        const input = { ...scene, layers: [square, b] };
+        const result = await renderer.render(input);
+        const first = await pixels(renderer.canvas);
+        const obsolete = renderer.render({ ...input, revision: 2 });
+        const latest = renderer.render({
+          ...input,
+          revision: 3,
+          layers: [square, { ...b, x: 14 }],
+        });
+        const [stale, moved] = await Promise.all([obsolete, latest]);
+        const second = await pixels(renderer.canvas);
+        const edited = await renderer.render({
+          ...input,
+          revision: 4,
+          layers: [square, { ...b, fill: "#00ff00", opacity: 1 }],
+        });
+        const third = await pixels(renderer.canvas);
+        const duplicate = await renderer.render(input);
+        await renderer.render({ ...scene, width: 6, height: 3, layers: [], revision: 5 });
+        const blank = await pixels(renderer.canvas);
+        return {
+          backend: renderer.backend,
+          first: result.rasterized,
+          stale: stale.status,
+          moved: moved.rasterized,
+          edited: edited.rasterized,
+          duplicate: duplicate.status,
+          revision: renderer.revision,
+          samples: [
+            first(0, 1),
+            first(2, 2),
+            first(5, 2),
+            second(5, 2),
+            second(16, 2),
+            third(6, 2),
+            blank(2, 2),
+          ],
+        };
+      } finally {
+        renderer.dispose();
+      }
+    }, backend);
+    assert.equal(actual.backend, backend);
+    assert.equal(actual.first, 2);
+    assert.equal(actual.moved, backend === "canvas2d" ? 2 : 0);
+    assert.equal(actual.edited, backend === "canvas2d" ? 2 : 1);
+    assert.equal(actual.stale, "stale");
+    assert.equal(actual.duplicate, "stale");
+    assert.equal(actual.revision, 5);
+    const expected = [
+      [0, 0, 0, 0],
+      [239, 68, 0, 255],
+      [119, 34, 128, 255],
+      [239, 68, 0, 255],
+      [0, 0, 255, 128],
+      [0, 255, 0, 255],
+      [0, 0, 0, 0],
+    ];
+    for (const [i, pixel] of expected.entries())
+      assert.ok(
+        pixel.every((v, j) => Math.abs(v - actual.samples[i][j]) <= 1),
+        JSON.stringify(actual),
+      );
+  });
+}
+test("WebGL context loss replaces the surface and restores the last confirmed scene", async () => {
+  const value = await page.evaluate(async () => {
+    let notify;
+    const fallback = new Promise((resolve) => {
+      notify = resolve;
+    });
+    const renderer = await engine.createRenderer({ backend: "webgl2", onFallback: notify });
+    const original = renderer.canvas;
+    document.body.append(original);
+    try {
+      await renderer.render(scene);
+      original.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext();
+      const { from, to } = await fallback;
+      const result = await pixels(renderer.canvas);
+      return [from, to, original.isConnected, renderer.canvas.isConnected, result(2, 2)];
+    } finally {
+      renderer.canvas.remove();
+      renderer.dispose();
+    }
+  });
+  assert.deepEqual(value, ["webgl2", "canvas2d", false, true, [239, 68, 0, 255]]);
+});
+test("a failed image load can be retried and a disposed renderer rejects new work", async () => {
+  const values = await page.evaluate(async () => {
+    const r = await engine.createRenderer({ backend: "canvas2d" });
+    const errors = [];
+    const request = { ...scene, layers: [{ ...square, kind: "image", asset: "test" }] };
+    try {
+      await r.render({ ...request, images: { test: "/missing.png" } });
+    } catch (e) {
+      errors.push(e.message);
+    }
+    await r.render({ ...request, images: { test: "/image.png" } });
+    r.dispose();
+    r.dispose();
+    try {
+      await r.render({ ...scene, revision: 2 });
+    } catch (e) {
+      errors.push(e.message);
+    }
+    return [r.revision, ...errors];
+  });
+  assert.deepEqual(values, [1, "Cannot load image: test", "Renderer disposed"]);
+});
