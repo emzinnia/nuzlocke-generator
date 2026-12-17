@@ -21,6 +21,19 @@ async function fontFace(font: Font, signal?: AbortSignal) {
   }
 }
 
+export function sameFonts(a: readonly Font[] = [], b: readonly Font[] = []) {
+  return (
+    a.length === b.length &&
+    a.every(
+      (f, i) =>
+        f.source === b[i].source &&
+        f.family === b[i].family &&
+        f.weight === b[i].weight &&
+        f.style === b[i].style,
+    )
+  );
+}
+
 // An asset pool belongs to a single preview or frozen export. Updates are serialized.
 export class Resources {
   private bitmaps = new Map<Source, ImageBitmap>();
@@ -33,17 +46,7 @@ export class Resources {
 
   async prepare(scene: Scene, signal?: AbortSignal) {
     const fonts = scene.fonts ?? [];
-    const changed =
-      fonts.length !== this.specs.length ||
-      fonts.some((f, i) => {
-        const prev = this.specs[i];
-        return (
-          f.source !== prev.source ||
-          f.family !== prev.family ||
-          f.weight !== prev.weight ||
-          f.style !== prev.style
-        );
-      });
+    const changed = !sameFonts(fonts, this.specs);
     const wanted = new Map<Source, string>();
     for (const [name, source] of Object.entries(scene.images ?? {})) wanted.set(source, name);
     const additions = new Map<Source, ImageBitmap>();

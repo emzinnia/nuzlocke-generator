@@ -501,3 +501,59 @@ test("GPU previews agree with worker PNG for cropped images, paths and text", as
     assert.equal(d.count, 0, JSON.stringify(diffs));
   }
 });
+
+test(
+  "edits during image loading reuse the request and present only the newest scene",
+  { timeout: 6000 },
+  async () => {
+    const result = await page.evaluate(async () => {
+      const r = await engine.createRenderer({ backend: "canvas2d" });
+      const original = window.fetch;
+      let release,
+        start,
+        requests = 0;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise((resolve) => {
+        start = resolve;
+      });
+      window.fetch = async (...args) => {
+        requests++;
+        start();
+        await gate;
+        return original(...args);
+      };
+      try {
+        const input = {
+          ...scene,
+          images: { icon: "./image.png" },
+          layers: [{ ...square, kind: "image", asset: "icon" }],
+        };
+        const first = r.render(input);
+        await started;
+        const burst = Array.from({ length: 20 }, (_, i) =>
+          r.render({
+            ...input,
+            revision: i + 2,
+            layers: [...input.layers, { ...square, id: "bar", x: i }],
+          }),
+        );
+        release();
+        const frames = await Promise.all([first, ...burst]);
+        const sample = await pixels(r.canvas);
+        return [
+          requests,
+          frames.filter((f) => f.status === "stale").length,
+          frames.at(-1).status,
+          r.revision,
+          sample(26, 3),
+        ];
+      } finally {
+        window.fetch = original;
+        r.dispose();
+      }
+    });
+    assert.deepEqual(result, [1, 20, "rendered", 21, [239, 68, 0, 255]]);
+  },
+);

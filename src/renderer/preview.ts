@@ -1,5 +1,5 @@
 import { snapshot, type Scene } from "./scene.ts";
-import { Resources } from "./raster.ts";
+import { Resources, sameFonts } from "./raster.ts";
 import { canvas2d, type Backend, type BackendName, type Lost } from "./backend.ts";
 import { webgpu } from "./webgpu.ts";
 import { webgl2 } from "./webgl.ts";
@@ -15,13 +15,22 @@ export type PreviewOptions = {
 };
 export type FrameResult = { revision: number; status: "rendered" | "stale"; rasterized: number };
 
+function sameAssets(a: Scene, b: Scene) {
+  const images = Object.keys(a.images ?? {});
+  return (
+    images.length === Object.keys(b.images ?? {}).length &&
+    images.every((key) => a.images![key] === b.images?.[key]) &&
+    sameFonts(a.fonts, b.fonts)
+  );
+}
+
 export async function createRenderer(options: PreviewOptions = {}) {
   const resources = new Resources();
   let current: Backend;
   let committed: Scene | undefined;
   let latest = -1;
   let disposed = false;
-  let loading: AbortController | undefined;
+  let loading: ReturnType<typeof start> | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
   // Serialize writes to the cache, skipping obsolete requests before they can present.
@@ -98,6 +107,38 @@ export async function createRenderer(options: PreviewOptions = {}) {
     }
     throw failure;
   }
+  function start(input: Scene) {
+    const controller = new AbortController();
+    const pending = { scene: input, controller };
+    const result = enqueue(async (): Promise<FrameResult | undefined> => {
+      if (controller.signal.aborted) return;
+      try {
+        const fontsChanged = await resources.prepare(input, controller.signal);
+        if (controller.signal.aborted) return;
+        loading = undefined;
+        const scene = pending.scene;
+        let rasterized;
+        try {
+          rasterized = current.render(scene, resources, fontsChanged);
+        } catch (error) {
+          if (current.name === "canvas2d") throw error;
+          recover(error, scene);
+          rasterized = scene.layers.length;
+        }
+        committed = scene;
+        return { revision: scene.revision, status: "rendered", rasterized };
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (latest === pending.scene.revision) {
+          loading = undefined;
+          latest = committed?.revision ?? -1;
+        }
+        throw error;
+      }
+    });
+    return { pending, result };
+  }
+
   current = await choose();
   return {
     get backend() {
@@ -116,36 +157,26 @@ export async function createRenderer(options: PreviewOptions = {}) {
       if (revision <= latest) return stale;
       const scene = snapshot(input, document.baseURI);
       latest = revision;
-      loading?.abort();
-      return enqueue(async () => {
-        if (disposed || latest !== revision) return stale;
-        try {
-          loading = new AbortController();
-          const fontsChanged = await resources.prepare(scene, loading.signal);
-          loading = undefined;
-          if (disposed || latest !== revision) return stale;
-          let rasterized;
-          try {
-            rasterized = current.render(scene, resources, fontsChanged);
-          } catch (error) {
-            if (current.name === "canvas2d") throw error;
-            recover(error, scene);
-            rasterized = scene.layers.length;
-          }
-          committed = scene;
-          return { revision, status: "rendered", rasterized };
-        } catch (error) {
-          loading = undefined;
-          if (disposed || latest !== revision) return stale;
-          latest = committed?.revision ?? -1;
-          throw error;
-        }
-      });
+      // A burst of edits to labels or positions must not restart identical downloads.
+      if (loading && sameAssets(loading.pending.scene, scene)) {
+        loading.pending.scene = scene;
+      } else {
+        loading?.pending.controller.abort();
+        loading = start(scene);
+      }
+      const job = loading;
+      try {
+        const frame = await job.result;
+        return frame?.revision === revision ? frame : stale;
+      } catch (error) {
+        if (job.pending.scene.revision !== revision) return stale;
+        throw error;
+      }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      loading?.abort();
+      loading?.pending.controller.abort();
       current.dispose();
       void queue.then(() => resources.dispose());
     },
