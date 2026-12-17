@@ -6,6 +6,10 @@ The page starts empty. Artwork and fonts live in `src/img` and `src/assets`.
 
 `reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The app does not load these files.
 
+## Planning v2
+
+The [product blueprint](docs/product-blueprint.md) describes the proposed player experience. The [build order](docs/build-order.md) defines milestones and acceptance tests.
+
 ## Legal
 
 I don't own Pokemon or any of the images except those of the app itself. All rights belong to their respective parties, including The Pokemon Company International and Nintendo. This application itself independent of copyrighted content is licensed under MIT.
