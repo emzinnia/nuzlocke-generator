@@ -489,3 +489,89 @@ test("an old offline Red snapshot and its pending edit survive the library upgra
   await synced(p);
   await named(await f.page(), "Legacy");
 });
+
+const openLibrary = (p) => p.locator("#switch").click();
+const card = (p, title) =>
+  p
+    .locator(".run-card")
+    .filter({ has: p.getByRole("button", { name: "Open " + title, exact: true }) });
+async function titleRun(p, title) {
+  await p.locator("#run-title").fill(title);
+  await p.locator("#confirm-run").click();
+}
+test("new, save shortcut, rename, copy, trash and restore across profiles", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(),
+    b = await f.page();
+  await openLibrary(a);
+  await a.locator("#create-run").click();
+  await a.locator("#starters").getByRole("button", { name: "Bulbasaur" }).click();
+  await titleRun(a, "Green");
+  await named(a, "Bulbasaur");
+  await a.locator("#name").fill("Sprout");
+  await a.keyboard.press("Control+s");
+  await named(a, "Sprout");
+  await synced(a);
+  await openLibrary(b);
+  await card(b, "Green").locator(".open-run").click();
+  await named(b, "Sprout");
+  await openLibrary(a);
+  await card(a, "Green").locator(".rename").click();
+  await titleRun(a, "Leaves");
+  await b.locator("#switch").getByText("Leaves").waitFor();
+  await card(a, "Leaves").locator(".copy").click();
+  await titleRun(a, "Autumn");
+  await named(a, "Sprout");
+  await a.locator("#up").click();
+  await synced(a);
+  await level(a, 6);
+  await level(b, 5);
+  await a.reload();
+  await synced(a);
+  await level(a, 6);
+  await a.setViewportSize({ width: 375, height: 720 });
+  await openLibrary(a);
+  await card(a, "Leaves").locator(".delete").click();
+  await a.locator("#cancel-run").click();
+  await card(a, "Leaves").locator(".delete").click();
+  await a.locator("#confirm-run").click();
+  await b.locator("#empty").waitFor();
+  await a.locator("#trash").click();
+  await a.getByRole("button", { name: "Restore Leaves" }).click();
+  await named(a, "Sprout");
+  await b.locator("main").waitFor();
+  await openLibrary(a);
+  await card(a, "Pokémon Red").locator(".open-run").click();
+  await named(a, "Pip");
+});
+test("offline library changes survive reload, switching runs and a server restart", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page();
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await f.stop();
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await openLibrary(a);
+  await a.locator("#create-run").click();
+  await titleRun(a, "Night");
+  await a.getByRole("img", { name: "Empty party" }).waitFor();
+  await rename(a, "Moon");
+  await a.getByText("Offline · saved here").waitFor();
+  await openLibrary(a);
+  await card(a, "Pokémon Red").locator(".open-run").click();
+  await rename(a, "Sunny");
+  await a.getByText("Offline · saved here").waitFor();
+  await a.context().setOffline(true);
+  await a.reload();
+  await named(a, "Sunny");
+  await openLibrary(a);
+  await card(a, "Night").locator(".open-run").click();
+  await named(a, "Moon");
+  await f.start();
+  await a.context().setOffline(false);
+  await synced(a);
+  const b = await f.page();
+  await named(b, "Sunny");
+  await openLibrary(b);
+  await card(b, "Night").locator(".open-run").click();
+  await named(b, "Moon");
+});

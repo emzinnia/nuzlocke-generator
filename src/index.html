@@ -25,12 +25,17 @@
         </svg>
       </button>
       <div id="menu" popover>
-        <button id="open-settings" aria-haspopup="dialog" aria-controls="settings" autofocus>
-          Settings
-        </button>
+        <button id="browse" aria-haspopup="dialog" autofocus>Nuzlockes</button>
+        <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
+        <button id="save-run">Save <kbd></kbd></button>
+        <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
       </div>
       <img src="/assets/pokeball.png" alt="" width="22" height="22" />
-      <h1>Pokémon Red</h1>
+      <h1>
+        <button id="switch" aria-haspopup="dialog" title="Manage Nuzlockes">
+          <span>Pokémon Red</span>
+        </button>
+      </h1>
       <span id="status" role="status">Connecting</span>
       <button hidden id="retry">Retry</button>
       <span id="presence" title="Connected editors" hidden>
@@ -58,6 +63,10 @@
         title="Release notes"
       ></button>
     </header>
+    <div id="empty" hidden>
+      <button id="start-run" class="primary">New Nuzlocke</button>
+      <button id="show-library">Nuzlockes</button>
+    </div>
     <main>
       <section id="details" aria-label="Pokémon details">
         <h2>Pokémon</h2>
@@ -116,6 +125,44 @@
         <ol></ol>
       </section>
     </main>
+    <dialog id="library" aria-labelledby="library-heading">
+      <div class="bar">
+        <h2 id="library-heading">Nuzlockes</h2>
+        <button id="create-run" class="primary">New Nuzlocke</button>
+        <button id="close-library" aria-label="Close" autofocus>×</button>
+      </div>
+      <div id="cards"></div>
+      <button id="trash" hidden>Trash</button>
+    </dialog>
+    <template id="card">
+      <article class="run-card">
+        <button class="open-run">
+          <span class="lineup"></span>
+          <strong></strong>
+          <small></small>
+        </button>
+        <div class="actions">
+          <button class="rename">Rename</button>
+          <button class="copy">Copy</button>
+          <button class="delete">Delete</button>
+        </div>
+      </article>
+    </template>
+    <dialog id="run-form" aria-labelledby="run-action">
+      <form>
+        <h2 id="run-action"></h2>
+        <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
+        <fieldset>
+          <legend>Starter</legend>
+          <div id="starters"></div>
+        </fieldset>
+        <p id="delete-message"></p>
+        <div class="form-actions">
+          <button id="cancel-run" type="button">Cancel</button>
+          <button id="confirm-run" class="primary"></button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="settings" aria-label="Settings">
       <form method="dialog">
         <button value="close" autofocus>Close</button>

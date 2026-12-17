@@ -2,6 +2,12 @@
 
 Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-generator.localhost](https://v2.nuzlocke-generator.localhost).
 
+## Nuzlockes
+
+Click the run title to open the library. Choose **New Nuzlocke** to name a fresh run. Select a starter at level 5 or leave the party empty. The six available Pokémon start in Box 1 unless selected. Use **Location** to move them into the party. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
+
+Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
+
 ## Try the shared team
 
 Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to Box 1 to free its party slot. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
@@ -10,7 +16,7 @@ Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scrol
 
 **Download PNG** saves the whole 1440 × 1080 party portrait, including pending local edits, regardless of pan or zoom.
 
-This local prototype has **one shared Red run**. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
+The original Pokémon Red run and pending edits carry over automatically. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
 
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
 

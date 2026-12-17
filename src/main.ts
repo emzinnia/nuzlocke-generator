@@ -1,3 +1,4 @@
+import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
@@ -195,7 +196,7 @@ for (const key of ["name", "level"] as const) {
     }
   };
   input.onblur = () => {
-    if (!view) return;
+    if (!view || view.run.deleted) return;
     if (input.value === original) display(view);
     else update(key, key === "name" ? input.value.trim() : input.valueAsNumber, base);
   };
@@ -206,7 +207,8 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 slot.onchange = () => update("slot", Number(slot.value));
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
-session((views) => display(views.get("red")!))
+const library = manager(icons, () => client, display);
+session(library)
   .then((value) => {
     client = value;
     find("main").inert = false;

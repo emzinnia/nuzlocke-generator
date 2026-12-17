@@ -71,8 +71,9 @@ header {
   box-shadow: 0 4px 16px #202a381a;
   color: inherit;
 }
-#open-settings {
-  width: 152px;
+#menu button {
+  display: block;
+  width: 174px;
   text-align: left;
   border: 0;
 }
@@ -566,5 +567,255 @@ ol {
   }
   header img {
     display: none;
+  }
+}
+
+#menu kbd {
+  float: right;
+  font: inherit;
+  color: var(--muted);
+  font-size: 12px;
+}
+#open-settings {
+  margin-top: 6px;
+}
+h1 {
+  flex: 1;
+  min-width: 0;
+}
+#switch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  letter-spacing: inherit;
+}
+#switch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#switch::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 3px 0;
+  flex: none;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#status,
+#presence {
+  flex: none;
+}
+main[hidden],
+#run-form [hidden] {
+  display: none;
+}
+#empty:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 32vh;
+}
+button.primary {
+  color: white;
+  background: #282b31;
+  border: 0;
+  padding: 0 14px;
+}
+button.primary:enabled:hover {
+  background: #40434b;
+}
+button.danger {
+  background: #b83434;
+}
+button.danger:enabled:hover {
+  background: #972424;
+}
+#library {
+  width: min(658px, 100% - 24px);
+  padding: 22px;
+}
+#library[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 85dvh;
+}
+.bar,
+.form-actions,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
+  margin-bottom: 18px;
+}
+.bar h2,
+#run-action {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin-right: auto;
+}
+#close-library {
+  border: 0;
+  font-size: 23px;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+  overflow: auto;
+  padding: 3px;
+  margin: -3px;
+}
+.run-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.run-card:has([aria-current]) {
+  border-color: #9daebe;
+}
+.open-run {
+  border: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  padding: 0 0 12px;
+  border-radius: 11px 11px 0 0;
+}
+.lineup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88px;
+  background: linear-gradient(130deg, hsl(var(--hue) 54% 96%), hsl(var(--hue) 46% 90%));
+  border-radius: 11px 11px 0 0;
+  color: var(--muted);
+}
+.lineup img {
+  width: min(16%, 52px);
+  image-rendering: pixelated;
+}
+.open-run strong,
+.open-run small {
+  display: block;
+  padding: 0 14px;
+  overflow-wrap: anywhere;
+}
+.open-run strong {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 12px 0 2px;
+}
+.open-run small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.actions {
+  border-top: 1px solid var(--line);
+  padding: 3px;
+  gap: 2px;
+}
+.actions button,
+#trash {
+  font-size: 13px;
+  flex: 1;
+  border: 0;
+}
+.actions .delete {
+  color: #ae3333;
+}
+#trash {
+  margin-top: 14px;
+  color: var(--muted);
+  align-self: start;
+  flex: none;
+}
+#library:has(+ #run-form[open]) {
+  visibility: hidden;
+}
+#library:has(+ #run-form[open])::backdrop {
+  background: transparent;
+}
+#run-form {
+  width: min(390px, 100% - 24px);
+  padding: 22px;
+}
+#run-form label {
+  margin-top: 18px;
+}
+#run-form fieldset {
+  border: none;
+  margin: 16px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+#run-form legend {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0;
+  margin-bottom: 6px;
+}
+#starters {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+#starters button {
+  height: 46px;
+  padding: 0;
+}
+#starters [aria-pressed="true"] {
+  border-color: #889cad;
+  background: #f1f5f8;
+}
+#starters img {
+  width: 100%;
+  max-width: 48px;
+  image-rendering: pixelated;
+}
+.form-actions {
+  justify-content: end;
+  margin-top: 22px;
+}
+#delete-message {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  #library,
+  #run-form {
+    padding: 16px;
+  }
+  #switch {
+    padding-right: 0;
+    gap: 5px;
+  }
+  .bar h2 {
+    font-size: 16px;
+  }
+  .bar {
+    gap: 4px;
+  }
+  .bar .primary {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #close-library {
+    padding: 0 6px;
+  }
+  #status {
+    flex: 0 0 auto;
+    max-width: 26vw;
   }
 }

@@ -1,0 +1,243 @@
+import { team, type Run } from "./run.ts";
+import { validTitle, type Create } from "./library.ts";
+import type { Client, View } from "./sync.ts";
+
+const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+const key = "active-nuzlocke";
+
+export function manager(
+  icons: Record<string, string>,
+  client: () => Client,
+  display: (view: View) => void,
+) {
+  const library = get<HTMLDialogElement>("#library");
+  const form = get<HTMLDialogElement>("#run-form");
+  const title = get<HTMLInputElement>("#run-title");
+  const cards = get("#cards");
+  const trash = get("#trash");
+  const menu = get("#menu");
+  let views: Map<string, View>;
+  let active = sessionStorage.getItem(key) || localStorage.getItem(key) || "red";
+  let deleted = false;
+  let lastCards = "";
+
+  function choose(id: string) {
+    active = id;
+    sessionStorage.setItem(key, id);
+    localStorage.setItem(key, id);
+    library.close();
+    refresh(views);
+  }
+
+  function refresh(next: Map<string, View>) {
+    views = next;
+    const current = views.get(active) ?? views.get("red")!;
+    const run = current.run;
+    display(current);
+    get("main").hidden = run.deleted;
+    get("#empty").hidden = !run.deleted;
+    get("#save-run").disabled = run.deleted;
+    get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
+    document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
+    if (library.open) paint();
+  }
+
+  function sprite(id: string) {
+    const image = new Image();
+    image.src = icons[id];
+    image.alt = "";
+    return image;
+  }
+
+  function paint() {
+    const all = [...views.values()].sort((a, b) => b.run.revision - a.run.revision);
+    const count = all.filter((v) => v.run.deleted).length;
+    if (!count) deleted = false;
+    const shown = all.filter((v) => v.run.deleted === deleted);
+    const signature = JSON.stringify([
+      active,
+      deleted,
+      count,
+      shown.map((v) => [v.run, v.conflict]),
+    ]);
+    if (signature === lastCards) return;
+    lastCards = signature;
+    get("#library-heading").textContent = deleted ? "Trash" : "Nuzlockes";
+    trash.hidden = !count;
+    trash.textContent = deleted ? "Back to Nuzlockes" : "Trash (" + count + ")";
+    cards.replaceChildren();
+    if (!shown.length) cards.textContent = "No Nuzlockes yet.";
+    for (const { run, conflict } of shown) {
+      const card = get<HTMLTemplateElement>("#card").content.firstElementChild!.cloneNode(
+        true,
+      ) as HTMLElement;
+      const open = card.querySelector("button")!;
+      const party = run.members.filter((m) => m.slot).sort((a, b) => a.slot - b.slot);
+      const lineup = card.querySelector(".lineup")!;
+      for (const member of party) {
+        const image = sprite(member.id);
+        image.title = member.name + " · Lv. " + member.level;
+        lineup.append(image);
+      }
+      if (!party.length) lineup.textContent = "Empty party";
+      const hue = Array.from(run.id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+      card.style.setProperty("--hue", String(hue));
+      card.querySelector("strong")!.textContent = run.title;
+      card.querySelector("small")!.textContent = deleted
+        ? "Restore"
+        : conflict
+          ? "Review edit"
+          : (active === run.id ? "Current · " : "") + party.length + " in party";
+      open.ariaLabel = (deleted ? "Restore " : "Open ") + run.title;
+      if (!deleted && active === run.id) open.ariaCurrent = "true";
+      open.onclick = () => {
+        if (
+          deleted &&
+          !client().change({ action: "restore", id: crypto.randomUUID(), runId: run.id })
+        )
+          return;
+        choose(run.id);
+      };
+      if (deleted) card.querySelector(".actions")!.remove();
+      else
+        for (const mode of ["rename", "copy", "delete"] as const) {
+          const button = card.querySelector<HTMLButtonElement>("." + mode)!;
+          button.onclick = () => edit(mode, run);
+        }
+      cards.append(card);
+    }
+  }
+
+  const starters = get("#starters");
+  for (const member of team) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.title = member.species;
+    button.ariaLabel = member.species;
+    button.value = member.id;
+    button.append(sprite(member.id));
+    button.onclick = () => {
+      const selected = button.ariaPressed !== "true";
+      for (const option of starters.children)
+        option.ariaPressed = String(option === button && selected);
+    };
+    starters.append(button);
+  }
+
+  function edit(mode: "new" | "rename" | "copy" | "delete", run?: Run) {
+    if (!views) return;
+    const deleting = mode === "delete";
+    const verb = { new: "New", rename: "Rename", copy: "Copy", delete: "Delete" }[mode];
+    get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
+    title.disabled = deleting;
+    get("#run-form label").hidden = deleting;
+    title.value = mode === "copy" ? "Copy of " + run!.title.slice(0, 56) : (run?.title ?? "");
+    title.setCustomValidity("");
+    title.oninput = () => title.setCustomValidity("");
+    get("#run-form fieldset").hidden = mode !== "new";
+    for (const option of starters.children) option.ariaPressed = "false";
+    get("#delete-message").hidden = !deleting;
+    get("#delete-message").textContent = deleting
+      ? "Move “" + run!.title + "” to Trash for everyone? You can restore it later."
+      : "";
+    const submit = get("#confirm-run");
+    submit.textContent = mode === "new" ? "Create" : mode === "rename" ? "Save" : verb;
+    submit.classList.toggle("danger", deleting);
+    get("#run-form form").onsubmit = (e) => {
+      e.preventDefault();
+      const name = title.value.trim();
+      if (!deleting && !validTitle(name)) {
+        title.setCustomValidity("Enter a title.");
+        title.reportValidity();
+        return;
+      }
+      const id = crypto.randomUUID();
+      if (mode === "new" || mode === "copy") {
+        const change: Create = { action: "create", title: name, id };
+        if (run)
+          change.copy = {
+            members: run.members.map(({ name, level, slot }) => ({ name, level, slot })),
+            activity: run.activity,
+          };
+        else
+          change.starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
+        if (!client().change(change)) return;
+        form.close();
+        choose(id);
+      } else if (run) {
+        if (run.title !== name || deleting) {
+          if (
+            !client().change(
+              deleting
+                ? { action: "delete", id, runId: run.id }
+                : { action: "rename", id, runId: run.id, title: name, base: run.titleVersion },
+            )
+          )
+            return;
+        }
+        form.close();
+      }
+    };
+    form.showModal();
+    if (deleting) get("#cancel-run").focus();
+    else title.select();
+  }
+
+  function dismissMenu() {
+    if (menu.matches(":popover-open")) {
+      menu.hidePopover();
+      get("#menu-button").focus();
+    }
+  }
+  function browse() {
+    if (!views) return;
+    dismissMenu();
+    deleted = false;
+    paint();
+    library.showModal();
+  }
+  get("#switch").onclick = get("#browse").onclick = get("#show-library").onclick = browse;
+  get("#close-library").onclick = () => library.close();
+  trash.onclick = () => {
+    deleted = !deleted;
+    paint();
+  };
+  get("#new-run").onclick =
+    get("#start-run").onclick =
+    get("#create-run").onclick =
+      () => {
+        dismissMenu();
+        edit("new");
+      };
+  get("#cancel-run").onclick = () => form.close();
+
+  let feedback: number;
+  async function save() {
+    dismissMenu();
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    if (!views) return;
+    const id = active;
+    if (
+      !views.get(id)?.run.deleted &&
+      views.has(id) &&
+      (await client().save(id)) &&
+      active === id
+    ) {
+      const status = get("#status");
+      if (views.get(id)?.conflict) return;
+      status.textContent = "Saved locally";
+      clearTimeout(feedback);
+      feedback = window.setTimeout(() => refresh(views), 1400);
+    }
+  }
+  get("#save-run").onclick = save;
+  get("#save-run kbd").textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘S" : "Ctrl+S";
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !e.altKey) {
+      e.preventDefault();
+      if (views && !document.querySelector("dialog[open]")) void save();
+    }
+  });
+  return refresh;
+}
