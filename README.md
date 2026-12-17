@@ -6,6 +6,8 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to Box 1 to free its party slot. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
 
+Use − and + below the portrait to zoom from 50% to 300%. Click the percentage to fit the whole team again. Zoom stays local to the tab.
+
 This local prototype has **one shared Red run**. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
 
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.

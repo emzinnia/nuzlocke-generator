@@ -54,7 +54,14 @@
           <button id="mine">Use mine</button>
         </div>
       </section>
-      <section id="result" aria-label="Rendered team"></section>
+      <section id="result" aria-label="Rendered team">
+        <div id="viewport" tabindex="0" aria-label="Team preview" role="region"></div>
+        <div id="tools" role="group" aria-label="Image controls">
+          <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button id="zoom-reset" title="Fit to view" aria-label="Fit to view">100%</button>
+          <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+      </section>
       <section id="timeline" aria-label="Run timeline">
         <h2>Timeline</h2>
         <ol></ol>

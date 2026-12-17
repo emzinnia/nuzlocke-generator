@@ -220,3 +220,38 @@ test("a dropped receipt followed by a burst applies each level exactly once", as
     db.close();
   }
 });
+
+test("zoom stays local, keeps overflow scrollable and resets to fit", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const width = async () => (await p.locator("canvas").boundingBox()).width;
+  for (const [widthPx, height] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width: widthPx, height });
+    const fit = await width();
+    assert.ok(fit > 300);
+    const plus = p.getByRole("button", { name: "Zoom in" });
+    const minus = p.getByRole("button", { name: "Zoom out" });
+    await minus.click({ clickCount: 2 });
+    assert.ok(await minus.isDisabled());
+    assert.ok(Math.abs((await width()) - fit / 2) < 1);
+    await plus.click({ clickCount: 10 });
+    assert.ok(await plus.isDisabled());
+    assert.ok(Math.abs((await width()) - fit * 3) < 1);
+    assert.ok(
+      await p
+        .locator("#viewport")
+        .evaluate(
+          (el) =>
+            el.scrollLeft > 0 &&
+            el.scrollTop > 0 &&
+            document.documentElement.scrollWidth === innerWidth,
+        ),
+    );
+    await p.getByRole("button", { name: "Fit to view" }).click();
+    assert.equal(await width(), fit);
+  }
+  assert.deepEqual(await p.locator("ol li").allTextContents(), ["Run started"]);
+});
