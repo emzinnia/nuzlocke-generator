@@ -8,7 +8,7 @@ The page starts empty. Artwork and fonts live in `src/img` and `src/assets`.
 
 ## Planning v2
 
-The [product blueprint](docs/product-blueprint.md) describes the proposed player experience. The [build order](docs/build-order.md) defines milestones and acceptance tests.
+Start by [proving real-time collaboration on two devices](docs/build-order.md#real-time-collaboration-proof). The [product blueprint](docs/product-blueprint.md) describes the proposed player experience. The [build order](docs/build-order.md) defines milestones and acceptance tests.
 
 ## Legal
 

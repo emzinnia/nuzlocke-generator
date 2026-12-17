@@ -4,33 +4,71 @@
 
 This is a proposed sequence. No milestone is complete yet. Each one ends with a demonstration using a real run. A milestone may span several Conventional Commits, each covering one coherent change and its tests.
 
-**First playable target** — Create two runs, log a catch in one, close the browser, reopen the right team, correct a mistake and recover both runs from backups. No account, emulator or network required after the app loads.
+**Step 1 is a go/no-go decision.** Can two people edit the same team at once and see each other's changes fast enough to play together? Prove that on separate devices before building the library, game tracker or design tools. The [collaboration test](#real-time-collaboration-proof) defines the proposed targets. No measurements have been made.
 
 ## Build order
 
 | Step | Player outcome | Demonstration required to finish |
 | --- | --- | --- |
-| 1. Keep a run | Create, switch, edit, save and restore independent runs. | Complete the [first playable scenario](#first-playable-scenario) on desktop and phone. |
-| 2. Track a game | Follow a run through encounters, boxes, bosses, losses and completion. | In Red, log a missed route, record a gift exception, earn Boulder, evolve a teammate and record a loss. Verify encounter counts, team, memorial and badge history. Start another attempt without changing the first. |
-| 3. Revisit a moment | Review the timeline, compare teams, correct a decision or branch from a checkpoint. | View the team before and after a loss. Add a late note. Reopen the original pinned team unchanged. Branch before the loss and finish both attempts differently. |
-| 4. Share a result | Create a styled card from the current team or a past revision. | Export opaque and transparent PNGs at requested sizes. Reopen a saved theme on another run. Confirm private fields are absent, long names fit and missing assets produce actionable feedback. |
-| 5. Broadcast locally | Put a live team, badges and memorial on stream without sharing editing access. | Open two browser sources in OBS. Delay one and freeze the other. Record a loss, switch runs in the editor, disconnect, reconnect and resume. Verify reveal timing and exactly one eligible alert per scene. |
-| 6. Read game saves | Populate a run and reconcile later saves without losing manual decisions. | Run the [save verification plan](#save-verification-plan). Demonstrate an older save, two similar Pokémon, manual overrides and an interrupted import. Reimporting an identical file produces no changes. |
-| 7. Connect a ROM hack | Define a custom game and layout, inspect a sample, then follow a live emulator session. | Change a field location in a test build, recover it with a cloned profile and round-trip that profile. Disconnect mid-read. Verify the last valid party remains and a bad address cannot change the run. |
-| 8. Play together | Invite collaborators, manage roles and work concurrently across devices and games. | Complete the [shared session](#shared-session) with two editors, a designer and a viewer. Recover an offline edit and revoke a member during reconnect. |
-| 9. Produce a shared stream | Publish hosted overlays and stills with separate audience controls. | A remote producer changes the scene while a player logs a loss. Verify the delayed viewer receives no early fields or alerts. Rotate one link, check the old link stops updating and keep the other scene live. |
+| 1. Prove real-time collaboration | Two players join one run, see who's present and edit the same team. | Pass the [latency and correctness checks](#real-time-collaboration-proof) on separate devices. Save the report with the tested revision. |
+| 2. Keep multiple runs | Create, switch, edit, save and restore independent runs. | Complete the [library and recovery scenario](#library-and-recovery) on desktop and phone. Keep the first shared run live while switching to a private one. |
+| 3. Track a game | Follow a run through encounters, boxes, bosses, losses and completion. | In Red, log a missed route, record a gift exception, earn Boulder, evolve a teammate and record a loss. Verify encounter counts, team, memorial and badge history. Start another attempt without changing the first. |
+| 4. Revisit a moment | Review the timeline, compare teams, correct a decision or branch from a checkpoint. | View the team before and after a loss. Add a late note. Reopen the original pinned team unchanged. Branch before the loss and finish both attempts differently. |
+| 5. Share a result | Create a styled card from the current team or a past revision. | Export opaque and transparent PNGs at requested sizes. Reopen a saved theme on another run. Confirm private fields are absent, long names fit and missing assets produce actionable feedback. |
+| 6. Expand collaboration | Run a Soul Link across games, manage fine-grained roles and collaborate on designs. | Complete the [expanded shared session](#expanded-shared-session) with two editors, a designer, a commenter and a viewer. Repeat the step 1 tests with a full run. |
+| 7. Broadcast locally | Put a live team, badges and memorial on stream without sharing editing access. | Open two browser sources in OBS. Delay one and freeze the other. Record a loss, switch runs in the editor, disconnect, reconnect and resume. Verify reveal timing and exactly one eligible alert per scene. |
+| 8. Read game saves | Populate a run and reconcile later saves without losing manual decisions. | Run the [save verification plan](#save-verification-plan). Demonstrate an older save, two similar Pokémon, manual overrides and an interrupted import. Reimporting an identical file produces no changes. |
+| 9. Connect a ROM hack | Define a custom game and layout, inspect a sample, then follow a live emulator session. | Change a field location in a test build, recover it with a cloned profile and round-trip that profile. Disconnect mid-read. Verify the last valid party remains and a bad address cannot change the run. |
+| 10. Produce a shared stream | Publish hosted overlays and stills with separate audience controls. | A remote producer changes the scene while a player logs a loss. Verify the delayed viewer receives no early fields or alerts. Rotate one link, check the old link stops updating and keep the other scene live. |
 
-The numbers give the recommended default order for one team. The dependencies below allow independent work without deferring the hard questions until the end.
+Every new shared action must pass the same correctness checks. Repeat the timing tests as the run grows, especially after adding history, imports, custom artwork and live outputs. Keep local tracking and local exports usable when the service is unavailable.
 
-- **During step 1**, exercise two simultaneous writers against the run model and try a read-only save sample against the proposed Pokémon fields. This tests identity, missing values and conflicts before the editor grows.
-- **After step 2**, save readers and shared editing can progress independently of the design tools. The game model and edit rules are the common dependency. Validate two-device sync early if collaboration is the primary launch audience.
-- **After step 3**, build a single team-card renderer for stills and overlays. Prove it can render a past revision with selected fields before building the full layout editor.
-- **After steps 5 and 8**, combine remote collaboration and broadcast controls. Keep the solo tracker, local export and local overlay independent of hosted availability.
-- **Throughout development**, expand game coverage one tested profile at a time. Track remaining editions, languages, hacks, save containers and emulators in a compatibility table. One successful generation never completes the save roadmap.
+## Real-time collaboration proof
 
-## First playable scenario
+**Decision to make** — Keep the proposed sync design, revise it or replace it. A demo on one laptop can help debug it. The decision requires two independent devices using the actual sync service and visible editor controls.
 
-Start with a local library, a team list and one Pokémon editor. Use text and existing artwork. Defer accounts, a full Pokédex, a canvas editor and emulator setup. Preserve the information those later features will need.
+### Smallest working session
+
+1. Seed one shared Red run with a six-member team including Pip, a level 3 Pidgey. An owner invites an editor. Both see the other person's presence, the same roster and whether their changes are pending or confirmed.
+2. On one device raise Pip to level 4. On the other rename her at the same time. Both screens must show both changes without a refresh. Repeat in both directions. Move a teammate to a box so the test also covers an action that changes several fields together.
+3. Send each change through the same path planned for the product. Show immediate local feedback, authorize and persist the operation once on the service, assign a revision, then deliver it to peers. After a restart, a fresh client must recover the last confirmed team.
+4. Include a read-only participant and a second, unrelated run to check access boundaries. Defer the library, complete role editor, full game catalog and production styling. Extend roles and linked teams in the [expanded shared session](#expanded-shared-session).
+
+### Proposed performance targets
+
+Measure from the initiating browser's input event through the first frame showing the correct value. Include any debounce, batching, network, validation, persistence and rendering time. Measure local feedback and confirmed remote display separately. A fast acknowledgement alone cannot pass.
+
+| Measurement | Conditions | 95th percentile | 99th percentile |
+| --- | --- | ---: | ---: |
+| Local feedback | Both network profiles, both workloads | ≤ 50 ms | ≤ 100 ms |
+| Teammate sees the edit | Each client has 40 ms round-trip time to the service | ≤ 150 ms | ≤ 250 ms |
+| Teammate sees the edit on a slower link | Each client has 150 ms round-trip time to the service | ≤ 350 ms | ≤ 600 ms |
+
+For example, in a set of 1,000 remote edits on the 40 ms profile, at least 950 must appear within 150 ms and at least 990 within 250 ms. **Every accepted edit must arrive.** A missing update fails the run even if the measured percentiles look good.
+
+### How to measure
+
+- Use a production build on a laptop and a phone, each in the foreground with independent storage. Run the sync service on a separate host. Measure the actual round-trip times. Shape the links to the two target profiles and document observed values, jitter and loss. Keep a separate unshaped run as a reality check.
+- Run a pair of active editors, then repeat with four editors and eight read-only viewers on the same run. Extra clients may be automated. Keep the laptop and phone as the timed pair. Each editor makes two changes per second on a fixed schedule even when the service slows down. Alternate nickname, level and placement changes on separate team members. Use distinct values so stale frames cannot pass. Test intentional conflicts separately.
+- Warm up for 30 seconds. Collect at least 1,000 timed edits **in each direction** per workload and network profile. Repeat three times. Check each direction and repetition independently. Log scheduled, attempted, accepted, rejected and rendered counts. Every scheduled non-conflicting edit must succeed. Keep timeouts and missed frames in the report. A generator that falls behind invalidates the trial.
+- Match input, server commit and receiving frame by operation ID and revision. Use a common timebase or calibrate device clocks before and after each trial, recording the error bound. Include timing uncertainty in the pass decision. If a measurement could cross the limit, rerun with better precision.
+- Verify the changed value is visible in the rendered control. Record the first following paint using browser traces and cross-check a sample with a high-frame-rate recording of both screens. Label frame-callback estimates as estimates. Keep transport timings for diagnosing slow runs.
+
+### Correctness and recovery
+
+| Test | Required result |
+| --- | --- |
+| Competing edits | Two simultaneous renames show both choices. Two players claiming one slot cannot create a duplicate or lose a teammate. After resolution, both clients and a new reader agree on the same revision and roster. |
+| Retries and reordering | Interrupt an acknowledgement, retry the same operation and deliver updates out of order. Each accepted change has exactly one effect and one history entry. A revision gap triggers catch-up. |
+| Disconnect | On the 40 ms profile, disconnect one editor for ten seconds. Queue one local edit and make 20 independent remote changes. Within two seconds of restoring connectivity, both screens agree, the queue is empty and the rejoining player is present. Repeat ten times. |
+| Authorization | Attempt an edit as a viewer and reconnect a revoked editor with pending changes. Neither may write. No updates reach the unrelated run or revoked client. The rejected editor can recover their own draft privately. |
+| Durability | Restart the service after confirmation, then join from an empty browser profile. All accepted edits survive. Compare revision, roster and history against the recorded operations. |
+
+**Evidence required to proceed** — Save the reproduction command, build revision, devices, browsers, service configuration, network measurements, raw timings and correctness results. Report the median, 95th and 99th percentiles, maximum and failures per trial. Include a short recording of concurrent edits and reconnect. If a required trial fails or lacks evidence, keep step 1 open, fix the cause and repeat it before expanding scope.
+
+## Library and recovery
+
+With the shared editor proven, add a local library and portable backups. Use the same operations and conflict rules for solo and shared runs. Players can complete the solo flow without an account, emulator or network after setup.
 
 | Unit of change | Pass condition |
 | --- | --- |
@@ -41,9 +79,9 @@ Start with a local library, a team list and one Pokémon editor. Use text and ex
 | Portable backup | Export both runs separately. Restore each in a clean browser profile. Compare teams, rules, trainer, encounters, custom fields and history. Reject a truncated archive before writing anything. |
 | Concurrent edits | Open A in two tabs. Rename Pip in one and update her level in the other. Keep both. Then try different nicknames from the same revision and surface the conflict. |
 
-For the initial local implementation, use a versioned IndexedDB store behind a small persistence interface. Assign IDs before the first write. Keep the active selection per tab. Store a change's intended fields and prior values so independent edits can merge while competing edits remain visible. Leave the UI framework and hosted sync technology open.
+For the initial local implementation, use a versioned IndexedDB store behind a small persistence interface. Assign IDs before the first write. Keep the active selection per tab. Store a change's intended fields and prior values so independent edits can merge while competing edits remain visible. Run the step 1 tests again with persistent client storage enabled.
 
-**Milestone exit** — A new player can complete the scenario using the visible controls. Run automated replay, persistence, failure and migration checks. Exercise keyboard navigation and touch layouts, including a narrow phone. Test a reload offline after initial setup and a clean-profile restore. Do not advertise device sync based on a two-tab test.
+**Milestone exit** — A new player can complete the scenario using the visible controls. Run automated replay, persistence, failure and migration checks. Exercise keyboard navigation and touch layouts, including a narrow phone. Test a reload offline after initial setup and a clean-profile restore. Verify that private edits stay local while a second device continues editing the shared run.
 
 ## Save verification plan
 
@@ -59,14 +97,17 @@ For each reader, record the exact build and file type, supported fields, expecte
 
 Use [Gold](../reference/saves/gold.sav) and [Crystal](../reference/saves/crystal.sav) to test distinct layouts within one generation. Use [Emerald](../reference/saves/emerald.sav) and [FireRed](../reference/saves/firered.sav) to exercise section selection and game-specific fields. Use controlled variants for invalid sections and recovery. Clearly label constructed samples. Test unsupported cases explicitly and keep manual entry available.
 
-## Shared session
+## Expanded shared session
 
 1. The owner invites a partner to a Soul Link run. Give each trainer their own game, team, route progress and input source. Link two catches and preview a paired loss before confirming it.
 2. The partner goes offline and moves a teammate. The owner edits a different field. Reconnect, deliver a duplicate operation and compare accepted state on both devices. Repeat with competing claims to the same slot.
 3. A designer changes the memorial layout but cannot change the roster. A commenter leaves a note on the loss. Check a viewer's actual responses for private fields and unrevealed events. Attempt each forbidden action directly against the service.
 4. Revoke a disconnected editor before they return. Their pending work remains recoverable privately. Confirm no new changes reach them and no queued edit is accepted.
-5. Run the [Pip session](product-blueprint.md#one-session-that-exercises-the-design) across a browser, a restored archive and a live overlay. Compare the pinned portrait, current team, delayed output and history at each transition.
+
+## End-to-end release rehearsal
+
+After step 10, run the [Pip session](product-blueprint.md#one-session-that-exercises-the-design) across a browser, a restored archive and a live overlay. Compare the pinned portrait, current team, delayed output and history at each transition.
 
 ## Release checks
 
-Keep separate evidence for local play, import compatibility, collaboration and live production. For every release, record the exact versions tested, the steps exercised and any unsupported cases. A working manual tracker can ship before every emulator is supported. Describe each capability according to what a player can actually complete.
+Keep separate evidence for local play, import compatibility, collaboration and live production. For every release, record the exact versions tested, the steps exercised and any unsupported cases. Require the collaboration report for the release build. A working manual tracker can ship before every emulator is supported. Describe each capability according to what a player can actually complete.

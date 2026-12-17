@@ -8,6 +8,22 @@ A player should be able to answer three questions from the same run. Who is on m
 
 The durable object is **a Nuzlocke run**. A game save can tell us what the game recorded. Only the player can tell us that an encounter was ineligible, why a teammate died, or which moment is safe to show on stream. Keep those decisions through every import, edit and export.
 
+## Real-time collaboration comes first
+
+Before building the rest of the tracker, prove that two people on separate devices can edit one team together. One player raises Pip’s level while a teammate renames her. Both see the changes without refreshing. Each can tell who is present, what has been saved and whether a decision is needed.
+
+The proposed target is for **95% of edits to appear on the other player’s screen within 150 ms** when each device has a 40 ms round trip to the service. Test both directions, slower connections, extra viewers and recovery from disconnects. The [first milestone](build-order.md#real-time-collaboration-proof) requires measured results before further feature work. These targets are unverified.
+
+### Collaboration beyond the first proof
+
+An owner can invite, revoke, transfer ownership and choose scope by run or trainer. An editor can change permitted game data, a designer can edit layouts, a commenter can annotate moments and a viewer can follow permitted content. Roles can combine. Publishing and managing access require explicit grants. A public overlay gets only its approved display fields.
+
+Show who is present, where they are editing, pending changes, comments and an activity log. Allow concurrent work across the same team, including two trainers playing different games. One partner's disconnect must not block the other's play. Keep solo runs local by default. A shared run needs a sync service that checks permissions and assigns accepted revision order.
+
+- Merge independent field edits. If two people change the same nickname, show both values and authors for a choice. If two people claim the final team slot, resolve the placement as a whole.
+- Keep offline changes locally, reconnect from the last acknowledged revision and retry once per operation ID. Recheck permissions before accepting changes. Preserve rejected work in a private recovery draft.
+- Keep unresolved updates out of public outputs. Show the last confirmed state while clients catch up. Revoking access stops future reads and writes. Already downloaded copies cannot be recalled.
+
 ## One session that exercises the design
 
 1. Start *Red, attempt 3* and leave an existing Emerald run open in another tab. Catch a level 3 Pidgey on Route 1, nickname her Pip and add her to the team. Route 1 now shows that its encounter was used.
@@ -67,16 +83,6 @@ Filter the timeline by trainer, game, Pokémon or event. Compare two teams side 
 Autosave locally after each accepted change. Distinguish **Saving**, **Saved on this device**, **Waiting to sync**, **Synced** and **Save failed**. On a failed write, keep the draft visible, offer retry or export, and avoid claiming durability. Handle a second tab editing the same run with the same revision checks as a collaborator.
 
 A versioned run archive contains the run, history, pinned game definitions, custom assets, styles and source mappings needed to reopen it offline. Exclude credentials, access grants and raw game files by default. Validate the archive before writing, preview migrations and restore as a new copy by default. Support prior Generator exports through explicit format readers and show unmapped fields. A damaged or newer unsupported archive leaves the original intact.
-
-## Collaboration
-
-An owner can invite, revoke, transfer ownership and choose scope by run or trainer. An editor can change permitted game data, a designer can edit layouts, a commenter can annotate moments and a viewer can follow permitted content. Roles can combine. Publishing and managing access require explicit grants. A public overlay gets only its approved display fields.
-
-Show who is present, where they are editing, pending changes, comments and an activity log. Allow concurrent work across the same team, including two trainers playing different games. One partner's disconnect must not block the other's play. Keep solo runs local by default. A shared run needs a sync service that checks permissions and assigns accepted revision order.
-
-- Merge independent field edits. If two people change the same nickname, show both values and authors for a choice. If two people claim the final team slot, resolve the placement as a whole.
-- Keep offline changes locally, reconnect from the last acknowledged revision and retry once per operation ID. Recheck permissions before accepting changes. Preserve rejected work in a private recovery draft.
-- Keep unresolved updates out of public outputs. Show the last confirmed state while clients catch up. Revoking access stops future reads and writes. Already downloaded copies cannot be recalled.
 
 ## Game saves, ROM hacks and live memory
 
