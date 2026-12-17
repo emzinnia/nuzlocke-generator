@@ -1,7 +1,43 @@
 import { defineConfig } from "vite";
+import { createHash } from "node:crypto";
+import { attach } from "../server.mjs";
+import { readFileSync } from "node:fs";
 
 export default defineConfig({
-  server: {
-    fs: { allow: [import.meta.dirname] },
-  },
+  server: { fs: { allow: [import.meta.dirname] } },
+  build: { outDir: "../dist", emptyOutDir: true },
+  plugins: [
+    {
+      name: "local-team",
+      configureServer(server) {
+        attach(server.httpServer);
+      },
+      configurePreviewServer(server) {
+        attach(server.httpServer);
+      },
+      generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+          const files = [
+            "/",
+            ...Object.keys(bundle)
+              .filter((name) => name.startsWith("assets/"))
+              .map((name) => "/" + name),
+          ];
+          const worker = readFileSync(new URL("../offline.js", import.meta.url), "utf8");
+          const hash = createHash("sha256")
+            .update(worker)
+            .update(JSON.stringify(files))
+            .update(bundle["index.html"].source)
+            .digest("hex");
+          this.emitFile({
+            type: "asset",
+            fileName: "offline.js",
+            source:
+              "const version='red-" + hash + "', files=" + JSON.stringify(files) + ";\n" + worker,
+          });
+        },
+      },
+    },
+  ],
 });

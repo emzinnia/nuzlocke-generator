@@ -1,0 +1,222 @@
+// npm run build && node --test tests/team.browser.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { join } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { chromium } from "playwright";
+import { DatabaseSync } from "node:sqlite";
+
+async function fixture(t) {
+  const dir = await mkdtemp(join(tmpdir(), "red-team-"));
+  const path = join(dir, "test.sqlite");
+  let url, child;
+  const start = async () => {
+    const port = url ? Number(new URL(url).port) : 0;
+    child = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+    import {preview} from "vite";
+    const app=await preview({root:"src",preview:{host:"127.0.0.1",port:${port},strictPort:true}});
+    process.send(app.httpServer.address().port);
+  `,
+      ],
+      { env: { ...process.env, RUN_DB: path }, stdio: ["ignore", "ignore", "inherit", "ipc"] },
+    );
+    const [bound] = await Promise.race([
+      once(child, "message"),
+      once(child, "exit").then(([code]) => {
+        throw Error("Preview exited: " + code);
+      }),
+    ]);
+    url = "http://127.0.0.1:" + bound;
+  };
+  const stop = async () => {
+    if (!child || child.exitCode !== null || child.signalCode) return;
+    const exited = once(child, "exit");
+    child.kill("SIGKILL");
+    await exited;
+  };
+  let browser;
+  t.after(async () => {
+    await browser?.close();
+    await stop();
+    await rm(dir, { recursive: true, force: true });
+  });
+  await start();
+  browser = await chromium.launch({ channel: "chromium" });
+  const page = async (delay = 0, intercept) => {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(6000);
+    if (intercept) await p.routeWebSocket("**/sync", intercept);
+    else if (delay)
+      await p.routeWebSocket("**/sync", (socket) => {
+        const server = socket.connectToServer();
+        socket.onMessage((data) => setTimeout(() => server.send(data), delay));
+        server.onMessage((data) => setTimeout(() => socket.send(data), delay));
+      });
+    await p.goto(url);
+    await synced(p);
+    await p.locator("canvas").waitFor();
+    return p;
+  };
+  return { start, stop, page, path };
+}
+const synced = (p) => p.getByText("Synced", { exact: true }).waitFor();
+const level = (p, n) =>
+  p.waitForFunction((n) => document.querySelector("#level").value === String(n), n);
+const rename = async (p, value) => {
+  await p.locator("#name").fill(value);
+  await p.locator("#name").press("Enter");
+};
+const named = (p, name) =>
+  p.waitForFunction((name) => document.querySelector("#name").value === name, name);
+test("independent edits, offline reload, conflicts and process death", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(),
+    b = await f.page();
+  await a.locator("#count").getByText("2").waitFor();
+  await Promise.all([a.locator("#up").click(), rename(b, "Scout")]);
+  await Promise.all([level(b, 4), named(a, "Scout"), synced(a), synced(b)]);
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await a.locator("#up").click();
+  await a.locator("#up").click();
+  await a.getByText("Offline · saved here").waitFor();
+  await a.reload();
+  await level(a, 6);
+  await a.locator("canvas").waitFor();
+  await rename(b, "Sky");
+  await synced(b);
+  await a.context().setOffline(false);
+  await Promise.all([level(b, 6), named(a, "Sky"), synced(a)]);
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await rename(a, "Cloud");
+  await rename(b, "Wind");
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.getByText("Review edit").waitFor();
+  const notice = await a.locator("#conflict").innerText();
+  assert.match(notice, /Cloud/);
+  assert.match(notice, /Wind/);
+  await a.locator("#mine").click();
+  await named(b, "Cloud");
+  await b.locator("#slot").selectOption("0");
+  await a.waitForFunction(() => document.querySelector("#slot").value === "0");
+  await synced(b);
+  await f.stop();
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await a.locator("#up").click();
+  await a.getByText("Offline · saved here").waitFor();
+  await f.start();
+  await level(b, 7);
+  await synced(a);
+  const fresh = await f.page();
+  assert.equal(await fresh.locator("#level").inputValue(), "7");
+  assert.equal(await fresh.locator("#slot").inputValue(), "0");
+  assert.equal(await fresh.locator("#name").inputValue(), "Cloud");
+  assert.equal(await fresh.locator("ol li").count(), 10);
+  const db = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM edits").get().n, 9);
+  } finally {
+    db.close();
+  }
+});
+
+test("time level clicks across independent profiles with 20 ms added per network leg", async (t) => {
+  const f = await fixture(t);
+  const pages = [await f.page(20), await f.page(20)];
+  for (const p of pages)
+    await p.evaluate(() => {
+      const now = () => performance.timeOrigin + performance.now();
+      document.addEventListener(
+        "click",
+        () => {
+          window.start = now();
+        },
+        true,
+      );
+      window.framesSeen = {};
+      const canvas = document.querySelector("canvas");
+      new MutationObserver(() => {
+        const text = canvas.getAttribute("aria-label");
+        const n = Number(text.match(/^Pip Lv\. (\d+)/)?.[1]);
+        if (Number(document.querySelector("#level").value) !== n) return;
+        // Two animation callbacks bracket a presentation opportunity, not a display trace.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (canvas.getAttribute("aria-label") === text) window.framesSeen[n] = now();
+          }),
+        );
+      }).observe(canvas, { attributes: true, attributeFilter: ["aria-label"] });
+    });
+  const local = [],
+    remote = [];
+  for (let n = 4; n <= 63; n++) {
+    const a = pages[n % 2],
+      b = pages[(n + 1) % 2];
+    await a.locator("#up").click();
+    const [here, there] = await Promise.all(
+      [a, b].map(async (p) => {
+        const result = await p.waitForFunction((n) => window.framesSeen[n], n);
+        return result.jsonValue();
+      }),
+    );
+    const start = await a.evaluate(() => window.start);
+    local.push(here - start);
+    remote.push(there - start);
+  }
+  for (const [key, times] of Object.entries({ local, remote })) {
+    const ordered = times.toSorted((a, b) => a - b);
+    t.diagnostic(
+      JSON.stringify({
+        key,
+        n: times.length,
+        p50: ordered[29],
+        p95: ordered[56],
+        max: ordered.at(-1),
+      }),
+    );
+  }
+  assert.equal(await pages[0].locator("#level").inputValue(), "63");
+});
+test("a dropped receipt followed by a burst applies each level exactly once", async (t) => {
+  const f = await fixture(t);
+  let dropped = false;
+  const a = await f.page(0, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => {
+      if (!dropped && JSON.parse(data).status === "accepted") {
+        dropped = true;
+        return;
+      }
+      socket.send(data);
+    });
+  });
+  const b = await f.page();
+  await a.evaluate(() => {
+    for (let i = 0; i < 20; i++) document.querySelector("#up").click();
+  });
+  await level(a, 23);
+  await level(b, 23);
+  await synced(a);
+  assert.ok(dropped);
+  const db = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    const rows = db.prepare("SELECT body FROM edits ORDER BY revision").all();
+    assert.deepEqual(
+      rows.map((row) => JSON.parse(row.body).value),
+      Array.from({ length: 20 }, (_, i) => 4 + i),
+    );
+  } finally {
+    db.close();
+  }
+});

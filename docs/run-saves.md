@@ -1,6 +1,6 @@
 # Saving a run together
 
-**Proposal for the [collaboration proof](build-order.md#real-time-collaboration-proof).** The [local write experiment](save-writes.md) is complete. The tracker, sync service and two-device proof are still open.
+**Proposal for the [collaboration proof](build-order.md#real-time-collaboration-proof).** The [local write experiment](save-writes.md) is complete. The [local prototype](../README.md#try-the-shared-team) uses a single SQLite log and one six-member IndexedDB snapshot with a pending queue. Multi-run storage, access control and the two-device proof remain open.
 
 When I raise Pip from level 3 to 4, I should see 4 immediately. If I close the tab after the local save, I should get 4 back even offline. If my partner renames Pip at the same time, we should both end up with the new name and level. The app must tell us when an edit is still on one device.
 

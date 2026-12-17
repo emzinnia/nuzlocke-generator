@@ -3,8 +3,62 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nuzlocke Generator v2</title>
+    <title>Pokémon Red · Nuzlocke Generator</title>
     <link rel="icon" href="/assets/pokeball.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.ts"></script>
   </head>
-  <body></body>
+  <body>
+    <header>
+      <img src="/assets/pokeball.png" alt="" width="22" height="22" />
+      <h1>Pokémon Red</h1>
+      <span id="status" role="status">Connecting</span>
+      <button hidden id="retry">Retry</button>
+      <span id="presence" title="Connected editors" hidden>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="9" cy="8" r="3.5" />
+          <path
+            d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 15q4 1 4 5"
+          />
+        </svg>
+        <span id="count"></span>
+      </span>
+    </header>
+    <main>
+      <section id="details" aria-label="Pokémon details">
+        <h2>Pokémon</h2>
+        <div id="picker"></div>
+        <h3 id="species"></h3>
+        <form>
+          <label>Nickname<input id="name" maxlength="16" autocomplete="off" /></label>
+          <label for="level">Level</label>
+          <div class="step">
+            <button type="button" id="down" aria-label="Decrease level">−</button>
+            <input type="number" id="level" min="1" max="100" inputmode="numeric" />
+            <button type="button" id="up" aria-label="Increase level">+</button>
+          </div>
+          <label>Location<select id="slot"></select></label>
+        </form>
+        <div id="conflict" hidden role="alert">
+          <p></p>
+          <button id="theirs">Keep shared</button>
+          <button id="mine">Use mine</button>
+        </div>
+      </section>
+      <section id="result" aria-label="Rendered team"></section>
+      <section id="timeline" aria-label="Run timeline">
+        <h2>Timeline</h2>
+        <ol></ol>
+      </section>
+    </main>
+  </body>
 </html>

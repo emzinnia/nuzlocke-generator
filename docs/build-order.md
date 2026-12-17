@@ -4,7 +4,7 @@
 
 This is a proposed sequence. No milestone is complete yet. Each one ends with a demonstration using a real run. A milestone may span several Conventional Commits, each covering one coherent change and its tests.
 
-**Step 1 is a go/no-go decision.** Can two people edit the same team at once and see each other's changes fast enough to play together? Prove that on separate devices before building the library, game tracker or design tools. The [collaboration test](#real-time-collaboration-proof) defines the proposed targets. No measurements have been made.
+**Step 1 is a go/no-go decision.** Can two people edit the same team at once and see each other's changes fast enough to play together? Prove that on separate devices before building the library, game tracker or design tools. The [collaboration test](#real-time-collaboration-proof) defines the proposed targets. The [local prototype](../README.md#try-the-shared-team) has a two-profile Chromium timing check. Separate-device measurements are outstanding.
 
 ## Build order
 

@@ -1,12 +1,28 @@
 # Nuzlocke Generator v2
 
-Use Node.js 24 and npm 11. Run `npm ci` and `npm run dev`, then open [v2.nuzlocke-generator.localhost](https://v2.nuzlocke-generator.localhost).
+Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-generator.localhost](https://v2.nuzlocke-generator.localhost).
 
-The page starts empty. Artwork and fonts live in `src/img` and `src/assets`.
+## Try the shared team
+
+Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to Box 1 to free its party slot. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
+
+This local prototype has **one shared Red run**. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
+
+After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
+
+## Verification
+
+Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` with Playwright Chromium installed. [Team tests](tests/team.browser.mjs) use temporary profiles and databases. They cover offline reload, independent fields, conflicting names, a killed and restarted process, a fresh reader and a 20-edit burst with a dropped receipt.
+
+The timing check alternates 60 level clicks between two Chromium profiles on one machine. Playwright adds 20 ms in each direction per connection. It checks the control and rendered canvas label, then waits two animation callbacks to estimate a paint. The [separate-device acceptance test](docs/build-order.md#real-time-collaboration-proof) remains open.
+
+## Assets and rendering
+
+Artwork and fonts live in `src/img` and `src/assets`.
 
 `reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The app does not load these files.
 
-Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app page does not load it.
+Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.
 
 ## Planning v2
 
