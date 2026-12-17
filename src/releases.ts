@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.5",
+    notes: [
+      "Move Pokémon between one Party and named boxes. Use Location to create or rename a box.",
+      "Boxes sync with collaborators and carry over in copies and .nuz files. Older saves still open.",
+      "Game Version now uses the selected game's color, with updated Scarlet and Violet sprites.",
+    ],
+  },
+  {
     version: "2.0.0-beta.4",
     notes: [
       "Choose System, Light or Dark in Settings. Preview the theme before saving it on this device.",
