@@ -1,0 +1,150 @@
+import type { Scene, Source, Layer, Font } from "./scene.ts";
+
+type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+async function bytes(source: Source) {
+  if (typeof source !== "string") return source;
+  const response = await fetch(source, { mode: "cors" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.blob();
+}
+
+async function fontFace(font: Font) {
+  try {
+    const data = await (await bytes(font.source)).arrayBuffer();
+    return await new FontFace(font.family, data, {
+      weight: font.weight ?? "normal",
+      style: font.style ?? "normal",
+    }).load();
+  } catch (error) {
+    throw new Error(`Cannot load font: ${font.family}`, { cause: error });
+  }
+}
+
+// An asset pool belongs to a single preview or frozen export. Updates are serialized.
+export class Resources {
+  private bitmaps = new Map<Source, ImageBitmap>();
+  private faces: FontFace[] = [];
+  private specs: readonly Font[] = [];
+  private fonts =
+    typeof document === "undefined"
+      ? (globalThis as unknown as { fonts: FontFaceSet }).fonts
+      : document.fonts;
+
+  async prepare(scene: Scene) {
+    const fonts = scene.fonts ?? [];
+    const changed =
+      fonts.length !== this.specs.length ||
+      fonts.some((f, i) => {
+        const prev = this.specs[i];
+        return (
+          f.source !== prev.source ||
+          f.family !== prev.family ||
+          f.weight !== prev.weight ||
+          f.style !== prev.style
+        );
+      });
+    const wanted = new Map<Source, string>();
+    for (const [name, source] of Object.entries(scene.images ?? {})) wanted.set(source, name);
+    const pending = Array.from(wanted).filter(([s]) => !this.bitmaps.has(s));
+    // Bound simultaneous image decodes for large rosters.
+    const jobs = Array.from({ length: Math.min(8, pending.length) }, async () => {
+      while (pending.length) {
+        const [source, name] = pending.pop()!;
+        try {
+          this.bitmaps.set(source, await createImageBitmap(await bytes(source)));
+        } catch (error) {
+          throw new Error(`Cannot load image: ${name}`, { cause: error });
+        }
+      }
+    });
+    let faces: FontFace[] = [];
+    if (changed)
+      jobs.push(
+        Promise.all(fonts.map(fontFace)).then((loaded) => {
+          faces = loaded;
+        }),
+      );
+    const results = await Promise.allSettled(jobs);
+    const failure = results.find((r) => r.status === "rejected");
+    if (failure) throw failure.reason;
+    for (const [source, image] of this.bitmaps) {
+      if (!wanted.has(source)) {
+        image.close();
+        this.bitmaps.delete(source);
+      }
+    }
+    if (changed) {
+      for (const face of this.faces) this.fonts.delete(face);
+      for (const face of faces) this.fonts.add(face);
+      this.faces = faces;
+      this.specs = fonts;
+    }
+    return changed;
+  }
+
+  image(scene: Scene, id: string) {
+    return this.bitmaps.get(scene.images![id])!;
+  }
+
+  dispose() {
+    for (const image of this.bitmaps.values()) image.close();
+    for (const face of this.faces) this.fonts.delete(face);
+    this.bitmaps.clear();
+    this.faces = [];
+    this.specs = [];
+  }
+}
+
+// Both the texture cache and PNG export use the same local clipping and text metrics.
+export function paint(
+  ctx: Context,
+  scene: Scene,
+  resources: Resources,
+  layer: Layer,
+  x: number,
+  y: number,
+) {
+  const { width: w, height: h } = layer;
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.beginPath();
+    if (layer.radius) ctx.roundRect(0, 0, w, h, layer.radius);
+    else ctx.rect(0, 0, w, h);
+    ctx.clip();
+    ctx.globalAlpha = layer.opacity ?? 1;
+    if (layer.kind === "image") {
+      const image = resources.image(scene, layer.asset);
+      const crop = layer.crop ?? { x: 0, y: 0, width: image.width, height: image.height };
+      ctx.imageSmoothingEnabled = layer.sampling !== "pixel";
+      ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
+      return;
+    }
+    ctx.fillStyle = layer.fill;
+    if (layer.kind === "rect") ctx.fillRect(0, 0, w, h);
+    if (layer.kind === "path") ctx.fill(new Path2D(layer.d));
+    if (layer.kind === "text") {
+      ctx.font = layer.font;
+      ctx.textAlign = layer.align ?? "left";
+      ctx.textBaseline = "top";
+      const left = layer.align === "right" ? w : layer.align === "center" ? w / 2 : 0;
+      for (const [i, line] of layer.text.split("\n").entries()) {
+        ctx.fillText(line, left, i * layer.lineHeight);
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function paintScene(ctx: Context, scene: Scene, resources: Resources, scale = 1) {
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.save();
+  try {
+    ctx.scale(scale, scale);
+    for (const layer of scene.layers) paint(ctx, scene, resources, layer, layer.x, layer.y);
+  } finally {
+    ctx.restore();
+  }
+}
