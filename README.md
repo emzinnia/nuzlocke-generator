@@ -14,6 +14,10 @@ This local prototype has **one shared Red run**. Everyone who can connect can ed
 
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
 
+## Beta releases
+
+Click the version in the top right to read the latest notes or select a previous beta. For each new beta, prepend its version and notes to [src/releases.ts](src/releases.ts) and update the package version with `npm version --no-git-tag-version prerelease --preid=beta`. The browser test checks that the latest entry matches the package.
+
 ## Verification
 
 Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` with Playwright Chromium installed. [Team tests](tests/team.browser.mjs) use temporary profiles and databases. They cover offline reload, independent fields, conflicting names, a killed and restarted process, a fresh reader and a 20-edit burst with a dropped receipt.

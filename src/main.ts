@@ -1,3 +1,4 @@
+import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
 import { team, place, occupied, valid, type Field } from "./run.ts";
@@ -23,6 +24,40 @@ find("#open-settings").onclick = () => {
   find("#menu").hidePopover();
   find("#menu-button").focus();
   find<HTMLDialogElement>("#settings").showModal();
+};
+
+const version = find("#version");
+const releaseDialog = find<HTMLDialogElement>("#releases");
+const releaseList = find("#releases nav");
+const releaseButtons = releases.map(({ version }, index) => {
+  const button = document.createElement("button");
+  button.textContent = "v" + version;
+  button.onclick = () => selectRelease(index);
+  releaseList.append(button);
+  return button;
+});
+
+function selectRelease(index: number) {
+  releaseButtons.forEach((button, i) => {
+    button.ariaCurrent = i === index ? "true" : null;
+  });
+  find("#releases article h2").textContent = releaseButtons[index].textContent;
+  const list = find("#releases ul");
+  list.replaceChildren(
+    ...releases[index].notes.map((note) => {
+      const item = document.createElement("li");
+      item.textContent = note;
+      return item;
+    }),
+  );
+  list.scrollTop = 0;
+}
+
+version.textContent = releaseButtons[0].textContent;
+version.onclick = () => {
+  selectRelease(0);
+  releaseDialog.showModal();
+  releaseList.scrollTop = 0;
 };
 
 const download = find<HTMLButtonElement>("#download");

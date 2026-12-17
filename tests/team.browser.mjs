@@ -410,3 +410,34 @@ test("Settings opens from the menu and dismisses with Close, Save or Escape", as
     assert.ok(await menu.evaluate((button) => button === document.activeElement));
   }
 });
+
+test("the header opens the current v2 beta and its release notes", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { version } = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const current = "v" + version;
+  const trigger = p.getByRole("button", { name: current, exact: true });
+  const dialog = p.getByRole("dialog", { name: "Release notes" });
+  for (const width of [1280, 375, 320]) {
+    await p.setViewportSize({ width, height: 720 });
+    const box = await trigger.boundingBox();
+    assert.ok(box.x + box.width >= width - 24 && box.y < 20);
+    await trigger.click();
+    const list = dialog.getByRole("navigation", { name: "Releases" });
+    assert.equal(await list.locator('[aria-current="true"]').innerText(), current);
+    const article = dialog.getByRole("article");
+    assert.equal(await article.getByRole("heading").innerText(), current);
+    assert.ok((await article.getByRole("listitem").count()) > 0);
+    assert.ok((await list.boundingBox()).x < (await article.boundingBox()).x);
+    assert.ok(
+      await dialog.evaluate((d) =>
+        [d, ...d.querySelectorAll("nav,article")].every((e) => e.scrollWidth <= e.clientWidth),
+      ),
+    );
+    if (width === 1280) await p.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: "Close" }).click();
+    assert.ok(await dialog.isHidden());
+    assert.ok(await trigger.evaluate((button) => document.activeElement === button));
+  }
+});
