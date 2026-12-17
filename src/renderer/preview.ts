@@ -1,6 +1,7 @@
 import { snapshot, type Scene } from "./scene.ts";
 import { Resources } from "./raster.ts";
 import { canvas2d, type Backend, type BackendName, type Lost } from "./backend.ts";
+import { webgpu } from "./webgpu.ts";
 import { webgl2 } from "./webgl.ts";
 
 export type PreviewOptions = {
@@ -31,8 +32,22 @@ export async function createRenderer(options: PreviewOptions = {}) {
 
   function recover(reason: unknown, scene = committed) {
     const old = current;
-    current = canvas2d();
-    if (scene) current.render(scene, resources, true);
+    // Context types cannot be mixed on one canvas. Rebuild on a fresh surface.
+    let replacement: Backend | undefined;
+    if (old.name === "webgpu") {
+      try {
+        replacement = webgl2(lost);
+        if (scene) replacement.render(scene, resources, true);
+      } catch {
+        replacement?.dispose();
+        replacement = undefined;
+      }
+    }
+    if (!replacement) {
+      replacement = canvas2d();
+      if (scene) replacement.render(scene, resources, true);
+    }
+    current = replacement;
     const canvas = current.canvas;
     for (const attr of old.canvas.attributes) {
       if (attr.name !== "width" && attr.name !== "height")
@@ -51,12 +66,17 @@ export async function createRenderer(options: PreviewOptions = {}) {
   };
 
   const candidates: BackendName[] =
-    options.backend === "canvas2d" ? ["canvas2d"] : ["webgl2", "canvas2d"];
+    options.backend === "canvas2d"
+      ? ["canvas2d"]
+      : options.backend === "webgl2"
+        ? ["webgl2", "canvas2d"]
+        : ["webgpu", "webgl2", "canvas2d"];
   async function choose() {
     let failure: unknown;
     for (const name of candidates) {
       try {
-        const backend = name === "webgl2" ? webgl2(lost) : canvas2d();
+        const backend =
+          name === "webgpu" ? await webgpu(lost) : name === "webgl2" ? webgl2(lost) : canvas2d();
         if (failure)
           options.onFallback?.({
             from: candidates[0],

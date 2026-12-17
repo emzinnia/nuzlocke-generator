@@ -2,7 +2,7 @@ import type { Scene } from "./scene.ts";
 import { paintScene, type Resources } from "./raster.ts";
 import { Atlas, type Page } from "./atlas.ts";
 
-export type BackendName = "webgl2" | "canvas2d";
+export type BackendName = "webgpu" | "webgl2" | "canvas2d";
 export interface Backend {
   name: BackendName;
   canvas: HTMLCanvasElement;

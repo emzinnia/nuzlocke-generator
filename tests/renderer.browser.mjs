@@ -158,7 +158,7 @@ test("worker decodes images and fonts, names missing sources, and supports block
   });
 });
 
-const backends = ["webgl2", "canvas2d"];
+const backends = ["webgpu", "webgl2", "canvas2d"];
 for (const backend of backends) {
   test(backend + " composites ordered layers and accepts only the latest revision", async () => {
     const actual = await page.evaluate(async (backend) => {
@@ -273,4 +273,106 @@ test("a failed image load can be retried and a disposed renderer rejects new wor
     return [r.revision, ...errors];
   });
   assert.deepEqual(values, [1, "Cannot load image: test", "Renderer disposed"]);
+});
+
+for (const backend of ["webgpu", "webgl2"]) {
+  test(
+    backend + " updates sparse tiles on multiple pages and all 546 layers without stale pixels",
+    async () => {
+      const result = await page.evaluate(async (backend) => {
+        const r = await engine.createRenderer({ backend });
+        try {
+          const layers = Array.from({ length: 546 }, (_, i) => ({
+            ...square,
+            id: String(i),
+            x: (i % 26) * 96,
+            y: Math.floor(i / 26) * 96,
+            width: 96,
+            height: 96,
+            fill: "#001122",
+          }));
+          const input = { width: 26 * 96, height: 21 * 96, layers, revision: 1 };
+          const counts = [];
+          const sample = async () => {
+            const p = await pixels(r.canvas);
+            return [0, 400, 500, 545].map((i) =>
+              p((i % 26) * 96 + 48, Math.floor(i / 26) * 96 + 48),
+            );
+          };
+          counts.push((await r.render(input)).rasterized);
+          layers[400].fill = "#ff3355";
+          layers[545].fill = "#118822";
+          counts.push((await r.render({ ...input, revision: 2 })).rasterized);
+          const sparse = await sample();
+          for (const layer of layers) layer.fill = "#224466";
+          counts.push((await r.render({ ...input, revision: 3 })).rasterized);
+          const all = await sample();
+          return { backend: r.backend, sparse, all, counts };
+        } finally {
+          r.dispose();
+        }
+      }, backend);
+      assert.deepEqual(result, {
+        backend,
+        sparse: [
+          [0, 17, 34, 255],
+          [255, 51, 85, 255],
+          [0, 17, 34, 255],
+          [17, 136, 34, 255],
+        ],
+        all: Array(4).fill([34, 68, 102, 255]),
+        counts: [546, 2, 546],
+      });
+    },
+  );
+}
+test("automatic selection handles unavailable adapters and missing WebGL", async () => {
+  const chain = await page.evaluate(async () => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    const backends = [];
+    Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
+    try {
+      const gl = await engine.createRenderer();
+      backends.push(gl.backend);
+      gl.dispose();
+      HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+        return name === "webgl2" ? null : get.call(this, name, ...args);
+      };
+      const plain = await engine.createRenderer();
+      backends.push(plain.backend);
+      plain.dispose();
+      return backends;
+    } finally {
+      delete navigator.gpu;
+      HTMLCanvasElement.prototype.getContext = get;
+    }
+  });
+  assert.deepEqual(chain, ["webgl2", "canvas2d"]);
+});
+test("device loss restores the current revision through WebGL 2", { timeout: 12000 }, async () => {
+  const result = await page.evaluate(async () => {
+    const request = GPUAdapter.prototype.requestDevice;
+    let device, notify;
+    const fallback = new Promise((resolve) => {
+      notify = resolve;
+    });
+    GPUAdapter.prototype.requestDevice = async function (...args) {
+      device = await request.apply(this, args);
+      return device;
+    };
+    let r;
+    try {
+      r = await engine.createRenderer({ onFallback: notify });
+      if (r.backend !== "webgpu") throw Error("WebGPU unavailable");
+      await r.render(scene);
+      device.destroy();
+      const { from, to } = await fallback;
+      await r.render({ ...scene, revision: 2 });
+      return [from, to, r.revision, (await pixels(r.canvas))(2, 2)];
+    } finally {
+      GPUAdapter.prototype.requestDevice = request;
+      r?.dispose();
+    }
+  });
+  assert.deepEqual(result, ["webgpu", "webgl2", 2, [239, 68, 0, 255]]);
 });
