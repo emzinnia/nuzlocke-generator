@@ -1,5 +1,6 @@
 import { team, type Run } from "./run.ts";
-import { validTitle, type Create } from "./library.ts";
+import { encodeSave, decodeSave, maxBytes } from "./save.ts";
+import { createRun, validTitle, type Create } from "./library.ts";
 import type { Client, View } from "./sync.ts";
 
 const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
@@ -37,7 +38,7 @@ export function manager(
     display(current);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = run.deleted;
+    get("#save-run").disabled = get("#export-run").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();
@@ -125,14 +126,21 @@ export function manager(
     starters.append(button);
   }
 
-  function edit(mode: "new" | "rename" | "copy" | "delete", run?: Run) {
+  function edit(mode: "new" | "rename" | "copy" | "delete" | "import", run?: Run) {
     if (!views) return;
     const deleting = mode === "delete";
-    const verb = { new: "New", rename: "Rename", copy: "Copy", delete: "Delete" }[mode];
+    const verb = { new: "New", rename: "Rename", copy: "Copy", delete: "Delete", import: "Import" }[
+      mode
+    ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
     title.disabled = deleting;
     get("#run-form label").hidden = deleting;
     title.value = mode === "copy" ? "Copy of " + run!.title.slice(0, 56) : (run?.title ?? "");
+    if (
+      mode === "import" &&
+      [...views.values()].some((v) => !v.run.deleted && v.run.title === title.value)
+    )
+      title.value = title.value.slice(0, 53) + " (imported)";
     title.setCustomValidity("");
     title.oninput = () => title.setCustomValidity("");
     get("#run-form fieldset").hidden = mode !== "new";
@@ -153,7 +161,7 @@ export function manager(
         return;
       }
       const id = crypto.randomUUID();
-      if (mode === "new" || mode === "copy") {
+      if (mode === "new" || mode === "copy" || mode === "import") {
         const change: Create = { action: "create", title: name, id };
         if (run)
           change.copy = {
@@ -211,6 +219,63 @@ export function manager(
         edit("new");
       };
   get("#cancel-run").onclick = () => form.close();
+
+  const file = get<HTMLInputElement>("#save-file");
+  const fileError = get<HTMLDialogElement>("#file-error");
+  function showError(message: string) {
+    get("#file-error p").textContent = message;
+    fileError.showModal();
+  }
+  get("#export-run").onclick = () => {
+    dismissMenu();
+    const current = views?.get(active);
+    if (!current || current.run.deleted) return;
+    try {
+      const bytes = encodeSave(current.run);
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      link.href = url;
+      link.download = current.run.title.replace(/[\\/:*?"<>|]/g, "-") + ".nuz";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      showError("Could not export this Nuzlocke. Check the title and Pokémon names.");
+    }
+  };
+  get("#import-run").onclick = () => {
+    dismissMenu();
+    file.click();
+  };
+  file.onchange = async () => {
+    const source = file.files?.[0];
+    file.value = "";
+    if (!source) return;
+    try {
+      if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");
+      const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
+      if (
+        save.members.length !== team.length ||
+        team.some(
+          (member, i) =>
+            member.id !== save.members[i].id || member.species !== save.members[i].species,
+        )
+      )
+        throw Error("This beta can only open saves with the original six Pokémon.");
+      const run = createRun({
+        action: "create",
+        id: crypto.randomUUID(),
+        title: save.title,
+        copy: save,
+      });
+      edit("import", run);
+    } catch (error) {
+      showError(
+        error instanceof Error && !(error instanceof TypeError)
+          ? error.message
+          : "Could not read this Nuzlocke file.",
+      );
+    }
+  };
 
   let feedback: number;
   async function save() {

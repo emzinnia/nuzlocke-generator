@@ -28,6 +28,9 @@
         <button id="browse" aria-haspopup="dialog" autofocus>Nuzlockes</button>
         <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
         <button id="save-run">Save <kbd></kbd></button>
+        <button id="export-run" disabled>Export save…</button>
+        <button id="import-run">Import save…</button>
+        <input id="save-file" type="file" accept=".nuz" hidden />
         <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
       </div>
       <img src="/assets/pokeball.png" alt="" width="22" height="22" />
@@ -161,6 +164,12 @@
           <button id="cancel-run" type="button">Cancel</button>
           <button id="confirm-run" class="primary"></button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="file-error" aria-label="Save file error">
+      <form method="dialog">
+        <p role="alert"></p>
+        <button autofocus>Close</button>
       </form>
     </dialog>
     <dialog id="settings" aria-label="Settings">

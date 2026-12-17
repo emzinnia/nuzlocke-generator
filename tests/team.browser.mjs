@@ -575,3 +575,41 @@ test("offline library changes survive reload, switching runs and a server restar
   await card(b, "Night").locator(".open-run").click();
   await named(b, "Moon");
 });
+
+test("a portable file restores an independent run and rejects damaged input", async (t) => {
+  const p = await (await fixture(t)).page();
+  const menu = async (id) => {
+    await p.locator("#menu-button").click();
+    await p.locator(id).click();
+  };
+  await rename(p, "Sparrow");
+  await synced(p);
+  const pending = p.waitForEvent("download");
+  await menu("#export-run");
+  const download = await pending;
+  assert.equal(download.suggestedFilename(), "Pokémon Red.nuz");
+  const bytes = await readFile(await download.path());
+  await rename(p, "Original");
+  await synced(p);
+  const load = async (buffer) => {
+    const picking = p.waitForEvent("filechooser");
+    await menu("#import-run");
+    await (
+      await picking
+    ).setFiles({ name: "team.nuz", mimeType: "application/octet-stream", buffer });
+  };
+  await load(bytes.subarray(0, bytes.length - 1));
+  await p
+    .getByRole("dialog", { name: "Save file error" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  await named(p, "Original");
+  await load(bytes);
+  await titleRun(p, "Restored");
+  await named(p, "Sparrow");
+  await synced(p);
+  assert.equal(await p.locator("ol li").first().innerText(), "Pip → Sparrow");
+  await openLibrary(p);
+  await card(p, "Pokémon Red").locator(".open-run").click();
+  await named(p, "Original");
+});

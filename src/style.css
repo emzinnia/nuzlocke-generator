@@ -819,3 +819,15 @@ button.danger:enabled:hover {
     max-width: 26vw;
   }
 }
+
+#file-error {
+  padding: 20px;
+  width: min(360px, 100% - 24px);
+}
+#file-error p {
+  margin-top: 0;
+}
+#file-error button {
+  display: block;
+  margin-left: auto;
+}

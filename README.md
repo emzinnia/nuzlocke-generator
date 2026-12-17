@@ -8,6 +8,8 @@ Click the run title to open the library. Choose **New Nuzlocke** to name a fresh
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
+Use **Export save…** to download a portable `.nuz` snapshot of the active team and recent timeline. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. This beta supports files with the original six Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
+
 ## Try the shared team
 
 Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to Box 1 to free its party slot. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
