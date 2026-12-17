@@ -104,3 +104,37 @@ test("named runs, frozen copies, trash and old Red edits survive restart indepen
   ])
     assert.equal(log.submit({ ...bad, id: id() }), "invalid");
 });
+
+test("game changes persist independently of team edits and custom titles", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "games-"));
+  const path = join(dir, "runs.sqlite");
+  let log = openRun(path);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const id = () => crypto.randomUUID();
+  const game = { action: "game", id: id(), runId: "red", base: "", game: "crystal" };
+  assert.equal(log.state.game, "red");
+  assert.equal(log.submit({ ...game, game: "constructor" }), "invalid");
+  assert.equal(
+    log.submit({ action: "create", title: "Unlisted", game: "oops", id: id() }),
+    "invalid",
+  );
+  assert.equal(log.submit(game), "accepted");
+  assert.equal(log.state.title, "Pokémon Crystal");
+  assert.equal(log.submit({ ...game, id: id(), game: "green" }), "conflict");
+  assert.equal(log.submit(edit("level", 18)), "accepted");
+  const runId = id();
+  assert.equal(
+    log.submit({ action: "create", id: runId, title: "Forest", game: "emerald" }),
+    "accepted",
+  );
+  assert.equal(log.submit({ ...game, id: id(), runId, game: "black-2" }), "accepted");
+  log.close();
+  log = openRun(path);
+  assert.equal(log.state.game, "crystal");
+  assert.equal(log.state.members[0].level, 18);
+  assert.equal(log.runs.get(runId).title, "Forest");
+  assert.equal(log.runs.get(runId).game, "black-2");
+});

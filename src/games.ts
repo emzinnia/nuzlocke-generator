@@ -1,0 +1,118 @@
+// Keys are stable IDs in the edit log and portable saves.
+export const games = {
+  red: { name: "Red", gen: 1, region: "Kanto", sprite: "charizard", color: "#ffe4da" },
+  blue: { name: "Blue", gen: 1, region: "Kanto", sprite: "blastoise", color: "#dcedff" },
+  green: { name: "Green", gen: 1, region: "Kanto", sprite: "venusaur", color: "#d9f2df" },
+  yellow: { name: "Yellow", gen: 1, region: "Kanto", sprite: "pikachu", color: "#ffefba" },
+  gold: { name: "Gold", gen: 2, region: "Johto", sprite: "ho-oh", color: "#ffedc2" },
+  silver: { name: "Silver", gen: 2, region: "Johto", sprite: "lugia", color: "#e2e9f1" },
+  crystal: { name: "Crystal", gen: 2, region: "Johto", sprite: "suicune", color: "#d4f4ff" },
+  ruby: { name: "Ruby", gen: 3, region: "Hoenn", sprite: "groudon", color: "#ffdeda" },
+  sapphire: { name: "Sapphire", gen: 3, region: "Hoenn", sprite: "kyogre", color: "#dae6ff" },
+  emerald: { name: "Emerald", gen: 3, region: "Hoenn", sprite: "rayquaza", color: "#d1f3e3" },
+  firered: { name: "FireRed", gen: 3, region: "Kanto", sprite: "charizard", color: "#ffe4da" },
+  leafgreen: { name: "LeafGreen", gen: 3, region: "Kanto", sprite: "venusaur", color: "#d9f2df" },
+  colosseum: { name: "Colosseum", gen: 3, region: "Orre", sprite: "umbreon", color: "#f4e8fa" },
+  xd: { name: "XD Gale of Darkness", gen: 3, region: "Orre", sprite: "lugia", color: "#e8ddfb" },
+  diamond: { name: "Diamond", gen: 4, region: "Sinnoh", sprite: "dialga", color: "#deedff" },
+  pearl: { name: "Pearl", gen: 4, region: "Sinnoh", sprite: "palkia", color: "#f9e1ef" },
+  platinum: {
+    name: "Platinum",
+    gen: 4,
+    region: "Sinnoh",
+    sprite: "giratina-origin",
+    color: "#eee6de",
+  },
+  heartgold: { name: "HeartGold", gen: 4, region: "Johto", sprite: "ho-oh", color: "#ffedc2" },
+  soulsilver: { name: "SoulSilver", gen: 4, region: "Johto", sprite: "lugia", color: "#e2e9f1" },
+  black: { name: "Black", gen: 5, region: "Unova", sprite: "reshiram", color: "#e4e7ee" },
+  white: { name: "White", gen: 5, region: "Unova", sprite: "zekrom", color: "#e1edf2" },
+  "black-2": { name: "Black 2", gen: 5, region: "Unova", sprite: "kyurem-black", color: "#e0e5fc" },
+  "white-2": { name: "White 2", gen: 5, region: "Unova", sprite: "kyurem-white", color: "#ffe4d0" },
+  x: { name: "X", gen: 6, region: "Kalos", sprite: "xerneas", color: "#dceaff" },
+  y: { name: "Y", gen: 6, region: "Kalos", sprite: "yveltal", color: "#ffdde0" },
+  "omega-ruby": {
+    name: "Omega Ruby",
+    gen: 6,
+    region: "Hoenn",
+    sprite: "groudon-primal",
+    color: "#ffdeda",
+  },
+  "alpha-sapphire": {
+    name: "Alpha Sapphire",
+    gen: 6,
+    region: "Hoenn",
+    sprite: "kyogre-primal",
+    color: "#dae6ff",
+  },
+  sun: { name: "Sun", gen: 7, region: "Alola", sprite: "solgaleo", color: "#ffe4c6" },
+  moon: { name: "Moon", gen: 7, region: "Alola", sprite: "lunala", color: "#e2e1ff" },
+  "ultra-sun": {
+    name: "Ultra Sun",
+    gen: 7,
+    region: "Alola",
+    sprite: "necrozma-dusk-mane",
+    color: "#ffedc2",
+  },
+  "ultra-moon": {
+    name: "Ultra Moon",
+    gen: 7,
+    region: "Alola",
+    sprite: "necrozma-dawn-wings",
+    color: "#dfdefe",
+  },
+  "lets-go-pikachu": {
+    name: "Let’s Go, Pikachu!",
+    gen: 7,
+    region: "Kanto",
+    sprite: "pikachu",
+    color: "#fff1bd",
+  },
+  "lets-go-eevee": {
+    name: "Let’s Go, Eevee!",
+    gen: 7,
+    region: "Kanto",
+    sprite: "eevee",
+    color: "#f5e4d1",
+  },
+  sword: { name: "Sword", gen: 8, region: "Galar", sprite: "zacian", color: "#dcefff" },
+  shield: { name: "Shield", gen: 8, region: "Galar", sprite: "zamazenta", color: "#ffdde7" },
+  "brilliant-diamond": {
+    name: "Brilliant Diamond",
+    gen: 8,
+    region: "Sinnoh",
+    sprite: "dialga",
+    color: "#deedff",
+  },
+  "shining-pearl": {
+    name: "Shining Pearl",
+    gen: 8,
+    region: "Sinnoh",
+    sprite: "palkia",
+    color: "#f9e1ef",
+  },
+  "legends-arceus": {
+    name: "Legends: Arceus",
+    gen: 8,
+    region: "Hisui",
+    sprite: "arceus",
+    color: "#e3eade",
+  },
+  scarlet: { name: "Scarlet", gen: 9, region: "Paldea", sprite: "koraidon", color: "#ffe0dc" },
+  violet: { name: "Violet", gen: 9, region: "Paldea", sprite: "miraidon", color: "#e9ddff" },
+  "legends-za": {
+    name: "Legends: Z-A",
+    gen: 9,
+    region: "Lumiose City",
+    sprite: "zygarde",
+    color: "#e2f3d4",
+  },
+} as const;
+
+export type Game = keyof typeof games;
+export function isGame(id: unknown): id is Game {
+  return typeof id === "string" && Object.hasOwn(games, id);
+}
+export function gameTitle(id: Game) {
+  return "Pokémon " + games[id].name;
+}

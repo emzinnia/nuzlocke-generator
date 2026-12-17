@@ -1,3 +1,4 @@
+import { games } from "./games.ts";
 import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
@@ -137,7 +138,18 @@ function display(next: View) {
   );
   const edit = view.conflict;
   find("#conflict").hidden = !edit;
-  if (edit && "action" in edit && edit.action === "rename") {
+  if (edit && "action" in edit && edit.action === "game") {
+    find("#conflict p").textContent =
+      "Game Version · Shared: " +
+      games[view.confirmed.game].name +
+      ". Yours: " +
+      games[edit.game].name +
+      ".";
+    find("#mine").hidden = false;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () =>
+      client.resolve(view.run.id, edit.id, true, view.confirmed.gameVersion);
+  } else if (edit && "action" in edit && edit.action === "rename") {
     find("#conflict p").textContent =
       "Title · Shared: " + view.confirmed.title + ". Yours: " + edit.title + ".";
     find("#mine").hidden = false;

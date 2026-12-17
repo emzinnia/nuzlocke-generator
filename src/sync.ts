@@ -23,7 +23,7 @@ function transact(db: IDBDatabase, ids?: string[], change?: (s: Snapshot) => voi
     const store = tx.objectStore("runs");
     const results: Snapshot[] = [];
     function read(snapshot: Snapshot) {
-      if (!snapshot.confirmed.id) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
+      if (!snapshot.confirmed.game) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
       if (change) {
         change(snapshot);
         store.put(snapshot, snapshot.confirmed.id);

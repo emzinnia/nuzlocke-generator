@@ -1,3 +1,5 @@
+import type { Game } from "./games.ts";
+
 export const team = [
   { id: "pidgey", species: "Pidgey", name: "Pip", level: 3, slot: 1 },
   { id: "bulbasaur", species: "Bulbasaur", name: "Fern", level: 8, slot: 2 },
@@ -20,6 +22,8 @@ export type Run = {
   id: string;
   title: string;
   titleVersion: string;
+  game: Game;
+  gameVersion: string;
   deleted: boolean;
   revision: number;
   members: Member[];
@@ -30,6 +34,8 @@ export function initial(): Run {
     id: "red",
     title: "Pokémon Red",
     titleVersion: "",
+    game: "red",
+    gameVersion: "",
     deleted: false,
     revision: 0,
     members: team.map((m) => ({ ...m, versions: { name: "", level: "", slot: "" } })),
