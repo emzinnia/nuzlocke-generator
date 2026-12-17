@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.3",
+    notes: [
+      "Choose a game when you start a run. Browse by generation or search by game, region or Pokémon.",
+      "Change Game Version in the left panel. Your party and custom title stay intact.",
+      "Copies and .nuz backups remember your game. Older runs open as Red.",
+      "Large .nuz files now decode faster.",
+    ],
+  },
+  {
     version: "2.0.0-beta.2",
     notes: [
       "Click the title to browse your Nuzlockes, see each party and switch runs.",
