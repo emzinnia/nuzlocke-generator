@@ -750,3 +750,38 @@ test("theme follows system, previews changes, cancels and persists locally", asy
   assert.equal(await color(), dark);
   assert.equal(await p.locator("ol li").count(), 1);
 });
+
+test("native game selects keep a chevron inset, keyboard navigation and stable widths", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.locator("#game-version").click();
+  const gen = p.getByRole("combobox", { name: "Filter by generation" });
+  const sort = p.getByRole("combobox", { name: "Sort games" });
+  for (const field of [gen, sort]) {
+    const info = await field.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.appearance,
+        style.paddingInlineEnd,
+        getComputedStyle(el, "::picker-icon").width,
+      ];
+    });
+    assert.deepEqual(info, ["base-select", "9px", "16px"]);
+  }
+  const width = async () =>
+    Promise.all([gen, sort].map(async (field) => (await field.boundingBox()).width));
+  const before = await width();
+  await gen.focus();
+  await p.keyboard.press("Space");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  assert.equal(await gen.inputValue(), "1");
+  assert.equal(await p.locator("#game-results button").count(), 4);
+  await sort.selectOption("latest");
+  await gen.selectOption("8");
+  assert.deepEqual(await width(), before);
+  await p.emulateMedia({ forcedColors: "active" });
+  assert.equal(await sort.evaluate((el) => getComputedStyle(el).appearance), "auto");
+  await p.emulateMedia({ forcedColors: "none" });
+  await p.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await p.locator("#game-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
+});

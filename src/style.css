@@ -560,15 +560,17 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#switch::after {
+#switch::after,
+.game-choice::after {
   content: "";
-  width: 6px;
-  height: 6px;
-  margin: 0 3px 3px 0;
+  width: 16px;
+  height: 16px;
   flex: none;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
+  background: var(--muted);
+  mask: var(--chevron) center / contain no-repeat;
+}
+.game-choice::after {
+  margin-inline-start: auto;
 }
 #status,
 #presence {
@@ -751,7 +753,7 @@ main[hidden],
   #switch {
     max-width: calc(100% + 6px);
     padding-right: 0;
-    gap: 5px;
+    gap: 3px;
   }
   .bar h2 {
     font-size: 16px;
@@ -826,7 +828,12 @@ main[hidden],
 }
 #game-tools select {
   font-size: 13px;
-  padding: 0 6px;
+}
+#generation {
+  min-width: 104px;
+}
+#game-sort {
+  min-width: 124px;
 }
 #game-results {
   display: grid;
@@ -880,21 +887,14 @@ main[hidden],
   font-size: 11px;
   white-space: nowrap;
 }
-#game-results button[aria-current]::after,
-.game-choice::after {
+#game-results button[aria-current]::after {
   content: "";
-  width: 6px;
-  height: 6px;
   flex: none;
   margin: 0 4px 3px auto;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
-}
-#game-results button[aria-current]::after {
   width: 5px;
   height: 10px;
-  border-color: var(--focus);
+  border: solid var(--focus);
   border-width: 0 2px 2px 0;
 }
 .mascot {
@@ -961,6 +961,8 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   }
   #game-tools select {
     font-size: 14px;
+    min-width: 0;
+    width: 100%;
   }
   #game-results {
     column-gap: 6px;
@@ -980,6 +982,10 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   }
   #game-results:has(small) {
     grid-template-columns: 1fr;
+  }
+  #switch::after {
+    width: 12px;
+    height: 12px;
   }
   #game-version {
     margin: 6px 0 16px;

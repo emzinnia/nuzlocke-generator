@@ -1,0 +1,110 @@
+/* Keep native form, keyboard, type-ahead and touch behavior. */
+:root {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23778292' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+}
+select:not([multiple], [size]) {
+  appearance: none;
+  padding-inline: 12px 36px;
+  background-image: var(--chevron);
+  background-position: right 9px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+select:dir(rtl) {
+  background-position: left 9px center;
+}
+select:open {
+  border-color: var(--focus);
+}
+select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+select:disabled {
+  background-color: var(--subtle);
+}
+
+/* Enhance the browser's own picker on desktop. Keep the platform sheet for touch. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (pointer: fine) and (forced-colors: none) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple], [size]) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-inline-end: 9px;
+      background-image: none;
+      white-space: nowrap;
+    }
+    select::picker-icon {
+      content: "";
+      flex: none;
+      width: 16px;
+      height: 16px;
+      background: var(--muted);
+      mask: var(--chevron) center / contain no-repeat;
+    }
+    select:open::picker-icon {
+      transform: rotate(180deg);
+    }
+    select:disabled::picker-icon {
+      background: var(--disabled);
+    }
+    select::picker(select) {
+      margin-block: 4px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--popup-radius);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--popup-shadow);
+      max-block-size: min(360px, 50dvh);
+      overscroll-behavior: contain;
+    }
+    select:not([multiple], [size]) option {
+      font: inherit;
+      display: flex;
+      align-items: center;
+      padding: 7px 8px;
+      gap: 12px;
+      border-radius: calc(var(--control-radius) - 2px);
+      cursor: pointer;
+    }
+    select:not([multiple], [size]) option:checked {
+      background: var(--selected);
+    }
+    select:not([multiple], [size]) option:enabled:is(:hover, :focus-visible) {
+      background: var(--hover);
+    }
+    select:not([multiple], [size]) option:focus-visible {
+      outline-offset: -2px;
+    }
+    select:not([multiple], [size]) option:disabled {
+      color: var(--disabled);
+      cursor: default;
+    }
+    select:not([multiple], [size]) option::checkmark {
+      content: "";
+      width: 5px;
+      height: 9px;
+      order: 1;
+      flex: none;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+      margin-inline: auto 4px;
+      margin-bottom: 2px;
+    }
+  }
+}
+@media (forced-colors: active) {
+  select:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline: var(--control-inset);
+  }
+}
