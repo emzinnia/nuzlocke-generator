@@ -557,6 +557,11 @@ ol {
   }
 }
 
+@media (max-width: 390px) {
+  header img {
+    display: none;
+  }
+}
 @media (max-width: 365px) {
   header {
     padding: 0 9px;
@@ -565,8 +570,14 @@ ol {
   h1 {
     font-size: 13px;
   }
-  header img {
-    display: none;
+  #presence {
+    padding-left: 0;
+    border: 0;
+  }
+  #version,
+  #presence,
+  #status {
+    font-size: 11px;
   }
 }
 
@@ -798,6 +809,7 @@ button.danger:enabled:hover {
     padding: 16px;
   }
   #switch {
+    max-width: calc(100% + 6px);
     padding-right: 0;
     gap: 5px;
   }

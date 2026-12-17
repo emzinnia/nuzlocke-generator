@@ -421,6 +421,7 @@ test("the header opens the current v2 beta and its release notes", async (t) => 
   const dialog = p.getByRole("dialog", { name: "Release notes" });
   for (const width of [1280, 375, 320]) {
     await p.setViewportSize({ width, height: 720 });
+    assert.ok(await p.locator("#switch span").evaluate((el) => el.scrollWidth <= el.clientWidth));
     const box = await trigger.boundingBox();
     assert.ok(box.x + box.width >= width - 24 && box.y < 20);
     await trigger.click();
