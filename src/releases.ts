@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.2",
+    notes: [
+      "Click the title to browse your Nuzlockes, see each party and switch runs.",
+      "Start a run, rename it or make a copy. Restore deleted runs from Trash.",
+      "Each run saves automatically, even offline. Press ⌘S or Ctrl+S to save now.",
+      "Export a .nuz backup and import it as a separate run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.1",
     notes: [
       "Rename Pokémon, change levels and move teammates between your party and Box 1.",

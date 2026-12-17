@@ -435,6 +435,10 @@ test("the header opens the current v2 beta and its release notes", async (t) => 
         [d, ...d.querySelectorAll("nav,article")].every((e) => e.scrollWidth <= e.clientWidth),
       ),
     );
+    const previous = list.getByRole("button", { name: "v2.0.0-beta.1", exact: true });
+    await previous.click();
+    assert.equal(await article.getByRole("heading").innerText(), "v2.0.0-beta.1");
+    assert.equal(await previous.getAttribute("aria-current"), "true");
     if (width === 1280) await p.keyboard.press("Escape");
     else await dialog.getByRole("button", { name: "Close" }).click();
     assert.ok(await dialog.isHidden());
