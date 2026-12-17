@@ -1,0 +1,76 @@
+button,
+select,
+input {
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background-color: var(--field);
+  height: var(--control-height);
+  padding: 0 var(--control-inset);
+  min-width: 0;
+}
+button {
+  color: inherit;
+  background-color: var(--surface);
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover:enabled {
+  background-color: var(--hover);
+}
+input:enabled:hover,
+select:enabled:hover {
+  border-color: var(--border-hover);
+}
+input::placeholder {
+  color: var(--muted);
+}
+:is(button, input, select):disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+button.primary {
+  color: var(--on-primary);
+  background: var(--primary);
+  border: 0;
+  padding: 0 14px;
+}
+button.primary:enabled:hover {
+  background: var(--primary-hover);
+}
+button.danger {
+  color: var(--on-danger);
+  background: var(--danger-fill);
+}
+button.danger:enabled:hover {
+  background: var(--danger-hover);
+}
+button:is(.primary, .danger):disabled {
+  opacity: 0.55;
+}
+label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+label input,
+label select {
+  margin-top: 5px;
+  display: block;
+  width: 100%;
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  input,
+  label input,
+  label select {
+    font-size: 16px;
+  }
+}

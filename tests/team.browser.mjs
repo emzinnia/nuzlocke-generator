@@ -709,3 +709,44 @@ test("shared game changes handle offline conflict without losing member edits", 
   await named(a, "Scout");
   await synced(a);
 });
+
+test("theme follows system, previews changes, cancels and persists locally", async (t) => {
+  const p = await (await fixture(t)).page();
+  const root = p.locator("html");
+  const color = () => root.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const open = async () => {
+    await p.locator("#menu-button").click();
+    await p.locator("#open-settings").click();
+  };
+  const mode = p.locator("#theme");
+  await p.emulateMedia({ colorScheme: "light" });
+  const light = await color();
+  await p.emulateMedia({ colorScheme: "dark" });
+  const dark = await color();
+  assert.notEqual(light, dark);
+  await open();
+  assert.equal(await mode.inputValue(), "system");
+  await mode.selectOption("light");
+  assert.equal(await color(), light);
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(() => document.documentElement.dataset.theme === "system");
+  assert.equal(await color(), dark);
+  await open();
+  await mode.selectOption("light");
+  await p.locator('#settings [value="save"]').click();
+  await p.reload();
+  await synced(p);
+  assert.equal(await color(), light);
+  await open();
+  await mode.selectOption("dark");
+  await p.locator('#settings [value="close"]').click();
+  await p.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  assert.equal(await color(), light);
+  await open();
+  await mode.selectOption("system");
+  await p.locator('#settings [value="save"]').click();
+  await p.reload();
+  await synced(p);
+  assert.equal(await color(), dark);
+  assert.equal(await p.locator("ol li").count(), 1);
+});

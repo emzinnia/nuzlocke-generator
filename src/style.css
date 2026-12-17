@@ -1,3 +1,5 @@
+@import "./ui/index.css";
+
 * {
   box-sizing: border-box;
 }
@@ -7,9 +9,8 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #24262b;
-  --line: #e5e6e9;
-  --muted: #696d76;
+  color: var(--text);
+  background-color: var(--surface);
 }
 body,
 h1,
@@ -17,33 +18,6 @@ h2,
 h3,
 ol {
   margin: 0;
-}
-button,
-select,
-input {
-  font: inherit;
-  color: inherit;
-  border: 1px solid #dcdfe3;
-  border-radius: 7px;
-  background: white;
-  height: 36px;
-  padding: 0 10px;
-  min-width: 0;
-}
-button,
-select {
-  cursor: pointer;
-}
-button:hover:enabled {
-  background: #f4f5f7;
-}
-button:disabled {
-  color: #bdbfc5;
-  cursor: default;
-}
-:focus-visible {
-  outline: 2px solid #557db7;
-  outline-offset: 1px;
 }
 header {
   display: flex;
@@ -62,13 +36,14 @@ header {
   border: 0;
 }
 #menu {
+  background: var(--surface);
   position: absolute;
   inset: 48px auto auto 14px;
   margin: 0;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 4px 16px #202a381a;
+  box-shadow: var(--popup-shadow);
   color: inherit;
 }
 #menu button {
@@ -78,34 +53,27 @@ header {
   border: 0;
 }
 dialog {
+  background: var(--surface);
   padding: 0;
   border: 0;
   border-radius: 12px;
   color: inherit;
-  box-shadow: 0 12px 48px #202a3826;
+  box-shadow: 0 12px 48px var(--shadow);
 }
 #settings {
   width: min(400px, 100% - 32px);
 }
 dialog::backdrop {
-  background: #181c2459;
+  background: var(--scrim);
 }
 #settings form {
-  display: flex;
-  align-items: end;
-  justify-content: end;
-  min-height: min(200px, 80dvh);
-  padding: 16px;
-  gap: 8px;
+  padding: 22px;
 }
-#settings button[value="save"] {
-  background: #24262b;
-  border: 0;
-  color: white;
-  padding: 0 16px;
+#settings h2 {
+  font-size: 18px;
 }
-#settings button[value="save"]:hover {
-  background: #40434b;
+#settings label {
+  margin: 18px 0 24px;
 }
 #version {
   border: 0;
@@ -124,7 +92,7 @@ dialog::backdrop {
 }
 #releases nav {
   padding: 20px 8px;
-  background: #f8f9fa;
+  background: var(--subtle);
   border-right: 1px solid var(--line);
   overflow: auto;
 }
@@ -140,10 +108,10 @@ dialog::backdrop {
   font-size: 13px;
 }
 #releases nav button:hover {
-  background: #eff0f2;
+  background: var(--hover);
 }
 #releases nav [aria-current="true"] {
-  background: #e6e9ed;
+  background: var(--selected);
   font-weight: 600;
 }
 #releases article {
@@ -205,11 +173,11 @@ h1 {
   content: "";
   width: 6px;
   height: 6px;
-  background: #c48a3d;
+  background: var(--pending);
   border-radius: 50%;
 }
 #status[data-state="Synced"]:before {
-  background: #39956a;
+  background: var(--success);
 }
 #presence {
   border-left: 1px solid var(--line);
@@ -249,30 +217,20 @@ h3 {
   max-width: 40px;
 }
 #picker [aria-pressed="true"] {
-  background: #f1f3f5;
-  border-color: #bdc2cb;
+  background: var(--selected);
+  border-color: var(--selected-line);
 }
 h3 {
   margin: 0 0 16px;
   font-size: 18px;
   letter-spacing: -0.45px;
 }
-label {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
+#details label {
   margin-top: 15px;
 }
-label input,
-label select,
 .step {
   margin-top: 5px;
-  display: block;
-  width: 100%;
-  font-size: 14px;
-  color: #24262b;
-}
-.step {
+  color: var(--text);
   display: grid;
   grid-template-columns: 38px 1fr 38px;
 }
@@ -305,7 +263,7 @@ label select,
 }
 #result {
   position: relative;
-  background: #f5f6f8;
+  background: var(--workspace);
   border-inline: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -343,13 +301,11 @@ label select,
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fffffff2;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(12px);
-  border: 1px solid #202a381c;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow:
-    0 3px 12px #202a3814,
-    0 1px 3px #202a380d;
+  box-shadow: var(--popup-shadow);
   padding: 2px;
 }
 #tools button {
@@ -376,11 +332,11 @@ label select,
   position: absolute;
   bottom: 60px;
   align-self: center;
-  background: white;
+  background: var(--surface);
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 12px;
-  color: #9b3131;
+  color: var(--danger);
 }
 #tools #zoom-reset {
   font-size: 12px;
@@ -393,8 +349,8 @@ canvas {
   height: auto;
   aspect-ratio: 4/3;
   box-shadow:
-    0 1px 4px #202a3814,
-    0 0 0 1px #202a3808;
+    0 1px 4px var(--shadow),
+    0 0 0 1px var(--shadow);
 }
 ol {
   list-style: none;
@@ -417,7 +373,7 @@ ol {
   width: 6px;
   height: 6px;
   flex: none;
-  background: #c6c9d0;
+  background: var(--marker);
   position: relative;
   bottom: 1px;
 }
@@ -430,10 +386,10 @@ ol {
   border-left: 1px solid var(--line);
 }
 #timeline li:first-child {
-  color: #33363d;
+  color: var(--text);
 }
 #timeline li:first-child:before {
-  background: #565c66;
+  background: var(--muted);
 }
 @media (max-width: 900px) {
   main {
@@ -536,24 +492,19 @@ ol {
     gap: 10px 16px;
   }
   h3,
-  label {
+  #details label {
     margin: 0;
   }
-  label:first-child {
+  #details label:first-child {
     grid-column: 1/-1;
     margin-top: 10px;
   }
-  label:last-child {
+  #details label:last-child {
     grid-area: 2/2/4/3;
   }
   .step {
     grid-area: 3/1;
     margin-top: -5px;
-  }
-  input,
-  label input,
-  label select {
-    font-size: 16px;
   }
 }
 
@@ -633,21 +584,6 @@ main[hidden],
   gap: 10px;
   padding-top: 32vh;
 }
-button.primary {
-  color: white;
-  background: #282b31;
-  border: 0;
-  padding: 0 14px;
-}
-button.primary:enabled:hover {
-  background: #40434b;
-}
-button.danger {
-  background: #b83434;
-}
-button.danger:enabled:hover {
-  background: #972424;
-}
 #library {
   width: min(658px, 100% - 24px);
   padding: 22px;
@@ -694,7 +630,7 @@ button.danger:enabled:hover {
   border-radius: 12px;
 }
 .run-card:has([aria-current]) {
-  border-color: #9daebe;
+  border-color: var(--selected-line);
 }
 .open-run {
   border: 0;
@@ -710,7 +646,11 @@ button.danger:enabled:hover {
   align-items: center;
   justify-content: center;
   height: 88px;
-  background: linear-gradient(130deg, hsl(var(--hue) 54% 96%), hsl(var(--hue) 46% 90%));
+  background: linear-gradient(
+    130deg,
+    light-dark(hsl(var(--hue) 54% 96%), hsl(var(--hue) 20% 19%)),
+    light-dark(hsl(var(--hue) 46% 90%), hsl(var(--hue) 23% 26%))
+  );
   border-radius: 11px 11px 0 0;
   color: var(--muted);
 }
@@ -745,7 +685,7 @@ button.danger:enabled:hover {
   border: 0;
 }
 .actions .delete {
-  color: #ae3333;
+  color: var(--danger);
 }
 #trash {
   margin-top: 14px;
@@ -788,8 +728,8 @@ button.danger:enabled:hover {
   padding: 0;
 }
 #starters [aria-pressed="true"] {
-  border-color: #889cad;
-  background: #f1f5f8;
+  border-color: var(--selected-line);
+  background: var(--selected);
 }
 #starters img {
   width: 100%;
@@ -932,7 +872,7 @@ button.danger:enabled:hover {
   scroll-margin: 5px;
 }
 #game-results button[aria-current] {
-  background: #eef2f6;
+  background: var(--selected);
 }
 #game-results small {
   margin-left: auto;
@@ -954,10 +894,14 @@ button.danger:enabled:hover {
 #game-results button[aria-current]::after {
   width: 5px;
   height: 10px;
-  border-color: #294966;
+  border-color: var(--focus);
   border-width: 0 2px 2px 0;
 }
 .mascot {
+  background-color: light-dark(
+    var(--mascot),
+    color-mix(in srgb, var(--mascot) 24%, var(--surface))
+  );
   display: grid;
   place-content: center;
   width: 36px;

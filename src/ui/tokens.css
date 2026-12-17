@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #1c1f25);
+  --subtle: light-dark(#f8f9fa, #181b21);
+  --workspace: light-dark(#f5f6f8, #111419);
+  --field: light-dark(#ffffff, #242830);
+  --hover: light-dark(#f3f5f7, #30353f);
+  --selected: light-dark(#eaf0f6, #303e50);
+  --selected-line: light-dark(#9ab0c6, #6e8cb0);
+  --text: light-dark(#24262b, #f0f2f6);
+  --muted: light-dark(#656b75, #aeb6c4);
+  --disabled: light-dark(#a1a7b0, #7d8592);
+  --line: light-dark(#e5e6e9, #333841);
+  --border: light-dark(#d5d9df, #464d59);
+  --border-hover: light-dark(#9ca6b3, #768294);
+  --focus: light-dark(#4977b5, #95bfff);
+  --primary: light-dark(#282b31, #e8edf6);
+  --primary-hover: light-dark(#40434b, #ffffff);
+  --on-primary: light-dark(#ffffff, #161a20);
+  --danger: light-dark(#ae3333, #ff9696);
+  --danger-fill: light-dark(#b83434, #bb353b);
+  --danger-hover: light-dark(#972424, #a32c32);
+  --on-danger: #ffffff;
+  --success: light-dark(#39956a, #67c99b);
+  --pending: light-dark(#b9792d, #e9ad68);
+  --marker: light-dark(#c6c9d0, #5f6877);
+  --scrim: light-dark(#181c2459, #05070bac);
+  --shadow: light-dark(#202a381c, #00000052);
+  --control-height: 36px;
+  --control-radius: 7px;
+  --control-inset: 10px;
+  --popup-radius: 10px;
+  --popup-shadow: 0 4px 16px var(--shadow), 0 1px 3px var(--shadow);
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}

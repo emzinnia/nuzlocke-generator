@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pokémon Red · Nuzlocke Generator</title>
     <link rel="icon" href="/assets/pokeball.png" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("nuzlocke-theme") || "system";
+      } catch {}
+    </script>
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./main.ts"></script>
   </head>
@@ -243,8 +249,19 @@
     </dialog>
     <dialog id="settings" aria-label="Settings">
       <form method="dialog">
-        <button value="close" autofocus>Close</button>
-        <button value="save">Save</button>
+        <h2>Settings</h2>
+        <label
+          >Theme
+          <select id="theme" autofocus>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button value="close">Close</button>
+          <button class="primary" value="save">Save</button>
+        </div>
       </form>
     </dialog>
     <dialog id="releases" aria-label="Release notes">

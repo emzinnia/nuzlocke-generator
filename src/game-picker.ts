@@ -15,7 +15,7 @@ export function showGame(button: HTMLButtonElement, id: Game) {
   const { name, sprite, color } = games[id];
   const art = document.createElement("span");
   art.className = "mascot";
-  art.style.backgroundColor = color;
+  art.style.setProperty("--mascot", color);
   const image = new Image();
   image.alt = "";
   image.src = mascots[sprite];

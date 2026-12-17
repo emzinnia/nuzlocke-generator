@@ -1,3 +1,4 @@
+import { themeSettings } from "./ui/theme.ts";
 import { games } from "./games.ts";
 import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
@@ -22,6 +23,7 @@ const status = find("#status");
 navigation(find("#viewport"));
 const draw = preview(find("#stage"));
 
+themeSettings(find<HTMLDialogElement>("#settings"));
 find("#open-settings").onclick = () => {
   find("#menu").hidePopover();
   find("#menu-button").focus();
