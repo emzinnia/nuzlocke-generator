@@ -70,3 +70,46 @@ test("a fixed schema 1 file stays readable across app releases", () => {
   assert.deepEqual(decodeSave(file), expected);
   assert.deepEqual(Buffer.from(encodeSave(expected)), file);
 });
+
+test("packed and text ID columns decode independently across all CRC tails", () => {
+  const packed = team.map((member) => ({ ...member, id: crypto.randomUUID() }));
+  const textActivity = [{ id: "a".repeat(36), text: "Run started" }];
+  for (const members of [team, packed]) {
+    for (const activity of [save.activity, textActivity]) {
+      for (let length = 1; length <= 8; length++) {
+        const example = { title: "a".repeat(length), members, activity };
+        const bytes = encodeSave(example);
+        const padded = new Uint8Array(bytes.length + 7);
+        padded.set(bytes, 3);
+        assert.equal(new DataView(bytes.buffer).getUint32(12, true), crc32(bytes.subarray(16)));
+        assert.deepEqual(decodeSave(padded.subarray(3, 3 + bytes.length)), example);
+      }
+    }
+  }
+});
+
+test("packed IDs still enforce uniqueness and field checks even with a valid checksum", () => {
+  const members = team.map((member) => ({ ...member, id: crypto.randomUUID() }));
+  const idStart = 20 + members.length * 2;
+  const textStart = idStart + (members.length + save.activity.length) * 16;
+  for (const change of [
+    (b) => b.copyWithin(idStart + 16, idStart, idStart + 16),
+    (b) => {
+      b[20] = 101;
+    },
+    (b) => {
+      b[21] = b[23];
+    },
+    (b) => {
+      b[textStart] = 0xff;
+    },
+    (b) => {
+      b[textStart] = 1;
+    },
+  ]) {
+    const bytes = encodeSave({ ...save, members });
+    change(bytes);
+    new DataView(bytes.buffer).setUint32(12, crc32(bytes.subarray(16)), true);
+    assert.throws(() => decodeSave(bytes));
+  }
+});

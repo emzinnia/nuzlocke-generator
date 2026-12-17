@@ -21,7 +21,29 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 
 Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
 
-## Browser benchmark
+## Schema 1 decode performance
+
+In three Chromium 143.0.7499.4 runs, decoding 546 members took **0.125 ms** at the median, down from 0.200 ms (37.5% less time). The bytes stayed identical. The decoder expands packed UUIDs into ASCII in one pass, skips redundant text checks for those UUIDs, and uses a slicing-by-8 CRC-32 with 8 KiB of lookup tables. It still verifies the checksum, member ID uniqueness, party assignments and text fields.
+
+Each cell shows the median and p95 in milliseconds, summarized by taking the median of each statistic across the three runs. The benchmark rotates the baseline and current implementation in the same browser against identical fixtures, verifies byte equality, and checks decoded values before timing. These are warm in-memory decode times. The earlier measurements below came from a separate session, so use the paired results here to compare versions.
+
+| Members | NZLK before | NZLK after | JSON | Tuple JSON |
+| ---: | ---: | ---: | ---: | ---: |
+| 6 | 0.0057 / 0.0067 | 0.003 / 0.004 | 0.0037 / 0.004 | 0.0033 / 0.0047 |
+| 100 | 0.0444 / 0.0556 | 0.0222 / 0.0333 | 0.0278 / 0.0333 | 0.0278 / 0.0333 |
+| 546 | 0.2 / 0.225 | 0.125 / 0.175 | 0.15 / 0.2 | 0.15 / 0.2 |
+| 1000 | 0.3667 / 0.5333 | 0.2333 / 0.3 | 0.3 / 0.3667 | 0.2667 / 0.3667 |
+
+To reproduce the paired comparison from the repository root with a trusted local checkout, run the following commands.
+
+```sh
+baseline=$(mktemp)
+git show d9a0455f:src/save.ts > "$baseline"
+for trial in 1 2 3; do node tests/save-format.mjs "$baseline"; done
+unlink "$baseline"
+```
+
+## Original browser benchmark
 
 Run `node tests/save-format.mjs` under Node 24 with Playwright Chromium. This run used Chromium 143.0.7499.4. The test compares equivalent snapshots after validation and checks round trips before timing. JSON stores field names, tuples use positional JSON arrays, and NZLK includes a checksum. Both gzip cases include browser stream creation, compression or decompression and conversion to bytes. The other three include UTF-8 conversion. All formats use the same field validator.
 

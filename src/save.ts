@@ -24,6 +24,11 @@ function text(s: string, max: number) {
   );
 }
 export function validate(save: Save) {
+  return checkFields(save, false, false);
+}
+// UUIDs reconstructed from fixed-width bytes are canonical by construction.
+// All IDs, including packed UUIDs, must still be unique within a roster.
+function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
   requireValid(
     text(save.title, 64) &&
       Array.isArray(save.members) &&
@@ -31,11 +36,11 @@ export function validate(save: Save) {
       Array.isArray(save.activity) &&
       save.activity.length <= 12,
   );
-  const ids = new Set<string>(),
-    slots = new Set<number>();
+  const ids = new Set<string>();
+  let occupied = 0;
   for (const m of save.members) {
     requireValid(
-      text(m.id, 64) &&
+      (memberUUIDs || text(m.id, 64)) &&
         !ids.has(m.id) &&
         text(m.species, 48) &&
         text(m.name, 16) &&
@@ -45,13 +50,13 @@ export function validate(save: Save) {
         Number.isInteger(m.slot) &&
         m.slot >= 0 &&
         m.slot <= 6 &&
-        (!m.slot || !slots.has(m.slot)),
+        (!m.slot || !(occupied & (1 << m.slot))),
     );
     ids.add(m.id);
-    slots.add(m.slot);
+    occupied |= 1 << m.slot;
   }
   for (const item of save.activity)
-    requireValid(/^[0-9a-f-]{36}$/.test(item.id) && text(item.text, 100));
+    requireValid((activityUUIDs || /^[0-9a-f-]{36}$/.test(item.id)) && text(item.text, 100));
   return save;
 }
 
@@ -59,9 +64,29 @@ const table = Uint32Array.from({ length: 256 }, (_, i) => {
   for (let j = 0; j < 8; j++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0);
   return i;
 });
-function crc32(bytes: Uint8Array) {
-  let crc = -1;
-  for (let i = 16; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 255];
+// Slicing-by-8 CRC-32. Each successive table advances a byte's contribution
+// by one additional zero byte; the last 0–7 bytes use the standard recurrence.
+const tables = [table];
+for (let i = 1; i < 8; i++) {
+  tables.push(tables[i - 1].map((c) => (c >>> 8) ^ table[c & 255]));
+}
+const [t0, t1, t2, t3, t4, t5, t6, t7] = tables;
+function crc32(bytes: Uint8Array, view: DataView) {
+  let crc = -1,
+    i = 16;
+  for (; i + 8 <= bytes.length; i += 8) {
+    const word = crc ^ view.getUint32(i, true);
+    crc =
+      t7[word & 255] ^
+      t6[(word >>> 8) & 255] ^
+      t5[(word >>> 16) & 255] ^
+      t4[word >>> 24] ^
+      t3[bytes[i + 4]] ^
+      t2[bytes[i + 5]] ^
+      t1[bytes[i + 6]] ^
+      t0[bytes[i + 7]];
+  }
+  for (; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 255];
   return (crc ^ -1) >>> 0;
 }
 
@@ -70,7 +95,7 @@ function crc32(bytes: Uint8Array) {
 const packed = 0x8000;
 const canonical = (row: { id: string }) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.id);
-const hex = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+const hex = utf8.encode("0123456789abcdef");
 const digit = (n: number) => (n > 57 ? n - 87 : n - 48);
 function writeId(out: Uint8Array, pos: number, id: string) {
   for (let i = 0; i < 36; ) {
@@ -79,13 +104,21 @@ function writeId(out: Uint8Array, pos: number, id: string) {
   }
   return pos;
 }
-function readId(bytes: Uint8Array, pos: number) {
-  let id = "";
-  for (let i = 0; i < 16; i++) {
-    if (i === 4 || i === 6 || i === 8 || i === 10) id += "-";
-    id += hex[bytes[pos + i]];
+// Expand the entire UUID column as ASCII once. Slicing this string avoids
+// building and flattening dozens of intermediate strings for every ID.
+function readIds(bytes: Uint8Array, start: number, count: number) {
+  if (!count) return "";
+  const out = new Uint8Array(count * 36);
+  let p = 0;
+  for (let i = 0; i < count; i++) {
+    for (let j = 0; j < 16; j++) {
+      if (j === 4 || j === 6 || j === 8 || j === 10) out[p++] = 45; // "-"
+      const b = bytes[start++];
+      out[p++] = hex[b >>> 4];
+      out[p++] = hex[b & 15];
+    }
   }
-  return id;
+  return decoder.decode(out);
 }
 
 // One UTF-8 conversion for the entire text column. Validation reserves NUL as
@@ -121,7 +154,7 @@ export function encodeSave(save: Save) {
   if (members) for (const m of save.members) offset = writeId(out, offset, m.id);
   if (events) for (const e of save.activity) offset = writeId(out, offset, e.id);
   out.set(bytes, offset);
-  view.setUint32(12, crc32(out), true);
+  view.setUint32(12, crc32(out, view), true);
   return out;
 }
 export function decodeSave(bytes: Uint8Array): Save {
@@ -138,21 +171,23 @@ export function decodeSave(bytes: Uint8Array): Save {
     count <= 8192 &&
       events <= 12 &&
       view.getUint32(8, true) === bytes.length &&
-      view.getUint32(12, true) === crc32(bytes),
+      view.getUint32(12, true) === crc32(bytes, view),
   );
-  let idPos = header + count * 2;
+  const idPos = header + count * 2;
   const ids = (m & packed ? count : 0) + (a & packed ? events : 0);
+  requireValid(idPos + ids * 16 < bytes.length);
   const expected = 1 + count * 3 + events * 2 - ids;
   const fields = decoder.decode(bytes.subarray(idPos + ids * 16)).split("\0", expected + 1);
   requireValid(fields.length === expected);
   const save: Save = { title: fields[0], members: [], activity: [] };
   let k = 1,
     offset = header;
+  const uuids = readIds(bytes, idPos, ids);
+  let uuidOffset = 0;
   function id(flag: number) {
     if (!(flag & packed)) return fields[k++];
-    const result = readId(bytes, idPos);
-    idPos += 16;
-    return result;
+    uuidOffset += 36;
+    return uuids.slice(uuidOffset - 36, uuidOffset);
   }
   for (let i = 0; i < count; i++)
     save.members.push({
@@ -163,5 +198,5 @@ export function decodeSave(bytes: Uint8Array): Save {
       slot: bytes[offset++],
     });
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
-  return validate(save);
+  return checkFields(save, !!(m & packed), !!(a & packed));
 }

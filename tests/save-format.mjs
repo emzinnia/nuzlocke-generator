@@ -6,11 +6,15 @@ import { team } from "../src/run.ts";
 const source = stripTypeScriptTypes(
   await readFile(new URL("../src/save.ts", import.meta.url), "utf8"),
 );
+// Optionally include a trusted previous copy of save.ts in the same rotation.
+const baseline = process.argv[2]
+  ? stripTypeScriptTypes(await readFile(process.argv[2], "utf8"))
+  : null;
 const browser = await chromium.launch({ channel: "chromium" });
 try {
   const page = await browser.newPage();
   const results = await page.evaluate(
-    async ({ source, team }) => {
+    async ({ source, team, baseline }) => {
       const { encodeSave, decodeSave, validate, schema } = await import(
         URL.createObjectURL(new Blob([source], { type: "text/javascript" }))
       );
@@ -72,6 +76,12 @@ try {
           async (b) => decodeSave(await gzip(b, DecompressionStream)),
         ],
       ];
+      if (baseline) {
+        const old = await import(
+          URL.createObjectURL(new Blob([baseline], { type: "text/javascript" }))
+        );
+        cases.splice(2, 0, ["NZLK baseline", old.encodeSave, old.decodeSave]);
+      }
       let seed = 27;
       const digit = () =>
         ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 28).toString(16);
@@ -98,6 +108,11 @@ try {
         const jobs = [];
         for (const [format, encode, decode] of cases) {
           const data = await encode(save);
+          if (format === "NZLK baseline") {
+            const current = encodeSave(save);
+            if (current.length !== data.length || data.some((b, i) => current[i] !== b))
+              throw Error("Schema bytes changed");
+          }
           if (JSON.stringify(await decode(data)) !== JSON.stringify(save))
             throw Error(format + " mismatch");
           jobs.push({ format, encode, decode, data, enc: [], dec: [] });
@@ -127,7 +142,7 @@ try {
       }
       return results;
     },
-    { source, team },
+    { source, team, baseline },
   );
   console.log(JSON.stringify({ browser: browser.version(), results }));
 } finally {
