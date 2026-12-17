@@ -27,6 +27,8 @@ Every new shared action must pass the same correctness checks. Repeat the timing
 
 **Decision to make** — Keep the proposed sync design, revise it or replace it. A demo on one laptop can help debug it. The decision requires two independent devices using the actual sync service and visible editor controls.
 
+The [save and sync proposal](run-saves.md) describes how to commit edits and recover pending changes. [Local write timings](save-writes.md) cover storage alone.
+
 ### Smallest working session
 
 1. Seed one shared Red run with a six-member team including Pip, a level 3 Pidgey. An owner invites an editor. Both see the other person's presence, the same roster and whether their changes are pending or confirmed.
