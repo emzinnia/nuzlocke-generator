@@ -368,6 +368,11 @@ test("touch drag and pinch keep working after lifting a finger", async (t) => {
       touchPoints: xs.map((x, id) => ({ id, x, y: 180 })),
     });
   const canvas = p.locator("canvas");
+  // ResizeObserver recenters the stage after switching from desktop to mobile.
+  await p.waitForFunction(() => {
+    const rect = document.querySelector("canvas").getBoundingClientRect();
+    return Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 1;
+  });
   const before = await canvas.boundingBox();
   await touch("touchStart", 110);
   await touch("touchMove", 140);
