@@ -21,6 +21,9 @@ select {
 button:hover:enabled {
   background-color: var(--hover);
 }
+input[type="checkbox"] {
+  accent-color: var(--focus);
+}
 input:enabled:hover,
 select:enabled:hover {
   border-color: var(--border-hover);

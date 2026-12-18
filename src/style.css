@@ -432,7 +432,7 @@ ol {
   color: var(--text);
 }
 #timeline li:first-child:before {
-  background: var(--muted);
+  background: var(--success);
 }
 @media (max-width: 900px) {
   main {
@@ -882,10 +882,18 @@ button.game-choice[data-game]:hover,
 #chosen-game {
   margin: 18px 0 0;
 }
-#game-version {
+/* The persistent selector shares the version hue without competing with Add. */
+#game-version[data-game] {
   min-height: 46px;
+  color: color-mix(in srgb, var(--game) 30%, var(--text));
+  background: color-mix(in srgb, var(--game) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--game) 18%, var(--edge));
+}
+#game-version[data-game]:hover {
+  background: color-mix(in srgb, var(--game) 20%, var(--surface));
 }
 #game-version .mascot {
+  background: var(--game);
   width: 32px;
   height: 32px;
 }

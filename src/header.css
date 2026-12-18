@@ -2,9 +2,6 @@
   --bar-height: 48px;
 }
 header {
-  --bar: light-dark(#f3f4f5, #363636);
-  --tile: light-dark(#e2e4e6, #1b1b1b);
-  --bar-muted: light-dark(#53585f, #d5d6da);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 40%) minmax(0, 1fr);
   align-items: center;
@@ -29,14 +26,15 @@ header {
   place-items: center;
   flex: 0 0 var(--bar-height);
   height: var(--bar-height);
-  background: var(--tile);
+  background: light-dark(var(--primary), var(--selected));
+  color: light-dark(var(--on-primary), var(--accent));
   border: 0;
   border-radius: 0;
   padding: 0;
   outline-offset: -3px;
 }
 #menu-button:is(:hover, :has(+ :popover-open)) {
-  background: color-mix(in srgb, var(--tile), currentColor 10%);
+  background: light-dark(var(--primary-hover), var(--hover));
 }
 #menu {
   background: var(--surface);
@@ -70,9 +68,9 @@ header {
   width: min(252px, 100% - var(--bar-height) - 22px);
   height: 26px;
   padding: 0;
-  border: 1px solid light-dark(#d4d6da, #555);
-  background: light-dark(#fff, #f6f6f6);
-  color: #333;
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--muted);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -81,14 +79,15 @@ header {
   height: 100%;
   padding: 4px 5px;
   flex: none;
-  background: #e2e3e4;
+  background: var(--selected);
+  color: var(--accent);
 }
 #run-link:hover svg {
-  background: #ced1d4;
+  background: var(--hover);
 }
 #run-link[aria-label="Copied"] svg {
-  color: #167047;
-  background: #d7f7e5;
+  color: var(--on-primary);
+  background: var(--primary);
 }
 #run-link span {
   padding: 0 9px;
@@ -104,7 +103,7 @@ header {
 h1 {
   min-width: 0;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.1px;
 }
 #switch,
@@ -130,7 +129,7 @@ h1 {
 #game-crumb:not(:empty) {
   font: inherit;
   max-width: 48%;
-  color: var(--bar-muted);
+  color: var(--muted);
   flex: none;
 }
 #game-crumb:not(:empty)::after {
@@ -144,7 +143,7 @@ h1 {
 #version,
 #status,
 #presence {
-  color: var(--bar-muted);
+  color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -167,7 +166,7 @@ h1 {
   background: var(--success);
 }
 #presence {
-  border-left: 1px solid light-dark(#d2d5d8, #555);
+  border-left: 1px solid var(--border);
   padding-left: 12px;
 }
 #retry {
@@ -196,7 +195,7 @@ h1 {
     width: 30px;
     height: 32px;
     border: 0;
-    color: var(--bar-muted);
+    color: var(--muted);
     background: transparent;
     justify-content: center;
   }

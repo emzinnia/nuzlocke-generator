@@ -823,13 +823,13 @@ test("component preview renders both themes and keeps its controls independent",
 
 test("game selection carries its color, readable text and matching icons across themes", async (t) => {
   const { games } = await import("../src/games.ts");
-  const { contrastRatio } = await import("../src/utils/color.ts");
+  const { contrastRatio, mix } = await import("../src/utils/color.ts");
   const p = await (await fixture(t)).page();
   async function check(selector, game, hover = false) {
     const button = p.locator(selector);
     if (hover) await button.hover();
     else await p.mouse.move(0, 0);
-    const [fill, ink, icon, edge, surface] = await button.evaluate((el) => {
+    const [fill, ink, icon, edge, surface, mascot] = await button.evaluate((el) => {
       const style = getComputedStyle(el);
       const after = getComputedStyle(el, "::after");
       const ctx = document.createElement("canvas").getContext("2d");
@@ -843,9 +843,13 @@ test("game selection carries its color, readable text and matching icons across 
         style.backgroundColor, style.color,
         el.hasAttribute("aria-current") ? after.borderRightColor : after.backgroundColor,
         style.borderColor, getComputedStyle(el.closest("dialog") ?? document.documentElement).backgroundColor,
+        getComputedStyle(el.querySelector(".mascot")).backgroundColor,
       ].map(hex);
     });
-    if (!hover) assert.equal(fill, games[game].color);
+    if (selector === "#game-version") {
+      assert.equal(mascot, games[game].color);
+      assert.equal(fill, mix(surface, mascot, hover ? 0.20 : 0.12));
+    } else if (!hover) assert.equal(fill, games[game].color);
     else assert.notEqual(fill, games[game].color);
     assert.ok(contrastRatio(fill, ink) >= 4.5);
     assert.equal(icon, ink);
@@ -1519,4 +1523,42 @@ test("individual death causes sync from the fight and can be corrected in detail
   await synced(b);
   await a.locator("#journey-log").getByText(/Watt — Poison on Route 3/).waitFor();
   assert.equal(await a.locator("#stop").inputValue(), "Route 3");
+});
+
+test("leaf accents and all version tints keep readable contrast in both themes", async (t) => {
+  const { games } = await import("../src/games.ts");
+  const { contrastRatio } = await import("../src/utils/color.ts");
+  const p = await (await fixture(t)).page();
+  await p.locator("#stop").selectOption("Brock");
+  for (const colorScheme of ["light", "dark"]) {
+    await p.emulateMedia({ colorScheme });
+    const { controls, versions, surface } = await p.evaluate((colors) => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      function hex(css) {
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        return "#" + Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3))
+          .map((c) => c.toString(16).padStart(2, "0")).join("");
+      }
+      function read(el) {
+        const css = getComputedStyle(el);
+        return [css.backgroundColor, css.color, css.borderColor].map(hex);
+      }
+      const controls = ["#menu-button", "#run-link", "#add-pokemon", "#sheet", "#evolve",
+        "#level", "#stop", "#fight"].map((s) => read(document.querySelector(s)));
+      const game = document.querySelector("#game-version");
+      const original = game.style.getPropertyValue("--game");
+      const versions = colors.map((color) => {
+        game.style.setProperty("--game", color);
+        return read(game);
+      });
+      game.style.setProperty("--game", original);
+      return { controls, versions, surface: read(document.documentElement)[0] };
+    }, Object.values(games).map((game) => game.color));
+    for (const [fill, ink] of [...controls, ...versions])
+      assert.ok(contrastRatio(fill, ink) >= 4.5, colorScheme + " " + fill + " / " + ink);
+    for (const [, , edge] of versions) assert.ok(contrastRatio(edge, surface) >= 3);
+    assert.equal(controls[2][0], controls[7][0]);
+    assert.notEqual(controls[2][0], controls[3][0]);
+  }
 });

@@ -7,8 +7,8 @@
   padding: 5px 9px;
   border: 0;
   border-radius: 6px;
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--text);
+  color: var(--surface);
   box-shadow: var(--popup-shadow);
   font:
     500 12px/1.4 -apple-system,

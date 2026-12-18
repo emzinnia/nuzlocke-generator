@@ -13,24 +13,20 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: white;
   height: 32px;
-  border: 1px solid #0002;
-  border-radius: 5px;
   padding-inline: 8px;
   white-space: nowrap;
 }
-#add-pokemon {
-  background: #13874c;
+#sheet,
+#evolve {
+  color: var(--accent);
+  background: var(--subtle);
 }
-#sheet {
-  background: #4e65d5;
-}
-#roster-actions button:hover:enabled {
-  filter: brightness(0.92);
-}
-#roster-actions button:focus-visible {
-  outline-offset: 2px;
+#sheet:hover,
+#evolve:hover,
+#sheet[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
 }
 @container (max-width:316px) {
   #add-pokemon {
@@ -91,10 +87,11 @@
   border-radius: 7px;
   margin-top: 6px;
   padding: 6px;
+  --grass: light-dark(#f0f8dd50, #17271bbd);
   background:
-    linear-gradient(light-dark(#ffffff0c, #122c30a8), light-dark(#ffffff0c, #122c30a8)),
+    linear-gradient(var(--grass), var(--grass)),
     url("./assets/img/box/route-1.png") center / cover;
-  box-shadow: inset 0 0 0 1px #0000000c;
+  box-shadow: inset 0 0 0 1px var(--shadow);
 }
 #picker [data-location="party"] .slots {
   min-height: 50px;
@@ -134,8 +131,8 @@
 #picker button[aria-pressed="true"] {
   outline: 2px dashed white;
   outline-offset: -2px;
-  background: #38b98752;
-  box-shadow: inset 0 0 0 2px #2356374a;
+  background: light-dark(#44854766, #94c97846);
+  box-shadow: inset 0 0 0 2px #2a4d2e66;
 }
 #picker button:focus-visible {
   outline: 2px solid var(--focus);
