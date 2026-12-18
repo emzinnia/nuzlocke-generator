@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.9",
+    notes: [
+      "Start Pokémon Red with a Kanto starter. Preview rival teams, level caps and encounters in Timeline.",
+      "Record catches, missed encounters, fights, deaths and notes. Gym wins light up your badges. Your journey syncs and travels with exported saves.",
+      "Use Evolve beside the level controls to pick an evolution or search for any species.",
+      "Copy your local run link from the header. Switch between sprite boxes and compact spreadsheet rows.",
+    ],
+  },
+  {
     version: "2.0.0-beta.8",
     notes: [
       "Hover over a control or focus it with the keyboard to see a tooltip. Press Escape to dismiss it.",
