@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.10",
+    notes: [
+      "Record a cause of death for each Pokémon in a fight. Select a fallen Pokémon to add or edit its cause later, including in a box named Dead.",
+      "Light and dark themes now use leaf green accents. The game selector keeps your version’s color behind its mascot.",
+    ],
+  },
+  {
     version: "2.0.0-beta.9",
     notes: [
       "Start Pokémon Red with a Kanto starter. Preview rival teams, level caps and encounters in Timeline.",
