@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.12",
+    notes: [
+      "Use the theme icon beside the version to switch between Light, Dark and System. Your choice is saved on this device.",
+    ],
+  },
+  {
     version: "2.0.0-beta.11",
     notes: [
       "Dark mode now uses a true black workspace and neutral controls. Green highlights focus and sync status.",
