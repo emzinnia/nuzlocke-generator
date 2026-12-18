@@ -36,7 +36,8 @@ header {
 #menu-button:is(:hover, :has(+ :popover-open)) {
   background: light-dark(var(--primary-hover), var(--hover));
 }
-#menu {
+#menu,
+#theme-options {
   background: var(--surface);
   position: absolute;
   inset: calc(var(--bar-height) + 4px) auto auto 6px;
@@ -46,6 +47,54 @@ header {
   border-radius: 10px;
   box-shadow: var(--popup-shadow);
   color: var(--text);
+}
+#theme-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+#theme-button:is(:hover, :has(+ :popover-open)) {
+  color: var(--text);
+  background: var(--hover);
+}
+#theme-button svg,
+#theme-options svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#theme-options {
+  inset-inline: auto 70px;
+}
+#theme-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 136px;
+  border: 0;
+  font-size: 13px;
+}
+#theme-options [aria-pressed="true"] {
+  background: var(--selected);
+}
+#theme-options [aria-pressed="true"]::after {
+  content: "";
+  margin: 0 2px 3px auto;
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
 #menu button {
   display: block;
@@ -241,6 +290,15 @@ h1 {
     max-width: 24vw;
     white-space: normal;
     line-height: 1.15;
+  }
+}
+@media (max-width: 425px) {
+  /* Keep the sync dot and the accessible status. Show offline and error text in full. */
+  #status[data-state="Synced"] {
+    width: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    margin-inline: 3px;
   }
 }
 @media (max-width: 370px) {

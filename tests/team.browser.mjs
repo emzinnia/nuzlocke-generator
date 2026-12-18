@@ -1575,3 +1575,44 @@ test("editor controls and all version tints keep readable contrast in both theme
     assert.notEqual(controls[2][0], controls[3][0]);
   }
 });
+
+test("header theme choices follow Settings, sync across tabs and fit mobile", async (t) => {
+  const p = await (await fixture(t)).page();
+  const popup = p.waitForEvent("popup");
+  await p.evaluate(() => { window.open(location.href, "_blank"); });
+  const other = await popup;
+  await synced(other);
+  const trigger = p.locator("#theme-button");
+  const options = p.locator("#theme-options");
+  const selected = (theme) => options.getByRole("button", { name: theme, pressed: true });
+  await trigger.press("Enter");
+  await selected("System").waitFor();
+  await p.keyboard.press("Tab");
+  await p.keyboard.press("Enter");
+  await other.getByRole("button", { name: "Theme · Light" }).waitFor();
+  assert.ok(await options.isHidden());
+  assert.equal(await p.locator("#theme").inputValue(), "light");
+  await p.reload();
+  await synced(p);
+  await p.setViewportSize({ width: 320, height: 700 });
+  await trigger.click();
+  await selected("Light").waitFor();
+  assert.ok(await options.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+  }));
+  await options.getByRole("button", { name: "Dark" }).click();
+  await other.getByRole("button", { name: "Theme · Dark" }).waitFor();
+  await p.locator("#menu-button").click();
+  await p.locator("#open-settings").click();
+  assert.equal(await p.locator("#theme").inputValue(), "dark");
+  await p.locator("#theme").selectOption("light");
+  await p.keyboard.press("Escape");
+  await trigger.click();
+  await selected("Dark").waitFor();
+  await options.getByRole("button", { name: "System" }).click();
+  await other.getByRole("button", { name: "Theme · System" }).waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem("nuzlocke-theme")), null);
+  await p.emulateMedia({ colorScheme: "dark" });
+  assert.equal(await p.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
+});
