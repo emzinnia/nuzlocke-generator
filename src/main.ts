@@ -11,7 +11,16 @@ import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
-import { locationOf, place, occupied, valid, type Field } from "./run.ts";
+import { maxCause } from "./red/journey.ts";
+import {
+  canRecordCause,
+  fieldValue,
+  locationOf,
+  place,
+  occupied,
+  valid,
+  type Field,
+} from "./run.ts";
 import { preview, downloadPortrait } from "./result.ts";
 
 const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -83,7 +92,9 @@ let selected = 0;
 let selectedId = "";
 let view: View;
 let client: Awaited<ReturnType<typeof session>>;
-const fields = { name, level };
+const cause = find<HTMLInputElement>("#cause");
+cause.maxLength = maxCause;
+const fields = { name, level, cause };
 const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
 const showGuide = redGuide(() => client, selectMember);
@@ -156,8 +167,10 @@ function display(next: View) {
   find("#species").hidden = !member;
   if (member) {
     find("#species").textContent = member.species;
-    for (const key of ["name", "level"] as const) {
-      if (document.activeElement !== fields[key]) fields[key].value = String(member[key]);
+    find("#cause-field").hidden = !canRecordCause(view.run, member);
+    for (const key of ["name", "level", "cause"] as const) {
+      if (document.activeElement !== fields[key])
+        fields[key].value = String(fieldValue(view.run, member, key));
     }
 
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
@@ -223,9 +236,17 @@ function display(next: View) {
     find("#conflict p").textContent =
       current.species +
       " · " +
-      (edit.field === "slot" ? "Location" : edit.field) +
+      (edit.field === "slot"
+        ? "Location"
+        : edit.field === "cause"
+          ? "Cause of death"
+          : edit.field) +
       ". Shared: " +
-      label(edit.field === "slot" ? locationOf(current) : current[edit.field]) +
+      label(
+        edit.field === "slot"
+          ? locationOf(current)
+          : fieldValue(view.confirmed, current, edit.field),
+      ) +
       ". Yours: " +
       label(edit.value) +
       (taken ? " (occupied)." : ".");
@@ -247,16 +268,17 @@ function update(field: Field, value: string | number, base?: string) {
     value,
     base: base ?? member.versions[field] ?? "",
   };
-  if (valid(edit) && member[field] !== value && !occupied(view.run, edit)) client.change(edit);
+  if (valid(edit) && fieldValue(view.run, member, field) !== value && !occupied(view.run, edit))
+    client.change(edit);
   else display(view);
 }
-for (const key of ["name", "level"] as const) {
+for (const key of ["name", "level", "cause"] as const) {
   const input = fields[key];
   let base = "",
     original = "";
   input.onfocus = () => {
     if (!view) return;
-    base = view.run.members[selected].versions[key];
+    base = view.run.members[selected].versions[key] ?? "";
     original = input.value;
   };
   input.onkeydown = (event) => {
@@ -270,7 +292,7 @@ for (const key of ["name", "level"] as const) {
   input.onblur = () => {
     if (!view || view.run.deleted) return;
     if (input.value === original) display(view);
-    else update(key, key === "name" ? input.value.trim() : input.valueAsNumber, base);
+    else update(key, key === "level" ? input.valueAsNumber : input.value.trim(), base);
   };
 }
 find("#details form").onsubmit = (e) => e.preventDefault();

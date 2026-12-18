@@ -3,6 +3,7 @@ import {
   badges,
   completes,
   encounters,
+  maxCause,
   starters,
   steps,
   teamAt,
@@ -45,11 +46,18 @@ function summary(e: Entry, run: Run) {
   if (e.kind === "skip") return "Skipped";
   if (e.kind === "note") return e.note!;
   const badge = e.kind === "win" && !e.opponent && leaderBadges[e.step];
-  const fallen = e.deaths?.map((id) => run.members.find((m) => m.id === id)?.name).join(", ");
+  const fallen = e.deaths
+    ?.map((id) => {
+      const name = run.members.find((m) => m.id === id)?.name;
+      const cause = e.causes?.[id];
+      return "Died · " + name + (cause ? " — " + cause : "");
+    })
+    .join("\n");
+  if (e.kind === "death") return fallen!;
   return [
     (e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
     badge && badge + " Badge",
-    fallen && "Died · " + fallen,
+    fallen,
     e.note,
   ]
     .filter(Boolean)
@@ -194,23 +202,36 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     const list = get("fallen");
     list.replaceChildren();
     list.closest("fieldset")!.hidden = !party.length;
-    for (const m of party) {
+    const rows = party.map((m) => {
       const label = document.createElement("label");
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = m.id;
       label.append(box, sprite(m.species), memberLabel(m));
-      list.append(label);
-    }
+      const cause = document.createElement("input");
+      cause.maxLength = maxCause;
+      cause.placeholder = "Cause of death (optional)";
+      cause.ariaLabel = "Cause of death for " + memberLabel(m);
+      cause.autocomplete = "off";
+      cause.hidden = true;
+      box.onchange = () => {
+        cause.hidden = !box.checked;
+      };
+      list.append(label, cause);
+      return { box, cause };
+    });
     form.onsubmit = (event) => {
       event.preventDefault();
       const note = input.value.trim();
       if (battle) {
         const name = opponent.value.trim();
         if (!name) return opponent.focus();
-        const deaths = Array.from(
-          list.querySelectorAll<HTMLInputElement>(":checked"),
-          (el) => el.value,
+        const fallen = rows.filter(({ box }) => box.checked);
+        const deaths = fallen.map(({ box }) => box.value);
+        const causes = Object.fromEntries(
+          fallen
+            .filter(({ cause }) => cause.value.trim())
+            .map(({ box, cause }) => [box.value, cause.value.trim()]),
         );
         const kind = get<HTMLSelectElement>("outcome").value === "win" ? "win" : "loss";
         if (
@@ -218,6 +239,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
             kind,
             step: at,
             deaths,
+            ...(Object.keys(causes).length ? { causes } : {}),
             ...(name !== opponentName ? { opponent: name } : {}),
             ...(note ? { note } : {}),
           })
@@ -260,7 +282,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     done = new Set(log.filter(completes).map((e) => e.step));
     starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
     if (switched) preview = undefined;
-    const recent = log.findLast((e) => !e.opponent && e.kind !== "note");
+    const recent = log.findLast((e) => !e.opponent && e.kind !== "note" && e.kind !== "death");
     if (switched || recent?.id !== lastEntry) {
       step = recent ? (recent.kind === "loss" ? recent.step : nextStep(recent.step)) : "Starter";
       method = "";
@@ -304,6 +326,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       item.role = "listitem";
       const title = text("button", e.step);
       title.onclick = () => {
+        if (e.kind === "death") return select(e.deaths![0]);
         jump(e.step);
         stop.scrollIntoView({ block: "center" });
         stop.focus({ preventScroll: true });

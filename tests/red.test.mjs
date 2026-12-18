@@ -106,3 +106,50 @@ test("catches, deaths, badges and notes survive retries, restart, export and imp
   assert.throws(() => encodeSave(copy));
   assert.equal(validChange(change), false);
 });
+
+test("death causes are keyed by catch and survive corrections, restart and schema 5", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ng-causes-"));
+  const db = join(dir, "red.sqlite");
+  let log = openRun(db);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const id = crypto.randomUUID();
+  const entry = { id, kind: "loss", step: "Brock", deaths: ["pidgey", "pikachu"] };
+  const fight = { id, action: "log", runId: "red", entry };
+  for (const causes of [
+    null,
+    [],
+    { geodude: "Tackle" },
+    { pidgey: " " },
+    { pidgey: "a".repeat(121) },
+  ])
+    assert.equal(log.submit({ ...fight, entry: { ...entry, causes } }), "invalid");
+  entry.causes = { pidgey: "Bide", pikachu: "Tackle" };
+  assert.equal(log.submit(fight), "accepted");
+  const edit = {
+    id: crypto.randomUUID(),
+    runId: "red",
+    member: "pidgey",
+    field: "cause",
+    value: "Onix used Bide",
+    base: id,
+  };
+  assert.equal(log.submit(edit), "accepted");
+  assert.equal(log.submit({ ...edit, id: crypto.randomUUID(), value: "Poison" }), "conflict");
+  assert.equal(log.submit(fight), "duplicate");
+  const expected = { pidgey: "Onix used Bide", pikachu: "Tackle" };
+  log.close();
+  log = openRun(db);
+  assert.deepEqual(log.state.journal[0].causes, expected);
+  const file = encodeSave(log.state);
+  assert.equal(file[4], 5);
+  const copy = decodeSave(file);
+  assert.deepEqual(
+    createRun({ id: crypto.randomUUID(), title: "Copy", copy }).journal[0].causes,
+    expected,
+  );
+  copy.journal[0].causes.bulbasaur = "Poison";
+  assert.throws(() => encodeSave(copy));
+});

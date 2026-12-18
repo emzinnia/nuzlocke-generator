@@ -212,7 +212,15 @@
   margin: 0;
   color: var(--text);
 }
-#fallen input {
+#cause-field[hidden] {
+  display: none;
+}
+#fallen > input {
+  width: calc(100% - 22px);
+  margin: 2px 0 8px 22px;
+  font-size: 14px;
+}
+#fallen input[type="checkbox"] {
   width: 16px;
   height: 16px;
   margin: 0;

@@ -15,7 +15,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 4;
+export const schema = 5;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -186,7 +186,12 @@ export function encodeSave(save: Save) {
   const view = new DataView(out.buffer);
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
-  view.setUint16(4, save.journal ? schema : save.boxes ? 3 : save.game === undefined ? 1 : 2, true);
+  const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? schema : 4;
+  view.setUint16(
+    4,
+    save.journal ? journalVersion : save.boxes ? 3 : save.game === undefined ? 1 : 2,
+    true,
+  );
   view.setUint32(8, out.length, true);
   view.setUint16(16, save.members.length | (members ? packed : 0), true);
   view.setUint16(18, save.activity.length | (events ? packed : 0), true);
@@ -208,7 +213,7 @@ export function decodeSave(bytes: Uint8Array): Save {
   requireValid(view.getUint32(0) === magic);
   const version = view.getUint16(4, true);
   if (
-    (version !== 1 && version !== 2 && version !== 3 && version !== schema) ||
+    (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== schema) ||
     view.getUint16(6, true) !== 0
   )
     throw new Error("Unsupported Nuzlocke file version.");
@@ -229,7 +234,7 @@ export function decodeSave(bytes: Uint8Array): Save {
   const ids = (m & packed ? count : 0) + (a & packed ? events : 0);
   requireValid(idPos + ids * 16 < bytes.length);
   const metadata = version === 1 ? 1 : 2 + boxCount * 2;
-  const expected = metadata + count * 3 + events * 2 - ids + (version === 4 ? 1 : 0);
+  const expected = metadata + count * 3 + events * 2 - ids + (version >= 4 ? 1 : 0);
   const fields = decoder.decode(bytes.subarray(idPos + ids * 16)).split("\0", expected + 1);
   requireValid(fields.length === expected);
   const save: Save = { title: fields[0], members: [], activity: [] };
@@ -261,6 +266,6 @@ export function decodeSave(bytes: Uint8Array): Save {
     if (location > 6) save.members[i].box = save.boxes![location - 6].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
-  if (version === 4) save.journal = JSON.parse(fields[k]);
+  if (version >= 4) save.journal = JSON.parse(fields[k]);
   return checkFields(save, !!(m & packed), !!(a & packed));
 }

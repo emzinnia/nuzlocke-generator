@@ -119,7 +119,10 @@ export function validChange(change: Change) {
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
-  if (change.action === "log") return validEntry(change.entry) && change.entry.id === change.id;
+  if (change.action === "log")
+    return (
+      validEntry(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id
+    );
   if (change.action === "add") {
     return (
       isUUID(change.id) &&
@@ -242,9 +245,10 @@ export function applyChange(run: Run, change: Change) {
         if (dead.id === "0") delete member.box;
         else member.box = dead.id;
         member.versions.slot = e.id;
+        member.versions.cause = e.id;
       }
     }
-    (run.journal ??= []).push(e);
+    (run.journal ??= []).push(structuredClone(e));
     return;
   }
   if (change.action === "add") {

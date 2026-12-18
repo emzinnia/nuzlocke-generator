@@ -1,4 +1,4 @@
-import type { Entry } from "./red/journey.ts";
+import { maxEntries, validCause, type Entry } from "./red/journey.ts";
 import names from "../reference/pokemon.json" with { type: "json" };
 import { isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
@@ -11,7 +11,8 @@ export const team = [
   { id: "butterfree", species: "Butterfree", name: "Mabel", level: 10, slot: 5 },
   { id: "geodude", species: "Geodude", name: "Rocky", level: 9, slot: 6 },
 ];
-export type Field = "name" | "level" | "slot" | "species";
+type RosterField = "name" | "level" | "slot" | "species";
+export type Field = RosterField | "cause";
 export type Edit = {
   runId?: string;
   id: string;
@@ -20,7 +21,10 @@ export type Edit = {
   value: string | number;
   base: string;
 };
-export type Member = (typeof team)[number] & { box?: string; versions: Record<Field, string> };
+export type Member = (typeof team)[number] & {
+  box?: string;
+  versions: Record<RosterField, string> & { cause?: string };
+};
 export type Run = {
   journal?: Entry[];
   id: string;
@@ -59,6 +63,7 @@ export function valid(edit: Edit) {
   )
     return false;
   const v = edit.value;
+  if (edit.field === "cause") return !!edit.runId && (v === "" || validCause(v));
   if (edit.field === "species") return !!edit.runId && typeof v === "string" && names.includes(v);
   if (edit.field === "name")
     return (
@@ -74,7 +79,25 @@ export function isUUID(id: unknown): id is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
   );
 }
+export function deathFor(run: Run, id: string) {
+  return run.journal?.findLast((e) => e.deaths?.includes(id));
+}
+export function canRecordCause(run: Run, member: Member) {
+  return (
+    !!deathFor(run, member.id) ||
+    (!member.slot &&
+      place(run, locationOf(member)).toLowerCase() === "dead" &&
+      (run.journal?.length ?? 0) < maxEntries)
+  );
+}
+export function fieldValue(run: Run, member: Member, field: Field) {
+  return field === "cause" ? (deathFor(run, member.id)?.causes?.[member.id] ?? "") : member[field];
+}
 export function occupied(run: Run, edit: Edit) {
+  if (edit.field === "cause") {
+    const member = run.members.find((m) => m.id === edit.member);
+    return !member || !canRecordCause(run, member);
+  }
   if (edit.field !== "slot") return false;
   if (edit.value === "party")
     return !run.members.find((m) => m.id === edit.member)?.slot && !openPartySlot(run.members);
@@ -93,6 +116,19 @@ export function place(run: Run, value: number | string) {
 // Apply a validated edit to a private copy. The server assigns the revision.
 export function apply(run: Run, edit: Edit) {
   const m = run.members.find((m) => m.id === edit.member)!;
+  if (edit.field === "cause") {
+    // A manually boxed Pokémon may have no associated battle.
+    let entry = deathFor(run, m.id);
+    if (!entry) {
+      if (!edit.value || !canRecordCause(run, m)) return;
+      entry = { id: edit.id, step: "Dead", kind: "death", deaths: [m.id] };
+      (run.journal ??= []).push(entry);
+    }
+    if (edit.value) (entry.causes ??= {})[m.id] = String(edit.value);
+    else if (entry.causes) delete entry.causes[m.id];
+    m.versions.cause = edit.id;
+    return;
+  }
   const before = m.name;
   let text: string;
   if (edit.field === "species") {

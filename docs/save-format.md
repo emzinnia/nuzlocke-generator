@@ -1,6 +1,6 @@
 # Portable Nuzlocke files
 
-The beta writes **NZLK schema 4** for guided runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+The beta writes **NZLK schema 5** for runs with death causes, **schema 4** for other guided runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
 
 The snapshot contains a title, a game version, named boxes, members in roster order, up to 12 recent edits and an optional guided journal. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
 
@@ -11,18 +11,18 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 4 | ASCII NZLK |
-| 4 | 2 | Schema version, 1, 2, 3 or 4 |
+| 4 | 2 | Schema version, 1 through 5 |
 | 6 | 2 | Reserved, must be zero |
 | 8 | 4 | Total byte length including header |
 | 12 | 4 | CRC-32 (IEEE) of bytes 16 through EOF |
 | 16 | 2 | Member count, up to 8,192, plus packed-ID bit |
 | 18 | 2 | Activity count, up to 12, plus packed-ID bit |
-| 20 | 1 in schemas 3 and 4 | Box count (1–250) |
-| 20 in older files, 21 in schemas 3 and 4 | 2 per member | Level (1–100) then location (0 for first box, 1–6 for party order, 7–255 for additional boxes) |
+| 20 | 1 in schemas 3–5 | Box count (1–250) |
+| 20 in older files, 21 in schemas 3–5 | 2 per member | Level (1–100) then location (0 for first box, 1–6 for party order, 7–255 for additional boxes) |
 
-Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, the game ID from schema 2 onward, the box table from schema 3 onward, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Schema 4 ends with the journal field. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
+Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, the game ID from schema 2 onward, the box table from schema 3 onward, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Schemas 4 and 5 end with the journal field. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
 
-Schemas 3 and 4 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. The second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
+Schemas 3–5 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. The second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
 
 Schema 2 uses the stable lowercase ID from [the game catalog](../src/games.ts), such as `red` or `black-2`. Unknown games are rejected before creating a run. Schema 1 files omit the game field. They still round-trip with the original codec layout and open as Red in the editor.
 
@@ -83,6 +83,10 @@ At 546 members NZLK saves 67% over JSON and 48% over tuple JSON. Tuple JSON enco
 
 ## Schema 4 • Red journey
 
-Runs with a guided journal use version 4. The schema 3 layout is followed by one additional NUL-separated UTF-8 field containing a JSON array of up to 2,048 journey events, covered by the same CRC. The journal retains the original catch species, level and method, battles, losses, notes and fallen member IDs across copies and imports. The catch event ID is the roster identity. Badges and the rival team are derived from events. Runs without a journal still encode as versions 1–3.
+Version 4 introduced the guided journal. The schema 3 layout is followed by one additional NUL-separated UTF-8 field containing a JSON array of up to 2,048 journey events, covered by the same CRC. The journal retains the original catch species, level and method, battles, losses, notes and fallen member IDs across copies and imports. The catch event ID is the roster identity. Badges and the rival team are derived from events. Runs without a journal still encode as versions 1–3.
 
 The offline guide uses [Red wild encounter tables](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data/wild) and [trainer parties](https://github.com/pret/pokered/blob/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data/trainers/parties.asm). It combines floors by named location, deduplicates levels within each encounter method and selects Red entries where Red and Blue differ. The three rival team variants correspond to choosing Charmander, Squirtle or Bulbasaur, in that order. Suggested caps use the highest level on each boss team. The guide also lists selected gifts and fixed encounters.
+
+## Schema 5 • Causes of death
+
+The byte layout matches version 4. A battle can carry an optional `causes` object keyed by the IDs in its `deaths` list. Values are trimmed single-line strings of up to 120 UTF-16 code units. An omitted key means no cause was entered. Recording a cause for a manually boxed Pokémon creates a standalone `death` event with step `Dead` and one member ID. Corrections apply to the most recent death of that member and leave previous battles intact. Files without these extensions retain the earlier schema.

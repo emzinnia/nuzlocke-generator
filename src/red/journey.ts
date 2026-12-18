@@ -100,12 +100,13 @@ export function teamAt(step: string, starter?: string) {
 export type Entry = {
   id: string;
   step: string;
-  kind: "catch" | "miss" | "skip" | "win" | "loss" | "note";
+  kind: "catch" | "miss" | "skip" | "win" | "loss" | "note" | "death";
   species?: string;
   method?: string;
   level?: number;
   opponent?: string;
   deaths?: string[];
+  causes?: Record<string, string>;
   note?: string;
 };
 export const maxEntries = 2048;
@@ -113,8 +114,16 @@ const uuid = (s: string) =>
   typeof s === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s);
 const clean = (s: unknown, max: number) =>
   typeof s === "string" && !!s.trim() && s.length <= max && !/[\x00-\x1f]/.test(s);
+export const maxCause = 120;
+export const validCause = (value: unknown) =>
+  typeof value === "string" && value === value.trim() && clean(value, maxCause);
 export function validEntry(e: Entry) {
-  if (!e || !uuid(e.id) || !steps.includes(e.step) || (e.note !== undefined && !clean(e.note, 240)))
+  if (
+    !e ||
+    !uuid(e.id) ||
+    (e.kind === "death" ? e.step !== "Dead" : !steps.includes(e.step)) ||
+    (e.note !== undefined && !clean(e.note, 240))
+  )
     return false;
   if (
     Object.keys(e).some(
@@ -128,24 +137,39 @@ export function validEntry(e: Entry) {
           "level",
           "opponent",
           "deaths",
+          "causes",
           "note",
         ].includes(k),
     )
   )
     return false;
-  if (e.kind === "win" || e.kind === "loss") {
+  if (e.kind === "win" || e.kind === "loss" || e.kind === "death") {
+    if (!Array.isArray(e.deaths)) return false;
+    if (
+      e.causes !== undefined &&
+      (!e.causes ||
+        typeof e.causes !== "object" ||
+        Array.isArray(e.causes) ||
+        !Object.entries(e.causes).every(
+          ([id, value]) => e.deaths!.includes(id) && validCause(value),
+        ))
+    )
+      return false;
     return (
       e.species === undefined &&
       e.method === undefined &&
       e.level === undefined &&
-      (e.opponent === undefined ? !!trainers[e.step] : clean(e.opponent, 60)) &&
-      Array.isArray(e.deaths) &&
+      (e.kind === "death"
+        ? e.deaths.length === 1 && e.opponent === undefined && e.note === undefined
+        : e.opponent === undefined
+          ? !!trainers[e.step]
+          : clean(e.opponent, 60)) &&
       e.deaths.length <= 6 &&
       new Set(e.deaths).size === e.deaths.length &&
       e.deaths.every((id) => clean(id, 64))
     );
   }
-  if (e.deaths !== undefined || e.opponent !== undefined) return false;
+  if (e.deaths !== undefined || e.causes !== undefined || e.opponent !== undefined) return false;
   if (e.kind === "catch") {
     if (typeof e.species !== "string" || typeof e.method !== "string" || !Number.isInteger(e.level))
       return false;

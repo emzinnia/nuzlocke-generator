@@ -13,7 +13,7 @@ For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or st
 Use the step menu to preview any area or fight. The guide suggests a route through Kanto and advances after each encounter or victory. Click a badge to preview that Gym. Rival teams follow your original starter, even after evolution. The next level cap is the highest level on the upcoming leader or League team. You can level past it.
 
 - Choose an encounter method and level, then click a species to add it to the party or the first box if the party is full. **Missed encounter** uses the area's encounter. **Skip** leaves it open for later. Each location has one guided encounter across all methods and floors. You can add extra catches manually.
-- **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. A win against a featured Gym Leader awards the badge. Use **Note** for items, story events and house rules.
+- **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. Each checked Pokémon gets an optional **Cause of death** field. To add or correct a cause later, select that Pokémon and edit its details. This also works for Pokémon you manually move to a box named **Dead**. Fight notes stay separate. A win against a featured Gym Leader awards the badge. Use **Note** for items, story events and house rules.
 - Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games hides the Red guide until you switch back.
 
 ### Roster
