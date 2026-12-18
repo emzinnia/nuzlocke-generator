@@ -188,27 +188,72 @@ h3 {
   letter-spacing: -0.15px;
 }
 #picker {
+  margin: 16px -4px 28px;
+  padding: 4px;
+  max-height: min(42dvh, 410px);
+  overflow: auto;
+}
+#picker [data-location] {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  margin: 16px 0 28px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
+  border-radius: var(--control-radius);
+}
+#picker [data-location] + [data-location] {
+  margin-top: 14px;
 }
 #picker h2 {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
   margin-bottom: 6px;
 }
-#picker h2:not(:first-child) {
-  margin-top: 12px;
+#picker .empty {
+  min-height: 38px;
+  align-items: center;
+  border: 1px dashed var(--border-hover);
+  color: var(--muted);
+  padding: 6px 10px;
+}
+#picker .empty h2 {
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
+}
+#picker .over {
+  background: var(--selected);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 #picker button {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
   display: grid;
   place-items: center;
   padding: 0;
   border-color: transparent;
   height: 38px;
 }
+#picker.dragging-member,
+#picker.dragging-member button {
+  cursor: grabbing;
+}
+#picker .moving {
+  opacity: 0.35;
+}
+.drag-sprite {
+  pointer-events: none;
+  position: fixed;
+  left: -28px;
+  top: -42px;
+  width: 56px;
+  z-index: 10;
+  image-rendering: pixelated;
+  filter: url(#sprite-outline);
+}
 #picker img {
+  pointer-events: none;
   width: 100%;
   max-width: 40px;
 }
@@ -477,7 +522,7 @@ ol {
     padding: 16px;
   }
   #picker {
-    margin: 8px 0 14px;
+    margin: 8px -4px 14px;
   }
   #picker img {
     width: min(100%, 40px);

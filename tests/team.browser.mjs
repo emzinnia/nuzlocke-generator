@@ -914,7 +914,7 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   await a.locator("#picker [title=Pikachu]").click();
   await select.selectOption(id);
   await synced(a);
-  assert.equal(await a.locator("#picker h2").count(), 2);
+  assert.equal(await a.locator("#picker [data-location]:not(.empty)").count(), 2);
   await a.setViewportSize({ width: 375, height: 740 });
   assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const menu = async (selector) => {
@@ -939,6 +939,70 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   assert.equal(await select.inputValue(), id);
   await select.selectOption("party");
   await synced(a);
-  assert.ok(await group(a, "Hall of Fame").isHidden());
+  assert.ok(await a.locator("#picker .empty").getByText("Hall of Fame").isVisible());
   assert.equal(await select.locator("option", { hasText: "Hall of Fame" }).count(), 1);
+});
+
+test("roster drags move the grabbed member, sync once and cancel without edits", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page();
+  const b = await f.page();
+  const party = a.locator('#picker [data-location="party"]');
+  const box = a.locator('#picker [data-location="0"]');
+  const pika = a.locator("#picker [title=Pikachu]");
+  await pika.dragTo(box);
+  await b.locator('#picker [data-location="0"] [title=Pikachu]').waitFor();
+  await synced(a);
+  await named(a, "Watt");
+  assert.equal(await a.locator("#slot").inputValue(), "0");
+  assert.equal(await a.locator("ol li").count(), 2);
+  await pika.dragTo(box);
+  await pika.dragTo(a.locator("#name"));
+  await pika.hover();
+  await a.mouse.down();
+  await party.hover();
+  await a.locator("#picker .over").waitFor();
+  await a.keyboard.press("Escape");
+  await a.mouse.up();
+  assert.equal(await a.locator(".drag-sprite").count(), 0);
+  assert.equal(await a.locator("ol li").count(), 2);
+  await a.locator("#slot").selectOption("new");
+  await a.getByLabel("Box name").fill("Champs");
+  await a.locator("#box-dialog [type=submit]").click();
+  await synced(a);
+  await pika.dragTo(box);
+  await pika.dragTo(party);
+  await synced(a);
+  await b.locator('#picker [data-location="party"] [title=Pikachu]').waitFor();
+  assert.equal(await a.locator("ol li").count(), 5);
+  assert.equal(await a.locator("#slot").inputValue(), "party");
+});
+
+test("touch moves a sprite into an empty party and persists offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="blue"]').click();
+  await titleRun(p, "Touch");
+  await synced(p);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const session = await p.context().newCDPSession(p);
+  const touch = async (type, locator) => {
+    const rect = locator && await locator.boundingBox();
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: rect ? [{ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }] : [],
+    });
+  };
+  await p.locator("#picker").scrollIntoViewIfNeeded();
+  await touch("touchStart", p.locator("#picker [title=Bulbasaur]"));
+  await touch("touchMove", p.locator('#picker [data-location="party"]'));
+  await touch("touchEnd");
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator('#picker [data-location="party"] [title=Bulbasaur]').waitFor();
+  await p.getByRole("img", { name: "Bulbasaur Lv. 1" }).waitFor();
 });

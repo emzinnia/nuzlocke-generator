@@ -1,3 +1,4 @@
+import { rosterDrag } from "./roster-drag.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { maxBoxes, validBoxName } from "./save.ts";
 import type { Client } from "./sync.ts";
@@ -14,16 +15,24 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   let run: Run, member: Member;
   let previous = "";
 
-  function move(destination: string, base = member.versions.slot) {
-    client().change({
+  function move(destination: string, source = member, base = source.versions.slot) {
+    return client().change({
       id: crypto.randomUUID(),
       runId: run.id,
       field: "slot",
-      member: member.id,
+      member: source.id,
       value: destination === "0" ? 0 : destination,
       base,
     });
   }
+
+  const cancelDrag = rosterDrag(picker, (button, destination) => {
+    const source = run.members[buttons.indexOf(button)];
+    if (source && !run.deleted && move(destination, source)) {
+      button.click();
+      button.scrollIntoView({ block: "nearest" });
+    }
+  });
 
   select.onchange = () => {
     const value = select.value;
@@ -69,7 +78,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
         })
       )
         return;
-      if (!renaming) move(id, base);
+      if (!renaming) move(id, member, base);
       dialog.close();
     };
     dialog.showModal();
@@ -80,8 +89,14 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   return (next: Run, selected: Member) => {
     run = next;
     member = selected;
-    const signature = JSON.stringify([run.boxes, run.members.map((m) => [m.slot, m.box])]);
+    const signature = JSON.stringify([
+      run.id,
+      run.deleted,
+      run.boxes,
+      run.members.map((m) => [m.id, m.slot, m.box]),
+    ]);
     if (signature !== previous) {
+      cancelDrag();
       previous = signature;
       const options = run.boxes.map((box) => new Option(box.name, box.id));
       if (run.boxes.length < maxBoxes) options.push(new Option("New box…", "new"));
@@ -90,15 +105,20 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       const groups = document.createDocumentFragment();
       const byMember = new Map(run.members.map((m, i) => [m, buttons[i]]));
       const boxed = boxedMembers(run.members);
-      function group(name: string, members: Member[]) {
-        if (!members.length) return;
+      function group(id: string, name: string, members: Member[]) {
+        const row = document.createElement("div");
+        row.dataset.location = id;
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", name);
+        row.classList.toggle("empty", !members.length);
         const heading = document.createElement("h2");
         heading.textContent = name;
-        groups.append(heading);
-        for (const m of members) groups.append(byMember.get(m)!);
+        row.append(heading);
+        for (const m of members) row.append(byMember.get(m)!);
+        groups.append(row);
       }
-      group("Party", partyMembers(run.members));
-      for (const box of run.boxes) group(box.name, boxed.get(box.id) ?? []);
+      group("party", "Party", partyMembers(run.members));
+      for (const box of run.boxes) group(box.id, box.name, boxed.get(box.id) ?? []);
       picker.replaceChildren(groups);
     }
     select.value = locationOf(member);
