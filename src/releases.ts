@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.11",
+    notes: [
+      "Dark mode now uses a true black workspace and neutral controls. Green highlights focus and sync status.",
+    ],
+  },
+  {
     version: "2.0.0-beta.10",
     notes: [
       "Record a cause of death for each Pokémon in a fight. Select a fallen Pokémon to add or edit its cause later, including in a box named Dead.",
