@@ -6,6 +6,14 @@ import { boxedMembers, partyMembers, openPartySlot } from "./utils/pokemon.ts";
 
 export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   const picker = document.querySelector<HTMLElement>("#picker")!;
+  const sheet = document.querySelector<HTMLButtonElement>("#sheet")!;
+  sheet.onclick = () => {
+    const enabled = picker.classList.toggle("sheet");
+    sheet.ariaPressed = String(enabled);
+    sheet.ariaLabel = enabled ? "Box Mode" : "Spreadsheet Mode";
+    sheet.querySelector("span")!.textContent = sheet.ariaLabel;
+    picker.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+  };
   const select = document.querySelector<HTMLSelectElement>("#slot")!;
   const dialog = document.querySelector<HTMLDialogElement>("#box-dialog")!;
   const form = dialog.querySelector("form")!;
@@ -98,6 +106,14 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
     ]);
     if (signature !== previous) {
       cancelDrag();
+      const folded = new Set(
+        Array.from(
+          picker.querySelectorAll<HTMLDetailsElement>("details:not([open])"),
+          (row) => row.dataset.location,
+        ),
+      );
+      if (run.id !== picker.dataset.run) folded.clear();
+      picker.dataset.run = run.id;
       previous = signature;
       const options = run.boxes.map((box) => new Option(box.name, box.id));
       if (run.boxes.length < maxBoxes) options.push(new Option("New box…", "new"));
@@ -107,7 +123,8 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       const byMember = new Map(run.members.map((m, i) => [m, buttons[i]]));
       const boxed = boxedMembers(run.members);
       function group(id: string, name: string, members: Member[]) {
-        const row = document.createElement("div");
+        const row = document.createElement("details");
+        row.open = !folded.has(id);
         row.dataset.location = id;
         if (id === "party" && !openPartySlot(run.members)) row.classList.add("full");
         row.setAttribute("role", "group");
@@ -115,13 +132,21 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
         row.classList.toggle("empty", !members.length);
         const heading = document.createElement("h2");
         heading.textContent = name;
-        row.append(heading);
-        for (const m of members) row.append(byMember.get(m)!);
+        const summary = document.createElement("summary");
+        summary.append(heading);
+        const slots = document.createElement("div");
+        slots.className = "slots";
+        for (const m of members) slots.append(byMember.get(m)!);
+        row.append(summary, slots);
         groups.append(row);
       }
       group("party", "Party", partyMembers(run.members));
       for (const box of run.boxes) group(box.id, box.name, boxed.get(box.id) ?? []);
       picker.replaceChildren(groups);
+    }
+    if (picker.dataset.selection !== member.id + locationOf(member)) {
+      picker.dataset.selection = member.id + locationOf(member);
+      buttons[run.members.indexOf(member)].closest("details")!.open = true;
     }
     const full = !member.slot && !openPartySlot(run.members);
     const party = select.options[0];

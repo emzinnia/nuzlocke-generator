@@ -1,5 +1,6 @@
 @import "./ui/index.css";
 @import "./header.css";
+@import "./boxes.css";
 
 body,
 h1,
@@ -94,9 +95,6 @@ dialog::backdrop {
   width: 36px;
   border: 0;
   color: var(--muted);
-}
-#picker img {
-  image-rendering: pixelated;
 }
 main {
   display: grid;
@@ -243,80 +241,6 @@ h3 {
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.15px;
-}
-#picker {
-  margin: 16px -4px 8px;
-  padding: 4px;
-  max-height: min(42dvh, 410px);
-  overflow: auto;
-}
-#picker [data-location] {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 2px;
-  border-radius: var(--control-radius);
-}
-#picker [data-location] + [data-location] {
-  margin-top: 14px;
-}
-#picker h2 {
-  grid-column: 1 / -1;
-  overflow-wrap: anywhere;
-  margin-bottom: 6px;
-}
-#picker .empty {
-  min-height: 38px;
-  align-items: center;
-  border: 1px dashed var(--border-hover);
-  color: var(--muted);
-  padding: 6px 10px;
-}
-#picker .empty h2 {
-  font-size: 13px;
-  font-weight: 500;
-  margin: 0;
-}
-#picker .over {
-  background: var(--selected);
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-#picker button {
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  cursor: grab;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-color: transparent;
-  height: 38px;
-}
-#picker.dragging-member,
-#picker.dragging-member button {
-  cursor: grabbing;
-}
-#picker .moving {
-  opacity: 0.35;
-}
-.drag-sprite {
-  pointer-events: none;
-  position: fixed;
-  left: -28px;
-  top: -42px;
-  width: 56px;
-  z-index: 10;
-  image-rendering: pixelated;
-  filter: url(#sprite-outline);
-}
-#picker img {
-  pointer-events: none;
-  width: 100%;
-  max-width: 40px;
-}
-#picker [aria-pressed="true"] {
-  background: var(--selected);
-  border-color: var(--selected-line);
 }
 h3 {
   margin: 0 0 16px;
@@ -551,12 +475,6 @@ ol {
   }
   section {
     padding: 16px;
-  }
-  #picker {
-    margin: 8px -4px;
-  }
-  #picker img {
-    width: min(100%, 40px);
   }
   #details form {
     display: grid;
@@ -1032,26 +950,6 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
 }
 
 
-#picker .full.over {
-  background: var(--subtle);
-  outline-color: var(--border-hover);
-  cursor: not-allowed;
-}
-#picker .full.over h2::after {
-  content: " · Full";
-  color: var(--muted);
-  font-weight: normal;
-}
-#add-pokemon {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 500;
-  margin-bottom: 22px;
-}
 #pokemon-dialog {
   width: min(530px, 100% - 24px);
   padding: 20px;

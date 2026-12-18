@@ -92,16 +92,23 @@
             aria-haspopup="dialog"
             aria-labelledby="version-label game-version"
           ></button>
+          <div id="roster-actions">
+            <button type="button" id="add-pokemon" aria-haspopup="dialog" aria-controls="pokemon-dialog">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h4m12 0h4M8 12h8m-4-4v8" />
+              </svg>
+              Add New Pokémon
+            </button>
+            <button type="button" id="sheet" aria-label="Spreadsheet Mode" data-tooltip aria-pressed="false">
+              <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="2" y="2" width="16" height="16" rx="1"/>
+                <path d="M7 2v16m6-16v16M2 7h16M2 13h16"/>
+              </svg>
+              <span>Spreadsheet Mode</span>
+            </button>
+          </div>
           <div id="picker"></div>
-          <button type="button" id="add-pokemon" aria-haspopup="dialog" aria-controls="pokemon-dialog">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7">
-              <circle cx="12" cy="12" r="10" fill="var(--surface)" />
-              <path d="M2 12a10 10 0 0 1 20 0Z" fill="#ef5056" />
-              <circle cx="12" cy="12" r="5.7" fill="var(--surface)" />
-              <path d="M9.3 12h5.4M12 9.3v5.4" stroke-linecap="round" />
-            </svg>
-            Add New Pokémon
-          </button>
           <h3 id="species"></h3>
           <form>
             <label>Nickname<input id="name" maxlength="16" autocomplete="off" /></label>

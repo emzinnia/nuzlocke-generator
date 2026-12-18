@@ -1,0 +1,213 @@
+#details {
+  container-type: inline-size;
+}
+#roster-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+#roster-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: white;
+  height: 32px;
+  border: 1px solid #0002;
+  border-radius: 5px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+#add-pokemon {
+  background: #13874c;
+}
+#sheet {
+  background: #4e65d5;
+}
+#roster-actions button:hover:enabled {
+  filter: brightness(0.92);
+}
+#roster-actions button:focus-visible {
+  outline-offset: 2px;
+}
+@container (max-width:316px) {
+  #add-pokemon {
+    flex: 1;
+  }
+  #sheet {
+    width: 36px;
+  }
+  #sheet span {
+    display: none;
+  }
+}
+#picker {
+  margin: 0 -4px 18px;
+  padding: 4px;
+  max-height: min(44dvh, 450px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#picker [data-location] + [data-location] {
+  margin-top: 12px;
+}
+#picker summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 4px;
+}
+#picker summary::-webkit-details-marker {
+  display: none;
+}
+#picker h2 {
+  font-weight: 500;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#picker h2::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  mask: var(--chevron) center / contain no-repeat;
+  margin-left: 3px;
+  background: var(--border-hover);
+  transform: rotate(-90deg);
+}
+#picker details[open] h2::after {
+  transform: none;
+}
+#picker .slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(38px, 16%), 1fr));
+  justify-items: center;
+  align-content: start;
+  min-height: clamp(108px, 44cqi, 214px);
+  border-radius: 7px;
+  margin-top: 6px;
+  padding: 6px;
+  background:
+    linear-gradient(light-dark(#ffffff0c, #122c30a8), light-dark(#ffffff0c, #122c30a8)),
+    url("./assets/img/box/route-1.png") center / cover;
+  box-shadow: inset 0 0 0 1px #0000000c;
+}
+#picker [data-location="party"] .slots {
+  min-height: 50px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#picker .over {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#picker .full.over {
+  outline-color: var(--border-hover);
+  cursor: not-allowed;
+}
+#picker .full.over h2::before {
+  content: "Full · ";
+  color: var(--muted);
+}
+#picker button {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 42px;
+  border-radius: 3px;
+  height: 38px;
+}
+#picker button:hover {
+  background: #ffffff35;
+}
+#picker button[aria-pressed="true"] {
+  outline: 2px dashed white;
+  outline-offset: -2px;
+  background: #38b98752;
+  box-shadow: inset 0 0 0 2px #2356374a;
+}
+#picker button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+#picker img {
+  pointer-events: none;
+  width: 100%;
+  max-width: 40px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#picker.dragging-member,
+#picker.dragging-member button {
+  cursor: grabbing;
+}
+#picker .moving {
+  opacity: 0.35;
+}
+.drag-sprite {
+  pointer-events: none;
+  position: fixed;
+  left: -28px;
+  top: -42px;
+  width: 56px;
+  z-index: 10;
+  image-rendering: pixelated;
+  filter: url(#sprite-outline);
+}
+#picker.sheet .slots {
+  display: block;
+  padding: 0;
+  background: var(--subtle);
+  min-height: 38px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+#picker.sheet button {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  height: 36px;
+  max-width: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--text);
+  padding: 0 6px;
+  font-size: 12px;
+  gap: 5px;
+}
+#picker.sheet img {
+  height: 30px;
+}
+#picker.sheet button::before {
+  content: attr(data-label);
+  grid-column: 2;
+  grid-row: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+  width: 100%;
+  white-space: nowrap;
+}
+#picker.sheet button::after {
+  content: attr(data-level);
+  color: var(--muted);
+}
+#picker.sheet button:hover {
+  background: var(--hover);
+}
+#picker.sheet button[aria-pressed="true"] {
+  background: var(--selected);
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}

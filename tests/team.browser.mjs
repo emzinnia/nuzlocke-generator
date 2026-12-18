@@ -1302,3 +1302,27 @@ test("the themed header centers the run name and copies a working local link", a
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
+
+test("box artwork, folding and spreadsheet rows preserve the roster and selection", async (t) => {
+  const p = await (await fixture(t)).page();
+  const box = p.locator('#picker [data-location="0"]');
+  await p.locator("#slot").selectOption("0");
+  const pip = box.locator('[data-species="Pidgey"]');
+  await pip.waitFor();
+  assert.equal(await pip.evaluate(el => getComputedStyle(el).outlineStyle), "dashed");
+  const art = () => box.locator(".slots").evaluate(el => getComputedStyle(el).backgroundImage);
+  assert.match(await art(), /url\(/);
+  await p.emulateMedia({colorScheme:"dark"});
+  assert.match(await art(), /url\(/);
+  await box.locator("summary").click();
+  assert.ok(await pip.isHidden());
+  await box.locator("summary").click();
+  await p.locator("#sheet").click();
+  assert.equal(await art(), "none");
+  await pip.click();
+  await p.locator("#up").click();
+  assert.equal(await pip.getAttribute("data-level"), "Lv. 4");
+  await p.locator("#sheet").click();
+  assert.equal(await pip.getAttribute("aria-pressed"), "true");
+  await synced(p);
+});

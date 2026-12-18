@@ -139,7 +139,11 @@ function display(next: View) {
   find("#count").textContent = String(view.count);
   buttons.forEach((button, i) => {
     const label = memberLabel(view.run.members[i]);
-    if (button.dataset.tooltip !== label) button.dataset.tooltip = label;
+    if (button.dataset.tooltip !== label) {
+      button.dataset.tooltip = label;
+      button.dataset.label = label.split(" · Lv. ")[0];
+      button.dataset.level = "Lv. " + view.run.members[i].level;
+    }
     const pressed = String(i === selected);
     if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
   });
