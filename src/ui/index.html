@@ -8,6 +8,7 @@
     <link rel="icon" href="/assets/pokeball.png" />
     <link rel="stylesheet" href="./index.css" />
     <link rel="stylesheet" href="./preview.css" />
+    <script type="module" src="./tooltip.ts"></script>
   </head>
   <body>
     <main>
@@ -83,6 +84,10 @@
         </div>
         <button type="reset">Reset</button>
       </form>
+      <div class="tooltip-example">
+        <h3>Tooltip</h3>
+        <button type="button" aria-label="Fit to view" data-tooltip>100%</button>
+      </div>
     </template>
     <script>
       const example = document.querySelector("template");

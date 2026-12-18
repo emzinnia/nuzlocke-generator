@@ -101,3 +101,11 @@ button {
     gap: 4px;
   }
 }
+.tooltip-example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}

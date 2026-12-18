@@ -36,10 +36,11 @@ Click the version in the top right to read the latest notes or select a previous
 
 ## Component library
 
-[Preview both themes and native selects](https://v2.nuzlocke-generator.localhost/ui/) independently of the editor. The preview uses the same [UI stylesheet](src/ui/index.css). It does not connect to a run or change saved settings.
+[Preview both themes, native selects and tooltips](https://v2.nuzlocke-generator.localhost/ui/) independently of the editor. The preview uses the same [UI stylesheet](src/ui/index.css). It does not connect to a run or change saved settings.
 
 - Use [semantic color and sizing tokens](src/ui/tokens.css) in components. System follows the device. Set `data-theme="dark"` or `data-theme="light"` on a container to preview a mode. The editor stores the choice from **Settings → Theme** locally. The portrait and PNG retain their original colors.
 - Use a labeled HTML `select` with ordinary options. [Select styles](src/ui/select.css) apply automatically to single-choice controls without a `size` attribute. Native keyboard, touch, disabled and form behavior stay in place. Desktop browsers supporting `base-select` also get the themed popup. For compact filters, allow space for the longest label and icon.
+- Import [tooltip.ts](src/ui/tooltip.ts) once per page. Use `data-tooltip="Manage Nuzlockes"` for a short hint or a bare `data-tooltip` to reuse an icon button’s `aria-label`. Keep essential information visible without hovering. Tooltips open on hover or keyboard focus and dismiss with Escape.
 - Use `disabled` for unavailable options and `aria-invalid="true"` for errors. Reset invalid state after correction.
 
 ```html

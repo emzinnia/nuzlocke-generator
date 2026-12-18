@@ -2,6 +2,7 @@
 @import "./controls.css";
 
 @import "./select.css";
+@import "./tooltip.css";
 
 * {
   box-sizing: border-box;

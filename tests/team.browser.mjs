@@ -1194,3 +1194,32 @@ test("stacked panels resize vertically by touch and preserve desktop widths", as
   await p.locator('.splitter[aria-controls="timeline"][aria-orientation="vertical"]').waitFor();
   assert.equal((await details.boundingBox()).width, width);
 });
+
+test("shared tooltips work with hover, keyboard, dismissal and both component themes", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.goto(new URL("/ui/", p.url()).href);
+  const tip = p.getByRole("tooltip");
+  const example = p.getByRole("button", { name: "Fit to view" });
+  const light = example.first(), dark = example.last();
+  await light.hover();
+  await tip.waitFor();
+  assert.equal(await tip.innerText(), "Fit to view");
+  const background = await tip.evaluate(el => getComputedStyle(el).backgroundColor);
+  await tip.hover();
+  await p.waitForTimeout(180);
+  assert.equal(await tip.count(), 1);
+  await p.keyboard.press("Escape");
+  assert.equal(await tip.count(), 0);
+  await dark.hover();
+  await tip.waitFor();
+  assert.notEqual(await tip.evaluate(el => getComputedStyle(el).backgroundColor), background);
+  await dark.click();
+  assert.equal(await tip.count(), 0);
+  await p.keyboard.press("Shift+Tab");
+  await p.keyboard.press("Tab");
+  await tip.waitFor();
+  assert.ok(await dark.evaluate(el => document.activeElement === el));
+  await p.keyboard.press("Escape");
+  assert.equal(await tip.count(), 0);
+  assert.ok(await dark.evaluate(el => document.activeElement === el));
+});
