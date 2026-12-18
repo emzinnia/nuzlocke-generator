@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.7",
+    notes: [
+      "Hide Pokémon details or the timeline with the panel icons. Hide both for a full-width preview.",
+      "Drag a divider to resize a panel. Double-click to reset it, or use the arrow keys to fine-tune its size.",
+      "Your browser remembers the layout. On narrow screens, drag the bottom edge of a stacked panel to adjust its height.",
+    ],
+  },
+  {
     version: "2.0.0-beta.6",
     notes: [
       "Use Add New Pokémon to search by name or Pokédex number and choose Party or a box.",
