@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.8",
+    notes: [
+      "Hover over a control or focus it with the keyboard to see a tooltip. Press Escape to dismiss it.",
+      "Party and box sprites show the Pokémon’s nickname, species and level. Hover over a team in your library to see the same details.",
+    ],
+  },
+  {
     version: "2.0.0-beta.7",
     notes: [
       "Hide Pokémon details or the timeline with the panel icons. Hide both for a full-width preview.",
