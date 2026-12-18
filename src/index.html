@@ -77,41 +77,48 @@
       <button id="show-library">Nuzlockes</button>
     </div>
     <main>
-      <section id="details" aria-label="Pokémon details">
-        <h2 id="version-label">Game Version</h2>
-        <button
-          id="game-version"
-          class="game-choice"
-          aria-haspopup="dialog"
-          aria-labelledby="version-label game-version"
-        ></button>
-        <div id="picker"></div>
-        <button type="button" id="add-pokemon" aria-haspopup="dialog" aria-controls="pokemon-dialog">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7">
-            <circle cx="12" cy="12" r="10" fill="var(--surface)" />
-            <path d="M2 12a10 10 0 0 1 20 0Z" fill="#ef5056" />
-            <circle cx="12" cy="12" r="5.7" fill="var(--surface)" />
-            <path d="M9.3 12h5.4M12 9.3v5.4" stroke-linecap="round" />
-          </svg>
-          Add New Pokémon
+      <div class="sidebar">
+        <button type="button" class="panel-toggle" aria-controls="details" aria-expanded="true">
+          <span>Pokémon details</span>
         </button>
-        <h3 id="species"></h3>
-        <form>
-          <label>Nickname<input id="name" maxlength="16" autocomplete="off" /></label>
-          <label for="level">Level</label>
-          <div class="step">
-            <button type="button" id="down" aria-label="Decrease level">−</button>
-            <input type="number" id="level" min="1" max="100" inputmode="numeric" />
-            <button type="button" id="up" aria-label="Increase level">+</button>
+        <section id="details" aria-label="Pokémon details">
+          <h2 id="version-label">Game Version</h2>
+          <button
+            id="game-version"
+            class="game-choice"
+            aria-haspopup="dialog"
+            aria-labelledby="version-label game-version"
+          ></button>
+          <div id="picker"></div>
+          <button type="button" id="add-pokemon" aria-haspopup="dialog" aria-controls="pokemon-dialog">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7">
+              <circle cx="12" cy="12" r="10" fill="var(--surface)" />
+              <path d="M2 12a10 10 0 0 1 20 0Z" fill="#ef5056" />
+              <circle cx="12" cy="12" r="5.7" fill="var(--surface)" />
+              <path d="M9.3 12h5.4M12 9.3v5.4" stroke-linecap="round" />
+            </svg>
+            Add New Pokémon
+          </button>
+          <h3 id="species"></h3>
+          <form>
+            <label>Nickname<input id="name" maxlength="16" autocomplete="off" /></label>
+            <label for="level">Level</label>
+            <div class="step">
+              <button type="button" id="down" aria-label="Decrease level">−</button>
+              <input type="number" id="level" min="1" max="100" inputmode="numeric" />
+              <button type="button" id="up" aria-label="Increase level">+</button>
+            </div>
+            <label>Location<select id="slot"></select></label>
+          </form>
+          <div id="conflict" hidden role="alert">
+            <p></p>
+            <button id="theirs">Keep shared</button>
+            <button id="mine">Use mine</button>
           </div>
-          <label>Location<select id="slot"></select></label>
-        </form>
-        <div id="conflict" hidden role="alert">
-          <p></p>
-          <button id="theirs">Keep shared</button>
-          <button id="mine">Use mine</button>
-        </div>
-      </section>
+        </section>
+        <div class="splitter" role="separator" tabindex="0" aria-controls="details"
+          aria-label="Pokémon details" title="Drag to resize · Double-click to reset"></div>
+      </div>
       <section id="result" aria-label="Rendered team">
         <div
           id="viewport"
@@ -144,10 +151,17 @@
         </div>
         <span id="export-error" role="alert" hidden>PNG download failed. Try again.</span>
       </section>
-      <section id="timeline" aria-label="Run timeline">
-        <h2>Timeline</h2>
-        <ol></ol>
-      </section>
+      <div class="sidebar">
+        <button type="button" class="panel-toggle" aria-controls="timeline" aria-expanded="true">
+          <span>Run timeline</span>
+        </button>
+        <section id="timeline" aria-label="Run timeline">
+          <h2>Timeline</h2>
+          <ol></ol>
+        </section>
+        <div class="splitter" role="separator" tabindex="0" aria-controls="timeline"
+          aria-label="Run timeline" title="Drag to resize · Double-click to reset"></div>
+      </div>
     </main>
     <dialog id="library" aria-labelledby="library-heading">
       <div class="bar">

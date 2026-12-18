@@ -20,6 +20,8 @@ Use **Export save…** to download a portable `.nuz` snapshot of the active team
 
 Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to a box, then back to Party. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
 
+Drag a sidebar divider to resize it, or focus the divider and use the arrow keys. Double-click a divider to reset it. Use each panel’s icon to hide or reopen it. Stacked panels resize vertically. These preferences stay in this browser and do not change anyone else’s layout.
+
 Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300%. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
 
 **Download PNG** saves the whole 1440 × 1080 party portrait, including pending local edits, regardless of pan or zoom.

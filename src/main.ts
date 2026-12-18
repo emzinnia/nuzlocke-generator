@@ -1,3 +1,4 @@
+import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
 import art from "virtual:roster-art";
 import { locations } from "./locations.ts";
@@ -15,6 +16,8 @@ const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
 const name = find<HTMLInputElement>("#name");
 const level = find<HTMLInputElement>("#level");
 const status = find("#status");
+const showDetails = sidebar("details");
+sidebar("timeline");
 navigation(find("#viewport"));
 const draw = preview(find("#stage"));
 
@@ -153,6 +156,7 @@ function display(next: View) {
     }),
   );
   const edit = view.conflict;
+  if (edit && find("#conflict").hidden) showDetails();
   find("#conflict").hidden = !edit;
   if (edit && "action" in edit && edit.action === "box") {
     const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);

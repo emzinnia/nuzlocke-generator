@@ -99,6 +99,7 @@ test("independent edits, offline reload, conflicts and process death", async (t)
   await a.context().setOffline(true);
   await a.getByText("Offline", { exact: true }).waitFor();
   await rename(a, "Cloud");
+  await a.getByRole("button", { name: "Hide Pokémon details" }).click();
   await rename(b, "Wind");
   await synced(b);
   await a.context().setOffline(false);
@@ -1101,4 +1102,95 @@ test("adding a Pokémon offline works in a named box and the party, including PN
   await fresh.locator('#picker [data-location="party"] [title=Pecharunt]').click();
   await named(fresh, "Pecharunt");
   assert.equal(await fresh.locator("#picker button").count(), 8);
+});
+
+test("sidebar dividers resize independently, cancel, reset and remember the layout", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  const details = p.locator("#details"), timeline = p.locator("#timeline");
+  const left = p.getByRole("separator", { name: "Pokémon details" });
+  const right = p.getByRole("separator", { name: "Run timeline" });
+  const width = async (locator) => Math.round((await locator.boundingBox()).width);
+  const original = await width(details);
+  const other = await width(timeline);
+  async function drag(handle, dx, cancel = false) {
+    const { x, y, width, height } = await handle.boundingBox();
+    await p.mouse.move(x + width / 2, y + height / 2);
+    await p.mouse.down();
+    await p.mouse.move(x + width / 2 + dx, y + height / 2, { steps: 4 });
+    if (cancel) await p.keyboard.press("Escape");
+    await p.mouse.up();
+  }
+  await drag(left, 70);
+  assert.equal(await width(details), original + 70);
+  await drag(right, -64);
+  assert.equal(await width(timeline), other + 64);
+  await drag(left, 90, true);
+  assert.equal(await width(details), original + 70);
+  await right.press("ArrowLeft");
+  assert.equal(await width(timeline), other + 74);
+  await p.locator("#zoom-in").click();
+  await p.getByRole("button", { name: "Hide Pokémon details" }).click();
+  assert.equal(await details.isVisible(), false);
+  await right.press("Enter");
+  assert.equal(await timeline.isVisible(), false);
+  assert.equal(await width(p.locator("#result")), 1280);
+  assert.equal(await p.locator("#zoom-reset").innerText(), "125%");
+  const toolbar = await p.locator("#tools").boundingBox();
+  assert.ok(Math.abs(toolbar.x + toolbar.width / 2 - 640) < 1);
+  await p.reload();
+  await synced(p);
+  await p.getByRole("button", { name: "Show Pokémon details" }).click();
+  await p.getByRole("button", { name: "Show Run timeline" }).click();
+  assert.equal(await width(details), original + 70);
+  assert.equal(await width(timeline), other + 74);
+  await left.dblclick();
+  assert.equal(await width(details), original);
+  await right.dblclick();
+  assert.equal(await width(timeline), other);
+  await left.press("End");
+  await right.press("End");
+  await p.setViewportSize({ width: 901, height: 800 });
+  await p.waitForFunction(() => document.querySelector("#result").offsetWidth >= 320);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(await p.locator("ol li").allTextContents(), ["Run started"]);
+});
+
+test("stacked panels resize vertically by touch and preserve desktop widths", async (t) => {
+  const p = await (await fixture(t)).page();
+  const session = await p.context().newCDPSession(p);
+  const details = p.locator("#details");
+  const handle = p.getByRole("separator", { name: "Pokémon details" });
+  const timeline = p.getByRole("separator", { name: "Run timeline" });
+  await handle.press("Shift+ArrowRight");
+  const width = (await details.boundingBox()).width;
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.locator('.splitter[aria-controls="details"][aria-orientation="horizontal"]').waitFor();
+  const heading = await p.locator("#version-label").boundingBox();
+  const game = await p.locator("#game-version").boundingBox();
+  assert.ok(heading.y + heading.height + 6 <= game.y);
+  const initial = (await details.boundingBox()).height;
+  await handle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const box = await handle.boundingBox();
+  const touch = (type, y) => session.send("Input.dispatchTouchEvent", {
+    type, touchPoints: y ? [{ x: 180, y }] : [],
+  });
+  await touch("touchStart", box.y + box.height / 2);
+  await touch("touchMove", box.y + box.height / 2 - 80);
+  await touch("touchEnd");
+  assert.ok(Math.abs((await details.boundingBox()).height - initial + 80) <= 1);
+  await timeline.press("ArrowDown");
+  await p.getByRole("button", { name: "Hide Run timeline" }).click();
+  await p.getByRole("button", { name: "Hide Pokémon details" }).click();
+  assert.equal(await p.getByRole("separator").count(), 0);
+  await p.getByRole("button", { name: "Show Run timeline" }).click();
+  await p.getByRole("button", { name: "Show Pokémon details" }).click();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.setViewportSize({ width: 760, height: 812 });
+  await p.locator('.splitter[aria-controls="details"][aria-orientation="vertical"]').waitFor();
+  assert.equal(await timeline.getAttribute("aria-orientation"), "horizontal");
+  assert.equal((await details.boundingBox()).width, width);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.locator('.splitter[aria-controls="timeline"][aria-orientation="vertical"]').waitFor();
+  assert.equal((await details.boundingBox()).width, width);
 });
