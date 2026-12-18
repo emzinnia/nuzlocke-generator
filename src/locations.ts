@@ -2,7 +2,7 @@ import { rosterDrag } from "./roster-drag.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { maxBoxes, validBoxName } from "./save.ts";
 import type { Client } from "./sync.ts";
-import { boxedMembers, partyMembers } from "./utils/pokemon.ts";
+import { boxedMembers, partyMembers, openPartySlot } from "./utils/pokemon.ts";
 
 export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   const picker = document.querySelector<HTMLElement>("#picker")!;
@@ -16,6 +16,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   let previous = "";
 
   function move(destination: string, source = member, base = source.versions.slot) {
+    if (destination === "party" && !openPartySlot(run.members)) return false;
     return client().change({
       id: crypto.randomUUID(),
       runId: run.id,
@@ -108,6 +109,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       function group(id: string, name: string, members: Member[]) {
         const row = document.createElement("div");
         row.dataset.location = id;
+        if (id === "party" && !openPartySlot(run.members)) row.classList.add("full");
         row.setAttribute("role", "group");
         row.setAttribute("aria-label", name);
         row.classList.toggle("empty", !members.length);
@@ -120,6 +122,12 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       group("party", "Party", partyMembers(run.members));
       for (const box of run.boxes) group(box.id, box.name, boxed.get(box.id) ?? []);
       picker.replaceChildren(groups);
+    }
+    const full = !member.slot && !openPartySlot(run.members);
+    const party = select.options[0];
+    if (party.disabled !== full) {
+      party.disabled = full;
+      party.text = full ? "Party (full)" : "Party";
     }
     select.value = locationOf(member);
   };

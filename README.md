@@ -6,11 +6,15 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 Click the run title to open the library. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
 
-Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six available Pokémon start in Box 1 unless selected. Drag a Pokémon onto Party or any named box, including empty ones. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Rename box…** also works for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
+Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six starter choices start in Box 1 unless selected.
+
+Choose **Add New Pokémon** below the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
+
+Drag a Pokémon onto Party or any named box, including empty ones. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Rename box…** also works for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
-Use **Export save…** to download a portable `.nuz` snapshot of the active team and recent timeline. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. This beta supports files with the original six Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
+Use **Export save…** to download a portable `.nuz` snapshot of the active team and recent timeline. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
 
 ## Try the shared team
 
@@ -58,9 +62,9 @@ Artwork and fonts live in `src/img` and `src/assets`.
 
 The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](https://github.com/bamq/pokemon-sprites/tree/c1958e7260a4bce93bd104e79966a27fb333c7aa/pokemon), copied unchanged into `src/assets/icons/pokemon` with their original paths. The [National Pokédex Version Delta Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex-Icon-Dex-824897934) and its [contributors](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?gid=0#gid=0) created the artwork. Earlier icons remain in use for species outside this set. The 128 replaced originals are in `reference/legacy-pokemon-icons`.
 
-Import individual icons as in [mascots.ts](src/mascots.ts). Only Koraidon and Miraidon from this set ship with the current editor. Vite bundles them with the app, so the offline worker can serve both without a third-party request. If the full roster or alternate artwork grows large, load those images on demand, cache the active team's assets for offline use and measure cold loads before adding a separate CDN. Keep image URLs same-origin for PNG exports, or configure CORS for any separate host.
+The [roster artwork plugin](src/roster-assets.js) bundles one local sprite for each of the 1,025 base species in `reference/pokemon.json`. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
-`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The app does not load these files.
+`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). Only the species list is used by the editor.
 
 Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.
 

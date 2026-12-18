@@ -2,30 +2,56 @@ import { partyMembers } from "./utils/pokemon.ts";
 import { gridPosition, squareCrop } from "./utils/layout.ts";
 import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
 import type { Member, Run } from "./run.ts";
-import pidgey from "./img/pidgey.jpg";
-import bulbasaur from "./img/bulbasaur.jpg";
-import rattata from "./img/rattata.jpg";
-import pikachu from "./img/pikachu.jpg";
-import butterfree from "./img/butterfree.jpg";
-import geodude from "./img/geodude.jpg";
+import art from "virtual:roster-art";
+import type { Source } from "./renderer/index.ts";
 
-const images = { pidgey, bulbasaur, rattata, pikachu, butterfree, geodude };
-const sizes: Record<string, [number, number]> = {
-  pidgey: [350, 350],
-  bulbasaur: [482, 500],
-  rattata: [474, 500],
-  pikachu: [420, 371],
-  butterfree: [500, 389],
-  geodude: [500, 388],
+type Picture = {
+  source: Source;
+  width: number;
+  height: number;
+  pixel: boolean;
+  crop?: ReturnType<typeof squareCrop>;
 };
+const loaded = new Map<string, Promise<Picture>>();
+
+function picture(species: string): Promise<Picture> {
+  const cached = loaded.get(species);
+  if (cached) return cached;
+  const { icon, portrait, width, height } = art[species];
+  const fallback = { source: icon, width, height, pixel: true };
+  if (!portrait) return Promise.resolve(fallback);
+  const request = fetch(portrait)
+    .then(async (response) => {
+      if (!response.ok) throw Error("Portrait unavailable");
+      const source = await response.blob();
+      const image = await createImageBitmap(source);
+      const size = Math.min(image.width, image.height);
+      const crop = squareCrop(image.width, image.height);
+      image.close();
+      return { source, width: size, height: size, pixel: false, crop };
+    })
+    .catch(() => {
+      loaded.delete(species);
+      return fallback;
+    });
+  loaded.set(species, request);
+  return request;
+}
 
 const metrics = document.createElement("canvas").getContext("2d")!;
-function portrait(members: Member[], revision: number): Scene {
+async function portrait(members: Member[], revision: number): Promise<Scene> {
+  const images: Record<string, Source> = {};
+  const party = partyMembers(members);
+  const pictures = await Promise.all(party.map((member) => picture(member.species)));
   const layers: Layer[] = [
     { id: "paper", kind: "rect", x: 0, y: 0, width: 1440, height: 1080, fill: "#ffffff" },
   ];
-  for (const member of members) {
-    if (!member.slot) continue;
+  for (const [index, member] of party.entries()) {
+    const image = pictures[index];
+    images[member.id] = image.source;
+    const scale = 300 / Math.max(image.width, image.height);
+    const width = Math.round(image.width * scale);
+    const height = Math.round(image.height * scale);
     const { id, name, slot, level } = member;
     const { column, row } = gridPosition(slot - 1, 3);
     const center = 280 + 440 * column;
@@ -34,12 +60,13 @@ function portrait(members: Member[], revision: number): Scene {
       id,
       kind: "image",
       asset: id,
-      x: center - 150,
-      y,
-      width: 300,
-      height: 300,
+      x: center - Math.floor(width / 2),
+      y: y + Math.floor((300 - height) / 2),
+      width,
+      height,
       radius: 14,
-      crop: squareCrop(...sizes[id]),
+      sampling: image.pixel ? "pixel" : "smooth",
+      crop: image.crop,
     });
     const label = {
       kind: "text",
@@ -74,7 +101,7 @@ function portrait(members: Member[], revision: number): Scene {
       },
     );
   }
-  if (!members.some((m) => m.slot))
+  if (!party.length)
     layers.push({
       kind: "text",
       id: "empty",
@@ -93,7 +120,7 @@ function portrait(members: Member[], revision: number): Scene {
 
 export async function downloadPortrait(run: Run) {
   // Freeze the local team at click time, independent of scroll and preview zoom.
-  const { blob } = await exportPng(portrait(run.members, run.revision));
+  const { blob } = await exportPng(await portrait(run.members, run.revision));
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
@@ -107,14 +134,16 @@ export function preview(container: HTMLElement) {
   let revision = 0,
     previous = "";
   return async (members: Member[]) => {
-    const key = JSON.stringify(members);
+    const key = JSON.stringify(partyMembers(members));
     if (key === previous) return;
     previous = key;
-    const scene = portrait(members, ++revision);
+    const current = ++revision;
     try {
+      const scene = await portrait(members, current);
       const surface = await renderer;
+      if (current !== revision) return;
       const frame = await surface.render(scene);
-      if (frame.status === "stale") return;
+      if (current !== revision || frame.status === "stale") return;
       const canvas = surface.canvas;
       const summary = partyMembers(members)
         .map((m) => m.name + " Lv. " + m.level)
@@ -123,6 +152,7 @@ export function preview(container: HTMLElement) {
       canvas.setAttribute("aria-label", summary || "Empty party");
       if (canvas.parentElement !== container) container.replaceChildren(canvas);
     } catch {
+      if (current !== revision) return;
       previous = "";
       container.textContent = "Team preview unavailable";
     }

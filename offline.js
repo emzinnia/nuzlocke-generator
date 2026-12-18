@@ -25,6 +25,21 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin) return;
+  // Larger portraits are content-addressed. Cache just the ones used by the team.
+  if (url.pathname.startsWith("/portraits/")) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(version);
+        const stored = await caches.match(event.request);
+        if (stored) return stored;
+        const response = await fetch(event.request);
+        if (response.ok && response.headers.get("Content-Type")?.startsWith("image/"))
+          await cache.put(event.request, response.clone()).catch(() => {});
+        return response;
+      })(),
+    );
+    return;
+  }
   if (!files.includes(url.pathname)) {
     if (url.pathname.startsWith("/assets/")) {
       event.respondWith(

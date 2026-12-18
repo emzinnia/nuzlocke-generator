@@ -188,7 +188,7 @@ h3 {
   letter-spacing: -0.15px;
 }
 #picker {
-  margin: 16px -4px 28px;
+  margin: 16px -4px 8px;
   padding: 4px;
   max-height: min(42dvh, 410px);
   overflow: auto;
@@ -522,7 +522,7 @@ ol {
     padding: 16px;
   }
   #picker {
-    margin: 8px -4px 14px;
+    margin: 8px -4px;
   }
   #picker img {
     width: min(100%, 40px);
@@ -1066,6 +1066,94 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
 }
 @media (max-width: 360px) {
   #game-results {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+#picker .full.over {
+  background: var(--subtle);
+  outline-color: var(--border-hover);
+  cursor: not-allowed;
+}
+#picker .full.over h2::after {
+  content: " · Full";
+  color: var(--muted);
+  font-weight: normal;
+}
+#add-pokemon {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 22px;
+}
+#pokemon-dialog {
+  width: min(530px, 100% - 24px);
+  padding: 20px;
+}
+#pokemon-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(580px, 86dvh);
+}
+#pokemon-dialog .bar {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+#pokemon-dialog .bar button {
+  font-size: 21px;
+  border: 0;
+  color: var(--muted);
+}
+#pokemon-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 32%);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#pokemon-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 2px;
+  padding: 4px;
+  margin-inline: -4px;
+}
+#pokemon-results button {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 8px;
+  height: 48px;
+  border: 0;
+  text-align: left;
+}
+#pokemon-results img {
+  width: 42px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#pokemon-results small {
+  color: var(--muted);
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  #pokemon-results {
+    grid-template-columns: 1fr;
+  }
+  #pokemon-dialog {
+    padding: 14px;
+  }
+  #pokemon-tools {
     grid-template-columns: 1fr;
   }
 }

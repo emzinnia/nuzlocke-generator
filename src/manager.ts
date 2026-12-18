@@ -1,20 +1,17 @@
+import art from "virtual:roster-art";
 import { partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
 import { gamePicker, showGame } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
-import { createRun, validTitle, type Create } from "./library.ts";
+import { createRun, validTitle, validChange, type Create } from "./library.ts";
 import type { Client, View } from "./sync.ts";
 
 const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const key = "active-nuzlocke";
 
-export function manager(
-  icons: Record<string, string>,
-  client: () => Client,
-  display: (view: View) => void,
-) {
+export function manager(client: () => Client, display: (view: View) => void) {
   const library = get<HTMLDialogElement>("#library");
   const form = get<HTMLDialogElement>("#run-form");
   const title = get<HTMLInputElement>("#run-title");
@@ -67,9 +64,9 @@ export function manager(
     if (library.open) paint();
   }
 
-  function sprite(id: string) {
+  function sprite(species: string) {
     const image = new Image();
-    image.src = icons[id];
+    image.src = art[species].icon;
     image.alt = "";
     return image;
   }
@@ -100,7 +97,7 @@ export function manager(
       const party = partyMembers(run.members);
       const lineup = card.querySelector(".lineup")!;
       for (const member of party) {
-        const image = sprite(member.id);
+        const image = sprite(member.species);
         image.title = member.name + " · Lv. " + member.level;
         lineup.append(image);
       }
@@ -144,7 +141,7 @@ export function manager(
     button.title = member.species;
     button.ariaLabel = member.species;
     button.value = member.id;
-    button.append(sprite(member.id));
+    button.append(sprite(member.species));
     button.onclick = () => {
       const selected = button.ariaPressed !== "true";
       for (const option of starters.children)
@@ -208,7 +205,14 @@ export function manager(
         if (run)
           change.copy = {
             boxes: run.boxes.map(({ id, name }) => ({ id, name })),
-            members: run.members.map(({ name, level, slot, box }) => ({ name, level, slot, box })),
+            members: run.members.map(({ id, species, name, level, slot, box }) => ({
+              id,
+              species,
+              name,
+              level,
+              slot,
+              box,
+            })),
             activity: run.activity,
           };
         else
@@ -296,23 +300,17 @@ export function manager(
     try {
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");
       const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
-      if (
-        save.members.length !== team.length ||
-        team.some(
-          (member, i) =>
-            member.id !== save.members[i].id || member.species !== save.members[i].species,
-        )
-      )
-        throw Error("This beta can only open saves with the original six Pokémon.");
       const game = save.game ?? "red";
       if (!isGame(game)) throw Error("This game version is not supported.");
-      const run = createRun({
+      const change: Create = {
         game,
         action: "create",
         id: crypto.randomUUID(),
         title: save.title,
         copy: save,
-      });
+      };
+      if (!validChange(change)) throw Error("This save contains an unsupported Pokémon or roster.");
+      const run = createRun(change);
       edit("import", run);
     } catch (error) {
       showError(

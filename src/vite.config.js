@@ -1,3 +1,4 @@
+import { rosterAssets } from "./roster-assets.js";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { createHash } from "node:crypto";
@@ -5,7 +6,9 @@ import { attach } from "../server.mjs";
 import { readFileSync } from "node:fs";
 
 export default defineConfig({
-  server: { fs: { allow: [import.meta.dirname] } },
+  server: {
+    fs: { allow: [import.meta.dirname, resolve(import.meta.dirname, "../reference/pokemon.json")] },
+  },
   build: {
     outDir: "../dist",
     emptyOutDir: true,
@@ -17,6 +20,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    rosterAssets(),
     {
       name: "local-team",
       configureServer(server) {

@@ -1,0 +1,113 @@
+import names from "../reference/pokemon.json" with { type: "json" };
+import art from "virtual:roster-art";
+import type { Run } from "./run.ts";
+import { openPartySlot, searchKey } from "./utils/pokemon.ts";
+import { maxRoster } from "./library.ts";
+
+const species = names.map((name, i) => ({ name, key: searchKey(name), number: i + 1 }));
+
+export function addPokemon(
+  current: () => Run,
+  add: (species: string, destination: string) => boolean,
+) {
+  const trigger = document.querySelector<HTMLButtonElement>("#add-pokemon")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#pokemon-dialog")!;
+  const search = dialog.querySelector("input")!;
+  const destination = dialog.querySelector("select")!;
+  const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
+  let matches = species;
+  let runId = "";
+
+  function more() {
+    const start = results.childElementCount;
+    const batch = document.createDocumentFragment();
+    for (const { name, number } of matches.slice(start, start + 60)) {
+      const button = document.createElement("button");
+      button.ariaLabel = name;
+      const image = new Image();
+      image.src = art[name].icon;
+      image.alt = "";
+      const label = document.createElement("small");
+      label.textContent = "#" + String(number).padStart(3, "0");
+      button.append(image, name, label);
+      button.onclick = () => {
+        const run = current();
+        if (run.id !== runId || run.deleted) return dialog.close();
+        if (add(name, destination.value)) dialog.close();
+      };
+      batch.append(button);
+    }
+    results.append(batch);
+  }
+
+  function filter() {
+    const key = searchKey(search.value);
+    matches = /^\d+$/.test(key)
+      ? species.filter((entry) => entry.number === Number(key))
+      : species.filter((entry) => entry.key.includes(key));
+    results.replaceChildren();
+    results.scrollTop = 0;
+    if (!matches.length) results.textContent = "No Pokémon found";
+    else more();
+  }
+
+  results.onscroll = () => {
+    if (results.scrollTop + results.clientHeight >= results.scrollHeight - 180) more();
+  };
+  search.oninput = filter;
+  search.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dialog.close();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const key = searchKey(search.value);
+      const i = matches.findIndex((entry) => entry.key === key);
+      (results.children[Math.max(0, i)] as HTMLButtonElement | undefined)?.click();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      results.querySelector("button")?.focus();
+    }
+  };
+  results.onkeydown = (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const row = event.target as HTMLButtonElement;
+    const next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+    if (next instanceof HTMLButtonElement) next.focus();
+    else if (event.key === "ArrowUp") search.focus();
+  };
+  dialog.querySelector("button")!.onclick = () => dialog.close();
+  let previous = "";
+  function destinations(run: Run) {
+    const full = !openPartySlot(run.members);
+    const signature = JSON.stringify([full, run.boxes]);
+    if (dialog.open && signature === previous) return;
+    previous = signature;
+    const party = new Option("Party", "party");
+    if (full) {
+      party.disabled = true;
+      party.text = "Party (full)";
+    }
+    destination.replaceChildren(party, ...run.boxes.map((box) => new Option(box.name, box.id)));
+  }
+  trigger.onclick = () => {
+    const run = current();
+    runId = run.id;
+    destinations(run);
+    search.value = "";
+    filter();
+    dialog.showModal();
+    search.focus();
+  };
+  return (run: Run) => {
+    trigger.disabled = run.members.length >= maxRoster;
+    if (!dialog.open) return;
+    if (run.id !== runId || run.deleted || trigger.disabled) return dialog.close();
+    const value = destination.value;
+    destinations(run);
+    if (Array.from(destination.options).some((o) => o.value === value && !o.disabled))
+      destination.value = value;
+  };
+}

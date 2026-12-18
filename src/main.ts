@@ -1,3 +1,5 @@
+import { addPokemon } from "./add-pokemon.ts";
+import art from "virtual:roster-art";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { games } from "./games.ts";
@@ -5,16 +7,9 @@ import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
-import { team, locationOf, place, occupied, valid, type Field } from "./run.ts";
+import { locationOf, place, occupied, valid, type Field } from "./run.ts";
 import { preview, downloadPortrait } from "./result.ts";
-import pidgey from "./assets/icons/pokemon/regular/pidgey.png";
-import bulbasaur from "./assets/icons/pokemon/regular/bulbasaur.png";
-import rattata from "./assets/icons/pokemon/regular/rattata.png";
-import pikachu from "./assets/icons/pokemon/regular/pikachu.png";
-import butterfree from "./assets/icons/pokemon/regular/butterfree.png";
-import geodude from "./assets/icons/pokemon/regular/geodude.png";
 
-const icons: Record<string, string> = { pidgey, bulbasaur, rattata, pikachu, butterfree, geodude };
 const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const name = find<HTMLInputElement>("#name");
@@ -79,35 +74,57 @@ download.onclick = async () => {
 };
 
 let selected = 0;
+let selectedId = "";
 let view: View;
 let client: Awaited<ReturnType<typeof session>>;
 const fields = { name, level };
-const buttons = team.map((member, i) => {
-  const button = document.createElement("button");
-  const image = new Image();
-  image.src = icons[member.id];
-  image.alt = member.species;
-  button.append(image);
-  button.title = member.species;
-  button.onclick = () => {
-    if (view) {
-      selected = i;
-      display(view);
-    }
-  };
-  return button;
-});
+const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
+const showAdd = addPokemon(
+  () => view.run,
+  (species, destination) => {
+    const id = crypto.randomUUID();
+    if (!client.change({ action: "add", id, runId: view.run.id, species, destination }))
+      return false;
+    selectMember(id);
+    buttons[selected].scrollIntoView({ block: "nearest" });
+    return true;
+  },
+);
+
+function selectMember(id: string) {
+  selectedId = id;
+  display(view);
+}
+
+function rosterButton(id: string, species: string) {
+  const button = document.createElement("button");
+  button.dataset.member = id;
+  const image = new Image();
+  image.src = art[species].icon;
+  image.alt = species;
+  button.append(image);
+  button.title = species;
+  button.onclick = () => selectMember(id);
+  return button;
+}
 
 function display(next: View) {
   if (view?.run.id !== next.run.id) {
-    selected = Math.max(
-      0,
-      next.run.members.findIndex((m) => m.slot === 1),
-    );
+    selectedId = next.run.members.find((m) => m.slot === 1)?.id ?? next.run.members[0].id;
     if (view) find("#zoom-reset").click();
   }
   view = next;
+  selected = Math.max(
+    0,
+    view.run.members.findIndex((m) => m.id === selectedId),
+  );
+  buttons.length = view.run.members.length;
+  view.run.members.forEach(({ id, species }, i) => {
+    if (buttons[i]?.dataset.member !== id || buttons[i].title !== species)
+      buttons[i] = rosterButton(id, species);
+  });
+  showAdd(view.run);
   const member = view.run.members[selected];
   status.textContent = view.status;
   status.dataset.state = view.status;
@@ -115,7 +132,10 @@ function display(next: View) {
   find("#retry").hidden = view.status !== "Save failed";
   find("#presence").hidden = !view.count;
   find("#count").textContent = String(view.count);
-  buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
+  buttons.forEach((button, i) => {
+    const pressed = String(i === selected);
+    if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
+  });
   find("#species").textContent = member.species;
   for (const key of ["name", "level"] as const) {
     if (document.activeElement !== fields[key]) fields[key].value = String(member[key]);
@@ -223,7 +243,7 @@ find("#up").onclick = () => update("level", view.run.members[selected].level + 1
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
-const library = manager(icons, () => client, display);
+const library = manager(() => client, display);
 session(library)
   .then((value) => {
     client = value;
