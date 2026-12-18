@@ -1,7 +1,22 @@
+import speciesNames from "../reference/pokemon.json" with { type: "json" };
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
-import { isSlot } from "./utils/pokemon.ts";
+import { isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, type Game } from "./games.ts";
-import { apply, initial, isBoxId, occupied, team, valid, type Edit, type Run } from "./run.ts";
+import {
+  apply,
+  initial,
+  isUUID,
+  occupied,
+  team,
+  valid,
+  record,
+  place,
+  type Edit,
+  type Run,
+} from "./run.ts";
+
+const species = new Set(speciesNames);
+export const maxRoster = 8192;
 
 export type Create = {
   action: "create";
@@ -11,12 +26,16 @@ export type Create = {
   starter?: string;
   copy?: {
     boxes?: { id: string; name: string }[];
-    members: Pick<Run["members"][number], "name" | "level" | "slot" | "box">[];
+    members: (Pick<Run["members"][number], "name" | "level" | "slot" | "box"> & {
+      id?: string;
+      species?: string;
+    })[];
     activity: Run["activity"];
   };
 };
 export type Change =
   | Edit
+  | { action: "add"; id: string; runId: string; species: string; destination: string }
   | { action: "box"; id: string; runId: string; boxId?: string; name: string; base: string }
   | Create
   | { action: "game"; id: string; runId: string; game: Game; base: string }
@@ -53,20 +72,34 @@ export function validChange(change: Change) {
     if (boxes !== undefined && !validBoxes(boxes)) return false;
     if (
       !Array.isArray(members) ||
-      members.length !== team.length ||
+      !members.length ||
+      members.length > maxRoster ||
       !Array.isArray(activity) ||
       activity.length > 12
     )
       return false;
     const slots = new Set<number>();
+    const ids = new Set<string>();
     for (const [i, m] of members.entries()) {
       if (!m || !isSlot(m.slot) || (m.slot && slots.has(m.slot))) return false;
       if (m.box !== undefined && (m.slot || m.box === "0" || !boxes?.some((b) => b.id === m.box)))
         return false;
+      // Older copy events omit identity and follow the original six in template order.
+      if (m.id === undefined && m.species === undefined) {
+        if (members.length !== team.length) return false;
+      } else if (
+        !m.id ||
+        !m.species ||
+        !species.has(m.species) ||
+        (!isUUID(m.id) && !team.some((t) => t.id === m.id && t.species === m.species))
+      )
+        return false;
+      const id = m.id ?? team[i].id;
+      if (ids.has(id)) return false;
+      ids.add(id);
       slots.add(m.slot);
       for (const field of ["name", "level", "slot"] as const) {
-        if (!valid({ id: change.id, member: team[i].id, field, value: m[field], base: "" }))
-          return false;
+        if (!valid({ id: change.id, member: id, field, value: m[field], base: "" })) return false;
       }
     }
     return activity.every(
@@ -75,11 +108,18 @@ export function validChange(change: Change) {
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
+  if (change.action === "add") {
+    return (
+      isUUID(change.id) &&
+      species.has(change.species) &&
+      (change.destination === "party" || change.destination === "0" || isUUID(change.destination))
+    );
+  }
   if (change.action === "box") {
-    if (!validBoxName(change.name) || !isBoxId(change.id)) return false;
+    if (!validBoxName(change.name) || !isUUID(change.id)) return false;
     if (change.boxId === undefined) return change.base === "";
     return (
-      (change.boxId === "0" || isBoxId(change.boxId)) && (change.base === "" || uuid(change.base))
+      (change.boxId === "0" || isUUID(change.boxId)) && (change.base === "" || uuid(change.base))
     );
   }
   if (change.action === "game")
@@ -90,7 +130,7 @@ export function validChange(change: Change) {
 }
 
 // A copy freezes exactly what was visible, including local changes waiting to sync.
-// Species and fresh field versions come from the template, never from the client.
+// Historical copies predate explicit member IDs. All copies start with fresh field versions.
 export function createRun(change: Create): Run {
   const run = initial();
   run.id = change.id;
@@ -98,13 +138,23 @@ export function createRun(change: Create): Run {
   run.game = change.game ?? "red";
   if (change.copy?.boxes)
     run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
-  run.members.forEach((member, i) => {
-    const source = change.copy?.members[i];
-    member.name = source?.name ?? member.species;
-    member.level = source?.level ?? (member.id === change.starter ? 5 : 1);
-    if (source?.box) member.box = source.box;
-    member.slot = source?.slot ?? (member.id === change.starter ? 1 : 0);
-  });
+  if (change.copy) {
+    run.members = change.copy.members.map(({ id, species, name, level, slot, box }, i) => ({
+      id: id ?? team[i].id,
+      species: species ?? team[i].species,
+      name,
+      level,
+      slot,
+      ...(box ? { box } : {}),
+      versions: { name: "", level: "", slot: "" },
+    }));
+  } else {
+    for (const member of run.members) {
+      member.name = member.species;
+      member.level = member.id === change.starter ? 5 : 1;
+      member.slot = member.id === change.starter ? 1 : 0;
+    }
+  }
   run.activity = change.copy?.activity.map(({ id, text }) => ({ id, text })) ?? [];
   return run;
 }
@@ -125,7 +175,23 @@ export function conflicts(run: Run, change: Change) {
 
 export function applyChange(run: Run, change: Change) {
   if (!("action" in change)) return apply(run, change);
-  if (change.action === "box") {
+  if (change.action === "add") {
+    if (run.members.some((m) => m.id === change.id)) return;
+    const { id, species, destination } = change;
+    // A concurrent addition can claim the last party slot. Keep both catches.
+    const slot = destination === "party" ? openPartySlot(run.members) : 0;
+    const box = run.boxes.find((b) => b.id === destination)?.id ?? "0";
+    run.members.push({
+      id,
+      species,
+      name: species,
+      level: 1,
+      slot,
+      ...(box !== "0" ? { box } : {}),
+      versions: { name: "", level: "", slot: "" },
+    });
+    record(run, id, species + " → " + place(run, slot || box));
+  } else if (change.action === "box") {
     const box = run.boxes.find((b) => b.id === (change.boxId ?? change.id));
     if (change.boxId === undefined) {
       // An unacknowledged creation can already be present after reconnecting.

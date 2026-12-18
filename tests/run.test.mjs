@@ -171,3 +171,45 @@ test("party moves and named boxes replay, merge and copy independently", (t) => 
   assert.equal(next.members[0].box, box.id);
   assert.equal(next.members[0].slot, 0);
 });
+
+test("new catches have independent IDs and survive full parties, retries, copies and restarts", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-catch-"));
+  const path = join(dir, "db");
+  let log = openRun(path);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const add = () => ({
+    id: crypto.randomUUID(),
+    runId: "red",
+    action: "add",
+    species: "Eevee",
+    destination: "party",
+  });
+  assert.equal(log.submit({ ...add(), species: "Missing" }), "invalid");
+  assert.equal(log.submit(edit("level", 50, crypto.randomUUID())), "invalid");
+  assert.equal(log.submit(edit("slot", 0)), "accepted");
+  const first = add(),
+    second = add();
+  assert.equal(log.submit(first), "accepted");
+  assert.equal(log.submit(first), "duplicate");
+  assert.equal(log.submit(second), "accepted");
+  assert.equal(log.state.members[6].slot, 1);
+  assert.equal(log.state.members[7].slot, 0);
+  assert.equal(log.submit(edit("slot", "party", second.id)), "conflict");
+  assert.equal(log.submit(edit("name", "Fluff", first.id)), "accepted");
+  const copy = { action: "create", title: "Next", id: crypto.randomUUID(), copy: log.state };
+  assert.equal(log.submit(copy), "accepted");
+  const bad = structuredClone(copy);
+  bad.id = crypto.randomUUID();
+  bad.copy.members[7].id = first.id;
+  assert.equal(log.submit(bad), "invalid");
+  log.close();
+  log = openRun(path);
+  const members = log.runs.get(copy.id).members;
+  assert.equal(members.length, 8);
+  assert.equal(members[6].name, "Fluff");
+  assert.equal(members[7].name, "Eevee");
+  assert.equal(members[7].id, second.id);
+});

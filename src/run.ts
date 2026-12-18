@@ -1,4 +1,4 @@
-import { isLevel, isSlot, slotTaken } from "./utils/pokemon.ts";
+import { isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
 
 export const team = [
@@ -48,7 +48,7 @@ export function initial(): Run {
 export function valid(edit: Edit) {
   if (
     !edit ||
-    !team.some((m) => m.id === edit.member) ||
+    (!team.some((m) => m.id === edit.member) && !isUUID(edit.member)) ||
     typeof edit.id !== "string" ||
     !/^[0-9a-f-]{36}$/.test(edit.id) ||
     typeof edit.base !== "string" ||
@@ -61,17 +61,19 @@ export function valid(edit: Edit) {
       typeof v === "string" && !!v && v === v.trim() && v.length <= 16 && !/[\x00-\x1f]/.test(v)
     );
   if (edit.field === "level") return isLevel(v);
-  return edit.field === "slot" && (isSlot(v) || v === "party" || isBoxId(v));
+  return edit.field === "slot" && (isSlot(v) || v === "party" || isUUID(v));
 }
 
-export function isBoxId(id: unknown): id is string {
+export function isUUID(id: unknown): id is string {
   return (
     typeof id === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
   );
 }
 export function occupied(run: Run, edit: Edit) {
-  if (edit.field !== "slot" || edit.value === "party") return false;
+  if (edit.field !== "slot") return false;
+  if (edit.value === "party")
+    return !run.members.find((m) => m.id === edit.member)?.slot && !openPartySlot(run.members);
   if (typeof edit.value === "string") return !run.boxes.some((box) => box.id === edit.value);
   return slotTaken(run.members, edit.value, edit.member);
 }
@@ -99,11 +101,7 @@ export function apply(run: Run, edit: Edit) {
     // Numeric positions still replay historical edits. New moves target the party as a whole.
     delete m.box;
     if (edit.value === "party") {
-      if (!m.slot) {
-        let next = 1;
-        while (slotTaken(run.members, next)) next++;
-        m.slot = next;
-      }
+      if (!m.slot) m.slot = openPartySlot(run.members);
     } else if (typeof edit.value === "string") {
       m.slot = 0;
       m.box = edit.value;
@@ -111,6 +109,10 @@ export function apply(run: Run, edit: Edit) {
     text = before + " → " + place(run, locationOf(m));
   }
   m.versions[edit.field] = edit.id;
-  run.activity.unshift({ id: edit.id, text });
+  record(run, edit.id, text);
+}
+
+export function record(run: Run, id: string, text: string) {
+  run.activity.unshift({ id, text });
   run.activity.length = Math.min(12, run.activity.length);
 }

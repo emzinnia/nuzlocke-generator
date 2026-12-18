@@ -3,7 +3,14 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
 import { initial } from "./src/run.ts";
-import { applyChange, conflicts, createRun, target, validChange } from "./src/library.ts";
+import {
+  applyChange,
+  conflicts,
+  createRun,
+  target,
+  validChange,
+  maxRoster,
+} from "./src/library.ts";
 
 export function openRun(path) {
   mkdirSync(dirname(path), { recursive: true });
@@ -48,6 +55,12 @@ export function openRun(path) {
       const current = runs.get(target(edit));
       if (edit.action !== "create") {
         if (!current) return "invalid";
+        if (!edit.action && !current.members.some((m) => m.id === edit.member)) return "invalid";
+        if (
+          edit.action === "add" &&
+          (current.members.length >= maxRoster || current.members.some((m) => m.id === edit.id))
+        )
+          return "invalid";
         if (conflicts(current, edit)) return "conflict";
       }
       const next = nextRun(edit);
@@ -62,7 +75,7 @@ export function openRun(path) {
 
 export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
   const run = openRun(path);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };

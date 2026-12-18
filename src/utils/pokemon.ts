@@ -44,3 +44,9 @@ export function boxedMembers<T extends { slot: number; box?: string }>(members: 
   }
   return boxes;
 }
+
+export function openPartySlot(members: readonly { slot: number }[]) {
+  const taken = new Set(members.map((m) => m.slot));
+  for (let i = 1; i <= partySize; i++) if (!taken.has(i)) return i;
+  return 0;
+}
