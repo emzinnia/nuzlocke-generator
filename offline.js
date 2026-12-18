@@ -1,24 +1,38 @@
 // Vite supplies the build version and exact list of application files.
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(version).then((cache) => cache.addAll(files)));
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(version);
+      await cache.addAll(files);
+      // Don't leave the offline editor pinned to a previous release by another open tab.
+      await self.skipWaiting();
+    })(),
+  );
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys())
-        if (name.startsWith("red-") && name !== version) await caches.delete(name);
+      const older = (await caches.keys()).filter(
+        (name) => name.startsWith("red-") && name !== version,
+      );
+      // Keep one generation of hashed assets for open editors (e.g. the PNG worker).
+      // Only the new cache supplies the document on subsequent navigations.
+      for (const name of older.slice(0, -1)) await caches.delete(name);
       await self.clients.claim();
     })(),
   );
 });
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (
-    event.request.method !== "GET" ||
-    url.origin !== location.origin ||
-    !files.includes(url.pathname)
-  )
+  if (event.request.method !== "GET" || url.origin !== location.origin) return;
+  if (!files.includes(url.pathname)) {
+    if (url.pathname.startsWith("/assets/")) {
+      event.respondWith(
+        caches.match(event.request).then((stored) => stored ?? fetch(event.request)),
+      );
+    }
     return;
+  }
   event.respondWith(
     (async () => {
       const cache = await caches.open(version);
