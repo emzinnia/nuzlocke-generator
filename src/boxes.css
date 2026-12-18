@@ -87,7 +87,7 @@
   border-radius: 7px;
   margin-top: 6px;
   padding: 6px;
-  --grass: light-dark(#f0f8dd50, #17271bbd);
+  --grass: light-dark(#f0f8dd50, #050505d9);
   background:
     linear-gradient(var(--grass), var(--grass)),
     url("./assets/img/box/route-1.png") center / cover;
@@ -131,8 +131,8 @@
 #picker button[aria-pressed="true"] {
   outline: 2px dashed white;
   outline-offset: -2px;
-  background: light-dark(#44854766, #94c97846);
-  box-shadow: inset 0 0 0 2px #2a4d2e66;
+  background: light-dark(#44854766, #ffffff25);
+  box-shadow: inset 0 0 0 2px light-dark(#2a4d2e66, #00000055);
 }
 #picker button:focus-visible {
   outline: 2px solid var(--focus);

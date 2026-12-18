@@ -743,6 +743,14 @@ test("theme follows system, previews changes, cancels and persists locally", asy
   await p.emulateMedia({ colorScheme: "dark" });
   const dark = await color();
   assert.notEqual(light, dark);
+  assert.equal(dark, "rgb(0, 0, 0)");
+  for (const selector of ["header", "#result"]) {
+    assert.equal(await p.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor), dark);
+  }
+  for (const selector of ["#level", "#stop", "#add-pokemon", "#sheet"]) {
+    const fill = await p.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(new Set(fill.match(/\d+/g)).size, 1, selector + " should be neutral");
+  }
   await open();
   assert.equal(await mode.inputValue(), "system");
   await mode.selectOption("light");
@@ -1530,7 +1538,7 @@ test("individual death causes sync from the fight and can be corrected in detail
   assert.equal(await a.locator("#stop").inputValue(), "Route 3");
 });
 
-test("leaf accents and all version tints keep readable contrast in both themes", async (t) => {
+test("editor controls and all version tints keep readable contrast in both themes", async (t) => {
   const { games } = await import("../src/games.ts");
   const { contrastRatio } = await import("../src/utils/color.ts");
   const p = await (await fixture(t)).page();

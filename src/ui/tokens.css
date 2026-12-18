@@ -4,37 +4,37 @@
 /* Resolve palette values again at nested theme boundaries in production CSS. */
 :root,
 [data-theme] {
-  --surface: light-dark(#ffffff, #1c211e);
-  --workspace: light-dark(#eff2ed, #121613);
-  --subtle: light-dark(#f7f9f6, #171c19);
-  --field: light-dark(#fcfdfb, #252b27);
-  --bar: light-dark(#f5f8f3, #242b26);
-  --text: light-dark(#202921, #f1f4ed);
-  --muted: light-dark(#59665b, #b1bdb3);
-  --disabled: light-dark(#929c93, #79847c);
-  --line: light-dark(#dfe6dd, #343d36);
-  --border: light-dark(#ccd6cc, #47534b);
-  --edge: light-dark(#647465, #899a8c);
-  --border-hover: light-dark(#91a492, #768c7b);
-  --hover: light-dark(#eff5ed, #303b32);
-  --selected: light-dark(#e2f0df, #303f31);
-  --selected-line: light-dark(#88a983, #658560);
+  --surface: light-dark(#ffffff, #000000);
+  --workspace: light-dark(#eff2ed, #000000);
+  --subtle: light-dark(#f7f9f6, #0c0c0c);
+  --field: light-dark(#fcfdfb, #121212);
+  --bar: light-dark(#f5f8f3, #000000);
+  --text: light-dark(#202921, #f4f4f4);
+  --muted: light-dark(#59665b, #adadad);
+  --disabled: light-dark(#929c93, #777777);
+  --line: light-dark(#dfe6dd, #262626);
+  --border: light-dark(#ccd6cc, #383838);
+  --edge: light-dark(#647465, #8c8c8c);
+  --border-hover: light-dark(#91a492, #656565);
+  --hover: light-dark(#eff5ed, #1c1c1c);
+  --selected: light-dark(#e2f0df, #222222);
+  --selected-line: light-dark(#88a983, #797979);
 
-  /* Reserve the strongest leaf green for actions and active controls. */
-  --primary: light-dark(#356b40, #a0d28b);
-  --primary-hover: light-dark(#285733, #b6dfa3);
-  --on-primary: light-dark(#ffffff, #132b18);
-  --accent: light-dark(#30663a, #b1dc9e);
-  --focus: light-dark(#437c46, #a0d28b);
-  --success: light-dark(#40804b, #9acb84);
+  /* On black, use green for focus and status indicators only. */
+  --primary: light-dark(#356b40, #ededed);
+  --primary-hover: light-dark(#285733, #ffffff);
+  --on-primary: light-dark(#ffffff, #0a0a0a);
+  --accent: light-dark(#30663a, #dcdcdc);
+  --focus: light-dark(#437c46, #92d1a0);
+  --success: light-dark(#40804b, #78c88a);
   --pending: light-dark(#a36321, #e2b478);
   --danger: light-dark(#a53935, #ffa49b);
   --danger-fill: light-dark(#ae3934, #ab3936);
   --danger-hover: light-dark(#902e2a, #96332e);
   --on-danger: #ffffff;
-  --marker: light-dark(#bcc9bb, #59695c);
-  --scrim: light-dark(#14201959, #080c09b3);
-  --shadow: light-dark(#2338261a, #00000047);
+  --marker: light-dark(#bcc9bb, #515151);
+  --scrim: light-dark(#14201959, #000000b8);
+  --shadow: light-dark(#2338261a, #00000099);
   --control-height: 36px;
   --control-radius: 7px;
   --control-inset: 10px;
