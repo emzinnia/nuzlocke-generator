@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.13",
+    notes: [
+      "See the opposing trainer in Red battle previews and logged fights. Your rival’s sprite changes as you progress through Kanto.",
+    ],
+  },
+  {
     version: "2.0.0-beta.12",
     notes: [
       "Use the theme icon beside the version to switch between Light, Dark and System. Your choice is saved on this device.",
