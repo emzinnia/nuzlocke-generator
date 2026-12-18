@@ -16,7 +16,7 @@
   </head>
   <body>
     <header>
-      <button id="menu-button" popovertarget="menu" aria-label="Menu">
+      <button id="menu-button" popovertarget="menu" aria-label="Menu" data-tooltip>
         <svg
           width="20"
           height="20"
@@ -41,13 +41,13 @@
       </div>
       <img src="/assets/pokeball.png" alt="" width="22" height="22" />
       <h1>
-        <button id="switch" aria-haspopup="dialog" title="Manage Nuzlockes">
+        <button id="switch" aria-haspopup="dialog" data-tooltip="Manage Nuzlockes">
           <span>Pokémon Red</span>
         </button>
       </h1>
       <span id="status" role="status">Connecting</span>
       <button hidden id="retry">Retry</button>
-      <span id="presence" title="Connected editors" hidden>
+      <span id="presence" role="group" aria-label="Connected editors" data-tooltip hidden>
         <svg
           width="16"
           height="16"
@@ -69,7 +69,7 @@
         id="version"
         aria-haspopup="dialog"
         aria-controls="releases"
-        title="Release notes"
+        data-tooltip="Release notes"
       ></button>
     </header>
     <div id="empty" hidden>
@@ -78,7 +78,7 @@
     </div>
     <main>
       <div class="sidebar">
-        <button type="button" class="panel-toggle" aria-controls="details" aria-expanded="true">
+        <button type="button" class="panel-toggle" data-tooltip aria-controls="details" aria-expanded="true">
           <span>Pokémon details</span>
         </button>
         <section id="details" aria-label="Pokémon details">
@@ -104,9 +104,9 @@
             <label>Nickname<input id="name" maxlength="16" autocomplete="off" /></label>
             <label for="level">Level</label>
             <div class="step">
-              <button type="button" id="down" aria-label="Decrease level">−</button>
+              <button type="button" id="down" aria-label="Decrease level" data-tooltip>−</button>
               <input type="number" id="level" min="1" max="100" inputmode="numeric" />
-              <button type="button" id="up" aria-label="Increase level">+</button>
+              <button type="button" id="up" aria-label="Increase level" data-tooltip>+</button>
             </div>
             <label>Location<select id="slot"></select></label>
           </form>
@@ -117,7 +117,7 @@
           </div>
         </section>
         <div class="splitter" role="separator" tabindex="0" aria-controls="details"
-          aria-label="Pokémon details" title="Drag to resize · Double-click to reset"></div>
+          aria-label="Pokémon details" data-tooltip="Drag to resize · Double-click to reset"></div>
       </div>
       <section id="result" aria-label="Rendered team">
         <div
@@ -130,10 +130,10 @@
           <div id="stage"></div>
         </div>
         <div id="tools" role="group" aria-label="Image controls">
-          <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-          <button id="zoom-reset" title="Fit to view" aria-label="Fit to view">100%</button>
-          <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button id="download" aria-label="Download PNG" title="Download PNG · 1440 × 1080">
+          <button id="zoom-out" aria-label="Zoom out" data-tooltip>−</button>
+          <button id="zoom-reset" data-tooltip aria-label="Fit to view">100%</button>
+          <button id="zoom-in" aria-label="Zoom in" data-tooltip>+</button>
+          <button id="download" aria-label="Download PNG" data-tooltip="Download PNG · 1440 × 1080">
             <svg
               width="17"
               height="17"
@@ -152,7 +152,7 @@
         <span id="export-error" role="alert" hidden>PNG download failed. Try again.</span>
       </section>
       <div class="sidebar">
-        <button type="button" class="panel-toggle" aria-controls="timeline" aria-expanded="true">
+        <button type="button" class="panel-toggle" data-tooltip aria-controls="timeline" aria-expanded="true">
           <span>Run timeline</span>
         </button>
         <section id="timeline" aria-label="Run timeline">
@@ -160,14 +160,14 @@
           <ol></ol>
         </section>
         <div class="splitter" role="separator" tabindex="0" aria-controls="timeline"
-          aria-label="Run timeline" title="Drag to resize · Double-click to reset"></div>
+          aria-label="Run timeline" data-tooltip="Drag to resize · Double-click to reset"></div>
       </div>
     </main>
     <dialog id="library" aria-labelledby="library-heading">
       <div class="bar">
         <h2 id="library-heading">Nuzlockes</h2>
         <button id="create-run" class="primary">New Nuzlocke</button>
-        <button id="close-library" aria-label="Close" autofocus>×</button>
+        <button id="close-library" aria-label="Close" data-tooltip autofocus>×</button>
       </div>
       <div id="cards"></div>
       <button id="trash" hidden>Trash</button>
@@ -225,7 +225,7 @@
     <dialog id="pokemon-dialog" aria-labelledby="pokemon-heading">
       <div class="bar">
         <h2 id="pokemon-heading">Add New Pokémon</h2>
-        <button type="button" aria-label="Close">×</button>
+        <button type="button" aria-label="Close" data-tooltip>×</button>
       </div>
       <div id="pokemon-tools">
         <input type="search" aria-label="Search Pokémon" placeholder="Name or Pokédex number" autocomplete="off" autofocus />
@@ -247,7 +247,7 @@
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
         <h2 id="game-heading">Choose a game</h2>
-        <button id="close-games" aria-label="Close">×</button>
+        <button id="close-games" aria-label="Close" data-tooltip>×</button>
       </div>
       <div id="game-tools">
         <div class="search-games">
@@ -317,7 +317,7 @@
         <ul></ul>
       </article>
       <form method="dialog">
-        <button aria-label="Close" autofocus>
+        <button aria-label="Close" data-tooltip autofocus>
           <svg
             width="16"
             height="16"

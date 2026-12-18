@@ -41,7 +41,7 @@ export function sidebar(id: "details" | "timeline") {
     shell.classList.toggle("collapsed", collapsed);
     panel.hidden = handle.hidden = collapsed;
     toggle.ariaExpanded = String(!collapsed);
-    toggle.ariaLabel = toggle.title = (collapsed ? "Show " : "Hide ") + name;
+    toggle.ariaLabel = (collapsed ? "Show " : "Hide ") + name;
     handle.ariaOrientation = stacked ? "horizontal" : "vertical";
     // Reserve at least 320px for the portrait, even with both dividers fully extended.
     const available = document.documentElement.clientWidth - 320;

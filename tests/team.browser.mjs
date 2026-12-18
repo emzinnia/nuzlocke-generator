@@ -912,7 +912,7 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   await a.getByText("Review edit").waitFor();
   await a.locator("#mine").click();
   await group(b, "Hall of Fame").waitFor();
-  await a.locator("#picker [title=Pikachu]").click();
+  await a.locator("#picker [data-species=Pikachu]").click();
   await select.selectOption(id);
   await synced(a);
   assert.equal(await a.locator("#picker [data-location]:not(.empty)").count(), 2);
@@ -931,12 +931,12 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   await titleRun(a, "League");
   await synced(a);
   await group(a, "Hall of Fame").waitFor();
-  await a.locator("#picker [title=Pikachu]").click();
+  await a.locator("#picker [data-species=Pikachu]").click();
   assert.equal(await select.inputValue(), id);
   await select.selectOption("party");
   await synced(a);
   assert.equal(await select.inputValue(), "party");
-  await a.locator("#picker [title=Pidgey]").click();
+  await a.locator("#picker [data-species=Pidgey]").click();
   assert.equal(await select.inputValue(), id);
   await select.selectOption("party");
   await synced(a);
@@ -950,9 +950,9 @@ test("roster drags move the grabbed member, sync once and cancel without edits",
   const b = await f.page();
   const party = a.locator('#picker [data-location="party"]');
   const box = a.locator('#picker [data-location="0"]');
-  const pika = a.locator("#picker [title=Pikachu]");
+  const pika = a.locator("#picker [data-species=Pikachu]");
   await pika.dragTo(box);
-  await b.locator('#picker [data-location="0"] [title=Pikachu]').waitFor();
+  await b.locator('#picker [data-location="0"] [data-species=Pikachu]').waitFor();
   await synced(a);
   await named(a, "Watt");
   assert.equal(await a.locator("#slot").inputValue(), "0");
@@ -974,7 +974,7 @@ test("roster drags move the grabbed member, sync once and cancel without edits",
   await pika.dragTo(box);
   await pika.dragTo(party);
   await synced(a);
-  await b.locator('#picker [data-location="party"] [title=Pikachu]').waitFor();
+  await b.locator('#picker [data-location="party"] [data-species=Pikachu]').waitFor();
   assert.equal(await a.locator("ol li").count(), 5);
   assert.equal(await a.locator("#slot").inputValue(), "party");
 });
@@ -999,12 +999,12 @@ test("touch moves a sprite into an empty party and persists offline", async (t) 
     });
   };
   await p.locator("#picker").scrollIntoViewIfNeeded();
-  await touch("touchStart", p.locator("#picker [title=Bulbasaur]"));
+  await touch("touchStart", p.locator("#picker [data-species=Bulbasaur]"));
   await touch("touchMove", p.locator('#picker [data-location="party"]'));
   await touch("touchEnd");
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
-  await p.locator('#picker [data-location="party"] [title=Bulbasaur]').waitFor();
+  await p.locator('#picker [data-location="party"] [data-species=Bulbasaur]').waitFor();
   await p.getByRole("img", { name: "Bulbasaur Lv. 1" }).waitFor();
 });
 
@@ -1016,7 +1016,7 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
   const popup = a.locator("#pokemon-dialog");
   const search = popup.getByRole("searchbox");
   const target = popup.getByRole("combobox");
-  const eevee = a.locator('#picker [title="Eevee"]');
+  const eevee = a.locator('#picker [data-species="Eevee"]');
   await trigger.click();
   assert.equal(await target.inputValue(), "0");
   await search.fill("no match");
@@ -1032,7 +1032,7 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
   await synced(a);
   await eevee.dragTo(a.locator('#picker [data-location="party"]'));
   assert.equal(await a.locator("#slot").inputValue(), "0");
-  await a.locator("#picker [title=Pidgey]").dragTo(a.locator('#picker [data-location="0"]'));
+  await a.locator("#picker [data-species=Pidgey]").dragTo(a.locator('#picker [data-location="0"]'));
   await trigger.click();
   assert.equal(await target.inputValue(), "party");
   await search.fill("eev");
@@ -1042,8 +1042,8 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
   await synced(a);
   await b.getByRole("img", { name: /Sprout Lv. 1/ }).waitFor();
   assert.equal(await eevee.count(), 2);
-  assert.equal(await b.locator('#picker [title="Eevee"]').count(), 2);
-  await a.locator('#picker [data-location="0"] [title=Eevee]').click();
+  assert.equal(await b.locator('#picker [data-species="Eevee"]').count(), 2);
+  await a.locator('#picker [data-location="0"] [data-species=Eevee]').click();
   await named(a, "Maple");
   const pending = a.waitForEvent("download");
   await a.locator("#menu-button").click();
@@ -1063,9 +1063,9 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
   await card(a, "Restored").locator(".copy").click();
   await titleRun(a, "Copy");
   await synced(a);
-  await a.locator('#picker [data-location="0"] [title=Eevee]').click();
+  await a.locator('#picker [data-location="0"] [data-species=Eevee]').click();
   await named(a, "Maple");
-  await a.locator('#picker [data-location="party"] [title=Eevee]').click();
+  await a.locator('#picker [data-location="party"] [data-species=Eevee]').click();
   await named(a, "Sprout");
 });
 
@@ -1099,7 +1099,7 @@ test("adding a Pokémon offline works in a named box and the party, including PN
   await p.context().setOffline(false);
   await synced(p);
   const fresh = await f.page();
-  await fresh.locator('#picker [data-location="party"] [title=Pecharunt]').click();
+  await fresh.locator('#picker [data-location="party"] [data-species=Pecharunt]').click();
   await named(fresh, "Pecharunt");
   assert.equal(await fresh.locator("#picker button").count(), 8);
 });
@@ -1222,4 +1222,47 @@ test("shared tooltips work with hover, keyboard, dismissal and both component th
   await p.keyboard.press("Escape");
   assert.equal(await tip.count(), 0);
   assert.ok(await dark.evaluate(el => document.activeElement === el));
+});
+
+test("editor tooltips stay on screen, describe live sprites and dismiss before dragging", async (t) => {
+  const f = await fixture(t);
+  const other = await f.page();
+  const p = await f.page();
+  const tip = p.getByRole("tooltip");
+  const hint = async (target, text) => {
+    await target.hover();
+    await tip.filter({ hasText: text }).waitFor();
+    assert.equal(await tip.innerText(), text);
+    assert.ok(await tip.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.left >= 7 && box.top >= 7 && box.right <= innerWidth - 7 && box.bottom <= innerHeight - 7;
+    }));
+  };
+  assert.equal(await p.locator("[title]").count(), 0);
+  await hint(p.locator("#download"), "Download PNG · 1440 × 1080");
+  assert.equal(await p.locator("#download").getAttribute("aria-describedby"), "ui-tooltip");
+  await p.keyboard.press("Escape");
+  assert.equal(await p.locator("#download").getAttribute("aria-describedby"), null);
+  await hint(p.locator(".splitter").first(), "Drag to resize · Double-click to reset");
+  await p.mouse.down();
+  assert.equal(await tip.count(), 0);
+  await p.mouse.up();
+  const pip = p.locator("#picker [data-species=Pidgey]");
+  await hint(pip, "Pip (Pidgey) · Lv. 3");
+  await rename(other, "Robin");
+  await synced(other);
+  await named(p, "Robin");
+  await hint(pip, "Robin (Pidgey) · Lv. 3");
+  await p.mouse.down();
+  assert.equal(await tip.count(), 0);
+  await p.mouse.up();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await hint(p.locator("#version"), "Release notes");
+  assert.ok((await tip.boundingBox()).height < 32);
+  await hint(p.locator("#menu-button"), "Menu");
+  await openLibrary(p);
+  await hint(p.locator("#library .lineup img").first(), "Robin (Pidgey) · Lv. 3");
+  assert.equal(await p.locator("#library [role=tooltip]").count(), 1);
+  await p.locator("#close-library").click();
+  assert.equal(await tip.count(), 0);
 });

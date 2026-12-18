@@ -1,5 +1,5 @@
 import art from "virtual:roster-art";
-import { partyMembers } from "./utils/pokemon.ts";
+import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
 import { gamePicker, showGame } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
@@ -98,7 +98,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
       const lineup = card.querySelector(".lineup")!;
       for (const member of party) {
         const image = sprite(member.species);
-        image.title = member.name + " · Lv. " + member.level;
+        image.dataset.tooltip = memberLabel(member);
         lineup.append(image);
       }
       if (!party.length) lineup.textContent = "Empty party";
@@ -138,7 +138,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
   for (const member of team) {
     const button = document.createElement("button");
     button.type = "button";
-    button.title = member.species;
+    button.dataset.tooltip = "";
     button.ariaLabel = member.species;
     button.value = member.id;
     button.append(sprite(member.species));

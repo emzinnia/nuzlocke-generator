@@ -50,3 +50,9 @@ export function openPartySlot(members: readonly { slot: number }[]) {
   for (let i = 1; i <= partySize; i++) if (!taken.has(i)) return i;
   return 0;
 }
+
+export function memberLabel(member: { name: string; species: string; level: number }) {
+  const { name, species, level } = member;
+  const label = name && name !== species ? name + " (" + species + ")" : species;
+  return label + " · Lv. " + level;
+}

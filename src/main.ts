@@ -1,3 +1,5 @@
+import "./ui/tooltip.ts";
+import { memberLabel } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
 import art from "virtual:roster-art";
@@ -107,7 +109,7 @@ function rosterButton(id: string, species: string) {
   image.src = art[species].icon;
   image.alt = species;
   button.append(image);
-  button.title = species;
+  button.dataset.species = species;
   button.onclick = () => selectMember(id);
   return button;
 }
@@ -124,7 +126,7 @@ function display(next: View) {
   );
   buttons.length = view.run.members.length;
   view.run.members.forEach(({ id, species }, i) => {
-    if (buttons[i]?.dataset.member !== id || buttons[i].title !== species)
+    if (buttons[i]?.dataset.member !== id || buttons[i].dataset.species !== species)
       buttons[i] = rosterButton(id, species);
   });
   showAdd(view.run);
@@ -136,6 +138,8 @@ function display(next: View) {
   find("#presence").hidden = !view.count;
   find("#count").textContent = String(view.count);
   buttons.forEach((button, i) => {
+    const label = memberLabel(view.run.members[i]);
+    if (button.dataset.tooltip !== label) button.dataset.tooltip = label;
     const pressed = String(i === selected);
     if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
   });
@@ -259,6 +263,6 @@ session(library)
   });
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/offline.js").catch(() => {
-    status.title = "Offline reload unavailable";
+    status.dataset.tooltip = status.ariaDescription = "Offline reload unavailable";
   });
 }
