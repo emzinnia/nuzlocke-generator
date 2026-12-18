@@ -144,6 +144,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       for (const box of run.boxes) group(box.id, box.name, boxed.get(box.id) ?? []);
       picker.replaceChildren(groups);
     }
+    if (!member) return;
     if (picker.dataset.selection !== member.id + locationOf(member)) {
       picker.dataset.selection = member.id + locationOf(member);
       buttons[run.members.indexOf(member)].closest("details")!.open = true;

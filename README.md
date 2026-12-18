@@ -6,9 +6,19 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 Click the centered run title to open the library. Click the link beside the Poké Ball menu to copy a direct address for this run on the same local server. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
 
-Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six starter choices start in Box 1 unless selected.
+For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or start empty and pick later in **Timeline**. Existing rosters stay intact. Other versions keep the original six demo Pokémon in Box 1 unless you select one for the party.
 
-Choose **Add New Pokémon** below the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
+### Guided Red run
+
+Use the step menu to preview any area or fight. The guide suggests a route through Kanto and advances after each encounter or victory. Click a badge to preview that Gym. Rival teams follow your original starter, even after evolution. The next level cap is the highest level on the upcoming leader or League team. You can level past it.
+
+- Choose an encounter method and level, then click a species to add it to the party or the first box if the party is full. **Missed encounter** uses the area's encounter. **Skip** leaves it open for later. Each location has one guided encounter across all methods and floors. You can add extra catches manually.
+- **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. A win against a featured Gym Leader awards the badge. Use **Note** for items, story events and house rules.
+- Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games hides the Red guide until you switch back.
+
+### Roster
+
+Choose **Add New Pokémon** above the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
 
 Choose **Evolve** beside the level controls to pick a suggested evolution or search all species for a custom run. Nicknames, levels and locations carry over.
 
@@ -16,7 +26,7 @@ Drag a Pokémon onto Party or any named box, including empty ones. Press Escape 
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
-Use **Export save…** to download a portable `.nuz` snapshot of the active team and recent timeline. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
+Use **Export save…** to download a portable `.nuz` snapshot of the active team, guided journal and recent edits. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
 
 ## Try the shared team
 

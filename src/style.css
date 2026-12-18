@@ -1,6 +1,7 @@
 @import "./ui/index.css";
 @import "./header.css";
 @import "./boxes.css";
+@import "./red/guide.css";
 
 body,
 h1,
@@ -187,6 +188,15 @@ main {
 .splitter:is(:hover, :focus-visible, .resizing)::after {
   background: var(--focus);
 }
+/* Long runs scroll inside their panels without moving the portrait or header. */
+@media (min-width: 901px) {
+  .sidebar section {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
 .sidebar.stacked {
   width: 100%;
   grid-column: 1/-1;
@@ -195,14 +205,14 @@ main {
   overflow: auto;
   min-height: 144px;
 }
-.stacked section > h2 {
+.sidebar section > h2 {
   position: sticky;
   top: 0;
   background: var(--surface);
   box-shadow: 0 -10px 0 16px var(--surface);
   z-index: 1;
 }
-.stacked .panel-toggle {
+.sidebar .panel-toggle {
   z-index: 2;
 }
 .sidebar.stacked.collapsed .panel-toggle {

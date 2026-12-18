@@ -1,0 +1,234 @@
+#timeline {
+  container-type: inline-size;
+}
+#guide {
+  font-size: 13px;
+  margin-top: 16px;
+}
+#guide [hidden],
+#details form[hidden] {
+  display: none;
+}
+#badges {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin-inline: -3px;
+}
+#badges button {
+  padding: 2px;
+  border: 0;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+#badges img {
+  width: 100%;
+  max-width: 24px;
+  max-height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#badges [data-earned="false"] img {
+  filter: grayscale(1);
+  opacity: 0.43;
+}
+#badges button:hover img {
+  filter: none;
+  opacity: 1;
+}
+#next-cap {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0 16px;
+}
+#guide select {
+  width: 100%;
+  height: 32px;
+  font-weight: 500;
+}
+#stage-info {
+  margin-top: 12px;
+}
+#stage-info small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#stage-info > small {
+  display: block;
+  margin: 8px 0 4px;
+}
+#stage-info p {
+  margin: 0 0 6px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#stage-info > button {
+  height: 28px;
+  font-size: 12px;
+  padding: 0 4px;
+  border: 0;
+  color: var(--muted);
+}
+.choices {
+  max-height: 260px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.encounter,
+.encounter button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+}
+.encounter img,
+#fallen img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+}
+.encounter small {
+  margin-left: auto;
+  white-space: nowrap;
+  padding-right: 4px;
+}
+.encounter button {
+  flex: 1;
+  border: 0;
+  padding: 0 3px;
+  text-align: left;
+  min-height: 38px;
+  height: auto;
+}
+.encounter span {
+  overflow-wrap: anywhere;
+}
+#guide .encounter select {
+  width: 76px;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  padding-inline: 6px 20px;
+  height: 28px;
+  background-position: right 3px center;
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (pointer: fine) and (forced-colors: none) {
+    #guide .encounter select {
+      padding-inline-end: 4px;
+    }
+  }
+}
+#guide select::picker(select) {
+  min-width: 105px;
+}
+#log-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 12px 0 16px;
+}
+#log-actions button {
+  flex: 1;
+  padding: 0 6px;
+  height: 30px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#journey-log:not(:empty) {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#journey-log [role="listitem"] {
+  position: relative;
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+  padding: 0 0 14px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#journey-log [role="listitem"]::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--marker);
+}
+#journey-log [role="listitem"]:first-child::before {
+  background: var(--success);
+}
+#journey-log button {
+  display: block;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font-weight: 600;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+#event-dialog {
+  width: min(365px, 100% - 24px);
+  padding: 20px;
+}
+#event-dialog .bar {
+  justify-content: space-between;
+}
+#event-dialog .bar button {
+  border: 0;
+  font-size: 21px;
+}
+#event-dialog label,
+#event-dialog fieldset {
+  margin-top: 12px;
+}
+#event-dialog fieldset {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+#event-dialog legend {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0;
+}
+#event-dialog .primary {
+  display: block;
+  margin: 18px 0 0 auto;
+}
+#fallen label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  margin: 0;
+  color: var(--text);
+}
+#fallen input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+@container (max-width:205px) {
+  .encounter button,
+  .encounter {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .encounter img {
+    width: 26px;
+    height: 28px;
+  }
+  #guide .encounter select {
+    width: 67px;
+    padding-left: 3px;
+  }
+}

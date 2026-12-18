@@ -1,0 +1,315 @@
+import art from "virtual:roster-art";
+import {
+  badges,
+  completes,
+  encounters,
+  starters,
+  steps,
+  teamAt,
+  trainers,
+  type Entry,
+} from "./journey.ts";
+import { canLog } from "../library.ts";
+import { memberLabel, partyMembers } from "../utils/pokemon.ts";
+import type { Run } from "../run.ts";
+import type { Client } from "../sync.ts";
+import boulder from "../img/checkpoints/boulder-badge.png";
+import cascade from "../img/checkpoints/cascade-badge.png";
+import thunder from "../img/checkpoints/thunder-badge.png";
+import rainbow from "../img/checkpoints/rainbow-badge.png";
+import soul from "../img/checkpoints/soul-badge.png";
+import marsh from "../img/checkpoints/marsh-badge.png";
+import volcano from "../img/checkpoints/volcano-badge.png";
+import earth from "../img/checkpoints/earth-badge.png";
+
+const icons = [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth];
+const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+function sprite(species: string) {
+  const image = new Image();
+  image.src = art[species].icon;
+  image.alt = "";
+  return image;
+}
+function text(tag: string, value: string) {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  return el;
+}
+const leaderBadges: Record<string, string> = badges;
+const cap = (name: string) => Math.max(...teamAt(name, "Bulbasaur").map((m) => m.level));
+
+function summary(e: Entry, run: Run) {
+  if (e.kind === "catch")
+    return e.species + " · Lv. " + e.level + (e.step === "Starter" ? "" : " · " + e.method);
+  if (e.kind === "miss") return "Missed encounter";
+  if (e.kind === "skip") return "Skipped";
+  if (e.kind === "note") return e.note!;
+  const badge = e.kind === "win" && !e.opponent && leaderBadges[e.step];
+  const fallen = e.deaths?.map((id) => run.members.find((m) => m.id === id)?.name).join(", ");
+  return [
+    (e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
+    badge && badge + " Badge",
+    fallen && "Died · " + fallen,
+    e.note,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function redGuide(client: () => Client, select: (id: string) => void) {
+  const root = get("guide");
+  const stop = get<HTMLSelectElement>("stop");
+  const info = get("stage-info");
+  const dialog = get<HTMLDialogElement>("event-dialog");
+  const form = dialog.querySelector("form")!;
+  const input = get<HTMLInputElement>("event-note");
+  const opponent = get<HTMLInputElement>("opponent");
+  const fight = get<HTMLButtonElement>("fight");
+  const skip = get<HTMLButtonElement>("skip");
+  let run: Run;
+  let signature = "";
+  let step = steps[0];
+  let method = "";
+  let log: Entry[] = [];
+  let done = new Set<string>();
+  let starter: string | undefined;
+  let preview: string | undefined;
+  let lastEntry: string | undefined;
+
+  function jump(next: string) {
+    step = next;
+    method = "";
+    stop.value = step;
+    paint();
+  }
+  stop.onchange = () => jump(stop.value);
+  function submit(entry: Omit<Entry, "id">) {
+    const id = crypto.randomUUID();
+    const event = { ...entry, id };
+    if (
+      !canLog(run, event) ||
+      !client().change({ action: "log", id, runId: run.id, entry: event })
+    ) {
+      const error = "The run changed or a limit was reached. Check your party and try again.";
+      if (dialog.open) get("event-error").textContent = error;
+      else info.append(text("small", error));
+      return false;
+    }
+    if (entry.kind === "catch") select(id);
+    return true;
+  }
+
+  function paint() {
+    info.replaceChildren();
+    const complete = done.has(step);
+    const boss = !!trainers[step];
+    fight.hidden = step === "Starter" && !complete;
+    fight.classList.toggle("primary", boss && !complete);
+    skip.hidden = complete || step === "Starter";
+    skip.onclick = () => submit({ kind: "skip", step });
+    if (complete) {
+      info.append(text("p", summary(log.find((e) => e.step === step && completes(e))!, run)));
+      const next = text("button", "Continue");
+      next.onclick = () => jump(nextStep(step));
+      info.append(next);
+    }
+    if (boss) {
+      if (!starter && trainers[step].length > 1) {
+        const choice = document.createElement("select");
+        choice.ariaLabel = "Preview starter";
+        for (const s of starters) choice.add(new Option("With " + s, s));
+        choice.value = preview ?? "Bulbasaur";
+        choice.onchange = () => {
+          preview = choice.value;
+          paint();
+        };
+        info.append(choice);
+      }
+      const team = teamAt(step, starter ?? preview ?? "Bulbasaur");
+      const badge = leaderBadges[step];
+      info.append(
+        text(
+          "small",
+          (badge ? badge + " Badge · " : "") + "Top level " + Math.max(...team.map((m) => m.level)),
+        ),
+      );
+      for (const m of team) {
+        const row = document.createElement("div");
+        row.className = "encounter";
+        row.append(sprite(m.species), text("span", m.species), text("small", "Lv. " + m.level));
+        info.append(row);
+      }
+    } else if (!complete) {
+      const options = encounters[step];
+      const methods = Object.keys(options);
+      if (!methods.includes(method)) method = methods[0];
+      if (methods.length > 1) {
+        const pick = document.createElement("select");
+        pick.ariaLabel = "Encounter method";
+        for (const key of methods) pick.add(new Option(key, key));
+        pick.value = method;
+        pick.onchange = () => {
+          method = pick.value;
+          paint();
+        };
+        info.append(pick);
+      }
+      info.append(text("small", step === "Starter" ? "Choose your starter" : "Catch · " + method));
+      const grid = document.createElement("div");
+      grid.className = "choices";
+      for (const [species, levels] of Object.entries(options[method])) {
+        const row = document.createElement("div");
+        row.className = "encounter";
+        const pick = document.createElement("button");
+        pick.ariaLabel = (step === "Starter" ? "Choose " : "Catch ") + species;
+        pick.append(sprite(species), text("span", species));
+        const level = document.createElement("select");
+        level.ariaLabel = species + " encounter level";
+        for (const n of levels) level.add(new Option("Lv. " + n, String(n)));
+        pick.onclick = () =>
+          submit({ kind: "catch", step, method, species, level: Number(level.value) });
+        row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
+        grid.append(row);
+      }
+      info.append(grid);
+      if (step !== "Starter") {
+        const miss = text("button", "Missed encounter");
+        miss.onclick = () => submit({ kind: "miss", step });
+        info.append(miss);
+      }
+    }
+  }
+
+  function edit(battle: boolean) {
+    form.reset();
+    get("event-error").textContent = "";
+    const at = step;
+    const opponentName = battle && trainers[at] && !done.has(at) ? at : "";
+    get("event-title").textContent = battle ? "Log fight" : "Add note";
+    opponent.value = opponentName;
+    opponent.required = battle;
+    input.required = !battle;
+    get("battle-fields").hidden = !battle;
+    const party = partyMembers(run.members);
+    const list = get("fallen");
+    list.replaceChildren();
+    list.closest("fieldset")!.hidden = !party.length;
+    for (const m of party) {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = m.id;
+      label.append(box, sprite(m.species), memberLabel(m));
+      list.append(label);
+    }
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const note = input.value.trim();
+      if (battle) {
+        const name = opponent.value.trim();
+        if (!name) return opponent.focus();
+        const deaths = Array.from(
+          list.querySelectorAll<HTMLInputElement>(":checked"),
+          (el) => el.value,
+        );
+        const kind = get<HTMLSelectElement>("outcome").value === "win" ? "win" : "loss";
+        if (
+          !submit({
+            kind,
+            step: at,
+            deaths,
+            ...(name !== opponentName ? { opponent: name } : {}),
+            ...(note ? { note } : {}),
+          })
+        )
+          return;
+      } else {
+        if (!note) return input.focus();
+        if (!submit({ kind: "note", step: at, note })) return;
+      }
+      dialog.close();
+    };
+    dialog.showModal();
+    (battle ? opponent : input).focus();
+  }
+  dialog.querySelector("button")!.onclick = () => dialog.close();
+  fight.onclick = () => edit(true);
+  get("note").onclick = () => edit(false);
+
+  function nextStep(after: string) {
+    const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
+    return (
+      steps.slice(steps.indexOf(after) + 1).find((s) => !passed.has(s)) ??
+      steps.find((s) => !passed.has(s)) ??
+      after
+    );
+  }
+  return (next: Run) => {
+    const switched = run?.id !== next.id || run?.game !== next.game;
+    run = next;
+    root.hidden = run.game !== "red" || run.deleted;
+    if (dialog.open && (switched || root.hidden)) dialog.close();
+    if (root.hidden) {
+      signature = "";
+      return;
+    }
+    log = run.journal ?? [];
+    const key = JSON.stringify([run.id, log, run.members.map((m) => [m.id, m.name])]);
+    if (signature === key) return;
+    signature = key;
+    done = new Set(log.filter(completes).map((e) => e.step));
+    starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
+    if (switched) preview = undefined;
+    const recent = log.findLast((e) => !e.opponent && e.kind !== "note");
+    if (switched || recent?.id !== lastEntry) {
+      step = recent ? (recent.kind === "loss" ? recent.step : nextStep(recent.step)) : "Starter";
+      method = "";
+    }
+    lastEntry = recent?.id;
+    stop.replaceChildren(...steps.map((s) => new Option((done.has(s) ? "✓ " : "") + s, s)));
+    stop.value = step;
+    const strip = get("badges");
+    strip.replaceChildren();
+    Object.entries(badges).forEach(([name, badge], i) => {
+      const button = document.createElement("button");
+      const earned = done.has(name);
+      button.dataset.earned = String(earned);
+      button.ariaLabel =
+        name + " · " + badge + " Badge" + (earned ? " · Earned" : " · Lv. " + cap(name));
+      button.dataset.tooltip = "";
+      const image = new Image();
+      image.src = icons[i];
+      image.alt = "";
+      button.append(image);
+      button.onclick = () => jump(name);
+      strip.append(button);
+    });
+    const nextBoss = [
+      ...Object.keys(badges),
+      "Lorelei",
+      "Bruno",
+      "Agatha",
+      "Lance",
+      "Champion",
+    ].find((s) => !done.has(s));
+    const nextCap = get("next-cap");
+    nextCap.textContent = nextBoss
+      ? "Next cap · " + nextBoss + " Lv. " + cap(nextBoss)
+      : "Hall of Fame";
+    paint();
+    const history = get("journey-log");
+    history.replaceChildren();
+    for (const e of log.slice().reverse()) {
+      const item = document.createElement("div");
+      item.role = "listitem";
+      const title = text("button", e.step);
+      title.onclick = () => {
+        jump(e.step);
+        stop.scrollIntoView({ block: "center" });
+        stop.focus({ preventScroll: true });
+      };
+      item.append(title, text("div", summary(e, run)));
+      history.append(item);
+    }
+  };
+}

@@ -1,3 +1,4 @@
+import { starters as redStarters } from "./red/journey.ts";
 import art from "virtual:roster-art";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
@@ -180,21 +181,29 @@ export function manager(client: () => Client, display: (view: View) => void) {
   }
 
   const starters = get("#starters");
-  for (const member of team) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.tooltip = "";
-    button.ariaLabel = member.species;
-    button.value = member.id;
-    button.append(sprite(member.species));
-    button.onclick = () => {
-      const selected = button.ariaPressed !== "true";
-      for (const option of starters.children)
-        option.ariaPressed = String(option === button && selected);
-    };
-    starters.append(button);
+  function starterChoices(game: Game) {
+    const selectedId = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
+    starters.replaceChildren();
+    const choices =
+      game === "red"
+        ? redStarters.map((species) => ({ id: species.toLowerCase(), species }))
+        : team;
+    for (const member of choices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.tooltip = "";
+      button.ariaLabel = member.species;
+      button.value = member.id;
+      button.ariaPressed = String(selectedId === member.id);
+      button.append(sprite(member.species));
+      button.onclick = () => {
+        const selected = button.ariaPressed !== "true";
+        for (const option of starters.children)
+          option.ariaPressed = String(option === button && selected);
+      };
+      starters.append(button);
+    }
   }
-
   function edit(
     mode: "new" | "rename" | "copy" | "delete" | "import",
     run?: Run,
@@ -209,11 +218,13 @@ export function manager(client: () => Client, display: (view: View) => void) {
     chosen.hidden = mode !== "new";
     if (mode === "new") {
       showGame(chosen, game);
+      starterChoices(game);
       chosen.onclick = () =>
         pickGame(game, (next) => {
           if (!title.value.trim() || title.value === gameTitle(game)) title.value = gameTitle(next);
           game = next;
           showGame(chosen, game);
+          starterChoices(game);
         });
     }
     title.disabled = deleting;
@@ -249,6 +260,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
         const change: Create = { action: "create", title: name, id, game };
         if (run)
           change.copy = {
+            journal: run.journal,
             boxes: run.boxes.map(({ id, name }) => ({ id, name })),
             members: run.members.map(({ id, species, name, level, slot, box }) => ({
               id,
@@ -260,8 +272,20 @@ export function manager(client: () => Client, display: (view: View) => void) {
             })),
             activity: run.activity,
           };
-        else
-          change.starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
+        else {
+          const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
+          if (game === "red") {
+            const species = starter?.ariaLabel;
+            const id = crypto.randomUUID();
+            change.copy = {
+              members: species ? [{ id, species, name: species, slot: 1, level: 5 }] : [],
+              activity: [],
+              journal: species
+                ? [{ id, kind: "catch", step: "Starter", species, level: 5, method: "Starter" }]
+                : [],
+            };
+          } else change.starter = starter?.value;
+        }
         if (!client().change(change)) return;
         form.close();
         choose(id);

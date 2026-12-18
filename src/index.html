@@ -168,12 +168,37 @@
         </button>
         <section id="timeline" aria-label="Run timeline">
           <h2>Timeline</h2>
+          <div id="guide" hidden>
+            <div id="badges" role="group" aria-label="Kanto badges"></div>
+            <div id="next-cap"></div>
+            <select id="stop" aria-label="Journey step"></select>
+            <div id="stage-info"></div>
+            <div id="log-actions">
+              <button id="fight">Log fight</button>
+              <button id="note">Note</button>
+              <button id="skip">Skip</button>
+            </div>
+            <div id="journey-log" aria-label="Red journey" role="list"></div>
+          </div>
           <ol></ol>
         </section>
         <div class="splitter" role="separator" tabindex="0" aria-controls="timeline"
           aria-label="Run timeline" data-tooltip="Drag to resize · Double-click to reset"></div>
       </div>
     </main>
+    <dialog id="event-dialog" aria-labelledby="event-title">
+      <form>
+        <div class="bar"><h2 id="event-title">Log fight</h2><button type="button" aria-label="Close" data-tooltip>×</button></div>
+        <div id="battle-fields">
+          <label>Opponent<input id="opponent" maxlength="60" autocomplete="off" /></label>
+          <label>Result<select id="outcome"><option value="win">Won</option><option value="loss">Lost</option></select></label>
+          <fieldset><legend>Deaths</legend><div id="fallen"></div></fieldset>
+        </div>
+        <label>Notes<input id="event-note" maxlength="240" autocomplete="off" /></label>
+        <small id="event-error" role="alert"></small>
+        <button class="primary" type="submit">Save</button>
+      </form>
+    </dialog>
     <dialog id="library" aria-labelledby="library-heading">
       <div class="bar">
         <h2 id="library-heading">Nuzlockes</h2>

@@ -1,3 +1,4 @@
+import { redGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { memberLabel } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
@@ -85,6 +86,7 @@ let client: Awaited<ReturnType<typeof session>>;
 const fields = { name, level };
 const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
+const showGuide = redGuide(() => client, selectMember);
 const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],
@@ -118,7 +120,7 @@ function rosterButton(id: string, species: string) {
 
 function display(next: View) {
   if (view?.run.id !== next.run.id) {
-    selectedId = next.run.members.find((m) => m.slot === 1)?.id ?? next.run.members[0].id;
+    selectedId = next.run.members.find((m) => m.slot === 1)?.id ?? next.run.members[0]?.id ?? "";
     if (view) find("#zoom-reset").click();
   }
   view = next;
@@ -131,6 +133,7 @@ function display(next: View) {
     if (buttons[i]?.dataset.member !== id || buttons[i].dataset.species !== species)
       buttons[i] = rosterButton(id, species);
   });
+  showGuide(view.run);
   showAdd(view.run);
   const member = view.run.members[selected];
   status.textContent = view.status;
@@ -149,13 +152,18 @@ function display(next: View) {
     const pressed = String(i === selected);
     if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
   });
-  find("#species").textContent = member.species;
-  for (const key of ["name", "level"] as const) {
-    if (document.activeElement !== fields[key]) fields[key].value = String(member[key]);
+  find("#details form").hidden = !member;
+  find("#species").hidden = !member;
+  if (member) {
+    find("#species").textContent = member.species;
+    for (const key of ["name", "level"] as const) {
+      if (document.activeElement !== fields[key]) fields[key].value = String(member[key]);
+    }
+
+    find<HTMLButtonElement>("#down").disabled = member.level <= 1;
+    find<HTMLButtonElement>("#up").disabled = member.level >= 100;
   }
   showLocations(view.run, member);
-  find<HTMLButtonElement>("#down").disabled = member.level <= 1;
-  find<HTMLButtonElement>("#up").disabled = member.level >= 100;
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
   find("ol").replaceChildren(
@@ -168,7 +176,20 @@ function display(next: View) {
   const edit = view.conflict;
   if (edit && find("#conflict").hidden) showDetails();
   find("#conflict").hidden = !edit;
-  if (edit && "action" in edit && edit.action === "box") {
+  find("#mine").textContent = "Use mine";
+  if (edit && "action" in edit && edit.action === "log") {
+    const catchEntry = edit.entry.kind === "catch";
+    find("#conflict p").textContent =
+      edit.entry.step +
+      " changed. " +
+      (catchEntry
+        ? "Keep " + edit.entry.species + " as an extra catch or discard it and its edits."
+        : "Review the shared timeline before logging again.");
+    find("#mine").hidden = !catchEntry;
+    find("#mine").textContent = "Keep in box";
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, "");
+  } else if (edit && "action" in edit && edit.action === "box") {
     const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);
     find("#conflict p").textContent = box
       ? "Box name · Shared: " + box.name + ". Yours: " + edit.name + "."
