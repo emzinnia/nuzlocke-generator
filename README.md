@@ -4,7 +4,7 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 ## Nuzlockes
 
-Click the run title to open the library. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
+Click the centered run title to open the library. Click the link beside the Poké Ball menu to copy a direct address for this run on the same local server. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
 
 Select a first Pokémon at level 5 or leave the party empty. The game version does not limit the available roster in this beta. The six starter choices start in Box 1 unless selected.
 

@@ -1,4 +1,5 @@
 @import "./ui/index.css";
+@import "./header.css";
 
 body,
 h1,
@@ -6,39 +7,6 @@ h2,
 h3,
 ol {
   margin: 0;
-}
-header {
-  display: flex;
-  align-items: center;
-  height: 56px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 22px;
-  gap: 10px;
-}
-#menu-button {
-  display: grid;
-  place-items: center;
-  flex: 0 0 36px;
-  margin-left: -8px;
-  padding: 0;
-  border: 0;
-}
-#menu {
-  background: var(--surface);
-  position: absolute;
-  inset: 48px auto auto 14px;
-  margin: 0;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--popup-shadow);
-  color: inherit;
-}
-#menu button {
-  display: block;
-  width: 174px;
-  text-align: left;
-  border: 0;
 }
 dialog {
   background: var(--surface);
@@ -62,15 +30,6 @@ dialog::backdrop {
 }
 #settings label {
   margin: 18px 0 24px;
-}
-#version {
-  border: 0;
-  padding: 0 7px;
-  margin-right: -7px;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  flex: none;
 }
 #releases[open] {
   display: grid;
@@ -136,46 +95,13 @@ dialog::backdrop {
   border: 0;
   color: var(--muted);
 }
-header img,
 #picker img {
   image-rendering: pixelated;
-}
-h1 {
-  font-size: 15px;
-  letter-spacing: -0.3px;
-  font-weight: 600;
-}
-#status,
-#presence:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-#status {
-  margin-left: auto;
-}
-#status:before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: var(--pending);
-  border-radius: 50%;
-}
-#status[data-state="Synced"]:before {
-  background: var(--success);
-}
-#presence {
-  border-left: 1px solid var(--line);
-  padding-left: 14px;
-  margin-left: 4px;
 }
 main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  min-height: calc(100dvh - 56px);
+  min-height: calc(100dvh - var(--bar-height));
 }
 .sidebar {
   position: relative;
@@ -580,31 +506,6 @@ ol {
   }
 }
 @media (max-width: 640px) {
-  header {
-    height: auto;
-    min-height: 48px;
-    padding: 0 12px;
-    gap: 5px;
-  }
-  header:has(#retry:not([hidden])) {
-    flex-wrap: wrap;
-    padding-block: 4px;
-  }
-  header:has(#retry:not([hidden])) #version {
-    margin-left: auto;
-  }
-  header:has(#retry:not([hidden])) :is(#status, #retry, #presence) {
-    order: 1;
-  }
-  #presence {
-    padding-left: 6px;
-    margin-left: 1px;
-    gap: 3px;
-  }
-  #version {
-    padding: 0 4px;
-    margin-right: -4px;
-  }
   #releases[open] {
     height: min(480px, 85dvh);
   }
@@ -621,12 +522,6 @@ ol {
   }
   #releases form {
     right: 5px;
-  }
-  #menu {
-    inset: 44px auto auto 7px;
-  }
-  h1 {
-    font-size: 14px;
   }
   main {
     display: flex;
@@ -685,59 +580,6 @@ ol {
   }
 }
 
-@media (max-width: 390px) {
-  header img {
-    display: none;
-  }
-}
-@media (max-width: 365px) {
-  header {
-    padding: 0 9px;
-    gap: 4px;
-  }
-  h1 {
-    font-size: 13px;
-  }
-  #presence {
-    padding-left: 0;
-    border: 0;
-  }
-  #version,
-  #presence,
-  #status {
-    font-size: 11px;
-  }
-}
-
-#menu kbd {
-  float: right;
-  font: inherit;
-  color: var(--muted);
-  font-size: 12px;
-}
-#open-settings {
-  margin-top: 6px;
-}
-h1 {
-  flex: 1;
-  min-width: 0;
-}
-#switch {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  max-width: 100%;
-  padding: 0 6px;
-  margin-left: -6px;
-  border: 0;
-  letter-spacing: inherit;
-}
-#switch span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#switch::after,
 .game-choice::after {
   content: "";
   width: 16px;
@@ -749,10 +591,6 @@ h1 {
 .game-choice::after {
   background: currentColor;
   margin-inline-start: auto;
-}
-#status,
-#presence {
-  flex: none;
 }
 main[hidden],
 #box-dialog [hidden],
@@ -931,11 +769,6 @@ main[hidden],
   #run-form {
     padding: 16px;
   }
-  #switch {
-    max-width: calc(100% + 6px);
-    padding-right: 0;
-    gap: 3px;
-  }
   .bar h2 {
     font-size: 16px;
   }
@@ -948,10 +781,6 @@ main[hidden],
   }
   #close-library {
     padding: 0 6px;
-  }
-  #status {
-    flex: 0 0 auto;
-    max-width: 26vw;
   }
 }
 
@@ -1191,10 +1020,6 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   }
   #game-results:has(small) {
     grid-template-columns: 1fr;
-  }
-  #switch::after {
-    width: 12px;
-    height: 12px;
   }
   #game-version {
     margin: 6px 0 16px;

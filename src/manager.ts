@@ -23,10 +23,38 @@ export function manager(client: () => Client, display: (view: View) => void) {
   const chosen = get("#chosen-game");
   let views: Map<string, View>;
   let active = sessionStorage.getItem(key) || localStorage.getItem(key) || "red";
+  const link = get("#run-link");
+  const address = get<HTMLElement>("#run-link span");
+  let linked = new URLSearchParams(location.hash.slice(1)).get("run");
+  let feedbackTimer = 0;
+  let linkLabel = "";
+  link.onclick = async () => {
+    const url = new URL(link.dataset.url!);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      if (url.href !== link.dataset.url) return;
+    } catch {
+      window.prompt("Copy local run link", url.href);
+      return;
+    }
+    clearTimeout(feedbackTimer);
+    address.textContent = "Copied";
+    link.ariaLabel = "Copied";
+    feedbackTimer = window.setTimeout(() => {
+      link.ariaLabel = "Copy local run link";
+      address.textContent = linkLabel;
+    }, 1400);
+  };
+  window.addEventListener("hashchange", () => {
+    linked = new URLSearchParams(location.hash.slice(1)).get("run");
+    if (views) refresh(views);
+  });
   let deleted = false;
   let lastCards = "";
 
   function choose(id: string) {
+    linked = null;
+    if (location.hash.startsWith("#run=")) history.replaceState(null, "", location.pathname);
     active = id;
     sessionStorage.setItem(key, id);
     localStorage.setItem(key, id);
@@ -52,9 +80,26 @@ export function manager(client: () => Client, display: (view: View) => void) {
 
   function refresh(next: Map<string, View>) {
     views = next;
+    // A linked run can arrive after the initial offline snapshot.
+    if (linked && views.has(linked)) {
+      active = linked;
+      sessionStorage.setItem(key, active);
+      linked = null;
+    }
     const current = views.get(active) ?? views.get("red")!;
     const run = current.run;
     display(current);
+    const label = gameTitle(run.game);
+    get("#game-crumb").textContent = run.deleted || run.title === label ? "" : label;
+    link.hidden = run.deleted || run.id !== active;
+    const url = location.origin + location.pathname + "#run=" + run.id;
+    if (link.dataset.url !== url) {
+      clearTimeout(feedbackTimer);
+      link.ariaLabel = "Copy local run link";
+      link.dataset.url = url;
+      linkLabel = location.origin.replace(/\..*$/, "…") + "/#run=" + run.id;
+      address.textContent = linkLabel;
+    }
     if (gameButton.dataset.game !== run.game) showGame(gameButton, run.game);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;

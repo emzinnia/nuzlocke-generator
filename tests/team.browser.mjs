@@ -1266,3 +1266,39 @@ test("editor tooltips stay on screen, describe live sprites and dismiss before d
   await p.locator("#close-library").click();
   assert.equal(await tip.count(), 0);
 });
+
+test("the themed header centers the run name and copies a working local link", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="blue"]').click();
+  await titleRun(p, "KaizoLocke");
+  await synced(p);
+  assert.equal(await p.locator("#game-crumb").innerText(), "Pokémon Blue");
+  const heading = await p.locator("#switch").boundingBox();
+  assert.ok(Math.abs(heading.x + heading.width / 2 - 640) < 1);
+  const color = () => p.locator("header").evaluate(el => getComputedStyle(el).backgroundColor);
+  await p.emulateMedia({ colorScheme: "dark" });
+  const dark = await color();
+  await p.emulateMedia({ colorScheme: "light" });
+  assert.notEqual(await color(), dark);
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async url => { window.copied = url; },
+    } });
+  });
+  await p.locator("#run-link").click();
+  await p.getByText("Copied", { exact: true }).waitFor();
+  const url = await p.evaluate(() => window.copied);
+  assert.equal(new URL(url).origin, new URL(p.url()).origin);
+  const other = await f.page();
+  await other.goto(url);
+  await other.locator("#switch").getByText("KaizoLocke").waitFor();
+  await other.reload();
+  await other.locator("#switch").getByText("KaizoLocke").waitFor();
+  for (const width of [950, 768, 375, 320]) {
+    await p.setViewportSize({ width, height: 780 });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+});
