@@ -1,12 +1,21 @@
+import { validJournal, type Entry } from "./red/journey.ts";
 // Portable snapshots contain gameplay data, never sync IDs, receipts or pending changes.
 export type Save = {
   title: string;
+  journal?: Entry[];
   game?: string; // Absent in schema 1.
   boxes?: { id: string; name: string }[]; // Schema 3. The first box is the legacy destination.
-  members: { id: string; species: string; name: string; level: number; slot: number; box?: string }[];
+  members: {
+    id: string;
+    species: string;
+    name: string;
+    level: number;
+    slot: number;
+    box?: string;
+  }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 3;
+export const schema = 4;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -78,6 +87,8 @@ function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
     ids.add(m.id);
     occupied |= 1 << m.slot;
   }
+  if (save.journal !== undefined)
+    requireValid(save.boxes !== undefined && validJournal(save.journal, ids));
   for (const item of save.activity)
     requireValid((activityUUIDs || /^[0-9a-f-]{36}$/.test(item.id)) && text(item.text, 100));
   return save;
@@ -165,6 +176,7 @@ export function encodeSave(save: Save) {
     if (!events) strings.push(entry.id);
     strings.push(entry.text);
   }
+  if (save.journal) strings.push(JSON.stringify(save.journal));
   const ids = (members ? save.members.length : 0) + (events ? save.activity.length : 0);
   const bytes = utf8.encode(strings.join("\0"));
   const out = new Uint8Array(
@@ -174,7 +186,7 @@ export function encodeSave(save: Save) {
   const view = new DataView(out.buffer);
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
-  view.setUint16(4, save.boxes ? schema : save.game === undefined ? 1 : 2, true);
+  view.setUint16(4, save.journal ? schema : save.boxes ? 3 : save.game === undefined ? 1 : 2, true);
   view.setUint32(8, out.length, true);
   view.setUint16(16, save.members.length | (members ? packed : 0), true);
   view.setUint16(18, save.activity.length | (events ? packed : 0), true);
@@ -195,7 +207,10 @@ export function decodeSave(bytes: Uint8Array): Save {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   requireValid(view.getUint32(0) === magic);
   const version = view.getUint16(4, true);
-  if ((version !== 1 && version !== 2 && version !== schema) || view.getUint16(6, true) !== 0)
+  if (
+    (version !== 1 && version !== 2 && version !== 3 && version !== schema) ||
+    view.getUint16(6, true) !== 0
+  )
     throw new Error("Unsupported Nuzlocke file version.");
   const m = view.getUint16(16, true),
     a = view.getUint16(18, true);
@@ -207,22 +222,21 @@ export function decodeSave(bytes: Uint8Array): Save {
       view.getUint32(8, true) === bytes.length &&
       view.getUint32(12, true) === crc32(bytes, view),
   );
-  const boxCount = version === 3 ? bytes[header] : 0;
-  if (version === 3) requireValid(boxCount > 0 && boxCount <= maxBoxes);
+  const boxCount = version >= 3 ? bytes[header] : 0;
+  if (version >= 3) requireValid(boxCount > 0 && boxCount <= maxBoxes);
   const records = header + (boxCount ? 1 : 0);
   const idPos = records + count * 2;
   const ids = (m & packed ? count : 0) + (a & packed ? events : 0);
   requireValid(idPos + ids * 16 < bytes.length);
   const metadata = version === 1 ? 1 : 2 + boxCount * 2;
-  const expected = metadata + count * 3 + events * 2 - ids;
+  const expected = metadata + count * 3 + events * 2 - ids + (version === 4 ? 1 : 0);
   const fields = decoder.decode(bytes.subarray(idPos + ids * 16)).split("\0", expected + 1);
   requireValid(fields.length === expected);
   const save: Save = { title: fields[0], members: [], activity: [] };
   if (version >= 2) save.game = fields[1];
   if (boxCount) {
     save.boxes = [];
-    for (let i = 2; i < metadata; i += 2)
-      save.boxes.push({ id: fields[i], name: fields[i + 1] });
+    for (let i = 2; i < metadata; i += 2) save.boxes.push({ id: fields[i], name: fields[i + 1] });
   }
   let k = metadata,
     offset = records;
@@ -247,5 +261,6 @@ export function decodeSave(bytes: Uint8Array): Save {
     if (location > 6) save.members[i].box = save.boxes![location - 6].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
+  if (version === 4) save.journal = JSON.parse(fields[k]);
   return checkFields(save, !!(m & packed), !!(a & packed));
 }

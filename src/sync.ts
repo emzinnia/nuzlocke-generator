@@ -67,7 +67,13 @@ export async function session(display: (views: Map<string, View>) => void) {
       const run = structuredClone(snapshot.confirmed);
       const conflict = snapshot.pending.find((e) => e.conflict);
       for (const edit of [...snapshot.pending, ...edits]) {
-        if (!edit.conflict && ("action" in edit || !occupied(run, edit))) applyChange(run, edit);
+        if (edit.conflict) continue;
+        if (
+          !("action" in edit) &&
+          (!run.members.some((m) => m.id === edit.member) || occupied(run, edit))
+        )
+          continue;
+        applyChange(run, edit);
       }
       const status = failed
         ? "Save failed"
@@ -219,7 +225,27 @@ export async function session(display: (views: Map<string, View>) => void) {
     resolve(runId: string, id: string, keep: boolean, version: string) {
       void sync([runId], (s) => {
         const first = s.pending[0];
-        if (first?.id !== id || !first.conflict || !("base" in first)) return;
+        if (first?.id !== id || !first.conflict) return;
+        if ("action" in first && first.action === "log") {
+          s.pending.shift();
+          if (first.entry.kind === "catch") {
+            if (keep) {
+              // Preserve dependent nickname and evolution edits by retaining the catch ID.
+              s.pending.unshift({
+                action: "add",
+                id,
+                runId,
+                species: first.entry.species!,
+                destination: "0",
+                level: first.entry.level,
+              });
+            } else {
+              s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
+            }
+          }
+          return;
+        }
+        if (!("base" in first)) return;
         if (!keep) s.pending.shift();
         else {
           first.base = version;

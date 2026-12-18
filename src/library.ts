@@ -1,6 +1,7 @@
+import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
 import speciesNames from "../reference/pokemon.json" with { type: "json" };
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
-import { isSlot, openPartySlot } from "./utils/pokemon.ts";
+import { isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, type Game } from "./games.ts";
 import {
   apply,
@@ -25,6 +26,7 @@ export type Create = {
   game?: Game;
   starter?: string;
   copy?: {
+    journal?: Entry[];
     boxes?: { id: string; name: string }[];
     members: (Pick<Run["members"][number], "name" | "level" | "slot" | "box"> & {
       id?: string;
@@ -35,7 +37,15 @@ export type Create = {
 };
 export type Change =
   | Edit
-  | { action: "add"; id: string; runId: string; species: string; destination: string }
+  | { action: "log"; id: string; runId: string; entry: Entry }
+  | {
+      action: "add";
+      id: string;
+      runId: string;
+      species: string;
+      destination: string;
+      level?: number;
+    }
   | { action: "box"; id: string; runId: string; boxId?: string; name: string; base: string }
   | Create
   | { action: "game"; id: string; runId: string; game: Game; base: string }
@@ -72,7 +82,7 @@ export function validChange(change: Change) {
     if (boxes !== undefined && !validBoxes(boxes)) return false;
     if (
       !Array.isArray(members) ||
-      !members.length ||
+      (!members.length && !change.copy.journal) ||
       members.length > maxRoster ||
       !Array.isArray(activity) ||
       activity.length > 12
@@ -102,16 +112,19 @@ export function validChange(change: Change) {
         if (!valid({ id: change.id, member: id, field, value: m[field], base: "" })) return false;
       }
     }
+    if (change.copy.journal !== undefined && !validJournal(change.copy.journal, ids)) return false;
     return activity.every(
       (entry) =>
         entry && uuid(entry.id) && typeof entry.text === "string" && entry.text.length <= 100,
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
+  if (change.action === "log") return validEntry(change.entry) && change.entry.id === change.id;
   if (change.action === "add") {
     return (
       isUUID(change.id) &&
       species.has(change.species) &&
+      (change.level === undefined || isLevel(change.level)) &&
       (change.destination === "party" || change.destination === "0" || isUUID(change.destination))
     );
   }
@@ -139,6 +152,7 @@ export function createRun(change: Create): Run {
   if (change.copy?.boxes)
     run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
   if (change.copy) {
+    if (change.copy.journal) run.journal = structuredClone(change.copy.journal);
     run.members = change.copy.members.map(({ id, species, name, level, slot, box }, i) => ({
       id: id ?? team[i].id,
       species: species ?? team[i].species,
@@ -159,8 +173,36 @@ export function createRun(change: Create): Run {
   return run;
 }
 
+export function canLog(run: Run, entry: Entry) {
+  const log = run.journal ?? [];
+  if (
+    run.deleted ||
+    run.game !== "red" ||
+    log.length >= maxEntries ||
+    log.some((e) => e.id === entry.id)
+  )
+    return false;
+  if (
+    entry.kind === "catch" &&
+    (run.members.length >= maxRoster || run.members.some((m) => m.id === entry.id))
+  )
+    return false;
+  if (
+    (completes(entry) || entry.kind === "skip") &&
+    log.some((e) => e.step === entry.step && completes(e))
+  )
+    return false;
+  if (entry.deaths?.length) {
+    if (!entry.deaths.every((id) => run.members.some((m) => m.id === id && m.slot))) return false;
+    if (run.boxes.length >= maxBoxes && !run.boxes.some((b) => b.name.toLowerCase() === "dead"))
+      return false;
+  }
+  return true;
+}
+
 export function conflicts(run: Run, change: Change) {
   if ("action" in change) {
+    if (change.action === "log") return !canLog(run, change.entry);
     if (change.action === "box") {
       if (change.boxId === undefined)
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
@@ -175,6 +217,36 @@ export function conflicts(run: Run, change: Change) {
 
 export function applyChange(run: Run, change: Change) {
   if (!("action" in change)) return apply(run, change);
+  if (change.action === "log") {
+    const e = change.entry;
+    if (!canLog(run, e)) return;
+    if (e.kind === "catch") {
+      run.members.push({
+        id: e.id,
+        species: e.species!,
+        name: e.species!,
+        level: e.level!,
+        slot: openPartySlot(run.members),
+        versions: { name: "", species: "", level: "", slot: "" },
+      });
+    }
+    if (e.deaths?.length) {
+      let dead = run.boxes.find((b) => b.name.toLowerCase() === "dead");
+      if (!dead) {
+        dead = { id: e.id, name: "Dead", version: "" };
+        run.boxes.push(dead);
+      }
+      for (const id of e.deaths) {
+        const member = run.members.find((m) => m.id === id)!;
+        member.slot = 0;
+        if (dead.id === "0") delete member.box;
+        else member.box = dead.id;
+        member.versions.slot = e.id;
+      }
+    }
+    (run.journal ??= []).push(e);
+    return;
+  }
   if (change.action === "add") {
     if (run.members.some((m) => m.id === change.id)) return;
     const { id, species, destination } = change;
@@ -185,7 +257,7 @@ export function applyChange(run: Run, change: Change) {
       id,
       species,
       name: species,
-      level: 1,
+      level: change.level ?? 1,
       slot,
       ...(box !== "0" ? { box } : {}),
       versions: { name: "", level: "", slot: "", species: "" },

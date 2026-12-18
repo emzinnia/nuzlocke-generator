@@ -1,3 +1,4 @@
+import type { Entry } from "./red/journey.ts";
 import names from "../reference/pokemon.json" with { type: "json" };
 import { isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
@@ -21,6 +22,7 @@ export type Edit = {
 };
 export type Member = (typeof team)[number] & { box?: string; versions: Record<Field, string> };
 export type Run = {
+  journal?: Entry[];
   id: string;
   title: string;
   titleVersion: string;
