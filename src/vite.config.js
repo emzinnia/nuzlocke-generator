@@ -7,7 +7,13 @@ import { readFileSync } from "node:fs";
 
 export default defineConfig({
   server: {
-    fs: { allow: [import.meta.dirname, resolve(import.meta.dirname, "../reference/pokemon.json")] },
+    fs: {
+      allow: [
+        import.meta.dirname,
+        resolve(import.meta.dirname, "../reference/pokemon.json"),
+        resolve(import.meta.dirname, "../reference/evolutions.json"),
+      ],
+    },
   },
   build: {
     outDir: "../dist",

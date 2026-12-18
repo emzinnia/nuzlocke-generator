@@ -87,6 +87,8 @@ const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
 const showAdd = addPokemon(
   () => view.run,
+  () => view.run.members[selected],
+  (species) => update("species", species),
   (species, destination) => {
     const id = crypto.randomUUID();
     if (!client.change({ action: "add", id, runId: view.run.id, species, destination }))
@@ -209,7 +211,7 @@ function display(next: View) {
     find("#mine").hidden = taken;
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
     find("#mine").onclick = () =>
-      client.resolve(view.run.id, edit.id, true, current.versions[edit.field]);
+      client.resolve(view.run.id, edit.id, true, current.versions[edit.field] ?? "");
   }
   void draw(view.run.members);
 }
@@ -222,7 +224,7 @@ function update(field: Field, value: string | number, base?: string) {
     member: member.id,
     field,
     value,
-    base: base ?? member.versions[field],
+    base: base ?? member.versions[field] ?? "",
   };
   if (valid(edit) && member[field] !== value && !occupied(view.run, edit)) client.change(edit);
   else display(view);

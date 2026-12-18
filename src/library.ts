@@ -91,7 +91,7 @@ export function validChange(change: Change) {
         !m.id ||
         !m.species ||
         !species.has(m.species) ||
-        (!isUUID(m.id) && !team.some((t) => t.id === m.id && t.species === m.species))
+        (!isUUID(m.id) && !team.some((t) => t.id === m.id))
       )
         return false;
       const id = m.id ?? team[i].id;
@@ -146,7 +146,7 @@ export function createRun(change: Create): Run {
       level,
       slot,
       ...(box ? { box } : {}),
-      versions: { name: "", level: "", slot: "" },
+      versions: { name: "", level: "", slot: "", species: "" },
     }));
   } else {
     for (const member of run.members) {
@@ -170,7 +170,7 @@ export function conflicts(run: Run, change: Change) {
     return change.action === "rename" && run.titleVersion !== change.base;
   }
   const member = run.members.find((m) => m.id === change.member)!;
-  return member.versions[change.field] !== change.base || occupied(run, change);
+  return (member.versions[change.field] ?? "") !== change.base || occupied(run, change);
 }
 
 export function applyChange(run: Run, change: Change) {
@@ -188,7 +188,7 @@ export function applyChange(run: Run, change: Change) {
       level: 1,
       slot,
       ...(box !== "0" ? { box } : {}),
-      versions: { name: "", level: "", slot: "" },
+      versions: { name: "", level: "", slot: "", species: "" },
     });
     record(run, id, species + " → " + place(run, slot || box));
   } else if (change.action === "box") {

@@ -10,6 +10,8 @@ Select a first Pokémon at level 5 or leave the party empty. The game version do
 
 Choose **Add New Pokémon** below the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
 
+Choose **Evolve** beside the level controls to pick a suggested evolution or search all species for a custom run. Nicknames, levels and locations carry over.
+
 Drag a Pokémon onto Party or any named box, including empty ones. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Rename box…** also works for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
@@ -67,7 +69,7 @@ The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](h
 
 The [roster artwork plugin](src/roster-assets.js) bundles one local sprite for each of the 1,025 base species in `reference/pokemon.json`. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
-`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). Only the species list is used by the editor.
+`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The editor reads the species and evolution lists.
 
 Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.
 

@@ -1,13 +1,24 @@
+import evolutions from "../reference/evolutions.json" with { type: "json" };
 import names from "../reference/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
-import type { Run } from "./run.ts";
+import type { Run, Member } from "./run.ts";
 import { openPartySlot, searchKey } from "./utils/pokemon.ts";
 import { maxRoster } from "./library.ts";
 
 const species = names.map((name, i) => ({ name, key: searchKey(name), number: i + 1 }));
 
+// Fill missing lines in the archived table without changing the source snapshot.
+const nextSpecies: Record<string, string[]> = {
+  ...evolutions,
+  Bonsly: ["Sudowoodo"],
+  Poipole: ["Naganadel"],
+  Poltchageist: ["Sinistcha"],
+};
+
 export function addPokemon(
   current: () => Run,
+  selected: () => Member,
+  evolve: (species: string) => void,
   add: (species: string, destination: string) => boolean,
 ) {
   const trigger = document.querySelector<HTMLButtonElement>("#add-pokemon")!;
@@ -15,6 +26,9 @@ export function addPokemon(
   const search = dialog.querySelector("input")!;
   const destination = dialog.querySelector("select")!;
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
+  const evolveButton = document.querySelector<HTMLButtonElement>("#evolve")!;
+  const heading = dialog.querySelector("h2")!;
+  let source: Member | undefined;
   let matches = species;
   let runId = "";
 
@@ -33,7 +47,10 @@ export function addPokemon(
       button.onclick = () => {
         const run = current();
         if (run.id !== runId || run.deleted) return dialog.close();
-        if (add(name, destination.value)) dialog.close();
+        if (source) {
+          if (selected().id === source.id && selected().species === source.species) evolve(name);
+          dialog.close();
+        } else if (add(name, destination.value)) dialog.close();
       };
       batch.append(button);
     }
@@ -45,9 +62,17 @@ export function addPokemon(
     matches = /^\d+$/.test(key)
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
+    if (source) {
+      const choices = nextSpecies[source.species] ?? [];
+      matches = matches.filter(
+        (entry) => entry.name !== source!.species && (key || choices.includes(entry.name)),
+      );
+    }
     results.replaceChildren();
     results.scrollTop = 0;
-    if (!matches.length) results.textContent = "No Pokémon found";
+    if (!matches.length)
+      results.textContent =
+        source && !key ? "No further evolution. Search for a custom species." : "No Pokémon found";
     else more();
   }
 
@@ -92,7 +117,12 @@ export function addPokemon(
     }
     destination.replaceChildren(party, ...run.boxes.map((box) => new Option(box.name, box.id)));
   }
-  trigger.onclick = () => {
+  function open(member?: Member) {
+    source = member;
+    dialog.classList.toggle("evolving", !!member);
+    destination.hidden = !!member;
+    heading.textContent = member ? "Evolve " + member.species : "Add New Pokémon";
+    search.placeholder = member ? "Search all Pokémon" : "Name or Pokédex number";
     const run = current();
     runId = run.id;
     destinations(run);
@@ -100,11 +130,18 @@ export function addPokemon(
     filter();
     dialog.showModal();
     search.focus();
-  };
+  }
+  trigger.onclick = () => open();
+  evolveButton.onclick = () => open(selected());
   return (run: Run) => {
     trigger.disabled = run.members.length >= maxRoster;
     if (!dialog.open) return;
-    if (run.id !== runId || run.deleted || trigger.disabled) return dialog.close();
+    if (run.id !== runId || run.deleted) return dialog.close();
+    if (source) {
+      if (selected().id !== source.id || selected().species !== source.species) dialog.close();
+      return;
+    }
+    if (trigger.disabled) return dialog.close();
     const value = destination.value;
     destinations(run);
     if (Array.from(destination.options).some((o) => o.value === value && !o.disabled))

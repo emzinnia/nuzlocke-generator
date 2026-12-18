@@ -213,3 +213,16 @@ test("new catches have independent IDs and survive full parties, retries, copies
   assert.equal(members[7].name, "Eevee");
   assert.equal(members[7].id, second.id);
 });
+
+test("evolutions keep identity, respect nicknames and conflict separately from level", t => {
+  const log = openRun(":memory:");
+  t.after(() => log.close());
+  const evolve = { ...edit("species", "Pidgeotto"), runId: "red" };
+  assert.equal(log.submit({...evolve, value: "Missing"}), "invalid");
+  assert.equal(log.submit(evolve), "accepted");
+  assert.equal(log.submit(evolve), "duplicate");
+  assert.equal(log.submit({...evolve, id: crypto.randomUUID(), value:"Ditto"}), "conflict");
+  assert.equal(log.submit(edit("level", 15)), "accepted");
+  const pip = log.state.members[0];
+  assert.deepEqual([pip.id, pip.species, pip.name, pip.level], ["pidgey", "Pidgeotto", "Pip", 15]);
+});

@@ -1,3 +1,4 @@
+import names from "../reference/pokemon.json" with { type: "json" };
 import { isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
 
@@ -9,7 +10,7 @@ export const team = [
   { id: "butterfree", species: "Butterfree", name: "Mabel", level: 10, slot: 5 },
   { id: "geodude", species: "Geodude", name: "Rocky", level: 9, slot: 6 },
 ];
-export type Field = "name" | "level" | "slot";
+export type Field = "name" | "level" | "slot" | "species";
 export type Edit = {
   runId?: string;
   id: string;
@@ -41,7 +42,7 @@ export function initial(): Run {
     deleted: false,
     revision: 0,
     boxes: [{ id: "0", name: "Box 1", version: "" }],
-    members: team.map((m) => ({ ...m, versions: { name: "", level: "", slot: "" } })),
+    members: team.map((m) => ({ ...m, versions: { name: "", level: "", slot: "", species: "" } })),
     activity: [],
   };
 }
@@ -56,6 +57,7 @@ export function valid(edit: Edit) {
   )
     return false;
   const v = edit.value;
+  if (edit.field === "species") return !!edit.runId && typeof v === "string" && names.includes(v);
   if (edit.field === "name")
     return (
       typeof v === "string" && !!v && v === v.trim() && v.length <= 16 && !/[\x00-\x1f]/.test(v)
@@ -91,7 +93,12 @@ export function apply(run: Run, edit: Edit) {
   const m = run.members.find((m) => m.id === edit.member)!;
   const before = m.name;
   let text: string;
-  if (edit.field === "name") {
+  if (edit.field === "species") {
+    const from = m.species;
+    m.species = String(edit.value);
+    if (m.name === from) m.name = m.species;
+    text = from + " → " + m.species;
+  } else if (edit.field === "name") {
     m.name = String(edit.value);
     text = before + " → " + m.name;
   } else if (edit.field === "level") {

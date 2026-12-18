@@ -102,7 +102,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       run.id,
       run.deleted,
       run.boxes,
-      run.members.map((m) => [m.id, m.slot, m.box]),
+      run.members.map((m) => [m.id, m.species, m.slot, m.box]),
     ]);
     if (signature !== previous) {
       cancelDrag();

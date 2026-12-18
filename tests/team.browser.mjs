@@ -1326,3 +1326,32 @@ test("box artwork, folding and spreadsheet rows preserve the roster and selectio
   assert.equal(await pip.getAttribute("aria-pressed"), "true");
   await synced(p);
 });
+
+test("evolve updates the portrait, box sprite, branch and custom choices across clients", async t => {
+  const f = await fixture(t);
+  const p = await f.page(), b = await f.page();
+  const choose = async species => {
+    await p.locator("#pokemon-results").getByRole("button", { name: species, exact: true }).click();
+    await synced(p);
+  };
+  await p.locator("#evolve").click();
+  await choose("Pidgeotto");
+  await b.locator("#picker [data-species=Pidgeotto]").waitFor();
+  await named(p, "Pip");
+  await level(p, 3);
+  await p.locator("#add-pokemon").click();
+  await p.getByRole("searchbox").fill("Eevee");
+  await choose("Eevee");
+  await p.locator("#evolve").click();
+  assert.equal(await p.locator("#pokemon-results button").count(), 8);
+  await choose("Vaporeon");
+  await named(p, "Vaporeon");
+  assert.equal(await p.locator("#slot").inputValue(), "0");
+  await p.locator("#evolve").click();
+  await p.getByRole("searchbox").fill("Mewtwo");
+  await choose("Mewtwo");
+  await b.locator('#picker [data-location="0"] [data-species=Mewtwo]').waitFor();
+  await p.reload();
+  await synced(p);
+  assert.equal(await p.locator("#species").innerText(), "Pidgeotto");
+});
