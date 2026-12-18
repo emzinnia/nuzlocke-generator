@@ -31,6 +31,21 @@ function sprite(species: string) {
   image.alt = "";
   return image;
 }
+const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
+const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);
+
+function trainerSprite(step: string) {
+  const [name] = step.split(" · ");
+  let key = name.toLowerCase().replaceAll(" ", "");
+  if (name === "Rival") key = earlyRival.has(step) ? "rival1" : "rival2";
+  if (name === "Champion") key = "rival3";
+  const image = new Image();
+  image.src = portraits[`./trainers/${key}.png`];
+  image.className = "trainer-sprite";
+  image.alt = "";
+  return image;
+}
+
 function text(tag: string, value: string) {
   const el = document.createElement(tag);
   el.textContent = value;
@@ -135,12 +150,16 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       }
       const team = teamAt(step, starter ?? preview ?? "Bulbasaur");
       const badge = leaderBadges[step];
-      info.append(
-        text(
-          "small",
-          (badge ? badge + " Badge · " : "") + "Top level " + Math.max(...team.map((m) => m.level)),
-        ),
-      );
+      const matchup = document.createElement("div");
+      matchup.className = "matchup";
+      const details = document.createElement("div");
+      const title = text("strong", step.split(" · ")[0]);
+      title.prepend(text("em", "VS "));
+      details.append(title);
+      if (badge) details.append(text("small", badge + " Badge"));
+      details.append(text("small", "Top level " + Math.max(...team.map((m) => m.level))));
+      matchup.append(trainerSprite(step), details);
+      info.append(matchup);
       for (const m of team) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -331,6 +350,8 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
         stop.scrollIntoView({ block: "center" });
         stop.focus({ preventScroll: true });
       };
+      if ((e.kind === "win" || e.kind === "loss") && !e.opponent)
+        item.append(trainerSprite(e.step));
       item.append(title, text("div", summary(e, run)));
       history.append(item);
     }

@@ -70,6 +70,43 @@
   border: 0;
   color: var(--muted);
 }
+/* Red's 56px battle sprites have an opaque white background. */
+.trainer-sprite {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  border-radius: var(--control-radius);
+  background: white;
+  image-rendering: pixelated;
+  filter: contrast(0.94);
+}
+.matchup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 6px;
+}
+.matchup strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.matchup em {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  margin-right: 2px;
+}
+.matchup small {
+  display: block;
+}
+#journey-log .trainer-sprite {
+  float: right;
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  margin-left: 6px;
+}
 .choices {
   max-height: 260px;
   overflow: auto;
@@ -134,6 +171,7 @@
 }
 #log-actions button {
   flex: 1;
+  min-width: max-content;
   padding: 0 6px;
   height: 30px;
   font-size: 12px;

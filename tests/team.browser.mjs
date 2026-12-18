@@ -1616,3 +1616,52 @@ test("header theme choices follow Settings, sync across tabs and fit mobile", as
   await p.emulateMedia({ colorScheme: "dark" });
   assert.equal(await p.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
 });
+
+test("Red shows the matching VS sprite for every battle offline and in the journal", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { trainers } = await import("../src/red/journey.ts");
+  const expected = {
+    "Rival · Lab": "rival1",
+    "Rival · Route 22": "rival1",
+    "Rival · Cerulean": "rival1",
+    "Rival · S.S. Anne": "rival2",
+    "Rival · Tower": "rival2",
+    "Rival · Silph Co.": "rival2",
+    "Rival · Route 22 rematch": "rival2",
+    Champion: "rival3",
+    "Giovanni · Hideout": "giovanni",
+    "Giovanni · Silph Co.": "giovanni",
+    "Lt. Surge": "lt.surge",
+  };
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const step = p.locator("#stop");
+  await p.getByRole("separator", { name: "Run timeline" }).press("Home");
+  const portrait = p.locator("#stage-info .trainer-sprite");
+  for (const name of Object.keys(trainers)) {
+    await step.selectOption(name);
+    const bytes = await portrait.evaluate(async (img) => {
+      await img.decode();
+      return Array.from(new Uint8Array(await (await fetch(img.currentSrc)).arrayBuffer()));
+    });
+    const key = expected[name] ?? name.toLowerCase();
+    assert.deepEqual(Buffer.from(bytes), await readFile("src/red/trainers/" + key + ".png"), name);
+    assert.ok(await p.locator(".matchup").evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  await step.selectOption("Route 1");
+  assert.equal(await portrait.count(), 0);
+  await step.selectOption("Brock");
+  assert.ok(await p.locator("#fight").evaluate(el => el.scrollWidth <= el.clientWidth));
+  const brock = await portrait.getAttribute("src");
+  await p.locator("#fight").click();
+  await p.locator("#event-dialog [type=submit]").click();
+  assert.equal(await p.locator("#journey-log .trainer-sprite").getAttribute("src"), brock);
+  await p.locator("#journey-log button").first().click();
+  assert.equal(await portrait.getAttribute("src"), brock);
+  await p.locator("#fight").click();
+  await p.locator("#opponent").fill("Hiker");
+  await p.locator("#event-dialog [type=submit]").click();
+  assert.equal(await p.locator("#journey-log .trainer-sprite").count(), 1);
+});
