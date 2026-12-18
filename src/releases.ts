@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.6",
+    notes: [
+      "Use Add New Pokémon to search by name or Pokédex number and choose Party or a box.",
+      "Drag Pokémon between Party and boxes with a mouse or touch. Press Escape to cancel.",
+      "Catch the same species more than once. Each catch keeps its own nickname, level and location, even offline.",
+    ],
+  },
+  {
     version: "2.0.0-beta.5",
     notes: [
       "Move Pokémon between one Party and named boxes. Use Location to create or rename a box.",
