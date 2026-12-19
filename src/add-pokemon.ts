@@ -19,7 +19,7 @@ function evolutionOptions(species: string) {
   return Object.hasOwn(nextSpecies, species) ? nextSpecies[species] : [];
 }
 
-function evolutionMenu(evolve: (species: string) => void, custom: () => void) {
+function evolutionMenu(evolve: (species: string) => void) {
   const button = document.querySelector<HTMLButtonElement>("#evolve")!;
   const menu = document.querySelector<HTMLElement>("#evolutions")!;
   let previous = "";
@@ -67,25 +67,23 @@ function evolutionMenu(evolve: (species: string) => void, custom: () => void) {
     if (previous === key) return;
     previous = key;
     dismiss();
-    if (!member) return;
-    const options = evolutionOptions(member.species);
+    const options = member ? evolutionOptions(member.species) : [];
     const branch = options.length > 1;
+    button.hidden = !options.length;
     button.popoverTargetElement = branch ? menu : null;
-    button.ariaHasPopup = branch ? "menu" : options.length ? null : "dialog";
-    button.onclick = branch
-      ? null
-      : (event) => {
-          // A single evolution can itself lead to a branch. Don't open that second menu.
-          event.preventDefault();
-          if (options.length) evolve(options[0]);
-          else custom();
-        };
-    button.dataset.tooltip = branch
-      ? "Choose evolution"
-      : options.length
-        ? "Evolve into " + options[0]
-        : "Choose a custom evolution";
-    if (!branch) return;
+    button.ariaHasPopup = branch ? "menu" : null;
+    button.onclick = null;
+    if (!options.length) return;
+    if (!branch) {
+      button.dataset.tooltip = "Evolve into " + options[0];
+      button.onclick = (event) => {
+        // A single evolution can itself lead to a branch. Don't open that second menu.
+        event.preventDefault();
+        evolve(options[0]);
+      };
+      return;
+    }
+    button.dataset.tooltip = "Choose evolution";
     menu.replaceChildren(
       ...options.map((name, index) => {
         const row = document.createElement("button");
@@ -119,8 +117,6 @@ export function addPokemon(
   const search = dialog.querySelector("input")!;
   const destination = dialog.querySelector("select")!;
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
-  const heading = dialog.querySelector("h2")!;
-  let source: Member | undefined;
   let matches = species;
   let runId = "";
 
@@ -128,10 +124,7 @@ export function addPokemon(
   function choose(name: string) {
     const run = current();
     if (run.id !== runId || run.deleted) return dialog.close();
-    if (source) {
-      if (selected().id === source.id && selected().species === source.species) evolve(name);
-      dialog.close();
-    } else if (add(name, destination.value)) dialog.close();
+    if (add(name, destination.value)) dialog.close();
   }
   custom.onclick = () => choose(search.value.trim());
 
@@ -159,23 +152,15 @@ export function addPokemon(
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
     if (!key && search.value.trim()) matches = [];
-    if (source) {
-      matches = key ? matches.filter((entry) => entry.name !== source!.species) : [];
-    }
     const name = search.value.trim();
     custom.hidden =
       !validName(name) ||
-      name === source?.species ||
       names.some((n) => n.toLowerCase() === name.toLowerCase()) ||
       /^#?\d+$/.test(name);
-    custom.textContent = (source ? "Evolve into “" : "Add custom Pokémon “") + name + "”";
+    custom.textContent = "Add custom Pokémon “" + name + "”";
     results.replaceChildren();
     results.scrollTop = 0;
-    if (!matches.length)
-      results.textContent =
-        source && !search.value.trim()
-          ? "No further evolution. Search for a custom species."
-          : "No Pokémon found";
+    if (!matches.length) results.textContent = "No Pokémon found";
     else more();
   }
 
@@ -221,12 +206,7 @@ export function addPokemon(
     }
     destination.replaceChildren(party, ...run.boxes.map((box) => new Option(box.name, box.id)));
   }
-  function open(member?: Member) {
-    source = member;
-    dialog.classList.toggle("evolving", !!member);
-    destination.hidden = !!member;
-    heading.textContent = member ? "Evolve " + member.species : "Add New Pokémon";
-    search.placeholder = member ? "Search all Pokémon" : "Name or Pokédex number";
+  trigger.onclick = () => {
     const run = current();
     runId = run.id;
     destinations(run);
@@ -234,19 +214,13 @@ export function addPokemon(
     filter();
     dialog.showModal();
     search.focus();
-  }
-  trigger.onclick = () => open();
-  const showEvolution = evolutionMenu(evolve, () => open(selected()));
+  };
+  const showEvolution = evolutionMenu(evolve);
   return (run: Run) => {
     showEvolution(run, selected());
     trigger.disabled = run.members.length >= maxRoster;
     if (!dialog.open) return;
-    if (run.id !== runId || run.deleted) return dialog.close();
-    if (source) {
-      if (selected().id !== source.id || selected().species !== source.species) dialog.close();
-      return;
-    }
-    if (trigger.disabled) return dialog.close();
+    if (run.id !== runId || run.deleted || trigger.disabled) return dialog.close();
     const value = destination.value;
     destinations(run);
     if (Array.from(destination.options).some((o) => o.value === value && !o.disabled))

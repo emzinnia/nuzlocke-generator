@@ -1371,13 +1371,22 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await named(p, "Vaporeon");
   assert.equal(await p.locator("#member-types").innerText(), "Water");
   assert.equal(await p.locator("#slot").inputValue(), "0");
-  await p.locator("#evolve").click();
-  await p.getByRole("searchbox").fill("Mewtwo");
-  await choose("Mewtwo");
+  const evolve = p.locator("#evolve");
+  assert.ok(await evolve.isHidden());
+  await p.locator('#picker [data-species=Pidgeotto]').click();
+  await evolve.click();
+  assert.equal(await p.locator("#species").innerText(), "Pidgeot");
+  assert.ok(await evolve.isHidden());
+  await p.locator('#picker [data-species=Vaporeon]').click();
+  const species = p.locator('#profile [name=species]');
+  await species.fill("Mewtwo");
+  await species.press("Enter");
+  assert.ok(await evolve.isHidden());
   await b.locator('#picker [data-location="0"] [data-species=Mewtwo]').waitFor();
   await p.reload();
   await synced(p);
-  assert.equal(await p.locator("#species").innerText(), "Pidgeotto");
+  assert.equal(await p.locator("#species").innerText(), "Pidgeot");
+  assert.ok(await evolve.isHidden());
 });
 
 test("guided Red follows a starter, offline encounter, gym death and portable journal", async (t) => {
@@ -1690,6 +1699,7 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   await p.getByRole("searchbox").fill("Firfinch");
   await p.locator("#custom-species").click();
   await named(p, "Firfinch");
+  assert.ok(await p.locator("#evolve").isHidden());
   await p.locator("#level").fill("156");
   await p.locator("#level").press("Enter");
   await p.getByRole("img", { name: /Firfinch Lv. 156/ }).waitFor();
@@ -2041,6 +2051,7 @@ test("quick evolution handles branches offline, keyboard cancellation and shared
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Enter");
   await p.getByText("Gallade",{exact:true}).first().waitFor();
+  assert.ok(await evolve.isHidden());
   await p.getByText("Offline · saved here").waitFor();
   await p.context().setOffline(false);
   await synced(p);

@@ -277,11 +277,6 @@ h3 {
   font-weight: 500;
   border-radius: var(--control-radius);
 }
-#pokemon-dialog.evolving {
-  height: auto;
-  max-height: min(520px,85dvh);
-}
-.evolving #pokemon-tools {grid-template-columns:1fr}
 #level {
   border-inline: none;
   border-radius: 0;

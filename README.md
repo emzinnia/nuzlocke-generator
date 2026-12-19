@@ -30,7 +30,7 @@ Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** 
 
 Choose **Add New Pokémon** above the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
 
-Choose **Evolve** beside the level controls. A single evolution happens immediately. For branching evolutions, pick a sprite from the dropdown. When there is no known evolution, the custom species search opens. You can always use **Info → Species** to enter a different evolution. Nicknames, levels and locations carry over.
+**Evolve** appears beside the level controls only when the species has a known evolution. A single evolution happens immediately. For branching evolutions, pick a sprite from the dropdown. You can always use **Info → Species** to enter a different evolution. Nicknames, levels and locations carry over.
 
 Choose **Add box** above the party to create an empty box, even before your first catch. Accept the suggested name or type your own and press Enter.
 
