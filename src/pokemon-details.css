@@ -73,6 +73,18 @@
 .stat-grid + .profile-row {
   margin-top: 7px;
 }
+/* Share a grid cell so switching to a shorter tab never clamps sidebar scroll. */
+#profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#profile [role="tabpanel"] {
+  grid-area: 2 / 1;
+  align-self: start;
+}
+#profile [role="tabpanel"][inert] {
+  visibility: hidden;
+}
 #profile [role="tablist"] {
   display: flex;
   border-bottom: 1px solid var(--line);
@@ -199,7 +211,7 @@
   }
 }
 @container roster (min-width: 454px) {
-  #profile [role="tabpanel"]:not([hidden]) {
+  #profile [role="tabpanel"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;

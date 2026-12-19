@@ -1800,6 +1800,38 @@ test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebar
   }
 });
 
+test("Pokémon tabs keep their position at the bottom of a scrolled sidebar", async (t) => {
+  const p = await (await fixture(t)).page();
+  const panel = p.locator("#details");
+  const tab = name => p.getByRole("tab", { name, exact: true });
+  const position = () => panel.evaluate(el => [
+    el.scrollTop, window.scrollY, el.querySelector('[role="tablist"]').getBoundingClientRect().top,
+  ]);
+  for (const width of [1280, 375]) {
+    await p.setViewportSize({ width, height: 680 });
+    if (width === 375) {
+      // A vertically resized mobile sidebar scrolls independently of the page.
+      await p.getByRole("separator", { name: "Pokémon details" }).press("Home");
+      await p.getByRole("separator", { name: "Pokémon details" }).press("ArrowDown");
+      await panel.evaluate(el => el.scrollIntoView({ block: "center" }));
+    }
+    await tab("Run").click();
+    if (width === 1280) await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    else await tab("Run").evaluate(el => el.scrollIntoView({ block: "center" }));
+    const start = await position();
+    assert.ok(start[0] > 0);
+    for (const name of ["Info", "Battle", "Stats", "Met", "Run"]) {
+      await tab(name).click();
+      assert.deepEqual(await position(), start, name);
+    }
+    await p.keyboard.press("Home");
+    await p.getByRole("tabpanel", { name: "Info" }).waitFor();
+    assert.deepEqual(await position(), start);
+    await p.keyboard.press("Tab");
+    assert.ok(await p.locator('[name="species"]').evaluate(el => el === document.activeElement));
+  }
+});
+
 test("autocomplete ranks offline results, respects drafts and reuses custom values", async (t) => {
   const p = await (await fixture(t)).page();
   const fields = key => p.locator('#profile [name="' + key + '"]');

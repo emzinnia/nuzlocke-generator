@@ -120,7 +120,7 @@ export function pokemonDetails() {
       else return;
       event.preventDefault();
       activate(next);
-      pages[next].tab.focus();
+      pages[next].tab.focus({ preventScroll: true });
     };
     if (section.title === "Stats") {
       const grid = document.createElement("div");
@@ -156,7 +156,7 @@ export function pokemonDetails() {
     pages.forEach(({ tab, panel }, i) => {
       tab.ariaSelected = String(i === index);
       tab.tabIndex = i === index ? 0 : -1;
-      panel.hidden = i !== index;
+      panel.inert = i !== index;
     });
   }
   activate(0);
