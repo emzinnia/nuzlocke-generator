@@ -216,3 +216,46 @@
   outline-offset: -1px;
   box-shadow: none;
 }
+
+#evolve[aria-haspopup="menu"]::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 13px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--chevron) center / contain no-repeat;
+}
+#evolutions {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  width: 172px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--popup-radius);
+  box-shadow: var(--popup-shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#evolutions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  width: 100%;
+  font-size: 13px;
+  height: 36px;
+}
+#evolutions button:focus-visible {
+  background: var(--selected);
+  outline-offset: -2px;
+}
+#evolutions img {
+  image-rendering: pixelated;
+  object-fit: contain;
+  width: 40px;
+  height: 30px;
+}

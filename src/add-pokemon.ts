@@ -15,6 +15,99 @@ const nextSpecies: Record<string, string[]> = {
   Poltchageist: ["Sinistcha"],
 };
 
+function evolutionOptions(species: string) {
+  return Object.hasOwn(nextSpecies, species) ? nextSpecies[species] : [];
+}
+
+function evolutionMenu(evolve: (species: string) => void, custom: () => void) {
+  const button = document.querySelector<HTMLButtonElement>("#evolve")!;
+  const menu = document.querySelector<HTMLElement>("#evolutions")!;
+  let previous = "";
+  menu.onbeforetoggle = (event) => {
+    if (event.newState !== "open") return;
+    const rect = button.getBoundingClientRect();
+    const above = rect.top - 12;
+    const below = innerHeight - rect.bottom - 12;
+    const up = below < menu.childElementCount * 36 + 10 && above > below;
+    menu.style.left = Math.max(8, rect.right - 172) + "px";
+    menu.style.maxHeight = (up ? above : below) + "px";
+    menu.style.top = up ? "auto" : rect.bottom + 4 + "px";
+    menu.style.bottom = up ? innerHeight - rect.top + 4 + "px" : "auto";
+  };
+  menu.onkeydown = (event) => {
+    const rows = Array.from(menu.querySelectorAll("button"));
+    const index = rows.indexOf(event.target as HTMLButtonElement);
+    let next: number;
+    if (event.key === "ArrowDown") next = (index + 1) % rows.length;
+    else if (event.key === "ArrowUp") next = (index + rows.length - 1) % rows.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = rows.length - 1;
+    else return;
+    event.preventDefault();
+    rows[next].focus();
+  };
+  menu.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && next !== button && !menu.contains(next)) dismiss();
+  });
+  const dismiss = () => {
+    if (menu.matches(":popover-open")) menu.hidePopover();
+  };
+  window.addEventListener("resize", dismiss);
+  document.addEventListener(
+    "scroll",
+    (e) => {
+      if (e.target !== menu) dismiss();
+    },
+    true,
+  );
+
+  return (run: Run, member?: Member) => {
+    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species]);
+    if (previous === key) return;
+    previous = key;
+    dismiss();
+    if (!member) return;
+    const options = evolutionOptions(member.species);
+    const branch = options.length > 1;
+    button.popoverTargetElement = branch ? menu : null;
+    button.ariaHasPopup = branch ? "menu" : options.length ? null : "dialog";
+    button.onclick = branch
+      ? null
+      : (event) => {
+          // A single evolution can itself lead to a branch. Don't open that second menu.
+          event.preventDefault();
+          if (options.length) evolve(options[0]);
+          else custom();
+        };
+    button.dataset.tooltip = branch
+      ? "Choose evolution"
+      : options.length
+        ? "Evolve into " + options[0]
+        : "Choose a custom evolution";
+    if (!branch) return;
+    menu.replaceChildren(
+      ...options.map((name, index) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.role = "menuitem";
+        row.tabIndex = -1;
+        row.autofocus = index === 0;
+        const icon = new Image();
+        icon.alt = "";
+        icon.src = art[name].icon;
+        row.append(icon, name);
+        row.onclick = () => {
+          dismiss();
+          button.focus({ preventScroll: true });
+          evolve(name);
+        };
+        return row;
+      }),
+    );
+  };
+}
+
 export function addPokemon(
   current: () => Run,
   selected: () => Member,
@@ -26,7 +119,6 @@ export function addPokemon(
   const search = dialog.querySelector("input")!;
   const destination = dialog.querySelector("select")!;
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
-  const evolveButton = document.querySelector<HTMLButtonElement>("#evolve")!;
   const heading = dialog.querySelector("h2")!;
   let source: Member | undefined;
   let matches = species;
@@ -68,10 +160,7 @@ export function addPokemon(
       : species.filter((entry) => entry.key.includes(key));
     if (!key && search.value.trim()) matches = [];
     if (source) {
-      const choices = Object.hasOwn(nextSpecies, source.species) ? nextSpecies[source.species] : [];
-      matches = matches.filter(
-        (entry) => entry.name !== source!.species && (key || choices.includes(entry.name)),
-      );
+      matches = key ? matches.filter((entry) => entry.name !== source!.species) : [];
     }
     const name = search.value.trim();
     custom.hidden =
@@ -147,8 +236,9 @@ export function addPokemon(
     search.focus();
   }
   trigger.onclick = () => open();
-  evolveButton.onclick = () => open(selected());
+  const showEvolution = evolutionMenu(evolve, () => open(selected()));
   return (run: Run) => {
+    showEvolution(run, selected());
     trigger.disabled = run.members.length >= maxRoster;
     if (!dialog.open) return;
     if (run.id !== runId || run.deleted) return dialog.close();
