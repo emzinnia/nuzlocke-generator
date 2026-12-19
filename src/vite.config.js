@@ -19,6 +19,7 @@ export default defineConfig({
           "abilities",
           "items",
           "natures",
+          "nuzlockeRulesets",
           "pokeballs",
           "locations",
         ].map((name) => resolve(import.meta.dirname, "../reference/" + name + ".json")),

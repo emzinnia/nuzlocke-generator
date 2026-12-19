@@ -1,7 +1,8 @@
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
 import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
-import type { Game, CustomGame, Rules } from "./games.ts";
+import type { Game, CustomGame } from "./games.ts";
+import type { Rules } from "./rulesets.ts";
 
 export const team = [
   { id: "pidgey", species: "Pidgey", name: "Pip", level: 3, slot: 1 },

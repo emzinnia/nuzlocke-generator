@@ -131,10 +131,22 @@
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
             </div>
             <h2 id="rules-heading">Ruleset</h2>
-            <div id="rule-options" role="group" aria-labelledby="rules-heading"></div>
-            <label>Custom rules
-              <textarea id="custom-rules" rows="4" maxlength="2000" placeholder="One rule per line"></textarea>
-            </label>
+            <select id="ruleset-package" aria-label="Ruleset package"></select>
+            <div id="ruleset-preview" hidden>
+              <p></p>
+              <ul></ul>
+              <div class="form-actions">
+                <button id="cancel-package">Cancel</button>
+                <button class="primary" id="apply-package">Apply ruleset</button>
+              </div>
+            </div>
+            <div id="active-rules" role="group" aria-labelledby="rules-heading">
+              <div id="rule-options"></div>
+              <div id="package-clauses"></div>
+              <label>Custom rules
+                <textarea id="custom-rules" rows="4" maxlength="2000" placeholder="One rule per line"></textarea>
+              </label>
+            </div>
           </div>
           <div id="roster-panel" role="tabpanel" aria-labelledby="roster-tab">
             <div id="roster-actions">

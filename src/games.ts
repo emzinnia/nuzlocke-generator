@@ -150,36 +150,3 @@ export function describeGame(choice: GameChoice) {
 export function gameTitle(id: Game, custom?: CustomGame) {
   return custom?.name ?? "Pokémon " + games[id].name;
 }
-
-export const ruleLabels = {
-  first: "First encounter per area",
-  faint: "Fainted Pokémon retire",
-  nicknames: "Nickname every catch",
-  dupes: "Skip duplicate species",
-  shiny: "Allow extra shiny catches",
-  caps: "Use level caps",
-  set: "Set battle style",
-  items: "No bag items in battle",
-};
-export type Rules = { enabled: (keyof typeof ruleLabels)[]; notes: string };
-export const classicRules: Rules = { enabled: ["first", "faint", "nicknames", "dupes"], notes: "" };
-export function validRules(value: Rules) {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    Object.keys(value).length === 2 &&
-    Array.isArray(value.enabled) &&
-    value.enabled.length <= Object.keys(ruleLabels).length &&
-    value.enabled.every((key) => typeof key === "string" && Object.hasOwn(ruleLabels, key)) &&
-    new Set(value.enabled).size === value.enabled.length &&
-    typeof value.notes === "string" &&
-    value.notes.length <= 2000 &&
-    !/[\x00-\x09\x0b-\x1f\uD800-\uDFFF]/u.test(value.notes)
-  );
-}
-export function describeRules(rules = classicRules) {
-  return (
-    [...rules.enabled.map((key) => ruleLabels[key]), rules.notes].filter(Boolean).join(", ") ||
-    "None"
-  );
-}

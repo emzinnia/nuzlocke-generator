@@ -1,4 +1,5 @@
-import { validCustomGame, validRules, type CustomGame, type Rules } from "./games.ts";
+import { validCustomGame, type CustomGame } from "./games.ts";
+import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { maxName, maxLevel } from "./utils/pokemon.ts";
 import { validJournal, type Entry } from "./red/journey.ts";
@@ -21,7 +22,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 7;
+export const schema = 8;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -218,7 +219,9 @@ export function encodeSave(save: Save) {
   view.setUint16(
     4,
     configured
-      ? schema
+      ? save.rules?.preset
+        ? schema
+        : 7
       : details.length || extended
         ? 6
         : save.journal
@@ -315,7 +318,8 @@ export function decodeSave(bytes: Uint8Array): Save {
       );
       save.members[index].details = data;
     }
-    if (version === 7) {
+    if (version >= 7) {
+      requireValid((version === 8) === (extra.rules?.preset !== undefined));
       requireValid(extra.customGame !== undefined || extra.rules !== undefined);
       if (extra.customGame !== undefined) save.customGame = extra.customGame;
       if (extra.rules !== undefined) save.rules = extra.rules;

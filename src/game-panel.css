@@ -60,12 +60,47 @@
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+#ruleset-package {
+  width: 100%;
+  font-size: 13px;
+  margin: 2px 0 8px;
+}
+#ruleset-preview,
+#active-rules {
+  margin-bottom: 12px;
+}
+#ruleset-preview {
+  font-size: 13px;
+}
+#ruleset-preview p {
+  margin: 2px 0 8px;
+  color: var(--muted);
+}
+#ruleset-preview ul {
+  margin: 0;
+  padding-left: 18px;
+}
+#ruleset-preview li + li {
+  margin-top: 4px;
+}
+#ruleset-preview .form-actions {
+  gap: 6px;
+  margin-top: 10px;
+}
+#ruleset-preview button {
+  font-size: 13px;
+  padding-inline: 8px;
+}
 #rule-options {
   display: grid;
   gap: 2px 10px;
-  margin-bottom: 12px;
 }
-#rule-options label {
+#package-clauses:not(:empty) {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 6px;
+}
+#active-rules div label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -74,11 +109,19 @@
   cursor: pointer;
   font-size: 13px;
 }
-#rule-options input {
+#package-clauses label {
+  align-items: start;
+  padding-block: 5px;
+}
+#active-rules div input {
+  flex-shrink: 0;
   margin: 0;
   height: 16px;
   width: 16px;
   flex: none;
+}
+#active-rules > label {
+  margin-top: 12px;
 }
 #custom-rules {
   display: block;

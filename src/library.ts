@@ -2,15 +2,8 @@ import { validEntry, validJournal, completes, maxEntries, type Entry } from "./r
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
 import { validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
-import {
-  gameTitle,
-  isGame,
-  validCustomGame,
-  validRules,
-  type Game,
-  type CustomGame,
-  type Rules,
-} from "./games.ts";
+import { gameTitle, isGame, validCustomGame, type Game, type CustomGame } from "./games.ts";
+import { validRules, type Rules } from "./rulesets.ts";
 import {
   apply,
   initial,

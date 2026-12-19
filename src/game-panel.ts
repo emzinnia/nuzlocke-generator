@@ -1,4 +1,12 @@
-import { classicRules, ruleLabels, games, genName, rosterName, type Rules } from "./games.ts";
+import { games, genName, rosterName } from "./games.ts";
+import {
+  classicRules,
+  ruleLabels,
+  packages,
+  applyPackage,
+  packageFor,
+  type Rules,
+} from "./rulesets.ts";
 import type { Run } from "./run.ts";
 import type { Client } from "./sync.ts";
 
@@ -28,13 +36,86 @@ export function gamePanel(client: () => Client) {
       next.focus();
     };
   }
+  const picker = document.querySelector<HTMLSelectElement>("#ruleset-package")!;
+  const preview = document.getElementById("ruleset-preview")!;
+  const active = document.getElementById("active-rules")!;
+  const extras = document.getElementById("package-clauses")!;
+  const modified = new Option("", "");
+  modified.disabled = true;
+  picker.add(modified);
+  for (const pack of packages) picker.add(new Option(pack.name, pack.name));
+
+  function choose() {
+    const pack = packages.find((p) => p.name === picker.value);
+    if (!pack) return;
+    preview.querySelector("p")!.textContent = pack.description;
+    const lines = [
+      ...pack.enabled.map((key) => ruleLabels[key]),
+      ...pack.clauses.map((c) => c.text),
+    ];
+    preview.querySelector("ul")!.replaceChildren(
+      ...lines.map((text) => {
+        const li = document.createElement("li");
+        li.textContent = text;
+        return li;
+      }),
+    );
+    preview.hidden = false;
+    active.hidden = true;
+  }
+  picker.onchange = choose;
+  document.getElementById("apply-package")!.onclick = () => {
+    const pack = packages.find((p) => p.name === picker.value);
+    if (pack) change(run, applyPackage(pack, run.rules?.notes ?? ""));
+    picker.focus({ preventScroll: true });
+  };
+  document.getElementById("cancel-package")!.onclick = () => {
+    showPackage(run.rules ?? classicRules);
+    picker.focus({ preventScroll: true });
+  };
+
+  function showPackage(current: Rules) {
+    const pack = packageFor(current);
+    const checked = current.preset?.clauses ?? [];
+    const changed =
+      current.enabled.length !== pack.enabled.length ||
+      current.enabled.some((key) => !pack.enabled.includes(key)) ||
+      checked.length !== pack.defaults.length ||
+      checked.some((i) => !pack.defaults.includes(i));
+    modified.hidden = !changed;
+    modified.text = pack.name + " (edited)";
+    picker.value = changed ? "" : pack.name;
+    preview.hidden = true;
+    active.hidden = false;
+    if (extras.dataset.name !== pack.name) {
+      extras.dataset.name = pack.name;
+      extras.replaceChildren(
+        ...pack.clauses.map(({ text, index }) => {
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = String(index);
+          input.onchange = () => {
+            const clauses = [...extras.querySelectorAll<HTMLInputElement>("input:checked")].map(
+              (e) => Number(e.value),
+            );
+            change(run, { ...run.rules!, preset: { name: pack.name, clauses } });
+          };
+          label.append(input, text);
+          return label;
+        }),
+      );
+    }
+    for (const input of extras.querySelectorAll("input"))
+      input.checked = checked.includes(Number(input.value));
+  }
   const options = (Object.keys(ruleLabels) as (keyof typeof ruleLabels)[]).map((key) => {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
     input.onchange = () => {
       const enabled = options.filter((o) => o.input.checked).map((o) => o.key);
-      change(run, { enabled, notes: run.rules?.notes ?? "" });
+      change(run, { ...(run.rules ?? classicRules), enabled });
     };
     label.append(input, ruleLabels[key]);
     rules.append(label);
@@ -70,9 +151,11 @@ export function gamePanel(client: () => Client) {
   };
   function show(next: Run) {
     const switched = run?.id !== next.id;
+    const updated = switched || run.rulesVersion !== next.rulesVersion;
     run = next;
     if (switched) activate(tabs[0]);
     const current = run.rules ?? classicRules;
+    if (updated) showPackage(current);
     for (const option of options) option.input.checked = current.enabled.includes(option.key);
     if (switched || document.activeElement !== notes) notes.value = current.notes;
     const { name, gen, region } = games[run.game];
