@@ -1,11 +1,4 @@
 import speciesData from "../reference/species.json";
-import forms from "../reference/forms.json";
-import movesByType from "../reference/movesByType.json";
-import abilities from "../reference/abilities.json";
-import items from "../reference/items.json";
-import natures from "../reference/natures.json";
-import balls from "../reference/pokeballs.json";
-import locations from "../reference/locations.json";
 import { games } from "./games.ts";
 import {
   flags,
@@ -21,29 +14,6 @@ import { maxName } from "./utils/pokemon.ts";
 import type { Run, Member } from "./run.ts";
 import { artFor } from "./appearance.ts";
 
-const types = [...Object.keys(movesByType), "Stellar"];
-const species = Object.keys(speciesData);
-const moves = [...new Set(Object.values(movesByType).flat())].sort();
-const suggestions = {
-  species,
-  sprite: species,
-  form: Object.keys(forms).sort((a, b) => Number(a.length === 1) - Number(b.length === 1)),
-  gender: ["Female", "Male", "Genderless", "Unknown"],
-  type1: types,
-  type2: ["None", ...types],
-  teraType: types,
-  nature: natures,
-  ability: abilities,
-  item: items,
-  move1: moves,
-  move2: moves,
-  move3: moves,
-  move4: moves,
-  met: [...new Set(Object.values(locations.locations).flat())],
-  origin: Object.values(games).map((g) => g.name),
-  ball: balls.map((b) => (b === "poke" ? "Poké Ball" : b[0].toUpperCase() + b.slice(1) + " Ball")),
-  method: ["Starter", "Grass", "Surf", "Fishing", "Gift", "Trade", "Hatched", "Static"],
-};
 type Key = DetailKey | "species";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 const sections: { title: string; rows: Key[][] }[] = [
@@ -90,26 +60,6 @@ const sections: { title: string; rows: Key[][] }[] = [
   },
 ];
 
-// Keep a single native list per vocabulary. Only materialize it when someone uses it.
-const lists = new Map<string[], HTMLDataListElement>();
-function suggest(input: HTMLInputElement, values: string[]) {
-  let list = lists.get(values);
-  if (!list) {
-    list = document.createElement("datalist");
-    list.id = "suggest-" + lists.size;
-    lists.set(values, list);
-    document.body.append(list);
-  }
-  input.setAttribute("list", list.id);
-  input.addEventListener(
-    "focus",
-    () => {
-      if (!list.children.length) list.append(...values.map((value) => new Option(value)));
-    },
-    { once: true },
-  );
-}
-
 export function pokemonDetails() {
   const root = document.querySelector<HTMLElement>("#profile")!;
   const controls = new Map<Key, Control>();
@@ -133,8 +83,7 @@ export function pokemonDetails() {
       if (Object.hasOwn(flags, key)) {
         control.type = "checkbox";
         label.className = "flag";
-      } else if (Object.hasOwn(suggestions, key))
-        suggest(control, suggestions[key as keyof typeof suggestions]);
+      }
     } else {
       control.rows = key === "notes" ? 4 : 2;
       if (key === "extra") control.placeholder = "One per line, e.g.\nRibbon — Champion";

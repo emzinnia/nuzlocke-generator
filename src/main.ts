@@ -1,5 +1,6 @@
 import { redGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
+import { pokemonSuggestions } from "./pokemon-suggestions.ts";
 import { pokemonDetails } from "./pokemon-details.ts";
 import { labels, isDetail } from "./profile.ts";
 import { maxLevel, maxName, memberLabel } from "./utils/pokemon.ts";
@@ -103,6 +104,7 @@ const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.co
 fields.set("name", name);
 fields.set("level", level);
 fields.set("cause", cause);
+pokemonSuggestions(fields, () => ({ run: view.run, member: view.run.members[selected] }));
 const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
 const showGuide = redGuide(() => client, selectMember);
@@ -307,7 +309,7 @@ for (const [key, input] of fields) {
     original = input.value;
   };
   input.onkeydown = (event: KeyboardEvent) => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.defaultPrevented) return;
     if (event.key === "Escape") input.value = original;
     if (
       event.key === "Escape" ||

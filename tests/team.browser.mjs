@@ -1792,3 +1792,88 @@ test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebar
     }
   }
 });
+
+test("autocomplete ranks offline results, respects drafts and reuses custom values", async (t) => {
+  const p = await (await fixture(t)).page();
+  const fields = key => p.locator('#profile [name="' + key + '"]');
+  const tab = name => p.getByRole("tab", { name, exact:true }).click();
+  const list = p.getByRole("listbox");
+  const option = name => list.getByRole("option", {name,exact:true});
+  const select = async (key, query, value) => {
+    const field = fields(key);
+    await field.fill(query);
+    await option(value).click();
+    assert.equal(await field.inputValue(), value);
+    assert.equal(await field.getAttribute("aria-expanded"),"false");
+  };
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline",{exact:true}).waitFor();
+  const species = fields("species");
+  await species.fill("#0025");
+  assert.equal(await list.getByRole("option").first().getAttribute("aria-label"), "Pikachu");
+  await option("Pikachu").locator("img").waitFor();
+  await species.press("ArrowDown");
+  assert.equal(await species.getAttribute("aria-activedescendant"),await option("Pikachu").getAttribute("id"));
+  await species.press("Enter");
+  assert.equal(await p.locator("#species").innerText(),"Pikachu");
+  await select("number","pika","25");
+  await fields("type1").fill("Sound");
+  await fields("type1").press("Enter");
+  await tab("Battle");
+  await select("ability","overgr","Overgrow");
+  await select("item","leftov","Leftovers");
+  await select("nature","moD","Modest");
+  await select("teraType","sou","Sound");
+  const first = fields("move1");
+  await first.fill("thun");
+  await first.press("Escape");
+  assert.equal(await first.inputValue(),"thun");
+  assert.ok(await list.isHidden());
+  await first.press("Escape");
+  assert.equal(await first.inputValue(),"");
+  await first.fill("Thunder");
+  await first.press("ArrowDown");
+  await first.press("Tab");
+  assert.equal(await first.inputValue(),"Thunder");
+  assert.ok(await fields("move2").evaluate(e=>e===document.activeElement));
+  await fields("move2").fill("Moon Crash");
+  await fields("move2").press("Enter");
+  await fields("extraMoves").fill("Tackle, thundErb");
+  await option("Thunderbolt").click();
+  assert.equal(await fields("extraMoves").inputValue(),"Tackle, Thunderbolt");
+  await p.locator("#picker [data-member=bulbasaur]").click();
+  await select("move3","mooncr","Moon Crash");
+  await tab("Stats");
+  await select("HP IV","3","31");
+  await tab("Met");
+  await select("ball","poke b","Poké Ball");
+  await select("met","mtmoon","Mt. Moon");
+  await tab("Run");
+  await select("linkedTo","pika","Pip");
+  await select("badges","bould","Boulder Badge");
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator('#picker [data-member=bulbasaur]').click();
+  assert.equal(await fields("move3").inputValue(),"Moon Crash");
+  assert.equal(await fields("linkedTo").inputValue(),"Pip");
+});
+
+test("autocomplete stays visible on a phone and accepts touch selection", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({width:320,height:640});
+  const session = await p.context().newCDPSession(p);
+  await session.send("Emulation.setTouchEmulationEnabled", {enabled:true});
+  await p.getByRole("tab", {name:"Battle"}).click();
+  const input = p.getByLabel("Move 2",{exact:true});
+  await input.fill("thunderb");
+  const popup = p.getByRole("listbox");
+  const bounds = await popup.boundingBox();
+  assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=320 && bounds.y+bounds.height<=640);
+  const item = await popup.getByRole("option",{name:"Thunderbolt",exact:true}).boundingBox();
+  await session.send("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x:item.x+20,y:item.y+15}]});
+  await session.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
+  await popup.waitFor({state:"hidden"});
+  assert.equal(await input.inputValue(),"Thunderbolt");
+  await synced(p);
+});

@@ -2,6 +2,7 @@
 @import "./controls.css";
 
 @import "./select.css";
+@import "./autocomplete.css";
 @import "./tooltip.css";
 
 * {

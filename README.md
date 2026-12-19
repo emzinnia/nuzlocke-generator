@@ -18,9 +18,11 @@ Use the step menu to preview any area or fight. The guide suggests a route throu
 
 ### Roster
 
-Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels it. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
+Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels an edit when suggestions are closed. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
-For a ROM hack, type a custom species in **Add New Pokémon** or **Identity**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use **Other moves** or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
+Type a name or Dex number to find a species. Suggestions work offline and include the current run’s custom values. Move suggestions show types and encounter suggestions prioritize the game’s region. Choose with a click, a tap or the arrow keys followed by Enter or Tab. With no suggestion highlighted, Enter saves your own text. Escape closes suggestions first. Separate additional moves and badges with commas.
+
+For a ROM hack, type a custom species in **Add New Pokémon** or **Info**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use **Other moves** or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
 
 Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** stars the name in the portrait and **Hide in result** omits that member from the preview and PNG while preserving its slot. Other details stay with the save.
 
