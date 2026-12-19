@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.17",
+    notes: [
+      "Switch Pokémon tabs without losing your scroll position. Each tab now has its own icon.",
+      "See sprites for held items, Tera types, Poké Balls and encounter methods, plus badges in suggestions. Sprites work offline.",
+    ],
+  },
+  {
     version: "2.0.0-beta.16",
     notes: [
       "Use Add box to create an empty box, even before your first catch.",
