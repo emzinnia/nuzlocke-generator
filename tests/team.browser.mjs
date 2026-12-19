@@ -2451,3 +2451,102 @@ test("A small box can be the opposing team outside Red without moving its member
   await p.locator("#close-analysis").click();
   assert.equal(await p.locator("#slot").inputValue(), "0");
 });
+
+test("Style presets, custom details, undo and local theme reuse work across runs", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 780 });
+  await p.locator("#roster-tab").press("End");
+  const panel = p.locator("#style-panel");
+  await panel.waitFor();
+  await panel.locator("#presets img").first().waitFor();
+  for (const preset of ["Eclipse", "Arcade", "Meadow"]) {
+    await panel.getByRole("button", { name: preset, exact: true }).click();
+    await p.locator('canvas[data-design="' + preset + '"]').waitFor();
+  }
+  const line = panel.locator("[name=detail]");
+  await panel.locator("#detail-line").selectOption("custom");
+  await line.fill("{dex} · {species} · {nature}");
+  const layout = panel.locator("[name=layout]");
+  await layout.selectOption("Grid");
+  await panel.locator("#undo-style").click();
+  assert.equal(await layout.inputValue(), "Rows");
+  await panel.locator("#redo-style").click();
+  assert.equal(await layout.inputValue(), "Grid");
+  await panel.locator("#save-style").click();
+  await panel.getByLabel("Theme name").fill("Forest");
+  await panel.locator("#name-style .primary").click();
+  const picker = panel.getByLabel("Saved themes");
+  assert.equal(await picker.locator("option:checked").innerText(), "Forest");
+  assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.reload();
+  await synced(p);
+  await p.locator("canvas[data-design=Meadow]").waitFor();
+  await p.locator("#style-tab").click();
+  assert.equal(await line.inputValue(), "{dex} · {species} · {nature}");
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="leafgreen"]').click();
+  await p.locator("#starters").getByRole("button", { name: "Bulbasaur" }).click();
+  await titleRun(p, "Leaf");
+  await p.locator("canvas[data-design=Classic]").waitFor();
+  await p.locator("#style-tab").click();
+  await picker.selectOption({ label: "Forest" });
+  await p.locator("canvas[data-design=Meadow]").waitFor();
+  assert.equal(await line.inputValue(), "{dex} · {species} · {nature}");
+  await panel.locator("#remove-style").click();
+  await panel.locator("#remove-style").click();
+  assert.ok(await picker.isHidden());
+  await panel.locator("#reset-style").click();
+  assert.equal(await layout.inputValue(), "Rows");
+  await openLibrary(p);
+  await card(p, "Pokémon Red").locator(".open-run").click();
+  await p.locator("#style-tab").click();
+  assert.equal(await layout.inputValue(), "Grid");
+  assert.equal(await line.inputValue(), "{dex} · {species} · {nature}");
+});
+
+test("Result CSS stays isolated and exports the same pixels offline after an evolution", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#style-tab").click();
+  await p.locator("#presets button[value=Arcade]").click();
+  await p.locator("canvas[data-design=Arcade]").waitFor();
+  await p.locator("#style-panel summary").click();
+  await p.locator("#style-panel textarea").fill(`
+    #details, header { display:none }
+    .result { background: #123456; }
+    .pokemon[data-dex="017"][data-species="Pidgeotto"] {background: #ee8844; border:0}
+    .pokemon[data-slot="1"] .art {visibility:hidden}
+    .name::before {content:"<&>"}
+  `);
+  await p.waitForFunction(
+    () => document.querySelector("canvas").getContext("2d").getImageData(0, 0, 1, 1).data[0] === 18,
+  );
+  assert.ok(await p.locator("header").isVisible());
+  await p.locator("#roster-tab").click();
+  await p.locator("#evolve").click();
+  await p.locator("canvas[aria-label*='Pip']").waitFor();
+  await p.waitForFunction(
+    () =>
+      document.querySelector("canvas").getContext("2d").getImageData(120, 260, 1, 1).data[0] ===
+      238,
+  );
+  await p.locator("#zoom-in").click();
+  const [file] = await Promise.all([p.waitForEvent("download"), p.locator("#download").click()]);
+  const bytes = await readFile(await file.path());
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 1080]);
+  const matches = await p.locator("canvas").evaluate(async (canvas, base64) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + base64;
+    await img.decode();
+    const copy = canvas.cloneNode();
+    copy.getContext("2d").drawImage(img, 0, 0);
+    return copy.toDataURL() === canvas.toDataURL();
+  }, bytes.toString("base64"));
+  assert.equal(matches, true);
+  await p.locator("#style-tab").click();
+  await p.locator("#presets button[value=Classic]").click();
+  await p.locator("canvas[data-design=Classic]").waitFor();
+});

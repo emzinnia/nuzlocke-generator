@@ -27,6 +27,7 @@ import {
   valid,
   type Field,
 } from "./run.ts";
+import { stylePanel } from "./themes/panel.ts";
 import { preview, downloadPortrait } from "./result.ts";
 
 const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -37,7 +38,7 @@ const status = find("#status");
 const showDetails = sidebar("details");
 sidebar("timeline");
 navigation(find("#viewport"));
-const draw = preview(find("#stage"));
+const style = stylePanel(preview(find("#stage")));
 
 themeSettings(find<HTMLDialogElement>("#settings"));
 find("#open-settings").onclick = () => {
@@ -86,7 +87,7 @@ download.onclick = async () => {
   error.hidden = true;
   download.disabled = true;
   try {
-    await downloadPortrait(view.run);
+    await downloadPortrait(view.run, style.current);
   } catch {
     error.hidden = false;
   } finally {
@@ -290,7 +291,7 @@ function display(next: View) {
       client.resolve(view.run.id, edit.id, true, current.versions[edit.field] ?? "");
   }
   if (newConflict) find("#conflict").scrollIntoView({ block: "nearest" });
-  void draw(view.run.members);
+  style.show(view.run);
 }
 function update(field: Field, value: string | number, base?: string) {
   if (!client) return;

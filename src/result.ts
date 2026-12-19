@@ -1,3 +1,5 @@
+import { classic, type Theme } from "./themes/theme.ts";
+import { themedPortrait } from "./themes/portrait.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { gridPosition, squareCrop } from "./utils/layout.ts";
 import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
@@ -120,9 +122,19 @@ async function portrait(members: Member[], revision: number): Promise<Scene> {
   return { revision, width: 1440, height: 1080, images, layers };
 }
 
-export async function downloadPortrait(run: Run) {
+const original = (theme: Theme) => JSON.stringify(theme) === JSON.stringify(classic);
+async function themedPng(run: Run, theme: Theme) {
+  const canvas = await themedPortrait(run, theme);
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG failed")))),
+  );
+}
+
+export async function downloadPortrait(run: Run, theme: Theme) {
   // Freeze the local team at click time, independent of scroll and preview zoom.
-  const { blob } = await exportPng(await portrait(run.members, run.revision));
+  const blob = original(theme)
+    ? (await exportPng(await portrait(run.members, run.revision))).blob
+    : await themedPng(run, theme);
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
@@ -135,31 +147,49 @@ export function preview(container: HTMLElement) {
   const renderer = createRenderer();
   let revision = 0,
     previous = "";
-  return async (members: Member[]) => {
-    const key = JSON.stringify(
-      visibleParty(members).map(({ id, species, name, level, slot, details: d }) => [
-        id,
-        species,
-        name,
-        level,
-        slot,
-        d?.mvp,
-        d?.shiny,
-        d?.egg,
-        d?.form,
-        d?.sprite,
-      ]),
-    );
+  return async (run: Run, theme: Theme) => {
+    const { members } = run;
+    const simple = original(theme);
+    const key = simple
+      ? JSON.stringify(
+          visibleParty(members).map(({ id, species, name, level, slot, details: d }) => [
+            id,
+            species,
+            name,
+            level,
+            slot,
+            d?.mvp,
+            d?.shiny,
+            d?.egg,
+            d?.form,
+            d?.sprite,
+          ]),
+        )
+      : JSON.stringify([
+          theme,
+          run.title,
+          run.game,
+          run.customGame,
+          visibleParty(members),
+          run.journal,
+        ]);
     if (key === previous) return;
     previous = key;
     const current = ++revision;
     try {
-      const scene = await portrait(members, current);
-      const surface = await renderer;
-      if (current !== revision) return;
-      const frame = await surface.render(scene);
-      if (current !== revision || frame.status === "stale") return;
-      const canvas = surface.canvas;
+      let canvas: HTMLCanvasElement;
+      if (simple) {
+        const scene = await portrait(members, current);
+        const surface = await renderer;
+        if (current !== revision) return;
+        const frame = await surface.render(scene);
+        if (current !== revision || frame.status === "stale") return;
+        canvas = surface.canvas;
+      } else {
+        canvas = await themedPortrait(run, theme);
+        if (current !== revision) return;
+      }
+      canvas.dataset.design = theme.design;
       const summary = visibleParty(members)
         .map((m) => m.name + " Lv. " + m.level)
         .join(", ");

@@ -1,0 +1,207 @@
+#details:has(#style-tab[aria-selected="true"]) #game-version {
+  display: none;
+}
+#style-panel {
+  --control-height: 32px;
+  --control-inset: 8px;
+  font-size: 13px;
+  padding: 12px 0 20px;
+}
+#style-panel [hidden] {
+  display: none;
+}
+#style-panel button {
+  font-size: 13px;
+}
+.style-heading,
+.style-footer,
+#name-style,
+#saved-styles,
+.style-flags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.style-heading h2 {
+  font-size: 15px;
+  margin-right: auto;
+}
+#style-panel :is(#undo-style, #redo-style) {
+  font: 20px/1 Arial;
+  padding: 0;
+  width: 28px;
+  border: none;
+}
+#presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+#presets button {
+  position: relative;
+  padding: 0;
+  height: auto;
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  align-items: center;
+  color: var(--muted);
+}
+#presets img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  display: block;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+#presets button:hover img {
+  outline: 2px solid var(--edge);
+}
+#presets [aria-pressed="true"] img {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+#presets [aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+#name-style,
+#saved-styles {
+  margin-bottom: 12px;
+}
+#saved-styles select,
+#name-style input {
+  flex: 1;
+  min-width: 0;
+}
+#style-options {
+  display: grid;
+  gap: 12px;
+}
+.style-colors,
+.style-pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.style-colors {
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+#style-panel input[type="color"] {
+  margin: 0 0 4px;
+  padding: 2px;
+  height: 28px;
+  cursor: pointer;
+}
+#style-panel input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#style-panel input::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+#style-panel input[type="range"] {
+  margin: 4px 0 0;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--focus);
+  cursor: pointer;
+}
+#style-panel :is(input, select) {
+  font-size: 13px;
+}
+.style-flags {
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.style-flags label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+#style-panel .style-flags input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+#style-panel details {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+#style-panel summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+#style-panel textarea {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  resize: vertical;
+  white-space: pre-wrap;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 13px/1.5 monospace;
+}
+#style-panel small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: 12px;
+}
+#style-panel #style-error {
+  color: var(--danger);
+}
+.style-footer {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+@container roster (max-width:310px) {
+  #editor-tabs svg {
+    display: none;
+  }
+  #style-panel .style-heading {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #style-panel .style-heading h2 {
+    font-size: 13px;
+  }
+  #style-panel .style-pair {
+    gap: 6px;
+  }
+  #name-style,
+  #saved-styles {
+    flex-wrap: wrap;
+  }
+  #name-style input {
+    flex-basis: 100%;
+  }
+}
+@container roster (max-width:265px) {
+  #presets {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  #editor-tabs button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .style-colors {
+    gap: 6px;
+  }
+  #style-panel .style-pair {
+    grid-template-columns: 1fr;
+  }
+}

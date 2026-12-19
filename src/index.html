@@ -117,6 +117,70 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q-1 5-5 1l-2-2H9l-2 2q-4 4-5-1l1-6q1-6 5-6ZM6 10.5h5M8.5 8v5M15 12h.5M18 9h.5"/></svg>
               Game
             </button>
+            <button id="style-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="style-panel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0 0 20c5 0-1-6 4-6h1a5 5 0 0 0 5-5c0-5-5-9-10-9Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg>
+              Style
+            </button>
+          </div>
+          <div id="style-panel" role="tabpanel" aria-labelledby="style-tab" hidden>
+            <div class="style-heading">
+              <h2>Result theme</h2>
+              <button id="undo-style" aria-label="Undo style change" data-tooltip>↶</button>
+              <button id="redo-style" aria-label="Redo style change" data-tooltip>↷</button>
+              <button id="save-style">Save as…</button>
+            </div>
+            <div id="presets" role="group" aria-label="Theme presets"></div>
+            <div id="saved-styles" hidden>
+              <select aria-label="Saved themes"></select>
+              <button id="remove-style">Delete</button>
+            </div>
+            <form id="name-style" hidden>
+              <input required maxlength="40" placeholder="Theme name" aria-label="Theme name" />
+              <button type="button">Cancel</button>
+              <button class="primary">Save</button>
+            </form>
+            <small id="style-error" role="alert" hidden></small>
+            <div id="style-options">
+              <div class="style-colors">
+                <label><input type="color" name="background"/>Base</label>
+                <label><input type="color" name="card"/>Card</label>
+                <label><input type="color" name="ink"/>Text</label>
+                <label><input type="color" name="accent"/>Accent</label>
+              </div>
+              <div class="style-pair">
+                <label>Layout<select name="layout"><option>Grid</option><option>Rows</option></select></label>
+                <label>Artwork<select name="art"><option>Portraits</option><option>Illustrations</option><option>Sprites</option></select></label>
+              </div>
+              <div class="style-pair">
+                <label>Typeface<select name="font"></select></label>
+                <label>Detail line<select id="detail-line">
+                  <option value="">None</option><option value="{species}">Species</option>
+                  <option value="{types}">Types</option><option value="{item}">Held item</option>
+                  <option value="{ability}">Ability</option><option value="{nature}">Nature</option>
+                  <option value="{met}">Met at</option><option value="{moves}">Moves</option>
+                  <option value="custom">Custom…</option>
+                </select></label>
+              </div>
+              <label id="style-template" hidden>Custom detail
+                <input name="detail" maxlength="160" placeholder="{species} · {nature}" />
+                <small>Combine fields like {dex}, {ability}, {item}, {move1} or {HP Stat}.</small>
+              </label>
+              <div class="style-pair">
+                <label>Spacing<input type="range" name="gap" min="0" max="64" /></label>
+                <label>Corners<input type="range" name="radius" min="0" max="64" /></label>
+              </div>
+              <div class="style-flags">
+                <label><input type="checkbox" name="title" />Run title</label>
+                <label><input type="checkbox" name="level" />Levels</label>
+                <label><input type="checkbox" name="dex" />Dex no.</label>
+              </div>
+              <details>
+                <summary>Custom CSS</summary>
+                <textarea name="css" rows="7" maxlength="16000" aria-label="Custom CSS" spellcheck="false" placeholder=".pokemon[data-slot=&quot;1&quot;] {&#10;  border: 4px solid var(--accent);&#10;}"></textarea>
+                <small>Style .result, .heading, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
+              </details>
+            </div>
+            <div class="style-footer"><small>Saved in this browser</small><button id="reset-style">Reset theme</button></div>
           </div>
           <span id="version-label" hidden>Game Version</span>
           <button

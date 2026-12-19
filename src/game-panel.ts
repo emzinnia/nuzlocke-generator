@@ -31,8 +31,13 @@ export function gamePanel(client: () => Client) {
     tab.onkeydown = (e) => {
       if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
+      const delta = e.key === "ArrowLeft" ? -1 : 1;
       const next =
-        e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[1] : tabs.find((t) => t !== tab)!;
+        e.key === "Home"
+          ? tabs[0]
+          : e.key === "End"
+            ? tabs[tabs.length - 1]
+            : tabs[(tabs.indexOf(tab) + delta + tabs.length) % tabs.length];
       activate(next);
       next.focus();
     };
