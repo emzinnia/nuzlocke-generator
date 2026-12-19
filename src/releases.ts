@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.23",
+    notes: [
+      "Battle analysis uses the selected game’s generation for moves, stats, types and damage.",
+      "Scout a Pokémon or a small box outside Red. Custom games can set battle mechanics independently of the roster.",
+    ],
+  },
+  {
     version: "2.0.0-beta.22",
     notes: [
       "Open Battle analysis to scout Red trainers without moving your timeline.",
