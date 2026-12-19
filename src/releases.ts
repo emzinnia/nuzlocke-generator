@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.18",
+    notes: [
+      "Evolve now appears only for Pokémon with a known evolution. Use Info → Species for custom changes.",
+    ],
+  },
+  {
     version: "2.0.0-beta.17",
     notes: [
       "Switch Pokémon tabs without losing your scroll position. Each tab now has its own icon.",
