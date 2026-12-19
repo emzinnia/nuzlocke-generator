@@ -118,7 +118,9 @@ export type CustomGame = { name: string; gen: number };
 export type GameChoice = { game: Game; customGame?: CustomGame };
 export const generations = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 export const genName = (gen: number) => "Gen " + generations[gen - 1];
-export const dexLimits = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
+export const rosterName = (gen: number) => genName(gen) + (gen === generations.length ? "+" : "");
+// The latest roster stays open to any newer species in the catalog.
+export const dexLimits = [151, 251, 386, 493, 649, 721, 809, 905, Infinity];
 
 export function validCustomGame(value: CustomGame) {
   return (

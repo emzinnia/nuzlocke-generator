@@ -3,6 +3,7 @@
 @import "./boxes.css";
 @import "./red/guide.css";
 @import "./pokemon-details.css";
+@import "./game-panel.css";
 
 body,
 h1,
@@ -898,7 +899,15 @@ button.game-choice[data-game]:hover,
   color: var(--muted);
   padding: 32px 0;
 }
-#no-games button {
+#add-search-game:not([hidden]) {
+  display: block;
+  margin: 0 auto 8px;
+  height: auto;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+}
+#clear-games {
   border: 0;
   text-decoration: underline;
 }

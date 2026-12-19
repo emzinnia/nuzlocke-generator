@@ -1,3 +1,4 @@
+import { dexLimits, genName } from "./games.ts";
 import evolutions from "../reference/evolutions.json" with { type: "json" };
 import names from "../reference/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
@@ -116,6 +117,8 @@ export function addPokemon(
   const dialog = document.querySelector<HTMLDialogElement>("#pokemon-dialog")!;
   const search = dialog.querySelector("input")!;
   const destination = dialog.querySelector("select")!;
+  const scope = dialog.querySelector<HTMLElement>("#roster-scope")!;
+  const includeAll = scope.querySelector("input")!;
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
   let matches = species;
   let runId = "";
@@ -152,6 +155,8 @@ export function addPokemon(
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
     if (!key && search.value.trim()) matches = [];
+    const gen = current().customGame?.gen;
+    if (gen && !includeAll.checked) matches = matches.filter((m) => m.number <= dexLimits[gen - 1]);
     const name = search.value.trim();
     custom.hidden =
       !validName(name) ||
@@ -167,6 +172,7 @@ export function addPokemon(
   results.onscroll = () => {
     if (results.scrollTop + results.clientHeight >= results.scrollHeight - 180) more();
   };
+  includeAll.onchange = filter;
   search.oninput = filter;
   search.onkeydown = (event) => {
     if (event.isComposing) return;
@@ -209,6 +215,10 @@ export function addPokemon(
   trigger.onclick = () => {
     const run = current();
     runId = run.id;
+    const gen = run.customGame?.gen;
+    scope.hidden = !gen || dexLimits[gen - 1] >= species.length;
+    includeAll.checked = false;
+    if (gen) scope.querySelector("span")!.textContent = "Include Pokémon after " + genName(gen);
     destinations(run);
     search.value = "";
     filter();

@@ -1,6 +1,6 @@
 import speciesData from "../reference/species.json";
 import { fieldSprite } from "./profile-sprites.ts";
-import { games } from "./games.ts";
+import { gameName } from "./games.ts";
 import {
   flags,
   labels,
@@ -201,7 +201,7 @@ export function pokemonDetails() {
       // The reference table repeats the primary type for single-type species.
       type2: first === second ? undefined : second,
       sprite: species,
-      origin: games[run.game].name,
+      origin: gameName(run),
       met: caught?.step === "Starter" ? "Pallet Town" : caught?.step,
       metLevel: caught?.level?.toString(),
       method: caught?.method,

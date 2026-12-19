@@ -1183,7 +1183,7 @@ test("stacked panels resize vertically by touch and preserve desktop widths", as
   const width = (await details.boundingBox()).width;
   await p.setViewportSize({ width: 375, height: 812 });
   await p.locator('.splitter[aria-controls="details"][aria-orientation="horizontal"]').waitFor();
-  const heading = await p.locator("#version-label").boundingBox();
+  const heading = await p.locator("#editor-tabs").boundingBox();
   const game = await p.locator("#game-version").boundingBox();
   assert.ok(heading.y + heading.height + 6 <= game.y);
   const initial = (await details.boundingBox()).height;
@@ -1316,6 +1316,11 @@ test("the themed header centers the run name and copies a working local link", a
   await other.locator("#switch").getByText("KaizoLocke").waitFor();
   for (const width of [950, 768, 375, 320]) {
     await p.setViewportSize({ width, height: 780 });
+    // The sidebar resize listener switches to stacked controls after the viewport changes.
+    for (const [id, cutoff] of [["details", 640], ["timeline", 900]]) {
+      const orientation = width <= cutoff ? "horizontal" : "vertical";
+      await p.locator(`.splitter[aria-controls="${id}"][aria-orientation="${orientation}"]`).waitFor();
+    }
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
@@ -1792,7 +1797,7 @@ test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebar
   assert.equal((await sidebar.boundingBox()).width,314);
   const heading = p.locator(".member-heading");
   assert.equal((await heading.boundingBox()).width,314);
-  const tabs = p.getByRole("tab");
+  const tabs = p.locator("#profile").getByRole("tab");
   await tabs.first().press("ArrowRight");
   await p.getByRole("tabpanel",{name:"Battle"}).waitFor();
   await tabs.nth(1).press("End");
@@ -1804,7 +1809,7 @@ test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebar
     await p.setViewportSize({width,height:760});
     for (const tab of await tabs.all()) {
       await tab.click();
-      assert.equal(await p.getByRole("tabpanel").count(),1);
+      assert.equal(await p.locator("#profile").getByRole("tabpanel").count(),1);
       assert.ok(await tab.locator('svg[aria-hidden="true"]').isVisible());
       assert.ok(await tab.evaluate(el => el.scrollWidth <= el.clientWidth));
       assert.ok(await sidebar.evaluate(el=>el.scrollWidth <= el.clientWidth));
@@ -1817,12 +1822,13 @@ test("Pokémon tabs keep their position at the bottom of a scrolled sidebar", as
   const panel = p.locator("#details");
   const tab = name => p.getByRole("tab", { name, exact: true });
   const position = () => panel.evaluate(el => [
-    el.scrollTop, window.scrollY, el.querySelector('[role="tablist"]').getBoundingClientRect().top,
+    el.scrollTop, window.scrollY, el.querySelector('#profile [role="tablist"]').getBoundingClientRect().top,
   ]);
   for (const width of [1280, 375]) {
     await p.setViewportSize({ width, height: 680 });
     if (width === 375) {
       // A vertically resized mobile sidebar scrolls independently of the page.
+      await p.locator('.splitter[aria-controls="details"][aria-orientation="horizontal"]').waitFor();
       await p.getByRole("separator", { name: "Pokémon details" }).press("Home");
       await p.getByRole("separator", { name: "Pokémon details" }).press("ArrowDown");
       await panel.evaluate(el => el.scrollIntoView({ block: "center" }));
@@ -2094,4 +2100,108 @@ test("roster container queries reflow fields and boxes without changing the view
   await p.locator(dead + " [data-member=pidgey]").dragTo(p.locator(first + " .slots"));
   await p.locator(first + " [data-member=pidgey]").waitFor();
   await synced(p);
+});
+
+test("custom games start empty, reuse their base and roster, and export their rules", async t => {
+  const p = await (await fixture(t)).page();
+  const tab = name => p.getByRole("tab", { name, exact: true });
+  const click = id => p.locator("#" + id).click();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await openLibrary(p);
+  await click("create-run");
+  await p.locator("#game-search").fill("Radical Red");
+  await p.getByRole("button", { name: "Add “Radical Red”" }).waitFor();
+  await p.locator("#game-search").press("Enter");
+  assert.equal(await p.locator("#custom-name").inputValue(), "Radical Red");
+  await p.getByLabel("Base game").selectOption("firered");
+  await p.getByLabel("Roster generation").selectOption("9");
+  await p.locator("#custom-game .primary").click();
+  assert.equal(await p.locator("#run-title").inputValue(), "Radical Red");
+  assert.ok(await p.locator("#starters").isHidden());
+  await click("confirm-run");
+  await synced(p);
+  assert.equal(await p.locator("#picker [data-species]").count(), 0);
+  await tab("Pokémon").press("ArrowRight");
+  await p.getByRole("tabpanel", { name: "Game", exact: true }).waitFor();
+  assert.match(await p.locator("#game-base").innerText(), /FireRed.*Gen IX/);
+  assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth <= el.clientWidth));
+  await p.getByLabel("Use level caps").check();
+  await p.locator("#custom-rules").fill("No gifts\nOne trade");
+  await tab("Pokémon").click();
+  await click("add-pokemon");
+  await p.getByRole("searchbox").fill("Sprigatito");
+  await p.getByRole("searchbox").press("Enter");
+  await named(p, "Sprigatito");
+  await tab("Met").click();
+  assert.equal(await p.locator('[name=origin]').getAttribute("placeholder"), "Radical Red");
+  await synced(p);
+  const verify = async () => {
+    await tab("Game").click();
+    assert.equal(await p.locator("#game-version").innerText(), "Radical Red");
+    assert.ok(await p.getByLabel("Use level caps").isChecked());
+    assert.equal(await p.locator("#custom-rules").inputValue(), "No gifts\nOne trade");
+  };
+  await openLibrary(p);
+  await card(p, "Radical Red").locator(".copy").click();
+  await titleRun(p, "Second attempt");
+  await synced(p);
+  await verify();
+  await click("game-version");
+  await p.locator("#generation").selectOption("9");
+  assert.equal(await p.locator("#game-results [data-custom]").count(), 1);
+  await click("close-games");
+  const download = p.waitForEvent("download");
+  await click("menu-button");
+  await click("export-run");
+  const path = await (await download).path();
+  const chooser = p.waitForEvent("filechooser");
+  await click("menu-button");
+  await click("import-run");
+  await (await chooser).setFiles(path);
+  await titleRun(p, "Restored");
+  await synced(p);
+  await verify();
+  await click("edit-custom-game");
+  await p.locator("#roster-gen").selectOption("3");
+  await p.locator("#custom-game .primary").click();
+  await tab("Pokémon").click();
+  await named(p, "Sprigatito");
+  await click("add-pokemon");
+  await p.getByRole("searchbox").fill("Sprigatito");
+  assert.equal(await p.locator("#pokemon-results button").count(), 0);
+  await p.getByLabel("Include Pokémon after Gen III").check();
+  await p.locator("#pokemon-results button").waitFor();
+});
+
+test("offline game and rules edits survive reload, sync and resolve conflicts", async t => {
+  const f = await fixture(t);
+  const a = await f.page(), b = await f.page();
+  for (const p of [a,b]) await p.locator("#game-tab").click();
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact:true }).waitFor();
+  await a.locator("#edit-custom-game").click();
+  await a.locator("#custom-name").fill("Red remix");
+  await a.locator("#base-game").selectOption("red");
+  await a.locator("#custom-game .primary").click();
+  assert.ok(await a.locator("#guide").isHidden());
+  await a.getByLabel("Use level caps").check();
+  await a.getByText("Offline · saved here").waitFor();
+  await a.reload();
+  await a.locator("#game-tab").click();
+  assert.ok(await a.getByLabel("Use level caps").isChecked());
+  assert.equal(await a.locator("#game-version").innerText(),"Red remix");
+  await b.getByLabel("Set battle style").check();
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.locator("#conflict p").getByText(/Set battle style.*Use level caps/s).waitFor();
+  await a.locator("#mine").click();
+  await synced(a);
+  await b.waitForFunction(() => document.querySelector("#game-version").innerText === "Red remix" &&
+    [...document.querySelectorAll("#rule-options label")].some(label =>
+      label.innerText.includes("Use level caps") && label.querySelector("input").checked));
+  await b.locator("#game-version").click();
+  await b.locator('#game-results [data-game="red"]:not([data-custom])').click();
+  await b.locator("#guide").waitFor();
+  assert.ok(await b.getByLabel("Use level caps").isChecked());
 });

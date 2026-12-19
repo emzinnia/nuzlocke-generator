@@ -8,6 +8,14 @@ Click the centered run title to open the library. Click the link beside the Pok�
 
 For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or start empty and pick later in **Timeline**. Existing rosters stay intact. Other versions keep the original six demo Pokémon in Box 1 unless you select one for the party.
 
+### Game and rules
+
+Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For example, set Radical Red to FireRed and Gen IX+. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
+
+A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. The guided Red walkthrough is only available for the original Red version.
+
+Use the **Ruleset** checkboxes and **Custom rules** text area to record your challenge. Rules are for reference and do not enforce gameplay restrictions. Leave the text area to save, or press Escape to cancel. Rules sync with collaborators and travel with copies and .nuz files.
+
 ### Guided Red run
 
 Use the step menu to preview any area or fight. The guide suggests a route through Kanto and advances after each encounter or victory. Click a badge to preview that Gym. Rival teams follow your original starter, even after evolution. Battle previews and logged matchups use local [Red trainer sprites](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/gfx/trainers). The rival changes pose on the S.S. Anne and again as Champion. The next level cap is the highest level on the upcoming leader or League team. You can level past it.

@@ -1,14 +1,23 @@
 import { controlColors } from "./utils/color.ts";
 import { searchKey } from "./utils/pokemon.ts";
-import { games, type Game } from "./games.ts";
+import {
+  games,
+  generations,
+  genName,
+  rosterName,
+  gameName,
+  validCustomGame,
+  type Game,
+  type GameChoice,
+} from "./games.ts";
 import { mascots } from "./mascots.ts";
 
-const generations = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
-const genName = (gen: number) => "Gen " + generations[gen - 1];
 const ids = Object.keys(games) as Game[];
 
-export function showGame(button: HTMLButtonElement, id: Game) {
-  const { name, sprite, color } = games[id];
+export function showGame(button: HTMLButtonElement, choice: GameChoice) {
+  const id = choice.game;
+  const name = gameName(choice);
+  const { sprite, color } = games[id];
   const art = document.createElement("span");
   art.className = "mascot";
   const { fill, ink, hover } = controlColors(color);
@@ -20,10 +29,49 @@ export function showGame(button: HTMLButtonElement, id: Game) {
   image.src = mascots[sprite];
   art.append(image);
   button.dataset.game = id;
+  button.toggleAttribute("data-custom", !!choice.customGame);
+  button.dataset.name = name;
   button.replaceChildren(art, name);
 }
 
-export function gamePicker() {
+export function customGameEditor() {
+  const dialog = document.querySelector<HTMLDialogElement>("#custom-game")!;
+  const name = dialog.querySelector("input")!;
+  const base = dialog.querySelector<HTMLSelectElement>("#base-game")!;
+  const roster = dialog.querySelector<HTMLSelectElement>("#roster-gen")!;
+  for (const game of ids) base.add(new Option(games[game].name, game));
+  for (const i of generations.keys()) roster.add(new Option(rosterName(i + 1), String(i + 1)));
+  dialog.querySelector("button")!.onclick = () => dialog.close();
+  name.oninput = () => name.setCustomValidity("");
+  return (
+    current: GameChoice | undefined,
+    initialName: string,
+    select: (choice: GameChoice) => void,
+  ) => {
+    name.value = current?.customGame?.name ?? initialName;
+    name.setCustomValidity("");
+    base.value = current?.game ?? "firered";
+    roster.value = String(current?.customGame?.gen ?? generations.length);
+    dialog.querySelector("form")!.onsubmit = (event) => {
+      event.preventDefault();
+      const customGame = { name: name.value.trim(), gen: Number(roster.value) };
+      if (!validCustomGame(customGame)) {
+        name.setCustomValidity("Enter a game name.");
+        name.reportValidity();
+        return;
+      }
+      dialog.close();
+      select({ game: base.value as Game, customGame });
+    };
+    dialog.showModal();
+    name.select();
+  };
+}
+
+export function gamePicker(
+  custom: ReturnType<typeof customGameEditor>,
+  savedGames: () => GameChoice[],
+) {
   const dialog = document.querySelector<HTMLDialogElement>("#game-picker")!;
   const search = dialog.querySelector("input")!;
   const generation = dialog.querySelector<HTMLSelectElement>("#generation")!;
@@ -33,28 +81,52 @@ export function gamePicker() {
   for (const gen of generations)
     generation.add(new Option("Gen " + gen, String(generation.options.length)));
 
-  let current: Game | undefined;
-  let select: (id: Game) => void;
+  let current: GameChoice | undefined;
+  let select: (choice: GameChoice) => void;
+  const customButton = dialog.querySelector<HTMLButtonElement>("#new-custom-game")!;
+  const addSearch = dialog.querySelector<HTMLButtonElement>("#add-search-game")!;
+  addSearch.onclick = customButton.onclick = () =>
+    custom(undefined, search.value.trim(), (choice) => {
+      dialog.close();
+      select(choice);
+    });
 
   function render() {
     const query = searchKey(search.value);
-    const filtered = ids.filter((id) => {
-      const { name, gen, region, sprite } = games[id];
+    const choices: GameChoice[] = ids.map((game) => ({ game }));
+    const seen = new Set<string>();
+    for (const entry of [...(current ? [current] : []), ...savedGames()]) {
+      if (!entry.customGame) continue;
+      const key = JSON.stringify([entry.game, entry.customGame.name, entry.customGame.gen]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      choices.push({ game: entry.game, customGame: entry.customGame });
+    }
+    const genOf = (c: GameChoice) => c.customGame?.gen ?? games[c.game].gen;
+    const filtered = choices.filter((choice) => {
+      const { region, sprite, name } = games[choice.game];
+      const gen = genOf(choice);
       if (generation.value && gen !== Number(generation.value)) return false;
-      return [id, name, region, sprite, genName(gen), "Gen " + gen].some((value) =>
-        searchKey(value).includes(query),
+      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen].some(
+        (value) => searchKey(value).includes(query),
       );
     });
     const alphabetical = sort.value === "name" || sort.value === "reverse";
     if (alphabetical) {
       const direction = sort.value === "name" ? 1 : -1;
-      filtered.sort((a, b) => direction * games[a].name.localeCompare(games[b].name, "en"));
-    } else if (sort.value === "latest") filtered.sort((a, b) => games[b].gen - games[a].gen);
+      filtered.sort((a, b) => direction * gameName(a).localeCompare(gameName(b), "en"));
+    } else {
+      const direction = sort.value === "latest" ? -1 : 1;
+      filtered.sort((a, b) => direction * (genOf(a) - genOf(b)));
+    }
     list.replaceChildren();
     empty.hidden = filtered.length !== 0;
+    const typed = search.value.trim();
+    addSearch.hidden = !typed || choices.some((c) => searchKey(gameName(c)) === query);
+    addSearch.textContent = "Add “" + typed + "”";
     let previous = 0;
-    for (const id of filtered) {
-      const { gen } = games[id];
+    for (const choice of filtered) {
+      const gen = genOf(choice);
       if (!alphabetical && previous !== gen) {
         const heading = document.createElement("h3");
         heading.textContent = genName(gen);
@@ -62,17 +134,24 @@ export function gamePicker() {
         previous = gen;
       }
       const button = document.createElement("button");
-      showGame(button, id);
-      if (alphabetical) {
+      showGame(button, choice);
+      if (alphabetical || choice.customGame) {
         const label = document.createElement("small");
-        label.textContent = genName(gen);
+        label.textContent = choice.customGame
+          ? games[choice.game].name + " · " + rosterName(gen)
+          : genName(gen);
         button.append(label);
-        button.ariaLabel = games[id].name;
+        button.ariaLabel = gameName(choice);
       }
-      if (current === id) button.ariaCurrent = "true";
+      if (
+        current?.game === choice.game &&
+        current.customGame?.name === choice.customGame?.name &&
+        genOf(current) === gen
+      )
+        button.ariaCurrent = "true";
       button.onclick = () => {
         dialog.close();
-        select(id);
+        select(choice);
       };
       list.append(button);
     }
@@ -85,7 +164,7 @@ export function gamePicker() {
     generation.value = "";
     render();
   }
-  empty.querySelector("button")!.onclick = () => {
+  dialog.querySelector<HTMLButtonElement>("#clear-games")!.onclick = () => {
     reset();
     search.focus();
   };
@@ -97,10 +176,10 @@ export function gamePicker() {
       const first = list.querySelector("button");
       if (e.key === "Enter") {
         const exact = Array.from(list.querySelectorAll("button")).find(
-          (button) =>
-            searchKey(games[button.dataset.game as Game].name) === searchKey(search.value),
+          (button) => searchKey(button.dataset.name!) === searchKey(search.value),
         );
-        (exact ?? first)?.click();
+        if (!first && !addSearch.hidden) addSearch.click();
+        else (exact ?? first)?.click();
       } else first?.focus();
     }
   };
@@ -127,7 +206,7 @@ export function gamePicker() {
     else buttons[next]?.focus();
   };
 
-  return (game: Game | undefined, onSelect: (id: Game) => void) => {
+  return (game: GameChoice | undefined, onSelect: (choice: GameChoice) => void) => {
     current = game;
     select = onSelect;
     sort.value = "first";

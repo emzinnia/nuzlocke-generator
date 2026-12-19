@@ -10,6 +10,7 @@ import { artFor } from "./appearance.ts";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { describeGame, describeRules } from "./games.ts";
+import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
@@ -107,6 +108,7 @@ fields.set("cause", cause);
 pokemonSuggestions(fields, () => ({ run: view.run, member: view.run.members[selected] }));
 const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
+const editor = gamePanel(() => client);
 const showGuide = redGuide(() => client, selectMember);
 const showAdd = addPokemon(
   () => view.run,
@@ -123,6 +125,7 @@ const showAdd = addPokemon(
 );
 
 function selectMember(id: string) {
+  editor.roster();
   selectedId = id;
   display(view);
 }
@@ -156,6 +159,7 @@ function display(next: View) {
     const src = artFor(species, view.run.members[i].details).icon;
     if (image.getAttribute("src") !== src) image.src = src;
   });
+  editor.show(view.run);
   showGuide(view.run);
   showAdd(view.run);
   const member = view.run.members[selected];

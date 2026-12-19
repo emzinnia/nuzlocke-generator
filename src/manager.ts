@@ -2,8 +2,8 @@ import { starters as redStarters } from "./red/journey.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
-import { isGame, games, gameTitle, type Game } from "./games.ts";
-import { gamePicker, showGame } from "./game-picker.ts";
+import { isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
+import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
 import { createRun, validTitle, validChange, type Create } from "./library.ts";
@@ -20,7 +20,10 @@ export function manager(client: () => Client, display: (view: View) => void) {
   const cards = get("#cards");
   const trash = get("#trash");
   const menu = get("#menu");
-  const pickGame = gamePicker();
+  const custom = customGameEditor();
+  const pickGame = gamePicker(custom, () =>
+    Array.from(views.values(), (v) => v.run).filter((run) => !run.deleted && run.customGame),
+  );
   const gameButton = get("#game-version");
   const chosen = get("#chosen-game");
   let views: Map<string, View>;
@@ -64,21 +67,31 @@ export function manager(client: () => Client, display: (view: View) => void) {
     refresh(views);
   }
 
-  gameButton.onclick = () => {
+  function changeGame(edit: boolean) {
     const run = views.get(active)?.run;
     if (!run || run.deleted) return;
-    pickGame(run.game, (game) => {
-      if (game !== run.game && !views.get(run.id)?.run.deleted) {
-        client().change({
-          action: "game",
-          id: crypto.randomUUID(),
-          runId: run.id,
-          base: run.gameVersion,
-          game,
-        });
-      }
-    });
-  };
+    const apply = ({ game, customGame }: GameChoice) => {
+      if (
+        views.get(run.id)?.run.deleted ||
+        (game === run.game &&
+          run.customGame?.name === customGame?.name &&
+          run.customGame?.gen === customGame?.gen)
+      )
+        return;
+      client().change({
+        action: "game",
+        id: crypto.randomUUID(),
+        runId: run.id,
+        base: run.gameVersion,
+        game,
+        customGame,
+      });
+    };
+    if (edit) custom(run, "", apply);
+    else pickGame(run, apply);
+  }
+  gameButton.onclick = () => changeGame(false);
+  get("#edit-custom-game").onclick = () => changeGame(true);
 
   function refresh(next: Map<string, View>) {
     views = next;
@@ -91,7 +104,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
     const current = views.get(active) ?? views.get("red")!;
     const run = current.run;
     display(current);
-    const label = gameTitle(run.game);
+    const label = gameTitle(run.game, run.customGame);
     get("#game-crumb").textContent = run.deleted || run.title === label ? "" : label;
     link.hidden = run.deleted || run.id !== active;
     const url = location.origin + location.pathname + "#run=" + run.id;
@@ -102,7 +115,12 @@ export function manager(client: () => Client, display: (view: View) => void) {
       linkLabel = location.origin.replace(/\..*$/, "…") + "/#run=" + run.id;
       address.textContent = linkLabel;
     }
-    if (gameButton.dataset.game !== run.game) showGame(gameButton, run.game);
+    if (
+      gameButton.dataset.game !== run.game ||
+      gameButton.dataset.name !== gameName(run) ||
+      gameButton.hasAttribute("data-custom") !== !!run.customGame
+    )
+      showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
     get("#save-run").disabled = get("#export-run").disabled = run.deleted;
@@ -157,7 +175,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
         : conflict
           ? "Review edit"
           : (active === run.id ? "Current · " : "") +
-            games[run.game].name +
+            gameName(run) +
             " · " +
             party.length +
             " in party";
@@ -208,7 +226,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
   function edit(
     mode: "new" | "rename" | "copy" | "delete" | "import",
     run?: Run,
-    game: Game = run?.game ?? "red",
+    choice: GameChoice = run ?? { game: "red" },
   ) {
     if (!views) return;
     const deleting = mode === "delete";
@@ -217,21 +235,28 @@ export function manager(client: () => Client, display: (view: View) => void) {
     ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
     chosen.hidden = mode !== "new";
+    const updateGame = () => {
+      showGame(chosen, choice);
+      get("#run-form fieldset").hidden = !!choice.customGame;
+      if (!choice.customGame) starterChoices(choice.game);
+      else starters.replaceChildren();
+    };
     if (mode === "new") {
-      showGame(chosen, game);
-      starterChoices(game);
+      updateGame();
       chosen.onclick = () =>
-        pickGame(game, (next) => {
-          if (!title.value.trim() || title.value === gameTitle(game)) title.value = gameTitle(next);
-          game = next;
-          showGame(chosen, game);
-          starterChoices(game);
+        pickGame(choice, (next) => {
+          if (!title.value.trim() || title.value === gameTitle(choice.game, choice.customGame))
+            title.value = gameTitle(next.game, next.customGame);
+          choice = next;
+          updateGame();
         });
     }
     title.disabled = deleting;
     get("#run-form label").hidden = deleting;
     title.value =
-      mode === "copy" ? "Copy of " + run!.title.slice(0, 56) : (run?.title ?? gameTitle(game));
+      mode === "copy"
+        ? "Copy of " + run!.title.slice(0, 56)
+        : (run?.title ?? gameTitle(choice.game, choice.customGame));
     if (
       mode === "import" &&
       [...views.values()].some((v) => !v.run.deleted && v.run.title === title.value)
@@ -239,7 +264,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
       title.value = title.value.slice(0, 53) + " (imported)";
     title.setCustomValidity("");
     title.oninput = () => title.setCustomValidity("");
-    get("#run-form fieldset").hidden = mode !== "new";
+    if (mode !== "new") get("#run-form fieldset").hidden = true;
     for (const option of starters.children) option.ariaPressed = "false";
     get("#delete-message").hidden = !deleting;
     get("#delete-message").textContent = deleting
@@ -258,7 +283,15 @@ export function manager(client: () => Client, display: (view: View) => void) {
       }
       const id = crypto.randomUUID();
       if (mode === "new" || mode === "copy" || mode === "import") {
-        const change: Create = { action: "create", title: name, id, game };
+        const { game, customGame } = choice;
+        const change: Create = {
+          action: "create",
+          title: name,
+          id,
+          game,
+          customGame,
+          rules: run?.rules,
+        };
         if (run)
           change.copy = {
             journal: run.journal,
@@ -274,6 +307,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
             })),
             activity: run.activity,
           };
+        else if (customGame) change.copy = { members: [], activity: [], journal: [] };
         else {
           const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
           if (game === "red") {
@@ -379,6 +413,8 @@ export function manager(client: () => Client, display: (view: View) => void) {
         id: crypto.randomUUID(),
         title: save.title,
         copy: save,
+        customGame: save.customGame,
+        rules: save.rules,
       };
       if (!validChange(change)) throw Error("This save contains an unsupported Pokémon or roster.");
       const run = createRun(change);

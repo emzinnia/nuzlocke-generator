@@ -108,59 +108,82 @@
           <span>Pokémon details</span>
         </button>
         <section id="details" aria-label="Pokémon details">
-          <h2 id="version-label">Game Version</h2>
+          <div id="editor-tabs" role="tablist" aria-label="Run editor">
+            <button id="roster-tab" role="tab" aria-selected="true" aria-controls="roster-panel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M2 12h7m6 0h7"/></svg>
+              Pokémon
+            </button>
+            <button id="game-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="game-panel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q-1 5-5 1l-2-2H9l-2 2q-4 4-5-1l1-6q1-6 5-6ZM6 10.5h5M8.5 8v5M15 12h.5M18 9h.5"/></svg>
+              Game
+            </button>
+          </div>
+          <span id="version-label" hidden>Game Version</span>
           <button
             id="game-version"
             class="game-choice"
             aria-haspopup="dialog"
             aria-labelledby="version-label game-version"
           ></button>
-          <div id="roster-actions">
-            <button type="button" id="add-pokemon" aria-label="Add New Pokémon" class="primary" aria-haspopup="dialog" aria-controls="pokemon-dialog">
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M2 12h4m12 0h4M8 12h8m-4-4v8" />
-              </svg>
-              <span><span class="add-prefix">Add <span class="new-word">New </span></span>Pokémon</span>
-            </button>
-            <button type="button" id="add-box" aria-haspopup="dialog" aria-controls="box-dialog">
-              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
-                <path d="M2 8h12M8 2v12" />
-              </svg>
-              Add box
-            </button>
-            <button type="button" id="sheet" aria-label="Spreadsheet Mode" data-tooltip aria-pressed="false">
-              <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
-                <rect x="2" y="2" width="16" height="16" rx="1"/>
-                <path d="M7 2v16m6-16v16M2 7h16M2 13h16"/>
-              </svg>
-              <span>Spreadsheet Mode</span>
-            </button>
-          </div>
-          <div id="picker"></div>
-          <form>
-            <div class="member-heading">
-              <img id="member-icon" alt="" />
-              <div><h3 id="species"></h3><div id="member-types"></div></div>
+          <div id="game-panel" role="tabpanel" aria-labelledby="game-tab" hidden>
+            <div id="game-config">
+              <span id="game-base"></span>
+              <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
             </div>
-            <div class="member-basics">
-              <div class="profile-row">
-                <label>Nickname<input id="name" autocomplete="off" /></label>
-                <label>Location<select id="slot"></select></label>
+            <h2 id="rules-heading">Ruleset</h2>
+            <div id="rule-options" role="group" aria-labelledby="rules-heading"></div>
+            <label>Custom rules
+              <textarea id="custom-rules" rows="4" maxlength="2000" placeholder="One rule per line"></textarea>
+            </label>
+          </div>
+          <div id="roster-panel" role="tabpanel" aria-labelledby="roster-tab">
+            <div id="roster-actions">
+              <button type="button" id="add-pokemon" aria-label="Add New Pokémon" class="primary" aria-haspopup="dialog" aria-controls="pokemon-dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M2 12h4m12 0h4M8 12h8m-4-4v8" />
+                </svg>
+                <span><span class="add-prefix">Add <span class="new-word">New </span></span>Pokémon</span>
+              </button>
+              <button type="button" id="add-box" aria-haspopup="dialog" aria-controls="box-dialog">
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M2 8h12M8 2v12" />
+                </svg>
+                Add box
+              </button>
+              <button type="button" id="sheet" aria-label="Spreadsheet Mode" data-tooltip aria-pressed="false">
+                <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <rect x="2" y="2" width="16" height="16" rx="1"/>
+                  <path d="M7 2v16m6-16v16M2 7h16M2 13h16"/>
+                </svg>
+                <span>Spreadsheet Mode</span>
+              </button>
+            </div>
+            <div id="picker"></div>
+            <form>
+              <div class="member-heading">
+                <img id="member-icon" alt="" />
+                <div><h3 id="species"></h3><div id="member-types"></div></div>
               </div>
-              <div class="level-row">
-                <label for="level">Level</label>
-                <div class="step">
-                  <button type="button" id="down" aria-label="Decrease level" data-tooltip>−</button>
-                  <input type="number" id="level" min="1" inputmode="numeric" />
-                  <button type="button" id="up" aria-label="Increase level" data-tooltip>+</button>
-                  <button type="button" id="evolve" hidden>Evolve</button>
+              <div class="member-basics">
+                <div class="profile-row">
+                  <label>Nickname<input id="name" autocomplete="off" /></label>
+                  <label>Location<select id="slot"></select></label>
+                </div>
+                <div class="level-row">
+                  <label for="level">Level</label>
+                  <div class="step">
+                    <button type="button" id="down" aria-label="Decrease level" data-tooltip>−</button>
+                    <input type="number" id="level" min="1" inputmode="numeric" />
+                    <button type="button" id="up" aria-label="Increase level" data-tooltip>+</button>
+                    <button type="button" id="evolve" hidden>Evolve</button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <label id="cause-field" hidden>Cause of death<input id="cause" autocomplete="off" /></label>
-            <div id="profile"></div>
-          </form>
+              <label id="cause-field" hidden>Cause of death<input id="cause" autocomplete="off" /></label>
+              <div id="profile"></div>
+            </form>
+          </div>
           <div id="conflict" hidden role="alert">
             <p></p>
             <button id="theirs">Keep shared</button>
@@ -308,6 +331,7 @@
         <input type="search" aria-label="Search Pokémon" placeholder="Name or Pokédex number" autocomplete="off" autofocus />
         <select aria-label="Add to"></select>
       </div>
+      <label id="roster-scope" hidden><input type="checkbox" /><span></span></label>
       <div id="pokemon-results"></div>
       <button id="custom-species" hidden></button>
     </dialog>
@@ -325,6 +349,7 @@
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
         <h2 id="game-heading">Choose a game</h2>
+        <button id="new-custom-game" aria-haspopup="dialog">+ Custom game</button>
         <button id="close-games" aria-label="Close" data-tooltip>×</button>
       </div>
       <div id="game-tools">
@@ -361,7 +386,22 @@
         </select>
       </div>
       <div id="game-results"></div>
-      <div id="no-games" hidden>No games found. <button>Clear filters</button></div>
+      <div id="no-games" hidden>
+        <button id="add-search-game" class="primary"></button>
+        No games found. <button id="clear-games">Clear filters</button>
+      </div>
+    </dialog>
+    <dialog id="custom-game" aria-labelledby="custom-game-heading">
+      <form>
+        <h2 id="custom-game-heading">Custom game</h2>
+        <label>Game name<input id="custom-name" placeholder="Radical Red" required maxlength="48" autocomplete="off" autofocus /></label>
+        <label>Base game<select id="base-game"></select></label>
+        <label>Roster generation<select id="roster-gen"></select></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button class="primary" type="submit">Use game</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="file-error" aria-label="Save file error">
       <form method="dialog">

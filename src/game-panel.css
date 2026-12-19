@@ -1,0 +1,163 @@
+#editor-tabs {
+  display: flex;
+  gap: 2px;
+  margin: -6px 38px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+#editor-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  padding: 0 5px;
+  height: 32px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 5px 5px 0 0;
+}
+#editor-tabs [aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--focus);
+  font-weight: 600;
+}
+#editor-tabs svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#game-base {
+  color: var(--muted);
+  font-size: 13px;
+}
+#game-config {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+#edit-custom-game,
+#new-custom-game {
+  font-size: 13px;
+  height: 30px;
+  color: var(--accent);
+  background: var(--subtle);
+}
+#edit-custom-game:hover,
+#new-custom-game:hover {
+  background: var(--hover);
+}
+#rules-heading {
+  margin: 16px 0 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+#rule-options {
+  display: grid;
+  gap: 2px 10px;
+  margin-bottom: 12px;
+}
+#rule-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 13px;
+}
+#rule-options input {
+  margin: 0;
+  height: 16px;
+  width: 16px;
+  flex: none;
+}
+#custom-rules {
+  display: block;
+  padding: 8px;
+  width: 100%;
+  margin-top: 4px;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--field);
+  border-radius: var(--control-radius);
+  border: 1px solid var(--border);
+}
+@container roster (min-width: 420px) {
+  #rule-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container roster (max-width: 230px) {
+  #editor-tabs svg {
+    display: none;
+  }
+}
+#custom-game {
+  padding: 22px;
+  width: min(368px, 100% - 24px);
+}
+#custom-game label {
+  margin-top: 14px;
+}
+#custom-game .form-actions {
+  margin-top: 20px;
+}
+#new-custom-game {
+  margin-left: auto;
+}
+#game-picker .bar {
+  gap: 8px;
+}
+.game-choice,
+#game-results button {
+  overflow-wrap: anywhere;
+}
+#game-results .mascot,
+.game-choice .mascot {
+  flex: none;
+}
+#game-results button[data-custom] {
+  grid-column: 1 / -1;
+}
+#roster-scope {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+#roster-scope[hidden] {
+  display: none;
+}
+#roster-scope input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+@media (max-width: 400px) {
+  #game-picker .bar {
+    gap: 3px;
+  }
+  #game-heading {
+    font-size: 13px;
+  }
+  #close-games {
+    padding: 0;
+    width: 26px;
+  }
+  #new-custom-game {
+    white-space: nowrap;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+}

@@ -7,7 +7,7 @@ import natures from "../reference/natures.json";
 import balls from "../reference/pokeballs.json";
 import locations from "../reference/locations.json";
 import { badgeNames, fieldSprite } from "./profile-sprites.ts";
-import { games } from "./games.ts";
+import { games, gameName } from "./games.ts";
 import { badges } from "./red/journey.ts";
 import { artFor } from "./appearance.ts";
 import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
@@ -128,7 +128,7 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
   const preferred: Suggestion[] = [];
   const region = games[run.game].region;
   if (key === "met") preferred.push(...areas.filter((a) => a.hint === region));
-  if (key === "origin") preferred.push(games[run.game].name);
+  if (key === "origin") preferred.push(gameName(run));
   if (key === "status") preferred.push(...run.boxes.map((b) => b.name));
   if (key === "badges" && region === "Kanto")
     preferred.push(...Object.values(badges).map((b) => b + " Badge"));
