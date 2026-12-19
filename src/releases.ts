@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.14",
+    notes: [
+      "Expand a Pokémon’s details to edit identity, battle traits, moves, stats, encounter history and run notes.",
+      "Enter custom species, types, moves and levels up to 255. Choose a sprite for a custom catch or mark a party member as MVP.",
+    ],
+  },
+  {
     version: "2.0.0-beta.13",
     notes: [
       "See the opposing trainer in Red battle previews and logged fights. Your rival’s sprite changes as you progress through Kanto.",
