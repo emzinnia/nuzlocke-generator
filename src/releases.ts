@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.21",
+    notes: [
+      "Compare your party with Red trainers in Timeline → Analysis. Pick a matchup to see moves, stats and type coverage in both directions.",
+      "Create and edit boxes inline with wallpapers, image URLs and inherited styles.",
+      "Enter or paste one custom rule per line. Each starts checked and stays on your checklist when you switch packages.",
+    ],
+  },
+  {
     version: "2.0.0-beta.20",
     notes: [
       "Skip duplicate species is on by default. Saved rule choices stay as you set them.",
