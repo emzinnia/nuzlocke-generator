@@ -3,7 +3,7 @@
 }
 #roster-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin: 0 0 10px;
 }
 #roster-actions button {
@@ -28,16 +28,24 @@
   border-color: var(--selected-line);
   background: var(--selected);
 }
-@container (max-width:316px) {
-  #add-pokemon {
-    flex: 1;
-  }
+#add-pokemon {
+  flex: 1;
+}
+@container (max-width: 420px) {
   #sheet {
     width: 36px;
   }
   #sheet span {
     display: none;
   }
+}
+@container (max-width: 297px) {
+  #add-pokemon .new-word { display: none; }
+}
+@container (max-width: 260px) {
+  #add-pokemon .add-prefix { display: none; }
+  #roster-actions button { gap: 3px; padding-inline: 4px; font-size: 12px; }
+  #sheet { width: 30px; }
 }
 #picker {
   margin: 0 -4px 10px;

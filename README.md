@@ -30,6 +30,8 @@ Choose **Add New Pokémon** above the roster. Search by name or National Pokéde
 
 Choose **Evolve** beside the level controls to pick a suggested evolution or search all species for a custom run. Nicknames, levels and locations carry over.
 
+Choose **Add box** above the party to create an empty box, even before your first catch. Accept the suggested name or type your own and press Enter.
+
 Drag a Pokémon onto Party or any named box, including empty ones. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Rename box…** also works for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.

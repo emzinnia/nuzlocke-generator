@@ -6,6 +6,7 @@ import { boxedMembers, partyMembers, openPartySlot } from "./utils/pokemon.ts";
 
 export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   const picker = document.querySelector<HTMLElement>("#picker")!;
+  const addBox = document.querySelector<HTMLButtonElement>("#add-box")!;
   const sheet = document.querySelector<HTMLButtonElement>("#sheet")!;
   sheet.onclick = () => {
     const enabled = picker.classList.toggle("sheet");
@@ -47,16 +48,28 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
     const value = select.value;
     select.value = locationOf(member);
     if (value !== "new" && value !== "rename") return move(value);
-    const renaming = value === "rename";
+    editBox(value === "rename" ? "rename" : "move");
+  };
+  addBox.onclick = () => editBox("empty");
+
+  function editBox(mode: "empty" | "move" | "rename") {
+    const renaming = mode === "rename";
     const { boxes, id: runId } = run;
-    const base = member.versions.slot;
+    const source = mode === "move" ? member : undefined;
     dialog.querySelector("h2")!.textContent = renaming ? "Rename box" : "New box";
     boxSelect.closest("label")!.hidden = !renaming;
     boxSelect.replaceChildren(...boxes.map((box) => new Option(box.name, box.id)));
-    boxSelect.value = member.box ?? "0";
-    submit.textContent = renaming ? "Save" : "Create and move";
+    boxSelect.value = member?.box ?? "0";
+    submit.textContent = renaming ? "Save" : source ? "Create and move" : "Create box";
+    let initialName = "";
+    if (mode === "empty") {
+      const names = new Set(boxes.map((box) => box.name.toLowerCase()));
+      let n = boxes.length + 1;
+      while (names.has("box " + n)) n++;
+      initialName = "Box " + n;
+    }
     function fill() {
-      input.value = renaming ? boxes[boxSelect.selectedIndex].name : "";
+      input.value = renaming ? boxes[boxSelect.selectedIndex].name : initialName;
       input.setCustomValidity("");
     }
     fill();
@@ -87,17 +100,20 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
         })
       )
         return;
-      if (!renaming) move(id, member, base);
+      if (source) move(id, source);
       dialog.close();
+      if (mode === "empty")
+        picker.querySelector('[data-location="' + id + '"]')?.scrollIntoView({ block: "nearest" });
     };
     dialog.showModal();
     input.select();
-  };
+  }
   form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => dialog.close();
 
   return (next: Run, selected: Member) => {
     run = next;
     member = selected;
+    addBox.disabled = run.boxes.length >= maxBoxes;
     const signature = JSON.stringify([
       run.id,
       run.deleted,
