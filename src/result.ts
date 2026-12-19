@@ -143,7 +143,7 @@ export async function downloadPortrait(run: Run, theme: Theme) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function preview(container: HTMLElement) {
+export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanvasElement) => void) {
   const renderer = createRenderer();
   let revision = 0,
     previous = "";
@@ -195,6 +195,7 @@ export function preview(container: HTMLElement) {
         .join(", ");
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", summary || "Empty party");
+      sizePortrait(canvas);
       if (canvas.parentElement !== container) container.replaceChildren(canvas);
     } catch {
       if (current !== revision) return;

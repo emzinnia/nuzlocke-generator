@@ -1,5 +1,6 @@
+import { cardControls } from "./fields.ts";
 import { initial, type Run } from "../run.ts";
-import { classic, presets, fonts, isTheme, type Theme } from "./theme.ts";
+import { classic, presets, fonts, readTheme, type Theme } from "./theme.ts";
 import { resultImage } from "./portrait.ts";
 import "./panel.css";
 
@@ -23,8 +24,9 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
   >("[name]");
   const font = get<HTMLSelectElement>("[name=font]");
   for (const name of Object.keys(fonts)) font.add(new Option(name));
-  const details = get<HTMLSelectElement>("#detail-line");
-  const line = get<HTMLInputElement>("[name=detail]");
+  const syncCards = cardControls(panel, (fields, title, clearLine) =>
+    apply({ ...theme, fields, title, detail: clearLine ? "" : theme.detail }),
+  );
   const form = get<HTMLFormElement>("#name-style");
   const title = get<HTMLInputElement>("#name-style input");
   const saved = get<HTMLSelectElement>("#saved-styles select");
@@ -43,7 +45,10 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
   function readLibrary(): Saved[] {
     const stored = load(storage);
     return Array.isArray(stored)
-      ? stored.filter((entry) => typeof entry?.name === "string" && isTheme(entry.theme))
+      ? stored.flatMap((entry) => {
+          const theme = readTheme(entry?.theme);
+          return typeof entry?.name === "string" && theme ? [{ name: entry.name, theme }] : [];
+        })
       : [];
   }
   function store(key: string, value: unknown) {
@@ -72,11 +77,9 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
       if (field instanceof HTMLInputElement && field.type === "checkbox") field.checked = !!value;
       else field.value = String(value);
     }
-    details.value = theme.detail;
-    if (details.selectedIndex < 0) details.value = "custom";
-    get<HTMLElement>("#style-template").hidden = details.value !== "custom";
   }
   function status() {
+    syncCards(theme);
     undo.disabled = !past.length;
     redo.disabled = !future.length;
     for (const button of strip.querySelectorAll("button"))
@@ -144,13 +147,6 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
       editing = "";
     };
   }
-  details.onchange = () => {
-    if (details.value === "custom") {
-      get<HTMLElement>("#style-template").hidden = false;
-      line.focus();
-      line.select();
-    } else apply({ ...theme, detail: details.value });
-  };
   get("#save-style").onclick = () => {
     form.hidden = false;
     title.value = "";
@@ -204,7 +200,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
     if (run?.id !== next.id) {
       key = storage + ":" + next.id;
       const current = load(key);
-      theme = isTheme(current) ? current : classic;
+      theme = readTheme(current) ?? classic;
       past.length = future.length = 0;
       editing = "";
       form.hidden = true;

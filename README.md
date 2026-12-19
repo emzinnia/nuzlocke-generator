@@ -66,7 +66,7 @@ Open the same address in two browser profiles on this Mac. Select a Pokémon, ch
 
 Drag a sidebar divider to resize it, or focus the divider and use the arrow keys. Double-click a divider to reset it. Use each panel’s icon to hide or reopen it. Stacked panels resize vertically. These preferences stay in this browser and do not change anyone else’s layout.
 
-Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300%. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
+Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300% for standard results. Taller results allow extra zoom. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
 
 ### Style the result
 
@@ -74,20 +74,23 @@ Choose **Style** beside **Pokémon** and **Game**. Classic preserves the origina
 
 Your current style is automatically saved per run in this browser. **Save as…** makes a reusable copy. Use its name again to replace it. Selecting a saved theme copies the design into the current run. Editing it leaves other runs untouched. These styles stay local and are excluded from shared edits and `.nuz` files. Light and dark mode only affect the editor.
 
-Choose **Detail line → Custom** to mix text and fields, for example `{dex} · {species} · {nature}`. Available fields include `{name}`, `{slot}`, `{level}`, `{types}`, `{moves}`, `{met}`, `{title}`, `{game}` and [profile keys](src/profile.ts) such as `{HP Stat}`. Missing fields remain blank. National Dex numbers follow species automatically. Only visible party members are rendered. Long text can be truncated to fit.
+In **Style → Card fields**, expand Pokémon, Battle, Stats, Met or Run to select individual fields. The checkbox beside each group toggles that entire group. **Show all** enables the run title and all 36 choices, including notes and custom fields. **Clear** removes the title, field selections and custom line. Missing fields are omitted. Stats, IVs and EVs share a table with a dash for each missing value. Moves include extra moves. The Pokémon's game of origin and encounter details use the same defaults as the editor.
 
-**Custom CSS** applies to the 1440 × 1080 result and its PNG, inside an isolated static image. Use CSS gradients, layout, pseudo-elements, inline data images, or system fonts. External URLs and scripts aren't supported. The [preset styles](src/themes/portrait.css) sit in a lower cascade layer so simple overrides work.
+Use **Custom line** alongside these selections to mix text and fields, for example `{dex} · {species} · {nature}`. Available fields include `{name}`, `{slot}`, `{level}`, `{types}`, `{moves}`, `{met}`, `{title}`, `{game}` and [profile keys](src/profile.ts) such as `{HP Stat}`. Missing fields remain blank. National Dex numbers follow species automatically. Only visible party members are rendered. Older themes keep their previous selection or custom line.
+
+**Custom CSS** applies to the result and its PNG inside an isolated static image. The app measures the preset before applying custom CSS, so overrides that change the layout can overflow. Use CSS gradients, layout, pseudo-elements, inline data images, or system fonts. External URLs and scripts aren't supported. The [preset styles](src/themes/portrait.css) sit in a lower cascade layer so simple overrides work.
 
 ```css
 .result { background: linear-gradient(135deg, var(--background), var(--game-color)); }
 .pokemon[data-mvp] { outline: 5px solid var(--accent); }
 .pokemon[data-slot="1"] .sprite { transform: scale(1.08); }
 .pokemon[data-types~="Water"] .name { color: #73ccff; }
+[data-field="ability"] .value { color: var(--accent); }
 ```
 
 The result contains an optional `.heading` with `.title` and `.game`, then `.party` and its `.pokemon` cards. Each card has `.art .sprite` and `.info` with `.name` plus optional `.level` and `.detail`. Enable dex numbers to add `.dex`. Target cards with `data-species`, `data-dex`, `data-level`, `data-name`, `data-slot`, `data-types`, `data-shiny` or `data-mvp`. The result exposes `data-game`, `data-count` and `data-title`. The controls set `--background`, `--card`, `--ink`, `--accent`, `--gap`, `--radius` and `--font`.
 
-**Download PNG** saves the whole 1440 × 1080 party portrait, including pending local edits, regardless of pan or zoom.
+**Download PNG** saves the whole party portrait, including pending local edits, regardless of pan or zoom. The standard 1440 × 1080 canvas grows vertically to fit the selected fields. Exceptionally tall images scale down proportionally to a maximum height of 10,000 pixels.
 
 The original Pokémon Red run and pending edits carry over automatically. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
 

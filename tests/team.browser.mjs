@@ -2464,7 +2464,7 @@ test("Style presets, custom details, undo and local theme reuse work across runs
     await p.locator('canvas[data-design="' + preset + '"]').waitFor();
   }
   const line = panel.locator("[name=detail]");
-  await panel.locator("#detail-line").selectOption("custom");
+  // Templates can now be combined with the preset’s fields.
   await line.fill("{dex} · {species} · {nature}");
   const layout = panel.locator("[name=layout]");
   await layout.selectOption("Grid");
@@ -2549,4 +2549,67 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
   await p.locator("#style-tab").click();
   await p.locator("#presets button[value=Classic]").click();
   await p.locator("canvas[data-design=Classic]").waitFor();
+});
+
+test("Card fields combine across groups, persist, and export all rows at the preview aspect ratio", async (t) => {
+  const p = await (await fixture(t)).page();
+  const panel = p.locator("#style-panel");
+  const canvas = p.locator("canvas");
+  const open = async () => p.locator("#style-tab").click();
+  const set = async (field, value) => {
+    const input = p.locator('#profile [name="' + field + '"]');
+    await input.fill(value);
+    await input.blur();
+  };
+  await p.getByRole("tab", { name: "Battle", exact: true }).click();
+  await set("ability", "Keen Eye");
+  await set("move1", "Gust");
+  await p.getByRole("tab", { name: "Stats", exact: true }).click();
+  await set("HP Stat", "22");
+  await p.getByRole("tab", { name: "Run", exact: true }).click();
+  await set("notes", "Pip & Fern <team> ".repeat(35).trim());
+  await synced(p);
+  await open();
+  await panel.locator("#presets button[value=Arcade]").click();
+  await panel.locator("#all-fields").click();
+  const count = () => panel.locator("#card-groups label input:checked").count();
+  assert.equal(await count(), 36);
+  assert.ok(await panel.locator("#personal-fields").isVisible());
+  const battle = panel.getByRole("checkbox", { name: "All Battle fields" });
+  await panel.locator('[aria-controls="card-group-Battle"]').click();
+  await panel.getByLabel("Friendship").uncheck();
+  assert.ok(await battle.evaluate((el) => el.indeterminate));
+  await panel.locator("#undo-style").click();
+  assert.ok(await battle.isChecked());
+  await panel.locator("#clear-fields").click();
+  assert.equal(await count(), 0);
+  assert.ok(await panel.locator("#personal-fields").isHidden());
+  await battle.check();
+  assert.equal(await count(), 6);
+  await panel.locator("#all-fields").click();
+  await p.reload();
+  await synced(p);
+  await open();
+  assert.equal(await count(), 36);
+  await p.waitForFunction(() => document.querySelector("canvas")?.height > 1400);
+  const size = await canvas.evaluate((c) => [c.width, c.height]);
+  await p.setViewportSize({ width: 320, height: 800 });
+  await panel.locator('[aria-controls="card-group-Run"]').click();
+  assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const box = await canvas.boundingBox();
+  assert.ok(Math.abs((box.width * size[1]) / size[0] - box.height) < 1);
+  await p.locator("#zoom-in").click({ clickCount: 9 });
+  assert.ok((await canvas.boundingBox()).width > box.width * 3);
+  await p.locator("#zoom-reset").click();
+  const [file] = await Promise.all([p.waitForEvent("download"), p.locator("#download").click()]);
+  const bytes = await readFile(await file.path());
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], size);
+  assert.ok(
+    await canvas.evaluate(
+      (c, base64) => c.toDataURL().split(",")[1] === base64,
+      bytes.toString("base64"),
+    ),
+  );
+  await panel.locator("#clear-fields").click();
+  await p.waitForFunction(() => document.querySelector("canvas")?.height === 1080);
 });

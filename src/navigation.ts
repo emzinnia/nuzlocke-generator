@@ -5,7 +5,9 @@ export function navigation(viewport: HTMLElement) {
   const plus = document.querySelector<HTMLButtonElement>("#zoom-in")!;
   const minus = document.querySelector<HTMLButtonElement>("#zoom-out")!;
   const reset = document.querySelector<HTMLButtonElement>("#zoom-reset")!;
-  let zoom = 100;
+  let zoom = 100,
+    maxZoom = 300,
+    aspect = 0.75;
   function center() {
     viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
     viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
@@ -15,7 +17,7 @@ export function navigation(viewport: HTMLElement) {
   // The stage has half a viewport of space on every side. Its center is
   // always the portrait's center, including when the image is smaller than fit.
   function change(percent: number, from?: Point, to = from) {
-    const next = Math.min(300, Math.max(50, percent));
+    const next = Math.min(maxZoom, Math.max(50, percent));
     const rect = stage.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
@@ -31,11 +33,13 @@ export function navigation(viewport: HTMLElement) {
     zoom = next;
     reset.textContent = Math.round(zoom) + "%";
     minus.disabled = zoom === 50;
-    plus.disabled = zoom === 300;
+    plus.disabled = zoom === maxZoom;
   }
   function step(delta: number) {
     const box = viewport.getBoundingClientRect();
-    change(zoom + delta, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
+    const amount =
+      zoom > 300 || (zoom === 300 && delta > 0) ? delta * Math.ceil(zoom / 200) : delta;
+    change(zoom + amount, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
   }
   function fit() {
     change(100);
@@ -97,5 +101,19 @@ export function navigation(viewport: HTMLElement) {
     else if (e.key === "0" || e.key === "Home") fit();
     else return;
     e.preventDefault();
+  };
+
+  // Tall cards fit at 100%. Allow the same readable magnification as
+  // a short portrait, and preserve the pan offset when its height changes.
+  return (canvas: HTMLCanvasElement) => {
+    const ratio = canvas.height / canvas.width;
+    if (ratio === aspect) return;
+    aspect = ratio;
+    maxZoom = Math.max(300, Math.ceil((400 * ratio) / 25) * 25);
+    const before = stage.getBoundingClientRect();
+    stage.style.setProperty("--portrait-ratio", String(ratio));
+    const after = stage.getBoundingClientRect();
+    viewport.scrollBy((after.width - before.width) / 2, (after.height - before.height) / 2);
+    change(zoom);
   };
 }

@@ -324,9 +324,10 @@ h3 {
   cursor: grabbing;
 }
 #stage {
-  --portrait-width: calc(min(100cqw, 133.3333cqh, 960px) * var(--zoom, 1));
+  --portrait-ratio: 0.75;
+  --portrait-width: calc(min(100cqw, 100cqh / var(--portrait-ratio), 960px) * var(--zoom, 1));
   width: calc(100cqw + var(--portrait-width));
-  height: calc(100cqh + var(--portrait-width) * 0.75);
+  height: calc(100cqh + var(--portrait-width) * var(--portrait-ratio));
   flex: none;
   display: grid;
   place-items: center;
@@ -384,7 +385,6 @@ canvas {
   display: block;
   width: var(--portrait-width);
   height: auto;
-  aspect-ratio: 4/3;
   box-shadow:
     0 1px 4px var(--shadow),
     0 0 0 1px var(--shadow);

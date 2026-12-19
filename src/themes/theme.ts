@@ -1,8 +1,44 @@
 import { dexNumber } from "../dex.ts";
 import { gameName } from "../games.ts";
-import { isDetail } from "../profile.ts";
-import type { Run, Member } from "../run.ts";
+import { labels, flags, stats, columns, isDetail } from "../profile.ts";
+import { deathFor, type Run, type Member } from "../run.ts";
 import species from "../../reference/species.json" with { type: "json" };
+
+export const fieldGroups = {
+  Pokémon: [
+    "nickname",
+    "level",
+    "dex",
+    "species",
+    "types",
+    "form",
+    "gender",
+    "shiny",
+    "alpha",
+    "egg",
+    "gift",
+    "mvp",
+  ],
+  Battle: ["ability", "nature", "item", "teraType", "moves", "friendship"],
+  Stats: ["Stat", "IV", "EV"],
+  Met: ["origin", "met", "metLevel", "metDate", "method", "ball", "tradedFor"],
+  Run: ["status", "linkedTo", "badges", "checkpoints", "deathDate", "cause", "notes", "extra"],
+} as const;
+export type CardField = (typeof fieldGroups)[keyof typeof fieldGroups][number];
+export const allFields: CardField[] = Object.values(fieldGroups).flat();
+export const fieldLabels = {
+  ...labels,
+  nickname: "Nickname",
+  level: "Level",
+  dex: "Dex no.",
+  species: "Species",
+  types: "Types",
+  moves: "Moves",
+  Stat: "Stats",
+  IV: "IVs",
+  EV: "EVs",
+  cause: "Cause of death",
+} satisfies Record<CardField, string>;
 
 export const fonts = {
   Modern: "Arial, sans-serif",
@@ -22,8 +58,7 @@ export type Theme = {
   gap: number;
   radius: number;
   title: boolean;
-  level: boolean;
-  dex: boolean;
+  fields: CardField[];
   detail: string;
   css: string;
 };
@@ -40,8 +75,7 @@ export const classic: Theme = {
   gap: 20,
   radius: 14,
   title: false,
-  level: true,
-  dex: false,
+  fields: ["nickname", "level", "mvp"],
   detail: "",
   css: "",
 };
@@ -56,10 +90,9 @@ export const presets: Theme[] = [
     accent: "#bcaaff",
     art: "Illustrations",
     title: true,
-    dex: true,
     radius: 36,
     gap: 26,
-    detail: "{types}",
+    fields: [...classic.fields, "dex", "types"],
   },
   {
     ...classic,
@@ -71,11 +104,10 @@ export const presets: Theme[] = [
     layout: "Rows",
     art: "Illustrations",
     title: true,
-    dex: true,
     font: "Book",
     gap: 24,
     radius: 28,
-    detail: "{species}",
+    fields: [...classic.fields, "dex", "species"],
   },
   {
     ...classic,
@@ -89,7 +121,7 @@ export const presets: Theme[] = [
     font: "Mono",
     gap: 24,
     radius: 0,
-    detail: "{species}",
+    fields: [...classic.fields, "species"],
   },
 ];
 
@@ -105,7 +137,10 @@ export function isTheme(input: unknown): input is Theme {
     ["Portraits", "Illustrations", "Sprites"].includes(t.art) &&
     typeof t.font === "string" &&
     Object.hasOwn(fonts, t.font) &&
-    [t.title, t.level, t.dex].every((v) => typeof v === "boolean") &&
+    typeof t.title === "boolean" &&
+    Array.isArray(t.fields) &&
+    t.fields.every((key) => allFields.includes(key)) &&
+    new Set(t.fields).size === t.fields.length &&
     [t.gap, t.radius].every((n) => Number.isInteger(n) && n >= 0 && n <= 64) &&
     typeof t.detail === "string" &&
     t.detail.length <= 160 &&
@@ -114,9 +149,29 @@ export function isTheme(input: unknown): input is Theme {
   );
 }
 
+// Beta.24 stored one detail line. Treat simple field tokens as selections
+// and keep composed text as an independent custom line.
+export function readTheme(input: unknown): Theme | undefined {
+  if (isTheme(input)) return input;
+  if (!input || typeof input !== "object" || "fields" in input) return;
+  const { level, dex, ...old } = input as Record<string, unknown>;
+  if (typeof level !== "boolean" || typeof dex !== "boolean") return;
+  const fields: CardField[] = ["nickname"];
+  if (level) fields.push("level");
+  fields.push("mvp");
+  if (dex) fields.push("dex");
+  const field = allFields.find((key) => old.detail === "{" + key + "}");
+  if (field && ["species", "types", "item", "ability", "nature", "met", "moves"].includes(field)) {
+    fields.push(field);
+    old.detail = "";
+  }
+  const t = { ...old, fields };
+  return isTheme(t) ? t : undefined;
+}
+
 // Only explicitly requested details are copied into the exported design.
 const reference: Record<string, { types: string[] }> = species;
-export function cardData(run: Run, m: Member, detail: string) {
+export function cardData(run: Run, m: Member, detail: string, fields: CardField[] = []) {
   const d = m.details ?? {};
   const base = Object.hasOwn(reference, m.species) ? reference[m.species].types : [];
   const type1 = d.type1 || base[0];
@@ -124,6 +179,7 @@ export function cardData(run: Run, m: Member, detail: string) {
   const types = [...new Set([type1, type2].filter((t) => t && t !== "None"))].join(" / ");
   const dex = dexNumber(m.species);
   const caught = run.journal?.find((e) => e.kind === "catch" && e.id === m.id);
+  const selected = new Set(fields);
   const values: Record<string, string | undefined> = {
     species: m.species,
     name: m.name,
@@ -136,11 +192,38 @@ export function cardData(run: Run, m: Member, detail: string) {
     type2,
     dex,
     number: dex.slice(1),
+    origin: d.origin || gameName(run),
     met: d.met || (caught?.step === "Starter" ? "Pallet Town" : caught?.step),
+    metLevel: d.metLevel || caught?.level?.toString(),
+    method: d.method || caught?.method,
+    cause: deathFor(run, m.id)?.causes?.[m.id],
     moves: [d.move1, d.move2, d.move3, d.move4, d.extraMoves].filter(Boolean).join(" · "),
   };
-  const line = detail.replace(/\{([^{}]+)\}/g, (_, key: string) =>
-    Object.hasOwn(values, key) ? (values[key] ?? "") : isDetail(key) ? (d[key] ?? "") : "",
+  const valueFor = (key: string) =>
+    Object.hasOwn(values, key) ? (values[key] ?? "") : isDetail(key) ? (d[key] ?? "") : "";
+  const line = detail.replace(/\{([^{}]+)\}/g, (_, key: string) => valueFor(key));
+  const name = selected.has("nickname") ? m.name : selected.has("species") ? m.species : "";
+  const headline = [
+    selected.has("species") && m.species !== name && m.species,
+    selected.has("form") && d.form,
+    selected.has("gender") && d.gender,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const traits = fieldGroups.Pokémon.filter(
+    (key) => key !== "mvp" && Object.hasOwn(flags, key) && selected.has(key) && valueFor(key),
+  ).map((key) => fieldLabels[key]);
+  const sections = [fieldGroups.Battle, fieldGroups.Met, fieldGroups.Run].map((group) =>
+    group.flatMap((key) => {
+      if (!selected.has(key)) return [];
+      const value = valueFor(key);
+      return value ? [{ key, label: fieldLabels[key], value }] : [];
+    }),
   );
-  return { dex, types, line };
+  const numbers = columns.flatMap((key) => {
+    if (!selected.has(key)) return [];
+    const values = stats.map((stat) => d[`${stat} ${key}`]);
+    return values.some(Boolean) ? [{ key, label: fieldLabels[key], values }] : [];
+  });
+  return { dex, types, line, name, headline, traits, sections, numbers };
 }

@@ -153,31 +153,29 @@
               </div>
               <div class="style-pair">
                 <label>Typeface<select name="font"></select></label>
-                <label>Detail line<select id="detail-line">
-                  <option value="">None</option><option value="{species}">Species</option>
-                  <option value="{types}">Types</option><option value="{item}">Held item</option>
-                  <option value="{ability}">Ability</option><option value="{nature}">Nature</option>
-                  <option value="{met}">Met at</option><option value="{moves}">Moves</option>
-                  <option value="custom">Custom…</option>
-                </select></label>
+                <label class="run-title-option"><input type="checkbox" name="title" />Run title</label>
               </div>
-              <label id="style-template" hidden>Custom detail
-                <input name="detail" maxlength="160" placeholder="{species} · {nature}" />
-                <small>Combine fields like {dex}, {ability}, {item}, {move1} or {HP Stat}.</small>
-              </label>
               <div class="style-pair">
                 <label>Spacing<input type="range" name="gap" min="0" max="64" /></label>
                 <label>Corners<input type="range" name="radius" min="0" max="64" /></label>
               </div>
-              <div class="style-flags">
-                <label><input type="checkbox" name="title" />Run title</label>
-                <label><input type="checkbox" name="level" />Levels</label>
-                <label><input type="checkbox" name="dex" />Dex no.</label>
+              <div id="card-fields">
+                <div class="field-actions">
+                  <h3>Card fields</h3>
+                  <button id="all-fields" data-tooltip="Include all fields, notes and custom fields">Show all</button>
+                  <button id="clear-fields">Clear</button>
+                </div>
+                <div id="card-groups"></div>
+                <small id="personal-fields" hidden>Notes or custom fields will appear in the image.</small>
+                <label id="style-template">Custom line
+                  <input name="detail" maxlength="160" placeholder="{species} · {nature}" />
+                  <small>Combine fields like {dex}, {ability}, {item}, {move1} or {HP Stat}.</small>
+                </label>
               </div>
               <details>
                 <summary>Custom CSS</summary>
                 <textarea name="css" rows="7" maxlength="16000" aria-label="Custom CSS" spellcheck="false" placeholder=".pokemon[data-slot=&quot;1&quot;] {&#10;  border: 4px solid var(--accent);&#10;}"></textarea>
-                <small>Style .result, .heading, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
+                <small>Style .result, .heading, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Use [data-field="ability"] to target one field. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
               </details>
             </div>
             <div class="style-footer"><small>Saved in this browser</small><button id="reset-style">Reset theme</button></div>

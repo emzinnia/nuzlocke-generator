@@ -37,8 +37,8 @@ const level = find<HTMLInputElement>("#level");
 const status = find("#status");
 const showDetails = sidebar("details");
 sidebar("timeline");
-navigation(find("#viewport"));
-const style = stylePanel(preview(find("#stage")));
+const sizePortrait = navigation(find("#viewport"));
+const style = stylePanel(preview(find("#stage"), sizePortrait));
 
 themeSettings(find<HTMLDialogElement>("#settings"));
 find("#open-settings").onclick = () => {

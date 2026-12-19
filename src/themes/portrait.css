@@ -260,3 +260,165 @@
 .arcade .detail {
   letter-spacing: 2px;
 }
+
+/* Additional fields flow below the identity. Rows grow to fit the tallest
+   card in that row, including wrapped custom values. */
+.result.expanded {
+  height: auto;
+  min-height: 1080px;
+}
+.expanded .party {
+  flex: 1 0 auto;
+  grid-template-rows: repeat(2, auto);
+}
+.expanded.rows .party {
+  grid-template-rows: repeat(3, auto);
+}
+.expanded .pokemon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  padding: 26px;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.expanded .art {
+  height: 176px;
+}
+.expanded .identity {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  flex-direction: row;
+}
+.expanded .name,
+.expanded .detail,
+.expanded .title {
+  white-space: normal;
+  display: block;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.expanded .name {
+  font-size: 38px;
+}
+.expanded .level,
+.expanded .detail {
+  font-size: 26px;
+}
+.expanded .detail.long {
+  font-size: 23px;
+  white-space: pre-line;
+}
+.expanded.rows .pokemon {
+  grid-template-columns: 155px minmax(0, 1fr);
+  gap: 16px 22px;
+}
+.expanded.rows .art {
+  width: 100%;
+  height: 150px;
+}
+.expanded.rows .identity {
+  justify-content: start;
+  align-items: center;
+}
+.expanded.rows .pokemon:has(.dex) .info {
+  padding-top: 28px;
+}
+.expanded.rows .dex {
+  top: 16px;
+  font-size: 21px;
+}
+.facts {
+  grid-column: 1/-1;
+  width: 100%;
+  display: grid;
+  gap: 0 14px;
+  font-size: 23px;
+  line-height: 1.3;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.field {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.field .label {
+  font-size: 21px;
+  opacity: 0.76;
+  flex: none;
+}
+.value {
+  font-weight: 600;
+  text-align: right;
+  white-space: pre-line;
+}
+.rows .facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rows .field {
+  flex-direction: column;
+  gap: 2px;
+}
+.rows .value {
+  text-align: left;
+}
+.facts
+  :is(
+    [data-field="moves"],
+    [data-field="notes"],
+    [data-field="extra"],
+    [data-field="checkpoints"]
+  ) {
+  grid-column: 1/-1;
+  flex-direction: column;
+  gap: 3px;
+}
+.facts
+  :is([data-field="moves"], [data-field="notes"], [data-field="extra"], [data-field="checkpoints"])
+  .value {
+  text-align: left;
+}
+.traits {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  padding-bottom: 14px;
+  justify-content: center;
+}
+.traits span {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  font-size: 20px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 3px 10px;
+}
+.numbers {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: 1.1fr repeat(6, 1fr);
+  text-align: center;
+  font-size: 19px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 10px 4px;
+  border-radius: min(12px, var(--radius));
+  margin: 5px 0 14px;
+  gap: 6px 0;
+}
+.numbers div {
+  display: contents;
+}
+.numbers b {
+  font-size: 17px;
+}
+.rows .numbers {
+  font-size: 22px;
+}
+.rows .numbers b {
+  font-size: 20px;
+}

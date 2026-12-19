@@ -1,8 +1,9 @@
+import { stats } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import { games, gameName, gameTitle } from "../games.ts";
 import type { Member, Run } from "../run.ts";
 import { partyMembers } from "../utils/pokemon.ts";
-import { cardData, fonts, type Theme } from "./theme.ts";
+import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
 import styles from "./portrait.css?raw";
 
 const cache = new Map<string, Promise<string>>();
@@ -43,6 +44,25 @@ function xml(s: string) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 }
+function facts(data: ReturnType<typeof cardData>) {
+  const [battle, met, run] = data.sections.map((section) =>
+    section
+      .map(
+        ({ key, label, value }) =>
+          `<div class="field" data-field="${key}"><span class="label">${label}</span><span class="value">${xml(value)}</span></div>`,
+      )
+      .join(""),
+  );
+  const traits = data.traits.length
+    ? `<div class="traits">${data.traits.map((t) => `<span>${t}</span>`).join("")}</div>`
+    : "";
+  const table = data.numbers.length
+    ? `<div class="numbers"><span></span>${stats.map((stat) => `<b>${stat}</b>`).join("")}
+    ${data.numbers.map(({ key, label, values }) => `<div data-field="${key}"><b>${label}</b>${values.map((v) => `<span>${v ? xml(v) : "—"}</span>`).join("")}</div>`).join("")}</div>`
+    : "";
+  const body = traits + battle + table + met + run;
+  return body ? `<div class="facts">${body}</div>` : "";
+}
 async function card(run: Run, m: Member, t: Theme, sample: boolean) {
   const art = artFor(m.species, m.details);
   const url =
@@ -54,15 +74,58 @@ async function card(run: Run, m: Member, t: Theme, sample: boolean) {
   const src = (url && (await embed(url))) || (await embed(art.icon));
   const kind =
     src === art.icon || !url ? "pixel" : t.art === "Portraits" ? "photo" : "illustration";
-  const { dex, types, line } = cardData(run, m, t.detail);
+  const show = (key: CardField) => t.fields.includes(key);
+  const data = cardData(run, m, t.detail, t.fields);
+  const { dex, types, line, headline } = data;
   const columns = t.layout === "Rows" ? 2 : 3;
   const index = m.slot - 1;
-  const name = (m.details?.mvp ? "★ " : "") + m.name;
-  return `<div class="pokemon" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}">
-  ${t.dex && dex ? `<span class="dex">${dex}</span>` : ""}
+  const name = (show("mvp") && m.details?.mvp ? "★ " : "") + data.name;
+  const labels = [
+    ["species", headline],
+    ["types", show("types") ? types : ""],
+    ["custom", line],
+  ].filter(([, text]) => text);
+  const extra = facts(data);
+  const expanded =
+    !!extra || labels.length > 1 || labels.some(([, text]) => text.length > 20) || name.length > 14;
+  const identity =
+    name || show("level")
+      ? `<div class="identity">${name ? `<span class="name">${xml(name)}</span>` : ""}${show("level") ? `<span class="level">Lv. ${m.level}</span>` : ""}</div>`
+      : "";
+  const info =
+    identity +
+    labels
+      .map(
+        ([key, text]) =>
+          `<div class="detail${text.length > 20 ? " long" : ""}" data-field="${key}">${xml(text)}</div>`,
+      )
+      .join("");
+  const markup = `<div class="pokemon" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}">
+  ${show("dex") && dex ? `<span class="dex">${dex}</span>` : ""}
   <div class="art"><img class="sprite ${kind}" src="${src}"/></div>
-  <div class="info"><div class="identity"><span class="name">${xml(name)}</span>${t.level ? `<span class="level">Lv. ${m.level}</span>` : ""}</div>
-  ${line ? `<div class="detail${line.length > 20 ? " long" : ""}">${xml(line)}</div>` : ""}</div></div>`;
+  ${info ? `<div class="info">${info}</div>` : ""}${extra}</div>`;
+  return { markup, expanded };
+}
+
+// Size the trusted preset with the browser's own text wrapping. Custom CSS
+// is applied only inside the static image, never in the editor document.
+function measure(content: string, css: string) {
+  const host = document.createElement("div");
+  host.style.cssText =
+    "position:fixed;inset:0 auto auto 0;visibility:hidden;pointer-events:none;contain:strict";
+  const shadow = host.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = css;
+  const template = document.createElement("template");
+  // Text and attributes were XML-escaped. The art has a fixed layout box.
+  template.innerHTML = content.replace(/<img class="sprite [^>]*\/>/g, "");
+  shadow.append(style, template.content);
+  document.body.append(host);
+  try {
+    return Math.ceil(shadow.querySelector(".result")!.getBoundingClientRect().height);
+  } finally {
+    host.remove();
+  }
 }
 export async function resultImage(run: Run, t: Theme, sample = false) {
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
@@ -70,14 +133,22 @@ export async function resultImage(run: Run, t: Theme, sample = false) {
   const game = gameName(run);
   const variables = `--game-color:${games[run.game].color};--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080">
-    <foreignObject width="1440" height="1080">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
-    <style>${xml("@layer preset { .result{" + variables + "} .pokemon{grid-area:var(--row)/var(--col)}" + styles + "}")}</style>
-    <style>${xml(t.css)}</style>
+  const expanded = cards.some((c) => c.expanded);
+  const preset =
+    "@layer preset { .result{" +
+    variables +
+    "} .pokemon{grid-area:var(--row)/var(--col)}" +
+    styles +
+    "}";
+  const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
     ${t.title ? heading : ""}
-    <div class="party">${cards.join("") || '<div class="empty">No Pokémon in party</div>'}</div>
-    </div></foreignObject></svg>`;
+    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div></div>`;
+  const height = expanded ? Math.max(1080, measure(content, preset)) : 1080;
+  // Keep very long journals inside canvas size limits without dropping rows.
+  const scale = Math.min(1, 10000 / height);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(1440 * scale)}" height="${Math.ceil(height * scale)}" viewBox="0 0 1440 ${height}">
+    <style>${xml(preset)}</style><style>${xml(t.css)}</style>
+    <foreignObject width="1440" height="${height}">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
@@ -87,8 +158,8 @@ export async function resultImage(run: Run, t: Theme, sample = false) {
 export async function themedPortrait(run: Run, t: Theme) {
   const image = await resultImage(run, t);
   const canvas = document.createElement("canvas");
-  canvas.width = 1440;
-  canvas.height = 1080;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
   canvas.getContext("2d")!.drawImage(image, 0, 0);
   return canvas;
 }
