@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import names from "../reference/pokemon.json" with { type: "json" };
+import forms from "../reference/forms.json" with { type: "json" };
 
-// Generate the base species catalog only. Alternate forms and shinies stay out of the bundle.
+// Package available sprites locally so alternate appearances work offline.
+const folder = resolve(import.meta.dirname, "assets/icons/pokemon");
+const pngData = (path) => "data:image/png;base64," + readFileSync(path).toString("base64");
+function shinyIcon(key) {
+  const path = resolve(folder, "shiny", key + ".png");
+  return existsSync(path) ? pngData(path) : undefined;
+}
 export function rosterAssets() {
   let build = false;
   return {
@@ -17,6 +24,7 @@ export function rosterAssets() {
     load(id) {
       if (id !== "\0virtual:roster-art") return;
       const art = {};
+      const regular = new Set(readdirSync(resolve(folder, "regular")));
       for (const name of names) {
         const key = name
           .toLowerCase()
@@ -52,7 +60,24 @@ export function rosterAssets() {
             portrait = "/" + fileName;
           } else portrait = "/img/" + filename;
         }
-        art[name] = { icon, portrait, width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+        const variants = {};
+        for (const { iconSuffix } of Object.values(forms)) {
+          const variant = key + iconSuffix;
+          if (iconSuffix && regular.has(variant + ".png")) {
+            variants[iconSuffix] = {
+              icon: pngData(resolve(folder, "regular", variant + ".png")),
+              shiny: shinyIcon(variant),
+            };
+          }
+        }
+        art[name] = {
+          icon,
+          portrait,
+          width: png.readUInt32BE(16),
+          height: png.readUInt32BE(20),
+          shiny: shinyIcon(key),
+          forms: variants,
+        };
       }
       return "export default " + JSON.stringify(art);
     },

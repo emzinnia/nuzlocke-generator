@@ -2,7 +2,7 @@ import evolutions from "../reference/evolutions.json" with { type: "json" };
 import names from "../reference/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
 import type { Run, Member } from "./run.ts";
-import { openPartySlot, searchKey } from "./utils/pokemon.ts";
+import { openPartySlot, searchKey, validName } from "./utils/pokemon.ts";
 import { maxRoster } from "./library.ts";
 
 const species = names.map((name, i) => ({ name, key: searchKey(name), number: i + 1 }));
@@ -32,6 +32,17 @@ export function addPokemon(
   let matches = species;
   let runId = "";
 
+  const custom = dialog.querySelector<HTMLButtonElement>("#custom-species")!;
+  function choose(name: string) {
+    const run = current();
+    if (run.id !== runId || run.deleted) return dialog.close();
+    if (source) {
+      if (selected().id === source.id && selected().species === source.species) evolve(name);
+      dialog.close();
+    } else if (add(name, destination.value)) dialog.close();
+  }
+  custom.onclick = () => choose(search.value.trim());
+
   function more() {
     const start = results.childElementCount;
     const batch = document.createDocumentFragment();
@@ -44,14 +55,7 @@ export function addPokemon(
       const label = document.createElement("small");
       label.textContent = "#" + String(number).padStart(3, "0");
       button.append(image, name, label);
-      button.onclick = () => {
-        const run = current();
-        if (run.id !== runId || run.deleted) return dialog.close();
-        if (source) {
-          if (selected().id === source.id && selected().species === source.species) evolve(name);
-          dialog.close();
-        } else if (add(name, destination.value)) dialog.close();
-      };
+      button.onclick = () => choose(name);
       batch.append(button);
     }
     results.append(batch);
@@ -62,17 +66,27 @@ export function addPokemon(
     matches = /^\d+$/.test(key)
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
+    if (!key && search.value.trim()) matches = [];
     if (source) {
       const choices = Object.hasOwn(nextSpecies, source.species) ? nextSpecies[source.species] : [];
       matches = matches.filter(
         (entry) => entry.name !== source!.species && (key || choices.includes(entry.name)),
       );
     }
+    const name = search.value.trim();
+    custom.hidden =
+      !validName(name) ||
+      name === source?.species ||
+      names.some((n) => n.toLowerCase() === name.toLowerCase()) ||
+      /^#?\d+$/.test(name);
+    custom.textContent = (source ? "Evolve into “" : "Add custom Pokémon “") + name + "”";
     results.replaceChildren();
     results.scrollTop = 0;
     if (!matches.length)
       results.textContent =
-        source && !key ? "No further evolution. Search for a custom species." : "No Pokémon found";
+        source && !search.value.trim()
+          ? "No further evolution. Search for a custom species."
+          : "No Pokémon found";
     else more();
   }
 
@@ -87,6 +101,7 @@ export function addPokemon(
       dialog.close();
     } else if (event.key === "Enter") {
       event.preventDefault();
+      if (!matches.length && !custom.hidden) return custom.click();
       const key = searchKey(search.value);
       const i = matches.findIndex((entry) => entry.key === key);
       (results.children[Math.max(0, i)] as HTMLButtonElement | undefined)?.click();

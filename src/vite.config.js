@@ -10,8 +10,18 @@ export default defineConfig({
     fs: {
       allow: [
         import.meta.dirname,
-        resolve(import.meta.dirname, "../reference/pokemon.json"),
-        resolve(import.meta.dirname, "../reference/evolutions.json"),
+        ...[
+          "pokemon",
+          "evolutions",
+          "species",
+          "forms",
+          "movesByType",
+          "abilities",
+          "items",
+          "natures",
+          "pokeballs",
+          "locations",
+        ].map((name) => resolve(import.meta.dirname, "../reference/" + name + ".json")),
       ],
     },
   },

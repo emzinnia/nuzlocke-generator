@@ -14,12 +14,12 @@ type Picture = {
 };
 const loaded = new Map<string, Promise<Picture>>();
 
-function picture(species: string): Promise<Picture> {
-  const cached = loaded.get(species);
-  if (cached) return cached;
-  const { icon, portrait, width, height } = artFor(species);
+function picture(member: Member): Promise<Picture> {
+  const { icon, portrait, width, height } = artFor(member.species, member.details);
   const fallback = { source: icon, width, height, pixel: true };
   if (!portrait) return Promise.resolve(fallback);
+  const cached = loaded.get(portrait);
+  if (cached) return cached;
   const request = fetch(portrait)
     .then(async (response) => {
       if (!response.ok) throw Error("Portrait unavailable");
@@ -31,18 +31,19 @@ function picture(species: string): Promise<Picture> {
       return { source, width: size, height: size, pixel: false, crop };
     })
     .catch(() => {
-      loaded.delete(species);
+      loaded.delete(portrait);
       return fallback;
     });
-  loaded.set(species, request);
+  loaded.set(portrait, request);
   return request;
 }
 
+const visibleParty = (members: Member[]) => partyMembers(members).filter((m) => !m.details?.hidden);
 const metrics = document.createElement("canvas").getContext("2d")!;
 async function portrait(members: Member[], revision: number): Promise<Scene> {
   const images: Record<string, Source> = {};
-  const party = partyMembers(members);
-  const pictures = await Promise.all(party.map((member) => picture(member.species)));
+  const party = visibleParty(members);
+  const pictures = await Promise.all(party.map(picture));
   const layers: Layer[] = [
     { id: "paper", kind: "rect", x: 0, y: 0, width: 1440, height: 1080, fill: "#ffffff" },
   ];
@@ -52,7 +53,8 @@ async function portrait(members: Member[], revision: number): Promise<Scene> {
     const scale = 300 / Math.max(image.width, image.height);
     const width = Math.round(image.width * scale);
     const height = Math.round(image.height * scale);
-    const { id, name, slot, level } = member;
+    const { id, slot, level } = member;
+    const name = (member.details?.mvp ? "★ " : "") + member.name;
     const { column, row } = gridPosition(slot - 1, 3);
     const center = 280 + 440 * column;
     const y = 80 + 490 * row;
@@ -134,7 +136,20 @@ export function preview(container: HTMLElement) {
   let revision = 0,
     previous = "";
   return async (members: Member[]) => {
-    const key = JSON.stringify(partyMembers(members));
+    const key = JSON.stringify(
+      visibleParty(members).map(({ id, species, name, level, slot, details: d }) => [
+        id,
+        species,
+        name,
+        level,
+        slot,
+        d?.mvp,
+        d?.shiny,
+        d?.egg,
+        d?.form,
+        d?.sprite,
+      ]),
+    );
     if (key === previous) return;
     previous = key;
     const current = ++revision;
@@ -145,7 +160,7 @@ export function preview(container: HTMLElement) {
       const frame = await surface.render(scene);
       if (current !== revision || frame.status === "stale") return;
       const canvas = surface.canvas;
-      const summary = partyMembers(members)
+      const summary = visibleParty(members)
         .map((m) => m.name + " Lv. " + m.level)
         .join(", ");
       canvas.setAttribute("role", "img");

@@ -18,6 +18,12 @@ Use the step menu to preview any area or fight. The guide suggests a route throu
 
 ### Roster
 
+Select a Pokémon to edit its nickname, level (1–255) and location. Expand **Identity**, **Battle**, **Moves**, **Stats**, **Encounter** or **Run & notes** for the rest. Enter or blur commits a field. Escape cancels it. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
+
+For a ROM hack, type a custom species in **Add New Pokémon** or **Identity**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use **Other moves** or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
+
+Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** stars the name in the portrait and **Hide in result** omits that member from the preview and PNG while preserving its slot. Other details stay with the save.
+
 Choose **Add New Pokémon** above the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
 
 Choose **Evolve** beside the level controls to pick a suggested evolution or search all species for a custom run. Nicknames, levels and locations carry over.
@@ -77,9 +83,9 @@ Artwork and fonts live in `src/img` and `src/assets`.
 
 The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](https://github.com/bamq/pokemon-sprites/tree/c1958e7260a4bce93bd104e79966a27fb333c7aa/pokemon), copied unchanged into `src/assets/icons/pokemon` with their original paths. The [National Pokédex Version Delta Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex-Icon-Dex-824897934) and its [contributors](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?gid=0#gid=0) created the artwork. Earlier icons remain in use for species outside this set. The 128 replaced originals are in `reference/legacy-pokemon-icons`.
 
-The [roster artwork plugin](src/roster-assets.js) bundles one local sprite for each of the 1,025 base species in `reference/pokemon.json`. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
+The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 1,025 base species in `reference/pokemon.json` and matching form and shiny icons. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
-`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The editor reads the species and evolution lists.
+`reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The editor reads the species and evolution lists and uses the reference tables for optional suggestions.
 
 Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.
 

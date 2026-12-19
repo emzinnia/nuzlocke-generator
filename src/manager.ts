@@ -1,4 +1,5 @@
 import { starters as redStarters } from "./red/journey.ts";
+import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
@@ -110,9 +111,9 @@ export function manager(client: () => Client, display: (view: View) => void) {
     if (library.open) paint();
   }
 
-  function sprite(species: string) {
+  function sprite(species: string, details?: Details) {
     const image = new Image();
-    image.src = artFor(species).icon;
+    image.src = artFor(species, details).icon;
     image.alt = "";
     return image;
   }
@@ -143,7 +144,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
       const party = partyMembers(run.members);
       const lineup = card.querySelector(".lineup")!;
       for (const member of party) {
-        const image = sprite(member.species);
+        const image = sprite(member.species, member.details);
         image.dataset.tooltip = memberLabel(member);
         lineup.append(image);
       }
@@ -394,7 +395,8 @@ export function manager(client: () => Client, display: (view: View) => void) {
   let feedback: number;
   async function save() {
     dismissMenu();
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    const focused = document.activeElement;
+    if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) focused.blur();
     if (!views) return;
     const id = active;
     if (

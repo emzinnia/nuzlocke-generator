@@ -2,6 +2,7 @@
 @import "./header.css";
 @import "./boxes.css";
 @import "./red/guide.css";
+@import "./pokemon-details.css";
 
 body,
 h1,
@@ -984,6 +985,13 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   grid-template-columns: minmax(0, 1fr) minmax(112px, 32%);
   gap: 8px;
   margin-bottom: 12px;
+}
+#custom-species {
+  height: auto;
+  min-height: 36px;
+  padding-block: 7px;
+  overflow-wrap: anywhere;
+  margin-top: 10px;
 }
 #pokemon-results {
   overflow-y: auto;

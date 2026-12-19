@@ -1,3 +1,4 @@
+import type { Details } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import {
   badges,
@@ -25,9 +26,9 @@ import earth from "../img/checkpoints/earth-badge.png";
 
 const icons = [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth];
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-function sprite(species: string) {
+function sprite(species: string, details?: Details) {
   const image = new Image();
-  image.src = artFor(species).icon;
+  image.src = artFor(species, details).icon;
   image.alt = "";
   return image;
 }
@@ -226,7 +227,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = m.id;
-      label.append(box, sprite(m.species), memberLabel(m));
+      label.append(box, sprite(m.species, m.details), memberLabel(m));
       const cause = document.createElement("input");
       cause.maxLength = maxCause;
       cause.placeholder = "Cause of death (optional)";

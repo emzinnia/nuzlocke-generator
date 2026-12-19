@@ -1,0 +1,167 @@
+#details .member-heading {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+#member-icon {
+  flex: none;
+  width: 48px;
+  height: 38px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#details #species {
+  margin: 0;
+  line-height: 1.25;
+}
+#member-types,
+#profile small,
+.stat-grid span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+#details form > label {
+  margin-top: 10px;
+}
+#profile {
+  margin-top: 16px;
+}
+#profile details {
+  border-block-start: 1px solid var(--line);
+}
+#profile details[open] {
+  padding-bottom: 16px;
+}
+#profile summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 42px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#profile summary::-webkit-details-marker {
+  display: none;
+}
+#profile summary::after {
+  content: "";
+  background: var(--muted);
+  mask: var(--chevron) center / contain no-repeat;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+#profile details[open] summary::after {
+  transform: none;
+}
+#profile summary:hover {
+  color: var(--accent);
+}
+#profile small {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+#profile details[open] small {
+  visibility: hidden;
+}
+.profile-row {
+  display: flex;
+  gap: 8px;
+}
+.profile-row + .profile-row {
+  margin-top: 10px;
+}
+#details #profile label {
+  min-width: 0;
+  margin: 0;
+  flex: 1;
+}
+#profile textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border-radius: var(--control-radius);
+  padding: 8px var(--control-inset);
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+#details #profile .flag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  min-height: 32px;
+  cursor: pointer;
+  flex: auto;
+}
+#profile .flag input {
+  order: -1;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+.stat-grid input {
+  margin: 0;
+  text-align: center;
+  padding-inline: 2px;
+}
+#details #conflict {
+  max-height: 40dvh;
+  overflow: auto;
+}
+#conflict p {
+  white-space: pre-wrap;
+}
+#level {
+  padding-inline: 2px;
+}
+@media (max-width: 640px) {
+  #profile textarea {
+    font-size: 16px;
+  }
+}
+
+/* Keep the selected Pokémon in view while scrolling through longer sections. */
+@media (min-width: 641px) and (min-height: 480px) {
+  #details {
+    scroll-padding-top: 68px;
+  }
+  #details .member-heading {
+    position: sticky;
+    top: -14px;
+    z-index: 1;
+    padding: 6px 24px 6px 0;
+    background: var(--surface);
+    box-shadow: 0 -10px 0 8px var(--surface);
+  }
+  #details .member-heading div {
+    min-width: 0;
+  }
+  #details #species,
+  #member-types {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

@@ -1,6 +1,8 @@
 import { redGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
-import { memberLabel } from "./utils/pokemon.ts";
+import { pokemonDetails } from "./pokemon-details.ts";
+import { labels, isDetail } from "./profile.ts";
+import { maxLevel, maxName, memberLabel } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
 import { artFor } from "./appearance.ts";
@@ -94,7 +96,13 @@ let view: View;
 let client: Awaited<ReturnType<typeof session>>;
 const cause = find<HTMLInputElement>("#cause");
 cause.maxLength = maxCause;
-const fields = { name, level, cause };
+name.maxLength = maxName;
+level.max = String(maxLevel);
+const profile = pokemonDetails();
+const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.controls);
+fields.set("name", name);
+fields.set("level", level);
+fields.set("cause", cause);
 const buttons: HTMLButtonElement[] = [];
 const showLocations = locations(buttons, () => client);
 const showGuide = redGuide(() => client, selectMember);
@@ -121,7 +129,6 @@ function rosterButton(id: string, species: string) {
   const button = document.createElement("button");
   button.dataset.member = id;
   const image = new Image();
-  image.src = artFor(species).icon;
   image.alt = species;
   button.append(image);
   button.dataset.species = species;
@@ -143,6 +150,9 @@ function display(next: View) {
   view.run.members.forEach(({ id, species }, i) => {
     if (buttons[i]?.dataset.member !== id || buttons[i].dataset.species !== species)
       buttons[i] = rosterButton(id, species);
+    const image = buttons[i].querySelector("img")!;
+    const src = artFor(species, view.run.members[i].details).icon;
+    if (image.getAttribute("src") !== src) image.src = src;
   });
   showGuide(view.run);
   showAdd(view.run);
@@ -163,18 +173,21 @@ function display(next: View) {
     const pressed = String(i === selected);
     if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
   });
-  find("#details form").hidden = !member;
+  find("#details form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
   if (member) {
     find("#species").textContent = member.species;
     find("#cause-field").hidden = !canRecordCause(view.run, member);
-    for (const key of ["name", "level", "cause"] as const) {
-      if (document.activeElement !== fields[key])
-        fields[key].value = String(fieldValue(view.run, member, key));
+    profile.show(view.run, member);
+    for (const [key, input] of fields) {
+      const value = String(fieldValue(view.run, member, key));
+      if (input instanceof HTMLInputElement && input.type === "checkbox")
+        input.checked = value === "1";
+      else if (document.activeElement !== input && input.value !== value) input.value = value;
     }
 
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
-    find<HTMLButtonElement>("#up").disabled = member.level >= 100;
+    find<HTMLButtonElement>("#up").disabled = member.level >= maxLevel;
   }
   showLocations(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
@@ -187,7 +200,8 @@ function display(next: View) {
     }),
   );
   const edit = view.conflict;
-  if (edit && find("#conflict").hidden) showDetails();
+  const newConflict = edit && find("#conflict").hidden;
+  if (newConflict) showDetails();
   find("#conflict").hidden = !edit;
   find("#mine").textContent = "Use mine";
   if (edit && "action" in edit && edit.action === "log") {
@@ -240,7 +254,9 @@ function display(next: View) {
         ? "Location"
         : edit.field === "cause"
           ? "Cause of death"
-          : edit.field) +
+          : isDetail(edit.field)
+            ? labels[edit.field]
+            : edit.field) +
       ". Shared: " +
       label(
         edit.field === "slot"
@@ -255,6 +271,7 @@ function display(next: View) {
     find("#mine").onclick = () =>
       client.resolve(view.run.id, edit.id, true, current.versions[edit.field] ?? "");
   }
+  if (newConflict) find("#conflict").scrollIntoView({ block: "nearest" });
   void draw(view.run.members);
 }
 function update(field: Field, value: string | number, base?: string) {
@@ -272,27 +289,44 @@ function update(field: Field, value: string | number, base?: string) {
     client.change(edit);
   else display(view);
 }
-for (const key of ["name", "level", "cause"] as const) {
-  const input = fields[key];
+for (const [key, input] of fields) {
+  if (input instanceof HTMLInputElement && input.type === "checkbox") {
+    input.onchange = () => update(key, input.checked ? "1" : "");
+    continue;
+  }
   let base = "",
-    original = "";
+    original = "",
+    owner = "",
+    runId = "";
   input.onfocus = () => {
     if (!view) return;
-    base = view.run.members[selected].versions[key] ?? "";
+    const member = view.run.members[selected];
+    owner = member.id;
+    runId = view.run.id;
+    base = member.versions[key] ?? "";
     original = input.value;
   };
-  input.onkeydown = (event) => {
+  input.onkeydown = (event: KeyboardEvent) => {
     if (event.isComposing) return;
     if (event.key === "Escape") input.value = original;
-    if (event.key === "Escape" || event.key === "Enter") {
+    if (
+      event.key === "Escape" ||
+      (event.key === "Enter" && !(input instanceof HTMLTextAreaElement))
+    ) {
       event.preventDefault();
       input.blur();
     }
   };
   input.onblur = () => {
-    if (!view || view.run.deleted) return;
+    if (
+      !view ||
+      view.run.deleted ||
+      runId !== view.run.id ||
+      owner !== view.run.members[selected]?.id
+    )
+      return;
     if (input.value === original) display(view);
-    else update(key, key === "level" ? input.valueAsNumber : input.value.trim(), base);
+    else update(key, key === "level" ? level.valueAsNumber : input.value.trim(), base);
   };
 }
 find("#details form").onsubmit = (e) => e.preventDefault();
