@@ -1,3 +1,5 @@
+import { battleRules, typeList } from "../src/battle/generations.ts";
+import { games } from "../src/games.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -84,4 +86,69 @@ test("Gen I damage rolls use Special, both types, STAB, and per-step rounding", 
   const foe = combatant({ species: "Charmander", level: 50, details: { "Def Stat": "101" } });
   assert.equal(hitRange(high, foe, "Tackle").max, 61);
   assert.equal(hitRange(high, foe, "Explosion").max, 600);
+});
+
+const mon = (game, species, details = {}) =>
+  combatant({ species, level: 50, details }, false, battleRules(game));
+test("every game resolves its own generation, stats, and level-up attacks", () => {
+  for (const [game, { gen }] of Object.entries(games)) {
+    const pikachu = mon(game, "Pikachu");
+    assert.equal(pikachu.rules.gen, gen, game);
+    assert.equal(pikachu.stats.length, gen === 1 ? 5 : 6, game);
+    assert.ok(pikachu.moves.length > 0, game);
+    assert.ok(hitRange(pikachu, mon(game, "Gyarados"), "Thunderbolt").max > 0, game);
+  }
+  assert.equal(battleRules("firered", 9).gen, 9);
+  assert.deepEqual(battleRules("firered", 9), battleRules("scarlet"));
+  assert.notDeepEqual(mon("red", "Pikachu").moves, mon("yellow", "Pikachu").moves);
+});
+test("Bite switches category in Gen IV and Fairy changes the matchup in Gen VI", () => {
+  for (const [game, min, max] of [
+    ["gold", 22, 26],
+    ["emerald", 22, 26],
+    ["platinum", 52, 62],
+    ["black", 52, 62],
+    ["x", 26, 31],
+    ["moon", 26, 31],
+    ["sword", 26, 31],
+    ["scarlet", 26, 31],
+  ]) {
+    const a = mon(game, "Gyarados", { move1: "Bite" }),
+      b = mon(game, "Clefairy");
+    const hit = hitRange(a, b, "Bite");
+    assert.deepEqual([hit.min, hit.max], [min, max], game);
+    assert.equal(coverage(a, b).factor, games[game].gen >= 6 ? 0.5 : 1);
+    assert.equal(moveInfo("Bite", a.rules).kind, games[game].gen < 4 ? "Special" : "Physical");
+  }
+  assert.equal(moveInfo("Thunderbolt", battleRules("black")).power, 95);
+  assert.equal(moveInfo("Thunderbolt", battleRules("x")).power, 90);
+  assert.equal(multiplier("Ghost", ["Steel"], 5), 0.5);
+  assert.equal(multiplier("Ghost", ["Steel"], 6), 1);
+  assert.ok(!typeList(5).includes("Fairy"));
+  assert.equal(moveInfo("Moonblast", battleRules("black")), undefined);
+});
+test("recorded Special Defense, items, nature, IVs, EVs and abilities affect eligible generations only", () => {
+  const attack = mon("scarlet", "Pikachu"),
+    def = mon("scarlet", "Gyarados");
+  const high = hitRange(attack, def, "Thunderbolt").max;
+  const incoming = (details) =>
+    hitRange(attack, mon("scarlet", "Gyarados", details), "Thunderbolt").max;
+  assert.equal(incoming({ "SpA Stat": "200" }), high);
+  assert.equal(incoming({ "SpD Stat": "200" }), 84);
+  assert.equal(incoming({ ability: "Volt Absorb" }), 0);
+  assert.ok(incoming({ "SpD IV": "31", "SpD EV": "252", nature: "Calm" }) < high);
+  assert.ok(
+    hitRange(mon("scarlet", "Pikachu", { item: "Light Ball" }), def, "Thunderbolt").max > high,
+  );
+  assert.equal(
+    hitRange(
+      mon("gold", "Pikachu"),
+      mon("gold", "Gyarados", { ability: "Volt Absorb" }),
+      "Thunderbolt",
+    ).max,
+    148,
+  );
+  assert.equal(hitRange(attack, mon("red", "Pikachu"), "Surf"), undefined);
+  assert.equal(hitRange(attack, mon("scarlet", "FakeMon"), "Surf"), undefined);
+  assert.equal(hitRange(attack, def, "Fake Move"), undefined);
 });

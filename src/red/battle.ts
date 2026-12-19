@@ -1,3 +1,14 @@
+import {
+  battleRules,
+  laterMove,
+  laterPokemon,
+  levelMoves,
+  laterHit,
+  typeFactor,
+  modernStats,
+  type Rules,
+  type Gen,
+} from "../battle/generations.ts";
 import data from "./battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
@@ -33,11 +44,13 @@ const championMoves: Record<string, string> = {
   Charizard: "Fire Blast",
 };
 
-export function multiplier(attack: string, defense: string[]) {
+export function multiplier(attack: string, defense: string[], gen: Gen = 1) {
+  if (gen !== 1) return typeFactor(gen, attack, defense);
   if (!types.includes(attack) || !defense.length || defense.some((t) => !types.includes(t))) return;
   return defense.reduce((factor, t) => factor * (chart[attack][t] ?? 1), 1);
 }
-export function moveInfo(name: string) {
+export function moveInfo(name: string, rules: Rules = battleRules("red")) {
+  if (rules.gen !== 1) return laterMove(name, rules);
   const move = moves.get(searchKey(name));
   if (!move) return;
   let kind: string;
@@ -52,7 +65,7 @@ export function moveInfo(name: string) {
   return { ...move, kind };
 }
 type Input = { species: string; level: number; name?: string; details?: Details };
-export function combatant(input: Input, trainer = false) {
+export function combatant(input: Input, trainer = false, rules: Rules = battleRules("red")) {
   const { level, details: d } = input;
   const entry = species.get(searchKey(input.species));
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
@@ -67,7 +80,19 @@ export function combatant(input: Input, trainer = false) {
     .map((s) => s?.trim())
     .filter((s): s is string => !!s);
   const moves = [...recorded];
-  if (!moves.length && entry) {
+  if (rules.gen !== 1 || rules.group === 2) {
+    if (!moves.length) moves.push(...levelMoves(input.species, level, rules));
+    if (rules.gen !== 1)
+      return {
+        ...input,
+        rules,
+        ...laterPokemon(input, rules),
+        statNames: modernStats,
+        moves,
+        estimatedMoves: !recorded.length && moves.length > 0,
+      };
+  }
+  if (!moves.length && entry && rules.group !== 2) {
     for (const [at, name] of entry.learn) {
       if (Number(at) > level) break;
       if (!moves.includes(String(name))) moves.push(String(name));
@@ -85,6 +110,9 @@ export function combatant(input: Input, trainer = false) {
   });
   return {
     ...input,
+    model: undefined,
+    rules,
+    statNames,
     types,
     stats,
     moves,
@@ -108,9 +136,13 @@ export function opponentTeam(step: string, starter: string) {
   });
 }
 export function coverage(attacker: Combatant, defender: Combatant) {
+  if (attacker.rules.gen !== defender.rules.gen) return;
   const attacks = attacker.moves.flatMap((name) => {
-    const move = moveInfo(name);
-    const factor = move && move.power > 1 ? multiplier(move.type, defender.types) : undefined;
+    const move = moveInfo(name, attacker.rules);
+    const factor =
+      move && move.power > 1
+        ? multiplier(move.type, defender.types, attacker.rules.gen)
+        : undefined;
     return factor === undefined ? [] : [{ name, factor }];
   });
   return attacks.sort((a, b) => b.factor - a.factor)[0];
@@ -119,7 +151,9 @@ export function coverage(attacker: Combatant, defender: Combatant) {
 // One unmodified, non-critical hit. Red applies each type in chart order,
 // truncating after every operation, before rolling 217–255 for damage.
 export function hitRange(attacker: Combatant, defender: Combatant, name: string) {
-  const move = moveInfo(name);
+  if (attacker.rules.gen !== defender.rules.gen) return;
+  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name);
+  const move = moveInfo(name, attacker.rules);
   if (!move || move.power <= 1 || multiplier(move.type, defender.types) === undefined) return;
   const physical = move.kind === "Physical";
   let attack = Number(attacker.stats[physical ? 1 : 4].value);
