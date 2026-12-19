@@ -1,0 +1,133 @@
+import { Generations } from "@smogon/calc";
+import { battleRules, type Gen } from "./generations.ts";
+import { games, genName, generations } from "../games.ts";
+import { autocomplete } from "../ui/autocomplete.ts";
+import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokemon.ts";
+import { artFor } from "../appearance.ts";
+import { combatant } from "../red/battle.ts";
+import type { Run } from "../run.ts";
+import names from "../../reference/pokemon.json" with { type: "json" };
+
+// Scouting controls are local. They never edit the run or its roster generation.
+export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
+  const game = dialog.querySelector<HTMLElement>("#analysis-generation")!;
+  const generation = dialog.querySelector<HTMLSelectElement>("#battle-gen")!;
+  const source = dialog.querySelector<HTMLSelectElement>("#opponent-source")!;
+  const fields = dialog.querySelector<HTMLElement>("#scout-fields")!;
+  const species = dialog.querySelector<HTMLInputElement>("#scout-species")!;
+  const level = dialog.querySelector<HTMLInputElement>("#scout-level")!;
+  const moves = dialog.querySelector<HTMLInputElement>("#scout-moves")!;
+  const boxTeams = new Map<string, Run["members"]>();
+  const catalog = new Map(names.map((n) => [searchKey(n), n]));
+  let run: Run;
+  let key = "";
+  let rules = battleRules("red");
+  for (let i = 1; i <= generations.length; i++) generation.add(new Option(genName(i), String(i)));
+
+  function setRules() {
+    rules = battleRules(run.game, Number(generation.value) as Gen);
+    game.textContent = genName(rules.gen);
+  }
+  generation.onchange = () => {
+    setRules();
+    try {
+      localStorage.setItem(key, generation.value);
+    } catch {
+      /* Current preview only. */
+    }
+    refresh();
+  };
+  source.onchange = refresh;
+  autocomplete(species, () =>
+    Array.from(Generations.get(rules.gen).species, (entry) => {
+      const value = catalog.get(entry.id) ?? String(entry.name);
+      return { value, icon: artFor(value).icon };
+    }),
+  );
+  autocomplete(
+    moves,
+    () =>
+      Array.from(Generations.get(rules.gen).moves, (m) => String(m.name)).filter(
+        (n) => n !== "(No Move)",
+      ),
+    true,
+  );
+  for (const field of [species, level, moves]) {
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) field.blur();
+    });
+    field.onblur = () => {
+      if (field === species) {
+        species.value =
+          catalog.get(searchKey(species.value)) ?? (species.value.trim() || "Pikachu");
+      }
+      if (field === level)
+        level.value = String(Math.max(1, Math.min(255, Math.round(level.valueAsNumber || 1))));
+      refresh();
+    };
+  }
+  function update(next: Run, opening: boolean) {
+    run = next;
+    const guided = run.game === "red" && !run.customGame;
+    if (opening) {
+      const nextKey = "battle-gen:" + JSON.stringify([run.id, run.game, run.customGame?.name]);
+      if (key !== nextKey) {
+        key = nextKey;
+        species.value = "Pikachu";
+        level.value = String(partyMembers(run.members)[0]?.level ?? 5);
+        moves.value = "";
+        source.value = "";
+      }
+      generation.hidden = !run.customGame;
+      game.hidden = !!run.customGame;
+      generation.value = String(games[run.game].gen);
+      if (run.customGame) {
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved && /^[1-9]$/.test(saved)) generation.value = saved;
+        } catch {
+          /* Use the base game. */
+        }
+      }
+      setRules();
+    }
+    const previous = source.value;
+    boxTeams.clear();
+    source.replaceChildren(new Option("Single opponent", ""));
+    if (!guided) {
+      const stored = boxedMembers(run.members);
+      for (const box of run.boxes) {
+        const team = stored.get(box.id);
+        if (!team?.length || team.length > partySize) continue;
+        boxTeams.set(box.id, team);
+        source.add(new Option(box.name, box.id));
+      }
+    }
+    source.hidden = boxTeams.size === 0;
+    source.value = boxTeams.has(previous) ? previous : "";
+    fields.hidden = guided || !!source.value;
+  }
+  function team() {
+    const box = boxTeams.get(source.value);
+    fields.hidden = !!box;
+    if (box) return box.map((m) => combatant(m, false, rules));
+    return [
+      combatant(
+        {
+          species: species.value,
+          level: Number(level.value),
+          details: { extraMoves: moves.value },
+        },
+        false,
+        rules,
+      ),
+    ];
+  }
+  return {
+    update,
+    team,
+    get rules() {
+      return rules;
+    },
+  };
+}

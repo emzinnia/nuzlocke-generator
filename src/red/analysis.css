@@ -559,3 +559,57 @@
 .scouting .fighter:first-child small {
   max-width: 15ch;
 }
+
+#analysis-generation {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--subtle);
+}
+#scout-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 2fr);
+  gap: 10px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--line);
+}
+#scout-fields input {
+  font-size: 13px;
+}
+#match-analysis .battle-select:not(:has(> :not([hidden]))) {
+  display: none;
+}
+#match-analysis .analysis-toolbar:not(:has(.battle-select > :not([hidden]))) #close-analysis {
+  margin-left: auto;
+}
+#opponent-source {
+  max-width: 190px;
+}
+@media (max-width: 650px) {
+  #scout-fields {
+    grid-template-columns: minmax(0, 1fr) 68px;
+    padding: 8px 12px;
+    gap: 5px 10px;
+  }
+  #scout-fields label:last-child {
+    grid-column: 1/-1;
+  }
+  #opponent-source {
+    max-width: none;
+  }
+  #battle-gen {
+    font-size: 12px;
+    max-width: 95px;
+  }
+}
+@media (max-height: 520px) {
+  #match-analysis[open] {
+    display: block;
+    overflow: auto;
+  }
+  .analysis-content {
+    overflow: visible;
+  }
+}

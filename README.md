@@ -24,10 +24,17 @@ Use the step menu to preview any area or fight. The guide suggests a route throu
 
 - Choose an encounter method and level, then click a species to add it to the party or the first box if the party is full. **Missed encounter** uses the area's encounter. **Skip** leaves it open for later. Each location has one guided encounter across all methods and floors. You can add extra catches manually.
 - **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. Each checked Pokémon gets an optional **Cause of death** field. To add or correct a cause later, select that Pokémon and edit its details. This also works for Pokémon you manually move to a box named **Dead**. Fight notes stay separate. A win against a featured Gym Leader awards the badge. Existing timeline notes stay visible.
+- Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games hides the Red guide until you switch back.
+
+### Battle analysis
+
+Analysis uses the selected game’s generation. For a custom game, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. See [battle rules and data](docs/battle-analysis.md).
+
+Outside Red, enter an opponent, level and optional comma-separated moves. Leave moves blank for level-up estimates, or choose a box of one to six Pokémon as an opposing team. Scouting never changes the save.
+
 - Open **Analysis** for a side-by-side comparison. Scout any Red trainer or preview a rival team without changing your journey. Select a sprite or grid cell to compare a pair. Switch attack direction to see each pair’s highest type multiplier among ordinary damaging moves.
 - **Against** ranks party members by their strongest single hit. **Deal** and **Take** estimate each side’s strongest hit as a percentage of full HP, capped at 100%. Hover or focus a move’s damage to see the raw HP range. A dash means there’s no rated attack. The [Red damage calculation](https://github.com/pret/pokered/blob/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/engine/battle/core.asm) assumes a successful, non-critical hit, unmodified stats and no badge boosts. It omits counters, fixed damage and one-hit KO effects. Speed compares stats only. Expand **Defensive type matchups** to see every type.
-- Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. Missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](src/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
-- Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games hides the Red guide until you switch back.
+- Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. In Red, missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](src/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
 
 ### Roster
 

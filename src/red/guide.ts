@@ -1,4 +1,4 @@
-import { analysisPanel } from "./analysis.ts";
+import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import {
@@ -93,15 +93,14 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   const skip = get<HTMLButtonElement>("skip");
   const toggle = get<HTMLButtonElement>("analysis");
   const panel = get<HTMLDialogElement>("match-analysis");
-  const compare = analysisPanel(panel, trainerSprite);
-  toggle.onclick = () => {
+  let compare: ReturnType<typeof analysisPanel> | undefined;
+  toggle.onclick = async () => {
+    const id = run.id;
+    const { analysisPanel } = await import("./analysis.ts");
+    if (id !== run.id || run.deleted || panel.open) return;
+    compare ??= analysisPanel(panel, trainerSprite);
     const upcoming = steps.slice(steps.indexOf(step)).find((s) => trainers[s] && !done.has(s));
-    compare.show(
-      partyMembers(run.members),
-      trainers[step] ? step : (upcoming ?? "Champion"),
-      starter,
-      preview,
-    );
+    compare.show(run, trainers[step] ? step : (upcoming ?? "Champion"), starter, preview);
   };
   let run: Run;
   let signature = "";
@@ -296,9 +295,16 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   return (next: Run) => {
     const switched =
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
+    const previousCustom = run?.customGame?.name;
+    const previousRevision = run?.revision;
     run = next;
     root.hidden = run.game !== "red" || !!run.customGame || run.deleted;
-    if (panel.open && (switched || root.hidden)) panel.close();
+    if (panel.open && (switched || run.deleted || run.customGame?.name !== previousCustom))
+      panel.close();
+    toggle.hidden = run.deleted;
+    if (root.hidden && toggle.parentElement !== root.parentElement) root.after(toggle);
+    if (!root.hidden && toggle.parentElement !== fight.parentElement) fight.after(toggle);
+    if (panel.open && root.hidden && next.revision !== previousRevision) compare?.update(run);
     if (dialog.open && (switched || root.hidden)) dialog.close();
     if (root.hidden) {
       signature = "";
@@ -317,7 +323,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     signature = key;
     done = new Set(log.filter(completes).map((e) => e.step));
     starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
-    if (panel.open) compare.update(partyMembers(run.members), starter);
+    if (panel.open) compare?.update(run, starter);
     if (switched) preview = undefined;
     const recent = log.findLast((e) => !e.opponent && e.kind !== "note" && e.kind !== "death");
     if (switched || recent?.id !== lastEntry) {

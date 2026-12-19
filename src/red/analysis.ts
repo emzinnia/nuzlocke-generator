@@ -1,3 +1,6 @@
+import { scoutControls } from "../battle/scout.ts";
+import { partyMembers } from "../utils/pokemon.ts";
+import { typeList } from "../battle/generations.ts";
 import {
   combatant,
   coverage,
@@ -6,12 +9,10 @@ import {
   moveInfo,
   multiplier,
   opponentTeam,
-  statNames,
-  types,
   type Combatant,
 } from "./battle.ts";
 import { starters, steps, trainers } from "./journey.ts";
-import type { Member } from "../run.ts";
+import type { Run } from "../run.ts";
 import { artFor } from "../appearance.ts";
 import "./analysis.css";
 
@@ -27,6 +28,9 @@ const factorText = (n?: number) => (n === undefined ? "—" : n + "×");
 
 const palette = new Map(
   Object.entries({
+    Dark: "#695649",
+    Steel: "#637c91",
+    Fairy: "#e874ae",
     Normal: "#878783",
     Fire: "#eb683a",
     Water: "#4284de",
@@ -98,7 +102,7 @@ function speed(a: Combatant, b: Combatant) {
 }
 function statBars(left: Combatant | undefined, right: Combatant) {
   const stats = el("div", "", "duel-stats");
-  for (const [i, key] of statNames.entries()) {
+  for (const [i, key] of right.statNames.entries()) {
     const line = el("div");
     const a = left?.stats[i],
       b = right.stats[i];
@@ -138,7 +142,7 @@ function moves(mon: Combatant, other?: Combatant) {
   list.append(heading);
   if (!mon.moves.length) list.append(el("small", "No moves recorded"));
   for (const name of mon.moves) {
-    const move = moveInfo(name);
+    const move = moveInfo(name, mon.rules);
     const row = el("div", "", "move-row");
     const label = el("div");
     const top = el("div", name, "move-name");
@@ -147,13 +151,14 @@ function moves(mon: Combatant, other?: Combatant) {
     if (move) {
       const damaging = move.power > 1;
       const stab = damaging && mon.types.includes(move.type);
-      const factor = damaging && other ? multiplier(move.type, other.types) : undefined;
+      const factor =
+        damaging && other ? multiplier(move.type, other.types, mon.rules.gen) : undefined;
       top.prepend(tag(move.type));
       const details = [
         move.kind,
         damaging ? move.power + " BP" : null,
-        move.accuracy + "%",
-        move.pp + " PP",
+        move.accuracy ? move.accuracy + "%" : null,
+        move.pp ? move.pp + " PP" : null,
         stab ? "STAB" : null,
       ];
       label.append(el("small", details.filter(Boolean).join(" · ")));
@@ -169,20 +174,21 @@ function moves(mon: Combatant, other?: Combatant) {
         result.dataset.advantage = String(factor > 1 || (!!hit && hit.max >= hit.hp));
         row.append(result);
       }
-    } else label.append(el("small", "No Red move data"));
+    } else label.append(el("small", "Move unavailable in this generation"));
     list.append(row);
   }
   return list;
 }
 function defenses(mon: Combatant) {
   const side = el("div");
+  const types = typeList(mon.rules.gen);
   side.append(el("h4", mon.species));
   if (!mon.types.length || !mon.types.every((t) => types.includes(t))) {
-    side.append(el("small", "Unknown Red typing"));
+    side.append(el("small", "Unknown typing"));
     return side;
   }
   for (const n of [4, 2, 0.5, 0.25, 0, 1]) {
-    const against = types.filter((t) => multiplier(t, mon.types) === n);
+    const against = types.filter((t) => multiplier(t, mon.types, mon.rules.gen) === n);
     if (!against.length) continue;
     const line = el("div", "", "defenses");
     line.append(el("strong", factorText(n)), ...against.map(tag));
@@ -207,7 +213,7 @@ function outlook(left: Combatant, right: Combatant) {
     );
   const incoming = strongestHit(right, left);
   const outgoing = strongestHit(left, right);
-  const ohko = right.moves.find((name) => moveInfo(name)?.kind === "OHKO");
+  const ohko = right.moves.find((name) => moveInfo(name, right.rules)?.kind === "OHKO");
   if (incoming && incoming.max >= incoming.hp)
     line.append(
       el(
@@ -278,7 +284,7 @@ export function analysisPanel(
   const opponent = dialog.querySelector<HTMLSelectElement>("#analysis-opponent")!;
   const starter = dialog.querySelector<HTMLSelectElement>("#analysis-starter")!;
   const content = dialog.querySelector<HTMLElement>(".analysis-content")!;
-  const portrait = dialog.querySelector(".trainer-face")!;
+  const portrait = dialog.querySelector<HTMLElement>(".trainer-face")!;
   for (const step of steps.filter((s) => trainers[s])) opponent.add(new Option(step, step));
   for (const name of starters) starter.add(new Option("With " + name, name));
   let selected = "",
@@ -286,6 +292,11 @@ export function analysisPanel(
     incoming = false;
   let party: Ally[] = [];
   let fixedStarter: string | undefined;
+  let run: Run;
+  const scout = scoutControls(dialog, () => {
+    target = 0;
+    if (dialog.open) render();
+  });
   dialog.querySelector<HTMLButtonElement>("#close-analysis")!.onclick = () => dialog.close();
   dialog.addEventListener("click", (e) => {
     if (e.target !== dialog) return;
@@ -301,9 +312,16 @@ export function analysisPanel(
 
   function render() {
     const step = opponent.value;
-    starter.hidden = !!fixedStarter || trainers[step].length === 1;
-    portrait.replaceChildren(trainerSprite(step));
-    const team = opponentTeam(step, fixedStarter ?? starter.value);
+    const guided = run.game === "red" && !run.customGame;
+    opponent.hidden = portrait.hidden = !guided;
+    starter.hidden = !guided || !!fixedStarter || trainers[step].length === 1;
+    if (guided) portrait.replaceChildren(trainerSprite(step));
+    party = partyMembers(run.members).map((m) => ({
+      ...combatant(m, false, scout.rules),
+      id: m.id,
+    }));
+    const team = guided ? opponentTeam(step, fixedStarter ?? starter.value) : scout.team();
+    if (target >= team.length) target = 0;
     if (!party.some((m) => m.id === selected)) selected = party[0]?.id ?? "";
     const board = el("div", "", "coverage-board");
     const controls = el("div", "", "coverage-mode");
@@ -316,7 +334,12 @@ export function analysisPanel(
     if (party.length) board.append(hint);
     const note = el(
       "small",
-      "Estimated damage per hit, capped at full HP. Excludes critical hits, boosts, counters and fixed damage. ≈ marks estimated stats.",
+      (run.game.startsWith("legends-") ||
+      run.game.startsWith("lets-go-") ||
+      ["xd", "colosseum"].includes(run.game)
+        ? "Standard generation approximation. "
+        : "") +
+        "Estimated damage per hit, capped at full HP. Excludes boosts, counters and fixed damage. ≈ marks estimated stats.",
       "assumptions",
     );
     content.classList.toggle("scouting", !party.length);
@@ -403,18 +426,19 @@ export function analysisPanel(
     }
     draw();
   }
-  function update(members: Member[], knownStarter?: string) {
-    party = members.map((m) => ({ ...combatant(m), id: m.id }));
+  function update(next: Run, knownStarter?: string) {
+    run = next;
+    scout.update(run, !dialog.open);
     fixedStarter = knownStarter;
     render();
   }
-  function show(members: Member[], step: string, knownStarter?: string, preview?: string) {
+  function show(next: Run, step: string, knownStarter?: string, preview?: string) {
     opponent.value = step;
     starter.value = knownStarter ?? preview ?? starters[0];
     target = 0;
     incoming = false;
     selected = "";
-    update(members, knownStarter);
+    update(next, knownStarter);
     dialog.showModal();
     content.scrollTop = 0;
   }

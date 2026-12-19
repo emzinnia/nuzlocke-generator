@@ -279,3 +279,10 @@
     padding-left: 3px;
   }
 }
+
+#timeline > #analysis {
+  width:100%;
+  margin:14px 0;
+  font-size:13px;
+  height:32px;
+}

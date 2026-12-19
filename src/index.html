@@ -276,12 +276,20 @@
     <dialog id="match-analysis" aria-labelledby="analysis-title">
       <div class="analysis-toolbar">
         <h2 id="analysis-title">Battle analysis</h2>
+        <span id="analysis-generation"></span>
+        <select id="battle-gen" aria-label="Battle generation" hidden></select>
         <div class="battle-select">
+          <select id="opponent-source" aria-label="Opponent team" hidden></select>
           <span class="trainer-face"></span>
           <select id="analysis-opponent" aria-label="Analysis opponent"></select>
           <select id="analysis-starter" aria-label="Analysis starter"></select>
         </div>
         <button id="close-analysis" aria-label="Close analysis" autofocus>×</button>
+      </div>
+      <div id="scout-fields" hidden>
+        <label>Opponent<input id="scout-species" name="Opponent species" maxlength="48" /></label>
+        <label>Level<input id="scout-level" type="number" min="1" max="255" /></label>
+        <label>Moves<input id="scout-moves" name="Opponent moves" maxlength="180" placeholder="Use level-up moves" /></label>
       </div>
       <div class="analysis-content"></div>
     </dialog>

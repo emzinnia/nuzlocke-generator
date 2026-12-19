@@ -24,7 +24,7 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
   input.setAttribute("aria-haspopup", "listbox");
   input.setAttribute("aria-controls", list.id);
   input.ariaExpanded = "false";
-  document.body.append(list);
+  (input.closest("dialog") ?? document.body).append(list);
   let options: { choice: Choice; name: string; alias: string }[] = [];
   let results: Choice[] = [];
   let active = -1;
