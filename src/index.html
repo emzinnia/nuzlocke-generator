@@ -143,17 +143,19 @@
               <img id="member-icon" alt="" />
               <div><h3 id="species"></h3><div id="member-types"></div></div>
             </div>
-            <div class="profile-row">
-              <label>Nickname<input id="name" autocomplete="off" /></label>
-              <label>Location<select id="slot"></select></label>
-            </div>
-            <div class="level-row">
-              <label for="level">Level</label>
-              <div class="step">
-                <button type="button" id="down" aria-label="Decrease level" data-tooltip>−</button>
-                <input type="number" id="level" min="1" inputmode="numeric" />
-                <button type="button" id="up" aria-label="Increase level" data-tooltip>+</button>
-                <button type="button" id="evolve">Evolve</button>
+            <div class="member-basics">
+              <div class="profile-row">
+                <label>Nickname<input id="name" autocomplete="off" /></label>
+                <label>Location<select id="slot"></select></label>
+              </div>
+              <div class="level-row">
+                <label for="level">Level</label>
+                <div class="step">
+                  <button type="button" id="down" aria-label="Decrease level" data-tooltip>−</button>
+                  <input type="number" id="level" min="1" inputmode="numeric" />
+                  <button type="button" id="up" aria-label="Increase level" data-tooltip>+</button>
+                  <button type="button" id="evolve">Evolve</button>
+                </div>
               </div>
             </div>
             <label id="cause-field" hidden>Cause of death<input id="cause" autocomplete="off" /></label>

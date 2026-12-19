@@ -1,5 +1,5 @@
 #details {
-  container-type: inline-size;
+  container: roster / inline-size;
 }
 #roster-actions {
   display: flex;
@@ -31,7 +31,7 @@
 #add-pokemon {
   flex: 1;
 }
-@container (max-width: 420px) {
+@container roster (max-width: 420px) {
   #sheet {
     width: 36px;
   }
@@ -39,10 +39,10 @@
     display: none;
   }
 }
-@container (max-width: 297px) {
+@container roster (max-width: 297px) {
   #add-pokemon .new-word { display: none; }
 }
-@container (max-width: 260px) {
+@container roster (max-width: 260px) {
   #add-pokemon .add-prefix { display: none; }
   #roster-actions button { gap: 3px; padding-inline: 4px; font-size: 12px; }
   #sheet { width: 30px; }
@@ -91,7 +91,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(38px, 16%), 1fr));
   justify-items: center;
   align-content: start;
-  min-height: clamp(60px, 23cqi, 96px);
+  min-height: clamp(60px, 23cqi, 84px);
   border-radius: 7px;
   margin-top: 6px;
   padding: 6px;
@@ -104,6 +104,33 @@
 #picker [data-location="party"] .slots {
   min-height: 50px;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+/* A full party always keeps its six positions. Storage shares the row in wide panels. */
+@container roster (min-width: 360px) {
+  #picker:not(.sheet) [data-location="party"] button {
+    height: clamp(40px, 10cqi, 52px);
+    max-width: 60px;
+  }
+  #picker:not(.sheet) [data-location="party"] img {
+    max-width: 60px;
+    height: 100%;
+  }
+}
+@container roster (min-width: 420px) {
+  #picker:not(.sheet) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px 12px;
+  }
+  #picker:not(.sheet) [data-location] {
+    margin-top: 0;
+    min-width: 0;
+  }
+  #picker:not(.sheet) [data-location="party"],
+  #picker:not(.sheet) details:nth-child(2):last-child {
+    grid-column: 1 / -1;
+  }
 }
 #picker .over {
   outline: 2px solid var(--focus);
@@ -217,10 +244,16 @@
   box-shadow: none;
 }
 
+#evolve[aria-haspopup="menu"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
 #evolve[aria-haspopup="menu"]::after {
   content: "";
-  display: inline-block;
-  vertical-align: middle;
+  flex: none;
   width: 13px;
   height: 14px;
   background: currentColor;

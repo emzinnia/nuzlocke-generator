@@ -125,15 +125,21 @@ export function pokemonDetails() {
     if (section.title === "Stats") {
       const grid = document.createElement("div");
       grid.className = "stat-grid";
-      for (const title of ["", ...columns]) {
-        const cell = document.createElement("span");
-        cell.textContent = title;
-        grid.append(cell);
-      }
-      for (const stat of stats) {
-        const row = document.createElement("span");
-        row.textContent = stat;
-        grid.append(row, ...columns.map((col) => field(`${stat} ${col}`, true)));
+      for (const group of [stats.slice(0, 3), stats.slice(3)]) {
+        const block = document.createElement("div");
+        block.className = "stat-group";
+        for (const title of ["", ...columns]) {
+          const cell = document.createElement("span");
+          cell.textContent = title;
+          cell.className = "stat-heading";
+          block.append(cell);
+        }
+        for (const stat of group) {
+          const row = document.createElement("span");
+          row.textContent = stat;
+          block.append(row, ...columns.map((col) => field(`${stat} ${col}`, true)));
+        }
+        grid.append(block);
       }
       panel.append(grid);
     }

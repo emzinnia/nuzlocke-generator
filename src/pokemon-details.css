@@ -122,6 +122,13 @@
 }
 .stat-grid {
   display: grid;
+  gap: 4px;
+}
+.stat-group + .stat-group .stat-heading {
+  display: none;
+}
+.stat-group {
+  display: grid;
   grid-template-columns: auto repeat(3, minmax(0, 1fr));
   gap: 4px 6px;
   align-items: center;
@@ -141,19 +148,76 @@
 #level {
   padding-inline: 2px;
 }
-@container (max-width: 244px) {
+@container roster (max-width: 244px) {
   #profile [role="tab"] {
     font-size: 11px;
   }
   .level-row {
     gap: 5px;
   }
+  .level-row .step { grid-template-columns: 28px minmax(36px, 1fr) 28px auto; }
   .step button {
     padding-inline: 4px;
   }
   #details form .flag {
     gap: 4px;
     font-size: 11px;
+  }
+}
+@container roster (min-width: 400px) {
+  .member-basics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    align-items: end;
+    gap: 10px;
+  }
+  .level-row {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+    gap: 2px;
+  }
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .stat-group + .stat-group .stat-heading {
+    display: block;
+  }
+  #details form label,
+  #profile [role="tab"] {
+    font-size: 13px;
+  }
+  #details form label :is(input, select, textarea) {
+    font-size: 14px;
+  }
+  #details #species {
+    font-size: 17px;
+  }
+  #member-icon {
+    width: 56px;
+    height: 42px;
+  }
+}
+@container roster (min-width: 454px) {
+  #profile [role="tabpanel"]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 8px;
+  }
+  #profile .profile-row {
+    margin-top: 0;
+  }
+  #profile .stat-grid,
+  #profile .profile-row:has(textarea, .flag, [name="extraMoves"]) {
+    grid-column: 1 / -1;
+  }
+  #profile .profile-row:has(.flag) {
+    display: flex;
+    gap: 24px;
+  }
+  #profile textarea {
+    min-height: 72px;
   }
 }
 @media (max-width: 640px), (pointer: coarse) {

@@ -1964,3 +1964,39 @@ test("quick evolution handles branches offline, keyboard cancellation and shared
   await named(b,"Pip");
   await level(b,3);
 });
+
+test("roster container queries reflow fields and boxes without changing the viewport", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({width:1440,height:980});
+  await p.locator("#add-box").click();
+  await p.getByLabel("Box name").fill("Dead");
+  await p.getByLabel("Box name").press("Enter");
+  await p.locator("#slot").selectOption({label:"Dead"});
+  await p.locator('#profile [name="species"]').fill("Eevee");
+  await p.locator('#profile [name="species"]').press("Enter");
+  const handle = p.getByRole("separator", {name:"Pokémon details"});
+  const bounds = selector => p.locator(selector).boundingBox();
+  const row = async (one, two) => Math.abs((await bounds(one)).y - (await bounds(two)).y) < 2;
+  const first = '#picker [aria-label="Box 1"]';
+  const dead = '#picker [aria-label=Dead]';
+  for (const wide of [true,false]) {
+    await handle.press(wide ? "End" : "Home");
+    assert.equal(await row(first,dead),wide);
+    assert.equal(await row("#name","#level"),wide);
+    const party = await bounds('#picker [data-location=party]');
+    assert.equal(party.width > (await bounds(first)).width*1.9,wide);
+    assert.ok(await p.locator("#evolve").evaluate(el => el.scrollHeight<=el.clientHeight));
+    await p.getByRole("tab",{name:"Battle"}).click();
+    assert.equal(await row('[name=move1]','[name=move4]'),wide);
+    await p.getByRole("tab",{name:"Stats"}).click();
+    assert.equal(await row('[name="HP IV"]','[name="SpA IV"]'),wide);
+    assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth === el.clientWidth));
+    await p.locator("#sheet").click();
+    assert.ok(!await row(first,dead));
+    await p.locator("#sheet").click();
+  }
+  await handle.press("End");
+  await p.locator(dead + " [data-member=pidgey]").dragTo(p.locator(first + " .slots"));
+  await p.locator(first + " [data-member=pidgey]").waitFor();
+  await synced(p);
+});

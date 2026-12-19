@@ -18,6 +18,8 @@ Use the step menu to preview any area or fight. The guide suggests a route throu
 
 ### Roster
 
+Widen the sidebar to see two boxes side by side, all four moves on one row and paired stat columns. Party and spreadsheet rows always use the full width.
+
 Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels an edit when suggestions are closed. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
 Type a name or Dex number to find a species. Suggestions work offline and include the current run’s custom values. Move suggestions show types and encounter suggestions prioritize the game’s region. Choose with a click, a tap or the arrow keys followed by Enter or Tab. With no suggestion highlighted, Enter saves your own text. Escape closes suggestions first. Separate additional moves and badges with commas.
