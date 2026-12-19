@@ -9,7 +9,7 @@ import { addPokemon } from "./add-pokemon.ts";
 import { artFor } from "./appearance.ts";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
-import { games } from "./games.ts";
+import { describeGame, describeRules } from "./games.ts";
 import { manager } from "./manager.ts";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
@@ -226,12 +226,22 @@ function display(next: View) {
     find("#mine").hidden = !box;
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
     find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, box!.version);
+  } else if (edit && "action" in edit && edit.action === "rules") {
+    find("#conflict p").textContent =
+      "Rules · Shared: " +
+      describeRules(view.confirmed.rules) +
+      "\nYours: " +
+      describeRules(edit.rules);
+    find("#mine").hidden = false;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () =>
+      client.resolve(view.run.id, edit.id, true, view.confirmed.rulesVersion ?? "");
   } else if (edit && "action" in edit && edit.action === "game") {
     find("#conflict p").textContent =
       "Game Version · Shared: " +
-      games[view.confirmed.game].name +
+      describeGame(view.confirmed) +
       ". Yours: " +
-      games[edit.game].name +
+      describeGame(edit) +
       ".";
     find("#mine").hidden = false;
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");

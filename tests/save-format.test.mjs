@@ -185,3 +185,21 @@ test("schema 6 stores sparse Pokémon details and preserves an optional journal"
   const high = { ...data, members: [{ ...team[0], level: 101 }] };
   assert.deepEqual(decodeSave(encodeSave(high)), high);
 });
+
+test("schema 7 preserves custom rosters and rules without sync metadata", () => {
+  const base = { ...save, game: "firered", boxes: [{ id: "0", name: "Box 1" }] };
+  const customGame = { name: "Radical Red", gen: 9 };
+  const rules = { enabled: ["dupes", "caps"], notes: "No gifts\nOne trade" };
+  for (const config of [{ customGame }, { rules }, { customGame, rules, journal: [] }]) {
+    const data = { ...base, ...config };
+    const bytes = encodeSave({ ...data, rulesVersion: crypto.randomUUID() });
+    assert.equal(bytes[4], 7);
+    assert.deepEqual(decodeSave(bytes), data);
+    bytes[4] = 6;
+    assert.throws(() => decodeSave(bytes));
+  }
+  for (const gen of [0, 10, "9", 1.5])
+    assert.throws(() => encodeSave({ ...base, customGame: { ...customGame, gen } }));
+  for (const bad of [null, {}, { ...rules, enabled: ["caps", "caps"] }, { ...rules, notes: "x".repeat(2001) }])
+    assert.throws(() => encodeSave({ ...base, rules: bad }));
+});

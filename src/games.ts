@@ -113,6 +113,71 @@ export type Game = keyof typeof games;
 export function isGame(id: unknown): id is Game {
   return typeof id === "string" && Object.hasOwn(games, id);
 }
-export function gameTitle(id: Game) {
-  return "Pokémon " + games[id].name;
+// Custom games inherit the base game's region, artwork and color, but not its walkthrough.
+export type CustomGame = { name: string; gen: number };
+export type GameChoice = { game: Game; customGame?: CustomGame };
+export const generations = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+export const genName = (gen: number) => "Gen " + generations[gen - 1];
+export const dexLimits = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
+
+export function validCustomGame(value: CustomGame) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    Object.keys(value).length === 2 &&
+    typeof value.name === "string" &&
+    value.name.length > 0 &&
+    value.name.length <= 48 &&
+    value.name === value.name.trim() &&
+    !/[\x00-\x1f\uD800-\uDFFF]/u.test(value.name) &&
+    Number.isInteger(value.gen) &&
+    value.gen >= 1 &&
+    value.gen <= generations.length
+  );
+}
+
+export function gameName(choice: GameChoice) {
+  return choice.customGame?.name ?? games[choice.game].name;
+}
+export function describeGame(choice: GameChoice) {
+  const base = games[choice.game].name;
+  return choice.customGame
+    ? choice.customGame.name + " (" + base + " · " + genName(choice.customGame.gen) + ")"
+    : base;
+}
+export function gameTitle(id: Game, custom?: CustomGame) {
+  return custom?.name ?? "Pokémon " + games[id].name;
+}
+
+export const ruleLabels = {
+  first: "First encounter per area",
+  faint: "Fainted Pokémon retire",
+  nicknames: "Nickname every catch",
+  dupes: "Skip duplicate species",
+  shiny: "Allow extra shiny catches",
+  caps: "Use level caps",
+  set: "Set battle style",
+  items: "No bag items in battle",
+};
+export type Rules = { enabled: (keyof typeof ruleLabels)[]; notes: string };
+export const classicRules: Rules = { enabled: ["first", "faint", "nicknames"], notes: "" };
+export function validRules(value: Rules) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    Object.keys(value).length === 2 &&
+    Array.isArray(value.enabled) &&
+    value.enabled.length <= Object.keys(ruleLabels).length &&
+    value.enabled.every((key) => typeof key === "string" && Object.hasOwn(ruleLabels, key)) &&
+    new Set(value.enabled).size === value.enabled.length &&
+    typeof value.notes === "string" &&
+    value.notes.length <= 2000 &&
+    !/[\x00-\x09\x0b-\x1f\uD800-\uDFFF]/u.test(value.notes)
+  );
+}
+export function describeRules(rules = classicRules) {
+  return (
+    [...rules.enabled.map((key) => ruleLabels[key]), rules.notes].filter(Boolean).join(", ") ||
+    "None"
+  );
 }

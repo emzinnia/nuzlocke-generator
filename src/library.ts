@@ -2,7 +2,15 @@ import { validEntry, validJournal, completes, maxEntries, type Entry } from "./r
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
 import { validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
-import { gameTitle, isGame, type Game } from "./games.ts";
+import {
+  gameTitle,
+  isGame,
+  validCustomGame,
+  validRules,
+  type Game,
+  type CustomGame,
+  type Rules,
+} from "./games.ts";
 import {
   apply,
   initial,
@@ -23,6 +31,8 @@ export type Create = {
   id: string;
   title: string;
   game?: Game;
+  customGame?: CustomGame;
+  rules?: Rules;
   starter?: string;
   copy?: {
     journal?: Entry[];
@@ -47,7 +57,8 @@ export type Change =
     }
   | { action: "box"; id: string; runId: string; boxId?: string; name: string; base: string }
   | Create
-  | { action: "game"; id: string; runId: string; game: Game; base: string }
+  | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; base: string }
+  | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
 
@@ -72,7 +83,14 @@ export function validChange(change: Change) {
     return (
       (change.runId === undefined || change.runId === "red" || uuid(change.runId)) && valid(change)
     );
+  if (
+    (change.action === "create" || change.action === "game") &&
+    change.customGame !== undefined &&
+    (!isGame(change.game) || !validCustomGame(change.customGame))
+  )
+    return false;
   if (change.action === "create") {
+    if (change.rules !== undefined && !validRules(change.rules)) return false;
     if (!validTitle(change.title) || (change.game !== undefined && !isGame(change.game)))
       return false;
     if (!change.copy)
@@ -137,6 +155,8 @@ export function validChange(change: Change) {
       (change.boxId === "0" || isUUID(change.boxId)) && (change.base === "" || uuid(change.base))
     );
   }
+  if (change.action === "rules")
+    return validRules(change.rules) && (change.base === "" || uuid(change.base));
   if (change.action === "game")
     return isGame(change.game) && (change.base === "" || uuid(change.base));
   if (change.action === "rename")
@@ -151,6 +171,8 @@ export function createRun(change: Create): Run {
   run.id = change.id;
   run.title = change.title;
   run.game = change.game ?? "red";
+  if (change.customGame) run.customGame = { ...change.customGame };
+  if (change.rules) run.rules = structuredClone(change.rules);
   if (change.copy?.boxes)
     run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
   if (change.copy) {
@@ -183,6 +205,7 @@ export function canLog(run: Run, entry: Entry) {
   if (
     run.deleted ||
     run.game !== "red" ||
+    run.customGame ||
     log.length >= maxEntries ||
     log.some((e) => e.id === entry.id)
   )
@@ -213,6 +236,7 @@ export function conflicts(run: Run, change: Change) {
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
+    if (change.action === "rules") return (run.rulesVersion ?? "") !== change.base;
     if (change.action === "game") return run.gameVersion !== change.base;
     return change.action === "rename" && run.titleVersion !== change.base;
   }
@@ -279,8 +303,14 @@ export function applyChange(run: Run, change: Change) {
       box.name = change.name;
       box.version = change.id;
     }
+  } else if (change.action === "rules") {
+    run.rules = structuredClone(change.rules);
+    run.rulesVersion = change.id;
   } else if (change.action === "game") {
-    if (!run.titleVersion && run.title === gameTitle(run.game)) run.title = gameTitle(change.game);
+    if (!run.titleVersion && run.title === gameTitle(run.game, run.customGame))
+      run.title = gameTitle(change.game, change.customGame);
+    if (change.customGame) run.customGame = { ...change.customGame };
+    else delete run.customGame;
     run.game = change.game;
     run.gameVersion = change.id;
   } else if (change.action === "rename") {

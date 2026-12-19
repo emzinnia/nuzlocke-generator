@@ -262,3 +262,31 @@ test("custom Pokémon details merge per field, clear, copy and replay", (t) => {
   assert.equal(clone.details.move1, "Spirit Song");
   assert.equal(clone.versions.move1, undefined);
 });
+
+test("custom games and rules sync independently and replay after restart", t => {
+  const dir = mkdtempSync(join(tmpdir(), "game-config-"));
+  const path = join(dir, "run.sqlite");
+  let db = openRun(path);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true });
+  });
+  const customGame = { name: "Radical Red", gen: 9 };
+  const game = { action: "game", game: "firered", customGame, runId: "red", id: crypto.randomUUID(), base: "" };
+  const rules = { enabled: ["first", "caps"], notes: "No gifts" };
+  const editRules = { action: "rules", runId: "red", id: crypto.randomUUID(), base: "", rules };
+  assert.equal(db.submit({ ...game, customGame: { name: " ", gen: 9 } }), "invalid");
+  assert.equal(db.submit({ ...editRules, rules: { enabled: ["bad"], notes: "" } }), "invalid");
+  assert.equal(db.submit(game), "accepted");
+  assert.equal(db.submit(editRules), "accepted");
+  assert.equal(db.submit({ ...editRules, id: crypto.randomUUID() }), "conflict");
+  db.close();
+  db = openRun(path);
+  assert.equal(db.state.title, "Radical Red");
+  assert.deepEqual(db.state.customGame, customGame);
+  assert.deepEqual(db.state.rules, rules);
+  assert.equal(db.submit({ ...game, base: game.id, id: crypto.randomUUID(), customGame: undefined }), "accepted");
+  assert.equal(db.state.title, "Pokémon FireRed");
+  assert.equal(db.state.customGame, undefined);
+  assert.deepEqual(db.state.rules, rules);
+});

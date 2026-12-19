@@ -287,9 +287,10 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     );
   }
   return (next: Run) => {
-    const switched = run?.id !== next.id || run?.game !== next.game;
+    const switched =
+      run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
     run = next;
-    root.hidden = run.game !== "red" || run.deleted;
+    root.hidden = run.game !== "red" || !!run.customGame || run.deleted;
     if (dialog.open && (switched || root.hidden)) dialog.close();
     if (root.hidden) {
       signature = "";

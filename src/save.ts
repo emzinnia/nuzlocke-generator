@@ -1,3 +1,4 @@
+import { validCustomGame, validRules, type CustomGame, type Rules } from "./games.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { maxName, maxLevel } from "./utils/pokemon.ts";
 import { validJournal, type Entry } from "./red/journey.ts";
@@ -5,6 +6,8 @@ import { validJournal, type Entry } from "./red/journey.ts";
 export type Save = {
   title: string;
   journal?: Entry[];
+  customGame?: CustomGame;
+  rules?: Rules;
   game?: string; // Absent in schema 1.
   boxes?: { id: string; name: string }[]; // Schema 3. The first box is the legacy destination.
   members: {
@@ -18,7 +21,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 6;
+export const schema = 7;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -74,6 +77,8 @@ function checkFields(
       save.activity.length <= 12,
   );
   if (save.boxes !== undefined) requireValid(save.game !== undefined && validBoxes(save.boxes));
+  if (save.customGame !== undefined) requireValid(save.boxes && validCustomGame(save.customGame));
+  if (save.rules !== undefined) requireValid(save.boxes && validRules(save.rules));
   const boxIds = save.boxes && new Set(save.boxes.map((box) => box.id));
   const ids = new Set<string>();
   let occupied = 0;
@@ -189,7 +194,16 @@ export function encodeSave(save: Save) {
     if (!events) strings.push(entry.id);
     strings.push(entry.text);
   }
-  if (details.length || extended) strings.push(JSON.stringify({ details, journal: save.journal }));
+  const configured = !!(save.customGame || save.rules);
+  if (configured || details.length || extended)
+    strings.push(
+      JSON.stringify({
+        details,
+        journal: save.journal,
+        customGame: save.customGame,
+        rules: save.rules,
+      }),
+    );
   else if (save.journal) strings.push(JSON.stringify(save.journal));
   const ids = (members ? save.members.length : 0) + (events ? save.activity.length : 0);
   const bytes = utf8.encode(strings.join("\0"));
@@ -203,15 +217,17 @@ export function encodeSave(save: Save) {
   const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
   view.setUint16(
     4,
-    details.length || extended
+    configured
       ? schema
-      : save.journal
-        ? journalVersion
-        : save.boxes
-          ? 3
-          : save.game === undefined
-            ? 1
-            : 2,
+      : details.length || extended
+        ? 6
+        : save.journal
+          ? journalVersion
+          : save.boxes
+            ? 3
+            : save.game === undefined
+              ? 1
+              : 2,
     true,
   );
   view.setUint32(8, out.length, true);
@@ -285,7 +301,7 @@ export function decodeSave(bytes: Uint8Array): Save {
     if (location > 6) save.members[i].box = save.boxes![location - 6].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
-  if (version === 6) {
+  if (version >= 6) {
     const extra = JSON.parse(fields[k]);
     requireValid(Array.isArray(extra?.details) && extra.details.length <= count);
     for (const pair of extra.details) {
@@ -299,7 +315,12 @@ export function decodeSave(bytes: Uint8Array): Save {
       );
       save.members[index].details = data;
     }
+    if (version === 7) {
+      requireValid(extra.customGame !== undefined || extra.rules !== undefined);
+      if (extra.customGame !== undefined) save.customGame = extra.customGame;
+      if (extra.rules !== undefined) save.rules = extra.rules;
+    } else requireValid(extra.customGame === undefined && extra.rules === undefined);
     if (extra.journal !== undefined) save.journal = extra.journal;
   } else if (version >= 4) save.journal = JSON.parse(fields[k]);
-  return checkFields(save, !!(m & packed), !!(a & packed), version === 6);
+  return checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
 }
