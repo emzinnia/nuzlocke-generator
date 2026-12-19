@@ -6,6 +6,7 @@ import items from "../reference/items.json";
 import natures from "../reference/natures.json";
 import balls from "../reference/pokeballs.json";
 import locations from "../reference/locations.json";
+import { badgeNames, fieldSprite } from "./profile-sprites.ts";
 import { games } from "./games.ts";
 import { badges } from "./red/journey.ts";
 import { artFor } from "./appearance.ts";
@@ -29,14 +30,6 @@ const types = [...Object.keys(movesByType), "Stellar"];
 const moves = Object.entries(movesByType)
   .flatMap(([hint, values]) => values.map((value) => ({ value, hint })))
   .sort((a, b) => a.value.localeCompare(b.value));
-const badgeNames = Object.keys(import.meta.glob("./img/checkpoints/*-badge.png")).map((path) =>
-  path
-    .split("/")
-    .pop()!
-    .slice(0, -4)
-    .replaceAll("-", " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase()),
-);
 const areas = Object.entries(locations.locations).flatMap(([hint, values]) =>
   values.map((value) => ({ value, hint })),
 );
@@ -177,7 +170,11 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
   }
   const values =
     key === "met" ? areas : Object.hasOwn(catalog, key) ? catalog[key as keyof typeof catalog] : [];
-  return [...preferred, ...values, ...prior];
+  return [...preferred, ...values, ...prior].map((choice) => {
+    if (typeof choice !== "string") return choice;
+    const icon = fieldSprite(key, choice);
+    return icon ? { value: choice, icon } : choice;
+  });
 }
 
 export function pokemonSuggestions(

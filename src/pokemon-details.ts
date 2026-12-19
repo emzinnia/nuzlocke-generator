@@ -1,4 +1,5 @@
 import speciesData from "../reference/species.json";
+import { fieldSprite } from "./profile-sprites.ts";
 import { games } from "./games.ts";
 import {
   flags,
@@ -16,7 +17,15 @@ import { artFor } from "./appearance.ts";
 
 type Key = DetailKey | "species";
 type Control = HTMLInputElement | HTMLTextAreaElement;
-const sections: { title: string; rows: Key[][] }[] = [
+// Decorative 24px line icons inherit the active tab's theme color.
+const symbols = {
+  Info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h7m6 0h7m-7 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  Battle: "M3 3l5 1 11 11-4 4L4 8 3 3Zm10 18 8-8m-4 4 5 5M14 7l3-3 4-1-1 4-3 3M3 13l8 8m-4-4-5 5m3-7 2-2m2 6 2-2",
+  Stats: "M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z",
+  Met: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  Run: "M5 22V4c6-5 9 4 16-1v11c-7 5-10-4-16 1",
+};
+const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
   {
     title: "Info",
     rows: [
@@ -65,6 +74,12 @@ export function pokemonDetails() {
   const controls = new Map<Key, Control>();
   const icon = document.querySelector<HTMLImageElement>("#member-icon")!;
   const subtitle = document.querySelector<HTMLElement>("#member-types")!;
+  const previews = new Map<DetailKey, HTMLImageElement>();
+  function preview(key: Key, image: HTMLImageElement, value: string) {
+    const src = fieldSprite(key, value);
+    image.hidden = !src;
+    if (src && image.getAttribute("src") !== src) image.src = src;
+  }
   function field(key: Key, compact = false) {
     const label = document.createElement("label");
     const title = key === "species" ? "Species" : labels[key];
@@ -88,6 +103,15 @@ export function pokemonDetails() {
       control.rows = key === "notes" ? 4 : 2;
       if (key === "extra") control.placeholder = "One per line, e.g.\nRibbon — Champion";
     }
+    if (key === "item" || key === "ball" || key === "method" || key === "teraType") {
+      const image = new Image();
+      image.alt = "";
+      image.hidden = true;
+      label.className = "sprite-field";
+      label.append(image);
+      previews.set(key, image);
+      control.addEventListener("input", () => preview(key, image, control.value));
+    }
     label.append(control);
     controls.set(key, control);
     return label;
@@ -101,7 +125,13 @@ export function pokemonDetails() {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.role = "tab";
-    tab.textContent = section.title;
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(icon.namespaceURI, "path");
+    path.setAttribute("d", symbols[section.title]);
+    icon.append(path);
+    tab.append(icon, section.title);
     tab.id = "profile-tab-" + i;
     const panel = document.createElement("div");
     panel.id = "profile-panel-" + i;
@@ -180,6 +210,10 @@ export function pokemonDetails() {
       if (controls.get(key)!.placeholder !== (defaults[key] ?? ""))
         controls.get(key)!.placeholder = defaults[key] ?? "";
     const display = { ...defaults, ...details };
+    for (const [key, image] of previews) {
+      const control = controls.get(key)!;
+      if (control !== document.activeElement) preview(key, image, display[key] ?? "");
+    }
     const src = artFor(species, details).icon;
     if (icon.getAttribute("src") !== src) icon.src = src;
     subtitle.textContent = [

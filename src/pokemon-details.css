@@ -91,8 +91,12 @@
   margin: 7px 0 8px;
 }
 #profile [role="tab"] {
-  flex: auto;
-  height: 33px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 35px;
   padding: 0 2px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -100,6 +104,35 @@
   border-radius: 4px 4px 0 0;
   font-weight: 500;
   font-size: 12px;
+}
+#profile [role="tab"] svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#profile [aria-selected="true"] svg {
+  color: var(--focus);
+}
+#profile .sprite-field {
+  position: relative;
+}
+.sprite-field img {
+  position: absolute;
+  left: 4px;
+  bottom: calc((var(--control-height) - 22px) / 2);
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.sprite-field img:not([hidden]) + input {
+  padding-inline-start: 29px;
 }
 #profile [role="tab"][aria-selected="true"] {
   color: var(--text);
@@ -252,5 +285,14 @@
     top: -24px;
     z-index: 1;
     padding-right: 46px;
+  }
+}
+
+@container roster (max-width: 319px) {
+  #profile [role="tab"] {
+    flex-direction: column;
+    height: 44px;
+    gap: 2px;
+    line-height: 1.15;
   }
 }

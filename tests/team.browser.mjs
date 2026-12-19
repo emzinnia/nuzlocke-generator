@@ -1795,6 +1795,8 @@ test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebar
     for (const tab of await tabs.all()) {
       await tab.click();
       assert.equal(await p.getByRole("tabpanel").count(),1);
+      assert.ok(await tab.locator('svg[aria-hidden="true"]').isVisible());
+      assert.ok(await tab.evaluate(el => el.scrollWidth <= el.clientWidth));
       assert.ok(await sidebar.evaluate(el=>el.scrollWidth <= el.clientWidth));
     }
   }
@@ -1830,6 +1832,46 @@ test("Pokémon tabs keep their position at the bottom of a scrolled sidebar", as
     await p.keyboard.press("Tab");
     assert.ok(await p.locator('[name="species"]').evaluate(el => el === document.activeElement));
   }
+});
+
+test("Pokémon fields show local sprites offline and leave custom values alone", async (t) => {
+  const p = await (await fixture(t)).page();
+  const tab = name => p.getByRole("tab", { name, exact: true }).click();
+  const field = key => p.locator('#profile [name="' + key + '"]');
+  const preview = key => field(key).locator("..").locator("img");
+  const select = async (key, name) => {
+    await field(key).fill(name);
+    const option = p.getByRole("option", { name, exact: true });
+    const src = await option.locator("img").evaluate(async img => {
+      await img.decode();
+      return img.src;
+    });
+    await option.click();
+    if (key !== "badges") {
+      await preview(key).waitFor();
+      assert.equal(await preview(key).evaluate(img => img.src), src);
+    }
+  };
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await tab("Battle");
+  await select("item", "Leftovers");
+  await select("teraType", "Fire");
+  await field("item").fill("Custom snack");
+  await field("item").press("Enter");
+  assert.ok(await preview("item").isHidden());
+  assert.equal(await field("item").inputValue(), "Custom snack");
+  await tab("Met");
+  await select("ball", "Poké Ball");
+  await select("method", "Fishing");
+  await tab("Run");
+  await select("badges", "Boulder Badge");
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await tab("Met");
+  await preview("ball").evaluate(img => img.decode());
+  assert.ok(await preview("ball").isVisible());
 });
 
 test("autocomplete ranks offline results, respects drafts and reuses custom values", async (t) => {
