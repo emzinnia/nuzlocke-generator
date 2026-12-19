@@ -168,7 +168,8 @@ export function pokemonDetails() {
     const caught = run.journal?.find((e) => e.kind === "catch" && e.id === member.id);
     const defaults: Details = {
       type1: first,
-      type2: second,
+      // The reference table repeats the primary type for single-type species.
+      type2: first === second ? undefined : second,
       sprite: species,
       origin: games[run.game].name,
       met: caught?.step === "Starter" ? "Pallet Town" : caught?.step,

@@ -1360,6 +1360,8 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await p.locator("#add-pokemon").click();
   await p.getByRole("searchbox").fill("Eevee");
   await choose("Eevee");
+  assert.equal(await p.locator("#member-types").innerText(), "Normal");
+  assert.equal(await p.locator('#profile [name=type2]').evaluate(el => el.placeholder), "");
   await p.locator("#evolve").click();
   const branches = p.getByRole("menu", {name:"Evolutions"});
   assert.ok(await p.locator("#pokemon-dialog").isHidden());
@@ -1367,6 +1369,7 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await branches.getByRole("menuitem", {name:"Vaporeon"}).click();
   await synced(p);
   await named(p, "Vaporeon");
+  assert.equal(await p.locator("#member-types").innerText(), "Water");
   assert.equal(await p.locator("#slot").inputValue(), "0");
   await p.locator("#evolve").click();
   await p.getByRole("searchbox").fill("Mewtwo");
