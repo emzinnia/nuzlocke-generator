@@ -2129,7 +2129,7 @@ test("custom games start empty, reuse their base and roster, and export their ru
   assert.ok(await dupes.isChecked());
   await dupes.uncheck();
   await p.getByLabel("Use level caps").check();
-  await p.locator("#custom-rules").fill("No gifts\nOne trade");
+  await p.locator("#new-rule").fill("No gifts\nOne trade");
   await tab("Pokémon").click();
   await click("add-pokemon");
   await p.getByRole("searchbox").fill("Sprigatito");
@@ -2143,7 +2143,8 @@ test("custom games start empty, reuse their base and roster, and export their ru
     assert.equal(await p.locator("#game-version").innerText(), "Radical Red");
     assert.equal(await dupes.isChecked(), false);
     assert.ok(await p.getByLabel("Use level caps").isChecked());
-    assert.equal(await p.locator("#custom-rules").inputValue(), "No gifts\nOne trade");
+    assert.ok(await p.getByRole("checkbox", {name:"No gifts"}).isChecked());
+    assert.ok(await p.getByRole("checkbox", {name:"One trade"}).isChecked());
   };
   await openLibrary(p);
   await card(p, "Radical Red").locator(".copy").click();
@@ -2218,13 +2219,22 @@ test("ruleset packages preview, cancel, apply and retain edited clauses offline"
   await other.locator("#game-tab").click();
   const select = p.getByLabel("Ruleset package");
   const apply = p.getByRole("button", { name: "Apply ruleset" });
-  const notes = p.locator("#custom-rules");
+  const notes = p.locator("#new-rule");
+  const gift = p.getByRole("checkbox", {name:"Only one gift"});
   const dupes = p.getByLabel("Skip duplicate species");
   assert.equal(await select.inputValue(), "Classic Nuzlocke");
   assert.ok(await dupes.isChecked());
   assert.equal(await select.locator("option:not(:disabled)").count(), 13);
   await notes.fill("Only one gift");
+  await notes.press("Enter");
+  assert.ok(await gift.isChecked());
+  await gift.uncheck();
+  await notes.fill("Another");
   await notes.blur();
+  await p.getByLabel("Edit rule 2").fill("Changed");
+  await p.getByLabel("Edit rule 2").press("Enter");
+  assert.ok(await p.getByRole("checkbox", {name:"Changed"}).isChecked());
+  await p.getByLabel("Remove rule 2").click();
   await synced(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);
@@ -2237,7 +2247,8 @@ test("ruleset packages preview, cancel, apply and retain edited clauses offline"
   await apply.click();
   for (const label of ["Use level caps", "Set battle style", "No bag items in battle"])
     assert.ok(await p.getByLabel(label).isChecked());
-  assert.equal(await notes.inputValue(), "Only one gift");
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
   await select.selectOption("Soul Link");
   await apply.click();
   const optional = p.getByLabel(/Optional: No Pokémon across both teams/);
@@ -2251,7 +2262,8 @@ test("ruleset packages preview, cancel, apply and retain edited clauses offline"
   await p.locator("#game-tab").click();
   assert.ok(await optional.isChecked());
   assert.ok(!await dupes.isChecked());
-  assert.equal(await notes.inputValue(), "Only one gift");
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
   await p.context().setOffline(false);
   await synced(p);
   await other.waitForFunction(() => document.querySelector("#ruleset-package option:checked")?.text === "Soul Link (edited)");
@@ -2260,5 +2272,6 @@ test("ruleset packages preview, cancel, apply and retain edited clauses offline"
   await apply.click();
   assert.ok(await dupes.isChecked());
   assert.equal(await p.locator("#package-clauses input").count(), 0);
-  assert.equal(await notes.inputValue(), "Only one gift");
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
 });

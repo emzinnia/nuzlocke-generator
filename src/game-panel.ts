@@ -1,3 +1,4 @@
+import { ruleList } from "./custom-rules.ts";
 import { games, genName, rosterName } from "./games.ts";
 import {
   classicRules,
@@ -12,7 +13,7 @@ import type { Client } from "./sync.ts";
 
 export function gamePanel(client: () => Client) {
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("#editor-tabs button"));
-  const notes = document.querySelector<HTMLTextAreaElement>("#custom-rules")!;
+  const showRules = ruleList(change);
   const rules = document.getElementById("rule-options")!;
   const summary = document.getElementById("game-base")!;
   const edit = document.getElementById("edit-custom-game")!;
@@ -66,7 +67,7 @@ export function gamePanel(client: () => Client) {
   picker.onchange = choose;
   document.getElementById("apply-package")!.onclick = () => {
     const pack = packages.find((p) => p.name === picker.value);
-    if (pack) change(run, applyPackage(pack, run.rules?.notes ?? ""));
+    if (pack) change(run, applyPackage(pack, run.rules));
     picker.focus({ preventScroll: true });
   };
   document.getElementById("cancel-package")!.onclick = () => {
@@ -133,22 +134,6 @@ export function gamePanel(client: () => Client) {
     )
       show(run);
   }
-  let draft: Run;
-  notes.onfocus = () => {
-    draft = run;
-  };
-  notes.onblur = () => {
-    const original = draft.rules ?? classicRules;
-    if (run.id === draft.id && original.notes !== notes.value)
-      change(draft, { ...original, notes: notes.value });
-    else show(run);
-  };
-  notes.onkeydown = (e) => {
-    if (e.key === "Escape") {
-      notes.value = draft.rules?.notes ?? "";
-      notes.blur();
-    }
-  };
   function show(next: Run) {
     const switched = run?.id !== next.id;
     const updated = switched || run.rulesVersion !== next.rulesVersion;
@@ -157,7 +142,7 @@ export function gamePanel(client: () => Client) {
     const current = run.rules ?? classicRules;
     if (updated) showPackage(current);
     for (const option of options) option.input.checked = current.enabled.includes(option.key);
-    if (switched || document.activeElement !== notes) notes.value = current.notes;
+    if (updated) showRules(run);
     const { name, gen, region } = games[run.game];
     summary.textContent = run.customGame
       ? name + " · " + rosterName(run.customGame.gen) + " roster"

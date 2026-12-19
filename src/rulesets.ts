@@ -12,7 +12,7 @@ export const ruleLabels = {
 };
 type Rule = keyof typeof ruleLabels;
 type Preset = { name: string; clauses: number[] };
-export type Rules = { enabled: Rule[]; notes: string; preset?: Preset };
+export type Rules = { enabled: Rule[]; notes: string; unchecked?: number[]; preset?: Preset };
 export const classicRules: Rules = { enabled: ["first", "faint", "nicknames", "dupes"], notes: "" };
 
 // Clause numbers refer to the original, append-only rules in the bundled catalog.
@@ -37,8 +37,35 @@ export const packages = catalog.map(({ name, description, rules }) => {
 });
 export type Ruleset = (typeof packages)[number];
 
-export function applyPackage(pack: Ruleset, notes: string): Rules {
+export function customRules({ notes, unchecked }: Rules) {
+  const off = new Set(unchecked);
+  return notes
+    .split("\n")
+    .filter((text) => text.trim())
+    .map((text, i) => ({ text, checked: !off.has(i) }));
+}
+export function withCustomRules(rules: Rules, entries: ReturnType<typeof customRules>): Rules {
+  const next = { ...rules, notes: entries.map((entry) => entry.text).join("\n") };
+  const unchecked = entries.flatMap((entry, i) => (entry.checked ? [] : [i]));
+  if (unchecked.length) next.unchecked = unchecked;
+  else delete next.unchecked;
+  return next;
+}
+function validUnchecked(rules: Rules) {
+  const indices = rules.unchecked;
+  if (indices === undefined) return true;
+  const count = rules.notes.split("\n").filter((text) => text.trim()).length;
+  return (
+    Array.isArray(indices) &&
+    indices.length > 0 &&
+    indices.length <= count &&
+    indices.every((i) => Number.isInteger(i) && i >= 0 && i < count) &&
+    new Set(indices).size === indices.length
+  );
+}
+export function applyPackage(pack: Ruleset, { notes, unchecked }: Rules = classicRules): Rules {
   const rules: Rules = { enabled: [...pack.enabled], notes };
+  if (unchecked) rules.unchecked = [...unchecked];
   if (pack !== packages[0]) rules.preset = { name: pack.name, clauses: [...pack.defaults] };
   return rules;
 }
@@ -60,7 +87,8 @@ export function validRules(value: Rules) {
   return (
     !!value &&
     typeof value === "object" &&
-    Object.keys(value).length === (value.preset === undefined ? 2 : 3) &&
+    Object.keys(value).length ===
+      2 + Number(value.preset !== undefined) + Number(value.unchecked !== undefined) &&
     (value.preset === undefined || validPreset(value.preset)) &&
     Array.isArray(value.enabled) &&
     value.enabled.length <= Object.keys(ruleLabels).length &&
@@ -68,6 +96,7 @@ export function validRules(value: Rules) {
     new Set(value.enabled).size === value.enabled.length &&
     typeof value.notes === "string" &&
     value.notes.length <= 2000 &&
+    validUnchecked(value) &&
     !/[\x00-\x09\x0b-\x1f\uD800-\uDFFF]/u.test(value.notes)
   );
 }
@@ -77,7 +106,12 @@ export function describeRules(rules = classicRules) {
     .filter((c) => rules.preset?.clauses.includes(c.index))
     .map((c) => c.text);
   return (
-    [rules.preset?.name, ...extras, ...rules.enabled.map((key) => ruleLabels[key]), rules.notes]
+    [
+      rules.preset?.name,
+      ...extras,
+      ...rules.enabled.map((key) => ruleLabels[key]),
+      ...customRules(rules).map((r) => (r.checked ? r.text : r.text + " (off)")),
+    ]
       .filter(Boolean)
       .join(", ") || "None"
   );

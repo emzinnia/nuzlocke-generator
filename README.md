@@ -14,9 +14,9 @@ Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or
 
 A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. The guided Red walkthrough is only available for the original Red version.
 
-Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package replaces the checkboxes and keeps your custom text. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
+Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package updates the standard rules and keeps your custom checklist. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
 
-Use the **Ruleset** checkboxes and **Custom rules** text area to record your challenge. Rules are for reference and do not enforce gameplay restrictions. Leave the text area to save, or press Escape to cancel. Rules sync with collaborators and travel with copies and .nuz files.
+Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
 ### Guided Red run
 

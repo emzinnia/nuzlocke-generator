@@ -120,21 +120,49 @@
   width: 16px;
   flex: none;
 }
-#active-rules > label {
-  margin-top: 12px;
+#custom-rules > div,
+#active-rules .new-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--muted);
 }
-#custom-rules {
-  display: block;
-  padding: 8px;
-  width: 100%;
-  margin-top: 4px;
-  resize: vertical;
+.new-rule span {
+  width: 16px;
+  text-align: center;
+  font-size: 18px;
+}
+#active-rules textarea {
+  field-sizing: content;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  resize: none;
   font: inherit;
-  font-size: 14px;
+  line-height: 1.45;
   color: var(--text);
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+#active-rules textarea:focus {
   background: var(--field);
-  border-radius: var(--control-radius);
-  border: 1px solid var(--border);
+}
+#custom-rules button {
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+}
+@media (hover: hover) {
+  #custom-rules > div:not(:hover, :focus-within) button {
+    opacity: 0;
+  }
 }
 @container roster (min-width: 420px) {
   #rule-options {

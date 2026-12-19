@@ -22,7 +22,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 8;
+export const schema = 9;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -216,12 +216,11 @@ export function encodeSave(save: Save) {
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
   const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
+  const rulesVersion = save.rules?.unchecked ? schema : save.rules?.preset ? 8 : 7;
   view.setUint16(
     4,
     configured
-      ? save.rules?.preset
-        ? schema
-        : 7
+      ? rulesVersion
       : details.length || extended
         ? 6
         : save.journal
@@ -319,7 +318,8 @@ export function decodeSave(bytes: Uint8Array): Save {
       save.members[index].details = data;
     }
     if (version >= 7) {
-      requireValid((version === 8) === (extra.rules?.preset !== undefined));
+      requireValid((version === 9) === (extra.rules?.unchecked !== undefined));
+      if (version < 9) requireValid((version === 8) === (extra.rules?.preset !== undefined));
       requireValid(extra.customGame !== undefined || extra.rules !== undefined);
       if (extra.customGame !== undefined) save.customGame = extra.customGame;
       if (extra.rules !== undefined) save.rules = extra.rules;

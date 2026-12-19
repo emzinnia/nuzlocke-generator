@@ -143,8 +143,9 @@
             <div id="active-rules" role="group" aria-labelledby="rules-heading">
               <div id="rule-options"></div>
               <div id="package-clauses"></div>
-              <label>Custom rules
-                <textarea id="custom-rules" rows="4" maxlength="2000" placeholder="One rule per line"></textarea>
+              <div id="custom-rules" role="group" aria-label="Custom rules"></div>
+              <label class="new-rule"><span aria-hidden="true">+</span>
+                <textarea id="new-rule" rows="1" aria-label="Add a rule" placeholder="Add a rule…"></textarea>
               </label>
             </div>
           </div>
