@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.22",
+    notes: [
+      "Open Battle analysis to scout Red trainers without moving your timeline.",
+      "Select a matchup to compare artwork, stats, move damage and type coverage. Check how much each party member could deal and take before you switch.",
+    ],
+  },
+  {
     version: "2.0.0-beta.21",
     notes: [
       "Compare your party with Red trainers in Timeline → Analysis. Pick a matchup to see moves, stats and type coverage in both directions.",
