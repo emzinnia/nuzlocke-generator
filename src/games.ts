@@ -162,7 +162,7 @@ export const ruleLabels = {
   items: "No bag items in battle",
 };
 export type Rules = { enabled: (keyof typeof ruleLabels)[]; notes: string };
-export const classicRules: Rules = { enabled: ["first", "faint", "nicknames"], notes: "" };
+export const classicRules: Rules = { enabled: ["first", "faint", "nicknames", "dupes"], notes: "" };
 export function validRules(value: Rules) {
   return (
     !!value &&

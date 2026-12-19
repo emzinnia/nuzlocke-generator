@@ -2125,6 +2125,9 @@ test("custom games start empty, reuse their base and roster, and export their ru
   await p.getByRole("tabpanel", { name: "Game", exact: true }).waitFor();
   assert.match(await p.locator("#game-base").innerText(), /FireRed.*Gen IX/);
   assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth <= el.clientWidth));
+  const dupes = p.getByLabel("Skip duplicate species");
+  assert.ok(await dupes.isChecked());
+  await dupes.uncheck();
   await p.getByLabel("Use level caps").check();
   await p.locator("#custom-rules").fill("No gifts\nOne trade");
   await tab("Pokémon").click();
@@ -2138,6 +2141,7 @@ test("custom games start empty, reuse their base and roster, and export their ru
   const verify = async () => {
     await tab("Game").click();
     assert.equal(await p.locator("#game-version").innerText(), "Radical Red");
+    assert.equal(await dupes.isChecked(), false);
     assert.ok(await p.getByLabel("Use level caps").isChecked());
     assert.equal(await p.locator("#custom-rules").inputValue(), "No gifts\nOne trade");
   };
