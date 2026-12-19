@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.24",
+    notes: [
+      "Style your result with four presets, live controls, custom data fields and CSS. Save themes in this browser and reuse them across runs.",
+      "National Dex numbers now follow the current species automatically.",
+    ],
+  },
+  {
     version: "2.0.0-beta.23",
     notes: [
       "Battle analysis uses the selected game’s generation for moves, stats, types and damage.",
