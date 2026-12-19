@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.20",
+    notes: [
+      "Skip duplicate species is on by default. Saved rule choices stay as you set them.",
+      "Preview and apply 13 rulesets in the Game tab. Edit individual clauses and keep your custom notes when switching packages.",
+    ],
+  },
+  {
     version: "2.0.0-beta.19",
     notes: [
       "Open the Game tab to choose rules and write custom ones for your run.",
