@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.25",
+    notes: [
+      "Choose card fields individually, by group or all at once. Keep your custom line alongside moves, stats, encounter details and notes.",
+      "Preview and PNG height adapt to your data. Tall results allow extra zoom.",
+    ],
+  },
+  {
     version: "2.0.0-beta.24",
     notes: [
       "Style your result with four presets, live controls, custom data fields and CSS. Save themes in this browser and reuse them across runs.",
