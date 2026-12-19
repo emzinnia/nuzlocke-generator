@@ -1,3 +1,4 @@
+import { dexNumber } from "./dex.ts";
 import speciesData from "../reference/species.json";
 import { fieldSprite } from "./profile-sprites.ts";
 import { gameName } from "./games.ts";
@@ -31,8 +32,7 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
     rows: [
       ["species", "form"],
       ["type1", "type2"],
-      ["gender", "number"],
-      ["sprite"],
+      ["gender", "sprite"],
       ["shiny", "alpha"],
     ],
   },
@@ -73,6 +73,7 @@ export function pokemonDetails() {
   const root = document.querySelector<HTMLElement>("#profile")!;
   const controls = new Map<Key, Control>();
   const icon = document.querySelector<HTMLImageElement>("#member-icon")!;
+  const dex = document.getElementById("member-dex")!;
   const subtitle = document.querySelector<HTMLElement>("#member-types")!;
   const previews = new Map<DetailKey, HTMLImageElement>();
   function preview(key: Key, image: HTMLImageElement, value: string) {
@@ -193,6 +194,8 @@ export function pokemonDetails() {
 
   function show(run: Run, member: Member) {
     const { species, details = {} } = member;
+    dex.textContent = dexNumber(species);
+    dex.hidden = !dex.textContent;
     const reference: Record<string, { types: string[] }> = speciesData;
     const [first, second] = Object.hasOwn(reference, species) ? reference[species].types : [];
     const caught = run.journal?.find((e) => e.kind === "catch" && e.id === member.id);

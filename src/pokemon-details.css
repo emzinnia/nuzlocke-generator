@@ -16,6 +16,12 @@
   background: var(--selected);
   border-block: 1px solid var(--border);
 }
+#member-dex {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 #member-icon {
   flex: none;
   width: 46px;

@@ -1368,6 +1368,8 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   assert.ok(await p.locator("#pokemon-dialog").isHidden());
   assert.equal(await p.locator("#species").innerText(), "Pidgeotto");
   await b.locator("#picker [data-species=Pidgeotto]").waitFor();
+  assert.equal(await p.locator("#profile [name=number]").count(), 0);
+  for (const page of [p, b]) assert.equal(await page.locator("#member-dex").innerText(), "#017");
   await named(p, "Pip");
   await level(p, 3);
   await p.locator("#add-pokemon").click();
@@ -1396,6 +1398,11 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await species.press("Enter");
   assert.ok(await evolve.isHidden());
   await b.locator('#picker [data-location="0"] [data-species=Mewtwo]').waitFor();
+  assert.equal(await p.locator("#member-dex").innerText(), "#150");
+  await species.fill("CustomMon");
+  await species.press("Enter");
+  assert.ok(await p.locator("#member-dex").isHidden());
+  await synced(p);
   await p.reload();
   await synced(p);
   assert.equal(await p.locator("#species").innerText(), "Pidgeot");
@@ -1920,7 +1927,7 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   assert.equal(await species.getAttribute("aria-activedescendant"),await option("Pikachu").getAttribute("id"));
   await species.press("Enter");
   assert.equal(await p.locator("#species").innerText(),"Pikachu");
-  await select("number","pika","25");
+  assert.equal(await p.locator("#member-dex").innerText(), "#025");
   await fields("type1").fill("Sound");
   await fields("type1").press("Enter");
   await tab("Battle");

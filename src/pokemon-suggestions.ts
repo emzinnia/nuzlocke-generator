@@ -1,3 +1,4 @@
+import { dexNumber } from "./dex.ts";
 import names from "../reference/pokemon.json";
 import forms from "../reference/forms.json";
 import movesByType from "../reference/movesByType.json";
@@ -16,15 +17,9 @@ import { stats, type DetailKey } from "./profile.ts";
 
 const species = names.map((value, i) => ({
   value,
-  hint: "#" + String(i + 1).padStart(3, "0"),
+  hint: dexNumber(value),
   alias: String(i + 1),
   icon: artFor(value).icon,
-}));
-const numbers = species.map(({ value, alias, icon }) => ({
-  value: alias,
-  alias: value,
-  hint: value,
-  icon,
 }));
 const types = [...Object.keys(movesByType), "Stellar"];
 const moves = Object.entries(movesByType)
@@ -36,7 +31,6 @@ const areas = Object.entries(locations.locations).flatMap(([hint, values]) =>
 const catalog = {
   species,
   sprite: species,
-  number: numbers,
   tradedFor: species,
   form: Object.keys(forms).sort((a, b) => Number(a.length === 1) - Number(b.length === 1)),
   gender: ["Female", "Male", "Genderless", "Unknown"],
@@ -145,10 +139,6 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
         .filter(([, form]) => art.forms?.[form.iconSuffix])
         .map(([name]) => name),
     );
-  }
-  if (key === "number") {
-    const match = numbers.find((n) => n.hint === current.species);
-    if (match) preferred.push(match);
   }
   // Reuse custom values from this run across corresponding fields and move slots.
   const column = key.endsWith(" IV") ? "IV" : key.endsWith(" EV") ? "EV" : undefined;
