@@ -6,6 +6,7 @@ declare module "virtual:roster-art" {
       shiny?: string;
       forms?: Record<string, { icon: string; shiny?: string }>;
       portrait?: string;
+      illustration?: string;
       width: number;
       height: number;
     }

@@ -262,10 +262,9 @@
             <div id="stage-info"></div>
             <div id="log-actions">
               <button id="fight">Log fight</button>
-              <button id="analysis" aria-pressed="false" aria-controls="match-analysis">Analysis</button>
+              <button id="analysis" aria-haspopup="dialog" aria-controls="match-analysis">Analysis</button>
               <button id="skip">Skip</button>
             </div>
-            <div id="match-analysis" hidden></div>
             <div id="journey-log" aria-label="Red journey" role="list"></div>
           </div>
           <ol></ol>
@@ -274,6 +273,18 @@
           aria-label="Run timeline" data-tooltip="Drag to resize · Double-click to reset"></div>
       </div>
     </main>
+    <dialog id="match-analysis" aria-labelledby="analysis-title">
+      <div class="analysis-toolbar">
+        <h2 id="analysis-title">Battle analysis</h2>
+        <div class="battle-select">
+          <span class="trainer-face"></span>
+          <select id="analysis-opponent" aria-label="Analysis opponent"></select>
+          <select id="analysis-starter" aria-label="Analysis starter"></select>
+        </div>
+        <button id="close-analysis" aria-label="Close analysis" autofocus>×</button>
+      </div>
+      <div class="analysis-content"></div>
+    </dialog>
     <dialog id="event-dialog" aria-labelledby="event-title">
       <form>
         <div class="bar"><h2 id="event-title">Log fight</h2><button type="button" aria-label="Close" data-tooltip>×</button></div>

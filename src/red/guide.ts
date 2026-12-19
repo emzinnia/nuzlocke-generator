@@ -92,12 +92,16 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   const fight = get<HTMLButtonElement>("fight");
   const skip = get<HTMLButtonElement>("skip");
   const toggle = get<HTMLButtonElement>("analysis");
-  const panel = get("match-analysis");
-  const compare = analysisPanel(panel);
+  const panel = get<HTMLDialogElement>("match-analysis");
+  const compare = analysisPanel(panel, trainerSprite);
   toggle.onclick = () => {
-    panel.hidden = !panel.hidden;
-    toggle.ariaPressed = String(!panel.hidden);
-    paint();
+    const upcoming = steps.slice(steps.indexOf(step)).find((s) => trainers[s] && !done.has(s));
+    compare.show(
+      partyMembers(run.members),
+      trainers[step] ? step : (upcoming ?? "Champion"),
+      starter,
+      preview,
+    );
   };
   let run: Run;
   let signature = "";
@@ -147,13 +151,6 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       };
       return choice;
     }
-    if (!panel.hidden) {
-      const upcoming = steps.slice(steps.indexOf(step)).find((s) => trainers[s] && !done.has(s));
-      const opponentStep = boss ? step : (upcoming ?? "Champion");
-      compare(partyMembers(run.members), opponentStep, starter ?? preview ?? "Bulbasaur");
-      if (!boss && !starter && trainers[opponentStep].length > 1)
-        panel.querySelector("h3")?.after(starterPicker());
-    }
     fight.hidden = step === "Starter" && !complete;
     fight.classList.toggle("primary", boss && !complete);
     skip.hidden = complete || step === "Starter";
@@ -180,7 +177,6 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       details.append(text("small", "Top level " + Math.max(...team.map((m) => m.level))));
       matchup.append(trainerSprite(step), details);
       info.append(matchup);
-      if (!panel.hidden) return;
       for (const m of team) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -302,11 +298,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
     run = next;
     root.hidden = run.game !== "red" || !!run.customGame || run.deleted;
-    if (switched) {
-      panel.hidden = true;
-      panel.replaceChildren();
-      toggle.ariaPressed = "false";
-    }
+    if (panel.open && (switched || root.hidden)) panel.close();
     if (dialog.open && (switched || root.hidden)) dialog.close();
     if (root.hidden) {
       signature = "";
@@ -317,7 +309,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       run.id,
       log,
       run.members.map((m) => [m.id, m.name]),
-      panel.hidden
+      !panel.open
         ? null
         : partyMembers(run.members).map((m) => [m.id, m.level, m.species, m.details]),
     ]);
@@ -325,6 +317,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     signature = key;
     done = new Set(log.filter(completes).map((e) => e.step));
     starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
+    if (panel.open) compare.update(partyMembers(run.members), starter);
     if (switched) preview = undefined;
     const recent = log.findLast((e) => !e.opponent && e.kind !== "note" && e.kind !== "death");
     if (switched || recent?.id !== lastEntry) {

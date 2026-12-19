@@ -25,7 +25,7 @@ export function rosterAssets() {
       if (id !== "\0virtual:roster-art") return;
       const art = {};
       const regular = new Set(readdirSync(resolve(folder, "regular")));
-      for (const name of names) {
+      for (const [index, name] of names.entries()) {
         const key = name
           .toLowerCase()
           .normalize("NFD")
@@ -60,6 +60,18 @@ export function rosterAssets() {
             portrait = "/" + fileName;
           } else portrait = "/img/" + filename;
         }
+        // Red comparison art uses the same on-demand offline cache as portraits.
+        let illustration;
+        if (index < 151) {
+          const path = "img/sugimori/" + (index + 1) + ".png";
+          if (build) {
+            const source = readFileSync(resolve(import.meta.dirname, path));
+            const hash = createHash("sha256").update(source).digest("hex").slice(0, 16);
+            const fileName = "portraits/" + key + "-" + hash + ".png";
+            this.emitFile({ type: "asset", fileName, source });
+            illustration = "/" + fileName;
+          } else illustration = "/" + path;
+        }
         const variants = {};
         for (const { iconSuffix } of Object.values(forms)) {
           const variant = key + iconSuffix;
@@ -73,6 +85,7 @@ export function rosterAssets() {
         art[name] = {
           icon,
           portrait,
+          illustration,
           width: png.readUInt32BE(16),
           height: png.readUInt32BE(20),
           shiny: shinyIcon(key),
