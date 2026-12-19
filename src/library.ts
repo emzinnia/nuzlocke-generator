@@ -1,3 +1,4 @@
+import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
@@ -29,7 +30,7 @@ export type Create = {
   starter?: string;
   copy?: {
     journal?: Entry[];
-    boxes?: { id: string; name: string }[];
+    boxes?: Box[];
     members: (Pick<Run["members"][number], "name" | "level" | "slot" | "box" | "details"> & {
       id?: string;
       species?: string;
@@ -48,7 +49,15 @@ export type Change =
       destination: string;
       level?: number;
     }
-  | { action: "box"; id: string; runId: string; boxId?: string; name: string; base: string }
+  | {
+      action: "box";
+      id: string;
+      runId: string;
+      boxId?: string;
+      name: string;
+      style?: BoxStyle;
+      base: string;
+    }
   | Create
   | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; base: string }
   | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
@@ -142,6 +151,7 @@ export function validChange(change: Change) {
     );
   }
   if (change.action === "box") {
+    if (change.style !== undefined && !validStyle(change.style)) return false;
     if (!validBoxName(change.name) || !isUUID(change.id)) return false;
     if (change.boxId === undefined) return change.base === "";
     return (
@@ -167,7 +177,12 @@ export function createRun(change: Create): Run {
   if (change.customGame) run.customGame = { ...change.customGame };
   if (change.rules) run.rules = structuredClone(change.rules);
   if (change.copy?.boxes)
-    run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
+    run.boxes = change.copy.boxes.map(({ id, name, style }) => ({
+      id,
+      name,
+      ...(style && { style }),
+      version: "",
+    }));
   if (change.copy) {
     if (change.copy.journal) run.journal = structuredClone(change.copy.journal);
     run.members = change.copy.members.map(
@@ -215,8 +230,7 @@ export function canLog(run: Run, entry: Entry) {
     return false;
   if (entry.deaths?.length) {
     if (!entry.deaths.every((id) => run.members.some((m) => m.id === id && m.slot))) return false;
-    if (run.boxes.length >= maxBoxes && !run.boxes.some((b) => b.name.toLowerCase() === "dead"))
-      return false;
+    if (run.boxes.length >= maxBoxes && !run.boxes.some(isDead)) return false;
   }
   return true;
 }
@@ -253,7 +267,7 @@ export function applyChange(run: Run, change: Change) {
       });
     }
     if (e.deaths?.length) {
-      let dead = run.boxes.find((b) => b.name.toLowerCase() === "dead");
+      let dead = run.boxes.find(isDead);
       if (!dead) {
         dead = { id: e.id, name: "Dead", version: "" };
         run.boxes.push(dead);
@@ -291,9 +305,15 @@ export function applyChange(run: Run, change: Change) {
     if (change.boxId === undefined) {
       // An unacknowledged creation can already be present after reconnecting.
       if (!box && run.boxes.length < maxBoxes)
-        run.boxes.push({ id: change.id, name: change.name, version: "" });
+        run.boxes.push({
+          id: change.id,
+          name: change.name,
+          ...(change.style && { style: change.style }),
+          version: "",
+        });
     } else if (box) {
       box.name = change.name;
+      if (change.style) box.style = change.style;
       box.version = change.id;
     }
   } else if (change.action === "rules") {

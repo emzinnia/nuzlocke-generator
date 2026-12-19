@@ -1,3 +1,4 @@
+import { boxDescription } from "./box.ts";
 import { redGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { pokemonSuggestions } from "./pokemon-suggestions.ts";
@@ -180,7 +181,7 @@ function display(next: View) {
     const pressed = String(i === selected);
     if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
   });
-  find("#details form").toggleAttribute("hidden", !member);
+  find("#member-form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
   if (member) {
     find("#species").textContent = member.species;
@@ -226,7 +227,7 @@ function display(next: View) {
   } else if (edit && "action" in edit && edit.action === "box") {
     const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);
     find("#conflict p").textContent = box
-      ? "Box name · Shared: " + box.name + ". Yours: " + edit.name + "."
+      ? "Box · Shared: " + boxDescription(box) + ". Yours: " + boxDescription(edit) + "."
       : "Could not save box “" + edit.name + "”.";
     find("#mine").hidden = !box;
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
@@ -346,7 +347,7 @@ for (const [key, input] of fields) {
     else update(key, key === "level" ? level.valueAsNumber : input.value.trim(), base);
   };
 }
-find("#details form").onsubmit = (e) => e.preventDefault();
+find("#member-form").onsubmit = (e) => e.preventDefault();
 find("#up").onclick = () => update("level", view.run.members[selected].level + 1);
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
 find("#retry").onclick = () => (client ? client.retry() : location.reload());

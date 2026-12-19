@@ -507,7 +507,7 @@ ol {
   margin-inline-start: auto;
 }
 main[hidden],
-#box-dialog [hidden],
+#box-form [hidden],
 #run-form [hidden] {
   display: none;
 }
@@ -632,12 +632,10 @@ main[hidden],
 #library:has(+ #run-form[open])::backdrop {
   background: transparent;
 }
-#box-dialog,
 #run-form {
   width: min(390px, 100% - 24px);
   padding: 22px;
 }
-#box-dialog label,
 #run-form label {
   margin-top: 18px;
 }

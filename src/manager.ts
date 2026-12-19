@@ -295,7 +295,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
         if (run)
           change.copy = {
             journal: run.journal,
-            boxes: run.boxes.map(({ id, name }) => ({ id, name })),
+            boxes: run.boxes.map(({ id, name, style }) => ({ id, name, style })),
             members: run.members.map(({ id, species, name, level, slot, box, details }) => ({
               id,
               species,

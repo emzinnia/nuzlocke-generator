@@ -158,7 +158,7 @@
                 </svg>
                 <span><span class="add-prefix">Add <span class="new-word">New </span></span>Pokémon</span>
               </button>
-              <button type="button" id="add-box" aria-haspopup="dialog" aria-controls="box-dialog">
+              <button type="button" id="add-box" aria-expanded="false" aria-controls="box-form">
                 <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
                   <path d="M2 8h12M8 2v12" />
                 </svg>
@@ -172,8 +172,19 @@
                 <span>Spreadsheet Mode</span>
               </button>
             </div>
+            <form id="box-form" aria-label="Box settings" hidden>
+              <label>Box<select id="box-target"></select></label>
+              <label>Box name<input maxlength="32" autocomplete="off" required /></label>
+              <label>Background<select id="box-background"></select></label>
+              <label>Inherit from<select id="box-style"></select></label>
+              <label hidden>Image URL<input id="box-url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off" /></label>
+              <div class="form-actions">
+                <button type="button">Cancel</button>
+                <button type="submit" class="primary">Create box</button>
+              </div>
+            </form>
             <div id="picker"></div>
-            <form>
+            <form id="member-form">
               <div class="member-heading">
                 <img id="member-icon" alt="" />
                 <div><h3 id="species"></h3><div id="member-types"></div></div>
@@ -347,17 +358,6 @@
       <label id="roster-scope" hidden><input type="checkbox" /><span></span></label>
       <div id="pokemon-results"></div>
       <button id="custom-species" hidden></button>
-    </dialog>
-    <dialog id="box-dialog" aria-labelledby="box-heading">
-      <form>
-        <h2 id="box-heading">New box</h2>
-        <label>Box<select></select></label>
-        <label>Box name<input maxlength="32" autocomplete="off" required autofocus /></label>
-        <div class="form-actions">
-          <button type="button">Cancel</button>
-          <button type="submit" class="primary">Create and move</button>
-        </div>
-      </form>
     </dialog>
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">

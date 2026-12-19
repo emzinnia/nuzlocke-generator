@@ -1,3 +1,4 @@
+import { isDead, type Box } from "./box.ts";
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
 import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
@@ -39,7 +40,7 @@ export type Run = {
   rulesVersion?: string;
   deleted: boolean;
   revision: number;
-  boxes: { id: string; name: string; version: string }[];
+  boxes: (Box & { version: string })[];
   members: Member[];
   activity: { id: string; text: string }[];
 };
@@ -89,7 +90,7 @@ export function canRecordCause(run: Run, member: Member) {
   return (
     !!deathFor(run, member.id) ||
     (!member.slot &&
-      place(run, locationOf(member)).toLowerCase() === "dead" &&
+      run.boxes.some((box) => box.id === locationOf(member) && isDead(box)) &&
       (run.journal?.length ?? 0) < maxEntries)
   );
 }

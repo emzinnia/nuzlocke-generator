@@ -1,3 +1,4 @@
+import { validStyle, type Box } from "./box.ts";
 import { validCustomGame, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
@@ -10,7 +11,7 @@ export type Save = {
   customGame?: CustomGame;
   rules?: Rules;
   game?: string; // Absent in schema 1.
-  boxes?: { id: string; name: string }[]; // Schema 3. The first box is the legacy destination.
+  boxes?: Box[]; // Schema 3. The first box is the legacy destination.
   members: {
     id: string;
     species: string;
@@ -22,7 +23,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 9;
+export const schema = 10;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -52,6 +53,7 @@ export function validBoxes(boxes: NonNullable<Save["boxes"]>) {
   const ids = new Set<string>();
   for (const box of boxes) {
     if (!box || typeof box.id !== "string" || (box.id !== "0" && !canonical(box))) return false;
+    if (box.style !== undefined && !validStyle(box.style)) return false;
     if (!validBoxName(box.name) || ids.has(box.id)) return false;
     ids.add(box.id);
   }
@@ -195,7 +197,10 @@ export function encodeSave(save: Save) {
     if (!events) strings.push(entry.id);
     strings.push(entry.text);
   }
-  const configured = !!(save.customGame || save.rules);
+  const boxStyles = save.boxes?.some((b) => b.style)
+    ? save.boxes.map((b) => b.style ?? null)
+    : undefined;
+  const configured = !!(save.customGame || save.rules || boxStyles);
   if (configured || details.length || extended)
     strings.push(
       JSON.stringify({
@@ -203,6 +208,7 @@ export function encodeSave(save: Save) {
         journal: save.journal,
         customGame: save.customGame,
         rules: save.rules,
+        boxStyles,
       }),
     );
   else if (save.journal) strings.push(JSON.stringify(save.journal));
@@ -216,7 +222,7 @@ export function encodeSave(save: Save) {
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
   const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
-  const rulesVersion = save.rules?.unchecked ? schema : save.rules?.preset ? 8 : 7;
+  const rulesVersion = boxStyles ? schema : save.rules?.unchecked ? 9 : save.rules?.preset ? 8 : 7;
   view.setUint16(
     4,
     configured
@@ -317,10 +323,21 @@ export function decodeSave(bytes: Uint8Array): Save {
       );
       save.members[index].details = data;
     }
+    requireValid((version === 10) === (extra.boxStyles !== undefined));
+    if (version === 10) {
+      requireValid(
+        Array.isArray(extra.boxStyles) &&
+          extra.boxStyles.length === boxCount &&
+          extra.boxStyles.some(Boolean),
+      );
+      for (const [i, style] of extra.boxStyles.entries()) {
+        if (style !== null) save.boxes![i].style = style;
+      }
+    }
     if (version >= 7) {
-      requireValid((version === 9) === (extra.rules?.unchecked !== undefined));
+      if (version < 10) requireValid((version === 9) === (extra.rules?.unchecked !== undefined));
       if (version < 9) requireValid((version === 8) === (extra.rules?.preset !== undefined));
-      requireValid(extra.customGame !== undefined || extra.rules !== undefined);
+      requireValid(version === 10 || extra.customGame !== undefined || extra.rules !== undefined);
       if (extra.customGame !== undefined) save.customGame = extra.customGame;
       if (extra.rules !== undefined) save.rules = extra.rules;
     } else requireValid(extra.customGame === undefined && extra.rules === undefined);

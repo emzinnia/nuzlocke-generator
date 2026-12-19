@@ -203,3 +203,20 @@ test("schema 7 preserves custom rosters and rules without sync metadata", () => 
   for (const bad of [null, {}, { ...rules, enabled: ["caps", "caps"] }, { ...rules, notes: "x".repeat(2001) }])
     assert.throws(() => encodeSave({ ...base, rules: bad }));
 });
+
+test("box backgrounds and styles coexist with custom checklists", () => {
+  const style = { background: "https://example.org/beach.png", inheritFrom: "Dead" };
+  const snapshot = {
+    ...save, game: "red", boxes: [{ id: "0", name: "Graveyard", style }],
+    rules: { enabled: [], notes: "No trading", unchecked: [0] },
+  };
+  const bytes = encodeSave(snapshot);
+  assert.equal(bytes[4], 10);
+  assert.deepEqual(decodeSave(bytes), snapshot);
+  bytes[4] = 9;
+  assert.throws(() => decodeSave(bytes));
+  for (const bad of ["unknown", "data:,x", "https://user:password@example.org", "javascript:void(0)"]) {
+    style.background = bad;
+    assert.throws(() => encodeSave(snapshot));
+  }
+});

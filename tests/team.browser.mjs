@@ -897,11 +897,15 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   const group = (p, name) => p.locator("#picker").getByRole("heading", { name, exact: true });
   const nameBox = async (p, action, name) => {
     await p.locator("#slot").selectOption(action);
+    if (action === "new") {
+      await p.locator("#box-style").selectOption("Champs");
+      await p.locator("#box-background").selectOption("stars");
+    }
     await p.getByLabel("Box name").fill(name);
-    await p.locator("#box-dialog [type=submit]").click();
+    await p.locator("#box-form [type=submit]").click();
   };
   assert.deepEqual(await select.locator("option").allTextContents(), [
-    "Party", "Box 1", "New box…", "Rename box…",
+    "Party", "Box 1", "New box…", "Edit box…",
   ]);
   await select.selectOption("new");
   await a.keyboard.press("Escape");
@@ -948,6 +952,10 @@ test("one Party and custom boxes survive offline moves, shared renames and porta
   await titleRun(a, "League");
   await synced(a);
   await group(a, "Hall of Fame").waitFor();
+  await select.selectOption("rename");
+  assert.equal(await a.locator("#box-style").inputValue(),"Champs");
+  assert.equal(await a.locator("#box-background").inputValue(),"stars");
+  await a.keyboard.press("Escape");
   await a.locator("#picker [data-species=Pikachu]").click();
   assert.equal(await select.inputValue(), id);
   await select.selectOption("party");
@@ -986,7 +994,7 @@ test("roster drags move the grabbed member, sync once and cancel without edits",
   assert.equal(await a.locator("ol li").count(), 2);
   await a.locator("#slot").selectOption("new");
   await a.getByLabel("Box name").fill("Champs");
-  await a.locator("#box-dialog [type=submit]").click();
+  await a.locator("#box-form [type=submit]").click();
   await synced(a);
   await pika.dragTo(box);
   await pika.dragTo(party);
@@ -1095,7 +1103,7 @@ test("adding a Pokémon offline works in a named box and the party, including PN
   await p.getByText("Offline", { exact: true }).waitFor();
   await p.locator("#slot").selectOption("new");
   await p.getByLabel("Box name").fill("Reserves");
-  await p.locator("#box-dialog [type=submit]").click();
+  await p.locator("#box-form [type=submit]").click();
   const box = await p.locator("#slot").inputValue();
   await p.locator("#add-pokemon").click();
   await p.locator("#pokemon-dialog select").selectOption(box);
@@ -1404,7 +1412,7 @@ test("guided Red follows a starter, offline encounter, gym death and portable jo
   await titleRun(p, "Kanto");
   await synced(p);
   assert.equal(await p.locator("#picker [data-species]").count(), 0);
-  assert.ok(await p.locator("#details form").isHidden());
+  assert.ok(await p.locator("#member-form").isHidden());
   await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
   await named(p, "Charmander");
   await level(p, 5);
@@ -1991,6 +1999,13 @@ test("Add box creates independent empty boxes online and offline before the firs
   const box = (page, name) => page.locator("#picker").getByRole("group", { name, exact: true });
   await add.click();
   assert.equal(await input.inputValue(), "Box 2");
+  assert.ok(await p.locator("#roster-panel #box-form").isVisible());
+  assert.equal(await p.locator("dialog[open]").count(),0);
+  await p.locator("#box-background").selectOption("url");
+  await p.locator("#box-url").fill("javascript:bad");
+  await input.press("Enter");
+  assert.ok(await p.locator("#box-url").evaluate(el => !el.validity.valid));
+  await p.locator("#box-background").selectOption("sky");
   await input.fill("box 1");
   await input.press("Enter");
   assert.ok(await input.evaluate(el => !el.validity.valid));
