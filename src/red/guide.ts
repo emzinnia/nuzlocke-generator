@@ -1,3 +1,4 @@
+import { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import {
@@ -90,6 +91,14 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   const opponent = get<HTMLInputElement>("opponent");
   const fight = get<HTMLButtonElement>("fight");
   const skip = get<HTMLButtonElement>("skip");
+  const toggle = get<HTMLButtonElement>("analysis");
+  const panel = get("match-analysis");
+  const compare = analysisPanel(panel);
+  toggle.onclick = () => {
+    panel.hidden = !panel.hidden;
+    toggle.ariaPressed = String(!panel.hidden);
+    paint();
+  };
   let run: Run;
   let signature = "";
   let step = steps[0];
@@ -127,6 +136,24 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     info.replaceChildren();
     const complete = done.has(step);
     const boss = !!trainers[step];
+    function starterPicker() {
+      const choice = document.createElement("select");
+      choice.ariaLabel = "Preview starter";
+      for (const s of starters) choice.add(new Option("With " + s, s));
+      choice.value = preview ?? "Bulbasaur";
+      choice.onchange = () => {
+        preview = choice.value;
+        paint();
+      };
+      return choice;
+    }
+    if (!panel.hidden) {
+      const upcoming = steps.slice(steps.indexOf(step)).find((s) => trainers[s] && !done.has(s));
+      const opponentStep = boss ? step : (upcoming ?? "Champion");
+      compare(partyMembers(run.members), opponentStep, starter ?? preview ?? "Bulbasaur");
+      if (!boss && !starter && trainers[opponentStep].length > 1)
+        panel.querySelector("h3")?.after(starterPicker());
+    }
     fight.hidden = step === "Starter" && !complete;
     fight.classList.toggle("primary", boss && !complete);
     skip.hidden = complete || step === "Starter";
@@ -139,15 +166,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     }
     if (boss) {
       if (!starter && trainers[step].length > 1) {
-        const choice = document.createElement("select");
-        choice.ariaLabel = "Preview starter";
-        for (const s of starters) choice.add(new Option("With " + s, s));
-        choice.value = preview ?? "Bulbasaur";
-        choice.onchange = () => {
-          preview = choice.value;
-          paint();
-        };
-        info.append(choice);
+        info.append(starterPicker());
       }
       const team = teamAt(step, starter ?? preview ?? "Bulbasaur");
       const badge = leaderBadges[step];
@@ -161,6 +180,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       details.append(text("small", "Top level " + Math.max(...team.map((m) => m.level))));
       matchup.append(trainerSprite(step), details);
       info.append(matchup);
+      if (!panel.hidden) return;
       for (const m of team) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -208,16 +228,13 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     }
   }
 
-  function edit(battle: boolean) {
+  function editFight() {
     form.reset();
     get("event-error").textContent = "";
     const at = step;
-    const opponentName = battle && trainers[at] && !done.has(at) ? at : "";
-    get("event-title").textContent = battle ? "Log fight" : "Add note";
+    const opponentName = trainers[at] && !done.has(at) ? at : "";
     opponent.value = opponentName;
-    opponent.required = battle;
-    input.required = !battle;
-    get("battle-fields").hidden = !battle;
+    opponent.required = true;
     const party = partyMembers(run.members);
     const list = get("fallen");
     list.replaceChildren();
@@ -243,40 +260,34 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     form.onsubmit = (event) => {
       event.preventDefault();
       const note = input.value.trim();
-      if (battle) {
-        const name = opponent.value.trim();
-        if (!name) return opponent.focus();
-        const fallen = rows.filter(({ box }) => box.checked);
-        const deaths = fallen.map(({ box }) => box.value);
-        const causes = Object.fromEntries(
-          fallen
-            .filter(({ cause }) => cause.value.trim())
-            .map(({ box, cause }) => [box.value, cause.value.trim()]),
-        );
-        const kind = get<HTMLSelectElement>("outcome").value === "win" ? "win" : "loss";
-        if (
-          !submit({
-            kind,
-            step: at,
-            deaths,
-            ...(Object.keys(causes).length ? { causes } : {}),
-            ...(name !== opponentName ? { opponent: name } : {}),
-            ...(note ? { note } : {}),
-          })
-        )
-          return;
-      } else {
-        if (!note) return input.focus();
-        if (!submit({ kind: "note", step: at, note })) return;
-      }
+      const name = opponent.value.trim();
+      if (!name) return opponent.focus();
+      const fallen = rows.filter(({ box }) => box.checked);
+      const deaths = fallen.map(({ box }) => box.value);
+      const causes = Object.fromEntries(
+        fallen
+          .filter(({ cause }) => cause.value.trim())
+          .map(({ box, cause }) => [box.value, cause.value.trim()]),
+      );
+      const kind = get<HTMLSelectElement>("outcome").value === "win" ? "win" : "loss";
+      if (
+        !submit({
+          kind,
+          step: at,
+          deaths,
+          ...(Object.keys(causes).length ? { causes } : {}),
+          ...(name !== opponentName ? { opponent: name } : {}),
+          ...(note ? { note } : {}),
+        })
+      )
+        return;
       dialog.close();
     };
     dialog.showModal();
-    (battle ? opponent : input).focus();
+    opponent.focus();
   }
   dialog.querySelector("button")!.onclick = () => dialog.close();
-  fight.onclick = () => edit(true);
-  get("note").onclick = () => edit(false);
+  fight.onclick = editFight;
 
   function nextStep(after: string) {
     const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
@@ -291,13 +302,25 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
     run = next;
     root.hidden = run.game !== "red" || !!run.customGame || run.deleted;
+    if (switched) {
+      panel.hidden = true;
+      panel.replaceChildren();
+      toggle.ariaPressed = "false";
+    }
     if (dialog.open && (switched || root.hidden)) dialog.close();
     if (root.hidden) {
       signature = "";
       return;
     }
     log = run.journal ?? [];
-    const key = JSON.stringify([run.id, log, run.members.map((m) => [m.id, m.name])]);
+    const key = JSON.stringify([
+      run.id,
+      log,
+      run.members.map((m) => [m.id, m.name]),
+      panel.hidden
+        ? null
+        : partyMembers(run.members).map((m) => [m.id, m.level, m.species, m.details]),
+    ]);
     if (signature === key) return;
     signature = key;
     done = new Set(log.filter(completes).map((e) => e.step));
