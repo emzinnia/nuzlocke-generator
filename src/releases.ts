@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.19",
+    notes: [
+      "Open the Game tab to choose rules and write custom ones for your run.",
+      "Add a custom game when starting or editing a run. Choose its base game and roster generation separately.",
+      "Custom games and rules sync, work offline and travel with copies and exported saves.",
+    ],
+  },
+  {
     version: "2.0.0-beta.18",
     notes: [
       "Evolve now appears only for Pokémon with a known evolution. Use Info → Species for custom changes.",
