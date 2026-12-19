@@ -135,6 +135,8 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
   }
   list.onmousedown = (event) => event.preventDefault();
   input.addEventListener("focus", () => {
+    // Observe visibility only after a newly focused field has scrolled into view.
+    input.scrollIntoView({ block: "nearest", inline: "nearest" });
     const seen = new Set<string>();
     options = [];
     for (const item of choices()) {

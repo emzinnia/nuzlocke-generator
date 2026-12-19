@@ -1846,7 +1846,14 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   assert.ok(await fields("move2").evaluate(e=>e===document.activeElement));
   await fields("move2").fill("Moon Crash");
   await fields("move2").press("Enter");
-  await fields("extraMoves").fill("Tackle, thundErb");
+  // Focus a field below the fold. Suggestions must survive the initial scroll.
+  await p.setViewportSize({ width: 1280, height: 600 });
+  await p.locator("#details").evaluate(panel => { panel.scrollTop = 0; });
+  const extra = fields("extraMoves");
+  assert.ok((await extra.boundingBox()).y > 600);
+  await extra.fill("Tackle, thundErb");
+  const rect = await extra.boundingBox();
+  assert.ok(rect.y >= 0 && rect.y + rect.height <= 601);
   await option("Thunderbolt").click();
   assert.equal(await fields("extraMoves").inputValue(),"Tackle, Thunderbolt");
   await p.locator("#picker [data-member=bulbasaur]").click();
