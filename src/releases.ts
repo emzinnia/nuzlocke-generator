@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.16",
+    notes: [
+      "Use Add box to create an empty box, even before your first catch.",
+      "Evolve in one click or pick a branch from a sprite dropdown. Single-type Pokémon now display their type once.",
+      "Widen the sidebar for paired boxes and stats, a single row of moves and more compact Pokémon details.",
+    ],
+  },
+  {
     version: "2.0.0-beta.15",
     notes: [
       "Edit Pokémon in five compact tabs with a wider sidebar and a separate heading for your selected Pokémon.",
