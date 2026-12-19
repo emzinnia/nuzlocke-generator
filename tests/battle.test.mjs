@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   combatant,
   coverage,
+  hitRange,
+  strongestHit,
   moveInfo,
   multiplier,
   opponentTeam,
@@ -59,4 +61,27 @@ test("recorded moves, custom types and stats take priority and unknowns stay unr
     undefined,
   );
   assert.equal(coverage(foe, combatant({ species: "Custom", level: 5 })), undefined);
+});
+test("Gen I damage rolls use Special, both types, STAB, and per-step rounding", () => {
+  const grass = combatant({ species: "Bulbasaur", level: 13 });
+  const [rock] = opponentTeam("Brock", "Bulbasaur");
+  assert.deepEqual(strongestHit(grass, rock), { name: "Vine Whip", hp: 33, min: 51, max: 60 });
+  assert.deepEqual(hitRange(rock, combatant({ species: "Bulbasaur", level: 8 }), "Tackle"), {
+    name: "Tackle",
+    hp: 26,
+    min: 7,
+    max: 9,
+  });
+  assert.equal(hitRange(grass, rock, "Thunderbolt").max, 0);
+  assert.equal(hitRange(grass, rock, "Leech Seed"), undefined);
+  assert.equal(hitRange(grass, rock, "Seismic Toss"), undefined);
+  assert.equal(hitRange(grass, rock, "Bide"), undefined);
+  assert.equal(
+    strongestHit(combatant({ species: "Custom", level: 4, details: { move1: "Surf" } }), rock),
+    undefined,
+  );
+  const high = combatant({ species: "Pidgey", level: 50, details: { "Atk Stat": "256" } });
+  const foe = combatant({ species: "Charmander", level: 50, details: { "Def Stat": "101" } });
+  assert.equal(hitRange(high, foe, "Tackle").max, 61);
+  assert.equal(hitRange(high, foe, "Explosion").max, 600);
 });

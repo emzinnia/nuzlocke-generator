@@ -115,3 +115,38 @@ export function coverage(attacker: Combatant, defender: Combatant) {
   });
   return attacks.sort((a, b) => b.factor - a.factor)[0];
 }
+
+// One unmodified, non-critical hit. Red applies each type in chart order,
+// truncating after every operation, before rolling 217–255 for damage.
+export function hitRange(attacker: Combatant, defender: Combatant, name: string) {
+  const move = moveInfo(name);
+  if (!move || move.power <= 1 || multiplier(move.type, defender.types) === undefined) return;
+  const physical = move.kind === "Physical";
+  let attack = Number(attacker.stats[physical ? 1 : 4].value);
+  let defense = Number(defender.stats[physical ? 2 : 4].value);
+  const hp = Number(defender.stats[0].value);
+  if (![attack, defense, hp].every((n) => Number.isInteger(n) && n > 0 && n <= 999)) return;
+  if (attack > 255 || defense > 255) {
+    attack = Math.max(1, Math.floor(attack / 4));
+    defense = Math.floor(defense / 4);
+    if (!defense) return;
+  }
+  if (move.name === "Explosion" || move.name === "Self-Destruct")
+    defense = Math.max(1, Math.floor(defense / 2));
+  const level = Math.floor((2 * attacker.level) / 5) + 2;
+  let max = Math.min(997, Math.floor((level * move.power * attack) / defense / 50)) + 2;
+  if (attacker.types.includes(move.type)) max += Math.floor(max / 2);
+  for (const [type, factor] of Object.entries(chart[move.type])) {
+    if (defender.types.includes(type)) max = Math.floor(max * factor);
+  }
+  return { name, hp, min: max < 2 ? max : Math.floor((max * 217) / 255), max };
+}
+
+export function strongestHit(attacker: Combatant, defender: Combatant) {
+  let best: ReturnType<typeof hitRange>;
+  for (const name of attacker.moves) {
+    const hit = hitRange(attacker, defender, name);
+    if (hit && (!best || hit.max > best.max)) best = hit;
+  }
+  return best;
+}
