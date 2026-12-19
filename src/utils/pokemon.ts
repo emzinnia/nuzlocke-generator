@@ -11,8 +11,19 @@ export function searchKey(text: string) {
 
 export const partySize = 6;
 
+export const maxLevel = 255;
+export const maxName = 32;
+export function validName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    !!value &&
+    value === value.trim() &&
+    value.length <= maxName &&
+    !/[\x00-\x1f\uD800-\uDFFF]/u.test(value)
+  );
+}
 export function isLevel(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= maxLevel;
 }
 
 // Slot 0 is the box and can hold more than one Pokémon.

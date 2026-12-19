@@ -1,4 +1,4 @@
-import art from "virtual:roster-art";
+import { artFor } from "../appearance.ts";
 import {
   badges,
   completes,
@@ -27,7 +27,7 @@ const icons = [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth];
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function sprite(species: string) {
   const image = new Image();
-  image.src = art[species].icon;
+  image.src = artFor(species).icon;
   image.alt = "";
   return image;
 }

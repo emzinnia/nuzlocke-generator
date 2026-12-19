@@ -1,3 +1,5 @@
+import { validDetails, type Details } from "./profile.ts";
+import { maxName, maxLevel } from "./utils/pokemon.ts";
 import { validJournal, type Entry } from "./red/journey.ts";
 // Portable snapshots contain gameplay data, never sync IDs, receipts or pending changes.
 export type Save = {
@@ -12,10 +14,11 @@ export type Save = {
     level: number;
     slot: number;
     box?: string;
+    details?: Details;
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 5;
+export const schema = 6;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -56,7 +59,12 @@ export function validate(save: Save) {
 }
 // UUIDs reconstructed from fixed-width bytes are canonical by construction.
 // All IDs, including packed UUIDs, must still be unique within a roster.
-function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
+function checkFields(
+  save: Save,
+  memberUUIDs: boolean,
+  activityUUIDs: boolean,
+  extended = !!save.boxes,
+) {
   requireValid(
     text(save.title, 64) &&
       (save.game === undefined || (text(save.game, 48) && /^[a-z0-9-]+$/.test(save.game))) &&
@@ -74,10 +82,11 @@ function checkFields(save: Save, memberUUIDs: boolean, activityUUIDs: boolean) {
       (memberUUIDs || text(m.id, 64)) &&
         !ids.has(m.id) &&
         text(m.species, 48) &&
-        text(m.name, 16) &&
+        text(m.name, extended ? maxName : 16) &&
         Number.isInteger(m.level) &&
         m.level >= 1 &&
-        m.level <= 100 &&
+        m.level <= (extended ? maxLevel : 100) &&
+        (m.details === undefined || (extended && validDetails(m.details))) &&
         Number.isInteger(m.slot) &&
         m.slot >= 0 &&
         m.slot <= 6 &&
@@ -168,7 +177,11 @@ export function encodeSave(save: Save) {
   });
   const members = save.members.every(canonical);
   const events = save.activity.every(canonical);
-  for (const m of save.members) {
+  const details: [number, Details][] = [];
+  let extended = false;
+  for (const [index, m] of save.members.entries()) {
+    if (m.details) details.push([index, m.details]);
+    if (m.level > 100 || m.name.length > 16) extended = true;
     if (!members) strings.push(m.id);
     strings.push(m.species, m.name);
   }
@@ -176,7 +189,8 @@ export function encodeSave(save: Save) {
     if (!events) strings.push(entry.id);
     strings.push(entry.text);
   }
-  if (save.journal) strings.push(JSON.stringify(save.journal));
+  if (details.length || extended) strings.push(JSON.stringify({ details, journal: save.journal }));
+  else if (save.journal) strings.push(JSON.stringify(save.journal));
   const ids = (members ? save.members.length : 0) + (events ? save.activity.length : 0);
   const bytes = utf8.encode(strings.join("\0"));
   const out = new Uint8Array(
@@ -186,10 +200,18 @@ export function encodeSave(save: Save) {
   const view = new DataView(out.buffer);
   view.setUint32(0, magic);
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
-  const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? schema : 4;
+  const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
   view.setUint16(
     4,
-    save.journal ? journalVersion : save.boxes ? 3 : save.game === undefined ? 1 : 2,
+    details.length || extended
+      ? schema
+      : save.journal
+        ? journalVersion
+        : save.boxes
+          ? 3
+          : save.game === undefined
+            ? 1
+            : 2,
     true,
   );
   view.setUint32(8, out.length, true);
@@ -212,10 +234,7 @@ export function decodeSave(bytes: Uint8Array): Save {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   requireValid(view.getUint32(0) === magic);
   const version = view.getUint16(4, true);
-  if (
-    (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== schema) ||
-    view.getUint16(6, true) !== 0
-  )
+  if (version < 1 || version > schema || view.getUint16(6, true) !== 0)
     throw new Error("Unsupported Nuzlocke file version.");
   const m = view.getUint16(16, true),
     a = view.getUint16(18, true);
@@ -266,6 +285,21 @@ export function decodeSave(bytes: Uint8Array): Save {
     if (location > 6) save.members[i].box = save.boxes![location - 6].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
-  if (version >= 4) save.journal = JSON.parse(fields[k]);
-  return checkFields(save, !!(m & packed), !!(a & packed));
+  if (version === 6) {
+    const extra = JSON.parse(fields[k]);
+    requireValid(Array.isArray(extra?.details) && extra.details.length <= count);
+    for (const pair of extra.details) {
+      requireValid(Array.isArray(pair) && pair.length === 2);
+      const [index, data] = pair;
+      requireValid(
+        Number.isInteger(index) &&
+          index >= 0 &&
+          index < count &&
+          save.members[index].details === undefined,
+      );
+      save.members[index].details = data;
+    }
+    if (extra.journal !== undefined) save.journal = extra.journal;
+  } else if (version >= 4) save.journal = JSON.parse(fields[k]);
+  return checkFields(save, !!(m & packed), !!(a & packed), version === 6);
 }

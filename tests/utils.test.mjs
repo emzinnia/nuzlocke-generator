@@ -36,7 +36,7 @@ test("party helpers leave the roster in save order and allow shared box slots", 
   assert.equal(slotTaken(members, 6, "a"), false);
   assert.equal(slotTaken(members, 6, "b"), true);
   assert.ok(isSlot(0) && isSlot(6) && !isSlot(7));
-  assert.ok(isLevel(1) && isLevel(100) && !isLevel(0) && !isLevel(101));
+  assert.ok(isLevel(1) && isLevel(100) && !isLevel(0) && isLevel(255) && !isLevel(256));
   for (const value of [-1, 1.5, NaN, "2", null]) assert.ok(!isSlot(value) && !isLevel(value));
 });
 

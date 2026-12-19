@@ -2,7 +2,7 @@ import { partyMembers } from "./utils/pokemon.ts";
 import { gridPosition, squareCrop } from "./utils/layout.ts";
 import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
 import type { Member, Run } from "./run.ts";
-import art from "virtual:roster-art";
+import { artFor } from "./appearance.ts";
 import type { Source } from "./renderer/index.ts";
 
 type Picture = {
@@ -17,7 +17,7 @@ const loaded = new Map<string, Promise<Picture>>();
 function picture(species: string): Promise<Picture> {
   const cached = loaded.get(species);
   if (cached) return cached;
-  const { icon, portrait, width, height } = art[species];
+  const { icon, portrait, width, height } = artFor(species);
   const fallback = { source: icon, width, height, pixel: true };
   if (!portrait) return Promise.resolve(fallback);
   const request = fetch(portrait)

@@ -1,6 +1,6 @@
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
-import names from "../reference/pokemon.json" with { type: "json" };
-import { isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
+import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
+import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game } from "./games.ts";
 
 export const team = [
@@ -12,7 +12,7 @@ export const team = [
   { id: "geodude", species: "Geodude", name: "Rocky", level: 9, slot: 6 },
 ];
 type RosterField = "name" | "level" | "slot" | "species";
-export type Field = RosterField | "cause";
+export type Field = RosterField | "cause" | DetailKey;
 export type Edit = {
   runId?: string;
   id: string;
@@ -23,7 +23,8 @@ export type Edit = {
 };
 export type Member = (typeof team)[number] & {
   box?: string;
-  versions: Record<RosterField, string> & { cause?: string };
+  details?: Details;
+  versions: Record<RosterField, string> & Partial<Record<DetailKey | "cause", string>>;
 };
 export type Run = {
   journal?: Entry[];
@@ -63,12 +64,10 @@ export function valid(edit: Edit) {
   )
     return false;
   const v = edit.value;
+  if (isDetail(edit.field)) return !!edit.runId && validDetail(edit.field, v);
   if (edit.field === "cause") return !!edit.runId && (v === "" || validCause(v));
-  if (edit.field === "species") return !!edit.runId && typeof v === "string" && names.includes(v);
-  if (edit.field === "name")
-    return (
-      typeof v === "string" && !!v && v === v.trim() && v.length <= 16 && !/[\x00-\x1f]/.test(v)
-    );
+  if (edit.field === "species") return !!edit.runId && validName(v);
+  if (edit.field === "name") return validName(v);
   if (edit.field === "level") return isLevel(v);
   return edit.field === "slot" && (isSlot(v) || v === "party" || isUUID(v));
 }
@@ -91,6 +90,7 @@ export function canRecordCause(run: Run, member: Member) {
   );
 }
 export function fieldValue(run: Run, member: Member, field: Field) {
+  if (isDetail(field)) return member.details?.[field] ?? "";
   return field === "cause" ? (deathFor(run, member.id)?.causes?.[member.id] ?? "") : member[field];
 }
 export function occupied(run: Run, edit: Edit) {
@@ -127,6 +127,15 @@ export function apply(run: Run, edit: Edit) {
     if (edit.value) (entry.causes ??= {})[m.id] = String(edit.value);
     else if (entry.causes) delete entry.causes[m.id];
     m.versions.cause = edit.id;
+    return;
+  }
+  if (isDetail(edit.field)) {
+    if (edit.value) (m.details ??= {})[edit.field] = String(edit.value);
+    else if (m.details) {
+      delete m.details[edit.field];
+      if (!Object.keys(m.details).length) delete m.details;
+    }
+    m.versions[edit.field] = edit.id;
     return;
   }
   const before = m.name;

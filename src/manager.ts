@@ -1,5 +1,5 @@
 import { starters as redStarters } from "./red/journey.ts";
-import art from "virtual:roster-art";
+import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, games, gameTitle, type Game } from "./games.ts";
 import { gamePicker, showGame } from "./game-picker.ts";
@@ -112,7 +112,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
 
   function sprite(species: string) {
     const image = new Image();
-    image.src = art[species].icon;
+    image.src = artFor(species).icon;
     image.alt = "";
     return image;
   }
@@ -262,13 +262,14 @@ export function manager(client: () => Client, display: (view: View) => void) {
           change.copy = {
             journal: run.journal,
             boxes: run.boxes.map(({ id, name }) => ({ id, name })),
-            members: run.members.map(({ id, species, name, level, slot, box }) => ({
+            members: run.members.map(({ id, species, name, level, slot, box, details }) => ({
               id,
               species,
               name,
               level,
               slot,
               box,
+              details,
             })),
             activity: run.activity,
           };

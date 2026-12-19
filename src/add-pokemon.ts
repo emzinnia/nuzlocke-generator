@@ -63,7 +63,7 @@ export function addPokemon(
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
     if (source) {
-      const choices = nextSpecies[source.species] ?? [];
+      const choices = Object.hasOwn(nextSpecies, source.species) ? nextSpecies[source.species] : [];
       matches = matches.filter(
         (entry) => entry.name !== source!.species && (key || choices.includes(entry.name)),
       );

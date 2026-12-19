@@ -3,7 +3,7 @@ import "./ui/tooltip.ts";
 import { memberLabel } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
-import art from "virtual:roster-art";
+import { artFor } from "./appearance.ts";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { games } from "./games.ts";
@@ -121,7 +121,7 @@ function rosterButton(id: string, species: string) {
   const button = document.createElement("button");
   button.dataset.member = id;
   const image = new Image();
-  image.src = art[species].icon;
+  image.src = artFor(species).icon;
   image.alt = species;
   button.append(image);
   button.dataset.species = species;

@@ -187,7 +187,7 @@ test("new catches have independent IDs and survive full parties, retries, copies
     species: "Eevee",
     destination: "party",
   });
-  assert.equal(log.submit({ ...add(), species: "Missing" }), "invalid");
+  assert.equal(log.submit({ ...add(), species: "  " }), "invalid");
   assert.equal(log.submit(edit("level", 50, crypto.randomUUID())), "invalid");
   assert.equal(log.submit(edit("slot", 0)), "accepted");
   const first = add(),
@@ -218,11 +218,47 @@ test("evolutions keep identity, respect nicknames and conflict separately from l
   const log = openRun(":memory:");
   t.after(() => log.close());
   const evolve = { ...edit("species", "Pidgeotto"), runId: "red" };
-  assert.equal(log.submit({...evolve, value: "Missing"}), "invalid");
+  assert.equal(log.submit({...evolve, value: "a".repeat(33)}), "invalid");
   assert.equal(log.submit(evolve), "accepted");
   assert.equal(log.submit(evolve), "duplicate");
   assert.equal(log.submit({...evolve, id: crypto.randomUUID(), value:"Ditto"}), "conflict");
   assert.equal(log.submit(edit("level", 15)), "accepted");
   const pip = log.state.members[0];
   assert.deepEqual([pip.id, pip.species, pip.name, pip.level], ["pidgey", "Pidgeotto", "Pip", 15]);
+});
+
+test("custom Pokémon details merge per field, clear, copy and replay", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "profile-"));
+  const db = join(dir, "db");
+  let log = openRun(db);
+  t.after(() => {
+    log.close();
+    rmSync(dir, { recursive: true });
+  });
+  const member = crypto.randomUUID();
+  assert.equal(log.submit({ action: "add", id: member, species: "Firfinch", runId: "red",
+    destination: "0", level: 160 }), "accepted");
+  const write = (field, value, base) => ({ ...edit(field, value, member, base), runId: "red" });
+  const move = write("move1", "Spirit Song");
+  assert.equal(log.submit(move), "accepted");
+  assert.equal(log.submit(move), "duplicate");
+  assert.equal(log.submit(write("move2", "Bramble")), "accepted");
+  assert.equal(log.submit(write("move1", "Splash")), "conflict");
+  assert.equal(log.submit(write("species", "Firfalcon")), "accepted");
+  assert.equal(log.submit(write("Atk EV", "400")), "accepted");
+  const copy = { action: "create", id: crypto.randomUUID(), title: "Branch", copy: log.state };
+  assert.equal(log.submit(copy), "accepted");
+  assert.equal(log.submit(write("move1", "", move.id)), "accepted");
+  assert.equal(log.submit(write("move1", "Late")), "conflict");
+  for (const bad of [write("notes", "a".repeat(2001)), write("hidden", "false"),
+    write("constructor", "yes"), write("type1", "a\nb"), write("level", 256),
+    write("ability", 8), write("form", "a\0b")]) assert.equal(log.submit(bad), "invalid");
+  log.close();
+  log = openRun(db);
+  const original = log.state.members.at(-1);
+  assert.equal(original.name, "Firfalcon");
+  assert.deepEqual(original.details, { move2: "Bramble", "Atk EV": "400" });
+  const clone = log.runs.get(copy.id).members.at(-1);
+  assert.equal(clone.details.move1, "Spirit Song");
+  assert.equal(clone.versions.move1, undefined);
 });

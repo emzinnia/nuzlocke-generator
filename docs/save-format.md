@@ -1,6 +1,6 @@
 # Portable Nuzlocke files
 
-The beta writes **NZLK schema 5** for runs with death causes, **schema 4** for other guided runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+The beta writes **NZLK schema 6** for member details, longer nicknames or levels above 100, **schema 5** for runs with death causes, **schema 4** for other guided runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
 
 The snapshot contains a title, a game version, named boxes, members in roster order, up to 12 recent edits and an optional guided journal. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
 
@@ -11,18 +11,18 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 4 | ASCII NZLK |
-| 4 | 2 | Schema version, 1 through 5 |
+| 4 | 2 | Schema version, 1 through 6 |
 | 6 | 2 | Reserved, must be zero |
 | 8 | 4 | Total byte length including header |
 | 12 | 4 | CRC-32 (IEEE) of bytes 16 through EOF |
 | 16 | 2 | Member count, up to 8,192, plus packed-ID bit |
 | 18 | 2 | Activity count, up to 12, plus packed-ID bit |
-| 20 | 1 in schemas 3–5 | Box count (1–250) |
-| 20 in older files, 21 in schemas 3–5 | 2 per member | Level (1–100) then location (0 for first box, 1–6 for party order, 7–255 for additional boxes) |
+| 20 | 1 in schemas 3–6 | Box count (1–250) |
+| 20 in older files, 21 in schemas 3–6 | 2 per member | Level (1–100, or 1–255 in schema 6) then location (0 for first box, 1–6 for party order, 7–255 for additional boxes) |
 
 Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, the game ID from schema 2 onward, the box table from schema 3 onward, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Schemas 4 and 5 end with the journal field. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
 
-Schemas 3–5 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. The second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
+Schemas 3–6 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. The second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
 
 Schema 2 uses the stable lowercase ID from [the game catalog](../src/games.ts), such as `red` or `black-2`. Unknown games are rejected before creating a run. Schema 1 files omit the game field. They still round-trip with the original codec layout and open as Red in the editor.
 
@@ -77,9 +77,9 @@ Columns show median and p95 milliseconds per operation from 31 rotating timed ba
 | 1000 | JSON.gz | 26799 | 2.6 / 4.8 | 1.1 / 1.4 |
 | 1000 | NZLK.gz | 19083 | 1.6 / 2 | 1 / 1.1 |
 
-The six-member fixture uses the Red team template. The larger synthetic rosters repeat those species with deterministic UUIDs, varying levels, mixed Latin and Japanese names and six occupied party slots. Every fixture has 12 synthetic timeline entries. Compression ratios depend on repetition. This measures whole-file serialization in memory. It excludes filesystem latency, database writes, sync, rendering and unimplemented fields such as move sets.
+The six-member fixture uses the Red team template. The larger synthetic rosters repeat those species with deterministic UUIDs, varying levels, mixed Latin and Japanese names and six occupied party slots. Every fixture has 12 synthetic timeline entries. Compression ratios depend on repetition. This measures whole-file serialization in memory. It excludes filesystem latency, database writes, sync, rendering and fields added later such as move sets.
 
-At 546 members NZLK saves 67% over JSON and 48% over tuple JSON. Tuple JSON encoded fastest at that size. Gzipped NZLK gave the smallest file, with higher stream overhead. Use plain NZLK for a compact, checksummed snapshot and keep live edits incremental. The editor accepts up to 8,192 Pokémon from its species list, including multiple catches of the same species.
+At 546 members NZLK saves 67% over JSON and 48% over tuple JSON. Tuple JSON encoded fastest at that size. Gzipped NZLK gave the smallest file, with higher stream overhead. Use plain NZLK for a compact, checksummed snapshot and keep live edits incremental. The editor accepts up to 8,192 Pokémon including custom species and multiple catches of the same species.
 
 ## Schema 4 • Red journey
 
@@ -90,3 +90,9 @@ The offline guide uses [Red wild encounter tables](https://github.com/pret/poker
 ## Schema 5 • Causes of death
 
 The byte layout matches version 4. A battle can carry an optional `causes` object keyed by the IDs in its `deaths` list. Values are trimmed single-line strings of up to 120 UTF-16 code units. An omitted key means no cause was entered. Recording a cause for a manually boxed Pokémon creates a standalone `death` event with step `Dead` and one member ID. Corrections apply to the most recent death of that member and leave previous battles intact. Files without these extensions retain the earlier schema.
+
+## Schema 6 • Pokémon details
+
+The final UTF-8 field is a JSON object with a required `details` array and optional `journal` (same events as schema 5). Each array entry is a pair of zero-based roster index and field map. Indices must be unique and in bounds. The map uses the keys in `src/profile.ts`. Flags use `"1"` when set. Clearing a field removes its key. Values are trimmed strings of up to 120 UTF-16 code units or 2,000 for multiline notes, milestones and custom fields. Nicknames can span 32 units. Each change, including clearing a value, advances only that field’s sync version. Versions stay out of the file.
+
+The editor accepts custom species names up to 32 units. Suggested values and encounter history do not restrict editable fields. A run with no details, standard levels and short names still uses its previous layout.

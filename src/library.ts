@@ -1,7 +1,7 @@
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
-import speciesNames from "../reference/pokemon.json" with { type: "json" };
+import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
-import { isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
+import { validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, type Game } from "./games.ts";
 import {
   apply,
@@ -16,7 +16,6 @@ import {
   type Run,
 } from "./run.ts";
 
-const species = new Set(speciesNames);
 export const maxRoster = 8192;
 
 export type Create = {
@@ -28,7 +27,7 @@ export type Create = {
   copy?: {
     journal?: Entry[];
     boxes?: { id: string; name: string }[];
-    members: (Pick<Run["members"][number], "name" | "level" | "slot" | "box"> & {
+    members: (Pick<Run["members"][number], "name" | "level" | "slot" | "box" | "details"> & {
       id?: string;
       species?: string;
     })[];
@@ -94,13 +93,13 @@ export function validChange(change: Change) {
       if (!m || !isSlot(m.slot) || (m.slot && slots.has(m.slot))) return false;
       if (m.box !== undefined && (m.slot || m.box === "0" || !boxes?.some((b) => b.id === m.box)))
         return false;
+      if (m.details !== undefined && !validDetails(m.details)) return false;
       // Older copy events omit identity and follow the original six in template order.
       if (m.id === undefined && m.species === undefined) {
         if (members.length !== team.length) return false;
       } else if (
         !m.id ||
-        !m.species ||
-        !species.has(m.species) ||
+        !validName(m.species) ||
         (!isUUID(m.id) && !team.some((t) => t.id === m.id))
       )
         return false;
@@ -126,7 +125,7 @@ export function validChange(change: Change) {
   if (change.action === "add") {
     return (
       isUUID(change.id) &&
-      species.has(change.species) &&
+      validName(change.species) &&
       (change.level === undefined || isLevel(change.level)) &&
       (change.destination === "party" || change.destination === "0" || isUUID(change.destination))
     );
@@ -156,15 +155,18 @@ export function createRun(change: Create): Run {
     run.boxes = change.copy.boxes.map(({ id, name }) => ({ id, name, version: "" }));
   if (change.copy) {
     if (change.copy.journal) run.journal = structuredClone(change.copy.journal);
-    run.members = change.copy.members.map(({ id, species, name, level, slot, box }, i) => ({
-      id: id ?? team[i].id,
-      species: species ?? team[i].species,
-      name,
-      level,
-      slot,
-      ...(box ? { box } : {}),
-      versions: { name: "", level: "", slot: "", species: "" },
-    }));
+    run.members = change.copy.members.map(
+      ({ id, species, name, level, slot, box, details }, i) => ({
+        id: id ?? team[i].id,
+        species: species ?? team[i].species,
+        name,
+        level,
+        slot,
+        ...(box ? { box } : {}),
+        ...(details ? { details: { ...details } } : {}),
+        versions: { name: "", level: "", slot: "", species: "" },
+      }),
+    );
   } else {
     for (const member of run.members) {
       member.name = member.species;

@@ -153,3 +153,35 @@ test("schema 3 preserves empty and named boxes with compact per-member reference
   new DataView(bytes.buffer).setUint32(12, crc32(bytes.subarray(16)), true);
   assert.throws(() => decodeSave(bytes));
 });
+
+test("schema 6 stores sparse Pokémon details and preserves an optional journal", () => {
+  const data = {
+    ...save,
+    game: "red",
+    boxes: [{ id: "0", name: "Box" }],
+    members: [
+      team[0],
+      {
+        ...team[1],
+        name: "Long nickname for a hack",
+        level: 255,
+        details: { shiny: "1", type1: "Sound", notes: "First\nSecond 🐦", "HP IV": "42" },
+      },
+    ],
+  };
+  for (const run of [data, { ...data, journal: [] }]) {
+    const bytes = encodeSave(run);
+    assert.equal(bytes[4], 6);
+    assert.deepEqual(decodeSave(bytes), run);
+    const bad = Buffer.from(bytes);
+    const index = bad.indexOf("[[1,");
+    assert.ok(index > 0);
+    bad[index + 2] = 57;
+    bad.writeUInt32LE(crc32(bad.subarray(16)), 12);
+    assert.throws(() => decodeSave(bad));
+  }
+  for (const details of [null, [], { extra: {} }, { shiny: "0" }, { unknown: "test" }])
+    assert.throws(() => encodeSave({ ...data, members: [{ ...team[0], details }] }));
+  const high = { ...data, members: [{ ...team[0], level: 101 }] };
+  assert.deepEqual(decodeSave(encodeSave(high)), high);
+});
