@@ -1,128 +1,133 @@
+#details {
+  --gutter: 16px;
+  padding-inline: var(--gutter);
+}
+#details form {
+  --control-height: 30px;
+  --control-inset: 8px;
+  --control-radius: 6px;
+}
 #details .member-heading {
   display: flex;
-  gap: 9px;
   align-items: center;
-  overflow-wrap: anywhere;
+  gap: 7px;
+  margin: 0 calc(-1 * var(--gutter)) 9px;
+  padding: 7px var(--gutter);
+  background: var(--selected);
+  border-block: 1px solid var(--border);
 }
 #member-icon {
   flex: none;
-  width: 48px;
-  height: 38px;
+  width: 46px;
+  height: 36px;
   object-fit: contain;
   image-rendering: pixelated;
 }
+#details .member-heading div {
+  min-width: 0;
+}
+#details #species,
+#member-types {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 #details #species {
   margin: 0;
-  line-height: 1.25;
+  line-height: 1.2;
+  font-size: 16px;
 }
 #member-types,
-#profile small,
 .stat-grid span {
   font-size: 12px;
   color: var(--muted);
-  font-weight: 400;
 }
-#details form > label {
-  margin-top: 10px;
-}
-#profile {
-  margin-top: 16px;
-}
-#profile details {
-  border-block-start: 1px solid var(--line);
-}
-#profile details[open] {
-  padding-bottom: 16px;
-}
-#profile summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 550;
-  min-height: 42px;
-  cursor: pointer;
-  list-style: none;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-#profile summary::-webkit-details-marker {
-  display: none;
-}
-#profile summary::after {
-  content: "";
-  background: var(--muted);
-  mask: var(--chevron) center / contain no-repeat;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  transform: rotate(-90deg);
-}
-#profile details[open] summary::after {
-  transform: none;
-}
-#profile summary:hover {
-  color: var(--accent);
-}
-#profile small {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: right;
-}
-#profile details[open] small {
-  visibility: hidden;
-}
-.profile-row {
-  display: flex;
-  gap: 8px;
-}
-.profile-row + .profile-row {
-  margin-top: 10px;
-}
-#details #profile label {
+#details form label {
   min-width: 0;
   margin: 0;
-  flex: 1;
+  font-size: 12px;
+}
+#details form label :is(input, select, textarea) {
+  margin-top: 2px;
+  font-size: 13px;
+}
+#details form #slot {
+  padding-left: 8px;
+  gap: 3px;
+}
+.profile-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.level-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.level-row,
+#details form #cause-field,
+.profile-row + .profile-row,
+.stat-grid + .profile-row {
+  margin-top: 7px;
+}
+#profile [role="tablist"] {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin: 7px 0 8px;
+}
+#profile [role="tab"] {
+  flex: auto;
+  height: 33px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  border-radius: 4px 4px 0 0;
+  font-weight: 500;
+  font-size: 12px;
+}
+#profile [role="tab"][aria-selected="true"] {
+  color: var(--text);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 #profile textarea {
   display: block;
   width: 100%;
-  margin-top: 5px;
   border-radius: var(--control-radius);
-  padding: 8px var(--control-inset);
+  padding: 6px var(--control-inset);
   border: 1px solid var(--border);
   background: var(--field);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
   resize: vertical;
 }
-#details #profile .flag {
+#profile .flag {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--text);
-  min-height: 32px;
+  min-height: 28px;
   cursor: pointer;
-  flex: auto;
 }
-#profile .flag input {
+#details form .flag input {
   order: -1;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   margin: 0;
   cursor: pointer;
 }
 .stat-grid {
   display: grid;
   grid-template-columns: auto repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px 6px;
   align-items: center;
   text-align: center;
 }
 .stat-grid input {
-  margin: 0;
   text-align: center;
   padding-inline: 2px;
 }
@@ -136,32 +141,40 @@
 #level {
   padding-inline: 2px;
 }
-@media (max-width: 640px) {
-  #profile textarea {
-    font-size: 16px;
+@container (max-width: 244px) {
+  #profile [role="tab"] {
+    font-size: 11px;
+  }
+  .level-row {
+    gap: 5px;
+  }
+  .step button {
+    padding-inline: 4px;
+  }
+  #details form .flag {
+    gap: 4px;
+    font-size: 11px;
   }
 }
-
-/* Keep the selected Pokémon in view while scrolling through longer sections. */
+@media (max-width: 640px), (pointer: coarse) {
+  #details form {
+    --control-height: 36px;
+  }
+  #details form label :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  #profile [role="tab"] {
+    height: 38px;
+  }
+}
 @media (min-width: 641px) and (min-height: 480px) {
   #details {
-    scroll-padding-top: 68px;
+    scroll-padding-top: 62px;
   }
   #details .member-heading {
     position: sticky;
-    top: -14px;
+    top: -24px;
     z-index: 1;
-    padding: 6px 24px 6px 0;
-    background: var(--surface);
-    box-shadow: 0 -10px 0 8px var(--surface);
-  }
-  #details .member-heading div {
-    min-width: 0;
-  }
-  #details #species,
-  #member-types {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    padding-right: 46px;
   }
 }

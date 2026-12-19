@@ -18,7 +18,7 @@ Use the step menu to preview any area or fight. The guide suggests a route throu
 
 ### Roster
 
-Select a Pokémon to edit its nickname, level (1–255) and location. Expand **Identity**, **Battle**, **Moves**, **Stats**, **Encounter** or **Run & notes** for the rest. Enter or blur commits a field. Escape cancels it. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
+Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels it. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
 For a ROM hack, type a custom species in **Add New Pokémon** or **Identity**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use **Other moves** or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
 

@@ -4,7 +4,7 @@
 #roster-actions {
   display: flex;
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0 0 10px;
 }
 #roster-actions button {
   display: flex;
@@ -40,14 +40,14 @@
   }
 }
 #picker {
-  margin: 0 -4px 18px;
+  margin: 0 -4px 10px;
   padding: 4px;
   max-height: min(44dvh, 450px);
   overflow: auto;
   scrollbar-width: thin;
 }
 #picker [data-location] + [data-location] {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 #picker summary {
   list-style: none;
@@ -83,7 +83,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(38px, 16%), 1fr));
   justify-items: center;
   align-content: start;
-  min-height: clamp(108px, 44cqi, 214px);
+  min-height: clamp(60px, 23cqi, 96px);
   border-radius: 7px;
   margin-top: 6px;
   padding: 6px;

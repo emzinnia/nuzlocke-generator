@@ -1677,7 +1677,7 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
     await field(name).fill(value);
     await field(name).press("Enter");
   };
-  const panel = title => p.locator("#profile summary").filter({ hasText: title });
+  const panel = name => p.getByRole("tab", {name, exact:true});
   await p.locator("#slot").selectOption("0");
   await p.locator("#add-pokemon").click();
   await p.getByRole("searchbox").fill("Firfinch");
@@ -1686,7 +1686,7 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   await p.locator("#level").fill("156");
   await p.locator("#level").press("Enter");
   await p.getByRole("img", { name: /Firfinch Lv. 156/ }).waitFor();
-  await panel("Identity").click();
+  assert.equal(await panel("Info").getAttribute("aria-selected"), "true");
   await edit("type1","Sound");
   await edit("sprite","Pidgey");
   const icon = p.locator("#member-icon");
@@ -1696,13 +1696,12 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   assert.match(await p.locator("#member-types").innerText(), /Sound.*Shiny/);
   await panel("Battle").click();
   await edit("ability","Songbird");
-  await panel("Moves").click();
   await edit("move1","Echo Storm");
   await panel("Stats").click();
   await edit("SpA EV","450");
-  await panel("Encounter").click();
+  await panel("Met").click();
   await edit("met","Echo Falls");
-  await panel("Run & notes").click();
+  await panel("Run").click();
   await field("hidden").check();
   await p.waitForFunction(() => !document.querySelector("canvas").ariaLabel.includes("Firfinch"));
   await field("hidden").uncheck();
@@ -1742,7 +1741,7 @@ test("Pokémon details preserve offline drafts, merge different moves and resolv
   const f = await fixture(t);
   const a = await f.page(), b = await f.page();
   const move = (page,i) => page.locator('[name=move'+i+']');
-  for (const page of [a,b]) await page.locator("#profile summary").filter({hasText:"Moves"}).click();
+  for (const page of [a,b]) await page.getByRole("tab", {name:"Battle"}).click();
   await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await a.context().setOffline(true);
   await a.getByText("Offline",{exact:true}).waitFor();
@@ -1750,7 +1749,8 @@ test("Pokémon details preserve offline drafts, merge different moves and resolv
   await move(a,1).press("Enter");
   await a.getByText("Offline · saved here").waitFor();
   await a.reload();
-  await a.locator("#profile summary").filter({hasText:"Sunray"}).click();
+  await a.getByRole("tab", {name:"Battle"}).click();
+  assert.equal(await move(a,1).inputValue(),"Sunray");
   await move(b,2).fill("Gust");
   await move(b,2).press("Enter");
   await synced(b);
@@ -1766,4 +1766,29 @@ test("Pokémon details preserve offline drafts, merge different moves and resolv
   await a.locator("#conflict").getByText(/Move 1.*Shared.*Draft/).waitFor();
   await a.locator("#mine").click();
   await b.waitForFunction(() => document.querySelector("[name=move1]").value === "Draft");
+});
+
+test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebars", async (t) => {
+  const p = await (await fixture(t)).page();
+  const sidebar = p.locator("#details");
+  await p.setViewportSize({width:1280,height:900});
+  assert.equal((await sidebar.boundingBox()).width,314);
+  const heading = p.locator(".member-heading");
+  assert.equal((await heading.boundingBox()).width,314);
+  const tabs = p.getByRole("tab");
+  await tabs.first().press("ArrowRight");
+  await p.getByRole("tabpanel",{name:"Battle"}).waitFor();
+  await tabs.nth(1).press("End");
+  await p.getByRole("tabpanel",{name:"Run"}).waitFor();
+  await tabs.last().press("ArrowRight");
+  await p.getByRole("tabpanel",{name:"Info"}).waitFor();
+  await p.getByRole("separator", { name: "Pokémon details" }).press("Home");
+  for (const width of [1280,320]) {
+    await p.setViewportSize({width,height:760});
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      assert.equal(await p.getByRole("tabpanel").count(),1);
+      assert.ok(await sidebar.evaluate(el=>el.scrollWidth <= el.clientWidth));
+    }
+  }
 });

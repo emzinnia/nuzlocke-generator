@@ -46,61 +46,47 @@ const suggestions = {
 };
 type Key = DetailKey | "species";
 type Control = HTMLInputElement | HTMLTextAreaElement;
-type Section = {
-  title: string;
-  rows: Key[][];
-  summary: (d: Details) => string;
-};
-const join = (...items: (string | undefined)[]) => items.filter(Boolean).join(" · ");
-const sections: Section[] = [
+const sections: { title: string; rows: Key[][] }[] = [
   {
-    title: "Identity",
+    title: "Info",
     rows: [
-      ["species"],
-      ["form", "gender"],
+      ["species", "form"],
       ["type1", "type2"],
-      ["sprite", "number"],
+      ["gender", "number"],
+      ["sprite"],
       ["shiny", "alpha"],
     ],
-    summary: (d) => join(d.form, d.gender, d.shiny && "Shiny", d.alpha && "Alpha"),
   },
   {
     title: "Battle",
-    rows: [["ability"], ["item"], ["nature", "teraType"], ["friendship"]],
-    summary: (d) => join(d.ability, d.item, d.nature),
-  },
-  {
-    title: "Moves",
-    rows: [["move1"], ["move2"], ["move3"], ["move4"], ["extraMoves"]],
-    summary: (d) => join(d.move1, d.move2, d.move3, d.move4, d.extraMoves),
-  },
-  { title: "Stats", rows: [], summary: (d) => join(...stats.map((s) => d[`${s} Stat`])) },
-  {
-    title: "Encounter",
     rows: [
-      ["met"],
-      ["metLevel", "method"],
-      ["ball"],
-      ["origin"],
-      ["metDate"],
+      ["ability", "nature"],
+      ["item", "teraType"],
+      ["move1", "move2"],
+      ["move3", "move4"],
+      ["extraMoves"],
+    ],
+  },
+  { title: "Stats", rows: [["friendship"]] },
+  {
+    title: "Met",
+    rows: [
+      ["met", "metLevel"],
+      ["method", "ball"],
+      ["origin", "metDate"],
       ["tradedFor"],
       ["gift", "egg"],
     ],
-    summary: (d) => join(d.met, d.metLevel && "Lv. " + d.metLevel, d.method),
   },
   {
-    title: "Run & notes",
+    title: "Run",
     rows: [
+      ["status", "linkedTo"],
+      ["badges", "deathDate"],
       ["mvp", "hidden"],
-      ["status"],
-      ["linkedTo"],
-      ["badges"],
-      ["checkpoints"],
-      ["deathDate"],
       ["notes"],
-      ["extra"],
+      ["checkpoints", "extra"],
     ],
-    summary: (d) => join(d.mvp && "MVP", d.hidden && "Hidden", d.status, d.notes, d.extra),
   },
 ];
 
@@ -158,13 +144,36 @@ export function pokemonDetails() {
     return label;
   }
 
-  const summaries = sections.map((section) => {
-    const panel = document.createElement("details");
-    const summary = document.createElement("summary");
-    const hint = document.createElement("small");
-    summary.append(section.title, hint);
-    panel.append(summary);
-    if (!section.rows.length) {
+  const tabs = document.createElement("div");
+  tabs.role = "tablist";
+  tabs.ariaLabel = "Pokémon information";
+  root.append(tabs);
+  const pages = sections.map((section, i) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.role = "tab";
+    tab.textContent = section.title;
+    tab.id = "profile-tab-" + i;
+    const panel = document.createElement("div");
+    panel.id = "profile-panel-" + i;
+    panel.role = "tabpanel";
+    panel.setAttribute("aria-labelledby", tab.id);
+    tab.setAttribute("aria-controls", panel.id);
+    tabs.append(tab);
+    tab.onclick = () => activate(i);
+    tab.onkeydown = (event) => {
+      const last = sections.length - 1;
+      let next = i;
+      if (event.key === "ArrowRight") next = i === last ? 0 : i + 1;
+      else if (event.key === "ArrowLeft") next = i === 0 ? last : i - 1;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      else return;
+      event.preventDefault();
+      activate(next);
+      pages[next].tab.focus();
+    };
+    if (section.title === "Stats") {
       const grid = document.createElement("div");
       grid.className = "stat-grid";
       for (const title of ["", ...columns]) {
@@ -186,8 +195,16 @@ export function pokemonDetails() {
       panel.append(group);
     }
     root.append(panel);
-    return hint;
+    return { tab, panel };
   });
+  function activate(index: number) {
+    pages.forEach(({ tab, panel }, i) => {
+      tab.ariaSelected = String(i === index);
+      tab.tabIndex = i === index ? 0 : -1;
+      panel.hidden = i !== index;
+    });
+  }
+  activate(0);
 
   function show(run: Run, member: Member) {
     const { species, details = {} } = member;
@@ -209,12 +226,13 @@ export function pokemonDetails() {
     const display = { ...defaults, ...details };
     const src = artFor(species, details).icon;
     if (icon.getAttribute("src") !== src) icon.src = src;
-    subtitle.textContent = join(
+    subtitle.textContent = [
       [display.type1, display.type2].filter((t) => t && t !== "None").join(" / "),
       details.mvp && "MVP",
       details.shiny && "Shiny",
-    );
-    summaries.forEach((hint, i) => (hint.textContent = sections[i].summary(display)));
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   return { controls, show };
 }
