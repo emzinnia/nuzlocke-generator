@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.15",
+    notes: [
+      "Edit Pokémon in five compact tabs with a wider sidebar and a separate heading for your selected Pokémon.",
+      "Find species by name or Dex number and search moves, items, encounters and more offline. Suggestions also include custom values from your run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.14",
     notes: [
       "Expand a Pokémon’s details to edit identity, battle traits, moves, stats, encounter history and run notes.",
