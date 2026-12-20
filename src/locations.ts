@@ -53,7 +53,6 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   const boxSelect = form.querySelector("select")!;
   const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
   let run: Run, member: Member;
-  let previous = "";
 
   function move(destination: string, source = member, base = source.versions.slot) {
     if (destination === "party" && !openPartySlot(run.members)) return false;
@@ -167,21 +166,23 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   }
   form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => close();
 
-  return (next: Run, selected: Member) => {
+  return (next: Run, selected: Member, locationsChanged: boolean) => {
     if (run?.id !== next.id || next.deleted) {
       form.hidden = true;
       addBox.ariaExpanded = "false";
     }
+    const previous = run;
     run = next;
     member = selected;
     addBox.disabled = run.boxes.length >= maxBoxes;
-    const signature = JSON.stringify([
-      run.id,
-      run.deleted,
-      run.boxes,
-      run.members.map((m) => [m.id, m.species, m.slot, m.box]),
-    ]);
-    if (signature !== previous) {
+    // Keep selection, drag targets and folded boxes intact across ordinary edits.
+    if (
+      previous?.id !== run.id ||
+      previous.deleted !== run.deleted ||
+      locationsChanged ||
+      (previous.boxes !== run.boxes &&
+        JSON.stringify(previous.boxes) !== JSON.stringify(run.boxes))
+    ) {
       cancelDrag();
       const folded = new Set(
         Array.from(
@@ -191,7 +192,6 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       );
       if (run.id !== picker.dataset.run) folded.clear();
       picker.dataset.run = run.id;
-      previous = signature;
       const options = run.boxes.map((box) => new Option(box.name, box.id));
       if (run.boxes.length < maxBoxes) options.push(new Option("New box…", "new"));
       options.push(new Option("Edit box…", "rename"));

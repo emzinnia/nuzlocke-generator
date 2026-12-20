@@ -66,6 +66,8 @@ Run edits and their reversals sync through the same offline queue. Undo skips ch
 
 Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
 
+When someone edits a name, level or sprite, only the affected roster buttons refresh. Each editor keeps their own selection. A change to the party, box layout or species rebuilds those groups.
+
 Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels an edit when suggestions are closed. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
 In **Info**, choose ♂, ♀, **Neutral** or **None**. Neutral records a genderless Pokémon. None clears the field.

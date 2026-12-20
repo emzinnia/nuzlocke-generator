@@ -286,7 +286,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   dialog.querySelector("button")!.onclick = () => dialog.close();
   fight.onclick = editFight;
 
-  return (next: Run) => {
+  return (next: Run, namesChanged: boolean) => {
     const switched =
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
     const previousCustom = run?.customGame?.name;
@@ -308,12 +308,11 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     const key = JSON.stringify([
       run.id,
       log,
-      run.members.map((m) => [m.id, m.name]),
       !panel.open
         ? null
         : partyMembers(run.members).map((m) => [m.id, m.level, m.species, m.details]),
     ]);
-    if (signature === key) return;
+    if (!namesChanged && signature === key) return;
     signature = key;
     const { done: completed, starter: picked, recent, next: suggested, nextBoss } = progress(log);
     done = completed;

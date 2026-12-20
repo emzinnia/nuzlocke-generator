@@ -227,3 +227,47 @@ test("four editors converge through a slot race, lost receipt, offline undo and 
   assert.deepEqual(await response.json(), recovered);
   assert.deepEqual(errors, []);
 });
+
+test("remote field edits update just the changed roster row and keep selection local", async (t) => {
+  const f = await fixture(t);
+  const pages = await Promise.all([f.page(), f.page()]);
+  const [writer, reader] = pages;
+  const pip = reader.locator("#picker [data-member=pidgey]");
+  const sprite = pip.locator("img");
+  const original = await sprite.getAttribute("src");
+  await reader.locator("#picker [data-member=bulbasaur]").click();
+  await reader.evaluate(() => {
+    const button = document.querySelector("#picker [data-member=geodude]");
+    const party = button.closest("details");
+    const query = button.querySelector.bind(button);
+    let reads = 0;
+    button.querySelector = (selector) => {
+      if (selector === "img") reads++;
+      return query(selector);
+    };
+    window.untouched = () => [button.isConnected, button.closest("details") === party, reads];
+  });
+  await set(writer, "pidgey", "level", 42);
+  await set(writer, "pidgey", "name", "Bird");
+  await set(writer, "pidgey", "egg", "1");
+  await converge(pages, 3);
+  assert.deepEqual(await reader.evaluate(() => window.untouched()), [true, true, 0]);
+  assert.equal(await pip.getAttribute("data-tooltip"), "Bird (Pidgey) · Lv. 42");
+  assert.notEqual(await sprite.getAttribute("src"), original);
+  assert.equal(await reader.locator("#name").inputValue(), "Fern");
+  assert.equal(await pip.getAttribute("aria-pressed"), "false");
+  await pip.click();
+  assert.equal(await reader.locator("#picker [aria-pressed=true]").count(), 1);
+  assert.equal(await reader.locator("#name").inputValue(), "Bird");
+  assert.equal(await reader.locator("#level").inputValue(), "42");
+  assert.equal(await writer.evaluate(() => window.nuzlocke.v1.undo()), true);
+  await converge(pages, 4);
+  assert.equal(await sprite.getAttribute("src"), original);
+  await set(writer, "pidgey", "species", "Pidgeotto");
+  await set(writer, "pidgey", "slot", 0);
+  await converge(pages, 6);
+  assert.equal(await sprite.getAttribute("alt"), "Pidgeotto");
+  assert.equal(await pip.getAttribute("aria-pressed"), "true");
+  assert.equal(await pip.evaluate((button) => button.closest("details").dataset.location), "0");
+  assert.equal(await reader.locator("#slot").inputValue(), "0");
+});

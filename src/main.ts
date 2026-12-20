@@ -11,6 +11,7 @@ import { maxLevel, maxName, memberLabel } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
 import { artFor } from "./appearance.ts";
+import { memberPosition } from "./positions.ts";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { moveName } from "./move-catalog.ts";
@@ -32,6 +33,7 @@ import {
   occupied,
   valid,
   type Field,
+  type Member,
 } from "./run.ts";
 import { stylePanel } from "./themes/panel.ts";
 import { preview, downloadPortrait } from "./result.ts";
@@ -177,28 +179,55 @@ function rosterButton(id: string, species: string) {
   return button;
 }
 
+function refreshButton(i: number, member: Member) {
+  const { id, species } = member;
+  if (buttons[i]?.dataset.member !== id || buttons[i].dataset.species !== species)
+    buttons[i] = rosterButton(id, species);
+  const button = buttons[i];
+  const image = button.querySelector("img")!;
+  const src = artFor(species, member.details).icon;
+  if (image.getAttribute("src") !== src) image.src = src;
+  const label = memberLabel(member);
+  if (button.dataset.tooltip !== label) {
+    button.dataset.tooltip = label;
+    button.dataset.label = label.split(" · Lv. ")[0];
+    button.dataset.level = "Lv. " + member.level;
+  }
+}
+
 let keepConflict: (() => void) | undefined;
 const changes = new EventTarget();
 function display(next: View) {
-  if (view?.run.id !== next.run.id) {
+  const previous = view?.run;
+  const oldSelection = selected;
+  if (previous?.id !== next.run.id) {
     selectedId = next.run.members.find((m) => m.slot === 1)?.id ?? next.run.members[0]?.id ?? "";
     if (view) find("#zoom-reset").click();
   }
   view = next;
-  selected = Math.max(
-    0,
-    view.run.members.findIndex((m) => m.id === selectedId),
-  );
+  selected = Math.max(0, memberPosition(view.run.members, selectedId));
   buttons.length = view.run.members.length;
-  view.run.members.forEach(({ id, species }, i) => {
-    if (buttons[i]?.dataset.member !== id || buttons[i].dataset.species !== species)
-      buttons[i] = rosterButton(id, species);
-    const image = buttons[i].querySelector("img")!;
-    const src = artFor(species, view.run.members[i].details).icon;
-    if (image.getAttribute("src") !== src) image.src = src;
-  });
+  let locationsChanged = previous?.members.length !== buttons.length;
+  let namesChanged = locationsChanged;
+  // changedRun copies only edited members. Unchanged rows need no DOM reads,
+  // even on a transition from optimistic to locally saved to confirmed.
+  for (let i = 0; i < buttons.length; i++) {
+    const member = view.run.members[i];
+    const old = previous?.members[i];
+    if (member !== old) {
+      namesChanged ||= old?.id !== member.id || old.name !== member.name;
+      locationsChanged ||=
+        old?.id !== member.id ||
+        old.species !== member.species ||
+        old.slot !== member.slot ||
+        old.box !== member.box;
+      refreshButton(i, member);
+    } else if (selected === oldSelection || (i !== oldSelection && i !== selected)) continue;
+    const pressed = String(i === selected);
+    if (buttons[i].ariaPressed !== pressed) buttons[i].ariaPressed = pressed;
+  }
   editor.show(view.run);
-  showGuide(view.run);
+  showGuide(view.run, namesChanged);
   showAdd(view.run);
   const member = view.run.members[selected];
   status.textContent = view.status;
@@ -207,16 +236,6 @@ function display(next: View) {
   find("#retry").hidden = view.status !== "Save failed";
   find("#presence").hidden = !view.count;
   find("#count").textContent = String(view.count);
-  buttons.forEach((button, i) => {
-    const label = memberLabel(view.run.members[i]);
-    if (button.dataset.tooltip !== label) {
-      button.dataset.tooltip = label;
-      button.dataset.label = label.split(" · Lv. ")[0];
-      button.dataset.level = "Lv. " + view.run.members[i].level;
-    }
-    const pressed = String(i === selected);
-    if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
-  });
   find("#member-form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
   if (member) {
@@ -233,7 +252,7 @@ function display(next: View) {
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
     find<HTMLButtonElement>("#up").disabled = member.level >= maxLevel;
   }
-  showLocations(view.run, member);
+  showLocations(view.run, member, locationsChanged);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
   find("ol").replaceChildren(
