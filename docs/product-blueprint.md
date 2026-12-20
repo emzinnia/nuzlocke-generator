@@ -109,6 +109,8 @@ Allow automatic updates for selected fields such as level. Keep player-authored 
 
 ## Studio, images and streaming
 
+See the [streaming plan and storyboard](streaming.md) for the local OBS workflow, theme controls, spoiler rules and verification steps.
+
 Design once against a selected team, checkpoint or trainer. Use the same rendering rules for preview, exported images and live scenes. Keep the editor controls outside the output.
 
 The [rendering engine](image-rendering.md) uses WebGPU for previews, with WebGL 2 and Canvas 2D fallbacks. It exports PNGs with Canvas 2D in a worker when available. Check visual quality, export timing and collaboration latency together before shipping Studio.

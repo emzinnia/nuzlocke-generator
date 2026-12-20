@@ -181,6 +181,8 @@ Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine
 
 ## Planning v2
 
+Explore [OBS and streaming](docs/streaming.md) and open the [interactive layout storyboard](docs/streaming-preview.html) locally in a browser. The storyboard uses example data and leaves your saves untouched.
+
 The [save and sync proposal](docs/run-saves.md) covers offline edits, conflicts and recovery. The [IndexedDB experiment](docs/save-writes.md) measures the local write step.
 
 Start by [proving real-time collaboration on two devices](docs/build-order.md#real-time-collaboration-proof). The [product blueprint](docs/product-blueprint.md) describes the proposed player experience. The [build order](docs/build-order.md) defines milestones and acceptance tests.

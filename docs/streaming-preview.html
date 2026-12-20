@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Streaming storyboard · Nuzlocke Generator</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#0a0b0b; color:#f6f6f4; font:15px/1.45 system-ui,sans-serif }
+  main { width:min(1110px,94%); margin:4vh auto }
+  header, footer, nav, .choices, .stats, .row, .summary { display:flex; align-items:center }
+  header, footer, nav { justify-content:space-between; gap:14px; flex-wrap:wrap }
+  header { padding-bottom:18px }
+  h1 { margin:0; font-size:clamp(22px,3vw,30px); letter-spacing:-.04em }
+  small, footer, p { color:#b2b9b6 }
+  small { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.12em }
+  .choices { gap:3px; padding:3px; background:#191c1b; border-radius:10px }
+  button, select { font:inherit; font-size:14px; border:0; color:#c2cac5; background:none;
+    padding:7px 13px; border-radius:7px; cursor:pointer }
+  select { color-scheme:dark; background:#191c1b }
+  button:hover { background:#2c302f }
+  button[aria-pressed=true] { color:#10281e; background:#c1e9cc; font-weight:600 }
+  button:focus-visible, select:focus-visible { outline:2px solid #9ce3b5 }
+  footer { padding:13px 0 18px; font-size:13px; border-bottom:1px solid #292c2b }
+  footer div { display:flex; align-items:center; flex-wrap:wrap; gap:14px }
+  label { display:flex; align-items:center; gap:5px }
+  input { accent-color:#c1e9cc }
+  nav { margin-top:20px }
+  p { margin:8px 0; font-size:14px }
+  #stage { container-type:inline-size; position:relative; aspect-ratio:16/9; overflow:hidden; isolation:isolate;
+    background:#080d12; border-radius:12px; box-shadow:0 0 0 1px #333; color:var(--text);
+    --paper:#080a0b; --tile:#161b1c; --text:#f4f7f6; --muted:#acb7b8; --accent:#a4e4b9; --radius:.9cqw }
+  #stage[data-look=paper] { --paper:#f6f0df; --tile:#e8e0ca; --text:#23251d; --muted:#565944; --accent:#8d3c25; --radius:.24cqw }
+  #stage[data-look=retro] { --paper:#182b3d; --tile:#234256; --text:#fff8d6; --muted:#9fdbcf; --accent:#ffce72;
+    --radius:0; font-family:ui-monospace,monospace }
+  #capture { position:absolute; inset:0 37.5% 0 0; display:grid; place-items:center; background:#101626; z-index:-1 }
+  #capture svg { position:absolute; inset:0; width:100%; height:100% }
+  #capture span { position:relative; font:500 1.45cqw system-ui; padding:.7cqw 1.4cqw; border-radius:4cqw;
+    background:#131b32be; color:#fffbf0; border:1px solid #ffffff35 }
+  #overlay { position:absolute; inset:0 0 0 62.5%; background:var(--paper); padding:2cqw; display:grid;
+    grid-template-rows:auto 1fr auto; gap:1.45cqw; font-size:2cqw }
+  .summary { justify-content:space-between; font-weight:700; letter-spacing:-.04em; font-size:2.4cqw }
+  .summary span { font-size:1.45cqw; color:var(--accent); letter-spacing:.015em }
+  .party { display:grid; grid-template-rows:repeat(6,1fr); gap:.55cqw; min-height:0 }
+  .row { gap:1.2cqw; padding:0 1.4cqw 0 .4cqw; background:var(--tile); border-radius:var(--radius); min-width:0 }
+  .row img { width:6.7cqw; height:5.2cqw; object-fit:contain; image-rendering:pixelated }
+  .row b { font-weight:650; letter-spacing:-.02em }
+  .row em { margin-left:auto; font:600 1.55cqw ui-monospace,monospace; color:var(--accent) }
+  .row.empty { background:none; border:1px dashed var(--muted); opacity:.55; justify-content:center; font-size:1.4cqw }
+  .stats { justify-content:space-between; font-size:1.4cqw; color:var(--muted) }
+  .stats b { color:var(--text); font-size:1.8cqw; margin-left:.4cqw }
+  .stats .loss { color:var(--accent) }
+  [data-layout=strip] #capture { inset:0 }
+  [data-layout=strip] #overlay { inset:auto 1.4cqw 1.4cqw; padding:.5cqw; gap:0;
+    background:transparent; font-size:1.6cqw; grid-template-rows:auto }
+  [data-layout=strip] :is(.summary,.stats) { display:none }
+  [data-layout=strip] .party { grid-template-rows:1fr; grid-template-columns:repeat(6,1fr) }
+  [data-layout=strip] .row { flex-direction:column; gap:.2cqw; padding:.6cqw; background:var(--paper); border:0; opacity:.96; min-height:10.6cqw }
+  [data-layout=strip] .row em { margin:0; font-size:1.2cqw }
+  [data-layout=strip] .row.empty { opacity:.55 }
+  [data-layout=break] #capture { display:none }
+  [data-layout=break] #overlay { inset:0; padding:3cqw 6cqw; gap:2cqw; font-size:2.5cqw }
+  [data-layout=break] .summary { font-size:4cqw }
+  [data-layout=break] .summary span { font-size:2.4cqw }
+  [data-layout=break] .party { grid-template-columns:repeat(3,1fr); grid-template-rows:1fr 1fr; gap:1cqw }
+  [data-layout=break] .row { flex-direction:column; justify-content:center; gap:0; padding:0 }
+  [data-layout=break] .row img { width:12cqw; height:9cqw }
+  [data-layout=break] .row em { margin:0 }
+  [data-layout=break] .stats { font-size:2cqw }
+  [data-layout=break] .stats b { font-size:2.6cqw }
+  @media (max-width:540px) {
+    button,select { font-size:12px; padding:7px 9px }
+    .choices { flex:auto }
+    button { flex:auto }
+    footer div { gap:8px }
+  }
+</style>
+<main>
+  <header>
+    <div><small>Nuzlocke Generator &nbsp; / &nbsp; Storyboard</small><h1>What viewers see</h1></div>
+    <div role="group" aria-label="Layout" class="choices" id="layout">
+      <button value="rail" aria-pressed="true">Side panel</button>
+      <button value="strip" aria-pressed="false">Party strip</button>
+      <button value="break" aria-pressed="false">Intermission</button>
+    </div>
+  </header>
+  <section id="stage" data-layout="rail" data-look="night" aria-label="Example broadcast">
+    <div id="capture" aria-hidden="true">
+      <svg viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#293957"/><stop offset=".42" stop-color="#da8076"/>
+            <stop offset=".64" stop-color="#ffce8e"/><stop offset="1" stop-color="#1e4143"/>
+          </linearGradient>
+          <path id="fir" d="M0 0l-11 26 5-2-12 24 8-4-15 29 9-4-13 28h58L16 69l9 4-15-29 8 4-12-24 5 2Z"/>
+        </defs>
+        <path fill="url(#sky)" d="M0 0h1000v900H0z"/>
+        <circle cx="685" cy="395" r="135" fill="#ffe6a9"/>
+        <g fill="#ffdec2" opacity=".5"><path d="M0 306l310 15L0 328zM520 371l480-30v15zM0 225l444 4-82 6zM638 179l362-12v8z"/></g>
+        <path fill="#95596b" d="M0 418l165-81 133 110 125-36 150 99 150-60 94-47 66 13 117-77v561H0z"/>
+        <path fill="#55506c" d="M0 359l115 46 186 158 137-52 207 41 99-47 62-6 194-84v485H0z"/>
+        <path fill="#2b374d" d="M0 538l179 33 141 67 270-26 170-63 240-57v408H0z"/>
+        <g id="forest"></g>
+      </svg>
+      <span>Game capture</span>
+    </div>
+    <div id="overlay">
+      <div class="summary">Red <span>Attempt 03</span></div>
+      <div class="party"></div>
+      <div class="stats"><span>Badges <b>1 / 8</b></span><span>Cap <b>21</b></span><span>Losses <b id="losses">0</b></span></div>
+    </div>
+  </section>
+  <footer>
+    <div>
+      <label>Theme <select id="look"><option value="night">Midnight</option><option value="paper">Paper</option><option value="retro">Retro</option></select></label>
+      <label><input id="names" type="checkbox" checked> Nicknames</label>
+      <label><input id="levels" type="checkbox" checked> Levels</label>
+    </div>
+    <span id="size"></span>
+  </footer>
+  <nav aria-label="Story moment">
+    <strong>Route 3 · Pip faints</strong>
+    <div role="group" aria-label="Moment" class="choices" id="moment">
+      <button value="before" aria-pressed="true">Before</button>
+      <button value="held" aria-pressed="false">Loss held</button>
+      <button value="shown" aria-pressed="false">Revealed</button>
+    </div>
+  </nav>
+  <p id="description" aria-live="polite"></p>
+  <p>Illustrative data only. The landscape stands in for a game capture underneath the transparent source.</p>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const forest = byId("forest");
+  for (const [offset, fill] of [[600, "#1e2d3f"], [703, "#111e2b"], [825, "#0b151e"]]) {
+    const slope = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    slope.setAttribute("d", "M0 " + (offset-71) + "l500 132 500-132v450H0Z");
+    slope.setAttribute("fill", fill);
+    forest.append(slope);
+    for (let i = 0; i < 67; i++) {
+      const tree = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      tree.setAttribute("href", "#fir");
+      tree.setAttribute("fill", fill);
+      const y = offset - Math.abs(33-i)*4 + Math.sin(i*57+offset)*20;
+      tree.setAttribute("transform", "translate(" + i*16 + " " + y + ") scale(.8 1.12)");
+      forest.append(tree);
+    }
+  }
+  const sample = [
+    ["bulbasaur","Moss",15], ["pidgey","Pip",12], ["nidoran-m","Fig",11],
+    ["butterfree","Luna",13], ["beedrill","Buzz",10], ["spearow","Rue",7]
+  ];
+  const stage = byId("stage");
+  let moment = "before";
+  let lastFrame;
+  function paint() {
+    const revealed = moment === "shown";
+    byId("description").textContent = {
+      before: "The audience sees Pip in slot two. The streamer holds the overlay before the fight.",
+      held: "The tracker has recorded the loss. The audience still sees the entire pre-fight scene.",
+      shown: "The streamer releases the update. Slot two clears and the loss count changes together. The cause stays private."
+    }[moment];
+    const frame = [stage.dataset.layout, byId("look").value, byId("names").checked,
+      byId("levels").checked, revealed].join("/");
+    if (frame === lastFrame) return;
+    lastFrame = frame;
+    const party = stage.querySelector(".party");
+    party.replaceChildren();
+    stage.dataset.look = byId("look").value;
+    byId("size").textContent = {
+      rail:"720 × 1080 beside 10:9 gameplay",
+      strip:"1920 × 270 over gameplay",
+      break:"1920 × 1080 full scene"
+    }[stage.dataset.layout];
+    for (const [species, name, level] of sample) {
+      const row = document.createElement("div");
+      row.className = "row";
+      party.append(row);
+      if (revealed && name === "Pip") {
+        row.classList.add("empty");
+        row.textContent = "—";
+        continue;
+      }
+      const image = new Image();
+      image.src = "../src/assets/icons/pokemon/regular/" + species + ".png";
+      image.alt = species === "nidoran-m" ? "Nidoran♂" : species[0].toUpperCase() + species.slice(1);
+      row.append(image);
+      for (const [id, tag, text] of [["names","b",name], ["levels","em","Lv. " + level]]) {
+        if (!byId(id).checked) continue;
+        const label = document.createElement(tag);
+        label.textContent = text;
+        row.append(label);
+      }
+    }
+    byId("losses").textContent = revealed ? "1" : "0";
+    byId("losses").classList.toggle("loss", revealed);
+  }
+  for (const group of ["layout","moment"]) {
+    byId(group).onclick = event => {
+      const target = event.target.closest("button");
+      if (!target) return;
+      for (const button of byId(group).children) button.ariaPressed = String(button === target);
+      if (group === "layout") stage.dataset.layout = target.value;
+      else moment = target.value;
+      paint();
+    };
+  }
+  document.addEventListener("change", paint);
+  paint();
+</script>
+</html>
