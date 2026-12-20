@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.26",
+    notes: [
+      "Add, edit and reorder moves as tags in Battle. Paste a list or pick suggestions as you type.",
+      "Pokémon checkboxes now have individual icons and larger click targets.",
+    ],
+  },
+  {
     version: "2.0.0-beta.25",
     notes: [
       "Choose card fields individually, by group or all at once. Keep your custom line alongside moves, stats, encounter details and notes.",
