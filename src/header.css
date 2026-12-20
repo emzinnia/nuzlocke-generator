@@ -3,7 +3,7 @@
 }
 header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 40%) minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(min-content, 1fr);
   align-items: center;
   height: var(--bar-height);
   color: var(--text);
@@ -124,7 +124,10 @@ header {
 #run-link:not([hidden]) {
   display: flex;
   align-items: center;
-  width: min(252px, 100% - var(--bar-height) - 22px);
+  flex: 1;
+  contain: inline-size;
+  min-width: 30px;
+  max-width: 252px;
   height: 26px;
   padding: 0;
   border: 1px solid var(--border);
@@ -187,13 +190,15 @@ h1 {
 }
 #game-crumb:not(:empty) {
   font: inherit;
-  max-width: 48%;
+  color: var(--muted);
+  order: -1;
+}
+/* Keep the separator outside both ellipsis boxes. */
+#switch:has(#game-crumb:not(:empty))::before {
+  content: "/";
   color: var(--muted);
   flex: none;
-}
-#game-crumb:not(:empty)::after {
-  content: " / ";
-  white-space: pre;
+  margin-inline: 0.45em;
 }
 #switch:hover,
 #version:hover {
@@ -232,9 +237,6 @@ h1 {
   height: 28px;
 }
 @media (max-width: 980px) {
-  header {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 36%) minmax(0, 1fr);
-  }
   .header-end {
     gap: 7px;
     padding-right: 6px;
@@ -251,6 +253,7 @@ h1 {
     gap: 6px;
   }
   #run-link:not([hidden]) {
+    flex: none;
     width: 30px;
     height: 32px;
     border: 0;
@@ -264,7 +267,6 @@ h1 {
   #run-link:hover svg {
     background: var(--hover);
   }
-  #game-crumb,
   #run-link span {
     display: none;
   }
@@ -272,6 +274,10 @@ h1 {
 @media (max-width: 640px) {
   :root {
     --bar-height: 44px;
+  }
+  #game-crumb,
+  #switch:has(#game-crumb:not(:empty))::before {
+    display: none;
   }
   h1 {
     font-size: 13px;

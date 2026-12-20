@@ -1462,6 +1462,22 @@ test("editor tooltips stay on screen, describe live sprites and dismiss before d
   assert.equal(await tip.count(), 0);
 });
 
+test("a folder path can use the available header space without losing its slash", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.createFolder("GenerationsLocke Adventures", "red"));
+  for (const width of [1920, 992, 720]) {
+    await p.setViewportSize({ width, height: 720 });
+    assert.ok(await p.locator("#switch").evaluate((button) => {
+      const slash = getComputedStyle(button, "::before");
+      return slash.content === '"/"' && slash.display !== "none" &&
+        [...button.children].every((el) => el.scrollWidth <= el.clientWidth) &&
+        button.closest("header").scrollWidth <= innerWidth;
+    }));
+  }
+  await p.setViewportSize({ width: 375, height: 720 });
+  assert.equal(await p.locator("#switch").innerText(), "Pokémon Red");
+});
+
 test("the themed header centers the run name and copies a working local link", async (t) => {
   const f = await fixture(t);
   const p = await f.page();
