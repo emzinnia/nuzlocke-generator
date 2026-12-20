@@ -3098,3 +3098,36 @@ test("Trainer preserves offline drafts and resolves conflicts per field", async 
   await b.waitForFunction(() => document.querySelector("#trainer-title").value === "");
   assert.equal(await b.locator("#trainer-notes").inputValue(), "Draft");
 });
+
+test("Gender switches immediately, syncs per Pokémon and keeps Neutral distinct from None", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page(), other = await f.page();
+  const choice = (page, name) => page.getByRole("radio", { name, exact: true });
+  const checked = (page, name) => choice(page, name).and(page.locator(":checked")).waitFor();
+  await checked(p, "None");
+  await choice(p, "Male").click();
+  await checked(other, "Male");
+  await choice(p, "Male").press("ArrowRight");
+  await checked(other, "Female");
+  await choice(p, "Neutral").click();
+  await checked(other, "Neutral");
+  assert.equal(await choice(p, "Neutral").inputValue(), "Genderless");
+  await p.locator('button[data-member="bulbasaur"]').click();
+  await checked(p, "None");
+  await p.locator('button[data-member="pidgey"]').click();
+  await checked(p, "Neutral");
+  await choice(p, "None").click();
+  await checked(other, "None");
+  await p.locator("#undo").click();
+  await checked(other, "Neutral");
+  await p.locator("#redo").click();
+  await checked(other, "None");
+  await p.reload();
+  await synced(p);
+  await checked(p, "None");
+  await p.getByRole("separator", { name: "Pokémon details" }).press("Home");
+  for (const width of [1280, 320]) {
+    await p.setViewportSize({ width, height: 760 });
+    assert.ok(await p.locator("#gender").evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+});

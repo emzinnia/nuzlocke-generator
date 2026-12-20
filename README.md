@@ -56,6 +56,8 @@ Widen the sidebar to see two boxes side by side and paired stat columns. Party a
 
 Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels an edit when suggestions are closed. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
+In **Info**, choose ♂, ♀, **Neutral** or **None**. Neutral records a genderless Pokémon. None clears the field.
+
 Type a name or Dex number to find a species. Suggestions work offline and include the current run’s custom values. Move suggestions show types and encounter suggestions prioritize the game’s region. Choose with a click, a tap or the arrow keys followed by Enter or Tab. With no suggestion highlighted, Enter saves your own text. Escape closes suggestions first. Separate badges with commas.
 
 In **Battle → Moves**, press Enter to add a move or paste a list separated by commas, semicolons or line breaks. Click a tag to edit its name, use × to remove it, or drag to reorder. With the field empty, press ← to focus the last move. Use the arrow keys to navigate, Alt + ← or → to reorder and Delete to remove. The first four moves keep their individual save slots. Additional moves share a 120-character field, including separators.

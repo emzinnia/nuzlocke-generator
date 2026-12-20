@@ -305,7 +305,23 @@
                 </div>
               </div>
               <label id="cause-field" hidden>Cause of death<input id="cause" autocomplete="off" /></label>
-              <div id="profile"></div>
+              <div id="profile">
+                <fieldset id="gender">
+                  <legend>Gender<span></span></legend>
+                  <div>
+                    <label>
+                      <input type="radio" name="gender" value="Male" aria-label="Male" data-tooltip>
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="12" r="5.5"/><path d="m12 8 6-6m-6 0h6v6"/></svg>
+                    </label>
+                    <label>
+                      <input type="radio" name="gender" value="Female" aria-label="Female" data-tooltip>
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="5.5"/><path d="M10 13v6m-3-3h6"/></svg>
+                    </label>
+                    <label><input type="radio" name="gender" value="Genderless" aria-label="Neutral">Neutral</label>
+                    <label><input type="radio" name="gender" value="">None</label>
+                  </div>
+                </fieldset>
+              </div>
             </form>
           </div>
           <div id="conflict" hidden role="alert">

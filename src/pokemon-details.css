@@ -124,6 +124,78 @@
 #profile [aria-selected="true"] svg {
   color: var(--focus);
 }
+#gender {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#gender legend {
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#gender > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.75fr 1.4fr;
+  margin-top: 2px;
+  height: var(--control-height);
+  border-radius: var(--control-radius);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+#details #gender label {
+  --tone: var(--accent);
+  display: grid;
+  place-items: center;
+  position: relative;
+  font-size: 12px;
+  color: var(--muted);
+  border-radius: var(--control-radius);
+}
+#details #gender label:has([value="Male"]) { --tone: light-dark(#245bab, #83bbff); }
+#details #gender label:has([value="Female"]) { --tone: light-dark(#a42d61, #ff93bf); }
+#gender svg {
+  width: 17px;
+  height: 17px;
+  stroke: var(--tone);
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#details #gender input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#details #gender label:hover {
+  background: var(--hover);
+}
+#details #gender label:has(:checked) {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+  font-weight: 600;
+}
+#gender label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+#profile .profile-row:has(#gender) {
+  grid-template-columns: minmax(152px, 1fr) minmax(0, 1fr);
+}
+@container roster (max-width: 269px) {
+  #profile .profile-row:has(#gender) {
+    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+  }
+}
 #profile .sprite-field {
   position: relative;
 }
@@ -277,6 +349,7 @@
     display: block;
   }
   #details form label,
+  #gender legend,
   #profile [role="tab"] {
     font-size: 13px;
   }
@@ -302,7 +375,7 @@
     margin-top: 0;
   }
   #profile .stat-grid,
-  #profile .profile-row:has(textarea, .flag) {
+  #profile .profile-row:has(textarea, .flag, #gender) {
     grid-column: 1 / -1;
   }
   #profile textarea {

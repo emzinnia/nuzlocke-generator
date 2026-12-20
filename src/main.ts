@@ -136,7 +136,7 @@ const cause = find<HTMLInputElement>("#cause");
 cause.maxLength = maxCause;
 name.maxLength = maxName;
 level.max = String(maxLevel);
-const profile = pokemonDetails(() => client);
+const profile = pokemonDetails(() => client, (value) => update("gender", value));
 const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.controls);
 fields.set("name", name);
 fields.set("level", level);

@@ -69,10 +69,14 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
   },
 ];
 
-export function pokemonDetails(client: () => Client) {
+export function pokemonDetails(client: () => Client, setGender: (value: string) => void) {
   const moves = moveInput(client);
   const root = document.querySelector<HTMLElement>("#profile")!;
   const controls = new Map<Key, Control>();
+  const gender = root.querySelector<HTMLFieldSetElement>("#gender")!;
+  const options = Array.from(gender.querySelectorAll("input"));
+  const legacy = gender.querySelector("legend span")!;
+  for (const option of options) option.onchange = () => setGender(option.value);
   const icon = document.querySelector<HTMLImageElement>("#member-icon")!;
   const dex = document.getElementById("member-dex")!;
   const subtitle = document.querySelector<HTMLElement>("#member-types")!;
@@ -83,6 +87,7 @@ export function pokemonDetails(client: () => Client) {
     if (src && image.getAttribute("src") !== src) image.src = src;
   }
   function field(key: Key, compact = false) {
+    if (key === "gender") return gender;
     const label = document.createElement("label");
     const title = key === "species" ? "Species" : labels[key];
     const control =
@@ -197,6 +202,10 @@ export function pokemonDetails(client: () => Client) {
   function show(run: Run, member: Member) {
     moves.show(run, member);
     const { species, details = {} } = member;
+    const value = details.gender ?? "";
+    for (const option of options) option.checked = option.value === value;
+    // Preserve earlier free-form entries until the user explicitly replaces or clears them.
+    legacy.textContent = options.some((option) => option.checked) ? "" : " · " + value;
     dex.textContent = dexNumber(species);
     dex.hidden = !dex.textContent;
     const [first, second] = speciesTypes(species, rosterGen(run), details.form);

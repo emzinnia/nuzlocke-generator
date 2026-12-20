@@ -32,7 +32,6 @@ const catalog = {
   sprite: species,
   tradedFor: species,
   form: Object.keys(forms).sort((a, b) => Number(a.length === 1) - Number(b.length === 1)),
-  gender: ["Female", "Male", "Genderless", "Unknown"],
   type1: types,
   type2: ["None", ...types],
   teraType: types,
