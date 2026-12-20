@@ -10,6 +10,7 @@ const prefix = "/api/v1";
 const routes = [
   "GET /",
   "GET /docs",
+  "GET /client.js",
   "GET /catalog",
   "GET /runs",
   "POST /runs",
@@ -89,6 +90,13 @@ export function apiMiddleware(http, db, publish) {
           actions,
           docs: prefix + "/docs",
         });
+      if (path === "/client.js")
+        return reply(
+          res,
+          readFileSync(new URL("./api/client.mjs", import.meta.url)),
+          200,
+          "text/javascript; charset=utf-8",
+        );
       if (path === "/docs")
         return reply(
           res,
@@ -125,7 +133,7 @@ export function apiMiddleware(http, db, publish) {
       }
     }
     const binary = path === "/import";
-    if (!match && !["", "/catalog", "/runs", "/docs", "/import"].includes(path))
+    if (!match && !["", "/catalog", "/runs", "/docs", "/client.js", "/import"].includes(path))
       throw new ApiError("Unknown endpoint.", 404);
     if (
       req.method !== "POST" ||

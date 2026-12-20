@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createClient, NuzlockeError } from "../api/client.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -43,6 +44,7 @@ async function fixture(t) {
     return json;
   }
   return {
+    client: createClient(base),
     request,
     get,
     post,
@@ -189,4 +191,26 @@ test("HTTP rejects foreign origins, invalid targets, bad bodies and client-suppl
     422,
   );
   assert.equal((await get("/runs/red")).revision, 0);
+});
+
+test("the standalone client passes revisions, exposes retry keys and round-trips files", async (t) => {
+  const { client, request } = await fixture(t);
+  const source = await request("/client.js");
+  assert.match(source.headers.get("content-type"), /javascript/);
+  assert.equal((await client.info()).version, 1);
+  const { run } = await client.create({ title: "First run", starter: "Charmander" });
+  const command = { action: "set", member: run.members[0].id, field: "name", value: "Torch" };
+  const update = await client.command(run, command, "same-input");
+  assert.equal((await client.command(run, command, "same-input")).id, update.id);
+  await assert.rejects(
+    client.command(run, command),
+    (e) => e instanceof NuzlockeError && e.status === 409,
+  );
+  assert.equal((await client.history(run.id, run.revision))[0].id, update.id);
+  assert.equal((await client.get(run.id)).members[0].name, "Torch");
+  assert.equal((await client.guide(run.id)).starter, "Charmander");
+  assert.equal((await client.analysis(run.id, { step: "Brock" })).opponents.length, 2);
+  const copy = await client.importRun(await client.exportRun(run.id));
+  assert.equal(copy.run.members[0].name, "Torch");
+  assert.equal((await client.list()).length, 3);
 });

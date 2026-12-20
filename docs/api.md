@@ -4,7 +4,24 @@ Start the local preview with `npm start` from the v2 worktree using Node 24. The
 
 This API is for a trusted local machine. It has no accounts or per-run permissions. Local processes can read and change **every run**, including Trash. HTTP handlers require loopback, a local Host, and same-origin browser requests. Use a local process or the editor itself. Do not expose the preview through a tunnel or public reverse proxy. Keep access to the local API out of untrusted webpages and review an agent's requested actions before giving it write access.
 
-## First run
+## JavaScript client
+
+Use `api/client.mjs` from the checkout or copy the standalone ES module from `GET /client.js`. It uses standard fetch. In the editor origin, import it from `/api/v1/client.js` and pass `location.origin + "/api/v1"` as the base. For Node, the default base is the local Portless URL.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const { run } = await api.create({ title: "Squirtle run", starter: "Squirtle" });
+const renamed = await api.command(run, {
+  action: "set", member: run.members[0].id, field: "name", value: "Shell",
+});
+const next = await api.guide(renamed.run.id);
+console.log(next.next, next.nextBoss, next.cap);
+```
+
+Pass the latest returned run to each `command(run, input, key?)`. The client supplies its revision. Methods `create(options, key?)`, `command` and `importRun(bytes, key?)` generate a unique key per call by default. Pass your own persisted key to retry after a network error. `NuzlockeError` exposes the HTTP `status` and `key` on server rejection. Other methods are `info()`, `catalog()`, `list()`, `get(id)`, `history(id, after?)`, `guide(id)`, `roster(id)`, `analysis(id, input)` and `exportRun(id)`. Files use `Uint8Array`.
+
+## First run with HTTP
 
 This example creates a separate Red run, sets the starter's nickname and downloads a portable save. Save it as `example.mjs` and run it with Node 24.
 
@@ -38,6 +55,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | --- | --- |
 | GET / | API version, app release, routes and command field names |
 | GET /docs | This document in Markdown |
+| GET /client.js | Standalone JavaScript client |
 | GET /catalog | Game IDs, starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with a level 5 starter. Other base games use the six demo members. Custom games start empty. |
