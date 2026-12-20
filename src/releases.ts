@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.31",
+    notes: [
+      "Build local apps and agents with the v1 HTTP API and JavaScript client. Read the guide at /api/v1/docs.",
+      "Use window.nuzlocke.v1 for offline edits, saved themes and PNG export in the editor.",
+    ],
+  },
+  {
     version: "2.0.0-beta.30",
     notes: [
       "Set gender in Info with ♂, ♀, Neutral or None. Neutral records a genderless Pokémon and None clears the field.",
