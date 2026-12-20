@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.27",
+    notes: [
+      "Move names, move types and Pokémon types follow your game. Search by either spelling of a renamed move.",
+      "Open Credits from the menu for contributors, data sources and the fan project disclaimer.",
+    ],
+  },
+  {
     version: "2.0.0-beta.26",
     notes: [
       "Add, edit and reorder moves as tags in Battle. Paste a list or pick suggestions as you type.",
