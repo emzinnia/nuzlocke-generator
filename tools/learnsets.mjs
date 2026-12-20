@@ -43,12 +43,26 @@ for (const [id, group, , , pp, accuracy] of await rows("move_changelog")) {
 }
 changes.sort((a, b) => b[1] - a[1]);
 const groups = {};
+// Red and Blue share version group 1. Method 4 contains both TMs and HMs.
+const machines = names.slice(0, 151).map(() => []);
 for (const [id, group, move, method, level, order] of await rows("pokemon_moves")) {
+  if (group === "1" && method === "4") machines[+id - 1].push(+move);
   if (method !== "1" || !ids.has(+id) || !moves[move] || [1, 28, 29, 30].includes(+group)) continue;
   const name = ids.get(+id);
   const learn = (groups[group] ??= {});
   (learn[name] ??= []).push([+level, +move, +order]);
 }
+await writeFile(
+  "src/red/machines.json",
+  "{\n" +
+    machines
+      .map((list, i) => {
+        const labels = list.sort((a, b) => a - b).map((id) => moves[id][0]);
+        return "  " + JSON.stringify(names[i]) + ": " + JSON.stringify(labels);
+      })
+      .join(",\n") +
+    "\n}\n",
+);
 // Identical learnsets across games share an index. Entries alternate level and move ID.
 const sets = new Map();
 for (const group of Object.values(groups)) {

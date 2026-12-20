@@ -1,3 +1,4 @@
+import { displayMember } from "./game-schema.ts";
 import { classic, type Theme } from "./themes/theme.ts";
 import { themedPortrait } from "./themes/portrait.ts";
 import { partyMembers } from "./utils/pokemon.ts";
@@ -130,7 +131,13 @@ async function themedPng(run: Run, theme: Theme) {
   );
 }
 
+function displayRun(run: Run) {
+  if (!run.strict) return run;
+  return { ...run, members: run.members.map((m) => (m.slot ? displayMember(run, m) : m)) };
+}
+
 export async function portraitPng(run: Run, theme: Theme) {
+  run = displayRun(run);
   return original(theme)
     ? (await exportPng(await portrait(run.members, run.revision))).blob
     : await themedPng(run, theme);
@@ -152,6 +159,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
   let revision = 0,
     previous = "";
   return async (run: Run, theme: Theme) => {
+    run = displayRun(run);
     const { members } = run;
     const simple = original(theme);
     const key = simple

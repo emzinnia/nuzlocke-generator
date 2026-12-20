@@ -1,5 +1,4 @@
 import { xml } from "./xml.ts";
-import { stats } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import { games, gameName, gameTitle } from "../games.ts";
 import type { Member, Run } from "../run.ts";
@@ -49,7 +48,7 @@ function facts(data: ReturnType<typeof cardData>) {
     ? `<div class="traits">${data.traits.map((t) => `<span>${t}</span>`).join("")}</div>`
     : "";
   const table = data.numbers.length
-    ? `<div class="numbers"><span></span>${stats.map((stat) => `<b>${stat}</b>`).join("")}
+    ? `<div class="numbers" style="--stats:${data.statNames.length}"><span></span>${data.statNames.map((stat) => `<b>${stat}</b>`).join("")}
     ${data.numbers.map(({ key, label, values }) => `<div data-field="${key}"><b>${label}</b>${values.map((v) => `<span>${v ? xml(v) : "—"}</span>`).join("")}</div>`).join("")}</div>`
     : "";
   const body = traits + battle + table + met + run;

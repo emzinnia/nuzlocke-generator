@@ -14,4 +14,6 @@ Run `node tools/generation-data.mjs` to rebuild the offline move index and Poké
 
 ## Offline data
 
+Strict Red combines the Red level-up tables in `src/red/battle-data.json` with `src/red/machines.json`. The generator selects the 3,037 TM/HM compatibility records in [PokéAPI’s Red/Blue data](https://github.com/PokeAPI/pokeapi/blob/b5b860c21d16c158c53cf5a26bc576fac17ea1e9/data/v2/csv/pokemon_moves.csv) using version group 1 and method 4. The editor adds moves from earlier evolutionary stages. This is a set of possible individual moves across all levels. The battle estimator still predicts unrecorded moves from level alone.
+
 Run `node tools/learnsets.mjs` to regenerate the compact tables from [PokeAPI CSV data](https://github.com/PokeAPI/pokeapi/tree/b5b860c21d16c158c53cf5a26bc576fac17ea1e9/data/v2/csv). An optional directory argument reads previously downloaded CSVs. Identical move progressions share one entry across titles. Colosseum, XD, Let’s Go and Legends use standard generation approximations. Z-A uses Scarlet/Violet learnsets.

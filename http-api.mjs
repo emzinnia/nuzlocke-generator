@@ -110,11 +110,12 @@ export function apiMiddleware(http, db, publish, streams) {
       if (path === "/runs")
         return reply(
           res,
-          [...db.runs.values()].map(({ id, title, game, customGame, revision, deleted }) => ({
+          [...db.runs.values()].map(({ id, title, game, customGame, strict, revision, deleted }) => ({
             id,
             title,
             game,
             customGame,
+            strict,
             revision,
             deleted,
           })),

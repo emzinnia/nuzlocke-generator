@@ -1,7 +1,8 @@
+import { moveIssue, schemaFor } from "./game-schema.ts";
 import { rosterGen } from "./games.ts";
 import { autocomplete } from "./ui/autocomplete.ts";
 import { moveList, moveBase, movePatch, splitMoves, validMoves } from "./moves.ts";
-import { moveName, moveType } from "./move-catalog.ts";
+import { moveID, moveName, moveType } from "./move-catalog.ts";
 import { moveSuggestions } from "./pokemon-suggestions.ts";
 import { tint } from "./utils/type-color.ts";
 import type { Run, Member } from "./run.ts";
@@ -31,7 +32,22 @@ export function moveInput(client: () => Client) {
   let previous: string[] = [];
   const reveal = () => input.scrollIntoView({ block: "nearest", inline: "nearest" });
   input.addEventListener("input", reveal);
-  const suggestions = autocomplete(input, () => moveSuggestions(run), false, commit);
+  const suggestions = autocomplete(
+    input,
+    () => {
+      const choices = moveSuggestions(run, member);
+      const schema = schemaFor(run);
+      if (!schema) return choices;
+      const other = moveList(member.details).filter((_, index) => index !== editing?.index);
+      if (other.length >= schema.maxMoves) return [];
+      const known = new Set(other.map(moveID));
+      return choices.filter(
+        (choice) => !known.has(moveID(typeof choice === "string" ? choice : choice.value)),
+      );
+    },
+    false,
+    commit,
+  );
 
   function reset() {
     suggestions.close();
@@ -41,6 +57,11 @@ export function moveInput(client: () => Client) {
     message.textContent = "";
   }
   function save(source: Member, list: string[]) {
+    const issue = moveIssue(run, source, list);
+    if (issue) {
+      message.textContent = issue;
+      return false;
+    }
     const values = movePatch(source.details, list);
     if (!Object.keys(values).length) return true;
     if (!validMoves(values) || list.some((name) => name.length > 120)) {
@@ -177,10 +198,13 @@ export function moveInput(client: () => Client) {
 
   function show(next: Run, current: Member) {
     const switched = run?.id !== next.id || member?.id !== current.id;
-    const changedGame = run?.game !== next.game || run?.customGame?.gen !== next.customGame?.gen;
+    const schemaChanged =
+      run?.strict !== next.strict || (next.strict && member?.species !== current.species);
+    const changedGame =
+      schemaChanged || run?.game !== next.game || run?.customGame?.gen !== next.customGame?.gen;
     run = next;
     member = current;
-    if (switched) reset();
+    if (switched || schemaChanged) reset();
     if (changedGame) {
       previous = [];
       if (document.activeElement === input) suggestions.refresh();
@@ -195,6 +219,12 @@ export function moveInput(client: () => Client) {
       else old.replaceWith(tag(name, index));
     });
     while (field.childElementCount > list.length + 1) input.previousElementSibling!.remove();
+    if (
+      next.strict &&
+      document.activeElement === input &&
+      (list.length !== previous.length || list.some((m, i) => m !== previous[i]))
+    )
+      suggestions.refresh();
     previous = list;
   }
   return { root, show };

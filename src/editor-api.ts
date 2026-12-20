@@ -78,10 +78,11 @@ export function editorApi({
     list: () =>
       Array.from(
         library.views.values(),
-        ({ run: { id, title, game, revision, deleted }, status }) => ({
+        ({ run: { id, title, game, strict, revision, deleted }, status }) => ({
           id,
           title,
           game,
+          ...(strict && { strict }),
           revision,
           deleted,
           status,

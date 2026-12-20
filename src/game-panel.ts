@@ -1,3 +1,4 @@
+import { schemaFor, supportsStrict } from "./game-schema.ts";
 import { trainerPanel } from "./trainer-panel.ts";
 import { ruleList } from "./custom-rules.ts";
 import { games, genName, rosterName } from "./games.ts";
@@ -20,6 +21,20 @@ export function gamePanel(client: () => Client) {
   const summary = document.getElementById("game-base")!;
   const edit = document.getElementById("edit-custom-game")!;
   let run: Run;
+  const strict = document.querySelector<HTMLInputElement>("#strict-mode")!;
+  strict.onchange = () => {
+    if (
+      !client().change({
+        action: "game",
+        runId: run.id,
+        id: crypto.randomUUID(),
+        game: run.game,
+        base: run.gameVersion,
+        strict: strict.checked,
+      })
+    )
+      show(run);
+  };
   function activate(selected: HTMLButtonElement) {
     for (const tab of tabs) {
       const active = tab === selected;
@@ -62,7 +77,9 @@ export function gamePanel(client: () => Client) {
     if (!pack) return;
     preview.querySelector("p")!.textContent = pack.description;
     const lines = [
-      ...pack.enabled.map((key) => ruleLabels[key]),
+      ...pack.enabled
+        .filter((key) => !schemaFor(run)?.hiddenRules.includes(key))
+        .map((key) => ruleLabels[key]),
       ...pack.clauses.map((c) => c.text),
     ];
     preview.querySelector("ul")!.replaceChildren(
@@ -131,7 +148,7 @@ export function gamePanel(client: () => Client) {
     };
     label.append(input, ruleLabels[key]);
     rules.append(label);
-    return { key, input };
+    return { key, input, label };
   });
   function change(source: Run, value: Rules) {
     if (
@@ -147,13 +164,22 @@ export function gamePanel(client: () => Client) {
   }
   function show(next: Run) {
     const switched = run?.id !== next.id;
-    const updated = switched || run.rulesVersion !== next.rulesVersion;
+    const updated =
+      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict;
     run = next;
     if (switched) activate(tabs[0]);
+    document.getElementById("strict-option")!.hidden = !supportsStrict(run);
+    strict.checked = !!run.strict;
     showTrainer(next);
     const current = run.rules ?? classicRules;
     if (updated) showPackage(current);
-    for (const option of options) option.input.checked = current.enabled.includes(option.key);
+    const schema = schemaFor(run);
+    const expLabel = document.getElementById("exp-share-label")!;
+    if (updated) expLabel.textContent = schema?.expShareLabel ?? "Exp. Share";
+    for (const option of options) {
+      option.label.hidden = !!schema?.hiddenRules.includes(option.key);
+      option.input.checked = current.enabled.includes(option.key);
+    }
     if (updated) showRules(run);
     const { name, gen, region } = games[run.game];
     summary.textContent = run.customGame

@@ -1,3 +1,4 @@
+import { strictIssue, supportsStrict } from "./game-schema.ts";
 import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { reversed, type Reverse } from "./reverse.ts";
@@ -29,6 +30,7 @@ export type Create = {
   id: string;
   title: string;
   game?: Game;
+  strict?: boolean;
   customGame?: CustomGame;
   rules?: Rules;
   trainer?: Trainer;
@@ -67,7 +69,7 @@ export type Change =
       base: string;
     }
   | Create
-  | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; base: string }
+  | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; strict?: boolean; base: string }
   | { action: "trainer"; id: string; runId: string; key: TrainerKey; value: string; base: string }
   | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
@@ -98,6 +100,13 @@ export function validChange(change: Change) {
     (change.action === "create" || change.action === "game") &&
     change.customGame !== undefined &&
     (!isGame(change.game) || !validCustomGame(change.customGame))
+  )
+    return false;
+  if (
+    (change.action === "game" || change.action === "create") &&
+    change.strict !== undefined &&
+    (typeof change.strict !== "boolean" ||
+      (change.strict && !supportsStrict({ game: change.game ?? "red", customGame: change.customGame })))
   )
     return false;
   if (change.action === "create") {
@@ -205,6 +214,7 @@ export function createRun(change: Create): Run {
   run.id = change.id;
   run.title = change.title;
   run.game = change.game ?? "red";
+  if (change.strict) run.strict = true;
   if (change.customGame) run.customGame = { ...change.customGame };
   if (change.trainer) run.trainer = { ...change.trainer };
   if (change.rules) run.rules = structuredClone(change.rules);
@@ -268,6 +278,7 @@ export function canLog(run: Run, entry: Entry) {
 }
 
 export function conflicts(run: Run, change: Change) {
+  if (strictIssue(run, change)) return true;
   if ("action" in change) {
     if (change.action === "moves") {
       const member = memberById(run, change.member);
@@ -437,6 +448,8 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
     if (change.customGame) run.customGame = { ...change.customGame };
     else delete run.customGame;
     run.game = change.game;
+    if (change.strict) run.strict = true;
+    else delete run.strict;
     run.gameVersion = change.id;
   } else if (change.action === "rename") {
     run.title = change.title;

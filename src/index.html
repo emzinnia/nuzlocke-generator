@@ -224,11 +224,15 @@
               <span id="game-base"></span>
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
             </div>
+            <label id="strict-option" hidden>
+              <input type="checkbox" id="strict-mode" aria-describedby="strict-description" />
+              <span>Strict mode<small id="strict-description">Only show options available in Red.</small></span>
+            </label>
             <div class="trainer-fields game-stats">
               <label>Play time<input id="trainer-time" placeholder="0:00" autocomplete="off"></label>
               <label>Total time<input id="trainer-totalTime" placeholder="0:00" autocomplete="off"></label>
               <label>Money<input id="trainer-money" placeholder="₽" autocomplete="off"></label>
-              <label>Exp. Share<input id="trainer-expShareStatus" placeholder="Unspecified"></label>
+              <label><span id="exp-share-label">Exp. Share</span><input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>
@@ -306,6 +310,7 @@
                 </div>
               </div>
               <label id="cause-field" hidden>Cause of death<input id="cause" autocomplete="off" /></label>
+              <small id="strict-error" role="status" hidden></small>
               <div id="profile">
                 <fieldset id="gender">
                   <legend>Gender<span></span></legend>

@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.37",
+    notes: [
+      "Turn on Strict mode in Game for Pokémon Red. Pick from the original 151, see moves each species can learn and track DVs and stat experience.",
+      "Switch it off to restore all custom fields and their saved values.",
+    ],
+  },
+  {
     version: "2.0.0-beta.36",
     notes: [
       "Style opens directly to the controls. Reset theme returns to Classic. Your saved themes still work in Style and Stream.",

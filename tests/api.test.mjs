@@ -291,3 +291,100 @@ test("OBS permissions, versions, stable holds, link reset and trash", async (t) 
   assert.equal((await get(path + "?preview=1")).image, null);
   assert.equal((await get(path)).mode, "hidden");
 });
+
+test("Red strict mode shares its schema, rejects incompatible edits and survives restart and export", async (t) => {
+  const { get, post, request, restart } = await fixture(t);
+  assert.deepEqual((await get("/catalog")).strictGames, ["red"]);
+  const hack = { game: "red", customGame: { name: "Radical Red", gen: 9 } };
+  for (const input of [hack, { game: "emerald" }, { game: "blue" }])
+    await post("/runs", { ...input, strict: true }, 422);
+  let { run } = await post("/runs", { game: "red", strict: true, starter: "Bulbasaur" }, 201);
+  const path = "/runs/" + run.id;
+  const member = run.members[0].id;
+  const { schema, species, moves } = await get(path + "/roster");
+  assert.equal(species.length, 151);
+  assert.equal(species[150].name, "Mew");
+  assert.equal(schema.fields.includes("ability"), false);
+  assert.deepEqual(schema.evolutions.Eevee.sort(), ["Flareon", "Jolteon", "Vaporeon"]);
+  assert.deepEqual(schema.evolutions.Golbat, []);
+  assert.ok(schema.learnsets.Raichu.includes("ThunderShock"));
+  assert.ok(schema.learnsets.Butterfree.includes("String Shot"));
+  assert.ok(schema.learnsets.Bulbasaur.includes("Cut"));
+  assert.equal(
+    moves.some((m) => m.value === "Moonblast"),
+    false,
+  );
+  for (const { name } of species) {
+    assert.ok(schema.learnsets[name].length, name);
+    for (const move of schema.learnsets[name])
+      assert.ok(
+        moves.some((m) => m.value === move && m.hint),
+        name + " " + move,
+      );
+  }
+  const send = async (command, code = 200) => {
+    const result = await post(path + "/commands", { revision: run.revision, ...command }, code);
+    if (code === 200) run = result.run;
+    return result;
+  };
+  const set = (field, value, code) => send({ action: "set", member, field, value }, code);
+  for (const [field, value] of [
+    ["ability", "Overgrow"],
+    ["item", "Berry"],
+    ["gender", "Male"],
+    ["shiny", "1"],
+    ["SpD Stat", "8"],
+    ["Atk IV", "16"],
+    ["HP IV", "4"],
+    ["Spe EV", "65536"],
+    ["species", "Chikorita"],
+    ["level", 101],
+    ["move1", "Surf"],
+    ["ball", "Dive Ball"],
+    ["method", "Egg"],
+    ["met", "Route 101"],
+    ["metLevel", "101"],
+  ])
+    await set(field, value, 422);
+  await send({ action: "add", species: "My custom Pokémon" }, 422);
+  await send({ action: "game", ...hack, strict: true }, 422);
+  for (const moves of [
+    ["Tackle", "Cut", "Growl", "Vine Whip", "Toxic"],
+    ["Tackle", "tackle"],
+    ["Surf"],
+    ["Moonblast"],
+  ])
+    await send({ action: "moves", member, moves }, 422);
+  await send({ action: "moves", member, moves: ["Tackle", "Cut", "PoisonPowder", "Vine Whip"] });
+  await set("species", "Magikarp", 422);
+  await send({ action: "evolve", member });
+  assert.equal(run.members[0].species, "Ivysaur");
+  await set("Spe EV", "65535");
+  await set("SpA IV", "15");
+  await set("level", 100);
+  await restart();
+  assert.equal((await get(path)).strict, true);
+  const copy = await send({ action: "copy" }, 201);
+  assert.equal(copy.run.strict, true);
+  const bytes = new Uint8Array(await (await request(path + "/export")).arrayBuffer());
+  assert.equal(bytes[4], 12);
+  const imported = await post("/import", bytes, 201);
+  assert.equal(imported.run.strict, true);
+  assert.equal(imported.run.members[0].details["SpA IV"], "15");
+  const change = { revision: run.revision, action: "game", ...hack };
+  const result = await post(path + "/commands", change, 200, "switch-game");
+  assert.equal(result.run.strict, undefined);
+  await post(path + "/commands", change, 409);
+  assert.equal((await post(path + "/commands", change, 200, "switch-game")).status, "duplicate");
+  run = result.run;
+  assert.equal((await get(path + "/roster")).schema, undefined);
+  const undo = await send({ action: "reverse", ref: result.id });
+  assert.equal(run.strict, true);
+  await send({ action: "reverse", ref: undo.id });
+  assert.equal(run.strict, undefined);
+  await set("ability", "Overgrow");
+  await send({ action: "game", game: "red", strict: true });
+  await set("ability", "Chlorophyll", 422);
+  await send({ action: "game", game: "red", strict: false });
+  assert.equal(run.members[0].details.ability, "Overgrow");
+});

@@ -113,6 +113,7 @@
   align-items: start;
   padding-block: 5px;
 }
+#strict-option #strict-mode,
 #active-rules div input {
   flex-shrink: 0;
   margin: 0;
@@ -331,4 +332,25 @@
   .trainer-meta {
     grid-template-columns: 1fr;
   }
+}
+
+#active-rules #rule-options label[hidden],
+#strict-option[hidden] {
+  display: none;
+}
+#strict-option:not([hidden]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block: 12px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text);
+  cursor: pointer;
+}
+#strict-description {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
 }

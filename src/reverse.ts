@@ -83,6 +83,7 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       "game",
       "customGame",
       "gameVersion",
+      "strict",
       "rules",
       "rulesVersion",
       "deleted",

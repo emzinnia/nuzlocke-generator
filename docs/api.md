@@ -58,12 +58,12 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /client.js | Standalone JavaScript client |
 | GET /catalog | Game IDs, starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
-| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with a level 5 starter. Other base games use the six demo members. Custom games start empty. |
+| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with a level 5 starter. Other base games use the six demo members. Custom games start empty. |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
-| GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices. |
+| GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
 | GET /runs/:id/guide | Guided Red progress, next step, earned badges, cap, route encounters by method and opponent teams. Preview assumes Bulbasaur until a starter is recorded. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for Red or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
@@ -125,7 +125,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | rename | `title`, 1–64 characters |
 | copy | Optional `title`. Creates a new snapshot with fresh sync versions. |
 | delete / restore | Move to or from Trash. Deletion is reversible. |
-| game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. |
+| game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys, `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
@@ -142,6 +142,26 @@ Example for a guided catch after reading the run and the guide.
 ```json
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
+
+## Strict mode
+
+Read `GET /catalog` → `strictGames` for supported standard games. Currently this is `["red"]`. Pass `strict: true` on create or in a game command. The run and run list include `strict: true` when active. Set it to false or omit it in a game command to turn it off. Custom games cannot enable it. Switching preserves existing member data. An unsupported game, a non-boolean value or a restricted edit returns 422. Stale revisions return 409.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const { run } = await api.create({ game: "red", starter: "Bulbasaur", strict: true });
+const { schema } = await api.roster(run.id);
+console.log(schema.learnsets.Bulbasaur, schema.evolutions.Bulbasaur);
+const edited = await api.command(run, {
+  action: "moves", member: run.members[0].id, moves: ["Tackle", "Growl"],
+});
+await api.command(edited.run, { action: "game", game: "red", strict: false });
+```
+
+The browser equivalents are `window.nuzlocke.v1.create(input)`, `command(input)` and `roster()`. The active roster includes a `schema` with species names, compatible `learnsets` and `evolutions` keyed by species, editable detail keys in `fields`, `balls`, `methods`, `locations`, `maxMoves`, `maxLevel`, `maxDV` and `maxStatExperience`. The Game panel uses `expShareLabel` and `hiddenRules` for version-specific labels and checklist visibility. The global catalog remains complete. Roster move suggestions include level-up moves at any level and compatible machines, including previous stages. Use `moves` to replace the whole list or remove earlier custom entries.
+
+Red uses the existing keys for compatibility. `SpA` stores Special, `IV` stores DVs (0–15) and `EV` stores stat experience (0–65535). Each is a string, e.g. `"SpA IV": "13"`. The derived HP DV uses the low bits of Attack, Defense, Speed and Special in that order. Leave `HP IV` and `SpD` unwritten. Raw snapshots preserve earlier values even for hidden fields. Disable strict mode to edit them.
 
 ## Browser API
 

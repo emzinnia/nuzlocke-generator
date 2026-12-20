@@ -1,3 +1,4 @@
+import { displayMember } from "./game-schema.ts";
 import { ApiError, object, streamActions } from "./api.ts";
 import { partySize } from "./utils/pokemon.ts";
 import { classic, fonts, isTheme, type Theme } from "./themes/theme.ts";
@@ -54,7 +55,8 @@ export function slots(run: Run, sample = false) {
   const members: (Member | null)[] = Array(partySize).fill(null);
   const roster = sample ? initial().members : run.members;
   for (const member of roster)
-    if (member.slot && !member.details?.hidden) members[member.slot - 1] = member;
+    if (member.slot && !member.details?.hidden)
+      members[member.slot - 1] = displayMember(run, member);
   return members;
 }
 export type Picture = { src: string; pixel: boolean };

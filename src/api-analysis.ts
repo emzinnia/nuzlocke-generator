@@ -1,3 +1,4 @@
+import { displayMember } from "./game-schema.ts";
 import {
   combatant,
   hitRange,
@@ -69,7 +70,7 @@ export function analysis(run: Run, input: unknown) {
       : party.map((id) => run.members.find((m) => m.id === id))
   ).map((m) => {
     if (!m) throw new ApiError("Unknown party member.", 404);
-    return combatant(m, false, rules);
+    return combatant(displayMember(run, m), false, rules);
   });
   const types = typeList(rules.gen);
   function describe(mon: Combatant) {

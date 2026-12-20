@@ -1,5 +1,5 @@
 import { dexLimits, genName } from "./games.ts";
-import { evolutionOptions } from "./evolutions.ts";
+import { availableEvolutions, schemaFor } from "./game-schema.ts";
 import names from "../reference/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
 import type { Run, Member } from "./run.ts";
@@ -52,11 +52,11 @@ function evolutionMenu(evolve: (species: string) => void) {
   );
 
   return (run: Run, member?: Member) => {
-    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species]);
+    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, run.strict]);
     if (previous === key) return;
     previous = key;
     dismiss();
-    const options = member ? evolutionOptions(member.species) : [];
+    const options = member ? availableEvolutions(run, member.species) : [];
     const branch = options.length > 1;
     button.hidden = !options.length;
     button.popoverTargetElement = branch ? menu : null;
@@ -110,11 +110,12 @@ export function addPokemon(
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
   let matches = species;
   let runId = "";
+  let gameVersion = "";
 
   const custom = dialog.querySelector<HTMLButtonElement>("#custom-species")!;
   function choose(name: string) {
     const run = current();
-    if (run.id !== runId || run.deleted) return dialog.close();
+    if (run.id !== runId || run.gameVersion !== gameVersion || run.deleted) return dialog.close();
     if (add(name, destination.value)) dialog.close();
   }
   custom.onclick = () => choose(search.value.trim());
@@ -143,10 +144,13 @@ export function addPokemon(
       ? species.filter((entry) => entry.number === Number(key))
       : species.filter((entry) => entry.key.includes(key));
     if (!key && search.value.trim()) matches = [];
+    const schema = schemaFor(current());
+    if (schema) matches = matches.filter((m) => schema.species.includes(m.name));
     const gen = current().customGame?.gen;
     if (gen && !includeAll.checked) matches = matches.filter((m) => m.number <= dexLimits[gen - 1]);
     const name = search.value.trim();
     custom.hidden =
+      !!schema ||
       !validName(name) ||
       names.some((n) => n.toLowerCase() === name.toLowerCase()) ||
       /^#?\d+$/.test(name);
@@ -203,6 +207,7 @@ export function addPokemon(
   trigger.onclick = () => {
     const run = current();
     runId = run.id;
+    gameVersion = run.gameVersion;
     const gen = run.customGame?.gen;
     scope.hidden = !gen || dexLimits[gen - 1] >= species.length;
     includeAll.checked = false;
@@ -218,7 +223,8 @@ export function addPokemon(
     showEvolution(run, selected());
     trigger.disabled = run.members.length >= maxRoster;
     if (!dialog.open) return;
-    if (run.id !== runId || run.deleted || trigger.disabled) return dialog.close();
+    if (run.id !== runId || run.gameVersion !== gameVersion || run.deleted || trigger.disabled)
+      return dialog.close();
     const value = destination.value;
     destinations(run);
     if (Array.from(destination.options).some((o) => o.value === value && !o.disabled))

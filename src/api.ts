@@ -5,7 +5,7 @@ import { isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts"
 import { isUUID, team, type Run } from "./run.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { starters, type Entry } from "./red/journey.ts";
-import { evolutionOptions } from "./evolutions.ts";
+import { availableEvolutions, strictIssue } from "./game-schema.ts";
 import { decodeSave, type Save } from "./save.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
@@ -33,7 +33,7 @@ export const actions = {
   copy: ["title"],
   delete: [],
   restore: [],
-  game: ["game", "customGame"],
+  game: ["game", "customGame", "strict"],
   rules: ["rules"],
   package: ["name"],
   trainer: ["key", "value"],
@@ -61,6 +61,8 @@ function checked<T extends Change>(change: T, run?: Run): T {
       "Invalid " + ("action" in change ? change.action : change.field) + " parameters.",
       422,
     );
+  const issue = run && strictIssue(run, change);
+  if (issue) throw new ApiError(issue, 422);
   if (run && conflicts(run, change)) throw new ApiError("The change conflicts with this run.", 409);
   return change;
 }
@@ -72,6 +74,7 @@ export function fromSave(save: Save, title = save.title): Create {
     title,
     game: (save.game ?? "red") as Run["game"],
     customGame: save.customGame,
+    strict: save.strict,
     rules: save.rules,
     trainer: save.trainer,
     copy: {
@@ -100,7 +103,7 @@ export function importRun(bytes: Uint8Array, title?: string) {
   return checked(fromSave(save, title));
 }
 export function newRun(input: unknown) {
-  object(input, ["title", "game", "customGame", "trainer", "rules", "starter"]);
+  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "strict"]);
   const { game = "red", customGame, starter } = input;
   if (!isGame(game)) throw new ApiError("Unknown game.", 422);
   const choice = { game, customGame } as GameChoice;
@@ -111,6 +114,7 @@ export function newRun(input: unknown) {
     id: crypto.randomUUID(),
     ...choice,
     title: input.title === undefined ? gameTitle(game, choice.customGame) : input.title,
+    strict: input.strict,
     trainer: input.trainer,
     rules: input.rules,
   } as Create;
@@ -214,7 +218,7 @@ export function command(
       if (field === "number") throw new ApiError("Dex number follows species.", 422);
       let value = input.value;
       if (kind === "evolve") {
-        const possible = evolutionOptions(m.species);
+        const possible = availableEvolutions(run, m.species);
         value = input.species === undefined && possible.length === 1 ? possible[0] : input.species;
         if (!possible.includes(value as string))
           throw new ApiError("Choose a valid evolution. Use set for a custom species.", 422);

@@ -1,3 +1,4 @@
+import { displayMember } from "../game-schema.ts";
 import { tint } from "../utils/type-color.ts";
 import { scoutControls } from "../battle/scout.ts";
 import { partyMembers } from "../utils/pokemon.ts";
@@ -293,7 +294,7 @@ export function analysisPanel(
     starter.hidden = !guided || !!fixedStarter || trainers[step].length === 1;
     if (guided) portrait.replaceChildren(trainerSprite(step));
     party = partyMembers(run.members).map((m) => ({
-      ...combatant(m, false, scout.rules),
+      ...combatant(displayMember(run, m), false, scout.rules),
       id: m.id,
     }));
     const team = guided ? opponentTeam(step, fixedStarter ?? starter.value) : scout.team();

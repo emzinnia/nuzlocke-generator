@@ -246,10 +246,13 @@ export function cardData(run: Run, m: Member, detail: string, fields: CardField[
       return value ? [{ key, label: fieldLabels[key], value }] : [];
     }),
   );
+  const shownStats = run.strict ? stats.filter((s) => s !== "SpD") : stats;
+  const statNames = shownStats.map((s) => (run.strict && s === "SpA" ? "Spc" : s));
   const numbers = columns.flatMap((key) => {
     if (!selected.has(key)) return [];
-    const values = stats.map((stat) => d[`${stat} ${key}`]);
-    return values.some(Boolean) ? [{ key, label: fieldLabels[key], values }] : [];
+    const label = run.strict && key !== "Stat" ? (key === "IV" ? "DVs" : "Exp.") : fieldLabels[key];
+    const values = shownStats.map((stat) => d[`${stat} ${key}`]);
+    return values.some(Boolean) ? [{ key, label, values }] : [];
   });
-  return { dex, types, line, name, headline, traits, sections, numbers };
+  return { dex, types, line, name, headline, traits, sections, statNames, numbers };
 }

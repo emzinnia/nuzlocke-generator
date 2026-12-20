@@ -413,3 +413,16 @@
     line-height: 1.15;
   }
 }
+
+#profile [hidden] {
+  display: none !important;
+}
+#profile.strict-red input[readonly] {
+  background: var(--subtle);
+  color: var(--muted);
+}
+#strict-error:not([hidden]) {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+}

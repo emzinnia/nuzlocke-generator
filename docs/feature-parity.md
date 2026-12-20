@@ -342,6 +342,7 @@ v2 · [index.html](../src/index.html), [sidebar.ts](../src/sidebar.ts), [navigat
 ## v2 additions outside the score
 
 - [Shared editing and recovery](../README.md#try-the-shared-team) include presence, offline queues, conflict review and server restart recovery on a trusted local server.
+- [Strict mode](../README.md#strict-mode-for-pokémon-red) filters new Pokémon edits in standard Red. Other games, ROM hacks and custom rosters retain free editing.
 - [Guided Red](../README.md#guided-red-run) adds starter selection, encounter methods, rival branches, fight logs, deaths and a journal. [Battle estimates](battle-analysis.md) compare both sides across generations.
 - [Portable binary saves](save-format.md), the [HTTP and editor APIs](api.md), reusable local themes, custom roster generations and resizable sidebars have their own requirements. They do not cancel gaps above.
 

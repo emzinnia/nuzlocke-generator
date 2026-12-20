@@ -1,3 +1,4 @@
+import { displayMember, hpDV, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
@@ -215,14 +216,14 @@ function display(next: View) {
   for (let i = 0; i < buttons.length; i++) {
     const member = view.run.members[i];
     const old = previous?.members[i];
-    if (member !== old) {
+    if (member !== old || previous?.strict !== view.run.strict) {
       namesChanged ||= old?.id !== member.id || old.name !== member.name;
       locationsChanged ||=
         old?.id !== member.id ||
         old.species !== member.species ||
         old.slot !== member.slot ||
         old.box !== member.box;
-      refreshButton(i, member);
+      refreshButton(i, displayMember(view.run, member));
     } else if (selected === oldSelection || (i !== oldSelection && i !== selected)) continue;
     const pressed = String(i === selected);
     if (buttons[i].ariaPressed !== pressed) buttons[i].ariaPressed = pressed;
@@ -239,19 +240,25 @@ function display(next: View) {
   find("#count").textContent = String(view.count);
   find("#member-form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
+  if (member?.id !== previous?.members[oldSelection]?.id || previous?.strict !== view.run.strict)
+    find("#strict-error").hidden = true;
   if (member) {
     find("#species").textContent = member.species;
     find("#cause-field").hidden = !canRecordCause(view.run, member);
+    const schema = schemaFor(view.run);
+    level.max = String(schema?.maxLevel ?? maxLevel);
     profile.show(view.run, member);
     for (const [key, input] of fields) {
-      const value = String(fieldValue(view.run, member, key));
+      const value = schema && key === "HP IV"
+        ? hpDV(member.details ?? {})
+        : String(fieldValue(view.run, member, key));
       if (input instanceof HTMLInputElement && input.type === "checkbox")
         input.checked = value === "1";
       else if (document.activeElement !== input && input.value !== value) input.value = value;
     }
 
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
-    find<HTMLButtonElement>("#up").disabled = member.level >= maxLevel;
+    find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
   showLocations(view.run, member, locationsChanged);
   const entries = view.run.activity.map((change) => change.text);
@@ -269,7 +276,11 @@ function display(next: View) {
   keepConflict = undefined;
   find("#conflict").hidden = !edit;
   find("#mine").textContent = "Use mine";
-  if (
+  const issue = edit && strictIssue(view.confirmed, edit);
+  if (issue) {
+    find("#conflict p").textContent = "Strict mode · " + issue;
+    find("#mine").hidden = true;
+  } else if (
     edit &&
     (("action" in edit && edit.action === "reverse") ||
       (!("action" in edit) && !view.confirmed.members.some((m) => m.id === edit.member)))
@@ -328,9 +339,9 @@ function display(next: View) {
   } else if (edit && "action" in edit && edit.action === "game") {
     find("#conflict p").textContent =
       "Game Version · Shared: " +
-      describeGame(view.confirmed) +
+      describeGame(view.confirmed) + (view.confirmed.strict ? " (Strict)" : "") +
       ". Yours: " +
-      describeGame(edit) +
+      describeGame(edit) + (edit.strict ? " (Strict)" : "") +
       ".";
     find("#mine").hidden = false;
     keepConflict = () =>
@@ -390,7 +401,11 @@ function update(field: Field, value: string | number, base?: string) {
     value,
     base: base ?? member.versions[field] ?? "",
   };
-  if (valid(edit) && fieldValue(view.run, member, field) !== value && !occupied(view.run, edit))
+  const issue = strictIssue(view.run, edit);
+  const message = find("#strict-error");
+  message.hidden = !issue;
+  message.textContent = issue ?? "";
+  if (!issue && valid(edit) && fieldValue(view.run, member, field) !== value && !occupied(view.run, edit))
     client.change(edit);
   else display(view);
 }

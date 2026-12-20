@@ -37,6 +37,7 @@ export type Run = {
   titleVersion: string;
   game: Game;
   gameVersion: string;
+  strict?: boolean;
   customGame?: CustomGame;
   rules?: Rules;
   trainer?: Trainer;

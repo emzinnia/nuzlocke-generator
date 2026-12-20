@@ -36,6 +36,14 @@ Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applyi
 
 Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
+### Strict mode for Pokémon Red
+
+Choose standard **Red** and check **Game → Strict mode**. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
+
+Pick any of the original 151 species, including trades. **Battle** suggests up to four distinct moves from the species’ level-up list, compatible TMs and HMs, and earlier evolutions. **Stats** uses one Special stat, DVs and stat experience. HP DV follows the other four DVs. **Met** offers Red locations, encounter methods and balls.
+
+Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Event-only and cross-generation moves are outside this first pass.
+
 ### Guided Red run
 
 Use the step menu to preview any area or fight. The guide suggests a route through Kanto and advances after each encounter or victory. Click a badge to preview that Gym. Rival teams follow your original starter, even after evolution. Battle previews and logged matchups use local [Red trainer sprites](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/gfx/trainers). The rival changes pose on the S.S. Anne and again as Champion. The next level cap is the highest level on the upcoming leader or League team. You can level past it.

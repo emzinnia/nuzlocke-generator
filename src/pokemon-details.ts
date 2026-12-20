@@ -1,3 +1,4 @@
+import { displayMember, schemaFor } from "./game-schema.ts";
 import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
@@ -168,12 +169,14 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
         for (const title of ["", ...columns]) {
           const cell = document.createElement("span");
           cell.textContent = title;
+          cell.dataset.statLabel = title;
           cell.className = "stat-heading";
           block.append(cell);
         }
         for (const stat of group) {
           const row = document.createElement("span");
           row.textContent = stat;
+          row.dataset.statLabel = stat;
           block.append(row, ...columns.map((col) => field(`${stat} ${col}`, true)));
         }
         grid.append(block);
@@ -200,8 +203,29 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   activate(0);
 
   function show(run: Run, member: Member) {
+    const schema = schemaFor(run);
+    if (root.classList.contains("strict-red") !== !!schema) {
+      root.classList.toggle("strict-red", !!schema);
+      gender.hidden = !!schema;
+      const statLabel = (label: string) => schema
+        ? label.replace("SpA", "Special").replace("IV", "DV").replace("EV", "Stat exp.")
+        : label;
+      for (const [key, control] of controls) {
+        const derived = !!schema && key === "HP IV";
+        control.parentElement!.hidden =
+          !!schema && key !== "species" && !schema.fields.includes(key) && !derived;
+        if (key === "HP IV") control.readOnly = derived;
+        if (control.inputMode === "numeric") control.ariaLabel = statLabel(key);
+      }
+      for (const label of root.querySelectorAll<HTMLElement>("[data-stat-label]")) {
+        label.hidden = !!schema && label.dataset.statLabel === "SpD";
+        label.textContent = statLabel(label.dataset.statLabel!);
+      }
+      for (const row of root.querySelectorAll<HTMLElement>(".profile-row"))
+        row.hidden = !row.querySelector(":scope > :not([hidden])");
+    }
     moves.show(run, member);
-    const { species, details = {} } = member;
+    const { species, details = {} } = displayMember(run, member);
     const value = details.gender ?? "";
     for (const option of options) option.checked = option.value === value;
     // Preserve earlier free-form entries until the user explicitly replaces or clears them.

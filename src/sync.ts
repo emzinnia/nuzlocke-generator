@@ -1,3 +1,4 @@
+import { strictIssue } from "./game-schema.ts";
 import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
@@ -46,7 +47,7 @@ export async function session(
       let run = snapshot.confirmed;
       const conflict = snapshot.pending.find((e) => e.conflict);
       for (const edit of [...snapshot.pending, ...edits]) {
-        if (edit.conflict) continue;
+        if (edit.conflict || strictIssue(run, edit)) continue;
         if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }
@@ -251,6 +252,7 @@ export async function session(
         saved.set(id, { confirmed: createRun(edit), pending: [] });
       if (!saved.has(id)) return false;
       const before = rendered.get(id)?.run;
+      if (before && strictIssue(before, edit)) return false;
       writing.push(edit);
       render();
       record(before, rendered.get(id)!.run, edit);
@@ -286,6 +288,11 @@ export async function session(
               s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
             }
           }
+          return;
+        }
+        if ("action" in first && first.action === "add") {
+          s.pending.shift();
+          s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
           return;
         }
         if ("action" in first && first.action === "reverse") {

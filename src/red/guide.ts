@@ -1,3 +1,4 @@
+import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
 import { artFor } from "../appearance.ts";
@@ -241,7 +242,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = m.id;
-      label.append(box, sprite(m.species, m.details), memberLabel(m));
+      label.append(box, sprite(m.species, displayMember(run, m).details), memberLabel(m));
       const cause = document.createElement("input");
       cause.maxLength = maxCause;
       cause.placeholder = "Cause of death (optional)";
@@ -307,6 +308,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     log = run.journal ?? [];
     const key = JSON.stringify([
       run.id,
+      run.strict,
       log,
       !panel.open
         ? null

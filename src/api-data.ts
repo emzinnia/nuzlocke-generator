@@ -1,4 +1,5 @@
 import { typeColors } from "./utils/type-color.ts";
+import { schemaFor, gameSchemas, redMoves } from "./game-schema.ts";
 import { games, rosterGen } from "./games.ts";
 import { ruleLabels, classicRules, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
@@ -28,6 +29,7 @@ export function catalog() {
   return {
     games,
     starters: { red: starters, other: team.map((m) => m.species) },
+    strictGames: Object.keys(gameSchemas),
     trainerFields,
     portraits,
     details,
@@ -47,10 +49,16 @@ export function catalog() {
 }
 export function roster(run: Run) {
   const gen = rosterGen(run);
+  const schema = schemaFor(run);
   return {
     gen,
-    species: species.map((name, i) => ({ name, number: i + 1, types: speciesTypes(name, gen) })),
-    moves: moveChoices(gen, run.game === "legends-za" && gen === 9),
+    ...(schema && { schema }),
+    species: (schema?.species ?? species).map((name, i) => ({
+      name,
+      number: i + 1,
+      types: speciesTypes(name, gen),
+    })),
+    moves: schema ? redMoves() : moveChoices(gen, run.game === "legends-za" && gen === 9),
   };
 }
 export function guide(run: Run) {

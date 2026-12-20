@@ -10,6 +10,7 @@ export type Save = {
   title: string;
   journal?: Entry[];
   customGame?: CustomGame;
+  strict?: boolean;
   rules?: Rules;
   trainer?: Trainer;
   game?: string; // Absent in schema 1.
@@ -25,7 +26,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 11;
+export const schema = 12;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -82,6 +83,8 @@ function checkFields(
       save.activity.length <= 12,
   );
   if (save.boxes !== undefined) requireValid(save.game !== undefined && validBoxes(save.boxes));
+  if (save.strict !== undefined)
+    requireValid(save.strict === true && save.game === "red" && !save.customGame && save.boxes);
   if (save.customGame !== undefined) requireValid(save.boxes && validCustomGame(save.customGame));
   if (save.trainer !== undefined) requireValid(save.boxes && validTrainer(save.trainer));
   if (save.rules !== undefined) requireValid(save.boxes && validRules(save.rules));
@@ -203,13 +206,14 @@ export function encodeSave(save: Save) {
   const boxStyles = save.boxes?.some((b) => b.style)
     ? save.boxes.map((b) => b.style ?? null)
     : undefined;
-  const configured = !!(save.customGame || save.rules || boxStyles || save.trainer);
+  const configured = !!(save.strict || save.customGame || save.rules || boxStyles || save.trainer);
   if (configured || details.length || extended)
     strings.push(
       JSON.stringify({
         details,
         journal: save.journal,
         customGame: save.customGame,
+        strict: save.strict,
         rules: save.rules,
         trainer: save.trainer,
         boxStyles,
@@ -227,7 +231,7 @@ export function encodeSave(save: Save) {
   // Preserve byte-for-byte round trips of legacy snapshots without a game.
   const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
   const rulesVersion = save.rules?.unchecked ? 9 : save.rules?.preset ? 8 : 7;
-  const configVersion = save.trainer ? schema : boxStyles ? 10 : rulesVersion;
+  const configVersion = save.strict ? schema : save.trainer ? 11 : boxStyles ? 10 : rulesVersion;
   view.setUint16(
     4,
     configured
@@ -328,8 +332,10 @@ export function decodeSave(bytes: Uint8Array): Save {
       );
       save.members[index].details = data;
     }
-    requireValid((version === 11) === (extra.trainer !== undefined));
-    if (version === 11) save.trainer = extra.trainer;
+    requireValid(version === 12 ? extra.strict === true : extra.strict === undefined);
+    if (version === 12) save.strict = true;
+    if (version < 12) requireValid((version === 11) === (extra.trainer !== undefined));
+    if (extra.trainer !== undefined) save.trainer = extra.trainer;
     if (version < 11) requireValid((version === 10) === (extra.boxStyles !== undefined));
     if (extra.boxStyles !== undefined) {
       requireValid(

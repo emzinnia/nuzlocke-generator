@@ -401,7 +401,7 @@
 .numbers {
   display: grid;
   grid-column: 1/-1;
-  grid-template-columns: 1.1fr repeat(6, 1fr);
+  grid-template-columns: 1.1fr repeat(var(--stats, 6), 1fr);
   text-align: center;
   font-size: 19px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
