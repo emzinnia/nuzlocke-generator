@@ -91,12 +91,7 @@ export function CheckpointsInputList({
             }
             position={Position.BOTTOM}
         >
-            <Button
-                fill
-                style={{
-                    borderRadius: 0,
-                }}
-            >
+            <Button fill>
                 {buttonText ?? "Select Checkpoints"}
             </Button>
         </Popover>

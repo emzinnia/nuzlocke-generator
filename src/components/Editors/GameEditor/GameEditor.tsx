@@ -25,15 +25,6 @@ export interface GameEditorProps {
     toggleTemtemMode: toggleTemtemMode;
 }
 
-const gameSubEditorStyle: React.CSSProperties = {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: ".25rem",
-};
-
-const controlWidth = "170px";
-
 export class GameEditorBase extends React.Component<
     GameEditorProps,
     { isOpen: boolean }
@@ -66,77 +57,51 @@ export class GameEditorBase extends React.Component<
         return (
             <>
                 <RED isOpen={this.state.isOpen} onClose={this.toggleDialog} />
-                <BaseEditor icon="ninja" name="Game">
-                    <div style={gameSubEditorStyle}>
-                        <div>
-                            <label
-                                className={Classes.INLINE}
-                                style={{
-                                    fontSize: "80%",
-                                    marginRight: ".5rem",
-                                }}
-                            >
-                                Version
-                            </label>
+                <BaseEditor
+                    name="Game"
+                    action={
+                        <Button
+                            onClick={this.toggleDialog}
+                            icon="list"
+                            intent={Intent.PRIMARY}
+                            minimal
+                        >
+                            Modify Rules
+                        </Button>
+                    }
+                >
+                    <div className="game-fields">
+                        <div className="editor-field">
+                            <label htmlFor="game-version">Version</label>
                             <HTMLSelect
+                                id="game-version"
                                 value={game.name}
                                 onChange={this.onChange}
-                                style={{ width: controlWidth }}
+                                fill
                             >
                                 {listOfGames.map((game) => (
                                     <option key={game}>{game}</option>
                                 ))}
                             </HTMLSelect>
                         </div>
-                        <Button
-                            onClick={this.toggleDialog}
-                            icon="list"
-                            intent={Intent.PRIMARY}
-                        >
-                            Modify Rules
-                        </Button>
-                    </div>
-                    <div style={gameSubEditorStyle}>
-                        <div style={{ fontSize: "80%" }}>
-                            <label
-                                className={Classes.INLINE}
-                                style={{
-                                    display: "inline-block",
-                                    marginRight: ".5rem",
-                                    width: "4.75rem",
-                                }}
-                            >
-                                Custom Version
-                            </label>
+                        <div className="editor-field">
+                            <label htmlFor="game-custom-version">Custom Version</label>
                             <input
+                                id="game-custom-version"
                                 onChange={this.onInputName}
-                                value={game.customName}
-                                autoComplete={"false"}
-                                size={20}
-                                style={{ width: controlWidth }}
+                                value={game.customName ?? ""}
+                                autoComplete="off"
                                 className={Classes.INPUT}
                                 type="text"
-                                placeholder={`Custom ${game.name} name`}
+                                placeholder="Optional"
                             />
                         </div>
                         {feature.temTemMode && (
-                            <Button
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                }}
-                                className={Classes.MINIMAL}
-                            >
-                                <Switch
-                                    // style={{...darkModeStyle(this.props.style.editorDarkMode), marginBottom: 0}}
-                                    label="TemTem Mode"
-                                    checked={this.props.editor.temtemMode}
-                                    onChange={(_e) =>
-                                        this.props.toggleTemtemMode()
-                                    }
-                                />
-                            </Button>
+                            <Switch
+                                label="TemTem Mode"
+                                checked={this.props.editor.temtemMode}
+                                onChange={() => this.props.toggleTemtemMode()}
+                            />
                         )}
                     </div>
                 </BaseEditor>

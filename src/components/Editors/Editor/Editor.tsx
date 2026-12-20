@@ -3,6 +3,7 @@ import { useSelector } from "store/reactZustand";
 import { cx } from "emotion";
 import {} from "state";
 import { Classes } from "@blueprintjs/core";
+import { isMobile } from "is-mobile";
 import { ErrorBoundary, Skeleton } from "components";
 import { editorStyles } from "./styles";
 import "./editor.css";
@@ -78,12 +79,12 @@ export function Editor() {
             className={cx(
                 "editor",
                 editorStyles.base,
+                isMobile() && "editor-mobile",
                 editorDarkMode ? Classes.DARK : "",
             )}
             style={{
                 width: minimized ? "0%" : "33%",
                 marginLeft: minimized ? "-30rem" : "0",
-                background: editorDarkMode ? "#222" : "#fff",
             }}
         >
             <ErrorBoundary key={1}>

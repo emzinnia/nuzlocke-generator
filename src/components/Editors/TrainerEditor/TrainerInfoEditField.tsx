@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Classes } from "@blueprintjs/core";
 import { debounce } from "utils/debounce";
 
 export interface TrainerInfoEditFieldProps {
@@ -22,6 +23,7 @@ export function TrainerInfoEditField({
     value,
     element,
 }: TrainerInfoEditFieldProps) {
+    const id = React.useId();
     const [innerValue, setValue] = React.useState(value ?? "");
     const onEditRef = React.useRef(onEdit);
     onEditRef.current = onEdit;
@@ -52,8 +54,8 @@ export function TrainerInfoEditField({
     };
 
     return (
-        <div className="trainer-info-field">
-            <label>{label}</label>
+        <div className={`editor-field trainer-info-field trainer-field-${name}`}>
+            <label htmlFor={element ? undefined : id}>{label}</label>
             {element ? (
                 element({
                     label,
@@ -64,6 +66,8 @@ export function TrainerInfoEditField({
                 })
             ) : (
                 <input
+                    id={id}
+                    className={Classes.INPUT}
                     type="text"
                     value={innerValue}
                     onChange={onChange}

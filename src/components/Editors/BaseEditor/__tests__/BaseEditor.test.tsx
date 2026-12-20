@@ -1,9 +1,26 @@
 import * as React from "react";
 import { BaseEditor } from "..";
 
-import { render, screen } from "utils/testUtils";
+import { fireEvent, render, screen } from "utils/testUtils";
 
 describe("<BaseEditor />", () => {
+    it("keeps the header action separate from its disclosure button", () => {
+        render(
+            <BaseEditor name="Saves" action={<button>New run</button>}>
+                Current run
+            </BaseEditor>,
+        );
+        const toggle = screen.getByRole("button", { name: "Saves" });
+        fireEvent.click(screen.getByRole("button", { name: "New run" }));
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        expect(screen.queryByText("Current run")).toBeNull();
+        expect(screen.queryByText("New run")).toBeNull();
+        fireEvent.click(toggle);
+        expect(screen.getByText("Current run")).toBeDefined();
+    });
+
     it("renders its contents", () => {
         render(<BaseEditor name="test" />);
         expect(screen.getByTestId("base-editor").className).toContain(

@@ -10,6 +10,7 @@ export interface BaseEditorProps {
     icon?: IconName;
     className?: string;
     defaultOpen?: boolean;
+    action?: React.ReactNode;
     children?: React.ReactNode;
 }
 
@@ -39,23 +40,19 @@ export class BaseEditor extends React.Component<
                 data-testid="base-editor"
                 className={`${className} base-editor`}
             >
-                <h4
-                    title={`${this.state.isOpen ? "Collapse" : "Open"} this editor.`}
-                    className="font-bold flex content-center justify-between m-1 mb-2 cursor-pointer text-base"
-                    onClick={this.toggleEditor}
-                >
-                    <span>
-                        {/* {this.props.icon && <Icon style={{
-                            opacity: 0.7,
-                            fontSize: '90%',
-                            marginRight: '4px',
-                        }} icon={this.props.icon} />} */}
-                        {this.props.name}
-                    </span>
-                    <Icon
-                        icon={this.state.isOpen ? "caret-up" : "caret-down"}
-                    />
-                </h4>
+                <div className="editor-section-header">
+                    <h4>
+                        <button
+                            type="button"
+                            aria-expanded={this.state.isOpen}
+                            onClick={this.toggleEditor}
+                        >
+                            <Icon icon={this.state.isOpen ? "chevron-down" : "chevron-right"} size={14} />
+                            {this.props.name}
+                        </button>
+                    </h4>
+                    {this.state.isOpen && this.props.action}
+                </div>
                 {this.state.isOpen ? this.props.children : null}
             </div>
         );

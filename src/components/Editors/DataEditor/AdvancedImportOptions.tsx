@@ -101,9 +101,10 @@ export const AdvancedImportOptions = React.forwardRef<
     };
 
     return (
-        <div style={{ margin: "0.25rem" }}>
+        <div className="advanced-import-options">
             <Button
                 onClick={() => setIsOpen(!isOpen)}
+                aria-expanded={isOpen}
                 icon={isOpen ? "chevron-down" : "chevron-right"}
                 minimal
             >
