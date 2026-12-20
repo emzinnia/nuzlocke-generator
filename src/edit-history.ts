@@ -2,6 +2,7 @@ import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { flip, inverse, reversed, type Patch } from "./reverse.ts";
 import type { Run } from "./run.ts";
+import { trainerFields } from "./trainer.ts";
 import { labels, isDetail } from "./profile.ts";
 
 type Shared = { ref: string; patch: Patch };
@@ -34,6 +35,8 @@ function describe(edit: Change) {
       return edit.assign ? "create box and move" : edit.boxId ? "edit box" : "add box";
     case "add":
       return "add " + edit.species;
+    case "trainer":
+      return trainerFields[edit.key][0];
     case "game":
       return "game version";
     case "create":

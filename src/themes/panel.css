@@ -145,9 +145,6 @@
   margin-top: 10px;
 }
 @container roster (max-width:310px) {
-  #editor-tabs svg {
-    display: none;
-  }
   #style-panel .style-heading {
     flex-wrap: wrap;
     gap: 2px;

@@ -1,3 +1,4 @@
+import { trainerPanel } from "./trainer-panel.ts";
 import { ruleList } from "./custom-rules.ts";
 import { games, genName, rosterName } from "./games.ts";
 import {
@@ -13,6 +14,7 @@ import type { Client } from "./sync.ts";
 
 export function gamePanel(client: () => Client) {
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("#editor-tabs button"));
+  const showTrainer = trainerPanel(client);
   const showRules = ruleList(change);
   const rules = document.getElementById("rule-options")!;
   const summary = document.getElementById("game-base")!;
@@ -26,6 +28,10 @@ export function gamePanel(client: () => Client) {
       document.getElementById(tab.getAttribute("aria-controls")!)!.hidden = !active;
     }
   }
+  const compact = new ResizeObserver(([entry]) => {
+    for (const tab of tabs) tab.toggleAttribute("data-tooltip", entry.contentRect.width < 210);
+  });
+  compact.observe(document.getElementById("editor-tabs")!);
   for (const tab of tabs) {
     tab.onclick = () => activate(tab);
     tab.onkeydown = (e) => {
@@ -144,6 +150,7 @@ export function gamePanel(client: () => Client) {
     const updated = switched || run.rulesVersion !== next.rulesVersion;
     run = next;
     if (switched) activate(tabs[0]);
+    showTrainer(next);
     const current = run.rules ?? classicRules;
     if (updated) showPackage(current);
     for (const option of options) option.input.checked = current.enabled.includes(option.key);

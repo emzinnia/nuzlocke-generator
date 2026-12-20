@@ -118,15 +118,19 @@
         </button>
         <section id="details" aria-label="Pokémon details">
           <div id="editor-tabs" role="tablist" aria-label="Run editor">
-            <button id="roster-tab" role="tab" aria-selected="true" aria-controls="roster-panel">
+            <button id="roster-tab" role="tab" aria-label="Pokémon" aria-selected="true" aria-controls="roster-panel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M2 12h7m6 0h7"/></svg>
               Pokémon
             </button>
-            <button id="game-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="game-panel">
+            <button id="game-tab" role="tab" aria-label="Game" tabindex="-1" aria-selected="false" aria-controls="game-panel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q-1 5-5 1l-2-2H9l-2 2q-4 4-5-1l1-6q1-6 5-6ZM6 10.5h5M8.5 8v5M15 12h.5M18 9h.5"/></svg>
               Game
             </button>
-            <button id="style-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="style-panel">
+            <button id="trainer-tab" role="tab" aria-label="Trainer" tabindex="-1" aria-selected="false" aria-controls="trainer-panel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0M15 10h4m-4 4h3"/></svg>
+              Trainer
+            </button>
+            <button id="style-tab" role="tab" aria-label="Style" tabindex="-1" aria-selected="false" aria-controls="style-panel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0 0 20c5 0-1-6 4-6h1a5 5 0 0 0 5-5c0-5-5-9-10-9Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg>
               Style
             </button>
@@ -187,6 +191,26 @@
             </div>
             <div class="style-footer"><small>Saved in this browser</small><button id="reset-style">Reset theme</button></div>
           </div>
+          <div id="trainer-panel" role="tabpanel" aria-labelledby="trainer-tab" hidden>
+            <div class="trainer-fields">
+              <button id="trainer-portrait" aria-label="Choose portrait" data-tooltip>
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M11 18a13 13 0 0 1 26 0H8m4 0v2a12 12 0 0 0 24 0v-2M5 43q2-9 13-9l6 6 6-6q11 0 13 9"/>
+                  <circle cx="24" cy="12" r="3"/>
+                </svg>
+                <span hidden>Load image</span>
+                <img hidden alt="" referrerpolicy="no-referrer" />
+              </button>
+              <label>Trainer name<input id="trainer-name" autocomplete="off"></label>
+              <label>Title<input id="trainer-title" placeholder="Ace Trainer" autocomplete="off"></label>
+            </div>
+            <div class="trainer-fields trainer-meta">
+              <label>Trainer ID<input id="trainer-id" placeholder="00000" autocomplete="off"></label>
+              <label>Portrait<input id="trainer-image" placeholder="Name or image URL" spellcheck="false"></label>
+            </div>
+            <p id="trainer-error" role="alert" hidden></p>
+            <label>Trainer notes<textarea id="trainer-notes" rows="5"></textarea></label>
+          </div>
           <span id="version-label" hidden>Game Version</span>
           <button
             id="game-version"
@@ -198,6 +222,12 @@
             <div id="game-config">
               <span id="game-base"></span>
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
+            </div>
+            <div class="trainer-fields game-stats">
+              <label>Play time<input id="trainer-time" placeholder="0:00" autocomplete="off"></label>
+              <label>Total time<input id="trainer-totalTime" placeholder="0:00" autocomplete="off"></label>
+              <label>Money<input id="trainer-money" placeholder="₽" autocomplete="off"></label>
+              <label>Exp. Share<input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>

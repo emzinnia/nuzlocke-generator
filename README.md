@@ -8,6 +8,12 @@ Click the centered run title to open the library. Click the link beside the Pok�
 
 For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or start empty and pick later in **Timeline**. Existing rosters stay intact. Other versions keep the original six demo Pokémon in Box 1 unless you select one for the party.
 
+### Trainer
+
+Open **Trainer** for your name, ID, title, portrait and notes. Choose one of ten bundled portraits or paste an image URL. Click **Load image** to preview an external portrait from a shared run or import. Press Enter or leave a field to save. Notes accept line breaks and save when you leave the field. Fields sync individually and travel with copies and .nuz files.
+
+Use **Game** for play time, total time, money and Exp. Share. Times are entered manually and can exceed 24 hours. Track Gym badges through **Timeline** in guided Red runs.
+
 ### Game and rules
 
 Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For example, set Radical Red to FireRed and Gen IX+. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
@@ -40,7 +46,7 @@ Outside Red, enter an opponent, level and optional comma-separated moves. Leave 
 
 Use the arrows beside the menu, **Ctrl/⌘ + Z** to undo, or **Ctrl/⌘ + Shift + Z** to redo. **Ctrl + Y** also redoes an edit. Text fields keep native undo while you type. Hover over either arrow to see which change it will affect.
 
-Each run keeps up to 100 edits made in this tab. Switching runs preserves each stack until reload. A fresh edit clears redo. The history covers Pokémon and moves, boxes, game settings, rules, timeline events, titles, run creation and Trash, plus result styling and saved themes. Undoing a new run moves it to Trash. A battle, its deaths and badge are one edit. Navigation, zoom and interface preferences stay outside this history.
+Each run keeps up to 100 edits made in this tab. Switching runs preserves each stack until reload. A fresh edit clears redo. The history covers Pokémon and moves, boxes, trainer details, game settings, rules, timeline events, titles, run creation and Trash, plus result styling and saved themes. Undoing a new run moves it to Trash. A battle, its deaths and badge are one edit. Navigation, zoom and interface preferences stay outside this history.
 
 Run edits and their reversals sync through the same offline queue. Undo skips changes that would overwrite someone else’s work. If a change collides during reconnection, review it before continuing. Theme changes stay local. Reloading clears the arrows but preserves queued changes.
 
@@ -80,7 +86,7 @@ Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scrol
 
 ### Style the result
 
-Choose **Style** beside **Pokémon** and **Game**. Classic preserves the original portrait. Eclipse uses illustrated cards, Meadow uses rows, and Arcade uses pixel sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores the current preset. The header arrows include style changes in the active run’s edit history.
+Choose **Style** in the left sidebar. Classic preserves the original portrait. Eclipse uses illustrated cards, Meadow uses rows, and Arcade uses pixel sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores the current preset. The header arrows include style changes in the active run’s edit history.
 
 Your current style is automatically saved per run in this browser. **Save as…** makes a reusable copy. Use its name again to replace it. Selecting a saved theme copies the design into the current run. Editing it leaves other runs untouched. These styles stay local and are excluded from shared edits and `.nuz` files. Light and dark mode only affect the editor.
 

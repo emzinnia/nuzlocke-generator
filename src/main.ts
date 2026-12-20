@@ -14,6 +14,7 @@ import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { moveName } from "./move-catalog.ts";
 import { describeGame, rosterGen } from "./games.ts";
+import { trainerFields } from "./trainer.ts";
 import { describeRules } from "./rulesets.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
@@ -289,6 +290,14 @@ function display(next: View) {
     find("#mine").hidden = !box;
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
     find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, box!.version);
+  } else if (edit && "action" in edit && edit.action === "trainer") {
+    const shared = view.confirmed.trainer?.[edit.key] ?? "Empty";
+    find("#conflict p").textContent =
+      trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + (edit.value || "Empty");
+    find("#mine").hidden = false;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    find("#mine").onclick = () =>
+      client.resolve(view.run.id, edit.id, true, view.confirmed.trainerVersions?.[edit.key] ?? "");
   } else if (edit && "action" in edit && edit.action === "rules") {
     find("#conflict p").textContent =
       "Rules · Shared: " +
