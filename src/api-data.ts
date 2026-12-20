@@ -1,3 +1,4 @@
+import { typeColors } from "./utils/type-color.ts";
 import { games, rosterGen } from "./games.ts";
 import { ruleLabels, classicRules, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
@@ -38,6 +39,7 @@ export function catalog() {
     packages,
     presets,
     fieldGroups,
+    typeColors: { ...typeColors },
     stream: { layouts, defaults: streamDefaults() },
     species,
     evolutions: nextSpecies,

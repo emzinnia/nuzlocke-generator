@@ -56,7 +56,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET / | API version, app release, routes and command field names |
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
-| GET /catalog | Game IDs, starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, species and evolutions |
+| GET /catalog | Game IDs, starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with a level 5 starter. Other base games use the six demo members. Custom games start empty. |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
@@ -152,6 +152,11 @@ const editor = window.nuzlocke.v1;
 const {run: attempt} = editor.create({title:"Local test", starter:"Bulbasaur"});
 editor.command({action:"trainer", key:"name", value:"Leaf"});
 editor.setTheme("Meadow");
+const shades = await editor.spritePalette("Pikachu", { shiny: "1" });
+editor.setTheme({ ...editor.themes().current, accent: shades.at(-2) });
+const overlay = editor.streamConfig();
+overlay.theme.ink = editor.catalog().typeColors.Dark;
+overlay.theme.accent = editor.catalog().games.red.color;
 editor.setTheme({...editor.themes().current, detail:"{trainerName} · {species}"});
 const image = await editor.png(); // PNG Blob
 const save = editor.exportRun();  // Uint8Array with pending local edits
@@ -175,6 +180,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `createFolder(name, runId?)` | Return the new folder ID. Optionally move a run into it in the same edit. |
 | `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |
 | `moveRun(runId, folderId)` | Move an existing run into one folder or pass `null` to unfile it. Returns `undefined`. |
+| `await spritePalette(species, details?)` | Read up to eight distinct opaque sprite colors, sorted from dark to light as `#rrggbb`. Pass a member’s details for its form, shiny, egg or sprite override. Invalid details raise 422. Unknown species use the fallback sprite. Available offline. Game colors and type swatches are in `catalog().games[id].color` and `catalog().typeColors[type]`. |
 | `themes()`, `setTheme(nameOrObject)` | Read current style, presets and saved themes. Apply a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Preset names take precedence. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |

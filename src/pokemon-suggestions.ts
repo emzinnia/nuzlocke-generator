@@ -17,7 +17,7 @@ import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
 import type { Field, Member, Run } from "./run.ts";
 import { stats, type DetailKey } from "./profile.ts";
 
-const species = names.map((value, i) => ({
+export const species = names.map((value, i) => ({
   value,
   hint: dexNumber(value),
   alias: String(i + 1),

@@ -29,7 +29,7 @@ export function autocomplete(
   input.setAttribute("aria-haspopup", "listbox");
   input.setAttribute("aria-controls", list.id);
   input.ariaExpanded = "false";
-  (input.closest("dialog") ?? document.body).append(list);
+  (input.closest("dialog, [popover]") ?? document.body).append(list);
   let options: { choice: Choice; name: string; alias: string }[] = [];
   let results: Choice[] = [];
   let active = -1;

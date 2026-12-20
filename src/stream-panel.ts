@@ -1,3 +1,4 @@
+import { colorPicker } from "./ui/color-picker.ts";
 import { ApiError } from "./api.ts";
 import type { View } from "./sync.ts";
 import {
@@ -22,8 +23,9 @@ export function streamPanel(
   const modal = get<HTMLDialogElement>("stream"),
     badge = get("stream-badge");
   const fields = get<HTMLFieldSetElement>("stream-fields");
+  colorPicker(fields, () => current().run);
   const field = (name: string) =>
-    fields.querySelector<HTMLInputElement | HTMLSelectElement>("[name=" + name + "]")!;
+    fields.querySelector<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("[name=" + name + "]")!;
   const base = field("base") as HTMLSelectElement;
   const stage = get("stream-stage"),
     img = stage.querySelector("img")!,
@@ -225,7 +227,7 @@ export function streamPanel(
     void refresh();
   };
   fields.oninput = (event) => {
-    const el = event.target as HTMLInputElement | HTMLSelectElement;
+    const el = event.target as HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
     if (el === base) {
       if (el.value === "custom") return;
       draft.theme = streamTheme(choices[Number(el.value)]);

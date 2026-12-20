@@ -63,6 +63,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   const catalog = await get("/catalog");
   assert.ok(catalog.trainerFields.image && catalog.details.gender && !catalog.details.number);
   assert.ok(catalog.presets.length > 1);
+  assert.match(catalog.typeColors.Fire, /^#[0-9a-f]{6}$/);
   const { run: created } = await post("/runs", { title: "Route test", starter: "Squirtle" }, 201);
   const path = "/runs/" + created.id;
   let run = created;

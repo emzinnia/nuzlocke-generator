@@ -140,11 +140,7 @@
   height: 16px;
   margin: 0;
 }
-.stream-flags.colors input {
-  width: 29px;
-  height: 27px;
-  padding: 1px;
-}
+.stream-flags.colors {gap:6px 12px}
 #stream details {
   font-size: 13px;
 }

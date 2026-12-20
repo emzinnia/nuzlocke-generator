@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.35",
+    notes: [
+      "Pick colors from party sprites, shiny Pokémon, types and games in Style and Stream.",
+      "The header gives folder names more room and keeps the slash visible.",
+    ],
+  },
+  {
     version: "2.0.0-beta.34",
     notes: [
       "Open Stream from the menu to show a live party in OBS. Test with a sample, hold a reveal or hide the source.",

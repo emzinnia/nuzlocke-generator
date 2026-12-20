@@ -1,4 +1,5 @@
 import type { LocalEdit } from "../edit-history.ts";
+import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import { initial, type Run } from "../run.ts";
 import { classic, presets, fonts, readTheme, type Theme } from "./theme.ts";
@@ -21,7 +22,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   const strip = get<HTMLDivElement>("#presets");
   const options = get<HTMLDivElement>("#style-options");
   const fields = options.querySelectorAll<
-    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
   >("[name]");
   const font = get<HTMLSelectElement>("[name=font]");
   for (const name of Object.keys(fonts)) font.add(new Option(name));
@@ -36,6 +37,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   let run: Run,
     key = "",
     theme = classic;
+  colorPicker(options, () => run);
   let group: object | undefined;
   let editing = "";
   let timer = 0;
@@ -135,9 +137,10 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
             : field.value;
       apply({ ...theme, [field.name]: value }, field.name);
     };
-    field.onchange = field.onblur = () => {
+    field.onchange = () => {
       editing = "";
     };
+    if (!(field instanceof HTMLButtonElement)) field.onblur = field.onchange;
   }
   get("#save-style").onclick = () => {
     form.hidden = false;

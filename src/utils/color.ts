@@ -36,3 +36,57 @@ export function controlColors(fill: string) {
     : darker;
   return { fill, ink, hover };
 }
+
+export function toHSV(hex: string, lastHue = 0) {
+  const [r, g, b] = channels(hex).map((v) => v / 255);
+  const value = Math.max(r, g, b);
+  const delta = value - Math.min(r, g, b);
+  if (!delta) return { h: lastHue, s: 0, v: value };
+  const sector =
+    value === r ? (g - b) / delta : value === g ? 2 + (b - r) / delta : 4 + (r - g) / delta;
+  return { h: (sector * 60 + 360) % 360, s: delta / value, v: value };
+}
+
+export function fromHSV({ h, s, v }: { h: number; s: number; v: number }) {
+  return (
+    "#" +
+    [5, 3, 1]
+      .map((offset) => {
+        const k = (offset + h / 60) % 6;
+        return Math.round(255 * v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))))
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")
+  );
+}
+
+// Choose actual sprite pixels. Weight frequent shades, then favor colors
+// furthest from earlier picks so a large outline can't crowd out the accents.
+export function spriteColors(pixels: Uint8ClampedArray) {
+  const counts = new Map<number, number>();
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 240) continue;
+    const key = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const candidates = Array.from(counts, ([key, count]) => ({
+    hex: "#" + key.toString(16).padStart(6, "0"),
+    rgb: [key >> 16, (key >> 8) & 255, key & 255],
+    weight: Math.sqrt(count),
+    distance: Infinity,
+  }));
+  const chosen: string[] = [];
+  while (candidates.length && chosen.length < 8) {
+    const score = (c: (typeof candidates)[number]) => c.weight * (chosen.length ? c.distance : 1);
+    const next = candidates.reduce((a, b) => (score(a) >= score(b) ? a : b));
+    if (next.distance < 12 ** 2) break;
+    chosen.push(next.hex);
+    for (const c of candidates)
+      c.distance = Math.min(
+        c.distance,
+        c.rgb.reduce((d, n, i) => d + (n - next.rgb[i]) ** 2, 0),
+      );
+  }
+  return chosen.sort((a, b) => relativeLuminance(a) - relativeLuminance(b));
+}
