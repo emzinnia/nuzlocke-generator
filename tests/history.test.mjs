@@ -190,3 +190,47 @@ test("reversals cannot lose a collaborator's edits or orphan box contents", (t) 
   assert.equal(db.submit(undoMove), "conflict");
   assert.equal(db.state.members[0].box, box.id);
 });
+
+test("large roster lookups survive shifts, undo, redo and replay without changing identity", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "roster-index-"));
+  const path = join(dir, "test.sqlite");
+  let db = openRun(path);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const members = Array.from({ length: 300 }, (_, i) => ({
+    id: id(), species: "Pidgey", name: "P" + i, level: 2, slot: 0,
+  }));
+  const runId = id();
+  const run = () => db.runs.get(runId);
+  const create = { action: "create", id: runId, title: "Long roster", copy: { members, activity: [] } };
+  assert.equal(db.submit(create), "accepted");
+  const one = { id: id(), action: "add", runId, species: "Seel", destination: "0" };
+  const two = { ...one, id: id(), species: "Rattata" };
+  const undo = submit(db, one);
+  submit(db, two);
+  const prior = run();
+  const rename = { ...field("name", "Last", "", two.id), runId };
+  submit(db, rename);
+  assert.equal(run().members[301].name, "Last");
+  assert.equal(prior.members[301].name, "Rattata");
+  const redo = submit(db, undo);
+  assert.equal(run().members[300].id, two.id);
+  assert.equal(db.submit({ ...field("level", 19, "", one.id), runId }), "conflict");
+  const change = { ...field("level", 10, "", two.id), runId };
+  const undoLevel = submit(db, change);
+  assert.equal(run().members[300].level, 10);
+  submit(db, redo);
+  assert.equal(run().members[301].id, one.id);
+  submit(db, undoLevel);
+  submit(db, { ...field("level", 7, "", one.id), runId });
+  assert.equal(run().members[300].name, "Last");
+  assert.equal(run().members[300].level, 1);
+  assert.equal(run().members[301].level, 7);
+  assert.equal(run().members[299].name, "P299");
+  const saved = run();
+  db.close();
+  db = openRun(path);
+  assert.deepEqual(run(), saved);
+});

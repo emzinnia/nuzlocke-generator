@@ -1,3 +1,4 @@
+import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import type { Change } from "./library.ts";
 import type { Run } from "./run.ts";
 import { validJournal } from "./red/journey.ts";
@@ -43,8 +44,8 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     if (!equal(from, to)) parts.push({ table, id, from, to });
   }
   function member(id: string) {
-    const a = after.members.find((m) => m.id === id),
-      b = before!.members.find((m) => m.id === id);
+    const a = memberById(after, id),
+      b = memberById(before!, id);
     if (!a || !b) return row("members", id);
     const path = { table: "members" as const, id };
     properties(a, b, ["slot", "box", "level", "species", "name"], path);
@@ -102,7 +103,10 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
     let target: object = next;
     if (table) {
       const list = next[table] ?? [];
-      const index = list.findIndex((x) => x.id === id);
+      const index =
+        table === "members" && id
+          ? memberPosition(next.members, id)
+          : list.findIndex((x) => x.id === id);
       if (!key) {
         if (!equal(list[index], from)) return;
         const copy = [...list];
@@ -115,7 +119,7 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
       }
       if (!id || index < 0 || table !== "members") return;
       if (!touched.has(id)) {
-        if (next.members === run.members) next.members = run.members.slice();
+        if (next.members === run.members) next.members = copyInOrder(run.members);
         next.members[index] = structuredClone(next.members[index]);
         touched.add(id);
       }
@@ -133,7 +137,7 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
   for (const section of ["trainer", "trainerVersions"] as const)
     if (next[section] && !Object.keys(next[section]).length) delete next[section];
   for (const id of touched) {
-    const m = next.members.find((m) => m.id === id)!;
+    const m = memberById(next, id)!;
     if (m.details && !Object.keys(m.details).length) delete m.details;
   }
   if (structural) {

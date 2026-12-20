@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
 import { apiMiddleware } from "./http-api.mjs";
 import { inverse } from "./src/reverse.ts";
+import { memberById } from "./src/positions.ts";
 import { initial } from "./src/run.ts";
 import {
   changedRun,
@@ -138,7 +139,7 @@ export function openRun(path) {
       const current = runs.get(target(edit));
       if (edit.action !== "create") {
         if (!current) return "invalid";
-        if (!edit.action && !current.members.some((m) => m.id === edit.member))
+        if (!edit.action && !memberById(current, edit.member))
           return byId.get(edit.member) ? "conflict" : "invalid";
         if (
           edit.action === "reverse" &&
@@ -147,7 +148,7 @@ export function openRun(path) {
           return "conflict";
         if (
           edit.action === "add" &&
-          (current.members.length >= maxRoster || current.members.some((m) => m.id === edit.id))
+          (current.members.length >= maxRoster || memberById(current, edit.id))
         )
           return "invalid";
         if (conflicts(current, edit)) return "conflict";

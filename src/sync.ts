@@ -1,3 +1,4 @@
+import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
 
@@ -74,7 +75,7 @@ export async function session(
         if (edit.conflict) continue;
         if (
           !("action" in edit) &&
-          (!run.members.some((m) => m.id === edit.member) || occupied(run, edit))
+          (!memberById(run, edit.member) || occupied(run, edit))
         )
           continue;
         run = changedRun(run, edit);

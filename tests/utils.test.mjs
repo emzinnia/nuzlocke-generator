@@ -5,6 +5,7 @@ import {
   boxedMembers,
   isLevel,
   isSlot,
+  openPartySlot,
   partyMembers,
   searchKey,
   slotTaken,
@@ -16,6 +17,15 @@ test("Pokémon searches handle accents, punctuation, gender and form names", () 
   assert.equal(searchKey("Nidoran♀"), searchKey("nidoran-f"));
   assert.notEqual(searchKey("Nidoran♀"), searchKey("Nidoran♂"));
   assert.equal(searchKey("Giratina Origin"), searchKey("giratina-origin"));
+});
+
+test("every party arrangement picks the lowest vacancy, ignoring boxed members", () => {
+  const slots = [1, 2, 3, 4, 5, 6];
+  for (let mask = 0; mask < 64; mask++) {
+    const occupied = slots.filter((slot) => mask & (1 << (slot - 1)));
+    const members = [0, ...occupied.reverse(), 0].map((slot) => ({ slot }));
+    assert.equal(openPartySlot(members), slots.find((slot) => !occupied.includes(slot)) ?? 0);
+  }
 });
 
 test("party helpers leave the roster in save order and allow shared box slots", () => {

@@ -1,4 +1,5 @@
 import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
+import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { reversed, type Reverse } from "./reverse.ts";
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
@@ -251,7 +252,7 @@ export function canLog(run: Run, entry: Entry) {
     return false;
   if (
     entry.kind === "catch" &&
-    (run.members.length >= maxRoster || run.members.some((m) => m.id === entry.id))
+    (run.members.length >= maxRoster || memberById(run, entry.id))
   )
     return false;
   if (
@@ -260,7 +261,7 @@ export function canLog(run: Run, entry: Entry) {
   )
     return false;
   if (entry.deaths?.length) {
-    if (!entry.deaths.every((id) => run.members.some((m) => m.id === id && m.slot))) return false;
+    if (!entry.deaths.every((id) => memberById(run, id)?.slot)) return false;
     if (run.boxes.length >= maxBoxes && !run.boxes.some(isDead)) return false;
   }
   return true;
@@ -269,7 +270,7 @@ export function canLog(run: Run, entry: Entry) {
 export function conflicts(run: Run, change: Change) {
   if ("action" in change) {
     if (change.action === "moves") {
-      const member = run.members.find((m) => m.id === change.member);
+      const member = memberById(run, change.member);
       return !member || moveBase(member, change.values) !== change.base;
     }
     if (change.action === "reverse") return !reversed(run, change.patch);
@@ -277,8 +278,7 @@ export function conflicts(run: Run, change: Change) {
     if (change.action === "box") {
       if (
         change.assign &&
-        run.members.find((m) => m.id === change.assign!.member)?.versions.slot !==
-          change.assign.base
+        memberById(run, change.assign.member)?.versions.slot !== change.assign.base
       )
         return true;
       if (change.boxId === undefined)
@@ -290,7 +290,7 @@ export function conflicts(run: Run, change: Change) {
     if (change.action === "game") return run.gameVersion !== change.base;
     return change.action === "rename" && run.titleVersion !== change.base;
   }
-  const member = run.members.find((m) => m.id === change.member);
+  const member = memberById(run, change.member);
   return !member || (member.versions[change.field] ?? "") !== change.base || occupied(run, change);
 }
 
@@ -299,9 +299,9 @@ export function conflicts(run: Run, change: Change) {
 export function changedRun(current: Run, change: Change): Run {
   const run = { ...current };
   function copyMember(id: string) {
-    const index = current.members.findIndex((m) => m.id === id);
+    const index = memberPosition(current.members, id);
     if (index < 0) return false;
-    if (run.members === current.members) run.members = current.members.slice();
+    if (run.members === current.members) run.members = copyInOrder(current.members);
     run.members[index] = structuredClone(current.members[index]);
     return true;
   }
@@ -339,7 +339,6 @@ export function changedRun(current: Run, change: Change): Run {
 function applyChange(run: Run, change: Exclude<Change, Reverse>) {
   if (!("action" in change)) return apply(run, change);
   if (change.action === "moves") {
-    if (!run.members.some((m) => m.id === change.member)) return;
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])
       apply(run, {
         id: change.id,
@@ -371,7 +370,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
         run.boxes.push(dead);
       }
       for (const id of e.deaths) {
-        const member = run.members.find((m) => m.id === id)!;
+        const member = memberById(run, id)!;
         member.slot = 0;
         if (dead.id === "0") delete member.box;
         else member.box = dead.id;
@@ -383,7 +382,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
     return;
   }
   if (change.action === "add") {
-    if (run.members.some((m) => m.id === change.id)) return;
+    if (memberById(run, change.id)) return;
     const { id, species, destination } = change;
     // A concurrent addition can claim the last party slot. Keep both catches.
     const slot = destination === "party" ? openPartySlot(run.members) : 0;
@@ -409,7 +408,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
           ...(change.style && { style: change.style }),
           version: "",
         });
-        if (change.assign && run.members.some((m) => m.id === change.assign!.member))
+        if (change.assign && memberById(run, change.assign.member))
           apply(run, {
             ...change.assign,
             id: change.id,

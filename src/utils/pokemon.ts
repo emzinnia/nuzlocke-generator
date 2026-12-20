@@ -58,8 +58,14 @@ export function boxedMembers<T extends { slot: number; box?: string }>(members: 
 }
 
 export function openPartySlot(members: readonly { slot: number }[]) {
-  const taken = new Set(members.map((m) => m.slot));
-  for (let i = 1; i <= partySize; i++) if (!taken.has(i)) return i;
+  // Only six positions can be occupied, even in a save with thousands of boxed catches.
+  let taken = 0;
+  for (const { slot } of members) {
+    if (!slot || !isSlot(slot)) continue;
+    taken |= 1 << (slot - 1);
+    if (taken === (1 << partySize) - 1) return 0;
+  }
+  for (let i = 1; i <= partySize; i++) if (!(taken & (1 << (i - 1)))) return i;
   return 0;
 }
 

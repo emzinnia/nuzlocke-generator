@@ -1,3 +1,4 @@
+import { memberById } from "./positions.ts";
 import type { Trainer, TrainerKey } from "./trainer.ts";
 import { isDead, type Box } from "./box.ts";
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
@@ -103,12 +104,12 @@ export function fieldValue(run: Run, member: Member, field: Field) {
 }
 export function occupied(run: Run, edit: Edit) {
   if (edit.field === "cause") {
-    const member = run.members.find((m) => m.id === edit.member);
+    const member = memberById(run, edit.member);
     return !member || !canRecordCause(run, member);
   }
   if (edit.field !== "slot") return false;
   if (edit.value === "party")
-    return !run.members.find((m) => m.id === edit.member)?.slot && !openPartySlot(run.members);
+    return !memberById(run, edit.member)?.slot && !openPartySlot(run.members);
   if (typeof edit.value === "string") return !run.boxes.some((box) => box.id === edit.value);
   return slotTaken(run.members, edit.value, edit.member);
 }
@@ -123,7 +124,7 @@ export function place(run: Run, value: number | string) {
 }
 // Apply a validated edit to a private copy. The server assigns the revision.
 export function apply(run: Run, edit: Edit) {
-  const m = run.members.find((m) => m.id === edit.member)!;
+  const m = memberById(run, edit.member)!;
   if (edit.field === "cause") {
     // A manually boxed Pokémon may have no associated battle.
     let entry = deathFor(run, m.id);
