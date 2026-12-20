@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.28",
+    notes: [
+      "Undo and redo from the header across Pokémon, boxes, the timeline, game settings and styles.",
+      "Use Ctrl or ⌘ with Z to undo. Add Shift to redo. Each run keeps its own history in this tab.",
+    ],
+  },
+  {
     version: "2.0.0-beta.27",
     notes: [
       "Move names, move types and Pokémon types follow your game. Search by either spelling of a renamed move.",
