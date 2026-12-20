@@ -42,9 +42,9 @@
 .release-notes-wrapper p {
     line-height: 1.4;
     margin-top: 0.5rem;
-    display: flex;
 }
 .release-notes-wrapper p img {
+    display: block;
     margin: 0 auto;
     max-width: 100%;
 }

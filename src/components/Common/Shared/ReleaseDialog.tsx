@@ -41,9 +41,12 @@ const rayquaza = pokemonIcon("rayquaza");
 const darkrai = pokemonIcon("darkrai");
 const keldeo = pokemonIcon("keldeo");
 const tatsugiri = pokemonIcon("tatsugiri");
+const dondozo = pokemonIcon("dondozo");
 
 export const getMascot = (v) => {
     switch (v) {
+        case "1.26":
+            return dondozo;
         case "1.25":
             return tatsugiri;
         case "1.23":
