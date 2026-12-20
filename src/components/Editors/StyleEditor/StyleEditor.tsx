@@ -236,7 +236,11 @@ function StyleOptions(props: StyleEditorProps) {
         <RadioGroup
             className="style-radio"
             label={label}
-            selectedValue={style[name]}
+            selectedValue={
+                name === "trainerSectionOrientation" && !verticalTrainer
+                    ? "horizontal"
+                    : style[name]
+            }
             onChange={(e) => editEvent(e, props, name)}
         >
             {options.map(([value, text]) => (

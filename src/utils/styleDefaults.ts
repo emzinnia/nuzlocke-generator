@@ -108,7 +108,7 @@ export const styleDefaults: Styles = {
     template: "Default Dark",
     tileBackground: false,
     topHeaderColor: "#333333",
-    trainerSectionOrientation: "horizonal" as OrientationType,
+    trainerSectionOrientation: "horizontal",
     useSpritesForChampsPokemon: false,
     boxedPokemonPerLine: 6,
     displayGameOriginForBoxedAndDead: false,

@@ -48,6 +48,15 @@ const createProps = (): StyleEditorProps => ({
 });
 
 describe("<StyleEditor />", () => {
+    it("selects Horizontal for both new runs and the old misspelled setting", () => {
+        const props = createProps();
+        expect(props.style.trainerSectionOrientation).toBe("horizontal");
+        const legacy = { ...props.style, trainerSectionOrientation: "horizonal" };
+        render(<StyleEditorBase {...props} style={legacy as StyleEditorProps["style"]} />);
+        const horizontal = screen.getAllByLabelText("Horizontal")[0] as HTMLInputElement;
+        expect(horizontal.checked).toBe(true);
+    });
+
     it("allows explicit trainer dimensions in the vertical layout", () => {
         const props = createProps();
         props.style.trainerSectionOrientation = "vertical";
