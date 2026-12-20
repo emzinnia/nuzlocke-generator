@@ -1,3 +1,4 @@
+import { decorateFlag } from "../pokemon-flag.ts";
 import { allFields, fieldGroups, fieldLabels, type CardField, type Theme } from "./theme.ts";
 
 export function cardControls(
@@ -45,6 +46,7 @@ export function cardControls(
       box.value = key;
       box.onchange = publish;
       label.append(box, fieldLabels[key]);
+      decorateFlag(label,key);
       list.append(label);
       inputs.set(key, box);
     }

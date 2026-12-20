@@ -2613,3 +2613,39 @@ test("Card fields combine across groups, persist, and export all rows at the pre
   await panel.locator("#clear-fields").click();
   await p.waitForFunction(() => document.querySelector("canvas")?.height === 1080);
 });
+
+test("Pokémon flags use full clickable labels and offline icons across tabs and themes", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  for (const [tab, keys] of [
+    ["Info", ["shiny", "alpha"]],
+    ["Met", ["gift", "egg"]],
+    ["Run", ["mvp", "hidden"]],
+  ]) {
+    await p.getByRole("tab", { name: tab, exact: true }).click();
+    for (const key of keys) {
+      const flag = p.locator('#profile [data-flag="' + key + '"]');
+      const input = flag.getByRole("checkbox");
+      await flag
+        .locator("svg, img")
+        .evaluate((el) => (el instanceof HTMLImageElement ? el.decode() : true));
+      const color = () => flag.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const before = await color();
+      await flag.click({ position: { x: 12, y: 16 } });
+      assert.ok(await input.isChecked());
+      assert.notEqual(await color(), before);
+      await input.press("Space");
+      assert.ok(!(await input.isChecked()));
+    }
+  }
+  await p.emulateMedia({ colorScheme: "dark" });
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.locator("#style-tab").click();
+  await p.locator('[aria-controls="card-group-Pokémon"]').click();
+  assert.equal(await p.locator("#card-groups .flag").count(), 12);
+  await p.locator("#card-groups [data-flag=alpha]").click();
+  assert.ok(await p.locator("#card-groups input[value=alpha]").isChecked());
+});

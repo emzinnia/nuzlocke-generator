@@ -1,3 +1,4 @@
+import { decorateFlag } from "./pokemon-flag.ts";
 import { dexNumber } from "./dex.ts";
 import speciesData from "../reference/species.json";
 import { fieldSprite } from "./profile-sprites.ts";
@@ -98,7 +99,7 @@ export function pokemonDetails() {
     if (control instanceof HTMLInputElement) {
       if (Object.hasOwn(flags, key)) {
         control.type = "checkbox";
-        label.className = "flag";
+        decorateFlag(label, key);
       }
     } else {
       control.rows = key === "notes" ? 4 : 2;
