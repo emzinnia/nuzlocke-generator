@@ -1,0 +1,370 @@
+# Feature parity
+
+**19 December 2026** · [Live generator](https://www.nuzlocke-generator.com/) **1.26.0 Dondozo** · v2 **2.0.0-beta.31** at `3ad50eb4`
+
+**34 of 136 capabilities are complete (25%).** Another 47 have partial support and 55 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
+
+**Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save or publishing a full run sheet still needs 1.26.0. v2 cannot read that JSON, and its image leaves out storage, fallen Pokémon, champions, trainer portraits, badges, rules and run statistics.
+
+## Where to start
+
+| Suggested order | Workflows | Acceptance check |
+| --- | --- | --- |
+| 1. Bring existing runs across | D02–D04, T05–T09, P18–P20, I01–I04 | Import a Dondozo export into a nonempty library. Reopen it and compare member identities, order, links, custom boxes, art, trainer, badges, rules, locations, stats and style. Report unsupported fields before writing. |
+| 2. Publish the whole run | R03–R14, Y01–Y11, N01–N07 | Compare the live preview and PNG of the same fixture, including custom boxes and a long Dead list. Verify full height, readable labels, hidden members, images and CSS. |
+| 3. Manage a large roster | P02–P03, B07–B10, Q01–Q06 | Find, copy, edit, reorder and remove members in a 300-catch run. Verify undo, reload, CSV order and a second connected editor. |
+| 4. Restore established tracking workflows | D05–D14, L01–L06, A01–A05 | Test a native save per generation, repeat the merge, check badges and encounter usage, then preview, cancel and confirm a team swap. |
+
+These priorities are recommendations. A missing feature may warrant an explicit product decision, especially irreversible deletion on a shared server.
+
+## Coverage
+
+**Full** means the user can accomplish the stated task in the v2 editor. **Partial** means a related workflow exists with a specific limitation. **Missing** means no usable equivalent was found. Only Full counts toward the percentage. Editing, format compatibility and rendered output are separate tasks. An API, free-text field or CSS workaround alone cannot earn Full for a dedicated editor workflow.
+
+| Area | Full | Partial | Missing | Total |
+| --- | ---: | ---: | ---: | ---: |
+| [S · Saves and recovery](#saves-and-recovery) | 4 | 3 | 2 | 9 |
+| [D · Exchange and migration](#exchange-and-migration) | 1 | 1 | 12 | 14 |
+| [G · Game and rules](#game-and-rules) | 4 | 3 | 1 | 8 |
+| [T · Trainer and checkpoints](#trainer-and-checkpoints) | 3 | 3 | 3 | 9 |
+| [B · Party and boxes](#party-and-boxes) | 5 | 0 | 5 | 10 |
+| [P · Pokémon details](#pokémon-details) | 9 | 9 | 2 | 20 |
+| [L · Encounter checklist](#encounter-checklist) | 0 | 2 | 4 | 6 |
+| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 0 | 1 | 5 | 6 |
+| [A · Type matchups and team planning](#type-matchups-and-team-planning) | 0 | 4 | 1 | 5 |
+| [I · Images and uploads](#images-and-uploads) | 0 | 3 | 2 | 5 |
+| [R · Result content and layout](#result-content-and-layout) | 2 | 4 | 9 | 15 |
+| [Y · Templates and style controls](#templates-and-style-controls) | 0 | 10 | 1 | 11 |
+| [N · Run statistics](#run-statistics) | 0 | 1 | 6 | 7 |
+| [E · Editor, export and help](#editor-export-and-help) | 6 | 3 | 2 | 11 |
+| **All areas** | 34 | 47 | 55 | 136 |
+
+[Deployed flags](#what-production-actually-enables) · [v2 additions](#v2-additions-outside-the-score) · [Update instructions](#keeping-the-comparison-current)
+
+## What production actually enables
+
+I checked the version button, editor, result toolbar, expanded Pokémon fields, Red checklist and badges, checkpoint editor, rulesets, advanced import settings, Mass Editor and Type Matchups in a fresh Chromium profile. The [live site](https://www.nuzlocke-generator.com/) loaded `index-DyUjghTM.js` and [utils-TIS5Vzhp.js](https://www.nuzlocke-generator.com/assets/utils-TIS5Vzhp.js). The latter contains the complete flag object. Asset filenames can rotate.
+
+The source comparison uses [Dondozo at 8f3a5fdd](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/docs/releases/dondozo/README.md) as the matching release reference. The site showed the version, with no verified deployment SHA. The [flag reader](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/feature.ts) treats missing values as off. Only three of its thirteen keys resolved to true. The table records deployed values and the effects found in the UI or source.
+
+| Key | Build variable | Live | Effect on this inventory |
+| --- | --- | --- | --- |
+| `themeEditing` | `VITE_THEME_EDITING` | Off | Exclude the theme drawer and CSS guide button. Templates and the CSS text area are live (Y01, Y11). |
+| `temTemMode` | `VITE_TEM_TEM_SUPPORT` | Off | Exclude the Temtem switch. |
+| `multipleNuzlockes` | `VITE_MULTIPLE_NUZLOCKES` | Off | No direct reader found. The Saves panel is live (S01–S04). |
+| `fileUploads` | `VITE_FILE_UPLOADS` | Off | No direct reader found. JSON and game save inputs remain available (D02, D05). |
+| `newHotkeys` | `VITE_NEW_HOTKEYS` | **On** | Adds Shift+I for the image library. Key rebinding is separate (I01, E07–E08). |
+| `resultv2` | `VITE_RESULT_V2` | Off | Exclude the old app's alternate renderer and custom team HTML. This switch belongs to 1.x. |
+| `hallOfFame` | `VITE_HALL_OF_FAME` | Off | Exclude public submission. Champs storage and rendering are live (B01, R09). |
+| `locks` | `VITE_LOCKS` | Off | No direct reader or production control found. |
+| `gen2saves` | `VITE_GEN2_SAVES` | Off | No direct reader found. Gold/Silver and Crystal are selectable (D07). |
+| `imageUploads` | `VITE_IMAGE_UPLOADS` | **On** | Pokémon image selection and checkpoint upload controls (I01–I03, T08). |
+| `emmaMode` | `VITE_EMMA_MODE` | Off | Exclude personal result variants, including the back-sprite montage. |
+| `tcgImages` | `VITE_TCG_IMAGES` | **On** | No direct reader found. The team art selector includes TCG (Y07). |
+| `rulesetSubmission` | `VITE_RULESET_SUBMISSION` | Off | Exclude community submission. Preset selection is live (G05). |
+
+[Advanced Import Options](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/AdvancedImportOptions.tsx#L52-L69) has three additional build checks. All three groups were visible. This verifies the effective settings, including cases where an unset variable enables a group by default.
+
+| Build variable | Source condition | Observed choices |
+| --- | --- | --- |
+| `VITE_GEN3_SAVES` | Exactly `true` | RS, FRLG, Emerald |
+| `VITE_GEN4_SAVES` | Anything except `false` | DP, Platinum, HGSS |
+| `VITE_GEN5_SAVES` | Anything except `false` | BW, B2W2 |
+
+The same picker always includes Auto, RBY, Red, Blue, Yellow, GS and Crystal. The parser debug switch, asset base and CORS URLs, local debug panel, telemetry, hosting and unmounted components are outside the user workflow count.
+
+## Workflow inventory
+
+The production links below point to the reviewed revision. v2 links follow this branch. The inventory combines live control checks with source inspection and the [v2 browser suite](../tests/team.browser.mjs). At `3ad50eb4`, type checking and the build passed, along with 73 unit tests and 89 browser tests. These suites cover v2 behavior and do not certify cross-version equivalence. The [Dondozo release review](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/docs/releases/dondozo/README.md) supplies additional fixture evidence for native saves, migrations and image downloads. This audit did not submit reports, clear production data, rerun every legacy parser, compare every sprite or test physical phones.
+
+### Saves and recovery
+
+Production · [NuzlockeSave.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/SavesEditor/NuzlockeSave.tsx), [DataEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/DataEditor.tsx), [HistoryPanel.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/Editor/HistoryPanel.tsx)
+
+v2 · [manager.ts](../src/manager.ts), [edit-history.ts](../src/edit-history.ts), [sync.ts](../src/sync.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| S01 | Create and switch between multiple runs | Full | The library keeps an active run per tab and shows a party preview. |
+| S02 | Distinguish the current save, copies, game and storage size | Partial | Cards show game, title, current status and party size. No persistent Copy tag or byte count. |
+| S03 | Duplicate the active run and its roster independently | Full | Copy creates another run with its own edits. Local style portability is covered in D03. |
+| S04 | Permanently delete a saved run | Partial | Trash removes it from the library and allows recovery. No permanent removal control. |
+| S05 | Save automatically, force a save and resume after reload | Full | Save commits the focused field. The offline queue survives reload. |
+| S06 | Keep saves in the current browser without a shared server | Partial | Offline edits work after setup. The local server owns the shared library and every connected profile can see it. |
+| S07 | Clear all local data with confirmation | Missing | No equivalent reset for the library and browser state. A shared server needs separate scopes for these actions. |
+| S08 | Undo and redo editor changes | Full | Header arrows and keyboard commands cover run and style edits. Each tab retains up to 100 edits per run until reload. |
+| S09 | Browse past and future states and jump to one | Missing | The gameplay timeline records events. It cannot select a historical editor state. |
+
+### Exchange and migration
+
+Production · [DataEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/DataEditor.tsx), [prepareImportedState.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/prepareImportedState.ts), [AdvancedImportOptions.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/AdvancedImportOptions.tsx), [mergeImportedPokemon.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/DataEditor/mergeImportedPokemon.ts)
+
+v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [manager.ts](../src/manager.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| D01 | Export one run and import it as an independent copy | Full | Portable `.nuz` files support a new title and leave the existing library intact. Format compatibility is tracked separately. |
+| D02 | Open production JSON from a file or pasted text | Missing | No reader for `nuzlocke.json` or Share Run JSON. Preserve the active run and ignore embedded save catalogs. |
+| D03 | Preview and download a compatible JSON save with style settings | Missing | No legacy writer or JSON preview. Local styles stay out of `.nuz` files and shared data. |
+| D04 | Send a self-contained editable run to another user | Partial | A `.nuz` snapshot works between v2 installations. It omits styling. A local run link shares future edits and requires the same server. |
+| D05 | Detect native saves and choose a parser manually | Missing | No game save picker or format override. The following five rows track format support separately. |
+| D06 | Import Gen I game saves | Missing | Cover RBY and explicit Red, Blue and Yellow choices. |
+| D07 | Import Gen II game saves | Missing | Cover Gold/Silver and Crystal. |
+| D08 | Import Gen III game saves | Missing | Cover Ruby/Sapphire, FireRed/LeafGreen and Emerald. |
+| D09 | Import Gen IV game saves | Missing | Cover Diamond/Pearl, Platinum and HeartGold/SoulSilver. |
+| D10 | Import Gen V game saves | Missing | Cover Black/White and Black 2/White 2. |
+| D11 | Merge a new save dump by identity or replace the roster | Missing | Preserve manual edits on matched Pokémon and avoid duplicating the starter on repeat imports. |
+| D12 | Assign party and PC boxes to statuses before import | Missing | No drag-and-drop mapping for incoming boxes. |
+| D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Missing | No parser-to-run mapping. Retain the source game's badge set and imported detail fields. |
+| D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Missing | No set parser or preview. Production sends overflow past six to storage. |
+
+### Game and rules
+
+Production · [GameEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/GameEditor/GameEditor.tsx), [RulesEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/RulesEditor/RulesEditor.tsx), [nuzlockeRulesets.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/nuzlockeRulesets.ts)
+
+v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rulesets.ts](../src/rulesets.ts), [nuzlockeRulesets.json](../reference/nuzlockeRulesets.json)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| G01 | Select a named version and change it mid-run | Full | All 41 named choices are represented, including Green, the Orre games and Legends Z-A. |
+| G02 | Track a game with no base version | Missing | Production offers None. Every v2 run requires a base game. |
+| G03 | Use a custom game name | Full | Choose a base, custom title and roster generation for a ROM hack. |
+| G04 | Apply a version's visual defaults when switching games | Partial | The game selector and theme variable reflect the version color. The result background remains a separate style choice. |
+| G05 | Preview and apply a packaged ruleset | Full | All 13 names match. Shared clauses use toggles and Classic enables duplicate skipping by default. |
+| G06 | Add, edit and remove custom rules | Full | Each line is a separate editable checklist entry. |
+| G07 | Rewrite or delete any individual preset rule | Partial | Standard and package clauses can be toggled. Editing their wording requires a custom replacement. |
+| G08 | Reset the entire rules list to defaults | Partial | Reapplying Classic keeps custom entries. No single action clears those too. |
+
+### Trainer and checkpoints
+
+Production · [TrainerInfoEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/TrainerInfoEditor.tsx), [BadgeInput.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/BadgeInput.tsx), [CheckpointsEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/CheckpointsEditor.tsx), [listOfTrainers.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/listOfTrainers.ts)
+
+v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.ts), [journey.ts](../src/red/journey.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| T01 | Enter trainer name, ID, title and notes | Full | Trainer preserves leading zeros and multiline notes. |
+| T02 | Record play time and money | Full | Both live under Game alongside total time and Exp. Share. |
+| T03 | Use an external trainer portrait | Full | URL entry and preview are available. Shared or imported external images require a load action. |
+| T04 | Use built-in trainer portraits | Partial | Ten of eleven production keywords are available. Sun is missing. |
+| T05 | Track the game's badges or other checkpoints | Partial | Guided Red awards the eight Gym badges. Other games have no equivalent progression set. |
+| T06 | Check and uncheck individual trainer milestones independently | Missing | Red progress depends on fight outcomes. No standalone checklist for correcting an award. |
+| T07 | Create, rename and remove custom checkpoints | Missing | No reusable per-run checkpoint definitions. |
+| T08 | Select checkpoint art from the badge library, URL or device | Missing | No checkpoint image picker. |
+| T09 | Award checkpoints to a particular Pokémon | Partial | Badges and milestones are suggested text. They do not reference shared checkpoint definitions. |
+
+### Party and boxes
+
+Production · [TypeMatchupDialog.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/TypeMatchupDialog.tsx), [Box.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Pokemon/Box/Box.tsx), [BoxForm.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Pokemon/Box/BoxForm.tsx), [CurrentPokemonEdit.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/CurrentPokemonEdit.tsx)
+
+v2 · [locations.ts](../src/locations.ts), [box.ts](../src/box.ts), [roster-drag.ts](../src/roster-drag.ts), [pokemon.ts](../src/utils/pokemon.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| B01 | Organize Team, Boxed, Dead and Champs | Full | One Party and named boxes support all four roles. Create Champs as needed. Export behavior is scored separately. |
+| B02 | Allow team sizes beyond the usual six | Missing | Full parties route new additions to storage. Extra Team-style boxes do not add active slots. |
+| B03 | Add named storage with an inherited role | Full | Create an empty box or create one while moving a Pokémon. Up to 250 boxes. |
+| B04 | Choose a box wallpaper | Full | Ten built-in backgrounds and custom image URLs are available. |
+| B05 | Collapse and expand individual roster groups | Full | Disclosure controls work on Party and named boxes. |
+| B06 | Move Pokémon between party and storage by dragging or editing status | Full | Drag onto a group or choose Location. Empty boxes accept drops. |
+| B07 | Reorder Pokémon or set an explicit position | Missing | Party members occupy numbered slots. The UI fills gaps and retains box insertion order without an arbitrary position control. |
+| B08 | Reorder whole boxes | Missing | No drag handle or saved manual box order control. |
+| B09 | Clear a box in one action | Missing | No bulk removal action. |
+| B10 | Delete a custom box after confirmation | Missing | No delete control or disposition choice for occupants. |
+
+### Pokémon details
+
+Production · [Pokemon.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/models/Pokemon.ts), [CurrentPokemonEdit.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/CurrentPokemonEdit.tsx), [MoveEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/MoveEditor/MoveEditor.tsx), [TypesEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/MoveEditor/TypesEditor.tsx)
+
+v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), [pokemon-details.ts](../src/pokemon-details.ts), [evolutions.ts](../src/evolutions.ts), [move-input.ts](../src/move-input.ts), [appearance.ts](../src/appearance.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| P01 | Add a catch and choose or change its species | Full | Catalog search, Dex number lookup, duplicate species and custom species work. The Dex number follows the species. |
+| P02 | Copy an individual Pokémon | Missing | No member duplicate command. Adding the same species again starts a blank record. |
+| P03 | Delete an arbitrary Pokémon | Missing | Undo can reverse a recent addition. There is no general delete action for an existing member. |
+| P04 | Set a nickname, gender and level, including one-step changes | Full | Supports male, female, neutral and unset, with levels 1–255. |
+| P05 | Set form, primary and secondary types and Tera type | Full | Catalog defaults can be overridden. Forms and custom values are accepted. |
+| P06 | Evolve directly or select a branch | Full | A sole evolution applies immediately. Multiple results open a chooser. |
+| P07 | Evolve according to regional form | Partial | The chooser uses species alone. Galarian Meowth should go directly to Perrserker and Alolan Meowth to Alolan Persian. |
+| P08 | Record met location, met level and game of origin | Full | Editable encounter fields with location suggestions and origin stored separately from the current game. |
+| P09 | Record nature and ability | Full | Suggested values and free text work for custom games. |
+| P10 | Record a characteristic | Partial | Custom fields can retain the text. No dedicated characteristic field or suggestions. |
+| P11 | Record held item, capture ball and Wonder Trade counterpart | Full | Item, Ball and Traded for are editable. Artwork is tracked separately. |
+| P12 | Edit the four move slots and use move suggestions | Full | Reorderable tags retain the first four slots and support extra moves. Names and types follow the selected generation. |
+| P13 | Search the move catalog and add, retype or remove custom moves | Partial | Custom names work on members. No shared editable move-to-type catalog. |
+| P14 | Define custom types with colors and reuse them | Partial | Free text works on a member. No custom type registry, color controls or shared move mappings. |
+| P15 | Mark shiny, egg, alpha, gift, MVP and hidden | Full | All six flags are stored. Hidden members stay in the roster and are omitted from the portrait. |
+| P16 | Mark a static encounter separately | Partial | Static is available as a method. It cannot coexist as a separate flag with another method. |
+| P17 | Record a cause of death and preserve death order | Partial | Fight deaths and Dead boxes support causes. Production also permits direct entry on other statuses and orders deaths for display. |
+| P18 | Link a partner for Soul Link and similar runs | Partial | The picker stores a name. It cannot distinguish identical names reliably or follow a rename by member ID. |
+| P19 | Keep notes and independent extra notes | Partial | Notes and Custom fields are available. Extra notes have no separate identity for import and export. |
+| P20 | Inspect save-derived Pokémon metadata | Partial | Stats, IVs and EVs are editable. There is no read-only native save payload. |
+
+### Encounter checklist
+
+Production · [PokemonLocationChecklist.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/PokemonLocationChecklist.tsx), [listOfLocations.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/listOfLocations.ts)
+
+v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/red/journey.ts), [pokemon-suggestions.ts](../src/pokemon-suggestions.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| L01 | See occupied and unused areas for the selected game | Partial | Red tracks guided catches and misses. Other games offer location suggestions without a checklist derived from the roster. |
+| L02 | Keep a failed capture visible without showing a Pokémon in the result | Partial | Red supports missed encounters. Hidden members elsewhere do not populate an area checklist. |
+| L03 | Filter locations by game and exclude gifts | Missing | No independent game or gift filter for the checklist. |
+| L04 | Switch between map order and alphabetical order | Missing | Red follows its guide order. |
+| L05 | Hide areas and edit the exclusion list | Missing | Skipping a Red step leaves the encounter open. |
+| L06 | Add custom encounter areas to the checklist | Missing | A custom met location remains a field on the member. It does not add a trackable area. |
+
+### Roster search and bulk editing
+
+Production · [PokemonEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/PokemonEditor.tsx), [SearchHelpPopover.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/SearchHelpPopover.tsx), [MassEditorTable.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/MassEditorTable.tsx), [parse.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/search/parse.ts)
+
+v2 · [locations.ts](../src/locations.ts), [add-pokemon.ts](../src/add-pokemon.ts), [pokemon-suggestions.ts](../src/pokemon-suggestions.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| Q01 | Search the existing roster and see matches in boxes | Missing | Species search adds new Pokémon. The active roster lacks a search field, match count, remembered query and search help. |
+| Q02 | Filter by fields, flags and numerical ranges | Missing | No roster filters for identity, form, gender, types, Tera, moves, held item, ability, nature, characteristic, game, flags, status, notes, level or met level. |
+| Q03 | Combine search terms with logic, grouping and wildcards | Missing | No query parser for conjunctions, alternatives, negation, quotes or patterns. |
+| Q04 | View a spreadsheet and edit cells across members | Partial | Spreadsheet Mode changes the presentation of the picker. Editing stays in the selected Pokémon panel. |
+| Q05 | Sort the spreadsheet by field in either direction | Missing | No sortable table headers. |
+| Q06 | Download the roster as CSV | Missing | No CSV action. |
+
+### Type matchups and team planning
+
+Production · [TypeMatchupDialog.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/TypeMatchupDialog.tsx), [TypeMatchupSummary.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/TypeMatchupSummary.tsx), [typeMatchups.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/typeMatchups.ts)
+
+v2 · [analysis.ts](../src/red/analysis.ts), [generations.ts](../src/battle/generations.ts), [scout.ts](../src/battle/scout.ts), [battle-analysis.md](../docs/battle-analysis.md)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| A01 | Use the game generation or choose Gen I–IX for matchups | Partial | Analysis derives the generation from the game. Only custom games expose the override. |
+| A02 | Count party weaknesses, resistances and immunities by type | Partial | Defensive multipliers are available per combatant. No team-wide counts or heat map. |
+| A03 | Include or exclude ability effects | Partial | Battle estimates can use recorded abilities. There is no switch for comparing team coverage with and without them. |
+| A04 | Browse a complete attacking-type versus defending-type chart | Partial | Analysis exposes individual defenses and attacker matchups. No standalone full matrix. |
+| A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Missing | A box can be the opponent outside Red. There is no provisional party or swap confirmation. |
+
+### Images and uploads
+
+Production · [ImagesDrawer.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Common/Shared/ImagesDrawer.tsx), [ImageUpload.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Common/Shared/ImageUpload.tsx), [CurrentPokemonEdit.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/CurrentPokemonEdit.tsx)
+
+v2 · [appearance.ts](../src/appearance.ts), [profile-sprites.ts](../src/profile-sprites.ts), [roster-assets.js](../src/roster-assets.js)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| I01 | Upload multiple device images and manage a local library | Missing | No reusable grid or list of uploaded images, name copying, deletion or file validation feedback. |
+| I02 | Override an individual Pokémon's large illustration | Partial | Sprite can borrow another species' built-in art. No independent uploaded or remote illustration. |
+| I03 | Override the small roster icon independently | Partial | Borrowed art also changes the icon. No separate icon URL or local image selection. |
+| I04 | Override an item's image and percentage scale | Missing | Only built-in item previews are available in the editor. |
+| I05 | Render shiny, egg and alternate form artwork | Partial | Egg and available variants resolve locally. Missing forms fall back to the base image. Full asset coverage remains unverified. |
+
+### Result content and layout
+
+Production · [Result.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/Result.tsx), [TrainerResult.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/TrainerResult.tsx), [TeamPokemon.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Pokemon/TeamPokemon/TeamPokemon.tsx), [StyleEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/StyleEditor/StyleEditor.tsx)
+
+v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [fields.ts](../src/themes/fields.ts), [theme.ts](../src/themes/theme.ts)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| R01 | Preview a live team, title and game while editing | Full | The portrait follows the active party and can show a run heading. |
+| R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
+| R03 | Show the trainer's identity, portrait, notes and game data in their own section | Partial | Trainer text is available through card tokens. No standalone trainer block or portrait. |
+| R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
+| R05 | Render earned and unearned badges with custom checkpoint art | Missing | Badge names on a member do not render the trainer's badge strip. |
+| R06 | Display rules above, below or inside the trainer section | Missing | The result has no rules section. |
+| R07 | Show Boxed and custom storage sections in box order | Missing | Only visible active party members are passed to the renderer. |
+| R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Missing | Dead storage is absent from the image. |
+| R09 | Show champions with their own sprite and layout options | Missing | Champs styling affects the roster only. |
+| R10 | Control density for each storage role and set boxed members per row | Missing | No independent compact Boxed, Dead or Champs layouts or row counts. |
+| R11 | Show linked partners with a configurable label | Partial | A custom line can show a stored name. No linked partner lookup or dedicated label setting. |
+| R12 | Show game of origin as a badge or background separately on team and storage | Partial | Origin is a selectable text field. No independent badge and color treatments by section. |
+| R13 | Select met location format and visibility of imported details | Missing | Field toggles and tokens cover manual details. Old location formatting and save metadata display are absent. |
+| R14 | Set image width and height or let height grow with content | Partial | The 1,440 by 1,080 base grows for expanded fields and scales very tall output. No user-defined canvas size. |
+| R15 | Click a team image to select the corresponding Pokémon for editing | Missing | The preview supports navigation. Select members from the roster instead. |
+
+### Templates and style controls
+
+Production · [StyleEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/StyleEditor/StyleEditor.tsx), [Result.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/Result.tsx)
+
+v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [portrait.css](../src/themes/portrait.css)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| Y01 | Choose from the production template library | Partial | Blank, Cards, Compact, Compact with Icons, Default Dark, Default Light, Generations, Generations Classic and Hexagons have no verified equivalents. v2 offers Classic, Eclipse, Meadow and Arcade. |
+| Y02 | Set background, accent and header colors | Partial | Background, card, text and accent controls exist. Header color needs CSS. |
+| Y03 | Use and tile a background image | Partial | CSS can use embedded data and repeating backgrounds. No background picker, URL field or tile toggle. |
+| Y04 | Choose fonts by family or use the GBA font | Partial | Four font presets and CSS system fonts. No dedicated GBA option or free-form font field. |
+| Y05 | Choose round or square artwork and automatic or pixelated rendering | Partial | Card radius and art presets exist. Image clipping and smoothing lack independent controls. |
+| Y06 | Style item and Poké Ball images separately as glow, round, square or text | Missing | Result fields are text. Editor icons do not supply the image treatments. |
+| Y07 | Choose standard, Sugimori, Dream World, Shuffle or TCG art | Partial | Portrait, illustration and sprite modes exist. No direct source selector covering all five. |
+| Y08 | Use sprite mode and scale sprites | Partial | The Sprites art setting is available. Size overrides require CSS. |
+| Y09 | Switch gradient backgrounds and source colors from accent, game or typing | Partial | Accent colors, game variables and type selectors are available to CSS. No automatic type or origin mode. |
+| Y10 | Choose horizontal or vertical move layout | Partial | Moves can be displayed. There is no moves-only orientation switch. |
+| Y11 | Apply custom CSS to preview and PNG | Partial | Both support CSS. Existing selectors, external resources and layout-dependent styles need migration to the isolated v2 result. |
+
+### Run statistics
+
+Production · [StatsEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/StatsEditor/StatsEditor.tsx), [Stats.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/Stats.tsx)
+
+v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/red/journey.ts), [index.html](../src/index.html)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| N01 | Toggle run statistics on the image | Missing | Card stats describe a single Pokémon. No run summary is rendered. |
+| N02 | Calculate average levels overall and per status | Missing | No aggregate across visible members or boxes. |
+| N03 | Set a level cap and identify over-level Pokémon | Partial | Red provides fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
+| N04 | Rank common causes of death | Missing | Causes are stored individually. |
+| N05 | Rank common Pokémon types | Missing | Matchup calculations do not count the run's types. |
+| N06 | Count shinies caught | Missing | Only per-member flags are present. |
+| N07 | Add and remove custom statistic labels and values | Missing | No run-level stat list. |
+
+### Editor, export and help
+
+Production · [TopBar.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Layout/TopBar/TopBar.tsx), [downloadImage.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/downloadImage.ts), [HotkeysEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/HotkeysEditor/HotkeysEditor.tsx), [listOfHotkeys.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/listOfHotkeys.ts), [BugReporter.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/BugReporter/BugReporter.tsx)
+
+v2 · [index.html](../src/index.html), [sidebar.ts](../src/sidebar.ts), [navigation.ts](../src/navigation.ts), [result.ts](../src/result.ts), [releases.ts](../src/releases.ts), [team.browser.mjs](../tests/team.browser.mjs)
+
+| ID | Production workflow | Status | v2 behavior and remaining work |
+| --- | --- | --- | --- |
+| E01 | Switch the editor between light and dark | Full | The editor also follows the system preference independently of the output style. |
+| E02 | Minimize the editor to focus on the result | Full | Both sidebars collapse and reopen independently. |
+| E03 | Collapse individual editor sections | Partial | Tabs and collapsible groups cover part of the workflow. No independently foldable stack of all editors. |
+| E04 | Zoom, pan and reset the result | Full | Floating controls, drag, wheel, pinch, double-click and focused keyboard actions. |
+| E05 | Download the entire current image at any preview zoom | Full | Browser tests cover complete PNG output, extended party fields, custom CSS and offline edits. Missing content is tracked in R and N. |
+| E06 | Preview and save the result on a phone | Partial | Responsive panels and touch gestures exist. The dedicated mobile result view and Android download flow need device verification. |
+| E07 | Use keyboard commands across the editor | Partial | Save, undo, redo and preview navigation work. Most production actions lack global bindings, including roster navigation, moving members, file actions and dialogs. |
+| E08 | Inspect, rebind and reset keyboard shortcuts | Missing | No shortcut editor or per-binding and global resets. |
+| E09 | Read release notes from the version button | Full | The dialog lists v2 beta releases. |
+| E10 | View credits and attribution | Full | The menu opens credits and the fan project disclaimer. |
+| E11 | Submit a bug or feature request with an optional save attachment | Missing | No in-app report form or submission workflow. |
+
+## v2 additions outside the score
+
+- [Shared editing and recovery](../README.md#try-the-shared-team) include presence, offline queues, conflict review and server restart recovery on a trusted local server.
+- [Guided Red](../README.md#guided-red-run) adds starter selection, encounter methods, rival branches, fight logs, deaths and a journal. [Battle estimates](battle-analysis.md) compare both sides across generations.
+- [Portable binary saves](save-format.md), the [HTTP and editor APIs](api.md), reusable local themes, custom roster generations and resizable sidebars have their own requirements. They do not cancel gaps above.
+
+## Keeping the comparison current
+
+1. On a production release, open the site in a clean profile, record its displayed version and script names, inspect the new flag object, and compare the controls with the matching release source. Check direct environment reads as well as `feature.*`. Move disabled features out of the count and record why.
+2. On a v2 change, keep the workflow ID stable. Update the status, remaining limitation and evidence link in the same change. When a workflow reaches Full, verify it with a representative run, including reload and export where applicable. Add new workflows with unused IDs.
+3. Recount the section and overall totals from the rows. Update the date, compared revisions and headline together. This command runs from the repository root.
+
+```sh
+awk -F' *[|] *' '
+  $2 ~ /^[A-Z][0-9][0-9]$/ {
+    area = substr($2, 1, 1)
+    full[area] += ($4 == "Full")
+    partial[area] += ($4 == "Partial")
+    missing[area] += ($4 == "Missing")
+    total[$4]++
+    rows++
+  }
+  END {
+    print "Area Full Partial Missing"
+    for (area in full) print area, full[area], partial[area], missing[area]
+    print "All", total["Full"], total["Partial"], total["Missing"], "of", rows
+  }
+' docs/feature-parity.md
+```
