@@ -1,0 +1,192 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { attach } from "../server.mjs";
+import { decodeSave } from "../src/save.ts";
+
+async function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-api-"));
+  let http, base;
+  const stop = async () => {
+    if (http.listening) await new Promise((r) => http.close(r));
+  };
+  async function start() {
+    http = createServer();
+    http.on("request", attach(http, join(dir, "db.sqlite")));
+    http.listen(0, "127.0.0.1");
+    await once(http, "listening");
+    base = "http://127.0.0.1:" + http.address().port + "/api/v1";
+  }
+  await start();
+  t.after(async () => {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const request = (path, opts) => fetch(base + path, opts);
+  const get = async (path) => (await request(path)).json();
+  async function post(path, data, code = 200, key = crypto.randomUUID()) {
+    const binary = data instanceof Uint8Array;
+    const result = await request(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": binary ? "application/octet-stream" : "application/json",
+        "Idempotency-Key": key,
+      },
+      body: binary ? data : JSON.stringify(data),
+    });
+    const json = await result.json();
+    assert.equal(result.status, code, JSON.stringify(json).slice(0, 220));
+    return json;
+  }
+  return {
+    request,
+    get,
+    post,
+    restart: async () => {
+      await stop();
+      await start();
+    },
+  };
+}
+
+test("v1 commands cover the advertised API, guide, journal, analysis and portable files", async (t) => {
+  const { request, get, post } = await fixture(t);
+  const root = await get("");
+  assert.match(await (await request("/docs")).text(), /Idempotency-Key/);
+  const used = new Set();
+  const catalog = await get("/catalog");
+  assert.ok(catalog.trainerFields.image && catalog.details.gender && !catalog.details.number);
+  assert.ok(catalog.presets.length > 1);
+  const { run: created } = await post("/runs", { title: "Route test", starter: "Squirtle" }, 201);
+  const path = "/runs/" + created.id;
+  let run = created;
+  const send = async (action, input = {}) => {
+    used.add(action);
+    const result = await post(
+      path + "/commands",
+      { revision: run.revision, action, ...input },
+      action === "copy" ? 201 : 200,
+    );
+    if (action !== "copy") run = result.run;
+    return result;
+  };
+  const member = run.members[0].id;
+  assert.equal((await get(path + "/guide")).next, "Rival · Lab");
+  assert.ok((await get(path + "/roster")).moves.length > 50);
+  await send("log", {
+    entry: { kind: "catch", step: "Route 1", method: "Grass", species: "Pidgey", level: 3 },
+  });
+  await send("rename", { title: "New name" });
+  await send("trainer", { key: "id", value: "00129" });
+  await send("package", { name: "Hardcore Nuzlocke" });
+  await send("rules", { rules: { ...run.rules, notes: "No trades" } });
+  await send("set", { member, field: "level", value: 16 });
+  await send("evolve", { member });
+  assert.equal(run.members[0].species, "Wartortle");
+  await send("moves", { member, moves: ["Bubble", "Tackle"] });
+  const { id: boxId } = await send("box", { name: "Reserve" });
+  await send("box", { name: "Champs", boxId, style: { background: "sky", inheritFrom: "Champs" } });
+  const { id: other } = await send("add", { species: "Eevee", destination: boxId });
+  await send("set", { member: other, field: "slot", value: "party" });
+  const scan = await post(path + "/analysis", { step: "Brock" });
+  assert.equal(scan.matchups.length, 6);
+  assert.ok(scan.matchups[0].deal[0].damage.max > 0);
+  await send("log", {
+    entry: { kind: "win", step: "Brock", deaths: [other], causes: { [other]: "Bide" } },
+  });
+  assert.deepEqual((await get(path + "/guide")).earned, ["Boulder"]);
+  assert.equal(run.members.find((m) => m.id === other).slot, 0);
+  await send("set", { member: other, field: "cause", value: "Critical hit" });
+  await send("game", { game: "firered", customGame: { name: "Radical Red", gen: 9 } });
+  const later = await post(path + "/analysis", {
+    gen: 9,
+    opponents: [{ species: "Pikachu", level: 20 }],
+  });
+  assert.equal(later.rules.gen, 9);
+  assert.equal((await get(path + "/roster")).gen, 9);
+  const copied = await send("copy", { title: "Attempt 2" });
+  assert.equal(copied.run.trainer.id, "00129");
+  assert.equal(copied.run.members[0].versions.level, "");
+  const bytes = new Uint8Array(await (await request(path + "/export")).arrayBuffer());
+  assert.equal(decodeSave(bytes).journal.at(-1).causes[other], "Critical hit");
+  const imported = await post("/import", bytes, 201);
+  assert.deepEqual(imported.run.members, copied.run.members);
+  await send("delete");
+  const restore = await send("restore");
+  const undo = await send("reverse", { ref: restore.id });
+  assert.equal(run.deleted, true);
+  await send("reverse", { ref: undo.id });
+  assert.equal(run.deleted, false);
+  assert.deepEqual(await get(path), run);
+  assert.equal((await get("/runs")).length, 4);
+  assert.deepEqual([...used].sort(), Object.keys(root.actions).sort());
+});
+
+test("HTTP writes are atomic, reject stale revisions and deduplicate across restart", async (t) => {
+  const { get, post, restart } = await fixture(t);
+  const path = "/runs/red/commands";
+  const add = { action: "add", species: "Mew", revision: 0 };
+  const result = await post(path, add, 200, "key");
+  await post(path, add, 409);
+  await post(path, { ...add, species: "Ditto" }, 409, "key");
+  await restart();
+  const retry = await post(path, add, 200, "key");
+  assert.equal(retry.status, "duplicate");
+  assert.equal(retry.id, result.id);
+  assert.equal(retry.run.members.length, 7);
+  assert.equal((await get("/runs/red/history")).length, 1);
+  await post(path, { action: "reverse", ref: retry.id, revision: retry.revision });
+  assert.equal((await get("/runs/red")).members.length, 6);
+  assert.equal((await get("/runs/red/history?after=1"))[0].ref, result.id);
+});
+
+test("HTTP rejects foreign origins, invalid targets, bad bodies and client-supplied patches", async (t) => {
+  const { get, post, request } = await fixture(t);
+  const path = "/runs/red/commands";
+  assert.equal(
+    (await request("/runs", { headers: { Origin: "https://example.org" } })).status,
+    403,
+  );
+  assert.equal((await request("/runs", { method: "POST", body: "{}" })).status, 415);
+  assert.equal(
+    (
+      await request("/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{",
+      })
+    ).status,
+    400,
+  );
+  await post("/import", new Uint8Array(2), 422);
+  await post("/runs", { game: "bogus" }, 422);
+  await post("/runs", { customGame: { name: "Hack", gen: 70 } }, 422);
+  await post(path, { action: "delete" }, 428);
+  await post(path, { revision: 0, action: "reverse", ref: crypto.randomUUID(), patch: {} }, 400);
+  await post(
+    path,
+    { revision: 0, action: "set", member: "pidgey", field: "number", value: "44" },
+    422,
+  );
+  await post(
+    path,
+    { revision: 0, action: "set", member: "pidgey", field: "level", value: -1 },
+    422,
+  );
+  await post(path, { revision: 0, action: "set", member: "pidgey", field: "slot", value: 2 }, 409);
+  await post(path, { revision: 0, action: "add", species: "Mew", destination: "missing" }, 404);
+  await post(
+    path,
+    {
+      revision: 0,
+      action: "log",
+      entry: { kind: "catch", step: "Route 1", species: "Ditto", level: 3, method: "Grass" },
+    },
+    422,
+  );
+  assert.equal((await get("/runs/red")).revision, 0);
+});

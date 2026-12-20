@@ -2,6 +2,10 @@
 
 Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-generator.localhost](https://v2.nuzlocke-generator.localhost).
 
+## API
+
+See the [v1 API guide](docs/api.md) to build a local app or agent. Get the live route and command index at [GET /api/v1](https://v2.nuzlocke-generator.localhost/api/v1). This is a trusted local workspace with access to every run. Keep the server on loopback.
+
 ## Nuzlockes
 
 Click the centered run title to open the library. Click the link beside the Poké Ball menu to copy a direct address for this run on the same local server. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.

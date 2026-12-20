@@ -1,3 +1,4 @@
+import { fromSave, newRun } from "./api.ts";
 import { starters as redStarters } from "./red/journey.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
@@ -6,7 +7,7 @@ import { isGame, gameName, gameTitle, type Game, type GameChoice } from "./games
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { team, type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
-import { createRun, validTitle, validChange, type Create } from "./library.ts";
+import { createRun, validTitle, validChange } from "./library.ts";
 import type { Client, View } from "./sync.ts";
 
 const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
@@ -281,52 +282,17 @@ export function manager(client: () => Client, display: (view: View) => void) {
         title.reportValidity();
         return;
       }
-      const id = crypto.randomUUID();
       if (mode === "new" || mode === "copy" || mode === "import") {
         const { game, customGame } = choice;
-        const change: Create = {
-          action: "create",
-          title: name,
-          id,
-          game,
-          customGame,
-          rules: run?.rules,
-          trainer: run?.trainer,
-        };
-        if (run)
-          change.copy = {
-            journal: run.journal,
-            boxes: run.boxes.map(({ id, name, style }) => ({ id, name, style })),
-            members: run.members.map(({ id, species, name, level, slot, box, details }) => ({
-              id,
-              species,
-              name,
-              level,
-              slot,
-              box,
-              details,
-            })),
-            activity: run.activity,
-          };
-        else if (customGame) change.copy = { members: [], activity: [], journal: [] };
-        else {
-          const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
-          if (game === "red") {
-            const species = starter?.ariaLabel;
-            const id = crypto.randomUUID();
-            change.copy = {
-              members: species ? [{ id, species, name: species, slot: 1, level: 5 }] : [],
-              activity: [],
-              journal: species
-                ? [{ id, kind: "catch", step: "Starter", species, level: 5, method: "Starter" }]
-                : [],
-            };
-          } else change.starter = starter?.value;
-        }
+        const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
+        const change = run
+          ? fromSave(run, name)
+          : newRun({ title: name, game, customGame, starter: starter?.ariaLabel });
         if (!client().change(change)) return;
         form.close();
-        choose(id);
+        choose(change.id);
       } else if (run) {
+        const id = crypto.randomUUID();
         if (run.title !== name || deleting) {
           if (
             !client().change(
@@ -408,16 +374,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
       const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
       const game = save.game ?? "red";
       if (!isGame(game)) throw Error("This game version is not supported.");
-      const change: Create = {
-        game,
-        action: "create",
-        id: crypto.randomUUID(),
-        title: save.title,
-        copy: save,
-        customGame: save.customGame,
-        rules: save.rules,
-        trainer: save.trainer,
-      };
+      const change = fromSave(save);
       if (!validChange(change)) throw Error("This save contains an unsupported Pokémon or roster.");
       const run = createRun(change);
       edit("import", run);

@@ -1,0 +1,198 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { actions, ApiError, command, importRun, newRun } from "./src/api.ts";
+import { target } from "./src/library.ts";
+import { maxBytes, encodeSave } from "./src/save.ts";
+import { catalog, guide, roster } from "./src/api-data.ts";
+import { releases } from "./src/releases.ts";
+
+const prefix = "/api/v1";
+const routes = [
+  "GET /",
+  "GET /docs",
+  "GET /catalog",
+  "GET /runs",
+  "POST /runs",
+  "POST /import",
+  "GET /runs/:id",
+  "GET /runs/:id/export",
+  "GET /runs/:id/history?after=0",
+  "GET /runs/:id/guide",
+  "GET /runs/:id/roster",
+  "POST /runs/:id/analysis",
+  "POST /runs/:id/commands",
+];
+
+function local(req, port) {
+  const { host, origin } = req.headers;
+  if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) return false;
+  const hosts = [
+    "localhost:" + port,
+    "127.0.0.1:" + port,
+    "[::1]:" + port,
+    "v2.nuzlocke-generator.localhost",
+  ];
+  if (!hosts.includes(host)) return false;
+  if (["cross-site", "same-site"].includes(req.headers["sec-fetch-site"])) return false;
+  return !origin || origin === (host === hosts[3] ? "https://" : "http://") + host;
+}
+
+async function body(req, binary) {
+  const expected = binary ? "application/octet-stream" : "application/json";
+  if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== expected)
+    throw new ApiError("Expected " + expected + ".", 415);
+  const chunks = [];
+  let size = 0;
+  for await (const part of req.iterator({ destroyOnReturn: false })) {
+    size += part.length;
+    if (size > maxBytes) throw new ApiError("Maximum request size is 4 MiB.", 413);
+    chunks.push(part);
+  }
+  const bytes = Buffer.concat(chunks);
+  if (binary) return { bytes };
+  try {
+    const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (data && typeof data === "object" && !Array.isArray(data)) return { bytes, data };
+  } catch {}
+  throw new ApiError("Expected a JSON object.");
+}
+
+function reply(res, value, status = 200, mime = "application/json; charset=utf-8") {
+  res.statusCode = status;
+  res.setHeader("Content-Type", mime);
+  res.end(mime.startsWith("application/json") ? JSON.stringify(value) : value);
+}
+
+export function apiMiddleware(http, db, publish) {
+  async function handle(req, res) {
+    if (!local(req, http.address().port)) throw new ApiError("Local clients only.", 403);
+    const url = new URL(req.url, "http://localhost");
+    const path = url.pathname.slice(prefix.length).replace(/\/$/, "");
+    if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
+      throw new ApiError("Unknown API version.", 404);
+    const match = /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|commands|analysis))?$/.exec(
+      path,
+    );
+    const runId = match?.[1],
+      resource = match?.[2];
+    const run = () => {
+      const current = db.runs.get(runId);
+      if (!current) throw new ApiError("Run not found.", 404);
+      return current;
+    };
+    if (req.method === "GET") {
+      if (!path)
+        return reply(res, {
+          version: 1,
+          release: releases[0].version,
+          routes,
+          actions,
+          docs: prefix + "/docs",
+        });
+      if (path === "/docs")
+        return reply(
+          res,
+          readFileSync(new URL("./docs/api.md", import.meta.url)),
+          200,
+          "text/markdown; charset=utf-8",
+        );
+      if (path === "/catalog") return reply(res, catalog());
+      if (path === "/runs")
+        return reply(
+          res,
+          [...db.runs.values()].map(({ id, title, game, customGame, revision, deleted }) => ({
+            id,
+            title,
+            game,
+            customGame,
+            revision,
+            deleted,
+          })),
+        );
+      if (match && !resource) return reply(res, run());
+      if (resource === "history") {
+        const after = Number(url.searchParams.get("after") ?? 0);
+        if (!Number.isSafeInteger(after) || after < 0)
+          throw new ApiError("Invalid history cursor.");
+        return reply(res, db.history(run().id, after));
+      }
+      if (resource === "roster") return reply(res, roster(run()));
+      if (resource === "guide") return reply(res, guide(run()));
+      if (resource === "export") {
+        const current = run();
+        res.setHeader("Content-Disposition", 'attachment; filename="' + current.id + '.nuz"');
+        return reply(res, encodeSave(current), 200, "application/octet-stream");
+      }
+    }
+    const binary = path === "/import";
+    if (!match && !["", "/catalog", "/runs", "/docs", "/import"].includes(path))
+      throw new ApiError("Unknown endpoint.", 404);
+    if (
+      req.method !== "POST" ||
+      !(path === "/runs" || binary || resource === "commands" || resource === "analysis")
+    )
+      throw new ApiError("Method not allowed.", 405);
+    const { bytes, data } = await body(req, binary);
+    if (resource === "analysis") {
+      const { analysis } = await import("./src/api-analysis.ts");
+      return reply(res, analysis(run(), data));
+    }
+    // No awaits between comparing the current revision and committing the change.
+    const key = req.headers["idempotency-key"];
+    let request;
+    if (key !== undefined) {
+      if (!/^[\w.:-]{1,128}$/.test(key)) throw new ApiError("Invalid Idempotency-Key.");
+      const fingerprint = createHash("sha256")
+        .update(path + "\n")
+        .update(bytes)
+        .digest("hex");
+      const prior = db.receipt(key);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint)
+          throw new ApiError("Idempotency key reused with different input.", 409);
+        return reply(res, {
+          status: "duplicate",
+          id: prior.edit,
+          revision: prior.revision,
+          run: db.runs.get(prior.run),
+        });
+      }
+      request = { key, fingerprint };
+    }
+    let edit;
+    if (binary) edit = importRun(bytes);
+    else if (path === "/runs") edit = newRun(data);
+    else {
+      const current = run();
+      const { revision, ...input } = data;
+      if (!Number.isSafeInteger(revision) || revision < 0)
+        throw new ApiError("Supply the current run revision.", 428);
+      if (revision !== current.revision)
+        throw new ApiError("Stale revision. Read the run again.", 409);
+      edit = command(current, input, (ref) => db.reversal(runId, ref));
+    }
+    const status = db.submit(edit, request);
+    if (status !== "accepted")
+      throw new ApiError("Change rejected.", status === "invalid" ? 422 : 409);
+    publish(edit);
+    const current = db.runs.get(target(edit));
+    return reply(
+      res,
+      { status, id: edit.id, revision: current.revision, run: current },
+      edit.action === "create" ? 201 : 200,
+    );
+  }
+  return (req, res, next) => {
+    if (!req.url?.startsWith("/api/")) return next();
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    handle(req, res).catch((err) => {
+      req.resume();
+      if (err instanceof ApiError) reply(res, { error: err.message }, err.status);
+      else {
+        console.error("API failed", err);
+        reply(res, { error: "Internal error." }, 500);
+      }
+    });
+  };
+}

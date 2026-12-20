@@ -1,0 +1,252 @@
+// The HTTP and offline browser APIs both translate public input into ordinary editor changes.
+import { validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
+import { moveBase, movePatch } from "./moves.ts";
+import { isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
+import { isUUID, team, type Run } from "./run.ts";
+import { applyPackage, packages } from "./rulesets.ts";
+import { starters, type Entry } from "./red/journey.ts";
+import { evolutionOptions } from "./evolutions.ts";
+import { decodeSave, type Save } from "./save.ts";
+import type { TrainerKey } from "./trainer.ts";
+import type { Patch } from "./reverse.ts";
+
+export class ApiError extends Error {
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+  status: number;
+}
+
+export const actions = {
+  rename: ["title"],
+  copy: ["title"],
+  delete: [],
+  restore: [],
+  game: ["game", "customGame"],
+  rules: ["rules"],
+  package: ["name"],
+  trainer: ["key", "value"],
+  box: ["name", "boxId", "style", "assign"],
+  add: ["species", "level", "destination"],
+  set: ["member", "field", "value"],
+  moves: ["member", "moves"],
+  evolve: ["member", "species"],
+  log: ["entry"],
+  reverse: ["ref"],
+} as const;
+
+export function object(
+  value: unknown,
+  fields: readonly string[],
+): asserts value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new ApiError("Expected a JSON object.");
+  const extra = Object.keys(value).find((k) => !fields.includes(k));
+  if (extra !== undefined) throw new ApiError("Unknown field: " + extra);
+}
+function checked<T extends Change>(change: T, run?: Run): T {
+  if (!validChange(change))
+    throw new ApiError(
+      "Invalid " + ("action" in change ? change.action : change.field) + " parameters.",
+      422,
+    );
+  if (run && conflicts(run, change)) throw new ApiError("The change conflicts with this run.", 409);
+  return change;
+}
+
+export function fromSave(save: Save, title = save.title): Create {
+  return {
+    action: "create",
+    id: crypto.randomUUID(),
+    title,
+    game: (save.game ?? "red") as Run["game"],
+    customGame: save.customGame,
+    rules: save.rules,
+    trainer: save.trainer,
+    copy: {
+      members: save.members.map(({ id, name, level, species, slot, box, details }) => ({
+        id,
+        name,
+        level,
+        species,
+        slot,
+        box,
+        details,
+      })),
+      activity: save.activity,
+      boxes: save.boxes?.map(({ id, name, style }) => ({ id, name, style })),
+      journal: save.journal,
+    },
+  };
+}
+export function importRun(bytes: Uint8Array, title?: string) {
+  let save: Save;
+  try {
+    save = decodeSave(bytes);
+  } catch {
+    throw new ApiError("Invalid or unsupported .nuz file.", 422);
+  }
+  return checked(fromSave(save, title));
+}
+export function newRun(input: unknown) {
+  object(input, ["title", "game", "customGame", "trainer", "rules", "starter"]);
+  const { game = "red", customGame, starter } = input;
+  if (!isGame(game)) throw new ApiError("Unknown game.", 422);
+  const choice = { game, customGame } as GameChoice;
+  if (choice.customGame !== undefined && !validCustomGame(choice.customGame))
+    throw new ApiError("Invalid custom game.", 422);
+  const change = {
+    action: "create",
+    id: crypto.randomUUID(),
+    ...choice,
+    title: input.title === undefined ? gameTitle(game, choice.customGame) : input.title,
+    trainer: input.trainer,
+    rules: input.rules,
+  } as Create;
+  if (customGame && starter !== undefined)
+    throw new ApiError("Add custom starters with an add command.");
+  if (game === "red" || customGame) {
+    if (starter !== undefined && (typeof starter !== "string" || !starters.includes(starter)))
+      throw new ApiError("Unknown Red starter.", 422);
+    const id = crypto.randomUUID();
+    change.copy = {
+      members: starter ? [{ id, species: starter, name: starter, slot: 1, level: 5 }] : [],
+      activity: [],
+      journal: starter
+        ? [{ id, kind: "catch", step: "Starter", species: starter, level: 5, method: "Starter" }]
+        : [],
+    };
+  } else if (starter !== undefined) {
+    const pick = team.find((m) => m.species === starter);
+    if (!pick) throw new ApiError("Unknown starter. See the catalog.", 422);
+    change.starter = pick.id;
+  }
+  return checked(change);
+}
+
+export function command(
+  run: Run,
+  input: unknown,
+  reversal?: (id: string) => Patch | undefined,
+): Change {
+  const action = (input as { action?: unknown })?.action;
+  if (typeof action !== "string" || !Object.hasOwn(actions, action))
+    throw new ApiError("Unknown command.");
+  const kind = action as keyof typeof actions;
+  object(input, ["action", ...actions[kind]]);
+  const id = crypto.randomUUID(),
+    runId = run.id;
+  if (run.deleted && !["restore", "reverse", "copy"].includes(action))
+    throw new ApiError("Restore this run before editing.", 409);
+  function member(key: unknown) {
+    const m = run.members.find((m) => m.id === key);
+    if (!m) throw new ApiError("Unknown Pokémon.", 404);
+    return m;
+  }
+  const submit = (data: object) => checked({ ...input, id, runId, ...data } as Change, run);
+  switch (kind) {
+    case "copy":
+      return checked(
+        fromSave(run, input.title === undefined ? run.title : (input.title as string)),
+      );
+    case "rename":
+      return submit({ base: run.titleVersion });
+    case "game":
+      return submit({ base: run.gameVersion });
+    case "package": {
+      const pack = packages.find((p) => p.name === input.name);
+      if (!pack) throw new ApiError("Unknown ruleset package.", 422);
+      return checked(
+        {
+          action: "rules",
+          id,
+          runId,
+          rules: applyPackage(pack, run.rules),
+          base: run.rulesVersion ?? "",
+        },
+        run,
+      );
+    }
+    case "rules":
+      return submit({ base: run.rulesVersion ?? "" });
+    case "trainer":
+      if (typeof input.key !== "string") throw new ApiError("Expected a trainer field.");
+      return submit({
+        base: run.trainerVersions?.[input.key as TrainerKey] ?? "",
+      });
+    case "delete":
+    case "restore":
+      if (run.deleted === (kind === "delete"))
+        throw new ApiError("Run is already in that state.", 409);
+      return submit({});
+    case "add": {
+      const destination = input.destination === undefined ? "party" : input.destination;
+      if (destination !== "party" && !run.boxes.some((b) => b.id === destination))
+        throw new ApiError("Unknown destination box.", 404);
+      if (run.members.length >= maxRoster) throw new ApiError("Roster full.", 409);
+      return submit({ destination });
+    }
+    case "box": {
+      const box = run.boxes.find((b) => b.id === input.boxId);
+      if (input.boxId !== undefined && !box) throw new ApiError("Unknown box.", 404);
+      const assign = input.assign === undefined ? undefined : member(input.assign);
+      return submit({
+        base: box?.version ?? "",
+        assign: assign && { member: assign.id, base: assign.versions.slot },
+      });
+    }
+    case "set":
+    case "evolve": {
+      const m = member(input.member);
+      const field = kind === "evolve" ? "species" : input.field;
+      if (typeof field !== "string") throw new ApiError("Expected a field name.");
+      if (field === "number") throw new ApiError("Dex number follows species.", 422);
+      let value = input.value;
+      if (kind === "evolve") {
+        const possible = evolutionOptions(m.species);
+        value = input.species === undefined && possible.length === 1 ? possible[0] : input.species;
+        if (!possible.includes(value as string))
+          throw new ApiError("Choose a valid evolution. Use set for a custom species.", 422);
+      }
+      const edit = {
+        id,
+        runId,
+        member: m.id,
+        field,
+        value,
+        base: m.versions[field as keyof typeof m.versions] ?? "",
+      };
+      return checked(edit as Change, run);
+    }
+    case "moves": {
+      const m = member(input.member);
+      const list = input.moves;
+      if (
+        !Array.isArray(list) ||
+        !list.every((v) => typeof v === "string" && v.length && v === v.trim())
+      )
+        throw new ApiError("Expected a list of move names.");
+      const values = movePatch(m.details, list);
+      if (!Object.keys(values).length) throw new ApiError("Moves are unchanged.", 409);
+      return checked(
+        { action: "moves", id, runId, member: m.id, values, base: moveBase(m, values) },
+        run,
+      );
+    }
+    case "log": {
+      const entry = input.entry as Omit<Entry, "id">;
+      if (!entry || typeof entry !== "object" || "id" in entry)
+        throw new ApiError("Supply an entry without an ID.");
+      return checked({ action: "log", id, runId, entry: { ...entry, id } }, run);
+    }
+    case "reverse": {
+      if (!reversal) throw new ApiError("Use undo or redo in the local editor.");
+      const ref = input.ref;
+      if (!isUUID(ref)) throw new ApiError("Expected an edit ID.");
+      const patch = reversal(ref);
+      if (!patch) throw new ApiError("Edit is unavailable or already reversed.", 409);
+      return checked({ action: "reverse", id, runId, ref, patch }, run);
+    }
+  }
+}

@@ -1,0 +1,84 @@
+# Nuzlocke Generator API v1
+
+Start the local preview with `npm start` from the v2 worktree using Node 24. The base URL is `https://v2.nuzlocke-generator.localhost/api/v1`. For a Node client, use `node --use-system-ca` if the Portless certificate is trusted in the system keychain.
+
+This API is for a trusted local machine. It has no accounts or per-run permissions. Local processes can read and change **every run**, including Trash. HTTP handlers require loopback, a local Host, and same-origin browser requests. Use a local process or the editor itself. Do not expose the preview through a tunnel or public reverse proxy. Keep access to the local API out of untrusted webpages and review an agent's requested actions before giving it write access.
+
+## First run
+
+This example creates a separate Red run, sets the starter's nickname and downloads a portable save. Save it as `example.mjs` and run it with Node 24.
+
+```js
+import { writeFile } from "node:fs/promises";
+const api = "https://v2.nuzlocke-generator.localhost/api/v1";
+async function post(path, input, key = crypto.randomUUID()) {
+  const res = await fetch(api + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(res.status + " " + data.error);
+  return data;
+}
+const {run} = await post("/runs", {title:"My first API run", game:"red", starter:"Squirtle"});
+const path = "/runs/" + run.id;
+const change = await post(path + "/commands", {
+  revision:run.revision, action:"set", member:run.members[0].id, field:"name", value:"Shell",
+});
+console.log(change.revision, change.run.members[0].name);
+const file = await fetch(api + path + "/export");
+if (!file.ok) throw Error(await file.text());
+await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag:"wx"});
+```
+
+## HTTP contract
+
+| Method and path | Result |
+| --- | --- |
+| GET / | API version, app release, routes and command field names |
+| GET /docs | This document in Markdown |
+| GET /catalog | Game IDs, starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, species and evolutions |
+| GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
+| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with a level 5 starter. Other base games use the six demo members. Custom games start empty. |
+| POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
+| GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
+| GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
+| GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
+| GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices. |
+| GET /runs/:id/guide | Guided Red progress, next step, earned badges, cap, route encounters by method and opponent teams. Preview assumes Bulbasaur until a starter is recorded. |
+| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for Red or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
+
+Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
+
+**Concurrency and retries.** Supply the last observed target run revision on each command, including copy, delete and restore. Use one unique `Idempotency-Key` header per intended write (1–128 letters, digits, periods, underscores, hyphens or colons). Persist that key and request body before sending. Retrying the same path and bytes with that key returns 200, `status: "duplicate"`, the original edit ID and revision, and the latest run snapshot, even after restart. Without a key, a repeated creation creates a new run. Keys span all routes. After a conflict, read the current run and reconsider the change before submitting a new request.
+
+Errors use `{"error":"message"}`. Expect 400 for malformed input or unknown parameters, 403 for nonlocal requests, 404 for missing resources, 405 for unsupported methods, 409 for conflicts or key reuse, 413 for oversized requests, 415 for wrong media types, 422 for invalid values and 428 for missing revisions.
+
+## Commands
+
+Use stable IDs from the snapshot, never an array index. Ignore internal `versions` fields. The server supplies edit IDs, field bases and undo patches. An agent can store its own successful edit IDs to undo just its own changes.
+
+| Action | Parameters |
+| --- | --- |
+| rename | `title`, 1–64 characters |
+| copy | Optional `title`. Creates a new snapshot with fresh sync versions. |
+| delete / restore | Move to or from Trash. Deletion is reversible. |
+| game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. |
+| package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
+| rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys, `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. |
+| trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
+| box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
+| add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
+| set | `member` ID, `field`, `value`. Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. |
+| evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
+| moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
+| log | `entry` with `kind`, `step` and optional `note`. For `catch` include `species`, `method` and numeric `level` from the guide. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| reverse | `ref` is an accepted edit ID in this run. Undo consumes the reference. Reverse the returned edit ID to redo. Overlapping changes can block a reversal. |
+
+Example for a guided catch after reading the run and the guide.
+
+```json
+{"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
+```

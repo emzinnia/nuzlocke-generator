@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
+import { apiMiddleware } from "./http-api.mjs";
 import { inverse } from "./src/reverse.ts";
 import { initial } from "./src/run.ts";
 import {
@@ -21,6 +22,15 @@ export function openRun(path) {
     CREATE TABLE IF NOT EXISTS edits(
       revision INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, body TEXT NOT NULL
     ) STRICT;`);
+  // Store retry receipts atomically with the edit, even when a retry arrives after a restart.
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS api_requests(key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, edit TEXT NOT NULL, run TEXT NOT NULL, revision INTEGER NOT NULL) STRICT",
+  );
+  const receipt = db.prepare("SELECT * FROM api_requests WHERE key=?");
+  const rememberRequest = db.prepare("INSERT INTO api_requests VALUES(?,?,?,?,?)");
+  const history = db.prepare(
+    "SELECT revision, id, body FROM edits WHERE revision > ? AND CASE WHEN json_extract(body, '$.action') = 'create' THEN id ELSE coalesce(json_extract(body, '$.runId'),'red') END = ? ORDER BY revision LIMIT 100",
+  );
   const byId = db.prepare("SELECT body FROM edits WHERE id=?");
   // Authorize only the exact inverse of an accepted operation. Persist it in
   // the same transaction so offline undo still works after server restart.
@@ -53,7 +63,20 @@ export function openRun(path) {
     close() {
       db.close();
     },
-    submit(edit) {
+    receipt(key) {
+      return receipt.get(key);
+    },
+    reversal(runId, editId) {
+      const row = lookup.get(editId, runId);
+      return row && JSON.parse(row.patch);
+    },
+    history(runId, after) {
+      return history.all(after, runId).map(({ revision, id, body }) => {
+        const { action, member, field, ref } = JSON.parse(body);
+        return { revision, id, action: action ?? "set", member, field, ref };
+      });
+    },
+    submit(edit, request) {
       if (!validChange(edit)) return "invalid";
       const { id, member, field, value, base } = edit;
       const body = JSON.stringify(
@@ -84,6 +107,8 @@ export function openRun(path) {
       db.exec("BEGIN IMMEDIATE");
       try {
         append.run(next.revision, id, body);
+        if (request)
+          rememberRequest.run(request.key, request.fingerprint, id, next.id, next.revision);
         if (edit.action === "reverse") consume.run(edit.ref);
         if (patch.parts.length) remember.run(id, next.id, JSON.stringify(patch));
         db.exec("COMMIT");
@@ -105,6 +130,15 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };
   const everyone = (data) => sockets.clients.forEach((peer) => send(peer, data));
+  const update = (edit, status) => {
+    const changed = run.runs.get(target(edit));
+    return {
+      ...(changed.id === "red" ? { state: changed } : { others: [changed] }),
+      id: edit.id,
+      status,
+    };
+  };
+  const publish = (edit) => everyone(update(edit, "accepted"));
   const presence = () => everyone({ count: sockets.clients.size });
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
@@ -142,14 +176,8 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
         return peer.close(1011);
       }
       if (status === "invalid") return peer.close(1008);
-      const changed = run.runs.get(target(edit));
-      const update = {
-        ...(changed.id === "red" ? { state: changed } : { others: [changed] }),
-        id: edit.id,
-        status,
-      };
-      if (status === "accepted") everyone(update);
-      else send(peer, update);
+      if (status === "accepted") publish(edit);
+      else send(peer, update(edit, status));
     });
   });
   http.once("close", () => {
@@ -157,4 +185,5 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     sockets.close();
     run.close();
   });
+  return apiMiddleware(http, run, publish);
 }

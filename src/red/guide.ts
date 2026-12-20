@@ -4,6 +4,9 @@ import { artFor } from "../appearance.ts";
 import {
   badges,
   completes,
+  nextStep,
+  progress,
+  levelCap as cap,
   encounters,
   maxCause,
   starters,
@@ -54,7 +57,6 @@ function text(tag: string, value: string) {
   return el;
 }
 const leaderBadges: Record<string, string> = badges;
-const cap = (name: string) => Math.max(...teamAt(name, "Bulbasaur").map((m) => m.level));
 
 function summary(e: Entry, run: Run) {
   if (e.kind === "catch")
@@ -157,7 +159,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     if (complete) {
       info.append(text("p", summary(log.find((e) => e.step === step && completes(e))!, run)));
       const next = text("button", "Continue");
-      next.onclick = () => jump(nextStep(step));
+      next.onclick = () => jump(nextStep(log, step));
       info.append(next);
     }
     if (boss) {
@@ -284,14 +286,6 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   dialog.querySelector("button")!.onclick = () => dialog.close();
   fight.onclick = editFight;
 
-  function nextStep(after: string) {
-    const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
-    return (
-      steps.slice(steps.indexOf(after) + 1).find((s) => !passed.has(s)) ??
-      steps.find((s) => !passed.has(s)) ??
-      after
-    );
-  }
   return (next: Run) => {
     const switched =
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
@@ -321,13 +315,13 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     ]);
     if (signature === key) return;
     signature = key;
-    done = new Set(log.filter(completes).map((e) => e.step));
-    starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
+    const { done: completed, starter: picked, recent, next: suggested, nextBoss } = progress(log);
+    done = completed;
+    starter = picked;
     if (panel.open) compare?.update(run, starter);
     if (switched) preview = undefined;
-    const recent = log.findLast((e) => !e.opponent && e.kind !== "note" && e.kind !== "death");
     if (switched || recent?.id !== lastEntry) {
-      step = recent ? (recent.kind === "loss" ? recent.step : nextStep(recent.step)) : "Starter";
+      step = suggested;
       method = "";
     }
     lastEntry = recent?.id;
@@ -349,14 +343,6 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       button.onclick = () => jump(name);
       strip.append(button);
     });
-    const nextBoss = [
-      ...Object.keys(badges),
-      "Lorelei",
-      "Bruno",
-      "Agatha",
-      "Lance",
-      "Champion",
-    ].find((s) => !done.has(s));
     const nextCap = get("next-cap");
     nextCap.textContent = nextBoss
       ? "Next cap · " + nextBoss + " Lv. " + cap(nextBoss)

@@ -41,10 +41,10 @@ export default defineConfig({
     {
       name: "local-team",
       configureServer(server) {
-        attach(server.httpServer);
+        server.middlewares.use(attach(server.httpServer));
       },
       configurePreviewServer(server) {
-        attach(server.httpServer);
+        server.middlewares.use(attach(server.httpServer));
       },
       generateBundle: {
         order: "post",

@@ -1,5 +1,5 @@
 import { dexLimits, genName } from "./games.ts";
-import evolutions from "../reference/evolutions.json" with { type: "json" };
+import { evolutionOptions } from "./evolutions.ts";
 import names from "../reference/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
 import type { Run, Member } from "./run.ts";
@@ -7,18 +7,6 @@ import { openPartySlot, searchKey, validName } from "./utils/pokemon.ts";
 import { maxRoster } from "./library.ts";
 
 const species = names.map((name, i) => ({ name, key: searchKey(name), number: i + 1 }));
-
-// Fill missing lines in the archived table without changing the source snapshot.
-const nextSpecies: Record<string, string[]> = {
-  ...evolutions,
-  Bonsly: ["Sudowoodo"],
-  Poipole: ["Naganadel"],
-  Poltchageist: ["Sinistcha"],
-};
-
-function evolutionOptions(species: string) {
-  return Object.hasOwn(nextSpecies, species) ? nextSpecies[species] : [];
-}
 
 function evolutionMenu(evolve: (species: string) => void) {
   const button = document.querySelector<HTMLButtonElement>("#evolve")!;

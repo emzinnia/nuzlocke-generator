@@ -206,3 +206,29 @@ export function validJournal(entries: Entry[], members: Set<string>) {
   }
   return true;
 }
+
+export const levelCap = (name: string) =>
+  Math.max(...teamAt(name, "Bulbasaur").map((m) => m.level));
+export function progress(log: Entry[]) {
+  const done = new Set(log.filter(completes).map((e) => e.step));
+  const recent = log.findLast((e) => !e.opponent && e.kind !== "note" && e.kind !== "death");
+  const next = !recent
+    ? "Starter"
+    : recent.kind === "loss"
+      ? recent.step
+      : nextStep(log, recent.step);
+  const starter = log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
+  const nextBoss = [...Object.keys(badges), "Lorelei", "Bruno", "Agatha", "Lance", "Champion"].find(
+    (s) => !done.has(s),
+  );
+  return { done, recent, next, starter, nextBoss };
+}
+
+export function nextStep(log: Entry[], after: string) {
+  const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
+  return (
+    steps.slice(steps.indexOf(after) + 1).find((s) => !passed.has(s)) ??
+    steps.find((s) => !passed.has(s)) ??
+    after
+  );
+}
