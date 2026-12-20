@@ -1896,7 +1896,17 @@ test("Pokémon fields show local sprites offline and leave custom values alone",
   await p.getByText("Offline", { exact: true }).waitFor();
   await tab("Battle");
   await select("item", "Leftovers");
-  await select("teraType", "Fire");
+  const icons = new Set();
+  for (const type of ["Fire", "Stellar", "Shadow"]) {
+    await select("teraType", type);
+    const icon = await preview("teraType").evaluate(async (img) => {
+      await img.decode();
+      return { src: img.src, size: [img.naturalWidth, img.naturalHeight] };
+    });
+    assert.deepEqual(icon.size, [60, 60]);
+    icons.add(icon.src);
+  }
+  assert.equal(icons.size, 3);
   await field("item").fill("Custom snack");
   await field("item").press("Enter");
   assert.ok(await preview("item").isHidden());
@@ -1908,6 +1918,9 @@ test("Pokémon fields show local sprites offline and leave custom values alone",
   await select("badges", "Boulder Badge");
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
+  await tab("Battle");
+  assert.equal(await field("teraType").inputValue(), "Shadow");
+  await preview("teraType").evaluate(img => img.decode());
   await tab("Met");
   await preview("ball").evaluate(img => img.decode());
   assert.ok(await preview("ball").isVisible());
