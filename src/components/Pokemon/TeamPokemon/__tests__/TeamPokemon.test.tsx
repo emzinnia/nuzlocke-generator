@@ -92,7 +92,7 @@ describe("TeamPokemonBase", () => {
         expect(screen.getByText("Bulby")).toBeTruthy();
         expect(screen.getByText("Bulbasaur")).toBeTruthy();
         expect(screen.getByText(/lv\. 10/i)).toBeTruthy();
-        expect(screen.getByText("Alert to sounds")).toBeTruthy();
+        expect(screen.queryByText("Alert to sounds")).toBeNull();
     });
 
     it("invokes selectPokemon when the image wrapper is clicked", () => {
@@ -265,7 +265,7 @@ describe("TeamPokemonBase", () => {
         });
     });
 
-    it("renders a shiny indicator next to the pokemon name when shiny", () => {
+    it("does not add a second shiny marker beside the species name", () => {
         render(
             <TeamPokemonInfo
                 generation={Generation.Gen3}
@@ -277,7 +277,7 @@ describe("TeamPokemonBase", () => {
             />,
         );
 
-        expect(screen.getByAltText("Shiny")).toBeTruthy();
+        expect(screen.queryByAltText("Shiny")).toBeNull();
     });
 
     it("omits the shiny indicator for non-shiny pokemon", () => {
@@ -465,7 +465,7 @@ describe("TeamPokemonInfo", () => {
         );
     });
 
-    it("renders primary and extra notes as separate multiline blocks", () => {
+    it("keeps the original notes formatting and leaves extra notes in the editor", () => {
         const { container } = render(
             <TeamPokemonInfo
                 generation={Generation.Gen3}
@@ -482,11 +482,10 @@ describe("TeamPokemonInfo", () => {
         );
 
         const noteBlocks = container.querySelectorAll(".pokemon-notes");
-        expect(noteBlocks).toHaveLength(2);
+        expect(noteBlocks).toHaveLength(1);
         expect(noteBlocks[0].textContent).toBe("EVs: 252 HP\n252 Defense");
-        expect((noteBlocks[0] as HTMLElement).style.whiteSpace).toBe("pre-wrap");
-        expect(noteBlocks[1].textContent).toBe("Keep for Rival");
-        expect(noteBlocks[1].className).toContain("pokemon-extra-notes");
+        expect((noteBlocks[0] as HTMLElement).style.whiteSpace).toBe("");
+        expect(screen.queryByText("Keep for Rival")).toBeNull();
     });
 
     it("keeps team game origin as a badge when only boxed background is enabled", () => {

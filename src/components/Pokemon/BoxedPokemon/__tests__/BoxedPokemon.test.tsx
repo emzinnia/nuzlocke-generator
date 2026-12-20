@@ -35,7 +35,7 @@ describe(BoxedPokemonBase.name, () => {
         expect(boxedPokemon.style.backgroundImage).toContain("#E3E039");
     });
 
-    it("renders a shiny indicator for shiny boxed pokemon", async () => {
+    it("keeps the shiny indicator out of the Result for shiny boxed pokemon", async () => {
         // @ts-expect-error - Test props may not match full interface
         const props: BoxedPokemonProps = {
             ...PokemonFixtures.Pikachu,
@@ -46,7 +46,7 @@ describe(BoxedPokemonBase.name, () => {
         render(<BoxedPokemonBase {...props} />);
 
         await waitFor(() => screen.getByTestId("boxed-pokemon-name"));
-        expect(screen.getByAltText("Shiny")).toBeTruthy();
+        expect(screen.queryByAltText("Shiny")).toBeNull();
     });
 
 });

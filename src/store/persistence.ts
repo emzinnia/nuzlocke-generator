@@ -1,7 +1,7 @@
 import { version } from "../../package.json";
 import { State } from "state";
 import { withUniqueBoxIds } from "../reducers/box";
-import { styleDefaults } from "utils/styleDefaults";
+import { restorePokemonBackgrounds, styleDefaults } from "utils/styleDefaults";
 
 export const PERSIST_KEY = "persist:root";
 
@@ -168,7 +168,9 @@ export const migratePersistedState = (
         })
         .reduce<PersistedState>(
             (nextState, [, migrate]) => migrate(nextState),
-            state as PersistedState,
+            state.style
+                ? { ...state, style: { ...state.style, ...restorePokemonBackgrounds(state.style) } }
+                : (state as PersistedState),
         );
 
     return removeUndefinedValues(migratedState);

@@ -138,3 +138,13 @@ export const styleDefaults: Styles = {
     zoomLevel: 1,
     useAbilityMatchups: false,
 };
+
+// Before Dondozo one checkbox controlled both team and boxed backgrounds.
+// Restore these together so a previous run's new controls cannot leak in.
+export const restorePokemonBackgrounds = (saved: Partial<Styles>) => ({
+    pokemonBackgroundSource: saved.pokemonBackgroundSource ?? "auto",
+    displayTeamBackgroundInsteadOfBadge:
+        saved.displayTeamBackgroundInsteadOfBadge ??
+        saved.displayBackgroundInsteadOfBadge ??
+        false,
+});

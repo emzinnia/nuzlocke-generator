@@ -31,7 +31,6 @@ import { PokemonPokeball } from "./PokemonPokeball";
 import { PokemonFriendship } from "./PokemonFriendship";
 import { normalizePokeballName } from "utils";
 import { PokemonExtraDataStats } from "./PokemonExtraDataStats";
-import { PokemonShinyIndicator } from "components/Pokemon/PokemonShinyIndicator";
 import { getPokemonImageBackgroundStyle } from "../getPokemonImageBackgroundStyle";
 
 export interface TeamPokemonInfoProps {
@@ -96,18 +95,12 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
             return null;
         }
 
-        const accentColor = style ? style.accentColor : "#111111";
         const isCardsTheme = style.template === TemplateName.Cards;
-        const gameOfOriginColor = pokemon.gameOfOrigin
-            ? gameOfOriginToColor(pokemon.gameOfOrigin)
-            : "";
         const pokemonBackground = getPokemonBackgroundStyle({
             customTypes,
             pokemon,
             style,
         });
-        const useGameOfOriginBackground =
-            pokemonBackground.usesGameOriginBackground && Boolean(gameOfOriginColor);
         const isCompactTheme =
             style.template === TemplateName.Compact ||
             style.template === TemplateName.CompactWithIcons;
@@ -176,9 +169,6 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                             </span>
                             <span className="pokemon-name">
                                 {!pokemon.egg ? pokemon.species : "???"}
-                                <PokemonShinyIndicator
-                                    shiny={pokemon.shiny}
-                                />
                                 {pokemon.item && style.itemStyle === "text"
                                     ? ` @ ${pokemon.item}`
                                     : null}
@@ -232,11 +222,6 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                                 <strong>{pokemon.nature}</strong> nature
                             </div>
                         ) : null}
-                        {pokemon.characteristic ? (
-                            <div className="pokemon-characteristic">
-                                {pokemon.characteristic}
-                            </div>
-                        ) : null}
                         {pokemon.ability ? (
                             <div className="pokemon-ability">
                                 {pokemon.ability}
@@ -245,18 +230,8 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                         {pokemon.notes && (
                             <div
                                 className="pokemon-notes"
-                                style={{ whiteSpace: "pre-wrap" }}
                                 dangerouslySetInnerHTML={{
                                     __html: pokemon.notes,
-                                }}
-                            />
-                        )}
-                        {pokemon.extraNotes && (
-                            <div
-                                className="pokemon-notes pokemon-extra-notes"
-                                style={{ whiteSpace: "pre-wrap" }}
-                                dangerouslySetInnerHTML={{
-                                    __html: pokemon.extraNotes,
                                 }}
                             />
                         )}
@@ -387,7 +362,6 @@ export function TeamPokemonBaseMinimal(
                     <span className="pokemon-nickname">{pokemon.nickname}</span>
                     <span className="pokemon-name">
                         {!pokemon.egg ? pokemon.species : "???"}
-                        <PokemonShinyIndicator shiny={pokemon.shiny} />
                     </span>
                     {pokemon.level ? (
                         <span className="pokemon-level">
@@ -489,7 +463,6 @@ export class TeamPokemonBase extends React.Component<
             "level",
             "metLevel",
             "nature",
-            "characteristic",
             "ability",
             "item",
             "types",
@@ -498,7 +471,6 @@ export class TeamPokemonBase extends React.Component<
             "causeOfDeath",
             "shiny",
             "champion",
-            "staticEncounter",
             "num",
             "wonderTradedFor",
             "mvp",

@@ -2,6 +2,12 @@
 
 [Release PR #1433](https://github.com/emzinnia/nuzlocke-generator/pull/1433) targets `master`. The review covered 97 open draft PRs. The release includes 73 changes and 18 drafts whose fixes already have a passing implementation. Six drafts remain open.
 
+## Compatibility with Tatsugiri
+
+A Chromium comparison used a 1.25.0 export with shiny Pokémon in Team, Boxed, Dead and Champs, multiline notes, moves and custom CSS. After JSON import and reload, the downloaded PNGs matched byte for byte across all nine built-in templates, a minimal layout and a game-origin background layout. The test covers these configurations only. Existing bug fixes can change affected images.
+
+Importing a legacy JSON file adds its active run while preserving local runs. An embedded list of other saves is ignored. The editor retains characteristics and extra notes without adding them to standard images. The screenshots below document the original review, before the compatibility changes.
+
 ## Verification
 
 - The changed Vitest suites passed on all 90 original child heads that changed a test. The isolated runs shared the release review’s dependency installation. Each test screenshot identifies its child commit and selected assertions. Where available, it also lists assertions that passed in the combined release.
@@ -51,16 +57,16 @@
 | [#1249](https://github.com/emzinnia/nuzlocke-generator/pull/1249) | Fix Lycanroc and Alolan Muk data | Regression passed — builds Lycanroc icon suffixes for each forme. | [Decoded release artwork](evidence/assets-1249.png) · [Test results](evidence/1249.png) |
 | [#1248](https://github.com/emzinnia/nuzlocke-generator/pull/1248) | Fix Paldean Tauros form icons | Regression passed — returns paldean Tauros formes. | [Decoded release artwork](evidence/assets-1248.png) · [Test results](evidence/1248.png) |
 | [#1247](https://github.com/emzinnia/nuzlocke-generator/pull/1247) | Fix Sword Shield Obstagoon sprite URL | Regression passed — omits the Galarian suffix for Obstagoon Sword/Shield sprites. | [Decoded release artwork](evidence/assets-1247.png) · [Test results](evidence/1247.png) |
-| [#1246](https://github.com/emzinnia/nuzlocke-generator/pull/1246) | Add shiny icon next to Pokemon names | Regression passed — renders a shiny indicator next to the pokemon name when shiny. | [Shiny indicator on Spark](evidence/cards.png) · [Test results](evidence/1246.png) |
+| [#1246](https://github.com/emzinnia/nuzlocke-generator/pull/1246) | Add shiny icon next to Pokemon names | Removed the added icon beside the name to preserve existing images. | See compatibility notes above. |
 | [#1245](https://github.com/emzinnia/nuzlocke-generator/pull/1245) | Fix card item icon overlap with moves | Regression passed — lifts cards item icons above horizontal moves. | [Held item and horizontal moves](evidence/cards.png) · [Test results](evidence/1245.png) |
 | [#1243](https://github.com/emzinnia/nuzlocke-generator/pull/1243) | Add Paldean TCG image assets | Regression passed — includes local assets for every Scarlet/Violet Pokemon. | [Decoded release artwork](evidence/assets-1243.png) · [Test results](evidence/1243.png) |
 | [#1241](https://github.com/emzinnia/nuzlocke-generator/pull/1241) | Apply gift exclusion to location checklist counts | Excluding gifts changes the caught Route 1 indicator from one to zero in the same run. | [Gifts included](evidence/gifts-before.png) · [Gifts excluded](evidence/gifts-after.png) |
 | [#1240](https://github.com/emzinnia/nuzlocke-generator/pull/1240) | Add static encounter marker | Regression passed — filters by static encounters. | [Test results](evidence/1240.png) |
-| [#1239](https://github.com/emzinnia/nuzlocke-generator/pull/1239) | Add Pokemon characteristic field | Regression passed — filters by characteristic. | [Characteristic on Spark](evidence/cards.png) · [Test results](evidence/1239.png) |
+| [#1239](https://github.com/emzinnia/nuzlocke-generator/pull/1239) | Add Pokemon characteristic field | The editor and search support characteristics. Standard images omit the field. | See compatibility notes above. |
 | [#1238](https://github.com/emzinnia/nuzlocke-generator/pull/1238) | Sync current save data from DataEditor | Regression passed — keeps downloaded nuzlocke.json in the current state shape without volatile fields. | [Test results](evidence/1238.png) |
 | [#1237](https://github.com/emzinnia/nuzlocke-generator/pull/1237) | Add movable box reordering | Regression passed — preserves array order when editing a box. | [Test results](evidence/1237.png) |
 | [#1236](https://github.com/emzinnia/nuzlocke-generator/pull/1236) | Fix champion sprite rendering | Regression passed — renders sprite-mode champion images without an empty img element. | [Decoded release artwork](evidence/assets-1236.png) · [Test results](evidence/1236.png) |
-| [#1234](https://github.com/emzinnia/nuzlocke-generator/pull/1234) | Fix Cards boxed outlines and box label contrast | Boxed and Dead entries both have a one-pixel outline in the Cards preview. | [Boxed and Dead card outlines](evidence/cards.png) |
+| [#1234](https://github.com/emzinnia/nuzlocke-generator/pull/1234) | Fix Cards boxed outlines and box label contrast | Retained editor label contrast and restored the original Cards borders. | See compatibility notes above. |
 | [#1233](https://github.com/emzinnia/nuzlocke-generator/pull/1233) | Commit autocomplete selections immediately | Regression passed — commits the highlighted item immediately when pressing Enter. | [Route 16 committed with Enter](evidence/selected-location.png) · [Test results](evidence/1233.png) |
 | [#1232](https://github.com/emzinnia/nuzlocke-generator/pull/1232) | Wrap custom team badge rows | Regression passed — renders custom HTML checkpoints with the wrapping checkpoint class. | [Wrapped team checkpoint rows](evidence/badge-rows.png) · [Test results](evidence/1232.png) |
 | [#1231](https://github.com/emzinnia/nuzlocke-generator/pull/1231) | Constrain custom checkpoint badges | Regression passed — identifies uploaded and remote checkpoint images. | [Constrained custom checkpoints](evidence/badge-rows.png) · [Test results](evidence/1231.png) |
@@ -70,7 +76,7 @@
 | [#1227](https://github.com/emzinnia/nuzlocke-generator/pull/1227) | Disable native dragging for Pokemon icons | Regression passed — does not let the default icon image start a native browser drag. | [Test results](evidence/1227.png) |
 | [#1226](https://github.com/emzinnia/nuzlocke-generator/pull/1226) | Add type-based Pokemon backgrounds | Regression passed — uses type-colored backgrounds when selected. | [Type-based background](evidence/type.png) · [Test results](evidence/1226.png) |
 | [#1225](https://github.com/emzinnia/nuzlocke-generator/pull/1225) | Add move suggestions to Pokemon editor | The move editor offered 927 standard and custom options in the sample run. | [Move editor](evidence/moves.png) · [Test results](evidence/1225.png) |
-| [#1224](https://github.com/emzinnia/nuzlocke-generator/pull/1224) | Add separate Pokemon extra notes | Regression passed — renders primary and extra notes as separate multiline blocks. | [Standard and extra notes](evidence/cards.png) · [Test results](evidence/1224.png) |
+| [#1224](https://github.com/emzinnia/nuzlocke-generator/pull/1224) | Add separate Pokemon extra notes | Both fields survive editing. Standard images keep the original notes alone. | See compatibility notes above. |
 | [#1222](https://github.com/emzinnia/nuzlocke-generator/pull/1222) | Split team and boxed origin backgrounds | Regression passed — keeps team game origin as a badge when only boxed background is enabled. | [Test results](evidence/1222.png) |
 | [#1221](https://github.com/emzinnia/nuzlocke-generator/pull/1221) | Preserve Nuzlocke save order | Regression passed — keeps save order when switching away from the current nuzlocke. | [Test results](evidence/1221.png) |
 | [#1220](https://github.com/emzinnia/nuzlocke-generator/pull/1220) | Fix result color adjustment in preview | With forced colors active, the result retains its colors. The computed forced-color-adjust value is none. | [Forced-colors preview](evidence/forced.png) |

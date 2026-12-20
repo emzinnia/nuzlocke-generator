@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../../package.json";
-import { editStyle, newNuzlocke } from "actions";
+import { editStyle, newNuzlocke, replaceState } from "actions";
 import { PokemonFixtures, TeamFixture } from "utils/fixtures";
 import {
     createDefaultState,
@@ -47,6 +47,36 @@ describe("Zustand persistence compatibility", () => {
 
     afterEach(() => {
         window.localStorage.clear();
+    });
+
+    it("keeps the shared background setting on legacy imports and reloads", () => {
+        const legacy = JSON.parse(serializeNuzlockeJson(createFixtureState()));
+        delete legacy.style.pokemonBackgroundSource;
+        delete legacy.style.displayTeamBackgroundInsteadOfBadge;
+        legacy.style.displayGameOriginForBoxedAndDead = true;
+        legacy.style.displayBackgroundInsteadOfBadge = true;
+        const expected = {
+            ...legacy.style,
+            pokemonBackgroundSource: "auto",
+            displayTeamBackgroundInsteadOfBadge: true,
+        };
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+        });
+        try {
+            store.dispatch(editStyle({ pokemonBackgroundSource: "type" }));
+            store.dispatch(replaceState(legacy));
+            expect(store.getState().style).toMatchObject(expected);
+            expect(store.getState().pokemon).toEqual(legacy.pokemon);
+            const persisted = serializePersistedState(legacy);
+            expect(deserializePersistedState(persisted)?.style).toMatchObject(expected);
+
+            legacy.style.displayTeamBackgroundInsteadOfBadge = false;
+            store.dispatch(replaceState(legacy));
+            expect(store.getState().style.displayTeamBackgroundInsteadOfBadge).toBe(false);
+        } finally {
+            unsubscribePersistence();
+        }
     });
 
     it("serializes Zustand state into the legacy redux-persist localStorage envelope", () => {

@@ -49,7 +49,7 @@ describe("<DeadPokemon />", () => {
         expect(deadPokemon.style.backgroundImage).toContain("#E3E039");
     });
 
-    it("renders a shiny indicator for shiny dead pokemon", () => {
+    it("keeps the shiny indicator out of the Result for shiny dead pokemon", () => {
         render(
             <DeadPokemonBase
                 game={{ name: "Red", customName: "" }}
@@ -61,6 +61,6 @@ describe("<DeadPokemon />", () => {
             />,
         );
 
-        expect(screen.getByAltText("Shiny")).toBeTruthy();
+        expect(screen.queryByAltText("Shiny")).toBeNull();
     });
 });
