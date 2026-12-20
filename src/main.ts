@@ -1,3 +1,4 @@
+import { moveBase, moveList } from "./moves.ts";
 import { boxDescription } from "./box.ts";
 import { redGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
@@ -103,7 +104,7 @@ const cause = find<HTMLInputElement>("#cause");
 cause.maxLength = maxCause;
 name.maxLength = maxName;
 level.max = String(maxLevel);
-const profile = pokemonDetails();
+const profile = pokemonDetails(() => client);
 const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.controls);
 fields.set("name", name);
 fields.set("level", level);
@@ -225,6 +226,18 @@ function display(next: View) {
     find("#mine").textContent = "Keep in box";
     find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
     find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, "");
+  } else if (edit && "action" in edit && edit.action === "moves") {
+    const current = view.confirmed.members.find((m) => m.id === edit.member);
+    const shared = moveList(current?.details).join(", ") || "None";
+    const mine = moveList({ ...current?.details, ...edit.values }).join(", ") || "None";
+    find("#conflict p").textContent = current
+      ? current.species + " · Moves · Shared: " + shared + ". Yours: " + mine + "."
+      : "This Pokémon is no longer available.";
+    find("#mine").hidden = !current;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+    if (current)
+      find("#mine").onclick = () =>
+        client.resolve(view.run.id, edit.id, true, moveBase(current, edit.values));
   } else if (edit && "action" in edit && edit.action === "box") {
     const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);
     find("#conflict p").textContent = box

@@ -1731,7 +1731,8 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   assert.match(await p.locator("#member-types").innerText(), /Sound.*Shiny/);
   await panel("Battle").click();
   await edit("ability","Songbird");
-  await edit("move1","Echo Storm");
+  await p.locator("#move-input").fill("Echo Storm");
+  await p.locator("#move-input").press("Enter");
   await panel("Stats").click();
   await edit("SpA EV","450");
   await panel("Met").click();
@@ -1767,7 +1768,7 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   await named(p,"Firfinch");
   assert.equal(await field("notes").inputValue(),"Win #1\nA storm!");
   assert.equal(await field("SpA EV").inputValue(),"450");
-  assert.equal(await field("move1").inputValue(),"Echo Storm");
+  assert.deepEqual(await p.locator(".move-name-button").allTextContents(), ["Echo Storm"]);
   assert.equal(await field("met").inputValue(),"Echo Falls");
   assert.ok(await field("shiny").isChecked());
 });
@@ -1775,32 +1776,41 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
 test("Pokémon details preserve offline drafts, merge different moves and resolve conflicts", async t => {
   const f = await fixture(t);
   const a = await f.page(), b = await f.page();
-  const move = (page,i) => page.locator('[name=move'+i+']');
+  const moves = page => page.locator(".move-name-button");
+  const input = page => page.locator("#move-input");
+  const edit = (page,name) => page.getByRole("button",{name:"Edit "+name,exact:true});
   for (const page of [a,b]) await page.getByRole("tab", {name:"Battle"}).click();
+  await input(a).fill("Ember, Peck");
+  await input(a).press("Enter");
+  await edit(b,"Peck").waitFor();
   await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await a.context().setOffline(true);
   await a.getByText("Offline",{exact:true}).waitFor();
-  await move(a,1).fill("Sunray");
-  await move(a,1).press("Enter");
+  await edit(a,"Ember").click();
+  await input(a).fill("Sunray");
+  await input(a).press("Enter");
   await a.getByText("Offline · saved here").waitFor();
   await a.reload();
   await a.getByRole("tab", {name:"Battle"}).click();
-  assert.equal(await move(a,1).inputValue(),"Sunray");
-  await move(b,2).fill("Gust");
-  await move(b,2).press("Enter");
+  assert.deepEqual(await moves(a).allTextContents(), ["Sunray","Peck"]);
+  await edit(b,"Peck").click();
+  await input(b).fill("Gust");
+  await input(b).press("Enter");
   await synced(b);
   await a.context().setOffline(false);
   await synced(a);
-  await b.waitForFunction(() => document.querySelector("[name=move1]").value === "Sunray");
-  assert.equal(await move(a,2).inputValue(),"Gust");
-  await move(a,1).fill("Draft");
-  await move(b,1).fill("Shared");
-  await move(b,1).press("Enter");
-  await synced(b);
-  await move(a,1).press("Enter");
-  await a.locator("#conflict").getByText(/Move 1.*Shared.*Draft/).waitFor();
+  await edit(b,"Sunray").waitFor();
+  assert.deepEqual(await moves(a).allTextContents(), ["Sunray","Gust"]);
+  await edit(a,"Sunray").click();
+  await input(a).fill("Draft");
+  await edit(b,"Sunray").click();
+  await input(b).fill("Shared");
+  await input(b).press("Enter");
+  await edit(a,"Shared").waitFor();
+  await input(a).press("Enter");
+  await a.locator("#conflict").getByText(/Moves.*Shared.*Draft/).waitFor();
   await a.locator("#mine").click();
-  await b.waitForFunction(() => document.querySelector("[name=move1]").value === "Draft");
+  await edit(b,"Draft").waitFor();
 });
 
 test("compact Pokémon tabs navigate by keyboard and fit narrow and wide sidebars", async (t) => {
@@ -1935,7 +1945,7 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   await select("item","leftov","Leftovers");
   await select("nature","moD","Modest");
   await select("teraType","sou","Sound");
-  const first = fields("move1");
+  const first = p.locator("#move-input");
   await first.fill("thun");
   await first.press("Escape");
   assert.equal(await first.inputValue(),"thun");
@@ -1945,22 +1955,21 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   await first.fill("Thunder");
   await first.press("ArrowDown");
   await first.press("Tab");
-  assert.equal(await first.inputValue(),"Thunder");
-  assert.ok(await fields("move2").evaluate(e=>e===document.activeElement));
-  await fields("move2").fill("Moon Crash");
-  await fields("move2").press("Enter");
-  // Focus a field below the fold. Suggestions must survive the initial scroll.
+  const tags = p.locator(".move-name-button");
+  assert.deepEqual(await tags.allTextContents(), ["Thunder"]);
+  await first.fill("Moon Crash");
+  await first.press("Enter");
+  // Suggestions must survive scrolling a focused field into view.
   await p.setViewportSize({ width: 1280, height: 600 });
   await p.locator("#details").evaluate(panel => { panel.scrollTop = 0; });
-  const extra = fields("extraMoves");
-  assert.ok((await extra.boundingBox()).y > 600);
-  await extra.fill("Tackle, thundErb");
-  const rect = await extra.boundingBox();
+  await first.fill("thundErb");
+  const rect = await first.boundingBox();
   assert.ok(rect.y >= 0 && rect.y + rect.height <= 601);
   await option("Thunderbolt").click();
-  assert.equal(await fields("extraMoves").inputValue(),"Tackle, Thunderbolt");
+  assert.deepEqual(await tags.allTextContents(), ["Thunder","Moon Crash","Thunderbolt"]);
   await p.locator("#picker [data-member=bulbasaur]").click();
-  await select("move3","mooncr","Moon Crash");
+  await first.fill("mooncr");
+  await option("Moon Crash").click();
   await tab("Stats");
   await select("HP IV","3","31");
   await tab("Met");
@@ -1972,7 +1981,7 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
   await p.locator('#picker [data-member=bulbasaur]').click();
-  assert.equal(await fields("move3").inputValue(),"Moon Crash");
+  assert.deepEqual(await tags.allTextContents(), ["Moon Crash"]);
   assert.equal(await fields("linkedTo").inputValue(),"Pip");
 });
 
@@ -1982,7 +1991,7 @@ test("autocomplete stays visible on a phone and accepts touch selection", async 
   const session = await p.context().newCDPSession(p);
   await session.send("Emulation.setTouchEmulationEnabled", {enabled:true});
   await p.getByRole("tab", {name:"Battle"}).click();
-  const input = p.getByLabel("Move 2",{exact:true});
+  const input = p.locator("#move-input");
   await input.fill("thunderb");
   const popup = p.getByRole("listbox");
   const bounds = await popup.boundingBox();
@@ -1991,7 +2000,8 @@ test("autocomplete stays visible on a phone and accepts touch selection", async 
   await session.send("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x:item.x+20,y:item.y+15}]});
   await session.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
   await popup.waitFor({state:"hidden"});
-  assert.equal(await input.inputValue(),"Thunderbolt");
+  assert.equal(await input.inputValue(),"");
+  assert.deepEqual(await p.locator(".move-name-button").allTextContents(), ["Thunderbolt"]);
   await synced(p);
 });
 
@@ -2108,7 +2118,7 @@ test("roster container queries reflow fields and boxes without changing the view
     assert.equal(party.width > (await bounds(first)).width*1.9,wide);
     assert.ok(await p.locator("#evolve").evaluate(el => el.scrollHeight<=el.clientHeight));
     await p.getByRole("tab",{name:"Battle"}).click();
-    assert.equal(await row('[name=move1]','[name=move4]'),wide);
+    assert.ok(Math.abs((await bounds('#profile .moves')).width - (await bounds('#profile')).width) < 2);
     await p.getByRole("tab",{name:"Stats"}).click();
     assert.equal(await row('[name="HP IV"]','[name="SpA IV"]'),wide);
     assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth === el.clientWidth));
@@ -2322,8 +2332,8 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   await panel.locator("summary").click();
   assert.match(await panel.locator("details").innerText(), /4×/);
   await other.getByRole("tab", { name: "Battle" }).click();
-  await other.locator("[name=move1]").fill("Surf");
-  await other.locator("[name=move1]").press("Enter");
+  await other.locator("#move-input").fill("Surf");
+  await other.locator("#move-input").press("Enter");
   await cells.first().filter({hasText:"4×"}).waitFor();
   await panel.getByText("Their attacks").click();
   assert.equal(await cells.first().innerText(),"1×");
@@ -2563,7 +2573,8 @@ test("Card fields combine across groups, persist, and export all rows at the pre
   };
   await p.getByRole("tab", { name: "Battle", exact: true }).click();
   await set("ability", "Keen Eye");
-  await set("move1", "Gust");
+  await p.locator("#move-input").fill("Gust");
+  await p.locator("#move-input").press("Enter");
   await p.getByRole("tab", { name: "Stats", exact: true }).click();
   await set("HP Stat", "22");
   await p.getByRole("tab", { name: "Run", exact: true }).click();
@@ -2648,4 +2659,63 @@ test("Pokémon flags use full clickable labels and offline icons across tabs and
   assert.equal(await p.locator("#card-groups .flag").count(), 12);
   await p.locator("#card-groups [data-flag=alpha]").click();
   assert.ok(await p.locator("#card-groups input[value=alpha]").isChecked());
+});
+
+test("Move tags paste, reorder across rows, edit, remove and persist beyond four moves", async (t) => {
+  const p = await (await fixture(t)).page();
+  const input = p.locator("#move-input");
+  const tags = p.locator(".move-name-button");
+  const battle = () => p.getByRole("tab", { name: "Battle" }).click();
+  await battle();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await input.focus();
+  await input.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "Gust\nSurf\nThunderbolt\nEmber\nNight Slash\nIce Beam");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, cancelable: true, bubbles: true }),
+    );
+  });
+  assert.equal(await input.inputValue(), "");
+  assert.deepEqual(await tags.allTextContents(), [
+    "Gust",
+    "Surf",
+    "Thunderbolt",
+    "Ember",
+    "Night Slash",
+    "Ice Beam",
+  ]);
+  await tags.first().dragTo(tags.nth(2));
+  assert.deepEqual(await tags.allTextContents(), [
+    "Surf",
+    "Thunderbolt",
+    "Gust",
+    "Ember",
+    "Night Slash",
+    "Ice Beam",
+  ]);
+  await tags.nth(2).press("Alt+ArrowLeft");
+  await p.getByRole("button", { name: "Remove Ember" }).click();
+  await tags.nth(2).click();
+  assert.equal(await input.inputValue(), "Thunderbolt");
+  await input.fill("Solar Flicker");
+  await input.press("Enter");
+  await input.press("Backspace");
+  assert.ok(await tags.last().evaluate((el) => el === document.activeElement));
+  await p.keyboard.press("Delete");
+  assert.deepEqual(await tags.allTextContents(), ["Surf", "Gust", "Solar Flicker", "Night Slash"]);
+  await input.fill("Ice Beam");
+  await input.press("Enter");
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  await battle();
+  assert.deepEqual(await tags.allTextContents(), [
+    "Surf",
+    "Gust",
+    "Solar Flicker",
+    "Night Slash",
+    "Ice Beam",
+  ]);
+  assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
 });

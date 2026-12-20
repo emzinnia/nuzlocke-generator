@@ -302,7 +302,7 @@
     margin-top: 0;
   }
   #profile .stat-grid,
-  #profile .profile-row:has(textarea, .flag, [name="extraMoves"]) {
+  #profile .profile-row:has(textarea, .flag) {
     grid-column: 1 / -1;
   }
   #profile textarea {

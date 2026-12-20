@@ -11,7 +11,12 @@ const normalize = (value: string) =>
     .replace(/[^\p{L}\p{N}]/gu, "");
 
 let sequence = 0;
-export function autocomplete(input: Input, choices: () => Suggestion[], multiple = false) {
+export function autocomplete(
+  input: Input,
+  choices: () => Suggestion[],
+  multiple = false,
+  onPick?: () => void,
+) {
   const list = document.createElement("div");
   list.role = "listbox";
   list.className = "completions";
@@ -59,7 +64,7 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
   }
   function show() {
     const raw = input.value;
-    // Support comma-separated moves and badges and one milestone per line.
+    // Support comma-separated badges and one milestone per line.
     const start = multiple ? (raw.match(/^[\s\S]*(?:,(?!\d)|\n)/)?.[0].length ?? 0) : 0;
     prefix = raw.slice(0, start);
     if (prefix.endsWith(",")) prefix += " ";
@@ -130,8 +135,8 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
   function choose(index: number) {
     input.value = prefix + results[index].value;
     close();
-    // Use the editor's normal blur handler and its original field version.
-    input.blur();
+    if (onPick) onPick();
+    else input.blur();
   }
   list.onmousedown = (event) => event.preventDefault();
   input.addEventListener("focus", () => {
@@ -145,11 +150,11 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
       seen.add(choice.value);
       options.push({ choice, name: normalize(choice.value), alias: normalize(choice.alias ?? "") });
     }
-    show();
+    if (!onPick) show();
   });
-  input.addEventListener("input", show);
+  input.addEventListener("input", () => (onPick && !input.value ? close() : show()));
   input.addEventListener("click", () => {
-    if (!tracking) show();
+    if (!tracking && (!onPick || input.value)) show();
   });
   input.addEventListener("blur", () => {
     close();
@@ -183,4 +188,5 @@ export function autocomplete(input: Input, choices: () => Suggestion[], multiple
       input.value = prefix + results[active].value;
     }
   });
+  return close;
 }

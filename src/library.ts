@@ -1,5 +1,6 @@
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
+import { moveBase, validMoves, type MoveValues } from "./moves.ts";
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
 import { validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
@@ -40,6 +41,7 @@ export type Create = {
 };
 export type Change =
   | Edit
+  | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
   | { action: "log"; id: string; runId: string; entry: Entry }
   | {
       action: "add";
@@ -138,6 +140,15 @@ export function validChange(change: Change) {
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
+  if (change.action === "moves") {
+    if (typeof change.base !== "string" || !validMoves(change.values)) return false;
+    const versions = change.base.split(",");
+    return (
+      (isUUID(change.member) || team.some((m) => m.id === change.member)) &&
+      versions.length === Object.keys(change.values).length &&
+      versions.every((id) => id === "" || uuid(id))
+    );
+  }
   if (change.action === "log")
     return (
       validEntry(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id
@@ -237,6 +248,10 @@ export function canLog(run: Run, entry: Entry) {
 
 export function conflicts(run: Run, change: Change) {
   if ("action" in change) {
+    if (change.action === "moves") {
+      const member = run.members.find((m) => m.id === change.member);
+      return !member || moveBase(member, change.values) !== change.base;
+    }
     if (change.action === "log") return !canLog(run, change.entry);
     if (change.action === "box") {
       if (change.boxId === undefined)
@@ -253,6 +268,19 @@ export function conflicts(run: Run, change: Change) {
 
 export function applyChange(run: Run, change: Change) {
   if (!("action" in change)) return apply(run, change);
+  if (change.action === "moves") {
+    if (!run.members.some((m) => m.id === change.member)) return;
+    for (const field of Object.keys(change.values) as (keyof MoveValues)[])
+      apply(run, {
+        id: change.id,
+        runId: change.runId,
+        member: change.member,
+        field,
+        value: change.values[field]!,
+        base: change.base,
+      });
+    return;
+  }
   if (change.action === "log") {
     const e = change.entry;
     if (!canLog(run, e)) return;

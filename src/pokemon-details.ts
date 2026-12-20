@@ -1,3 +1,5 @@
+import { moveInput } from "./move-input.ts";
+import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
 import { dexNumber } from "./dex.ts";
 import speciesData from "../reference/species.json";
@@ -42,9 +44,6 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
     rows: [
       ["ability", "nature"],
       ["item", "teraType"],
-      ["move1", "move2"],
-      ["move3", "move4"],
-      ["extraMoves"],
     ],
   },
   { title: "Stats", rows: [["friendship"]] },
@@ -70,7 +69,8 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
   },
 ];
 
-export function pokemonDetails() {
+export function pokemonDetails(client: () => Client) {
+  const moves = moveInput(client);
   const root = document.querySelector<HTMLElement>("#profile")!;
   const controls = new Map<Key, Control>();
   const icon = document.querySelector<HTMLImageElement>("#member-icon")!;
@@ -181,6 +181,7 @@ export function pokemonDetails() {
       group.append(...row.map((key) => field(key)));
       panel.append(group);
     }
+    if (section.title === "Battle") panel.append(moves.root);
     root.append(panel);
     return { tab, panel };
   });
@@ -194,6 +195,7 @@ export function pokemonDetails() {
   activate(0);
 
   function show(run: Run, member: Member) {
+    moves.show(run, member);
     const { species, details = {} } = member;
     dex.textContent = dexNumber(species);
     dex.hidden = !dex.textContent;

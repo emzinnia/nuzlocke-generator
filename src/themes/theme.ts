@@ -1,3 +1,4 @@
+import { moveList } from "../moves.ts";
 import { dexNumber } from "../dex.ts";
 import { gameName } from "../games.ts";
 import { labels, flags, stats, columns, isDetail } from "../profile.ts";
@@ -197,7 +198,7 @@ export function cardData(run: Run, m: Member, detail: string, fields: CardField[
     metLevel: d.metLevel || caught?.level?.toString(),
     method: d.method || caught?.method,
     cause: deathFor(run, m.id)?.causes?.[m.id],
-    moves: [d.move1, d.move2, d.move3, d.move4, d.extraMoves].filter(Boolean).join(" · "),
+    moves: moveList(d).join(" · "),
   };
   const valueFor = (key: string) =>
     Object.hasOwn(values, key) ? (values[key] ?? "") : isDetail(key) ? (d[key] ?? "") : "";

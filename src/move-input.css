@@ -1,0 +1,122 @@
+#profile .move-editor {
+  grid-column: 1/-1;
+  margin-top: 7px;
+  min-width: 0;
+}
+#profile .moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  margin-top: 2px;
+  cursor: text;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+#profile .moves:focus-within {
+  border-color: var(--focus);
+}
+#profile .moves:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+#profile #move-input {
+  flex: 1 1 108px;
+  width: 108px;
+  min-width: 0;
+  outline: none;
+  border: none;
+  background: transparent;
+  padding-inline: 4px;
+  margin: 0;
+  height: 26px;
+  font-size: 13px;
+}
+#profile .move-editor small {
+  color: var(--danger);
+}
+#profile .move-chip {
+  display: inline-flex;
+  align-items: stretch;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--type) 40%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--type) 15%, var(--surface));
+}
+#profile .move-chip button {
+  display: flex;
+  align-items: center;
+  padding: 3px 7px;
+  font-size: 12px;
+  height: auto;
+  min-height: 26px;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+}
+#profile .move-chip button:hover {
+  background: color-mix(in srgb, var(--type) 17%, transparent);
+}
+#profile .move-chip .move-name-button {
+  text-align: left;
+  gap: 6px;
+  font-weight: 550;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  overflow-wrap: anywhere;
+}
+#profile .move-name-button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--type);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+#profile .move-chip .remove-move {
+  flex: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+#profile .move-chip.editing {
+  border-color: var(--focus);
+}
+#profile .move-chip.dragging {
+  z-index: 3;
+  box-shadow: var(--popup-shadow);
+  opacity: 0.92;
+}
+#profile .move-chip.dragging button {
+  cursor: grabbing;
+}
+#profile .move-chip[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset: -1px auto -1px -4px;
+  border-left: 2px solid var(--focus);
+}
+#profile .move-chip[data-drop="after"]::after {
+  left: auto;
+  right: -4px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #profile #move-input {
+    font-size: 16px;
+    height: 32px;
+  }
+  #profile .move-chip button {
+    min-height: 32px;
+    font-size: 13px;
+  }
+  #profile .move-chip .remove-move {
+    width: 32px;
+    justify-content: center;
+  }
+}

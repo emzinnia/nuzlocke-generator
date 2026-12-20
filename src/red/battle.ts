@@ -1,3 +1,4 @@
+import { moveList } from "../moves.ts";
 import {
   battleRules,
   laterMove,
@@ -70,15 +71,7 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
   const entry = species.get(searchKey(input.species));
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
-  const recorded = [
-    d?.move1,
-    d?.move2,
-    d?.move3,
-    d?.move4,
-    ...(d?.extraMoves?.split(/[,;\n]/) ?? []),
-  ]
-    .map((s) => s?.trim())
-    .filter((s): s is string => !!s);
+  const recorded = moveList(d);
   const moves = [...recorded];
   if (rules.gen !== 1 || rules.group === 2) {
     if (!moves.length) moves.push(...levelMoves(input.species, level, rules));

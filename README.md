@@ -38,13 +38,15 @@ Outside Red, enter an opponent, level and optional comma-separated moves. Leave 
 
 ### Roster
 
-Widen the sidebar to see two boxes side by side, all four moves on one row and paired stat columns. Party and spreadsheet rows always use the full width.
+Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
 
 Select a Pokémon to edit its nickname, level (1–255) and location. Use **Info** for identity and appearance, **Battle** for traits and moves, **Stats** for stats, IVs and EVs, **Met** for encounter details and **Run** for tracking and notes. Use the arrow keys on a tab to switch pages. Press Enter or leave a field to commit it. Escape cancels an edit when suggestions are closed. Multiline notes use Enter for a new line. Changes sync independently down to each move, stat, IV and EV.
 
-Type a name or Dex number to find a species. Suggestions work offline and include the current run’s custom values. Move suggestions show types and encounter suggestions prioritize the game’s region. Choose with a click, a tap or the arrow keys followed by Enter or Tab. With no suggestion highlighted, Enter saves your own text. Escape closes suggestions first. Separate additional moves and badges with commas.
+Type a name or Dex number to find a species. Suggestions work offline and include the current run’s custom values. Move suggestions show types and encounter suggestions prioritize the game’s region. Choose with a click, a tap or the arrow keys followed by Enter or Tab. With no suggestion highlighted, Enter saves your own text. Escape closes suggestions first. Separate badges with commas.
 
-For a ROM hack, type a custom species in **Add New Pokémon** or **Info**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use **Other moves** or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
+In **Battle → Moves**, press Enter to add a move or paste a list separated by commas, semicolons or line breaks. Click a tag to edit its name, use × to remove it, or drag to reorder. With the field empty, press ← to focus the last move. Use the arrow keys to navigate, Alt + ← or → to reorder and Delete to remove. The first four moves keep their individual save slots. Additional moves share a 120-character field, including separators.
+
+For a ROM hack, type a custom species in **Add New Pokémon** or **Info**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use extra moves or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
 
 Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** stars the name in the portrait and **Hide in result** omits that member from the preview and PNG while preserving its slot. Other details stay with the save.
 

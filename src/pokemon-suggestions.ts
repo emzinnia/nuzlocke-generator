@@ -1,3 +1,4 @@
+import { moveList } from "./moves.ts";
 import { dexNumber } from "./dex.ts";
 import names from "../reference/pokemon.json";
 import forms from "../reference/forms.json";
@@ -40,11 +41,6 @@ const catalog = {
   ability: abilities,
   nature: natures,
   item: items,
-  move1: moves,
-  move2: moves,
-  move3: moves,
-  move4: moves,
-  extraMoves: moves,
   origin: Object.values(games).map((g) => ({ value: g.name, hint: g.region })),
   ball: balls.map((b) => (b === "poke" ? "Poké Ball" : b[0].toUpperCase() + b.slice(1) + " Ball")),
   method: [
@@ -78,9 +74,12 @@ const catalog = {
   badges: badgeNames,
   checkpoints: ["First catch", "Evolution", "Hall of Fame", ...badgeNames],
 };
-const moveFields: DetailKey[] = ["move1", "move2", "move3", "move4", "extraMoves"];
+export const moveTypes = new Map(moves.map((m) => [m.value.toLowerCase(), m.hint]));
+export function moveSuggestions(run: Run) {
+  return [...moves, ...run.members.flatMap((m) => moveList(m.details))];
+}
 const typeFields: DetailKey[] = ["type1", "type2", "teraType"];
-const multiple = (key: Field) => key === "badges" || key === "extraMoves" || key === "checkpoints";
+const multiple = (key: Field) => key === "badges" || key === "checkpoints";
 function recentDates() {
   return ["Today", "Yesterday"].map((hint, i) => {
     const d = new Date();
@@ -140,15 +139,13 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
         .map(([name]) => name),
     );
   }
-  // Reuse custom values from this run across corresponding fields and move slots.
+  // Reuse custom values from this run across corresponding fields.
   const column = key.endsWith(" IV") ? "IV" : key.endsWith(" EV") ? "EV" : undefined;
   const keys: DetailKey[] = column
     ? stats.map((stat) => `${stat} ${column}` as const)
-    : moveFields.includes(key)
-      ? moveFields
-      : typeFields.includes(key)
-        ? typeFields
-        : [key];
+    : typeFields.includes(key)
+      ? typeFields
+      : [key];
   const prior = new Set<string>();
   for (const m of roster) {
     if (!m.details) continue;
