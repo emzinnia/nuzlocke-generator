@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.30",
+    notes: [
+      "Set gender in Info with ♂, ♀, Neutral or None. Neutral records a genderless Pokémon and None clears the field.",
+      "Stellar and Shadow now have their own icons in the Tera type picker and field, even offline.",
+    ],
+  },
+  {
     version: "2.0.0-beta.29",
     notes: [
       "Open Trainer for your name, title, ID, portrait and notes. Choose a portrait or paste an image URL.",
