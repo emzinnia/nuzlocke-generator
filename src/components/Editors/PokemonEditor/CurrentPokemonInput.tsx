@@ -22,7 +22,7 @@ import { Classes, TextArea, HTMLSelect } from "@blueprintjs/core";
 import { State } from "state";
 import { Pokemon } from "models";
 import { cx } from "emotion";
-import { useDebounceCallback } from "@react-hook/debounce";
+import { debounce } from "utils/debounce";
 import { useMemo } from "react";
 
 const MAX_MOVE_SLOTS = 4;
@@ -569,28 +569,26 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
     const dispatch = useDispatch();
 
     const [edit, setEdit] = React.useState({ [inputName]: value });
-    if (!selectedId) {
-        return null;
-    }
-    const onChange = useDebounceCallback(
-        () =>
-            dispatch(
-                editPokemon(
-                    createEdit({
-                        inputName,
-                        value: edit[inputName],
-                        edit,
-                        pokemon: props.pokemon,
-                    }),
-                    selectedId,
-                ),
-            ),
-        300,
+    const draft = React.useRef({ edit, pokemon: props.pokemon });
+    draft.current = { edit, pokemon: props.pokemon };
+    const onChange = useMemo(
+        () => debounce(() => {
+            const { edit, pokemon } = draft.current;
+            const changes = createEdit({ inputName, value: edit[inputName], edit, pokemon });
+            dispatch(editPokemon(changes, selectedId));
+        }, 300),
+        [dispatch, inputName, selectedId],
     );
-    React.useEffect(() => setEdit({ [inputName]: value }), [inputName, value]);
+    React.useEffect(() => {
+        setEdit({ [inputName]: value });
+        return () => onChange.cancel();
+    }, [inputName, value, onChange]);
+
+    if (!selectedId) return null;
 
     return (
         <span
+            onBlur={() => onChange.flush()}
             className={`current-pokemon-input-wrapper current-pokemon-${props.type} ${props.type === "autocomplete" && "autocomplete"} current-pokemon-${props.inputName} ${className}`}
         >
             <label>{props.labelName}</label>

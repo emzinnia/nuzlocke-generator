@@ -67,6 +67,7 @@ export function TrainerInfoEditField({
                     type="text"
                     value={innerValue}
                     onChange={onChange}
+                    onBlur={() => delayedValue.flush()}
                     placeholder={placeholder}
                     name={name}
                 />

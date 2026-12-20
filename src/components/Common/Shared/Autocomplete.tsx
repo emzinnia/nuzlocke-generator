@@ -28,6 +28,7 @@ const renderItems = (
         return (
             <li
                 key={i}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={(e) => selectItem(e)(v)}
                 className={v === selectedValue ? "autocomplete-selected" : ""}
             >
@@ -96,6 +97,7 @@ export function Autocomplete({
     React.useEffect(
         () => () => {
             clearPendingChange();
+            window.clearTimeout(closeTimeoutRef.current);
         },
         [clearPendingChange],
     );
@@ -250,7 +252,12 @@ export function Autocomplete({
                     onKeyDown={handleKeyDown}
                     onFocus={openList}
                     onClick={openList}
-                    onBlur={closeList}
+                    onBlur={(event) => {
+                        if (changeTimeoutRef.current !== undefined) {
+                            commitValue(event.currentTarget.value);
+                        }
+                        closeList(event);
+                    }}
                     placeholder={placeholder}
                     name={name}
                     type="text"

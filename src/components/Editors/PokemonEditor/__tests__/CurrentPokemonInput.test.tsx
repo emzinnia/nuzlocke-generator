@@ -1,6 +1,27 @@
 import * as React from "react";
-import { render, screen } from "utils/testUtils";
-import { PokemonTextInput, PokemonMoveInput } from "../CurrentPokemonInput";
+import { fireEvent, render, screen } from "utils/testUtils";
+import { selectPokemon } from "actions";
+import { store } from "store";
+import { CurrentPokemonInput, PokemonTextInput, PokemonMoveInput } from "../CurrentPokemonInput";
+
+it("commits the current Pokémon draft before switching focus", () => {
+    const member = store.getState().pokemon[0];
+    store.dispatch(selectPokemon(member.id));
+    render(
+        <CurrentPokemonInput
+            key="nickname"
+            type="text"
+            inputName="nickname"
+            labelName="Nickname"
+            placeholder="Fluffy"
+            value=""
+        />,
+    );
+    const input = screen.getByPlaceholderText("Fluffy");
+    fireEvent.input(input, { target: { value: "Ember" } });
+    fireEvent.blur(input);
+    expect(store.getState().pokemon[0].nickname).toBe("Ember");
+});
 
 describe("<PokemonTextInput />", () => {
     it("renders text suggestions when items are provided", () => {
