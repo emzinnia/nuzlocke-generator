@@ -521,3 +521,54 @@ html.bp5-dark {
 .bp5-dark .box {
     box-shadow: 0 0 0.25rem #000;
 }
+.hotkey-list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.hotkey-list li {
+    display: grid;
+    grid-template-columns: 6.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--editor-gap);
+    min-height: 1.875rem;
+    font-size: 0.8125rem;
+}
+.hotkey-list li + li {
+    border-top: 1px solid var(--editor-line);
+}
+.hotkey-list kbd {
+    font-size: 0.75rem;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.hotkey-list .hotkey-prompt {
+    background: #215db0;
+    color: white;
+    border-radius: 0.1875rem;
+    padding: 0.125rem;
+}
+.hotkeys-editor h5 {
+    font-size: 0.8125rem;
+    margin: 0.75rem 0 0.375rem;
+}
+.issue-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+}
+.issue-form textarea {
+    min-height: 5rem;
+    resize: vertical;
+}
+.issue-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+.issue-actions .bp5-checkbox {
+    margin: 0;
+}

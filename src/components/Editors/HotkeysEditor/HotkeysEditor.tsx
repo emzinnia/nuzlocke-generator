@@ -34,6 +34,7 @@ export class HotkeysEditorBase extends React.Component<
     }
 
     private startCapturing = (actionName: string) => {
+        if (this.keyListener) this.stopCapturing();
         this.setState({ editingAction: actionName });
 
         this.keyListener = (e: KeyboardEvent) => {
@@ -94,26 +95,9 @@ export class HotkeysEditorBase extends React.Component<
         const effectiveLabel = this.getEffectiveLabel(item);
 
         return (
-            <li
-                key={item.onKeyUp || item.key}
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    marginBottom: "4px",
-                    gap: "4px",
-                }}
-            >
+            <li key={item.onKeyUp || item.key}>
                 {isEditing ? (
-                    <kbd
-                        style={{
-                            margin: "4px",
-                            minWidth: "80px",
-                            textAlign: "center",
-                            backgroundColor: "#137cbd",
-                            color: "white",
-                        }}
-                        className={Classes.CODE}
-                    >
+                    <kbd className="hotkey-prompt">
                         Press a key...
                     </kbd>
                 ) : (
@@ -122,15 +106,14 @@ export class HotkeysEditorBase extends React.Component<
                         showModifier={false}
                         className={Classes.CODE}
                         style={{
-                            margin: "4px",
-                            minWidth: "5rem",
-                            textAlign: "center",
+                            opacity: 1,
+                            fontSize: "0.75rem",
                             backgroundColor: isCustomized ? "#0d8050" : undefined,
                             color: isCustomized ? "white" : undefined,
                         }}
                     />
                 )}
-                <div style={{ margin: "4px", flex: 1 }}>{item.comment}</div>
+                <span>{item.comment}</span>
                 {isRemappable && (
                     <div style={{ display: "flex", gap: "2px" }}>
                         {isEditing ? (
@@ -151,6 +134,7 @@ export class HotkeysEditorBase extends React.Component<
                                     this.startCapturing(item.onKeyUp!)
                                 }
                                 title="Edit key binding"
+                                aria-label={`Edit shortcut for ${item.comment}`}
                                 icon="edit"
                             />
                         )}
@@ -163,6 +147,7 @@ export class HotkeysEditorBase extends React.Component<
                                     this.props.resetHotkey(item.onKeyUp!)
                                 }
                                 title="Reset to default"
+                                aria-label={`Reset shortcut for ${item.comment}`}
                                 icon="reset"
                             />
                         )}
@@ -177,9 +162,9 @@ export class HotkeysEditorBase extends React.Component<
         const nonRemappableHotkeys = listOfHotkeys.filter((h) => !h.onKeyUp);
 
         return (
-            <BaseEditor icon="key-command" name="Hotkeys">
+            <>
                 {this.hasAnyCustomizations() && (
-                    <div style={{ marginBottom: "8px", paddingLeft: "1rem" }}>
+                    <div style={{ marginBottom: "8px" }}>
                         <Button
                             small
                             intent={Intent.WARNING}
@@ -190,71 +175,28 @@ export class HotkeysEditorBase extends React.Component<
                         </Button>
                     </div>
                 )}
-                <ul
-                    style={{
-                        listStyleType: "none",
-                        paddingLeft: "1rem",
-                        margin: 0,
-                    }}
-                    className="hotkey-list hotkey-list--remappable"
-                >
+                <ul className="hotkey-list hotkey-list--remappable">
                     {remappableHotkeys.map(this.renderHotkeyItem)}
                 </ul>
                 {nonRemappableHotkeys.length > 0 && (
                     <>
-                        <div
-                            style={{
-                                paddingLeft: "1rem",
-                                marginTop: "12px",
-                                marginBottom: "4px",
-                                fontSize: "12px",
-                                opacity: 0.7,
-                            }}
-                        >
-                            Mouse & Modifier Actions (not remappable)
-                        </div>
-                        <ul
-                            style={{
-                                listStyleType: "none",
-                                paddingLeft: "1rem",
-                                margin: 0,
-                                opacity: 0.8,
-                            }}
-                            className="hotkey-list hotkey-list--static"
-                        >
+                        <h5>Mouse and modifier actions</h5>
+                        <ul className="hotkey-list hotkey-list--static">
                             {nonRemappableHotkeys.map((item) => (
-                                <li
-                                    key={item.key}
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        marginBottom: "4px",
-                                    }}
-                                >
-                                    <kbd
-                                        style={{
-                                            margin: "4px",
-                                            minWidth: "80px",
-                                            textAlign: "center",
-                                        }}
-                                        className={Classes.CODE}
-                                    >
-                                        {item.label ?? item.key}
-                                    </kbd>
-                                    <div style={{ margin: "4px" }}>
-                                        {item.comment}
-                                    </div>
+                                <li key={item.key}>
+                                    <kbd className={Classes.CODE}>{item.label ?? item.key}</kbd>
+                                    <span>{item.comment}</span>
                                 </li>
                             ))}
                         </ul>
                     </>
                 )}
-            </BaseEditor>
+            </>
         );
     }
 }
 
-export const HotkeysEditor = connect(
+const HotkeyListEditor = connect(
     (state: Pick<State, keyof State>) => ({
         customHotkeys: state.hotkeys,
     }),
@@ -264,3 +206,11 @@ export const HotkeysEditor = connect(
         resetAllHotkeys,
     },
 )(HotkeysEditorBase);
+
+export function HotkeysEditor() {
+    return (
+        <BaseEditor icon="key-command" name="Hotkeys" defaultOpen={false}>
+            <HotkeyListEditor />
+        </BaseEditor>
+    );
+}

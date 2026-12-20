@@ -1,5 +1,39 @@
 import { expect, test } from "@playwright/test";
 
+test("the whole editor fits from small phones through the desktop breakpoint", async ({ page }) => {
+    await page.goto("/");
+    const editor = page.locator(".editor");
+    const hotkeys = editor.getByRole("button", { name: "Hotkeys" });
+    const reports = editor.getByRole("button", { name: "Bug Reports and Feature Requests" });
+    await expect(hotkeys).toHaveAttribute("aria-expanded", "false");
+    await expect(reports).toHaveAttribute("aria-expanded", "false");
+    await hotkeys.click();
+    await editor.getByTitle("Edit key binding").first().click();
+    await expect(editor.getByText("Press a key...")).toBeVisible();
+    await hotkeys.click();
+    await page.keyboard.press("F8");
+    await hotkeys.click();
+    await expect(editor.locator(".hotkey-list kbd").first()).toHaveText("H");
+    await reports.click();
+    const issueTitle = editor.getByLabel("Issue Title");
+    await issueTitle.fill("Local draft");
+    await reports.click();
+    await reports.click();
+    await expect(issueTitle).toHaveValue("Local draft");
+    await editor.getByRole("button", { name: "Advanced Import Options" }).click();
+    await editor.getByRole("button", { name: "More", exact: true }).click();
+    await editor.getByText("Display Stats", { exact: true }).click();
+    for (const width of [320, 390, 435, 480, 720, 721, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 844 });
+        const overflows = await editor.evaluate((el) =>
+            [el, ...el.querySelectorAll(".base-editor")]
+                .filter((section) => section.scrollWidth > section.clientWidth + 1)
+                .map((section) => section.className),
+        );
+        expect(overflows, `${width}px`).toEqual([]);
+    }
+});
+
 test("Style controls and custom stats stay usable at narrow widths", async ({ page }) => {
     await page.goto("/");
     const style = page.locator(".style-editor");

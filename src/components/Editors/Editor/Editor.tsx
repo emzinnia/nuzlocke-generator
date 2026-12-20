@@ -137,7 +137,7 @@ export function Editor() {
             </ErrorBoundary>
             <ErrorBoundary key={10}>
                 <React.Suspense fallback={Skeleton}>
-                    <BugReporter />
+                    <BugReporter defaultOpen={false} />
                 </React.Suspense>
             </ErrorBoundary>
             <ErrorBoundary key={11}>
