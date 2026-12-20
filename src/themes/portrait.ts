@@ -1,3 +1,4 @@
+import { xml } from "./xml.ts";
 import { stats } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import { games, gameName, gameTitle } from "../games.ts";
@@ -7,7 +8,7 @@ import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
 import styles from "./portrait.css?raw";
 
 const cache = new Map<string, Promise<string>>();
-async function embed(url: string) {
+export async function embed(url: string) {
   if (url.startsWith("data:")) return url;
   let request = cache.get(url);
   if (!request) {
@@ -35,15 +36,6 @@ async function embed(url: string) {
 
 // The browser lays out the CSS inside an SVG loaded strictly as a static image.
 // No user markup or stylesheet is ever attached to the editor document.
-function xml(s: string) {
-  return s
-    .replace(/[\ud800-\udfff]/gu, "�")
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 function facts(data: ReturnType<typeof cardData>) {
   const [battle, met, run] = data.sections.map((section) =>
     section

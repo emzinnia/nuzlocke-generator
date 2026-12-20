@@ -3,6 +3,7 @@ import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
+import { outputStore, serveOutputs } from "./stream-server.mjs";
 import { apiMiddleware } from "./http-api.mjs";
 import { inverse } from "./src/reverse.ts";
 import { memberById } from "./src/positions.ts";
@@ -44,6 +45,7 @@ export function openRun(path) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS api_requests(key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, edit TEXT NOT NULL, run TEXT NOT NULL, revision INTEGER NOT NULL) STRICT",
   );
+  const outputs = outputStore(db);
   const receipt = db.prepare("SELECT * FROM api_requests WHERE key=?");
   const rememberRequest = db.prepare("INSERT INTO api_requests VALUES(?,?,?,?,?)");
   const history = db.prepare(
@@ -103,6 +105,7 @@ export function openRun(path) {
   }
   return {
     runs,
+    outputs,
     get revision() {
       return revision;
     },
@@ -156,6 +159,7 @@ export function openRun(path) {
       const count = (sinceCheckpoint.get(next.id) ?? 0) + 1;
       db.exec("BEGIN IMMEDIATE");
       try {
+        if (next.deleted && !current?.deleted) outputs.withdraw(next.id);
         append.run(next.revision, id, body);
         if (request)
           rememberRequest.run(request.key, request.fingerprint, id, next.id, next.revision);
@@ -179,6 +183,7 @@ export function openRun(path) {
 
 export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
   const run = openRun(path);
+  const streams = serveOutputs(http, run, path === resolve(".local/red.sqlite") ? 49764 : 0);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
@@ -193,6 +198,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     };
   };
   const publish = (edit, previous) => {
+    streams.publish(target(edit));
     let full, compact;
     for (const peer of sockets.clients) {
       if (peer.readyState !== WebSocket.OPEN) continue;
@@ -269,5 +275,5 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     sockets.close();
     run.close();
   });
-  return apiMiddleware(http, run, publish);
+  return apiMiddleware(http, run, publish, streams);
 }

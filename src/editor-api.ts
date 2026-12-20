@@ -1,4 +1,6 @@
 import { ApiError, command, importRun, newRun, object } from "./api.ts";
+import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
+import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { catalog, guide, roster } from "./api-data.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -128,6 +130,11 @@ export function editorApi({
       const { analysis } = await import("./api-analysis.ts");
       return structuredClone(analysis(snapshot, input));
     },
+    streamConfig: (theme: unknown = style.current) => streamDefaults(asTheme(theme)),
+    streamPreview: (config: StreamConfig = streamDefaults(style.current), sample = false) =>
+      streamPreview(run(), config, sample),
+    stream: (preview = false) => readOutput(run().id, preview),
+    controlStream: (input: Control, key?: string) => controlOutput(run().id, input, key),
     themes: () => structuredClone({ current: style.current, presets, saved: style.library }),
     setTheme(input: unknown) {
       style.apply(asTheme(input));

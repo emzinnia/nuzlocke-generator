@@ -237,3 +237,56 @@ test("the standalone client passes revisions, exposes retry keys and round-trips
   assert.equal(copy.run.members[0].name, "Torch");
   assert.equal((await client.list()).length, 3);
 });
+
+test("OBS permissions, versions, stable holds, link reset and trash", async (t) => {
+  const { get, post, client, restart } = await fixture(t);
+  const path = "/runs/red/stream";
+  const config = (await client.catalog()).stream.defaults;
+  config.theme.art = "Sprites";
+  assert.equal((await client.stream("red")).version, 0);
+  const input = { action: "live", config, version: 0, revision: 0 };
+  await post(
+    path,
+    { ...input, config: { ...config, theme: { ...config.theme, css: "@import" } } },
+    400,
+  );
+  await post(path, { ...input, config: { ...config, layout: "other" } }, 422);
+  await post(path, { ...input, revision: 2 }, 409);
+  const first = await client.controlStream("red", input, "broadcast");
+  assert.equal(first.mode, "live");
+  assert.equal((await post(path, input, 200, "broadcast")).status, "duplicate");
+  await post(path, input, 409);
+  await post(path, { ...input, version: 1 }, 409, "broadcast");
+  const { origin } = new URL(first.url);
+  assert.equal((await fetch(origin + "/api/v1/runs")).status, 404);
+  assert.equal((await fetch(origin + "/sync")).status, 404);
+  const released = (await client.stream("red", true)).image;
+  assert.doesNotMatch(released, /Pip|Biscuit|Lv\. |revision|id="/);
+  config.names = true;
+  const update = await post(path, { ...input, version: 1 });
+  assert.equal(first.url, update.url);
+  const { image } = await client.stream("red", true);
+  assert.match(image, /Pip/);
+  await post(path, { action: "hold", version: 2 });
+  const { run } = await client.command(await client.get("red"), {
+    action: "set",
+    member: "pidgey",
+    field: "hidden",
+    value: "1",
+  });
+  await restart();
+  assert.equal((await get(path)).url, first.url);
+  assert.equal((await get(path + "?preview=1")).image, image);
+  await post(path, { action: "resume", version: 3, revision: run.revision });
+  const visible = (await get(path + "?preview=1")).image;
+  assert.doesNotMatch(visible, /Pip/);
+  assert.equal(visible.match(/<img /g).length, 5);
+  const link = await post(path, { action: "rotate", version: 4 });
+  assert.notEqual(link.url, first.url);
+  assert.equal(link.mode, "hidden");
+  await post(path, { action: "resume", version: 5, revision: run.revision });
+  const trash = await post("/runs/red/commands", { action: "delete", revision: run.revision });
+  await post("/runs/red/commands", { action: "restore", revision: trash.run.revision });
+  assert.equal((await get(path + "?preview=1")).image, null);
+  assert.equal((await get(path)).mode, "hidden");
+});

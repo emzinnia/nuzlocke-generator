@@ -179,6 +179,10 @@ The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 
 
 Build the standalone [rendering engine](docs/image-rendering.md#using-the-engine) with `npm run build:renderer`. The app imports the same engine directly for the team portrait.
 
+## OBS
+
+Open **Menu → Stream** to preview a party overlay, copy its local Browser Source URL and test it with a sample party. **Go live** publishes the confirmed party. The [setup guide](docs/streaming.md) covers shared image themes, transparency, holding a frame and reconnecting.
+
 ## Planning v2
 
 Explore [OBS and streaming](docs/streaming.md) and open the [interactive layout storyboard](docs/streaming-preview.html) locally in a browser. The storyboard uses example data and leaves your saves untouched.

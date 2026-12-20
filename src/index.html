@@ -32,9 +32,11 @@
           <button id="export-run" disabled>Export save…</button>
           <button id="import-run">Import save…</button>
           <input id="save-file" type="file" accept=".nuz" hidden />
+          <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
         </div>
+        <button id="stream-badge" aria-haspopup="dialog" aria-controls="stream" hidden></button>
         <div class="history" role="group" aria-label="Edit history">
           <button id="undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" data-tooltip disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 0 12" /></svg>
@@ -618,6 +620,70 @@
           <summary>Original contributors and artists</summary>
           <ul></ul>
         </details>
+      </div>
+    </dialog>
+    <dialog id="stream" aria-labelledby="stream-heading">
+      <div class="stream-row">
+        <div><h2 id="stream-heading">Stream</h2><div id="stream-title"></div></div>
+        <button id="stream-close" aria-label="Close stream">×</button>
+      </div>
+      <div class="stream-row">
+        <div class="stream-switch">
+          <button id="draft" aria-pressed="true">Draft</button>
+          <button id="audience" aria-pressed="false">Audience</button>
+        </div>
+        <div class="stream-backdrops" role="group" aria-label="Preview background">
+          <button aria-label="Transparency grid" data-bg="grid" data-tooltip></button>
+          <button aria-label="Light preview" data-bg="light" data-tooltip></button>
+          <button aria-label="Dark preview" data-bg="dark" data-tooltip></button>
+        </div>
+      </div>
+      <div id="stream-stage" data-bg="grid">
+        <img hidden alt="Party overlay" />
+        <span></span>
+      </div>
+      <div class="stream-row stream-info">
+        <span id="stream-size"></span><span id="stream-health"></span>
+      </div>
+      <fieldset id="stream-fields">
+        <div class="stream-grid">
+          <label>Layout<select name="layout"></select></label>
+          <label>Theme<select name="base"></select></label>
+          <label>Artwork<select name="art"><option>Sprites</option><option>Portraits</option><option>Illustrations</option></select></label>
+        </div>
+        <div class="stream-flags">
+          <label><input type="checkbox" name="names"/>Nicknames</label>
+          <label><input type="checkbox" name="levels"/>Levels</label>
+          <label><input type="checkbox" name="tiles"/>Tiles</label>
+          <label><input type="checkbox" name="transparent"/>Transparent background</label>
+        </div>
+        <details>
+          <summary>Stream adjustments</summary>
+          <div class="stream-grid">
+            <label>Font<select name="font"></select></label>
+            <label>Gap<input name="gap" type="range" min="0" max="64"/></label>
+            <label>Corners<input name="radius" type="range" min="0" max="64"/></label>
+          </div>
+          <div class="stream-flags colors">
+            <label><input type="color" name="card"/>Tile</label>
+            <label><input type="color" name="ink"/>Text</label>
+            <label><input type="color" name="accent"/>Accent</label>
+            <label><input type="color" name="background"/>Background</label>
+          </div>
+          <small>Only the overlay changes. Custom CSS and extra image fields stay in the image editor.</small>
+        </details>
+      </fieldset>
+      <div class="stream-row stream-source">
+        <div>OBS Browser Source<small>Use this URL on this computer. Test shows a sample party.</small></div>
+        <button id="stream-copy">Copy OBS URL</button>
+      </div>
+      <div id="stream-message" role="status"></div>
+      <div class="stream-row">
+        <button id="stream-rotate" hidden>Reset link</button>
+        <button id="stream-test">Test</button>
+        <button id="stream-hide" hidden>Hide</button>
+        <button id="stream-hold" hidden>Hold</button>
+        <button id="stream-live" class="primary">Go live</button>
       </div>
     </dialog>
     <dialog id="settings" aria-label="Settings">

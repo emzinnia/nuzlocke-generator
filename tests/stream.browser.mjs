@@ -1,0 +1,121 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixture, synced } from "./browser-fixture.mjs";
+
+test("Stream reuses image themes, isolates the audience and holds across restart", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const api = async (method, ...args) =>
+    p.evaluate(([name, args]) => window.nuzlocke.v1[name](...args), [method, args]);
+  const edit = async (input) => {
+    await api("command", input);
+    await synced(p);
+  };
+  await api("setTheme", "Arcade");
+  await api("saveTheme", "My style");
+  await edit({ action: "set", member: "pidgey", field: "name", value: "Secret" });
+  await edit({ action: "set", member: "pidgey", field: "notes", value: "Private" });
+  await p.click("#menu-button");
+  await p.click("#open-stream");
+  await p.waitForSelector("#stream-copy:enabled");
+  assert.equal(await p.inputValue("#stream [name=art]"), "Sprites");
+  assert.match(await p.innerText("#stream [name=base]"), /My style/);
+  assert.equal(await p.isChecked("#stream [name=names]"), false);
+  await p.check("#stream [name=levels]");
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.click("#stream-copy");
+  await p.getByText("OBS URL copied.").waitFor();
+  const url = await p.evaluate(() => navigator.clipboard.readText());
+  assert.equal(url, (await api("stream")).url);
+  const viewer = await p
+    .context()
+    .browser()
+    .newPage({ viewport: { width: 1280, height: 180 } });
+  viewer.setDefaultTimeout(9000);
+  const received = [];
+  viewer.on("websocket", (ws) =>
+    ws.on("framereceived", ({ payload }) => {
+      if (payload !== "ping") received.push(JSON.parse(payload).image);
+    }),
+  );
+  await viewer.goto(url);
+  const wait = (predicate) =>
+    new Promise((resolve, reject) => {
+      const end = Date.now() + 9000;
+      function poll() {
+        if (predicate(received.at(-1))) return resolve();
+        if (Date.now() > end) return reject(Error("Timed out waiting for source frame"));
+        setTimeout(poll, 25);
+      }
+      poll();
+    });
+  await wait((image) => image === null);
+  await p.click("#stream-test");
+  await viewer.waitForSelector("img");
+  await wait((image) => image?.includes("Lv. 3"));
+  assert.ok(!received.at(-1).includes("Secret"));
+  await p.click("#draft");
+  await p.click("#stream-live");
+  await p.waitForFunction(() => document.querySelector("#stream-badge").textContent === "Live");
+  await edit({ action: "set", member: "pidgey", field: "level", value: 18 });
+  await wait((image) => image?.includes("Lv. 18"));
+  const before = received.at(-1);
+  await edit({ action: "evolve", member: "pidgey" });
+  await wait((image) => image && image !== before);
+  assert.ok(received.every((image) => !image || !/Secret|Private|revision|pidgey/.test(image)));
+  await p.check("#stream [name=names]");
+  assert.ok(!(await api("stream", true)).image.includes("Secret"));
+  await p.click("#stream-live");
+  await wait((image) => image?.includes("Secret"));
+  const held = received.at(-1);
+  assert.equal(held, await api("streamPreview", (await api("stream")).config));
+  await p.click("#stream-hold");
+  await p.waitForFunction(() => document.querySelector("#stream-badge").textContent === "Held");
+  await edit({ action: "set", member: "pidgey", field: "level", value: 19 });
+  await viewer.reload();
+  await viewer.waitForSelector("img");
+  assert.equal(received.at(-1), held);
+  await f.stop();
+  await f.start();
+  await synced(p);
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#stream-live").textContent === "Resume" &&
+      !document.querySelector("#stream-live").disabled,
+  );
+  assert.equal((await api("stream", true)).image, held);
+  await p.click("#stream-live");
+  await wait((image) => image?.includes("Lv. 19"));
+  await p.click("#draft");
+  await p.selectOption("#stream [name=layout]", "side");
+  await p.selectOption("#stream [name=base]", { label: "Meadow" });
+  await p.click("#stream-live");
+  await wait((image) => image?.includes('width="720"'));
+  assert.equal((await api("themes")).current.design, "Arcade");
+  assert.equal((await api("stream")).url, url);
+  await p.click("#stream-hide");
+  await viewer.locator("img").waitFor({ state: "detached" });
+  await p.click("#stream-close");
+  await api("controlStream", {
+    action: "resume",
+    version: (await api("stream")).version,
+    revision: (await api("get")).revision,
+  });
+  await wait((image) => image?.includes("Secret"));
+  await api("create", { title: "Other" });
+  await synced(p);
+  await viewer.reload();
+  await viewer.waitForSelector("img");
+  assert.ok(received.at(-1).includes("Secret"));
+  assert.equal((await api("stream")).url, null);
+  await api("open", "red");
+  const rotated = await api("controlStream", {
+    action: "rotate",
+    version: (await api("stream")).version,
+  });
+  assert.notEqual(rotated.url, url);
+  await viewer.locator("img").waitFor({ state: "detached" });
+  await p.context().setOffline(true);
+  assert.ok((await api("streamPreview", await api("streamConfig"))).includes("data:image/png"));
+  await viewer.close();
+});

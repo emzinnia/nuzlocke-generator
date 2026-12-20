@@ -1,12 +1,24 @@
 # OBS and streaming
 
-**Proposal · 20 December 2026 · v2 beta.33**
+**Available locally in v2 beta.34** · One live party source per run
+
+1. Open **Menu → Stream** on the run you want to show. Choose **Party strip** (1920 × 270), **Side panel** (720 × 1080) or **Intermission** (1920 × 1080). Start with your image theme, a preset or a saved theme. Turn on nicknames and levels if desired.
+2. Use **Stream adjustments** for a different look on camera. The theme is copied when applied. You can change the image later without disturbing the stream. Choose **Sprites**, switch off **Tiles** and keep **Transparent background** for a scene with its own frames. Custom CSS and image-only fields stay in the image editor.
+3. Choose **Copy OBS URL**. Add a [Browser Source](https://obsproject.com/kb/browser-source) on the same computer, paste the private address and enter the displayed width and height. Keep the local v2 server running. Change the source dimensions in OBS if you change layouts.
+4. **Test** sends sample data. Check **Audience**, then **Review draft** and **Go live** to release your party. This only changes the overlay. **Hold** freezes the released image until **Resume**. **Hide** clears it. **Reset link** also disables the previous URL. Use **Apply changes** to publish edits to a live design.
+5. The source stays with its original run when you switch saves or close the editor. Trashing a run hides its output until explicitly reactivated. After a connection loss the page clears within 15 seconds without a heartbeat and retries. A restart preserves the link and any hold.
+
+The default viewer address uses port 49764 on 127.0.0.1. Set `STREAM_PORT` before starting the server if the port is taken. Keep it stable across restarts. [API examples](api.md#obs-party-source) cover scripted controls and preview.
+
+**Scope.** The tests exercise a real Browser Source page in Chromium. Native OBS recording, timing, scene switching and platform coverage remain to be measured. Additional widgets, multiple independent sources per run, delayed reveals, alerts and producer controls below are roadmap items.
+
+## Original proposal · 20 December 2026
 
 [Open the interactive storyboard](streaming-preview.html) · [Product blueprint](product-blueprint.md#studio-images-and-streaming) · [Build order](build-order.md)
 
 **Put a live party on screen in under two minutes.** A streamer should be able to use their own layout, make one edit in the tracker and decide when viewers see it. The first thing to prove is a transparent six-slot party that stays pinned to one run through a loss, a scene switch and a reconnect.
 
-The storyboard is a local HTML file. Open it in a browser from this checkout. Switch layouts and themes, then compare **Before**, **Loss held** and **Revealed**. The landscape represents the capture underneath the overlay. All data is illustrative. No OBS connection, live feed or save access is implemented here.
+The storyboard is a local HTML file. Open it in a browser from this checkout. Switch layouts and themes, then compare **Before**, **Loss held** and **Revealed**. The landscape represents the capture underneath the overlay. All data is illustrative. The storyboard itself never connects to OBS or reads saves.
 
 ## What makes this useful during a run
 
@@ -107,7 +119,7 @@ Give a producer explicit permission to control output without changing a Pokémo
 
 ### API and access
 
-Proposed API surface for implementation. No routes below ship with this document.
+Future multi-source API proposal. The single-source contract is documented in the [API guide](api.md#obs-party-source).
 
 | Caller | Contract |
 | --- | --- |

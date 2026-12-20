@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, ApiError, command, importRun, newRun } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, importRun, newRun } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
 import { catalog, guide, roster } from "./src/api-data.ts";
@@ -16,6 +16,8 @@ const routes = [
   "POST /runs",
   "POST /import",
   "GET /runs/:id",
+  "GET /runs/:id/stream",
+  "POST /runs/:id/stream",
   "GET /runs/:id/export",
   "GET /runs/:id/history?after=0",
   "GET /runs/:id/guide",
@@ -64,16 +66,15 @@ function reply(res, value, status = 200, mime = "application/json; charset=utf-8
   res.end(mime.startsWith("application/json") ? JSON.stringify(value) : value);
 }
 
-export function apiMiddleware(http, db, publish) {
+export function apiMiddleware(http, db, publish, streams) {
   async function handle(req, res) {
     if (!local(req, http.address().port)) throw new ApiError("Local clients only.", 403);
     const url = new URL(req.url, "http://localhost");
     const path = url.pathname.slice(prefix.length).replace(/\/$/, "");
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
       throw new ApiError("Unknown API version.", 404);
-    const match = /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|commands|analysis))?$/.exec(
-      path,
-    );
+    const match =
+      /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|commands|analysis|stream))?$/.exec(path);
     const runId = match?.[1],
       resource = match?.[2];
     const run = () => {
@@ -88,6 +89,7 @@ export function apiMiddleware(http, db, publish) {
           release: releases[0].version,
           routes,
           actions,
+          streamActions,
           docs: prefix + "/docs",
         });
       if (path === "/client.js")
@@ -124,6 +126,8 @@ export function apiMiddleware(http, db, publish) {
           throw new ApiError("Invalid history cursor.");
         return reply(res, db.history(run().id, after));
       }
+      if (resource === "stream")
+        return reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
       if (resource === "roster") return reply(res, roster(run()));
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "export") {
@@ -137,7 +141,7 @@ export function apiMiddleware(http, db, publish) {
       throw new ApiError("Unknown endpoint.", 404);
     if (
       req.method !== "POST" ||
-      !(path === "/runs" || binary || resource === "commands" || resource === "analysis")
+      !(path === "/runs" || binary || ["commands", "analysis", "stream"].includes(resource))
     )
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
@@ -155,6 +159,16 @@ export function apiMiddleware(http, db, publish) {
         .update(bytes)
         .digest("hex");
       const prior = db.receipt(key);
+      if (resource === "stream") {
+        if (prior) throw new ApiError("Idempotency key already used.", 409);
+        const current = run();
+        if (!streams.describe(runId).available)
+          throw new ApiError("OBS source is unavailable.", 503);
+        const status = db.outputs.submit(current, { key, fingerprint }, data);
+        if (status === "accepted") streams.publish(runId);
+        return reply(res, { status, ...streams.describe(runId) });
+      }
+      if (db.outputs.receipt(key)) throw new ApiError("Idempotency key already used.", 409);
       if (prior) {
         if (prior.fingerprint !== fingerprint)
           throw new ApiError("Idempotency key reused with different input.", 409);
@@ -167,6 +181,7 @@ export function apiMiddleware(http, db, publish) {
       }
       request = { key, fingerprint };
     }
+    if (resource === "stream") throw new ApiError("Supply an Idempotency-Key.", 428);
     let edit;
     if (binary) edit = importRun(bytes);
     else if (path === "/runs") edit = newRun(data);

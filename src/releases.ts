@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.34",
+    notes: [
+      "Open Stream from the menu to show a live party in OBS. Test with a sample, hold a reveal or hide the source.",
+      "Reuse your image themes and adjust the overlay without changing your PNG.",
+    ],
+  },
+  {
     version: "2.0.0-beta.33",
     notes: [
       "Keep editing while an older tab has offline saves open. Storage upgrades on a later solo load.",

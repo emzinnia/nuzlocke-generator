@@ -66,13 +66,55 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices. |
 | GET /runs/:id/guide | Guided Red progress, next step, earned badges, cap, route encounters by method and opponent teams. Preview assumes Bulbasaur until a starter is recorded. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for Red or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 
-Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
+Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Gameplay writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
 
 **Concurrency and retries.** Supply the last observed target run revision on each command, including copy, delete and restore. Use one unique `Idempotency-Key` header per intended write (1–128 letters, digits, periods, underscores, hyphens or colons). Persist that key and request body before sending. Retrying the same path and bytes with that key returns 200, `status: "duplicate"`, the original edit ID and revision, and the latest run snapshot, even after restart. Without a key, a repeated creation creates a new run. Keys span all routes. After a conflict, read the current run and reconsider the change before submitting a new request.
 
 Errors use `{"error":"message"}`. Expect 400 for malformed input or unknown parameters, 403 for nonlocal requests, 404 for missing resources, 405 for unsupported methods, 409 for conflicts or key reuse, 413 for oversized requests, 415 for wrong media types, 422 for invalid values and 428 for missing revisions.
+
+## OBS party source
+
+Each run can publish one independent local [Browser Source](https://obsproject.com/kb/browser-source). The link stays with that run. Closing the editor is fine while the server is running. Keep the URL private. Its fragment authorizes a viewer to receive released images on this computer. The viewer origin serves only its page, script and read-only WebSocket. It has no editor API or library sync. The trusted editor API can still administer all local sources.
+
+Use the standalone client to set up a hidden source. This example leaves an existing source alone.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const id = "red";
+const { stream } = await api.catalog();
+const config = stream.defaults;
+config.theme.art = "Sprites";
+config.levels = true;
+const previous = await api.stream(id);
+const source = previous.version ? previous : await api.controlStream(id, {
+  action: "configure", version: 0, config,
+});
+const dimensions = stream.layouts[source.config.layout];
+// Paste source.url into OBS privately. Use dimensions.width and dimensions.height.
+```
+
+In the editor, use the current run and its local theme library. This example previews a customized style without publishing anything.
+
+```js
+const editor = window.nuzlocke.v1;
+const draft = editor.streamConfig("Meadow");
+draft.layout = "side";
+draft.theme.art = "Sprites";
+const svg = await editor.streamPreview(draft);
+const state = await editor.stream(true);
+// After reviewing the draft, explicitly publish with
+// await editor.controlStream({ action: "live", version: state.version,
+//   revision: editor.get().revision, config: draft });
+```
+
+- `GET /runs/:id/stream` returns `{available,version,mode,config,url,connections,lastAck,stalled}`. The initial state is hidden at version 0 with null config and URL. Acknowledgement is the latest connected viewer's frame receipt in Unix milliseconds, or 0. A pending frame over three seconds marks the source stalled. Add `?preview=1` to include `image`, the current audience SVG or null. Use `stream(id, preview?)` in the standalone client or `stream(preview?)` in the editor.
+- `POST /runs/:id/stream` accepts `{action,version,revision?,config?}` and requires an `Idempotency-Key`. Use `controlStream(id, input, key?)` or editor `controlStream(input, key?)`. Both generate a key if omitted. A successful response adds `status` of `accepted` or `duplicate` to the latest state. Reuse the same key and bytes for a retry. The version changes for controls and trash, independently of gameplay edits. Missing version or key returns 428, invalid configuration returns 400 or 422, and an unavailable listener returns 503. Stale versions, mismatched run revisions, unavailable transitions and conflicting keys return 409.
+- `configure` creates or updates a hidden source. `test` shows the bundled demo party. `live` publishes the confirmed party or applies a revised look. These three actions require the full config. Omit config for `hold` (freeze a live frame), `resume` (go live with the stored settings), `hide` (blank) and `rotate` (blank and invalidate the old link). Both `live` and `resume` require the latest run revision. Source writes require a connection. They never enter offline replay, undo, copies or portable saves.
+- Start with `catalog().stream.defaults` or browser `streamConfig(theme?)`. Choose `layout` from `strip`, `side`, `break` and set the booleans `names`, `levels`, `tiles`, `transparent`. Theme values are the image theme's `design`, `art`, `font`, six-digit hex `background`, `card`, `ink`, `accent`, and integer `gap` and `radius` from 0 to 64. Editor themes accept the current theme by default, a preset or saved name, or a full image theme. The returned config is a detached copy with extra fields and CSS excluded. `streamPreview(config?, sample?)` works offline with cached art and returns a static SVG string. Pass true for a demo party.
 
 ## Commands
 

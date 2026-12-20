@@ -44,6 +44,9 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     history: (id, after = 0) => request(path(id) + "/history?after=" + encodeURIComponent(after)),
     guide: (id) => request(path(id) + "/guide"),
     roster: (id) => request(path(id) + "/roster"),
+    stream: (id, preview = false) => request(path(id) + "/stream" + (preview ? "?preview=1" : "")),
+    controlStream: (id, input, key = crypto.randomUUID()) =>
+      request(path(id) + "/stream", input, key),
     analysis: (id, input) => request(path(id) + "/analysis", input),
     importRun: (bytes, key = crypto.randomUUID()) => request("/import", bytes, key),
     exportRun: (id) => request(path(id) + "/export"),

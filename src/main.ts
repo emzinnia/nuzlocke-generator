@@ -1,3 +1,4 @@
+import { streamPanel } from "./stream-panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
 import { moveBase, moveList } from "./moves.ts";
@@ -456,6 +457,8 @@ session(library.refresh, edits.record, waitingForStorage)
         keep: () => keepConflict,
       }),
     };
+    streamPanel(() => view, style, changes);
+    find<HTMLButtonElement>("#open-stream").disabled = false;
     window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
   })

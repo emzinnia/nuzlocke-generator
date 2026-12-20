@@ -18,6 +18,16 @@ export class ApiError extends Error {
   status: number;
 }
 
+export const streamActions = [
+  "configure",
+  "test",
+  "live",
+  "hold",
+  "resume",
+  "hide",
+  "rotate",
+] as const;
+
 export const actions = {
   rename: ["title"],
   copy: ["title"],

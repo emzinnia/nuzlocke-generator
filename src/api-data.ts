@@ -3,6 +3,7 @@ import { ruleLabels, classicRules, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
 import { trainerFields, portraits } from "./trainer.ts";
 import { team, type Run } from "./run.ts";
+import { layouts, streamDefaults } from "./stream.ts";
 import { styles, wallpapers } from "./box.ts";
 import { presets, fieldGroups } from "./themes/theme.ts";
 import { nextSpecies } from "./evolutions.ts";
@@ -37,6 +38,7 @@ export function catalog() {
     packages,
     presets,
     fieldGroups,
+    stream: { layouts, defaults: streamDefaults() },
     species,
     evolutions: nextSpecies,
   };
