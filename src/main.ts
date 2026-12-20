@@ -15,6 +15,7 @@ import { describeGame } from "./games.ts";
 import { describeRules } from "./rulesets.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
+import credits from "../reference/credits.json";
 import { releases } from "./releases.ts";
 import { navigation } from "./navigation.ts";
 import { session, type View } from "./sync.ts";
@@ -42,10 +43,35 @@ const sizePortrait = navigation(find("#viewport"));
 const style = stylePanel(preview(find("#stage"), sizePortrait));
 
 themeSettings(find<HTMLDialogElement>("#settings"));
-find("#open-settings").onclick = () => {
-  find("#menu").hidePopover();
-  find("#menu-button").focus();
-  find<HTMLDialogElement>("#settings").showModal();
+for (const id of ["settings", "credits"]) {
+  find("#open-" + id).onclick = () => {
+    find("#menu").hidePopover();
+    find("#menu-button").focus();
+    find<HTMLDialogElement>("#" + id).showModal();
+  };
+}
+
+const contributors = find<HTMLDetailsElement>("#credits details");
+contributors.ontoggle = () => {
+  const list = find("#credits ul");
+  if (!contributors.open || list.childElementCount) return;
+  for (const { name, role, link } of [...credits.dev, ...credits.art]) {
+    const item = document.createElement("li");
+    if (link.startsWith("https://")) {
+      const artist = document.createElement("a");
+      artist.href = link;
+      artist.target = "_blank";
+      artist.rel = "noopener noreferrer";
+      artist.textContent = name;
+      item.append(artist);
+    } else item.append(name);
+    item.append(" · " + role);
+    list.append(item);
+  }
+};
+find<HTMLDialogElement>("#credits").onclose = () => {
+  contributors.open = false;
+  find("#credits > div").scrollTop = 0;
 };
 
 const version = find("#version");

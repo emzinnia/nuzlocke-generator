@@ -33,6 +33,7 @@
           <button id="import-run">Import save…</button>
           <input id="save-file" type="file" accept=".nuz" hidden />
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
+          <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
         </div>
         <button id="run-link" aria-label="Copy local run link" data-tooltip hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true">
@@ -504,6 +505,30 @@
         <p role="alert"></p>
         <button autofocus>Close</button>
       </form>
+    </dialog>
+    <dialog id="credits" aria-labelledby="credits-heading">
+      <form method="dialog" class="bar">
+        <img src="./assets/icons/pokemon/regular/seedot.png" width="32" height="32" alt="" />
+        <h2 id="credits-heading">Credits</h2>
+        <button aria-label="Close" autofocus data-tooltip>×</button>
+      </form>
+      <div>
+        <p><strong>Nuzlocke Generator</strong> was created by emma with help from
+          <a href="https://github.com/emzinnia/nuzlocke-generator/graphs/contributors" target="_blank" rel="noopener noreferrer">community contributors</a>.</p>
+        <p class="notice">This is an independent fan project. It is not affiliated with, endorsed by, or sponsored by Nintendo, GAME FREAK, Creatures Inc., The Pokémon Company, or The Pokémon Company International. Pokémon and all related names, images, and trademarks belong to their respective owners.</p>
+        <h3>Sprites and artwork</h3>
+        <p><a href="https://www.deviantart.com/mbcmechachu/art/National-Pokedex-Icon-Dex-824897934" target="_blank" rel="noopener noreferrer">National Pokédex Icon Dex</a>
+          contributors and <a href="https://github.com/bamq/pokemon-sprites" target="_blank" rel="noopener noreferrer">bamq/pokemon-sprites</a></p>
+        <h3>Game data and battle analysis</h3>
+        <p><a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokéAPI</a>,
+          <a href="https://github.com/pret/pokered" target="_blank" rel="noopener noreferrer">pret/pokered</a>,
+          <a href="https://bulbapedia.bulbagarden.net/" target="_blank" rel="noopener noreferrer">Bulbapedia</a> and
+          <a href="https://github.com/smogon/damage-calc" target="_blank" rel="noopener noreferrer">Smogon Damage Calculator</a></p>
+        <details>
+          <summary>Original contributors and artists</summary>
+          <ul></ul>
+        </details>
+      </div>
     </dialog>
     <dialog id="settings" aria-label="Settings">
       <form method="dialog">

@@ -2719,3 +2719,38 @@ test("Move tags paste, reorder across rows, edit, remove and persist beyond four
   ]);
   assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
 });
+
+test("Credits lists contributors and the fan disclaimer offline and returns focus to Menu", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  const menu = p.locator("#menu-button");
+  const dialog = p.getByRole("dialog", { name: "Credits" });
+  for (const width of [320, 1280]) {
+    await p.setViewportSize({ width, height: 580 });
+    await menu.click();
+    await p.getByRole("button", { name: "Credits", exact: true }).click();
+    await dialog.waitFor();
+    assert.ok(await p.locator("#menu").isHidden());
+    for (const name of [
+      "fan project",
+      "not affiliated",
+      "Nintendo",
+      "GAME FREAK",
+      "Creatures Inc.",
+      "The Pokémon Company",
+    ])
+      assert.ok((await dialog.innerText()).includes(name));
+    const full = dialog.locator("details");
+    assert.ok(!(await full.evaluate((el) => el.open)));
+    await full.locator("summary").click();
+    await full.getByText("BlazeVolt").waitFor();
+    assert.ok((await full.locator("li").count()) > 160);
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (width === 320) await p.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await menu.evaluate((el) => el === document.activeElement));
+  }
+});

@@ -20,6 +20,47 @@ dialog {
   color: inherit;
   box-shadow: 0 0 0 1px light-dark(transparent, var(--border)), 0 12px 48px var(--shadow);
 }
+#credits[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100% - 24px);
+  max-height: 85dvh;
+  padding: 18px;
+  line-height: 1.5;
+}
+#credits .bar {
+  margin-bottom: 12px;
+}
+#credits > div {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#credits p {
+  margin: 0;
+}
+#credits .notice {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#credits h3,
+#credits details {
+  margin-top: 16px;
+  font-size: 14px;
+}
+#credits summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#credits ul {
+  padding: 0;
+  list-style: none;
+  line-height: 1.8;
+}
+#credits a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
 #settings {
   width: min(400px, 100% - 32px);
 }
