@@ -85,7 +85,8 @@ test("rejects broken links without replacing the local run", async ({ page }) =>
     await expect(page.getByPlaceholder("Trainer Name")).toHaveValue("Local");
 });
 
-test("large runs keep boxes by default and offer a shorter team link", async ({ page }) => {
+test("large runs keep boxes by default and offer a shorter team link", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-write"]);
     await page.goto("/");
     await page.locator("#file-hidden").setInputFiles("src/parsers/heartgold.sav");
     const boxed = page.getByTestId("boxed-pokemon-name");
@@ -94,10 +95,14 @@ test("large runs keep boxes by default and offer a shorter team link", async ({ 
     const field = page.getByRole("textbox", { name: "Run link" });
     await expect(field).toHaveValue(/.{2001}/);
     const full = await field.inputValue();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.getByRole("button", { name: "Copy Link" }).click();
+    await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Link copied.");
     await page.getByText(/Shorter link with just/).click();
     await expect(field).toHaveValue(/^.{1,2000}$/);
     const compact = await field.inputValue();
 
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(full);
     await expect(page.locator(".shared-run")).toBeVisible();
     await expect(boxed.first()).toContainText("Moltres");
