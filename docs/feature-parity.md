@@ -2,7 +2,9 @@
 
 **19 December 2026** · [Live generator](https://www.nuzlocke-generator.com/) **1.26.0 Dondozo** · v2 **2.0.0-beta.31** at `3ad50eb4`
 
-**34 of 136 capabilities are complete (25%).** Another 47 have partial support and 55 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
+**20 December 2026** · Updated Q05 for v2 **2.0.0-beta.38**. Other rows retain their original audit scope.
+
+**35 of 136 capabilities are complete (26%).** Another 47 have partial support and 54 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
 
 **Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save or publishing a full run sheet still needs 1.26.0. v2 cannot read that JSON, and its image leaves out storage, fallen Pokémon, champions, trainer portraits, badges, rules and run statistics.
 
@@ -30,14 +32,14 @@ These priorities are recommendations. A missing feature may warrant an explicit 
 | [B · Party and boxes](#party-and-boxes) | 5 | 0 | 5 | 10 |
 | [P · Pokémon details](#pokémon-details) | 9 | 9 | 2 | 20 |
 | [L · Encounter checklist](#encounter-checklist) | 0 | 2 | 4 | 6 |
-| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 0 | 1 | 5 | 6 |
+| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 1 | 1 | 4 | 6 |
 | [A · Type matchups and team planning](#type-matchups-and-team-planning) | 0 | 4 | 1 | 5 |
 | [I · Images and uploads](#images-and-uploads) | 0 | 3 | 2 | 5 |
 | [R · Result content and layout](#result-content-and-layout) | 2 | 4 | 9 | 15 |
 | [Y · Templates and style controls](#templates-and-style-controls) | 0 | 10 | 1 | 11 |
 | [N · Run statistics](#run-statistics) | 0 | 1 | 6 | 7 |
 | [E · Editor, export and help](#editor-export-and-help) | 6 | 3 | 2 | 11 |
-| **All areas** | 34 | 47 | 55 | 136 |
+| **All areas** | 35 | 47 | 54 | 136 |
 
 [Deployed flags](#what-production-actually-enables) · [v2 additions](#v2-additions-outside-the-score) · [Update instructions](#keeping-the-comparison-current)
 
@@ -228,7 +230,7 @@ v2 · [locations.ts](../src/locations.ts), [add-pokemon.ts](../src/add-pokemon.t
 | Q02 | Filter by fields, flags and numerical ranges | Missing | No roster filters for identity, form, gender, types, Tera, moves, held item, ability, nature, characteristic, game, flags, status, notes, level or met level. |
 | Q03 | Combine search terms with logic, grouping and wildcards | Missing | No query parser for conjunctions, alternatives, negation, quotes or patterns. |
 | Q04 | View a spreadsheet and edit cells across members | Partial | Spreadsheet Mode changes the presentation of the picker. Editing stays in the selected Pokémon panel. |
-| Q05 | Sort the spreadsheet by field in either direction | Missing | No sortable table headers. |
+| Q05 | Sort the spreadsheet by field in either direction | Full | [Spreadsheet Mode](../README.md#roster) sorts by name, species or level within each group. [Browser tests](../tests/team.browser.mjs) cover 300 catches, offline and live edits, keyboard use, reset, reload and unchanged saves and PNGs. |
 | Q06 | Download the roster as CSV | Missing | No CSV action. |
 
 ### Type matchups and team planning

@@ -147,7 +147,7 @@ fields.set("level", level);
 fields.set("cause", cause);
 pokemonSuggestions(fields, () => ({ run: view.run, member: view.run.members[selected] }));
 const buttons: HTMLButtonElement[] = [];
-const showLocations = locations(buttons, () => client);
+const picker = locations(buttons, () => client);
 const editor = gamePanel(() => client);
 const showGuide = redGuide(() => client, selectMember);
 const showAdd = addPokemon(
@@ -175,7 +175,10 @@ function rosterButton(id: string, species: string) {
   button.dataset.member = id;
   const image = new Image();
   image.alt = species;
-  button.append(image);
+  const speciesCell = document.createElement("span");
+  speciesCell.ariaHidden = "true";
+  speciesCell.dataset.value = species;
+  button.append(image, speciesCell);
   button.dataset.species = species;
   button.onclick = () => selectMember(id);
   return button;
@@ -192,7 +195,7 @@ function refreshButton(i: number, member: Member) {
   const label = memberLabel(member);
   if (button.dataset.tooltip !== label) {
     button.dataset.tooltip = label;
-    button.dataset.label = label.split(" · Lv. ")[0];
+    button.dataset.label = member.name;
     button.dataset.level = "Lv. " + member.level;
   }
 }
@@ -260,7 +263,7 @@ function display(next: View) {
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
     find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
-  showLocations(view.run, member, locationsChanged);
+  picker.show(view.run, member, locationsChanged);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
   find("ol").replaceChildren(
@@ -467,7 +470,7 @@ session(library.refresh, edits.record, waitingForStorage)
     client = value;
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, appearance, edits, client, changes,
+        library, style, viewport, panels, picker, appearance, edits, client, changes,
         current: () => view,
         keep: () => keepConflict,
       }),

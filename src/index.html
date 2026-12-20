@@ -287,6 +287,17 @@
                 <button type="submit" class="primary">Create box</button>
               </div>
             </form>
+            <div id="sheet-sort" role="group" aria-label="Sort within the party and each box" hidden>
+              <button type="button" id="sheet-reset" aria-label="Restore original order" data-tooltip aria-disabled="true">
+                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3v5h5M3.5 8A7 7 0 1 1 4 14" />
+                </svg>
+              </button>
+              <button type="button" data-by="name" aria-label="Sort by name">Name</button>
+              <button type="button" data-by="species" aria-label="Sort by species">Species</button>
+              <button type="button" data-by="level" aria-label="Sort by level">Level</button>
+              <span aria-live="polite" aria-atomic="true"></span>
+            </div>
             <div id="picker"></div>
             <form id="member-form">
               <div class="member-heading">

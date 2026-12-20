@@ -188,6 +188,9 @@
 #picker .moving {
   opacity: 0.35;
 }
+#picker button span {
+  display: none;
+}
 .drag-sprite {
   pointer-events: none;
   position: fixed;
@@ -198,6 +201,77 @@
   image-rendering: pixelated;
   filter: url(#sprite-outline);
 }
+#sheet-sort:not([hidden]),
+#picker.sheet button {
+  --cell-inset: 4px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 54px;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+#sheet-sort:not([hidden]) {
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  margin-bottom: 6px;
+}
+#sheet-sort button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--cell-inset);
+  font-weight: 600;
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+  height: 32px;
+  border-radius: 5px;
+}
+#sheet-sort button:first-child {
+  justify-content: center;
+}
+#sheet-sort button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--disabled);
+}
+#sheet-sort button:hover:not([aria-disabled="true"]) {
+  background: var(--hover);
+}
+#sheet-sort button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selected);
+}
+#sheet-sort [data-by]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--chevron) center / contain no-repeat;
+}
+#sheet-sort [data-direction=""]::after {
+  background: var(--border-hover);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4-4 4 4m-8 4 4 4 4-4' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#sheet-sort [data-direction="asc"]::after {
+  transform: rotate(180deg);
+}
+#sheet-sort [aria-live] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@container roster (max-width: 254px) {
+  #sheet-sort:not([hidden]),
+  #picker.sheet button {
+    --cell-inset: 1px;
+    grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.1fr) 47px;
+    padding-inline: 2px;
+    gap: 2px;
+  }
+}
 #picker.sheet .slots {
   display: block;
   padding: 0;
@@ -207,15 +281,11 @@
   overflow: hidden;
 }
 #picker.sheet button {
-  grid-template-columns: 34px minmax(0, 1fr) auto;
   height: 36px;
   max-width: none;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   color: var(--text);
-  padding: 0 6px;
-  font-size: 12px;
-  gap: 5px;
 }
 #picker.sheet img {
   height: 30px;
@@ -224,6 +294,15 @@
   content: attr(data-label);
   grid-column: 2;
   grid-row: 1;
+  font-weight: 500;
+}
+#picker.sheet button span::before {
+  content: attr(data-value);
+}
+#picker.sheet button::before,
+#picker.sheet button span {
+  display: block;
+  padding-inline: var(--cell-inset);
   text-overflow: ellipsis;
   overflow: hidden;
   text-align: left;
@@ -232,6 +311,11 @@
 }
 #picker.sheet button::after {
   content: attr(data-level);
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+#picker.sheet button span,
+#picker.sheet button::after {
   color: var(--muted);
 }
 #picker.sheet button:hover {

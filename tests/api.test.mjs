@@ -129,6 +129,45 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   assert.deepEqual([...used].sort(), Object.keys(root.actions).sort());
 });
 
+test("spreadsheet reads sort inside each location without changing the run", async (t) => {
+  const { client, request } = await fixture(t);
+  assert.ok((await client.info()).routes.includes("GET /runs/:id/spreadsheet"));
+  assert.deepEqual((await client.catalog()).spreadsheet, {
+    fields: ["name", "species", "level"], directions: ["asc", "desc"],
+  });
+  let run = await client.get("red");
+  for (const member of ["pidgey", "rattata", "geodude"])
+    ({ run } = await client.command(run, { action: "set", member, field: "slot", value: 0 }));
+  ({ run } = await client.command(run, { action: "box", name: "Reserves" }));
+  const file = await client.exportRun("red");
+  const sheet = await client.spreadsheet("red", { by: "level", direction: "desc" });
+  assert.equal(sheet.revision, run.revision);
+  assert.deepEqual(sheet.sort, { by: "level", direction: "desc" });
+  assert.deepEqual(sheet.groups.map((group) => group.name), ["Party", "Box 1", "Reserves"]);
+  assert.deepEqual(sheet.groups.map((g) => g.members.map((m) => m.level)), [[10, 8, 6], [9, 5, 3], []]);
+  assert.deepEqual(sheet.groups[0].members[0], {
+    id: "butterfree", name: "Mabel", species: "Butterfree", level: 10,
+  });
+  const names = await client.spreadsheet("red", { by: "name" });
+  assert.equal(names.sort.direction, "asc");
+  assert.deepEqual(names.groups[1].members.map((m) => m.name), ["Biscuit", "Pip", "Rocky"]);
+  const original = await client.spreadsheet("red");
+  assert.equal(original.sort, null);
+  assert.deepEqual(original.groups[1].members.map((m) => m.name), ["Pip", "Biscuit", "Rocky"]);
+  for (const [query, status] of [
+    ["by=unknown", 422], ["by=level&direction=up", 422], ["direction=desc", 422],
+    ["by=level&by=name", 400], ["other=1", 400],
+  ]) {
+    const res = await request("/runs/red/spreadsheet?" + query);
+    assert.equal(res.status, status);
+    assert.ok((await res.json()).error);
+  }
+  assert.equal((await request("/runs/missing/spreadsheet")).status, 404);
+  assert.equal((await request("/runs/red/spreadsheet", { method: "POST" })).status, 405);
+  assert.deepEqual(await client.get("red"), run);
+  assert.deepEqual(await client.exportRun("red"), file);
+});
+
 test("HTTP writes are atomic, reject stale revisions and deduplicate across restart", async (t) => {
   const { get, post, restart } = await fixture(t);
   const path = "/runs/red/commands";

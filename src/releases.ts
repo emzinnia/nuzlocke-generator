@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.38",
+    notes: [
+      "In Spreadsheet Mode, sort each box and your party by name, species or level. Select a column again to reverse it.",
+      "Use Restore original order to reset the view. Sorting stays in this tab and leaves party slots and exports unchanged.",
+    ],
+  },
+  {
     version: "2.0.0-beta.37",
     notes: [
       "Turn on Strict mode in Game for Pokémon Red. Pick from the original 151, see moves each species can learn and track DVs and stat experience.",

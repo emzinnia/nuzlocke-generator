@@ -64,6 +64,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided Red progress, next step, earned badges, cap, route encounters by method and opponent teams. Preview assumes Bulbasaur until a starter is recorded. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for Red or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
@@ -74,6 +75,30 @@ Send JSON objects with `Content-Type: application/json` except for binary import
 **Concurrency and retries.** Supply the last observed target run revision on each command, including copy, delete and restore. Use one unique `Idempotency-Key` header per intended write (1–128 letters, digits, periods, underscores, hyphens or colons). Persist that key and request body before sending. Retrying the same path and bytes with that key returns 200, `status: "duplicate"`, the original edit ID and revision, and the latest run snapshot, even after restart. Without a key, a repeated creation creates a new run. Keys span all routes. After a conflict, read the current run and reconsider the change before submitting a new request.
 
 Errors use `{"error":"message"}`. Expect 400 for malformed input or unknown parameters, 403 for nonlocal requests, 404 for missing resources, 405 for unsupported methods, 409 for conflicts or key reuse, 413 for oversized requests, 415 for wrong media types, 422 for invalid values and 428 for missing revisions.
+
+## Spreadsheet order
+
+`GET /runs/:id/spreadsheet` and `api.spreadsheet(id, options?)` return committed rows without writing a revision or changing any editor’s view. Omit both options for original order. Use `by` with `name`, `species` or `level` and an optional `direction` of `asc` (default) or `desc`. The catalog lists the choices under `spreadsheet.fields` and `spreadsheet.directions`.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const result = await api.spreadsheet("red", { by: "level", direction: "desc" });
+console.table(result.groups[0].members);
+```
+
+The response is `{revision, sort, groups}`. The `sort` value is `null` for original order or `{by, direction}`. Each group has `id`, `name` and an array of `members` with `{id, name, species, level}`. The party comes first with ID `party`, followed by every box in saved order, including empty boxes. Each group sorts independently. Name uses the nickname field, which starts as the species. Text uses English ordering, ignores case and accents and compares embedded numbers numerically. Levels are numeric. Equal values keep party slot order or the original order in their box.
+
+In the editor, `window.nuzlocke.v1.spreadsheet()` reads this tab’s spreadsheet order, including pending local edits, even in Box Mode. Passing options switches the Pokémon panel to Spreadsheet Mode and sets its order until reset or reload. This affects only the current tab. The returned data is a detached snapshot.
+
+```js
+const editor = window.nuzlocke.v1;
+const sorted = editor.spreadsheet({ by: "species" });
+console.table(sorted.groups[0].members);
+editor.spreadsheet({}); // Restore slot and box order.
+```
+
+Unknown keys and repeated HTTP parameters return 400. Invalid fields or directions, including a direction without a field, return 422. A missing run returns 404. The browser throws errors with the same `status` for invalid options and preserves the prior view.
 
 ## OBS party source
 
@@ -196,6 +221,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `sync()`, `subscribe(listener)` | Read status, connected count, confirmed server snapshot, pending conflict and `canKeep`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
 | `catalog()`, `roster()`, `guide()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
+| `spreadsheet(options?)` | Read or set the local [spreadsheet order](#spreadsheet-order) and return grouped rows. |
 | `folders()` | Read a detached array of `{id, name, runs}`. Each `runs` array contains run IDs, including members currently in Trash. |
 | `createFolder(name, runId?)` | Return the new folder ID. Optionally move a run into it in the same edit. |
 | `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |

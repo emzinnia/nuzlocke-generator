@@ -1,9 +1,12 @@
 import { wallpapers, styles, validStyle, type BoxStyle } from "./box.ts";
 import { rosterDrag } from "./roster-drag.ts";
+import { memberPosition } from "./positions.ts";
+import { sheetControls } from "./sheet-controls.ts";
+import { sheetGroups } from "./spreadsheet.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { maxBoxes, validBoxName } from "./save.ts";
 import type { Client } from "./sync.ts";
-import { boxedMembers, partyMembers, openPartySlot } from "./utils/pokemon.ts";
+import { openPartySlot } from "./utils/pokemon.ts";
 
 const art = import.meta.glob<string>("./assets/img/box/*.png", { eager: true, import: "default" });
 function wallpaper(key: string) {
@@ -14,14 +17,7 @@ function wallpaper(key: string) {
 export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   const picker = document.querySelector<HTMLElement>("#picker")!;
   const addBox = document.querySelector<HTMLButtonElement>("#add-box")!;
-  const sheet = document.querySelector<HTMLButtonElement>("#sheet")!;
-  sheet.onclick = () => {
-    const enabled = picker.classList.toggle("sheet");
-    sheet.ariaPressed = String(enabled);
-    sheet.ariaLabel = enabled ? "Box Mode" : "Spreadsheet Mode";
-    sheet.querySelector("span")!.textContent = sheet.ariaLabel;
-    picker.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
-  };
+  const sheet = sheetControls(picker, reorder);
   const select = document.querySelector<HTMLSelectElement>("#slot")!;
   const form = document.querySelector<HTMLFormElement>("#box-form")!;
   const background = form.querySelector<HTMLSelectElement>("#box-background")!;
@@ -166,7 +162,35 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   }
   form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => close();
 
-  return (next: Run, selected: Member, locationsChanged: boolean) => {
+  // Move the actual buttons so keyboard and reading order follow the sort.
+  // Keep the button array indexed by the run for selection and drag-and-drop.
+  function reorder(previous?: Run) {
+    const sort = sheet.active;
+    if (previous) {
+      if (!sort || previous.members === run.members) return;
+      if (!run.members.some((m, i) => m[sort.by] !== previous.members[i][sort.by])) return;
+    }
+    const focus = document.activeElement;
+    for (const { members } of sheetGroups(run, sort)) {
+      let next: HTMLButtonElement | null = null;
+      for (let i = members.length - 1; i >= 0; i--) {
+        const member = members[i];
+        const index = memberPosition(run.members, member.id);
+        const button = buttons[index];
+        // For live edits only the changed rows need to move.
+        const moved = !previous || !sort || member[sort.by] !== previous.members[index][sort.by];
+        if (moved && button.nextElementSibling !== next) {
+          cancelDrag();
+          button.parentNode!.insertBefore(button, next);
+        }
+        next = button;
+      }
+    }
+    if (focus instanceof HTMLButtonElement && picker.contains(focus) && document.activeElement !== focus)
+      focus.focus({ preventScroll: true });
+  }
+
+  function show(next: Run, selected: Member, locationsChanged: boolean) {
     if (run?.id !== next.id || next.deleted) {
       form.hidden = true;
       addBox.ariaExpanded = "false";
@@ -197,8 +221,6 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       options.push(new Option("Edit box…", "rename"));
       select.replaceChildren(new Option("Party", "party"), ...options);
       const groups = document.createDocumentFragment();
-      const byMember = new Map(run.members.map((m, i) => [m, buttons[i]]));
-      const boxed = boxedMembers(run.members);
       function group(id: string, name: string, members: Member[], style?: BoxStyle) {
         const row = document.createElement("details");
         row.open = !folded.has(id);
@@ -217,14 +239,14 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
           row.dataset.style = style.inheritFrom;
           slots.style.setProperty("--wallpaper", wallpaper(style.background));
         }
-        for (const m of members) slots.append(byMember.get(m)!);
+        for (const m of members) slots.append(buttons[memberPosition(run.members, m.id)]);
         row.append(summary, slots);
         groups.append(row);
       }
-      group("party", "Party", partyMembers(run.members));
-      for (const box of run.boxes) group(box.id, box.name, boxed.get(box.id) ?? [], box.style);
+      for (const { id, name, members, style } of sheetGroups(run, sheet.active))
+        group(id, name, members, style);
       picker.replaceChildren(groups);
-    }
+    } else reorder(previous);
     if (!member) return;
     if (picker.dataset.selection !== member.id + locationOf(member)) {
       picker.dataset.selection = member.id + locationOf(member);
@@ -237,5 +259,6 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       party.text = full ? "Party (full)" : "Party";
     }
     select.value = locationOf(member);
-  };
+  }
+  return { show, sheet };
 }

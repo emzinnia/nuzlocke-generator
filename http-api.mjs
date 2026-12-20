@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { actions, streamActions, ApiError, command, importRun, newRun } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { catalog, guide, roster } from "./src/api-data.ts";
+import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
 import { releases } from "./src/releases.ts";
 
 const prefix = "/api/v1";
@@ -22,6 +22,7 @@ const routes = [
   "GET /runs/:id/history?after=0",
   "GET /runs/:id/guide",
   "GET /runs/:id/roster",
+  "GET /runs/:id/spreadsheet",
   "POST /runs/:id/analysis",
   "POST /runs/:id/commands",
 ];
@@ -74,7 +75,7 @@ export function apiMiddleware(http, db, publish, streams) {
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
       throw new ApiError("Unknown API version.", 404);
     const match =
-      /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|commands|analysis|stream))?$/.exec(path);
+      /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|spreadsheet|commands|analysis|stream))?$/.exec(path);
     const runId = match?.[1],
       resource = match?.[2];
     const run = () => {
@@ -130,6 +131,12 @@ export function apiMiddleware(http, db, publish, streams) {
       if (resource === "stream")
         return reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
       if (resource === "roster") return reply(res, roster(run()));
+      if (resource === "spreadsheet") {
+        const options = Object.fromEntries(url.searchParams);
+        if (url.searchParams.size !== Object.keys(options).length)
+          throw new ApiError("Repeated spreadsheet parameter.");
+        return reply(res, spreadsheet(run(), readSheetSort(options)));
+      }
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "export") {
         const current = run();

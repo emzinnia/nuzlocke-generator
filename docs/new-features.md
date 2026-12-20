@@ -21,7 +21,8 @@
 ## Launch checklist
 
 - [ ] Migrate v1 saves with their Pokémon, boxes, trainer details, progress, and styles intact.
-- [ ] Search and filter the roster, sort spreadsheet columns, and edit Pokémon in bulk.
+- [x] [Sort spreadsheet columns](../README.md#roster) by name, species or level in either direction.
+- [ ] Search and filter the roster and edit Pokémon in bulk.
 - [ ] Export full run images with boxes, memorials, champions, badges, rules, and statistics.
 - [ ] Import and export Pokémon Showdown teams.
 - [ ] Support flexible party sizes and let players reorder Pokémon and manage custom boxes.

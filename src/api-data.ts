@@ -19,7 +19,8 @@ import {
   trainers,
   teamAt,
 } from "./red/journey.ts";
-import { ApiError } from "./api.ts";
+import { ApiError, object } from "./api.ts";
+import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import species from "../reference/pokemon.json" with { type: "json" };
 import { moveChoices } from "./move-catalog.ts";
 import { speciesTypes } from "./species-types.ts";
@@ -43,6 +44,7 @@ export function catalog() {
     fieldGroups,
     typeColors: { ...typeColors },
     stream: { layouts, defaults: streamDefaults() },
+    spreadsheet: { fields: sheetFields, directions: ["asc", "desc"] },
     species,
     evolutions: nextSpecies,
   };
@@ -61,6 +63,28 @@ export function roster(run: Run) {
     moves: schema ? redMoves() : moveChoices(gen, run.game === "legends-za" && gen === 9),
   };
 }
+export function readSheetSort(input: unknown): SheetSort | null {
+  object(input, ["by", "direction"]);
+  const { by, direction = "asc" } = input;
+  if (by === undefined && input.direction === undefined) return null;
+  const field = sheetFields.find((key) => key === by);
+  if (!field || (direction !== "asc" && direction !== "desc"))
+    throw new ApiError("Choose name, species or level and a direction of asc or desc.", 422);
+  return { by: field, direction };
+}
+
+export function spreadsheet(run: Run, sort: SheetSort | null) {
+  return {
+    revision: run.revision,
+    sort: sort && { ...sort },
+    groups: sheetGroups(run, sort).map(({ id, name, members }) => ({
+      id,
+      name,
+      members: members.map(({ id, name, species, level }) => ({ id, name, species, level })),
+    })),
+  };
+}
+
 export function guide(run: Run) {
   if (run.game !== "red" || run.customGame)
     throw new ApiError("The guided timeline requires Red.", 422);

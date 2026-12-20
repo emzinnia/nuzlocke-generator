@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gridPosition, squareCrop } from "../src/utils/layout.ts";
+import { initial } from "../src/run.ts";
+import { sheetGroups } from "../src/spreadsheet.ts";
 import {
   boxedMembers,
   isLevel,
@@ -48,6 +50,32 @@ test("party helpers leave the roster in save order and allow shared box slots", 
   assert.ok(isSlot(0) && isSlot(6) && !isSlot(7));
   assert.ok(isLevel(1) && isLevel(100) && !isLevel(0) && isLevel(255) && !isLevel(256));
   for (const value of [-1, 1.5, NaN, "2", null]) assert.ok(!isSlot(value) && !isLevel(value));
+});
+
+test("spreadsheet ties keep original slots and box order in both directions", () => {
+  const run = initial();
+  const rows = [
+    ["A10", "Pikachu", 10, 3],
+    ["A2", "Pikachu", 3, 1],
+    ["á2", "Eevee", 3, 2],
+    ["Ink", "Zubat", 100, 0],
+    ["Sea", "Zubat", 100, 0],
+    ["Fly", "Abra", 2, 0],
+  ];
+  run.members = run.members.map((m, i) => {
+    const [name, species, level, slot] = rows[i];
+    return { ...m, name, species, level, slot };
+  });
+  const before = structuredClone(run);
+  const names = (by, direction) => sheetGroups(run, by ? { by, direction } : null)
+    .map((g) => g.members.map((m) => m.name));
+  assert.deepEqual(names(), [["A2", "á2", "A10"], ["Ink", "Sea", "Fly"]]);
+  assert.deepEqual(names("name", "asc"), [["A2", "á2", "A10"], ["Fly", "Ink", "Sea"]]);
+  assert.deepEqual(names("name", "desc"), [["A10", "A2", "á2"], ["Sea", "Ink", "Fly"]]);
+  assert.deepEqual(names("level", "desc"), [["A10", "A2", "á2"], ["Ink", "Sea", "Fly"]]);
+  assert.deepEqual(names("species", "asc"), [["á2", "A2", "A10"], ["Fly", "Ink", "Sea"]]);
+  assert.deepEqual(names("species", "desc"), [["A2", "A10", "á2"], ["Ink", "Sea", "Fly"]]);
+  assert.deepEqual(run, before);
 });
 
 test("portrait geometry keeps slot positions and centers integer crops", () => {

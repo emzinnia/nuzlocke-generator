@@ -3,7 +3,8 @@ import { controlOutput, readOutput, streamPreview, type Control } from "./stream
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { catalog, guide, roster } from "./api-data.ts";
+import { catalog, guide, readSheetSort, roster, spreadsheet } from "./api-data.ts";
+import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { encodeSave } from "./save.ts";
@@ -22,6 +23,7 @@ type Editor = {
   keep: () => undefined | (() => void);
   changes: EventTarget;
   library: ReturnType<typeof manager>;
+  picker: ReturnType<typeof locations>;
   style: ReturnType<typeof stylePanel>;
   edits: ReturnType<typeof editHistory>;
   appearance: ReturnType<typeof themeSettings>;
@@ -40,6 +42,7 @@ export function editorApi({
   keep,
   changes,
   library,
+  picker,
   style,
   edits,
   appearance,
@@ -128,6 +131,10 @@ export function editorApi({
     exportRun: () => encodeSave(run()),
     catalog: () => structuredClone(catalog()),
     roster: () => structuredClone(roster(run())),
+    spreadsheet(options?: unknown) {
+      if (options !== undefined) picker.sheet.setSort(readSheetSort(options));
+      return spreadsheet(run(), picker.sheet.sort);
+    },
     guide: () => structuredClone(guide(run())),
     async analysis(input: unknown) {
       const snapshot = run();
