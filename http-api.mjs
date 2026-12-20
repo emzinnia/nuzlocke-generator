@@ -179,10 +179,9 @@ export function apiMiddleware(http, db, publish) {
         throw new ApiError("Stale revision. Read the run again.", 409);
       edit = command(current, input, (ref) => db.reversal(runId, ref));
     }
-    const status = db.submit(edit, request);
+    const status = db.submit(edit, request, publish);
     if (status !== "accepted")
       throw new ApiError("Change rejected.", status === "invalid" ? 422 : 409);
-    publish(edit);
     const current = db.runs.get(target(edit));
     return reply(
       res,

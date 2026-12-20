@@ -189,6 +189,35 @@ test("time level clicks across independent profiles with 20 ms added per network
   }
   assert.equal(await pages[0].locator("#level").inputValue(), "63");
 });
+test("a skipped edit and a missed final publication both recover from a fresh snapshot", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page();
+  let snapshots = 0;
+  const dropped = [];
+  const b = await f.page(0, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => {
+      const message = JSON.parse(data);
+      if (message.protocol) snapshots++;
+      if (message.delta && [1, 3].includes(message.delta.revision)) {
+        dropped.push(message.delta.revision);
+        return;
+      }
+      socket.send(data);
+    });
+  });
+  await rename(a, "Echo");
+  await synced(a);
+  await a.locator("#up").click();
+  await level(b, 4);
+  await named(b, "Echo");
+  await synced(b);
+  await rename(a, "Final");
+  await named(b, "Final");
+  await synced(b);
+  assert.deepEqual(dropped, [1, 3]);
+  assert.equal(snapshots, 3);
+});
 test("a dropped receipt followed by a burst applies each level exactly once", async (t) => {
   const f = await fixture(t);
   let dropped = false;

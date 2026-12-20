@@ -118,6 +118,8 @@ The original Pokémon Red run and pending edits carry over automatically. Everyo
 
 The server saves a compressed checkpoint every 128 committed changes to each run. On restart it loads each checkpoint and replays the later edits. It keeps the full history, API retry receipts and undo records. Older databases upgrade automatically. A missing or damaged checkpoint can be rebuilt from the history.
 
+Each editor gets a full snapshot on connection and when a new run is created. After that, compatible editors receive accepted changes over WebSocket. Each change carries both the previous revision of its run and the global revision assigned at commit. This includes writes from the HTTP API. A missing change or a heartbeat ahead of the editor triggers a fresh connection and snapshot. Pending edits keep their IDs through recovery. Older editors continue to receive snapshots.
+
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
 
 ## Beta releases

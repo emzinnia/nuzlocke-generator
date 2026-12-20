@@ -1,10 +1,23 @@
 import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
+import { advance, editProtocol, type Delta } from "./publication.ts";
 
 type Pending = Change & { conflict?: boolean };
 type Snapshot = { confirmed: Run; pending: Pending[] };
-type Message = { state?: Run; others?: Run[]; id?: string; status?: string; count?: number };
+type Message = {
+  state?: Run;
+  others?: Run[];
+  id?: string;
+  status?: string;
+  count?: number;
+  protocol?: string;
+  head?: number;
+  pong?: boolean;
+  delta?: Delta;
+  runId?: string;
+  revision?: number;
+};
 export type View = { run: Run; status: string; count: number; conflict?: Change; confirmed: Run };
 
 function open() {
@@ -73,11 +86,7 @@ export async function session(
       const conflict = snapshot.pending.find((e) => e.conflict);
       for (const edit of [...snapshot.pending, ...edits]) {
         if (edit.conflict) continue;
-        if (
-          !("action" in edit) &&
-          (!memberById(run, edit.member) || occupied(run, edit))
-        )
-          continue;
+        if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }
       const status = failed
@@ -140,27 +149,47 @@ export async function session(
     const states = new Map<string, Run>();
     if (message.state) states.set("red", { ...initial(), ...message.state });
     for (const run of message.others ?? []) states.set(run.id, { ...initial(), ...run });
-    if (!states.size) return;
+    const delta = message.delta;
+    const id = delta ? target(delta.edit) : message.runId;
+    if (!states.size && !id) return;
+    let gap = false;
+    let accepted: [Run, Run, Change] | undefined;
     void sync(
-      [...states.keys()],
+      id ? [id] : [...states.keys()],
       (s) => {
-        const state = states.get(s.confirmed.id)!;
         const previous = s.confirmed;
-        if (state.revision >= s.confirmed.revision) s.confirmed = state;
+        if (delta) {
+          const next = advance(previous, delta);
+          if (!next) {
+            gap = true;
+            return;
+          }
+          s.confirmed = next;
+        } else if (id) {
+          if (!Number.isSafeInteger(message.revision) || message.revision! > previous.revision) {
+            gap = true;
+            return;
+          }
+        } else {
+          const state = states.get(previous.id)!;
+          if (state.revision >= previous.revision) s.confirmed = state;
+        }
         if (!message.id) return;
         const i = s.pending.findIndex((p) => p.id === message.id);
         if (i === -1) return;
         if (
           message.status === "accepted" &&
-          state.revision > previous.revision &&
+          s.confirmed.revision > previous.revision &&
           !("action" in s.pending[i] && s.pending[i].action === "create")
         )
-          record(previous, state, s.pending[i], true);
+          accepted = [previous, s.confirmed, s.pending[i]];
         if (message.status === "conflict") s.pending[i].conflict = true;
         else s.pending.splice(i, 1);
       },
       () => {
+        if (accepted) record(...accepted, true);
         if (socket !== source) return;
+        if (gap) return disconnect();
         ready = true;
         delay = 150;
         if (message.id === inFlight) {
@@ -189,10 +218,46 @@ export async function session(
     clearTimeout(retry);
     if (socket || failed || !navigator.onLine) return;
     const source = new WebSocket("/sync");
+    let head: number | undefined;
     socket = source;
     lastResponse = Date.now();
     source.onmessage = (event) => {
-      if (socket === source) receive(JSON.parse(event.data), source);
+      if (socket !== source) return;
+      try {
+        const message: Message = JSON.parse(event.data);
+        if (
+          message.protocol === editProtocol &&
+          message.state &&
+          Number.isSafeInteger(message.head)
+        ) {
+          head = message.head;
+          source.send(JSON.stringify(editProtocol));
+        }
+        if (head !== undefined) {
+          // Detect a missed final publication even when nobody writes again.
+          if (message.pong && message.head !== head) return disconnect();
+          if (message.status === "accepted") {
+            const revision =
+              message.delta?.revision ?? message.state?.revision ?? message.others?.[0]?.revision;
+            if (!revision || !Number.isSafeInteger(revision)) return disconnect();
+            if (revision <= head) return;
+            if (revision !== head + 1) return disconnect();
+            head = revision;
+          }
+        }
+        if (
+          message.delta &&
+          (message.status !== "accepted" ||
+            message.id !== message.delta.edit.id ||
+            !validChange(message.delta.edit))
+        )
+          return disconnect();
+        if (message.runId && message.status !== "conflict" && message.status !== "duplicate")
+          return disconnect();
+        receive(message, source);
+      } catch {
+        disconnect();
+      }
     };
     source.onclose = () => {
       if (socket === source) disconnect();

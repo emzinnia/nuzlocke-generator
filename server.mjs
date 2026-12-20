@@ -7,14 +7,8 @@ import { apiMiddleware } from "./http-api.mjs";
 import { inverse } from "./src/reverse.ts";
 import { memberById } from "./src/positions.ts";
 import { initial } from "./src/run.ts";
-import {
-  changedRun,
-  conflicts,
-  createRun,
-  target,
-  validChange,
-  maxRoster,
-} from "./src/library.ts";
+import { editProtocol } from "./src/publication.ts";
+import { changedRun, conflicts, createRun, target, validChange, maxRoster } from "./src/library.ts";
 
 const checkpointInterval = 128;
 // Older edits without a run ID belong to Red. Use the same expression for
@@ -109,6 +103,9 @@ export function openRun(path) {
   }
   return {
     runs,
+    get revision() {
+      return revision;
+    },
     get state() {
       return runs.get("red");
     },
@@ -128,7 +125,7 @@ export function openRun(path) {
         return { revision, id, action: action ?? "set", member, field, ref };
       });
     },
-    submit(edit, request) {
+    submit(edit, request, publish) {
       if (!validChange(edit)) return "invalid";
       const { id, member, field, value, base } = edit;
       const body = JSON.stringify(
@@ -173,6 +170,8 @@ export function openRun(path) {
       revision = next.revision;
       runs.set(next.id, next);
       sinceCheckpoint.set(next.id, count % checkpointInterval);
+      // Only publish after the edit, reversal and retry receipt are durable.
+      publish?.(edit, current?.revision ?? 0);
       return "accepted";
     },
   };
@@ -184,7 +183,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };
-  const everyone = (data) => sockets.clients.forEach((peer) => send(peer, data));
+  const incremental = new WeakSet();
   const update = (edit, status) => {
     const changed = run.runs.get(target(edit));
     return {
@@ -193,8 +192,26 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       status,
     };
   };
-  const publish = (edit) => everyone(update(edit, "accepted"));
-  const presence = () => everyone({ count: sockets.clients.size });
+  const publish = (edit, previous) => {
+    let full, compact;
+    for (const peer of sockets.clients) {
+      if (peer.readyState !== WebSocket.OPEN) continue;
+      if (incremental.has(peer) && edit.action !== "create") {
+        compact ??= JSON.stringify({
+          id: edit.id,
+          status: "accepted",
+          delta: { previous, revision: run.revision, edit },
+        });
+        peer.send(compact);
+      } else {
+        full ??= JSON.stringify(update(edit, "accepted"));
+        peer.send(full);
+      }
+    }
+  };
+  const presence = () => {
+    for (const peer of sockets.clients) send(peer, { count: sockets.clients.size });
+  };
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
     // Never accept cross-site WebSocket requests.
@@ -213,7 +230,12 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     peer.on("error", () => peer.terminate());
     peer.on("close", presence);
     // Keep state for existing single-run clients while they finish syncing.
-    send(peer, { state: run.state, others: [...run.runs.values()].filter((r) => r.id !== "red") });
+    send(peer, {
+      state: run.state,
+      others: [...run.runs.values()].filter((r) => r.id !== "red"),
+      protocol: editProtocol,
+      head: run.revision,
+    });
     presence();
     peer.on("message", (raw) => {
       let edit;
@@ -222,17 +244,24 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       } catch {
         return peer.close(1007);
       }
-      if (edit === "ping") return send(peer, { pong: true });
+      if (edit === editProtocol) return incremental.add(peer);
+      if (edit === "ping")
+        return send(
+          peer,
+          incremental.has(peer) ? { pong: true, head: run.revision } : { pong: true },
+        );
       let status;
       try {
-        status = run.submit(edit);
+        status = run.submit(edit, undefined, publish);
       } catch (error) {
         console.error("Run write failed", error);
         return peer.close(1011);
       }
       if (status === "invalid") return peer.close(1008);
-      if (status === "accepted") publish(edit);
-      else send(peer, update(edit, status));
+      if (status === "accepted") return;
+      if (!incremental.has(peer)) return send(peer, update(edit, status));
+      const runId = target(edit);
+      send(peer, { id: edit.id, status, runId, revision: run.runs.get(runId).revision });
     });
   });
   http.once("close", () => {
