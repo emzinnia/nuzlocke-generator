@@ -10,6 +10,7 @@ export function searchKey(text: string) {
 }
 
 export const partySize = 6;
+export const maxRoster = 8192;
 
 export const maxLevel = 255;
 export const maxName = 32;

@@ -1,9 +1,10 @@
+import { reversed, type Reverse } from "./reverse.ts";
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
 import { moveBase, validMoves, type MoveValues } from "./moves.ts";
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
-import { validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
+import { maxRoster, validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, validCustomGame, type Game, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import {
@@ -19,7 +20,7 @@ import {
   type Run,
 } from "./run.ts";
 
-export const maxRoster = 8192;
+export { maxRoster };
 
 export type Create = {
   action: "create";
@@ -41,6 +42,7 @@ export type Create = {
 };
 export type Change =
   | Edit
+  | Reverse
   | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
   | { action: "log"; id: string; runId: string; entry: Entry }
   | {
@@ -56,6 +58,7 @@ export type Change =
       id: string;
       runId: string;
       boxId?: string;
+      assign?: { member: string; base: string };
       name: string;
       style?: BoxStyle;
       base: string;
@@ -140,6 +143,8 @@ export function validChange(change: Change) {
     );
   }
   if (change.runId !== "red" && !uuid(change.runId)) return false;
+  if (change.action === "reverse")
+    return uuid(change.ref) && Array.isArray(change.patch?.parts) && change.patch.parts.length > 0;
   if (change.action === "moves") {
     if (typeof change.base !== "string" || !validMoves(change.values)) return false;
     const versions = change.base.split(",");
@@ -162,6 +167,14 @@ export function validChange(change: Change) {
     );
   }
   if (change.action === "box") {
+    if (
+      change.assign !== undefined &&
+      (!change.assign ||
+        change.boxId !== undefined ||
+        typeof change.assign.member !== "string" ||
+        !(change.assign.base === "" || uuid(change.assign.base)))
+    )
+      return false;
     if (change.style !== undefined && !validStyle(change.style)) return false;
     if (!validBoxName(change.name) || !isUUID(change.id)) return false;
     if (change.boxId === undefined) return change.base === "";
@@ -252,8 +265,15 @@ export function conflicts(run: Run, change: Change) {
       const member = run.members.find((m) => m.id === change.member);
       return !member || moveBase(member, change.values) !== change.base;
     }
+    if (change.action === "reverse") return !reversed(run, change.patch);
     if (change.action === "log") return !canLog(run, change.entry);
     if (change.action === "box") {
+      if (
+        change.assign &&
+        run.members.find((m) => m.id === change.assign!.member)?.versions.slot !==
+          change.assign.base
+      )
+        return true;
       if (change.boxId === undefined)
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
@@ -262,12 +282,21 @@ export function conflicts(run: Run, change: Change) {
     if (change.action === "game") return run.gameVersion !== change.base;
     return change.action === "rename" && run.titleVersion !== change.base;
   }
-  const member = run.members.find((m) => m.id === change.member)!;
-  return (member.versions[change.field] ?? "") !== change.base || occupied(run, change);
+  const member = run.members.find((m) => m.id === change.member);
+  return !member || (member.versions[change.field] ?? "") !== change.base || occupied(run, change);
 }
 
 export function applyChange(run: Run, change: Change) {
   if (!("action" in change)) return apply(run, change);
+  if (change.action === "reverse") {
+    const next = reversed(run, change.patch);
+    if (next) {
+      for (const key of ["customGame", "rules", "rulesVersion"] as const)
+        if (!(key in next)) delete run[key];
+      Object.assign(run, next);
+    }
+    return;
+  }
   if (change.action === "moves") {
     if (!run.members.some((m) => m.id === change.member)) return;
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])
@@ -332,13 +361,22 @@ export function applyChange(run: Run, change: Change) {
     const box = run.boxes.find((b) => b.id === (change.boxId ?? change.id));
     if (change.boxId === undefined) {
       // An unacknowledged creation can already be present after reconnecting.
-      if (!box && run.boxes.length < maxBoxes)
+      if (!box && run.boxes.length < maxBoxes) {
         run.boxes.push({
           id: change.id,
           name: change.name,
           ...(change.style && { style: change.style }),
           version: "",
         });
+        if (change.assign && run.members.some((m) => m.id === change.assign!.member))
+          apply(run, {
+            ...change.assign,
+            id: change.id,
+            runId: run.id,
+            field: "slot",
+            value: change.id,
+          });
+      }
     } else if (box) {
       box.name = change.name;
       if (change.style) box.style = change.style;

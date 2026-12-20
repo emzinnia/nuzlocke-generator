@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
+import { inverse } from "./src/reverse.ts";
 import { initial } from "./src/run.ts";
 import {
   applyChange,
@@ -21,6 +22,14 @@ export function openRun(path) {
       revision INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, body TEXT NOT NULL
     ) STRICT;`);
   const byId = db.prepare("SELECT body FROM edits WHERE id=?");
+  // Authorize only the exact inverse of an accepted operation. Persist it in
+  // the same transaction so offline undo still works after server restart.
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS reversals(id TEXT PRIMARY KEY, run TEXT NOT NULL, patch TEXT NOT NULL) STRICT",
+  );
+  const lookup = db.prepare("SELECT patch FROM reversals WHERE id=? AND run=?");
+  const remember = db.prepare("INSERT INTO reversals VALUES(?,?,?)");
+  const consume = db.prepare("DELETE FROM reversals WHERE id=?");
   const append = db.prepare("INSERT INTO edits (revision,id,body) VALUES(?,?,?)");
   // Historical edits without a run ID belong to the original Red run.
   const runs = new Map([["red", initial()]]);
@@ -55,7 +64,13 @@ export function openRun(path) {
       const current = runs.get(target(edit));
       if (edit.action !== "create") {
         if (!current) return "invalid";
-        if (!edit.action && !current.members.some((m) => m.id === edit.member)) return "invalid";
+        if (!edit.action && !current.members.some((m) => m.id === edit.member))
+          return byId.get(edit.member) ? "conflict" : "invalid";
+        if (
+          edit.action === "reverse" &&
+          lookup.get(edit.ref, edit.runId)?.patch !== JSON.stringify(edit.patch)
+        )
+          return "conflict";
         if (
           edit.action === "add" &&
           (current.members.length >= maxRoster || current.members.some((m) => m.id === edit.id))
@@ -65,7 +80,17 @@ export function openRun(path) {
       }
       const next = nextRun(edit);
       next.revision = revision + 1;
-      append.run(next.revision, id, body);
+      const patch = inverse(current, next, edit);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        append.run(next.revision, id, body);
+        if (edit.action === "reverse") consume.run(edit.ref);
+        if (patch.parts.length) remember.run(id, next.id, JSON.stringify(patch));
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
       revision = next.revision;
       runs.set(next.id, next);
       return "accepted";
