@@ -6,7 +6,7 @@ import { apiMiddleware } from "./http-api.mjs";
 import { inverse } from "./src/reverse.ts";
 import { initial } from "./src/run.ts";
 import {
-  applyChange,
+  changedRun,
   conflicts,
   createRun,
   target,
@@ -46,9 +46,7 @@ export function openRun(path) {
   let revision = 0;
   function nextRun(change) {
     if (change.action === "create") return createRun(change);
-    const run = structuredClone(runs.get(target(change)));
-    applyChange(run, change);
-    return run;
+    return changedRun(runs.get(target(change)), change);
   }
   for (const row of db.prepare("SELECT revision,body FROM edits ORDER BY revision").iterate()) {
     const run = nextRun(JSON.parse(row.body));

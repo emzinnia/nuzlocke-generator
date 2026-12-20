@@ -294,17 +294,50 @@ export function conflicts(run: Run, change: Change) {
   return !member || (member.versions[change.field] ?? "") !== change.base || occupied(run, change);
 }
 
-export function applyChange(run: Run, change: Change) {
-  if (!("action" in change)) return apply(run, change);
-  if (change.action === "reverse") {
-    const next = reversed(run, change.patch);
-    if (next) {
-      for (const key of ["customGame", "rules", "rulesVersion", "trainer", "trainerVersions"] as const)
-        if (!(key in next)) delete run[key];
-      Object.assign(run, next);
-    }
-    return;
+// The editor's optimistic view and the store's next revision must both leave
+// the confirmed run untouched. Keep the same write set during log replay.
+export function changedRun(current: Run, change: Change): Run {
+  const run = { ...current };
+  function copyMember(id: string) {
+    const index = current.members.findIndex((m) => m.id === id);
+    if (index < 0) return false;
+    if (run.members === current.members) run.members = current.members.slice();
+    run.members[index] = structuredClone(current.members[index]);
+    return true;
   }
+  if (!("action" in change) || change.action === "moves") {
+    if (!copyMember(change.member)) return run;
+    run.activity = current.activity.slice();
+    if ("field" in change && change.field === "cause" && current.journal)
+      run.journal = structuredClone(current.journal);
+  } else if (change.action === "reverse") {
+    return reversed(current, change.patch) ?? run;
+  } else if (change.action === "add") {
+    run.members = current.members.slice();
+    run.activity = current.activity.slice();
+  } else if (change.action === "trainer") {
+    if (current.trainer) run.trainer = { ...current.trainer };
+    if (current.trainerVersions) run.trainerVersions = { ...current.trainerVersions };
+  } else if (change.action === "box") {
+    run.boxes = current.boxes.map((b) => (b.id === change.boxId ? { ...b } : b));
+    if (change.assign) {
+      copyMember(change.assign.member);
+      run.activity = current.activity.slice();
+    }
+  } else if (change.action === "log") {
+    if (current.journal) run.journal = current.journal.slice();
+    if (change.entry.kind === "catch") run.members = current.members.slice();
+    if (change.entry.deaths?.length) {
+      run.boxes = current.boxes.slice();
+      for (const id of change.entry.deaths) copyMember(id);
+    }
+  }
+  applyChange(run, change);
+  return run;
+}
+
+function applyChange(run: Run, change: Exclude<Change, Reverse>) {
+  if (!("action" in change)) return apply(run, change);
   if (change.action === "moves") {
     if (!run.members.some((m) => m.id === change.member)) return;
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])

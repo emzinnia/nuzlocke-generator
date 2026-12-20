@@ -11,8 +11,15 @@ const id = () => crypto.randomUUID();
 const command = (edit) => ({ id: id(), runId: "red", ...edit });
 const field = (field, value, base = "", member = "pidgey") =>
   command({ field, value, base, member });
+// Exercise the whole undo suite with every previously committed row read-only.
+function freeze(value) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  Object.values(value).forEach(freeze);
+}
 function submit(db, change) {
   const before = db.runs.get(change.runId ?? change.id);
+  freeze(before);
   assert.equal(db.submit(change), "accepted", JSON.stringify(change));
   const after = db.runs.get(change.runId ?? change.id);
   return command({
@@ -22,6 +29,40 @@ function submit(db, change) {
     patch: inverse(before, after, change),
   });
 }
+test("edits share untouched rows and failed writes cannot leak into a saved run", (t) => {
+  const db = openRun(":memory:");
+  t.after(() => db.close());
+  const request = { key: id(), fingerprint: "first" };
+  assert.equal(db.submit(field("move1", "Gust"), request), "accepted");
+  const before = db.state;
+  const moves = command({
+    action: "moves",
+    member: "pidgey",
+    base: before.members[0].versions.move1 + ",",
+    values: { move1: "Peck", move2: "Gust" },
+  });
+  assert.throws(() => db.submit(moves, request), /UNIQUE constraint failed/);
+  assert.equal(db.state, before);
+  assert.deepEqual(before.members[0].details, { move1: "Gust" });
+  assert.equal(db.reversal("red", moves.id), undefined);
+  const undo = submit(db, moves);
+  assert.notEqual(db.state.members, before.members);
+  assert.notEqual(db.state.members[0].versions, before.members[0].versions);
+  assert.equal(db.state.members[1], before.members[1]);
+  assert.equal(db.state.boxes, before.boxes);
+  assert.deepEqual(db.state.members[0].details, moves.values);
+  assert.equal(db.submit({ ...moves, id: id() }), "conflict");
+  submit(db, undo);
+  assert.deepEqual(db.state.members, before.members);
+  assert.equal(db.state.members[1], before.members[1]);
+  const trainer = command({ action: "trainer", key: "name", value: "Leaf", base: "" });
+  submit(db, trainer);
+  const saved = db.state;
+  submit(db, { ...trainer, id: id(), value: "Blue", base: trainer.id });
+  assert.equal(saved.trainer.name, "Leaf");
+  assert.equal(db.state.members, saved.members);
+  assert.equal(db.state.trainer.name, "Blue");
+});
 test("reversals are scoped, exact, single-use and survive server restart", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "undo-edits-")),
     path = join(dir, "test.sqlite");

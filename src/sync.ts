@@ -1,5 +1,5 @@
 import { initial, occupied, type Run } from "./run.ts";
-import { applyChange, createRun, target, validChange, type Change } from "./library.ts";
+import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
 
 type Pending = Change & { conflict?: boolean };
 type Snapshot = { confirmed: Run; pending: Pending[] };
@@ -68,7 +68,7 @@ export async function session(
     const views = new Map<string, View>();
     for (const [id, snapshot] of saved) {
       const edits = writing.filter((e) => target(e) === id);
-      const run = structuredClone(snapshot.confirmed);
+      let run = snapshot.confirmed;
       const conflict = snapshot.pending.find((e) => e.conflict);
       for (const edit of [...snapshot.pending, ...edits]) {
         if (edit.conflict) continue;
@@ -77,7 +77,7 @@ export async function session(
           (!run.members.some((m) => m.id === edit.member) || occupied(run, edit))
         )
           continue;
-        applyChange(run, edit);
+        run = changedRun(run, edit);
       }
       const status = failed
         ? "Save failed"
