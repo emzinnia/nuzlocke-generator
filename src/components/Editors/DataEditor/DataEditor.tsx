@@ -2,7 +2,6 @@ import * as React from "react";
 import { connect, useStore } from "store/reactZustand";
 import {
     Button,
-    ButtonGroup,
     Dialog,
     Callout,
     TextArea,
@@ -971,77 +970,72 @@ export class DataEditorBase extends React.Component<
                     </div>
                 </Dialog>
 
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem", margin: "0.25rem" }}>
-                    <ButtonGroup>
-                        <Button
-                            data-testid="import-data-button"
-                            onClick={() => this.importState()}
-                            icon="import"
-                            intent={Intent.PRIMARY}
-                        >
-                            Import Data{" "}
-                            <HotkeyIndicator
-                                hotkey="i"
-                                showModifier={false}
-                                style={{ marginLeft: "0.35rem" }}
-                            />
-                        </Button>
-                        <Button
-                            data-testid="export-data-button"
-                            onClick={() => this.exportState(this.props.state)}
-                            icon="export"
-                        >
-                            Export Data{" "}
-                            <HotkeyIndicator
-                                hotkey="e"
-                                showModifier={false}
-                                style={{ marginLeft: "0.35rem" }}
-                            />
-                        </Button>
-                        <Button
-                            data-testid="share-run-button"
-                            onClick={() =>
-                                this.exportState(this.props.state, "share")
-                            }
-                            icon="share"
-                        >
-                            Share Run
-                        </Button>
-                        <Button
-                            icon="folder-open"
-                            data-testid="import-save-file-button"
-                            onClick={() => this.advancedImportRef.current?.openFileDialog()}
-                        >
-                            Import Save{" "}
-                            <HotkeyIndicator
-                                hotkey="o"
-                                showModifier={false}
-                                style={{ marginLeft: "0.35rem" }}
-                            />
-                        </Button>
-                    </ButtonGroup>
-
-                    <ButtonGroup>
-                        <Button
-                            intent={Intent.SUCCESS}
-                            onClick={this.writeAllData}
-                            icon="floppy-disk"
-                        >
-                            Force Save{" "}
-                            <HotkeyIndicator
-                                hotkey="s"
-                                showModifier={false}
-                                style={{ marginLeft: "0.35rem" }}
-                            />
-                        </Button>
-                        <Button
-                            icon="trash"
-                            onClick={this.toggleClearingData}
-                            intent={Intent.DANGER}
-                        >
-                            Clear All Data
-                        </Button>
-                    </ButtonGroup>
+                <div className="data-editor-actions">
+                    <Button
+                        data-testid="import-data-button"
+                        onClick={() => this.importState()}
+                        icon="import"
+                        intent={Intent.PRIMARY}
+                    >
+                        Import Data{" "}
+                        <HotkeyIndicator
+                            hotkey="i"
+                            showModifier={false}
+                            style={{ marginLeft: "0.35rem" }}
+                        />
+                    </Button>
+                    <Button
+                        data-testid="export-data-button"
+                        onClick={() => this.exportState(this.props.state)}
+                        icon="export"
+                    >
+                        Export Data{" "}
+                        <HotkeyIndicator
+                            hotkey="e"
+                            showModifier={false}
+                            style={{ marginLeft: "0.35rem" }}
+                        />
+                    </Button>
+                    <Button
+                        data-testid="share-run-button"
+                        onClick={() =>
+                            this.exportState(this.props.state, "share")
+                        }
+                        icon="share"
+                    >
+                        Share Run
+                    </Button>
+                    <Button
+                        icon="folder-open"
+                        data-testid="import-save-file-button"
+                        onClick={() => this.advancedImportRef.current?.openFileDialog()}
+                    >
+                        Import Save{" "}
+                        <HotkeyIndicator
+                            hotkey="o"
+                            showModifier={false}
+                            style={{ marginLeft: "0.35rem" }}
+                        />
+                    </Button>
+                    <Button
+                        intent={Intent.SUCCESS}
+                        onClick={this.writeAllData}
+                        icon="floppy-disk"
+                    >
+                        Force Save{" "}
+                        <HotkeyIndicator
+                            hotkey="s"
+                            showModifier={false}
+                            style={{ marginLeft: "0.35rem" }}
+                        />
+                    </Button>
+                    <Button
+                        icon="trash"
+                        onClick={this.toggleClearingData}
+                        intent={Intent.DANGER}
+                    >
+                        Clear All Data
+                    </Button>
                 </div>
 
                 <AdvancedImportOptions

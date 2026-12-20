@@ -139,6 +139,8 @@ export const AdvancedImportOptions = React.forwardRef<
                 >
                     <ButtonGroup>
                         <HTMLSelect
+                            aria-label="Save file format"
+                            fill
                             value={selectedGame}
                             onChange={handleGameChange}
                         >
@@ -158,14 +160,14 @@ export const AdvancedImportOptions = React.forwardRef<
                         >
                             Options
                         </Button>
-                        <Button
-                            onClick={() => fileInputRef.current?.click()}
-                            icon="document-open"
-                        >
-                            {fileName || "Choose .sav file..."}
-                        </Button>
                     </ButtonGroup>
 
+                    <Button
+                        onClick={() => fileInputRef.current?.click()}
+                        icon="document-open"
+                    >
+                        {fileName || "Choose .sav file..."}
+                    </Button>
                     <Button
                         icon="document"
                         data-testid="import-showdown-button"
