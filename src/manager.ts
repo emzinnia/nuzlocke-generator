@@ -291,6 +291,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
           game,
           customGame,
           rules: run?.rules,
+          trainer: run?.trainer,
         };
         if (run)
           change.copy = {
@@ -415,6 +416,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
         copy: save,
         customGame: save.customGame,
         rules: save.rules,
+        trainer: save.trainer,
       };
       if (!validChange(change)) throw Error("This save contains an unsupported Pokémon or roster.");
       const run = createRun(change);

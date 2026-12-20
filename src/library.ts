@@ -1,3 +1,4 @@
+import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { reversed, type Reverse } from "./reverse.ts";
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
@@ -29,6 +30,7 @@ export type Create = {
   game?: Game;
   customGame?: CustomGame;
   rules?: Rules;
+  trainer?: Trainer;
   starter?: string;
   copy?: {
     journal?: Entry[];
@@ -65,6 +67,7 @@ export type Change =
     }
   | Create
   | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; base: string }
+  | { action: "trainer"; id: string; runId: string; key: TrainerKey; value: string; base: string }
   | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
@@ -97,6 +100,7 @@ export function validChange(change: Change) {
   )
     return false;
   if (change.action === "create") {
+    if (change.trainer !== undefined && !validTrainer(change.trainer)) return false;
     if (change.rules !== undefined && !validRules(change.rules)) return false;
     if (!validTitle(change.title) || (change.game !== undefined && !isGame(change.game)))
       return false;
@@ -182,6 +186,8 @@ export function validChange(change: Change) {
       (change.boxId === "0" || isUUID(change.boxId)) && (change.base === "" || uuid(change.base))
     );
   }
+  if (change.action === "trainer")
+    return validTrainerField(change.key, change.value) && (change.base === "" || uuid(change.base));
   if (change.action === "rules")
     return validRules(change.rules) && (change.base === "" || uuid(change.base));
   if (change.action === "game")
@@ -199,6 +205,7 @@ export function createRun(change: Create): Run {
   run.title = change.title;
   run.game = change.game ?? "red";
   if (change.customGame) run.customGame = { ...change.customGame };
+  if (change.trainer) run.trainer = { ...change.trainer };
   if (change.rules) run.rules = structuredClone(change.rules);
   if (change.copy?.boxes)
     run.boxes = change.copy.boxes.map(({ id, name, style }) => ({
@@ -278,6 +285,7 @@ export function conflicts(run: Run, change: Change) {
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
+    if (change.action === "trainer") return (run.trainerVersions?.[change.key] ?? "") !== change.base;
     if (change.action === "rules") return (run.rulesVersion ?? "") !== change.base;
     if (change.action === "game") return run.gameVersion !== change.base;
     return change.action === "rename" && run.titleVersion !== change.base;
@@ -291,7 +299,7 @@ export function applyChange(run: Run, change: Change) {
   if (change.action === "reverse") {
     const next = reversed(run, change.patch);
     if (next) {
-      for (const key of ["customGame", "rules", "rulesVersion"] as const)
+      for (const key of ["customGame", "rules", "rulesVersion", "trainer", "trainerVersions"] as const)
         if (!(key in next)) delete run[key];
       Object.assign(run, next);
     }
@@ -382,6 +390,12 @@ export function applyChange(run: Run, change: Change) {
       if (change.style) box.style = change.style;
       box.version = change.id;
     }
+  } else if (change.action === "trainer") {
+    const trainer = (run.trainer ??= {});
+    if (change.value) trainer[change.key] = change.value;
+    else delete trainer[change.key];
+    if (!Object.keys(trainer).length) delete run.trainer;
+    (run.trainerVersions ??= {})[change.key] = change.id;
   } else if (change.action === "rules") {
     run.rules = structuredClone(change.rules);
     run.rulesVersion = change.id;

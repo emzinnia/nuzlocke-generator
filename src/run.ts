@@ -1,3 +1,4 @@
+import type { Trainer, TrainerKey } from "./trainer.ts";
 import { isDead, type Box } from "./box.ts";
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
 import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
@@ -37,6 +38,8 @@ export type Run = {
   gameVersion: string;
   customGame?: CustomGame;
   rules?: Rules;
+  trainer?: Trainer;
+  trainerVersions?: Partial<Record<TrainerKey, string>>;
   rulesVersion?: string;
   deleted: boolean;
   revision: number;

@@ -12,7 +12,7 @@ type Part = {
   table?: Table;
   id?: string;
   key?: string;
-  section?: "details" | "versions";
+  section?: "details" | "versions" | "trainer" | "trainerVersions";
   from: unknown;
   to: unknown;
 };
@@ -63,6 +63,9 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       const entry = after.journal?.findLast((e) => e.deaths?.includes(edit.member));
       if (entry) row("journal", entry.id);
     }
+  } else if (edit.action === "trainer") {
+    for (const section of ["trainer", "trainerVersions"] as const)
+      properties(after[section] ?? {}, before[section] ?? {}, [edit.key], { section });
   } else if (edit.action === "log") {
     row("journal", edit.id);
     if (edit.entry.kind === "catch") member(edit.id);
@@ -119,11 +122,16 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
       const m = next.members[index];
       target = section === "details" ? (m.details ??= {}) : section === "versions" ? m.versions : m;
       if (key === "slot" || key === "box") structural = true;
+    } else if (section === "trainer" || section === "trainerVersions") {
+      if (next[section] === run[section]) next[section] = { ...run[section] };
+      target = next[section]!;
     }
     if (!key || !equal(Reflect.get(target, key), from)) return;
     if (to === null) Reflect.deleteProperty(target, key);
     else Reflect.set(target, key, structuredClone(to));
   }
+  for (const section of ["trainer", "trainerVersions"] as const)
+    if (next[section] && !Object.keys(next[section]).length) delete next[section];
   for (const id of touched) {
     const m = next.members.find((m) => m.id === id)!;
     if (m.details && !Object.keys(m.details).length) delete m.details;
