@@ -1,74 +1,10 @@
 // npm run build && node --test tests/team.browser.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { join } from "node:path";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { chromium } from "playwright";
+import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
+import { fixture, synced } from "./browser-fixture.mjs";
 
-async function fixture(t) {
-  const dir = await mkdtemp(join(tmpdir(), "red-team-"));
-  const path = join(dir, "test.sqlite");
-  let url, child;
-  const start = async () => {
-    const port = url ? Number(new URL(url).port) : 0;
-    child = spawn(
-      process.execPath,
-      [
-        "--input-type=module",
-        "-e",
-        `
-    import {preview} from "vite";
-    const app=await preview({root:"src",preview:{host:"127.0.0.1",port:${port},strictPort:true}});
-    process.send(app.httpServer.address().port);
-  `,
-      ],
-      { env: { ...process.env, RUN_DB: path }, stdio: ["ignore", "ignore", "inherit", "ipc"] },
-    );
-    const [bound] = await Promise.race([
-      once(child, "message"),
-      once(child, "exit").then(([code]) => {
-        throw Error("Preview exited: " + code);
-      }),
-    ]);
-    url = "http://127.0.0.1:" + bound;
-  };
-  const stop = async () => {
-    if (!child || child.exitCode !== null || child.signalCode) return;
-    const exited = once(child, "exit");
-    child.kill("SIGKILL");
-    await exited;
-  };
-  let browser;
-  t.after(async () => {
-    await browser?.close();
-    await stop();
-    await rm(dir, { recursive: true, force: true });
-  });
-  await start();
-  browser = await chromium.launch({ channel: "chromium" });
-  const page = async (delay = 0, intercept) => {
-    const context = await browser.newContext();
-    const p = await context.newPage();
-    p.setDefaultTimeout(6000);
-    if (intercept) await p.routeWebSocket("**/sync", intercept);
-    else if (delay)
-      await p.routeWebSocket("**/sync", (socket) => {
-        const server = socket.connectToServer();
-        socket.onMessage((data) => setTimeout(() => server.send(data), delay));
-        server.onMessage((data) => setTimeout(() => socket.send(data), delay));
-      });
-    await p.goto(url);
-    await synced(p);
-    await p.locator("canvas").waitFor();
-    return p;
-  };
-  return { start, stop, page, path };
-}
-const synced = (p) => p.getByText("Synced", { exact: true }).waitFor();
 const level = (p, n) =>
   p.waitForFunction((n) => document.querySelector("#level").value === String(n), n);
 const rename = async (p, value) => {

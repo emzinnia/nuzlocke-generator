@@ -159,6 +159,8 @@ Click the version in the top right to read the latest notes or select a previous
 
 Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` with Playwright Chromium installed. [Team tests](tests/team.browser.mjs) use temporary profiles and databases. They cover offline reload, independent fields, conflicting names, a killed and restarted process, a fresh reader and a 20-edit burst with a dropped receipt.
 
+Run `npm run build && node --test tests/collaboration.browser.mjs` for the [four-editor recovery test](tests/collaboration.browser.mjs). Four writers cross the 128-edit checkpoint, race for one empty party slot and lose one receipt after commit. They save offline, undo, redo and reload across two service crashes. The test checks all 136 durable edits, SQLite integrity, party occupancy, a fresh reader and the HTTP API. Use `TEST_STORAGE_BROWSERS=all node --test tests/local-store.browser.mjs` to check the browser journal in Chromium, Firefox and WebKit.
+
 The timing check alternates 60 level clicks between two Chromium profiles on one machine. Playwright adds 20 ms in each direction per connection. It checks the control and rendered canvas label, then waits two animation callbacks to estimate a paint. The [separate-device acceptance test](docs/build-order.md#real-time-collaboration-proof) remains open.
 
 ## Assets and rendering
