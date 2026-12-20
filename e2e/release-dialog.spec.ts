@@ -1,27 +1,39 @@
 import { expect, test } from "@playwright/test";
 
+const delibird = {
+    id: 2,
+    version: "1.27.0",
+    timestamp: "2026-12-20",
+    note: "Use Share Run to copy a [run link](https://www.nuzlocke-generator.com/).",
+};
+
+const dondozo = {
+    id: 1,
+    version: "1.26.0",
+    timestamp: "2026-12-19",
+    note: "A new project, called [Pokéciv](https://pokeciv.com/), is now available in beta!",
+};
+
 for (const width of [1366, 390]) {
-    test(`Dondozo release links flow inline at ${width}px`, async ({ page }) => {
+    test(`Delibird and Dondozo release links flow inline at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        const note = {
-            id: 1,
-            version: "1.26.0",
-            timestamp: "2026-12-19",
-            note: "A new project, called [Pokéciv](https://pokeciv.com/), is now available in beta!",
-        };
-        await page.route("**/release/*", route =>
-            route.fulfill({ json: { payload: { notes: [note] } } }),
+        await page.route("**/release/latest", route =>
+            route.fulfill({ json: { payload: { notes: [delibird] } } }),
+        );
+        await page.route("**/release/all", route =>
+            route.fulfill({ json: { payload: { notes: [dondozo] } } }),
         );
         await page.goto("/");
+        await expect(page.getByTestId("release-dialog-button")).toContainText(delibird.version);
         const dialog = page.locator(".release-dialog");
         const mascot = dialog.getByAltText("mascot");
-        await expect(mascot).toHaveAttribute("src", /\/dondozo\.png$/);
+        await expect(mascot).toHaveAttribute("src", /\/delibird\.png$/);
         await expect.poll(() => mascot.evaluate(img => (img as HTMLImageElement).naturalWidth))
             .toBeGreaterThan(0);
-        const link = dialog.getByRole("link", { name: "Pokéciv" });
+        const link = dialog.getByRole("link", { name: "run link" });
         await expect(link).toHaveCSS("display", "inline");
         await dialog.getByRole("button", { name: "Previous Release Notes" }).click();
         await expect(dialog.locator("h4 img")).toHaveAttribute("src", /\/dondozo\.png$/);
-        await expect(link.last()).toHaveCSS("display", "inline");
+        await expect(dialog.getByRole("link", { name: "Pokéciv" })).toHaveCSS("display", "inline");
     });
 }

@@ -42,9 +42,12 @@ const darkrai = pokemonIcon("darkrai");
 const keldeo = pokemonIcon("keldeo");
 const tatsugiri = pokemonIcon("tatsugiri");
 const dondozo = pokemonIcon("dondozo");
+const delibird = pokemonIcon("delibird");
 
 export const getMascot = (v) => {
     switch (v) {
+        case "1.27":
+            return delibird;
         case "1.26":
             return dondozo;
         case "1.25":
