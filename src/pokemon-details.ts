@@ -2,9 +2,9 @@ import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
 import { dexNumber } from "./dex.ts";
-import speciesData from "../reference/species.json";
+import { speciesTypes } from "./species-types.ts";
 import { fieldSprite } from "./profile-sprites.ts";
-import { gameName } from "./games.ts";
+import { gameName, rosterGen } from "./games.ts";
 import {
   flags,
   labels,
@@ -199,13 +199,11 @@ export function pokemonDetails(client: () => Client) {
     const { species, details = {} } = member;
     dex.textContent = dexNumber(species);
     dex.hidden = !dex.textContent;
-    const reference: Record<string, { types: string[] }> = speciesData;
-    const [first, second] = Object.hasOwn(reference, species) ? reference[species].types : [];
+    const [first, second] = speciesTypes(species, rosterGen(run), details.form);
     const caught = run.journal?.find((e) => e.kind === "catch" && e.id === member.id);
     const defaults: Details = {
       type1: first,
-      // The reference table repeats the primary type for single-type species.
-      type2: first === second ? undefined : second,
+      type2: second,
       sprite: species,
       origin: gameName(run),
       met: caught?.step === "Starter" ? "Pallet Town" : caught?.step,

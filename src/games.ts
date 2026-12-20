@@ -138,6 +138,9 @@ export function validCustomGame(value: CustomGame) {
   );
 }
 
+export function rosterGen(run: GameChoice) {
+  return run.customGame?.gen ?? games[run.game].gen;
+}
 export function gameName(choice: GameChoice) {
   return choice.customGame?.name ?? games[choice.game].name;
 }

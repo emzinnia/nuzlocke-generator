@@ -1,3 +1,4 @@
+import { moveID, moveName } from "../move-catalog.ts";
 import { moveList } from "../moves.ts";
 import {
   battleRules,
@@ -19,7 +20,10 @@ const species = new Map(
   Object.entries(data.species).map(([name, entry]) => [searchKey(name), entry]),
 );
 const moves = new Map(
-  Object.entries(data.moves).map(([name, info]) => [searchKey(name), { name, ...info }]),
+  Object.entries(data.moves).map(([name, info]) => [
+    moveID(name),
+    { name: moveName(name, 1), ...info },
+  ]),
 );
 const chart: Record<string, Record<string, number>> = data.chart;
 export const types = Object.keys(chart).sort();
@@ -52,7 +56,7 @@ export function multiplier(attack: string, defense: string[], gen: Gen = 1) {
 }
 export function moveInfo(name: string, rules: Rules = battleRules("red")) {
   if (rules.gen !== 1) return laterMove(name, rules);
-  const move = moves.get(searchKey(name));
+  const move = moves.get(moveID(name));
   if (!move) return;
   let kind: string;
   if (["Bide", "Counter"].includes(move.name)) kind = "Return damage";
@@ -72,7 +76,7 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
   const recorded = moveList(d);
-  const moves = [...recorded];
+  const moves = recorded.map((name) => moveName(name, rules.gen));
   if (rules.gen !== 1 || rules.group === 2) {
     if (!moves.length) moves.push(...levelMoves(input.species, level, rules));
     if (rules.gen !== 1)
@@ -88,7 +92,8 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
   if (!moves.length && entry && rules.group !== 2) {
     for (const [at, name] of entry.learn) {
       if (Number(at) > level) break;
-      if (!moves.includes(String(name))) moves.push(String(name));
+      const label = moveName(String(name), rules.gen);
+      if (!moves.includes(label)) moves.push(label);
       if (moves.length > 4) moves.shift();
     }
   }
@@ -158,7 +163,7 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string)
     defense = Math.floor(defense / 4);
     if (!defense) return;
   }
-  if (move.name === "Explosion" || move.name === "Self-Destruct")
+  if (move.name === "Explosion" || moveID(move.name) === "selfdestruct")
     defense = Math.max(1, Math.floor(defense / 2));
   const level = Math.floor((2 * attacker.level) / 5) + 2;
   let max = Math.min(997, Math.floor((level * move.power * attack) / defense / 50)) + 2;

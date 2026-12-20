@@ -1,3 +1,4 @@
+import { moveID, moveName, moveType } from "../move-catalog.ts";
 import { games, type Game } from "../games.ts";
 import {
   Generations,
@@ -59,16 +60,20 @@ const groups: Record<Game, number> = {
 };
 const defaults = [0, 1, 3, 5, 8, 11, 15, 17, 20, 25];
 export function battleRules(game: Game, gen: Gen = games[game].gen) {
-  return { gen, group: games[game].gen === gen ? groups[game] : defaults[gen] };
+  return {
+    gen,
+    za: game === "legends-za" && gen === 9,
+    group: games[game].gen === gen ? groups[game] : defaults[gen],
+  };
 }
 export type Rules = ReturnType<typeof battleRules>;
 const learn: Record<number, Record<string, number>> = data.groups;
 const moves: Record<number, (string | number)[]> = data.moves;
 const ids = new Map(
-  Object.entries(moves).map(([id, entry]) => [searchKey(String(entry[0])), Number(id)]),
+  Object.entries(moves).map(([id, entry]) => [moveID(String(entry[0])), Number(id)]),
 );
 function moveDetails(name: string, group: number) {
-  const id = ids.get(searchKey(name));
+  const id = ids.get(moveID(name));
   if (!id) return {};
   let [, pp, accuracy] = moves[id];
   // Colosseum and XD are Gen III despite their later group IDs.
@@ -87,7 +92,7 @@ export function levelMoves(name: string, level: number, rules: Rules) {
   const set = data.sets[index] ?? [];
   const result: string[] = [];
   for (let i = 0; i < set.length && set[i] <= level; i += 2) {
-    const move = String(moves[set[i + 1]][0]);
+    const move = moveName(String(moves[set[i + 1]][0]), rules.gen);
     if (!result.includes(move)) result.push(move);
   }
   return result.slice(-4);
@@ -110,15 +115,15 @@ export function typeFactor(gen: Gen, attack: string, defense: string[]) {
 }
 export function laterMove(name: string, rules: Rules) {
   const gen = Generations.get(rules.gen);
-  const info = gen.moves.get(toID(name));
+  const info = gen.moves.get(toID(moveID(name)));
   if (!info) return;
   const move = new Move(gen, info.name);
   const kind = ["Guillotine", "Horn Drill", "Fissure", "Sheer Cold"].includes(move.name)
     ? "OHKO"
     : move.category;
   return {
-    name: String(move.name),
-    type: String(move.type),
+    name: moveName(move.name, rules.gen),
+    type: moveType(move.name, rules.gen, rules.za) ?? String(move.type),
     power: move.bp,
     kind,
     ...moveDetails(name, rules.group),
@@ -206,7 +211,7 @@ export function laterHit(
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
   const gen = attacker.gen;
-  const data = gen.moves.get(toID(name));
+  const data = gen.moves.get(toID(moveID(name)));
   if (!data || data.basePower <= 1 || data.category === "Status" || data.isZ || data.isMax) return;
   const move = new Move(gen, data.name, {
     hits: 1,

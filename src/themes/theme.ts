@@ -1,9 +1,10 @@
-import { moveList } from "../moves.ts";
+import { moveList, splitMoves } from "../moves.ts";
 import { dexNumber } from "../dex.ts";
-import { gameName } from "../games.ts";
+import { gameName, rosterGen } from "../games.ts";
 import { labels, flags, stats, columns, isDetail } from "../profile.ts";
 import { deathFor, type Run, type Member } from "../run.ts";
-import species from "../../reference/species.json" with { type: "json" };
+import { moveName } from "../move-catalog.ts";
+import { speciesTypes } from "../species-types.ts";
 
 export const fieldGroups = {
   Pokémon: [
@@ -171,12 +172,12 @@ export function readTheme(input: unknown): Theme | undefined {
 }
 
 // Only explicitly requested details are copied into the exported design.
-const reference: Record<string, { types: string[] }> = species;
 export function cardData(run: Run, m: Member, detail: string, fields: CardField[] = []) {
   const d = m.details ?? {};
-  const base = Object.hasOwn(reference, m.species) ? reference[m.species].types : [];
+  const gen = rosterGen(run);
+  const base = speciesTypes(m.species, gen, d.form);
   const type1 = d.type1 || base[0];
-  const type2 = d.type2 || (base[1] !== base[0] ? base[1] : undefined);
+  const type2 = d.type2 || base[1];
   const types = [...new Set([type1, type2].filter((t) => t && t !== "None"))].join(" / ");
   const dex = dexNumber(m.species);
   const caught = run.journal?.find((e) => e.kind === "catch" && e.id === m.id);
@@ -198,7 +199,16 @@ export function cardData(run: Run, m: Member, detail: string, fields: CardField[
     metLevel: d.metLevel || caught?.level?.toString(),
     method: d.method || caught?.method,
     cause: deathFor(run, m.id)?.causes?.[m.id],
-    moves: moveList(d).join(" · "),
+    moves: moveList(d)
+      .map((name) => moveName(name, gen))
+      .join(" · "),
+    move1: moveName(d.move1 ?? "", gen),
+    move2: moveName(d.move2 ?? "", gen),
+    move3: moveName(d.move3 ?? "", gen),
+    move4: moveName(d.move4 ?? "", gen),
+    extraMoves: splitMoves(d.extraMoves ?? "")
+      .map((name) => moveName(name, gen))
+      .join(", "),
   };
   const valueFor = (key: string) =>
     Object.hasOwn(values, key) ? (values[key] ?? "") : isDetail(key) ? (d[key] ?? "") : "";

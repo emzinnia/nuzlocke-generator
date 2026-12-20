@@ -1,3 +1,4 @@
+import { moveChoices, moveName } from "./move-catalog.ts";
 import { moveList } from "./moves.ts";
 import { dexNumber } from "./dex.ts";
 import names from "../reference/pokemon.json";
@@ -9,7 +10,7 @@ import natures from "../reference/natures.json";
 import balls from "../reference/pokeballs.json";
 import locations from "../reference/locations.json";
 import { badgeNames, fieldSprite } from "./profile-sprites.ts";
-import { games, gameName } from "./games.ts";
+import { games, gameName, rosterGen } from "./games.ts";
 import { badges } from "./red/journey.ts";
 import { artFor } from "./appearance.ts";
 import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
@@ -23,9 +24,6 @@ const species = names.map((value, i) => ({
   icon: artFor(value).icon,
 }));
 const types = [...Object.keys(movesByType), "Stellar"];
-const moves = Object.entries(movesByType)
-  .flatMap(([hint, values]) => values.map((value) => ({ value, hint })))
-  .sort((a, b) => a.value.localeCompare(b.value));
 const areas = Object.entries(locations.locations).flatMap(([hint, values]) =>
   values.map((value) => ({ value, hint })),
 );
@@ -58,25 +56,17 @@ const catalog = {
     "Good Rod",
     "Super Rod",
   ],
-  cause: [
-    "Critical hit",
-    "Poison",
-    "Recoil",
-    "Confusion",
-    "Burn",
-    "Self-Destruct",
-    "Explosion",
-    "Destiny Bond",
-    "Perish Song",
-    ...moves,
-  ],
+  cause: ["Critical hit", "Poison", "Recoil", "Confusion", "Burn"],
   status: ["Active", "Boxed", "Dead", "Retired", "Champion", "Traded", "Released"],
   badges: badgeNames,
   checkpoints: ["First catch", "Evolution", "Hall of Fame", ...badgeNames],
 };
-export const moveTypes = new Map(moves.map((m) => [m.value.toLowerCase(), m.hint]));
 export function moveSuggestions(run: Run) {
-  return [...moves, ...run.members.flatMap((m) => moveList(m.details))];
+  const gen = rosterGen(run);
+  return [
+    ...moveChoices(gen, run.game === "legends-za" && gen === 9),
+    ...run.members.flatMap((m) => moveList(m.details).map((name) => moveName(name, gen))),
+  ];
 }
 const typeFields: DetailKey[] = ["type1", "type2", "teraType"];
 const multiple = (key: Field) => key === "badges" || key === "checkpoints";
@@ -115,7 +105,11 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
         icon: artFor(m.species, m.details).icon,
       }));
   if (key === "cause")
-    return [...journal.flatMap((e) => Object.values(e.causes ?? {})), ...catalog.cause];
+    return [
+      ...journal.flatMap((e) => Object.values(e.causes ?? {})),
+      ...catalog.cause,
+      ...moveSuggestions(run),
+    ];
   if (key === "species") return [...species, ...roster.map((m) => m.species)];
   if (key === "level" || key === "slot") return [];
   const preferred: Suggestion[] = [];

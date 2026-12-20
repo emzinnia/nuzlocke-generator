@@ -139,9 +139,7 @@ export function autocomplete(
     else input.blur();
   }
   list.onmousedown = (event) => event.preventDefault();
-  input.addEventListener("focus", () => {
-    // Observe visibility only after a newly focused field has scrolled into view.
-    input.scrollIntoView({ block: "nearest", inline: "nearest" });
+  function refresh() {
     const seen = new Set<string>();
     options = [];
     for (const item of choices()) {
@@ -150,7 +148,12 @@ export function autocomplete(
       seen.add(choice.value);
       options.push({ choice, name: normalize(choice.value), alias: normalize(choice.alias ?? "") });
     }
-    if (!onPick) show();
+    if (!onPick || tracking) show();
+  }
+  input.addEventListener("focus", () => {
+    // Observe visibility only after a newly focused field has scrolled into view.
+    input.scrollIntoView({ block: "nearest", inline: "nearest" });
+    refresh();
   });
   input.addEventListener("input", () => (onPick && !input.value ? close() : show()));
   input.addEventListener("click", () => {
@@ -188,5 +191,5 @@ export function autocomplete(
       input.value = prefix + results[active].value;
     }
   });
-  return close;
+  return { close, refresh };
 }

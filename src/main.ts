@@ -11,7 +11,8 @@ import { addPokemon } from "./add-pokemon.ts";
 import { artFor } from "./appearance.ts";
 import { locations } from "./locations.ts";
 import { themeSettings } from "./ui/theme.ts";
-import { describeGame } from "./games.ts";
+import { moveName } from "./move-catalog.ts";
+import { describeGame, rosterGen } from "./games.ts";
 import { describeRules } from "./rulesets.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
@@ -254,8 +255,12 @@ function display(next: View) {
     find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, "");
   } else if (edit && "action" in edit && edit.action === "moves") {
     const current = view.confirmed.members.find((m) => m.id === edit.member);
-    const shared = moveList(current?.details).join(", ") || "None";
-    const mine = moveList({ ...current?.details, ...edit.values }).join(", ") || "None";
+    const label = (raw: string) => moveName(raw, rosterGen(view.run));
+    const shared = moveList(current?.details).map(label).join(", ") || "None";
+    const mine =
+      moveList({ ...current?.details, ...edit.values })
+        .map(label)
+        .join(", ") || "None";
     find("#conflict p").textContent = current
       ? current.species + " · Moves · Shared: " + shared + ". Yours: " + mine + "."
       : "This Pokémon is no longer available.";

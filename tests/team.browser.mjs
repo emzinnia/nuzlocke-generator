@@ -2754,3 +2754,71 @@ test("Credits lists contributors and the fan disclaimer offline and returns focu
     assert.ok(await menu.evaluate((el) => el === document.activeElement));
   }
 });
+
+test("Move spelling and type follow a game switch in tags, autocomplete and Analysis offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  const game = async (id) => {
+    await p.locator("#game-version").click();
+    await p.locator('#game-results [data-game="' + id + '"]').click();
+  };
+  const tab = (name) => p.getByRole("tab", { name, exact: true }).click();
+  const input = p.locator("#move-input");
+  const option = (name) => p.getByRole("option", { name, exact: true });
+  const tags = p.locator(".move-name-button");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await game("black");
+  await tab("Info");
+  await p.locator('#profile [name="species"]').fill("Clefairy");
+  await option("Clefairy").click();
+  assert.equal(await p.locator("#member-types").innerText(), "Normal");
+  await tab("Battle");
+  await input.fill("Charm");
+  assert.equal(await option("Charm").getAttribute("aria-description"), "Normal");
+  await option("Charm").click();
+  await input.fill("feint");
+  await option("Faint Attack").click();
+  await input.fill("Vice Grip, Custom Spark");
+  await input.press("Enter");
+  const color = () =>
+    tags.first().evaluate((el) => el.parentElement.style.getPropertyValue("--type"));
+  const normal = await color();
+  assert.match(await tags.first().getAttribute("data-tooltip"), /^Normal/);
+  assert.deepEqual(await tags.allTextContents(), [
+    "Charm",
+    "Faint Attack",
+    "ViceGrip",
+    "Custom Spark",
+  ]);
+  await game("x");
+  assert.equal(await p.locator("#member-types").innerText(), "Fairy");
+  assert.notEqual(await color(), normal);
+  assert.match(await tags.first().getAttribute("data-tooltip"), /^Fairy/);
+  assert.deepEqual(await tags.allTextContents(), [
+    "Charm",
+    "Feint Attack",
+    "Vice Grip",
+    "Custom Spark",
+  ]);
+  await input.fill("faint");
+  assert.equal(await option("Feint Attack").getAttribute("aria-description"), "Dark");
+  await input.press("Escape");
+  await input.press("Escape");
+  await p.locator("#analysis").click();
+  const scout = p.locator("#scout-moves");
+  await scout.fill("Charm, Faint Attack");
+  await scout.press("Enter");
+  const foe = p.locator("#match-analysis .move-list").last();
+  assert.match(await foe.innerText(), /Fairy\s*Charm/);
+  assert.match(await foe.innerText(), /Feint Attack/);
+  await p.locator("#match-analysis").getByLabel("Close analysis").click();
+  await game("black");
+  assert.equal(await color(), normal);
+  assert.deepEqual(await tags.allTextContents(), [
+    "Charm",
+    "Faint Attack",
+    "ViceGrip",
+    "Custom Spark",
+  ]);
+});

@@ -1,4 +1,5 @@
-import { Generations } from "@smogon/calc";
+import { moveChoices, moveID } from "../move-catalog.ts";
+import { Generations, toID } from "@smogon/calc";
 import { battleRules, type Gen } from "./generations.ts";
 import { games, genName, generations } from "../games.ts";
 import { autocomplete } from "../ui/autocomplete.ts";
@@ -47,8 +48,8 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   autocomplete(
     moves,
     () =>
-      Array.from(Generations.get(rules.gen).moves, (m) => String(m.name)).filter(
-        (n) => n !== "(No Move)",
+      moveChoices(rules.gen, rules.za).filter((m) =>
+        Generations.get(rules.gen).moves.get(toID(moveID(m.value))),
       ),
     true,
   );
@@ -67,9 +68,10 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
     };
   }
   function update(next: Run, opening: boolean) {
+    const gameChanged = run?.game !== next.game || run?.customGame?.name !== next.customGame?.name;
     run = next;
     const guided = run.game === "red" && !run.customGame;
-    if (opening) {
+    if (opening || gameChanged) {
       const nextKey = "battle-gen:" + JSON.stringify([run.id, run.game, run.customGame?.name]);
       if (key !== nextKey) {
         key = nextKey;

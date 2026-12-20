@@ -1,6 +1,8 @@
+import { rosterGen } from "./games.ts";
 import { autocomplete } from "./ui/autocomplete.ts";
 import { moveList, moveBase, movePatch, splitMoves, validMoves } from "./moves.ts";
-import { moveSuggestions, moveTypes } from "./pokemon-suggestions.ts";
+import { moveName, moveType } from "./move-catalog.ts";
+import { moveSuggestions } from "./pokemon-suggestions.ts";
 import { tint } from "./utils/type-color.ts";
 import type { Run, Member } from "./run.ts";
 import type { Client } from "./sync.ts";
@@ -29,10 +31,10 @@ export function moveInput(client: () => Client) {
   let previous: string[] = [];
   const reveal = () => input.scrollIntoView({ block: "nearest", inline: "nearest" });
   input.addEventListener("input", reveal);
-  const close = autocomplete(input, () => moveSuggestions(run), false, commit);
+  const suggestions = autocomplete(input, () => moveSuggestions(run), false, commit);
 
   function reset() {
-    close();
+    suggestions.close();
     input.value = "";
     editing = undefined;
     field.querySelector(".editing")?.classList.remove("editing");
@@ -65,6 +67,14 @@ export function moveInput(client: () => Client) {
     }
     const source = editing?.source ?? member;
     const list = moveList(source.details);
+    if (
+      editing &&
+      entries.length === 1 &&
+      entries[0] === moveName(list[editing.index], rosterGen(run))
+    ) {
+      reset();
+      return;
+    }
     if (editing) list.splice(editing.index, 1, ...entries);
     else list.push(...entries);
     if (save(source, list)) {
@@ -121,10 +131,12 @@ export function moveInput(client: () => Client) {
     list.splice(to, 0, ...list.splice(from, 1));
     if (save(member, list)) focusTag(to);
   }
-  function tag(name: string, index: number) {
+  function tag(raw: string, index: number) {
     const chip = document.createElement("span");
     chip.className = "move-chip";
-    const type = moveTypes.get(name.toLowerCase());
+    const gen = rosterGen(run);
+    const name = moveName(raw, gen);
+    const type = moveType(raw, gen, run.game === "legends-za" && gen === 9);
     tint(chip, type);
     const edit = document.createElement("button");
     edit.type = "button";
@@ -165,9 +177,14 @@ export function moveInput(client: () => Client) {
 
   function show(next: Run, current: Member) {
     const switched = run?.id !== next.id || member?.id !== current.id;
+    const changedGame = run?.game !== next.game || run?.customGame?.gen !== next.customGame?.gen;
     run = next;
     member = current;
     if (switched) reset();
+    if (changedGame) {
+      previous = [];
+      if (document.activeElement === input) suggestions.refresh();
+    }
     const list = moveList(current.details);
     // Keep unchanged buttons mounted when a pending draft saves on blur,
     // so a click on another tag still reaches its target.
