@@ -23,6 +23,7 @@ test("share a snapshot, preview on a phone and save alongside the recipient's ow
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/?private=omit#old");
     await page.locator(".game-editor select").first().selectOption("Crystal");
+    await page.getByLabel("Boxed Pokémon per line").fill("4");
     await page.getByPlaceholder("Trainer Name").fill("Kris ✨");
     await page.getByPlaceholder("Missing No.").fill("Cyndaquil");
     await page.getByTestId("share-run-button").click();
@@ -62,6 +63,7 @@ test("share a snapshot, preview on a phone and save alongside the recipient's ow
         await expect(recipient).toHaveURL("http://localhost:8080/");
         await recipient.reload();
         await expect(recipient.getByPlaceholder("Trainer Name")).toHaveValue("Kris ✨");
+        await expect(recipient.getByLabel("Boxed Pokémon per line")).toHaveValue("4");
         const after = await savedRuns(recipient);
         expect(after.current).not.toBe(original.current);
         expect(after.entries).toEqual([

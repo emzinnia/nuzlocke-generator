@@ -47,6 +47,12 @@ const portableStyle = (style: Partial<State["style"]>) => {
                     result.statsOptions[option] = value[option];
                 }
             }
+        } else if (key === "boxedPokemonPerLine") {
+            // Number fields are stored as strings after editing, including in older saves.
+            const count = typeof value === "string" ? Number(value) : value;
+            if (Number.isInteger(count) && count >= 1 && count <= 20) {
+                result.boxedPokemonPerLine = count;
+            }
         } else if (key.endsWith("Color")) {
             if (typeof value === "string" && /^(#[\da-f]{3,8}|rgba?\([\d.,% ]+\))$/i.test(value)) {
                 result[key] = value;
