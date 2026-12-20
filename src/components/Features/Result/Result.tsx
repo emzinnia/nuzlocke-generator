@@ -52,6 +52,7 @@ async function load() {
 }
 
 interface ResultProps {
+    preview?: boolean;
     pokemon: Pokemon[];
     game: State["game"];
     trainer: Trainer;
@@ -491,29 +492,31 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
 
         return (
             <div
-                onWheel={this.onZoom}
-                onMouseMove={this.onPan}
-                onDoubleClick={this.resetPan}
+                onWheel={this.props.preview ? undefined : this.onZoom}
+                onMouseMove={this.props.preview ? undefined : this.onPan}
+                onDoubleClick={this.props.preview ? undefined : this.resetPan}
                 className="hide-scrollbars"
                 style={{ width: "100%", overflowY: "scroll" }}
             >
-                <TypeMatchupDialog />
+                {!this.props.preview && <TypeMatchupDialog />}
                 {isMobile() && editor.showResultInMobile && (
                     <div className={Classes.OVERLAY_BACKDROP}></div>
                 )}
                 <ErrorBoundary>
-                    <TopBar
-                        isDownloading={this.state.isDownloading}
-                        onClickDownload={() => this.toImage()}
-                    >
-                        <TopBarItems
-                            editorDarkMode={this.props.style.editorDarkMode}
-                            setZoomLevel={(zoomLevel) =>
-                                this.setState({ zoomLevel })
-                            }
-                            currentZoomLevel={this.state.zoomLevel}
-                        />
-                    </TopBar>
+                    {!this.props.preview && (
+                        <TopBar
+                            isDownloading={this.state.isDownloading}
+                            onClickDownload={() => this.toImage()}
+                        >
+                            <TopBarItems
+                                editorDarkMode={this.props.style.editorDarkMode}
+                                setZoomLevel={(zoomLevel) =>
+                                    this.setState({ zoomLevel })
+                                }
+                                currentZoomLevel={this.state.zoomLevel}
+                            />
+                        </TopBar>
+                    )}
                     <style>
                         {`
                             .result {

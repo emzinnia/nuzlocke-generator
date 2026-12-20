@@ -20,6 +20,20 @@ https://nuzlocke-generator.com/
 
 If you have ideas for features of fixes, please tell me! I want to make this app as useful as possible.
 
+## Sharing a run
+
+In **Data**, choose **Share Run** and then **Copy Link**. The URL contains a
+compressed snapshot of the active run, including notes and hidden Pokémon.
+Anyone with the link can preview it or use **Save a Copy** to add it to their
+own saves. Later edits stay on each person's device.
+
+The snapshot travels in the URL fragment. No account or server storage is
+required. Long links can exceed chat limits, so the dialog also offers a
+shorter link with the visible team and trainer. That option omits the boxes,
+extra notes and raw save stats. Links exclude other saves, editing history,
+custom CSS and HTML. The preview uses built-in artwork. For a full JSON backup,
+use **Export Data**.
+
 ## Translations
 
 The app is currently English-only. See [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) for the current translation status and contribution path.

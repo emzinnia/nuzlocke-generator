@@ -27,6 +27,7 @@ import {
 } from "utils";
 import { DeleteAlert } from "./DeleteAlert";
 import { AdvancedImportOptions } from "./AdvancedImportOptions";
+import { ShareRunButton } from "./ShareRunButton";
 import { isEmpty } from "utils/isEmpty";
 import { showToast } from "components/Common/Shared/appToaster";
 import {
@@ -63,7 +64,7 @@ export interface DataEditorState {
     isOpen: boolean;
     isClearAllDataOpen: boolean;
     isShowdownOpen: boolean;
-    mode: "import" | "export" | "share";
+    mode: "import" | "export";
     data: string;
     showdownData: string;
     showdownGeneration: Generation;
@@ -355,17 +356,12 @@ export class DataEditorBase extends React.Component<
         this.setState({ isOpen: true });
     };
 
-    private exportState = (
-        state: State,
-        mode: DataEditorState["mode"] = "export",
-    ) => {
+    private exportState = () => {
         this.setState({
-            mode,
-        });
-        this.setState({ isOpen: true });
-        this.setState({
+            mode: "export",
+            isOpen: true,
             href: `data:text/plain;charset=utf-8,${encodeURIComponent(
-                serializeNuzlockeJson(state),
+                serializeNuzlockeJson(this.props.state),
             )}`,
         });
     };
@@ -375,9 +371,7 @@ export class DataEditorBase extends React.Component<
             this.props?.state?.trainer?.title?.toLowerCase().replace(/\s/g, "-") ||
             this.props?.state?.game?.name?.toLowerCase().replace(/\s/g, "-") ||
             "";
-        const prefix = this.state.mode === "share" ? "shared_nuzlocke" : "nuzlocke";
-
-        return `${prefix}_${slug}_${uuid().slice(0, 4)}.json`;
+        return `nuzlocke_${slug}_${uuid().slice(0, 4)}.json`;
     };
 
     private getExportedJsonPreview = () =>
@@ -770,9 +764,7 @@ export class DataEditorBase extends React.Component<
                     title={
                         this.state.mode === "import"
                             ? "Import Nuzlocke Save"
-                            : this.state.mode === "share"
-                              ? "Share Nuzlocke Save"
-                              : "Exported Nuzlocke Save"
+                            : "Exported Nuzlocke Save"
                     }
                     className={
                         this.props.state.style.editorDarkMode
@@ -783,11 +775,7 @@ export class DataEditorBase extends React.Component<
                 >
                     {this.state.mode !== "import" ? (
                         <>
-                            <Callout intent={this.state.mode === "share" ? Intent.PRIMARY : Intent.NONE}>
-                                {this.state.mode === "share"
-                                    ? "Download this file and send it to another person. Importing creates a local copy; edits do not stay synced between browsers."
-                                    : "Copy this and paste it somewhere safe!"}
-                            </Callout>
+                            <Callout>Copy this and paste it somewhere safe!</Callout>
                             <div
                                 style={{ height: "40vh", overflow: "auto" }}
                                 className={cx(
@@ -811,9 +799,7 @@ export class DataEditorBase extends React.Component<
                                         icon={"download"}
                                         intent={Intent.PRIMARY}
                                     >
-                                        {this.state.mode === "share"
-                                            ? "Download Shared Run"
-                                            : "Download"}
+                                        Download
                                     </Button>
                                 </a>
                             </div>
@@ -986,7 +972,7 @@ export class DataEditorBase extends React.Component<
                     </Button>
                     <Button
                         data-testid="export-data-button"
-                        onClick={() => this.exportState(this.props.state)}
+                        onClick={this.exportState}
                         icon="export"
                     >
                         Export Data{" "}
@@ -996,15 +982,7 @@ export class DataEditorBase extends React.Component<
                             style={{ marginLeft: "0.35rem" }}
                         />
                     </Button>
-                    <Button
-                        data-testid="share-run-button"
-                        onClick={() =>
-                            this.exportState(this.props.state, "share")
-                        }
-                        icon="share"
-                    >
-                        Share Run
-                    </Button>
+                    <ShareRunButton />
                     <Button
                         icon="folder-open"
                         data-testid="import-save-file-button"
