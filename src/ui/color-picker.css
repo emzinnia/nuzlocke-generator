@@ -20,7 +20,7 @@ button.color-well {
     0 0 0 1px var(--surface),
     0 0 0 2px var(--line);
 }
-.color-well:is([aria-expanded="true"], :hover)::before {
+.color-well:not(:focus-visible):is([aria-expanded="true"], :hover)::before {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
@@ -284,7 +284,9 @@ button.color-well {
 @container (width < 355px) {
   .style-colors .color-well {
     flex-direction: column;
-    height: 48px;
-    gap: 5px;
+    height: auto;
+    padding-block: 6px;
+    line-height: 16px;
+    gap: 6px;
   }
 }
