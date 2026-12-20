@@ -114,7 +114,9 @@ The result contains an optional `.heading` with `.title` and `.game`, then `.par
 
 **Download PNG** saves the whole party portrait, including pending local edits, regardless of pan or zoom. The standard 1440 × 1080 canvas grows vertically to fit the selected fields. Exceptionally tall images scale down proportionally to a maximum height of 10,000 pixels.
 
-The original Pokémon Red run and pending edits carry over automatically. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite` and rebuilds the team from committed edits on startup. Stop the server and run `npm start` again to resume.
+The original Pokémon Red run and pending edits carry over automatically. Everyone who can connect can edit. Keep it on loopback. It has no accounts, invitations or remote hosting. One server process owns `.local/red.sqlite`. Stop the server and run `npm start` again to resume.
+
+The server saves a compressed checkpoint every 128 committed changes to each run. On restart it loads each checkpoint and replays the later edits. It keeps the full history, API retry receipts and undo records. Older databases upgrade automatically. A missing or damaged checkpoint can be rebuilt from the history.
 
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
 

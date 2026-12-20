@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
@@ -14,6 +15,22 @@ import {
   maxRoster,
 } from "./src/library.ts";
 
+const checkpointInterval = 128;
+// Older edits without a run ID belong to Red. Use the same expression for
+// history and replay so both can seek directly to a particular run's tail.
+const creation = "json_extract(body, '$.action') = 'create'";
+const subject = `CASE WHEN ${creation} THEN id ELSE coalesce(json_extract(body, '$.runId'),'red') END`;
+
+function decodeCheckpoint(id, row) {
+  if (!row) return;
+  try {
+    const run = JSON.parse(zstdDecompressSync(row.payload).toString());
+    if (run.id === id && run.revision === row.revision) return run;
+  } catch {
+    // A truncated or damaged cache can always be rebuilt from the full log.
+  }
+}
+
 export function openRun(path) {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -21,6 +38,12 @@ export function openRun(path) {
     PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS edits(
       revision INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, body TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS edits_by_run ON edits(${subject}, revision);
+    CREATE INDEX IF NOT EXISTS creations ON edits(revision) WHERE ${creation};
+    CREATE TABLE IF NOT EXISTS run_checkpoints(
+      run TEXT PRIMARY KEY, revision INTEGER NOT NULL, edit TEXT NOT NULL,
+      format INTEGER NOT NULL, payload BLOB NOT NULL
     ) STRICT;`);
   // Store retry receipts atomically with the edit, even when a retry arrives after a restart.
   db.exec(
@@ -29,7 +52,7 @@ export function openRun(path) {
   const receipt = db.prepare("SELECT * FROM api_requests WHERE key=?");
   const rememberRequest = db.prepare("INSERT INTO api_requests VALUES(?,?,?,?,?)");
   const history = db.prepare(
-    "SELECT revision, id, body FROM edits WHERE revision > ? AND CASE WHEN json_extract(body, '$.action') = 'create' THEN id ELSE coalesce(json_extract(body, '$.runId'),'red') END = ? ORDER BY revision LIMIT 100",
+    `SELECT revision, id, body FROM edits WHERE revision > ? AND ${subject} = ? ORDER BY revision LIMIT 100`,
   );
   const byId = db.prepare("SELECT body FROM edits WHERE id=?");
   // Authorize only the exact inverse of an accepted operation. Persist it in
@@ -41,17 +64,47 @@ export function openRun(path) {
   const remember = db.prepare("INSERT INTO reversals VALUES(?,?,?)");
   const consume = db.prepare("DELETE FROM reversals WHERE id=?");
   const append = db.prepare("INSERT INTO edits (revision,id,body) VALUES(?,?,?)");
-  // Historical edits without a run ID belong to the original Red run.
+  // Keep edits, receipts and undo records intact. Only the latest snapshot
+  // per run is needed. Its revision and edit ID must still match the log.
+  const cached = db.prepare(`SELECT c.revision,c.payload FROM run_checkpoints c
+    JOIN edits e ON e.revision=c.revision AND e.id=c.edit WHERE c.run=? AND c.format=1`);
+  const save = db.prepare("INSERT OR REPLACE INTO run_checkpoints VALUES(?,?,?,1,?)");
+  function checkpoint(run, edit) {
+    const payload = zstdCompressSync(JSON.stringify(run), {
+      params: { [constants.ZSTD_c_compressionLevel]: 1, [constants.ZSTD_c_checksumFlag]: 1 },
+    });
+    save.run(run.id, run.revision, edit, payload);
+  }
+  const tail = db.prepare(
+    `SELECT revision,id,body FROM edits WHERE ${subject} = ? AND revision > ? ORDER BY revision`,
+  );
   const runs = new Map([["red", initial()]]);
+  const sinceCheckpoint = new Map();
   let revision = 0;
   function nextRun(change) {
     if (change.action === "create") return createRun(change);
     return changedRun(runs.get(target(change)), change);
   }
-  for (const row of db.prepare("SELECT revision,body FROM edits ORDER BY revision").iterate()) {
-    const run = nextRun(JSON.parse(row.body));
-    run.revision = revision = row.revision;
-    runs.set(run.id, run);
+  // Discover runs in creation order, including deleted ones. Revisions are
+  // global, but a busy run should never force a rewrite of an idle roster.
+  const created = db.prepare(`SELECT id FROM edits WHERE ${creation} ORDER BY revision`).all();
+  for (const { id } of [{ id: "red" }, ...created]) {
+    const snapshot = decodeCheckpoint(id, cached.get(id));
+    if (snapshot) runs.set(id, snapshot);
+    let count = 0,
+      last;
+    for (const row of tail.iterate(id, snapshot?.revision ?? 0)) {
+      const run = nextRun(JSON.parse(row.body));
+      run.revision = row.revision;
+      runs.set(id, run);
+      last = row.id;
+      count++;
+    }
+    const run = runs.get(id);
+    revision = Math.max(revision, run.revision);
+    // Upgrade an older database once, even if it has no more writes.
+    if (count >= checkpointInterval) checkpoint(run, last);
+    else sinceCheckpoint.set(id, count);
   }
   return {
     runs,
@@ -102,6 +155,7 @@ export function openRun(path) {
       const next = nextRun(edit);
       next.revision = revision + 1;
       const patch = inverse(current, next, edit);
+      const count = (sinceCheckpoint.get(next.id) ?? 0) + 1;
       db.exec("BEGIN IMMEDIATE");
       try {
         append.run(next.revision, id, body);
@@ -109,6 +163,7 @@ export function openRun(path) {
           rememberRequest.run(request.key, request.fingerprint, id, next.id, next.revision);
         if (edit.action === "reverse") consume.run(edit.ref);
         if (patch.parts.length) remember.run(id, next.id, JSON.stringify(patch));
+        if (count === checkpointInterval) checkpoint(next, id);
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
@@ -116,6 +171,7 @@ export function openRun(path) {
       }
       revision = next.revision;
       runs.set(next.id, next);
+      sinceCheckpoint.set(next.id, count % checkpointInterval);
       return "accepted";
     },
   };

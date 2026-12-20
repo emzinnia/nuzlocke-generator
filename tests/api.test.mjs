@@ -146,6 +146,29 @@ test("HTTP writes are atomic, reject stale revisions and deduplicate across rest
   assert.equal((await get("/runs/red/history?after=1"))[0].ref, result.id);
 });
 
+test("API retries and undo span a checkpoint without rewinding newer fields", async (t) => {
+  const { get, post, restart } = await fixture(t);
+  const path = "/runs/red/commands";
+  const rename = { action: "set", revision: 0, member: "pidgey", field: "name", value: "Sky" };
+  const first = await post(path, rename, 200, "original");
+  for (let revision = 1; revision <= 128; revision++)
+    await post(path, { action: "set", revision, member: "pidgey", field: "level", value: revision % 2 + 4 });
+  await restart();
+  const retry = await post(path, rename, 200, "original");
+  assert.equal(retry.status, "duplicate");
+  assert.equal(retry.id, first.id);
+  assert.equal(retry.revision, 1);
+  assert.equal(retry.run.revision, 129);
+  await post(path, { ...rename, revision: 128 }, 409);
+  await post(path, { ...rename, value: "Other" }, 409, "original");
+  const undo = await post(path, { action: "reverse", revision: 129, ref: first.id });
+  assert.equal(undo.run.members[0].name, "Pip");
+  assert.equal(undo.run.members[0].level, 4);
+  assert.equal((await get("/runs/red/history?after=129"))[0].ref, first.id);
+  await restart();
+  assert.deepEqual(await get("/runs/red"), undo.run);
+});
+
 test("HTTP rejects foreign origins, invalid targets, bad bodies and client-supplied patches", async (t) => {
   const { get, post, request } = await fixture(t);
   const path = "/runs/red/commands";
