@@ -129,6 +129,10 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `sync()`, `subscribe(listener)` | Read status, connected count, confirmed server snapshot, pending conflict and `canKeep`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
 | `catalog()`, `roster()`, `guide()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
+| `folders()` | Read a detached array of `{id, name, runs}`. Each `runs` array contains run IDs, including members currently in Trash. |
+| `createFolder(name, runId?)` | Return the new folder ID. Optionally move a run into it in the same edit. |
+| `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |
+| `moveRun(runId, folderId)` | Move an existing run into one folder or pass `null` to unfile it. Returns `undefined`. |
 | `themes()`, `setTheme(nameOrObject)` | Read current style, presets and saved themes. Apply a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Preset names take precedence. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |
@@ -137,3 +141,19 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |
 
 The browser API returns copies of run data. Use explicit methods to change it. Local styles, view state and undo stacks stay scoped to the editor. They are not shared with other users or packed in `.nuz`.
+
+### Personal run folders
+
+Folders have a single level. They belong to this browser profile and work offline. They are excluded from the shared HTTP library and portable saves. Run IDs, links and revisions remain stable. A restored run keeps its folder unless that folder was removed. For the same count as the UI, intersect `runs` with non-deleted IDs in `list()`.
+
+```js
+const api = window.nuzlocke.v1;
+const runId = api.get().id;
+const folderId = api.createFolder("Kaizo Runs", runId);
+api.renameFolder(folderId, "Kanto challenges");
+console.log(api.folders());
+api.moveRun(runId, null);
+api.deleteFolder(folderId);
+```
+
+New folders need a unique name within this profile. Names are trimmed, compared case-insensitively and limited to 64 UTF-16 code units. Invalid names throw an error with status 422, duplicate names or conflicting tab changes 409, unknown folders and missing or trashed run IDs 404, and storage failures 507. Standalone folder edits use the active run's local undo and redo history. `subscribe()` observes changes, including edits from another tab in the profile.

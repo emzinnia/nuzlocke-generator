@@ -424,12 +424,48 @@
     </dialog>
     <dialog id="library" aria-labelledby="library-heading">
       <div class="bar">
+        <button id="folder-back" aria-label="Back to Nuzlockes" data-tooltip hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
         <h2 id="library-heading">Nuzlockes</h2>
-        <button id="create-run" class="primary">New Nuzlocke</button>
+        <button id="new-folder" aria-label="New folder" data-tooltip aria-haspopup="dialog">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 10v7m-3.5-3.5h7"/>
+          </svg>
+        </button>
+        <button id="create-run" class="primary" aria-label="New Nuzlocke">New<span> Nuzlocke</span></button>
         <button id="close-library" aria-label="Close" data-tooltip autofocus>×</button>
       </div>
-      <div id="cards"></div>
+      <div id="folder-actions" hidden>
+        <button id="rename-folder">Rename folder</button>
+        <button id="delete-folder">Delete folder</button>
+      </div>
+      <div id="library-content">
+        <div id="folders" hidden></div>
+        <div id="cards"></div>
+      </div>
       <button id="trash" hidden>Trash</button>
+    </dialog>
+    <template id="folder-card">
+      <button class="folder-card">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
+        </svg>
+        <span></span><small></small>
+      </button>
+    </template>
+    <dialog id="folder-form" aria-labelledby="folder-action">
+      <form>
+        <h2 id="folder-action"></h2>
+        <p id="folder-message"></p>
+        <label>Destination<select id="move-destination"></select></label>
+        <label>Folder name<input id="folder-name" maxlength="64" required autocomplete="off" /></label>
+        <p id="folder-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" id="cancel-folder">Cancel</button>
+          <button class="primary" id="confirm-folder"></button>
+        </div>
+      </form>
     </dialog>
     <template id="card">
       <article class="run-card">
@@ -440,6 +476,7 @@
         </button>
         <div class="actions">
           <button class="rename">Rename</button>
+          <button class="move">Move</button>
           <button class="copy">Copy</button>
           <button class="delete">Delete</button>
         </div>
@@ -450,6 +487,7 @@
         <h2 id="run-action"></h2>
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
+        <label hidden>Folder<select id="run-folder"></select></label>
         <fieldset>
           <legend>First Pokémon (optional)</legend>
           <div id="starters"></div>

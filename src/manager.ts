@@ -1,3 +1,6 @@
+import { runFolders } from "./folders.ts";
+import { folderPanel } from "./folder-panel.ts";
+import type { LocalEdit } from "./edit-history.ts";
 import { fromSave, newRun } from "./api.ts";
 import { starters as redStarters } from "./red/journey.ts";
 import type { Details } from "./profile.ts";
@@ -14,7 +17,7 @@ const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const key = "active-nuzlocke";
 
-export function manager(client: () => Client, display: (view: View) => void) {
+export function manager(client: () => Client, display: (view: View) => void, record: LocalEdit) {
   const library = get<HTMLDialogElement>("#library");
   const form = get<HTMLDialogElement>("#run-form");
   const title = get<HTMLInputElement>("#run-title");
@@ -57,6 +60,16 @@ export function manager(client: () => Client, display: (view: View) => void) {
   });
   let deleted = false;
   let lastCards = "";
+  const folders = runFolders(
+    () => views.get(active)?.run.id ?? "red",
+    (id) => views.get(id)?.run.deleted === false,
+    record,
+    () => {
+      if (views) refresh(views);
+    },
+  );
+  const panel = folderPanel(folders, paint);
+  const runFolder = get<HTMLSelectElement>("#run-folder");
 
   function choose(id: string) {
     linked = null;
@@ -106,7 +119,9 @@ export function manager(client: () => Client, display: (view: View) => void) {
     const run = current.run;
     display(current);
     const label = gameTitle(run.game, run.customGame);
-    get("#game-crumb").textContent = run.deleted || run.title === label ? "" : label;
+    get("#game-crumb").textContent = run.deleted
+      ? ""
+      : folders.containing(run.id)?.name ?? (run.title === label ? "" : label);
     link.hidden = run.deleted || run.id !== active;
     const url = location.origin + location.pathname + "#run=" + run.id;
     if (link.dataset.url !== url) {
@@ -141,20 +156,30 @@ export function manager(client: () => Client, display: (view: View) => void) {
     const all = [...views.values()].sort((a, b) => b.run.revision - a.run.revision);
     const count = all.filter((v) => v.run.deleted).length;
     if (!count) deleted = false;
-    const shown = all.filter((v) => v.run.deleted === deleted);
+    const folder = panel.current();
+    const locations = new Map<string, string>();
+    for (const f of folders.all)
+      for (const id of f.runs) locations.set(id, f.id);
+    const shown = all.filter(({ run }) =>
+      deleted ? run.deleted : !run.deleted && locations.get(run.id) === folder?.id,
+    );
     const signature = JSON.stringify([
       active,
       deleted,
       count,
+      folders.all,
+      folder?.id,
+      all.map((v) => [v.run.id, v.run.deleted]),
       shown.map((v) => [v.run, v.conflict]),
     ]);
     if (signature === lastCards) return;
     lastCards = signature;
-    get("#library-heading").textContent = deleted ? "Trash" : "Nuzlockes";
+    panel.render(folder, deleted, new Set(all.filter((v) => !v.run.deleted).map((v) => v.run.id)));
     trash.hidden = !count;
     trash.textContent = deleted ? "Back to Nuzlockes" : "Trash (" + count + ")";
     cards.replaceChildren();
-    if (!shown.length) cards.textContent = "No Nuzlockes yet.";
+    if (!shown.length && (folder || !folders.all.length))
+      cards.textContent = folder ? "This folder is empty." : "No Nuzlockes yet.";
     for (const { run, conflict } of shown) {
       const card = get<HTMLTemplateElement>("#card").content.firstElementChild!.cloneNode(
         true,
@@ -191,11 +216,13 @@ export function manager(client: () => Client, display: (view: View) => void) {
         choose(run.id);
       };
       if (deleted) card.querySelector(".actions")!.remove();
-      else
+      else {
+        card.querySelector<HTMLButtonElement>(".move")!.onclick = () => panel.move(run);
         for (const mode of ["rename", "copy", "delete"] as const) {
           const button = card.querySelector<HTMLButtonElement>("." + mode)!;
           button.onclick = () => edit(mode, run);
         }
+      }
       cards.append(card);
     }
   }
@@ -252,6 +279,9 @@ export function manager(client: () => Client, display: (view: View) => void) {
           updateGame();
         });
     }
+    const creating = mode === "new" || mode === "copy" || mode === "import";
+    runFolder.parentElement!.hidden = !creating || !folders.all.length;
+    panel.choices(runFolder, library.open ? panel.current()?.id : undefined);
     title.disabled = deleting;
     get("#run-form label").hidden = deleting;
     title.value =
@@ -282,7 +312,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
         title.reportValidity();
         return;
       }
-      if (mode === "new" || mode === "copy" || mode === "import") {
+      if (creating) {
         const { game, customGame } = choice;
         const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
         const change = run
@@ -291,6 +321,13 @@ export function manager(client: () => Client, display: (view: View) => void) {
         if (!client().change(change)) return;
         form.close();
         choose(change.id);
+        if (runFolder.value) {
+          try {
+            folders.move(change.id, runFolder.value, true);
+          } catch {
+            showError("The Nuzlocke was created, but could not be filed. Find it in the main list.");
+          }
+        }
       } else if (run) {
         const id = crypto.randomUUID();
         if (run.title !== name || deleting) {
@@ -321,6 +358,7 @@ export function manager(client: () => Client, display: (view: View) => void) {
     if (!views) return;
     dismissMenu();
     deleted = false;
+    panel.browse(active);
     paint();
     library.showModal();
   }
@@ -415,5 +453,5 @@ export function manager(client: () => Client, display: (view: View) => void) {
       if (views && !document.querySelector("dialog[open]")) void save();
     }
   });
-  return { refresh, choose, get views() { return views; } };
+  return { refresh, choose, folders, get views() { return views; } };
 }

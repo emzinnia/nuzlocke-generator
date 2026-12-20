@@ -419,7 +419,7 @@ find("#up").onclick = () => update("level", view.run.members[selected].level + 1
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
-const library = manager(() => client, display);
+const library = manager(() => client, display, edits.local);
 session(library.refresh, edits.record, () => {
   status.textContent = "Close older editor tabs to finish updating offline saves.";
 })

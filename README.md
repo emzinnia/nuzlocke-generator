@@ -14,6 +14,12 @@ Click the centered run title to open the library. Click the link beside the Pok�
 
 For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or start empty and pick later in **Timeline**. Existing rosters stay intact. Other versions keep the original six demo Pokémon in Box 1 unless you select one for the party.
 
+### Folders
+
+Open the run title and select the folder with a plus to create a folder. Choose **Move** on a run to file it, create a folder with it, or return it to the main list with **No folder**. Inside a folder, use the back arrow to see the main list. New runs and copies default to the open folder. If folders exist, you can also pick one when creating, copying or importing a run.
+
+Folders have one level and stay in this browser profile, including offline. Tabs share the same organization. Direct links, collaborators’ libraries and exported saves are unaffected. Trash remembers the folder when you restore a run. Deleting a folder returns its runs to the main list, including any restored later.
+
 ### Trainer
 
 Open **Trainer** for your name, ID, title, portrait and notes. Choose one of ten bundled portraits or paste an image URL. Click **Load image** to preview an external portrait from a shared run or import. Press Enter or leave a field to save. Notes accept line breaks and save when you leave the field. Fields sync individually and travel with copies and .nuz files.

@@ -594,9 +594,111 @@ main[hidden],
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 14px;
+}
+#create-run {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 375px) {
+  #create-run span {
+    display: none;
+  }
+}
+#library-content {
+  min-height: 0;
   overflow: auto;
   padding: 3px;
   margin: -3px;
+}
+#library-heading {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#library svg {
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#library [hidden],
+#folder-form [hidden] {
+  display: none;
+}
+#new-folder,
+#folder-back {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  flex: none;
+}
+#folder-back {
+  border: 0;
+}
+#folder-actions {
+  display: flex;
+  gap: 4px;
+  margin: -8px 0 12px -6px;
+}
+#folder-actions button {
+  border: none;
+  height: 30px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#folder-actions #delete-folder,
+#folder-error {
+  color: var(--danger);
+}
+#folders {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(186px, 100%), 1fr));
+  margin-bottom: 14px;
+}
+.folder-card {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  gap: 9px;
+  background: var(--subtle);
+}
+.folder-card svg {
+  color: var(--accent);
+  fill: var(--selected);
+}
+.folder-card span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.folder-card small {
+  margin-left: auto;
+  color: var(--muted);
+}
+#folder-form {
+  width: min(360px, 100% - 24px);
+  padding: 20px;
+}
+#folder-form h2 {
+  font-size: 18px;
+}
+#folder-form label {
+  margin-top: 14px;
+}
+#folder-form p {
+  overflow-wrap: anywhere;
+}
+#cards:empty {
+  display: none;
+}
+#library .actions button {
+  padding-inline: 4px;
 }
 .run-card {
   min-width: 0;

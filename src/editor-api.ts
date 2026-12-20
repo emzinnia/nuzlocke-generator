@@ -82,6 +82,11 @@ export function editorApi({
           status,
         }),
       ),
+    folders: () => structuredClone(library.folders.all),
+    createFolder: library.folders.create,
+    renameFolder: library.folders.rename,
+    deleteFolder: library.folders.remove,
+    moveRun: (id: string, folderId: string | null) => library.folders.move(id, folderId),
     get: (id = run().id) => structuredClone(lookup(id).run),
     open(id: string) {
       lookup(id);

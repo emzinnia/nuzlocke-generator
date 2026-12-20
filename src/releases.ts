@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.32",
+    notes: [
+      "Organize Nuzlockes in folders. Open the run title to create a folder or move a run.",
+      "Folders stay in this browser. Deleting a folder keeps every run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.31",
     notes: [
       "Build local apps and agents with the v1 HTTP API and JavaScript client. Read the guide at /api/v1/docs.",
