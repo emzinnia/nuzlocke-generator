@@ -185,6 +185,8 @@ Open **Menu → Stream** to preview a party overlay, copy its local Browser Sour
 
 ## Planning v2
 
+The [Pokémon portrait commission plan](docs/art-commissions.md) covers the six-piece pilot, artist brief, budget, rights review and rollout through the first 150 species.
+
 Explore [OBS and streaming](docs/streaming.md) and open the [interactive layout storyboard](docs/streaming-preview.html) locally in a browser. The storyboard uses example data and leaves your saves untouched.
 
 The [save and sync proposal](docs/run-saves.md) covers offline edits, conflicts and recovery. The [IndexedDB experiment](docs/save-writes.md) measures the local write step.
