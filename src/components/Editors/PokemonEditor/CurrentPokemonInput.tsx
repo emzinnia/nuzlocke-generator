@@ -39,6 +39,7 @@ type SelectOption = string | { key: string; value: string | null };
 
 interface CurrentPokemonInputProps {
     labelName: string;
+    inputId?: string;
     inputName: string;
     type:
         | "number"
@@ -149,6 +150,7 @@ export const renderItems = (
     });
 
 export function PokemonAutocompleteInput({
+    inputId,
     className,
     placeholder,
     inputName,
@@ -167,8 +169,9 @@ export function PokemonAutocompleteInput({
     return (
         <>
             <input
+                id={inputId}
                 autoComplete="off"
-                className={cx(className)}
+                className={cx(Classes.INPUT, className)}
                 onKeyDown={handleKeyDown}
                 onFocus={openList}
                 onChange={closeList}
@@ -198,6 +201,7 @@ export function PokemonAutocompleteInput({
 }
 
 export function PokemonTextInput({
+    inputId,
     inputName,
     type,
     placeholder,
@@ -212,6 +216,7 @@ export function PokemonTextInput({
     return (
         <>
             <input
+                id={inputId}
                 onChange={onChange}
                 onInput={(e) => setEdit({ [inputName]: e.currentTarget.value })}
                 type={type}
@@ -220,9 +225,7 @@ export function PokemonTextInput({
                 placeholder={placeholder}
                 disabled={disabled}
                 list={listId}
-                className={
-                    disabled ? `${Classes.DISABLED} ${Classes.TEXT_MUTED}` : ""
-                }
+                className={cx(Classes.INPUT, disabled && Classes.TEXT_MUTED)}
             />
             {listId ? (
                 <datalist id={listId}>
@@ -234,6 +237,7 @@ export function PokemonTextInput({
 }
 
 export function PokemonTextAreaInput({
+    inputId,
     inputName,
     placeholder,
     disabled,
@@ -243,6 +247,7 @@ export function PokemonTextAreaInput({
 }: PokemonInputProps) {
     return (
         <TextArea
+            id={inputId}
             onChange={onChange}
             onInput={(e) => setEdit({ [inputName]: e.currentTarget.value })}
             name={inputName}
@@ -260,6 +265,7 @@ export function PokemonTextAreaInput({
 }
 
 export function PokemonNumberInput({
+    inputId,
     inputName,
     type,
     placeholder,
@@ -273,6 +279,8 @@ export function PokemonNumberInput({
 }: PokemonInputProps) {
     return (
         <input
+            id={inputId}
+            className={Classes.INPUT}
             onChange={onChange}
             onInput={(e) => setEdit({ [inputName]: e.currentTarget.value })}
             type={type}
@@ -288,6 +296,7 @@ export function PokemonNumberInput({
 }
 
 export function PokemonSelectInput({
+    inputId,
     inputName,
     value,
     usesKeyValue,
@@ -317,7 +326,8 @@ export function PokemonSelectInput({
 
     return (
         <HTMLSelect
-            style={inputName === "status" ? { width: "120px" } : {}}
+            id={inputId}
+            fill
             onChange={(e) => {
                 onChange(e);
                 setEdit({ [inputName]: e.currentTarget.value });
@@ -349,6 +359,7 @@ export function PokemonSelectInput({
 }
 
 export function PokemonDoubleSelectInput({
+    inputId,
     inputName,
     value,
     type,
@@ -390,6 +401,8 @@ export function PokemonDoubleSelectInput({
     return (
         <span className="double-select-wrapper">
             <HTMLSelect
+                id={inputId}
+                aria-label="Primary type"
                 onChange={onSelect(0)}
                 value={editValue[0]}
                 name={inputName}
@@ -398,8 +411,8 @@ export function PokemonDoubleSelectInput({
                     ? options.map(renderOption)
                     : null}
             </HTMLSelect>
-            <span>&nbsp;</span>
             <HTMLSelect
+                aria-label="Secondary type"
                 onChange={onSelect(1)}
                 value={editValue[1]}
                 name={inputName}
@@ -413,6 +426,7 @@ export function PokemonDoubleSelectInput({
 }
 
 export function PokemonCheckboxInput({
+    labelName,
     inputName,
     type,
     onChange,
@@ -431,6 +445,7 @@ export function PokemonCheckboxInput({
                 name={inputName}
             />
             <span className={Classes.CONTROL_INDICATOR} />
+            {labelName}
         </label>
     );
 }
@@ -487,13 +502,7 @@ export function PokemonMoveInput({
 
     return (
         <ErrorBoundary>
-            <div
-                style={{
-                    display: "grid",
-                    gap: "0.25rem",
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                }}
-            >
+            <div className="pokemon-move-slots">
                 <datalist id={moveSuggestionListId}>
                     {moveSuggestions.map((move) => <option key={move} value={move} />)}
                 </datalist>
@@ -504,32 +513,21 @@ export function PokemonMoveInput({
                         : undefined;
 
                     return (
-                        <label
+                        <input
                             key={index}
+                            aria-label={`Move ${index + 1}`}
+                            className={Classes.INPUT}
+                            name={`move-${index + 1}`}
+                            list={moveSuggestionListId}
+                            onChange={updateMoveSlot(index)}
+                            placeholder={`Move ${index + 1}`}
                             style={{
-                                display: "grid",
-                                gap: "0.125rem",
+                                background,
+                                color,
                                 minWidth: 0,
                             }}
-                        >
-                            <span className={Classes.TEXT_MUTED}>
-                                Move {index + 1}
-                            </span>
-                            <input
-                                aria-label={`Move ${index + 1}`}
-                                className={Classes.INPUT}
-                                name={`move-${index + 1}`}
-                                list={moveSuggestionListId}
-                                onChange={updateMoveSlot(index)}
-                                placeholder={`Move ${index + 1}`}
-                                style={{
-                                    background,
-                                    color,
-                                    minWidth: 0,
-                                }}
-                                value={move}
-                            />
-                        </label>
+                            value={move}
+                        />
                     );
                 })}
             </div>
@@ -556,7 +554,8 @@ export const setMoveAtSlot = (
 };
 
 export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
-    const { inputName, value, className } = props;
+    const { inputName, value, className, type } = props;
+    const inputId = React.useId();
     const selectedId = useSelector<State, State["selectedId"]>(
         (state) => state.selectedId,
     );
@@ -586,39 +585,37 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
 
     if (!selectedId) return null;
 
+    const control = getInput({
+        ...props,
+        inputId,
+        selectedId,
+        onChange,
+        setEdit,
+        edit,
+        customMoveMap,
+    });
     return (
-        <span
+        <div
             onBlur={() => onChange.flush()}
-            className={`current-pokemon-input-wrapper current-pokemon-${props.type} ${props.type === "autocomplete" && "autocomplete"} current-pokemon-${props.inputName} ${className}`}
-        >
-            <label>{props.labelName}</label>
-            {props.rightElement ? (
-                <div style={{ display: "flex", gap: "0.25rem", alignItems: "center" }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                        {getInput({
-                            ...props,
-                            selectedId,
-                            onChange,
-                            setEdit,
-                            edit,
-                            customMoveMap,
-                        })}
-                    </div>
-                    <span style={{ display: "inline-flex", alignItems: "center" }}>
-                        {props.rightElement}
-                    </span>
-                </div>
-            ) : (
-                getInput({
-                    ...props,
-                    selectedId,
-                    onChange,
-                    setEdit,
-                    edit,
-                    customMoveMap,
-                })
+            className={cx(
+                "current-pokemon-input-wrapper",
+                "editor-field",
+                `current-pokemon-${type}`,
+                `current-pokemon-${inputName}`,
+                type === "autocomplete" && "autocomplete",
+                className,
             )}
-        </span>
+        >
+            {type !== "checkbox" && type !== "moves" && (
+                <label htmlFor={inputId}>{props.labelName}</label>
+            )}
+            {props.rightElement ? (
+                <div className="pokemon-image-field">
+                    {control}
+                    {props.rightElement}
+                </div>
+            ) : control}
+        </div>
     );
 }
 

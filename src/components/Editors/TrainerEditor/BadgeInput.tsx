@@ -29,6 +29,7 @@ export interface CheckpointsInputListProps {
     checkpointsObtained: Checkpoints;
     toggle?: () => void;
     buttonText?: string;
+    buttonId?: string;
 }
 
 export function CheckpointsInputList({
@@ -36,6 +37,7 @@ export function CheckpointsInputList({
     checkpointsObtained,
     toggle,
     buttonText,
+    buttonId,
 }: CheckpointsInputListProps) {
     const checkpoints = useSelector<State, State["checkpoints"]>(
         (state) => state?.checkpoints,
@@ -91,7 +93,7 @@ export function CheckpointsInputList({
             }
             position={Position.BOTTOM}
         >
-            <Button fill>
+            <Button id={buttonId} fill>
                 {buttonText ?? "Select Checkpoints"}
             </Button>
         </Popover>
