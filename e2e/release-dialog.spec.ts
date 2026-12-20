@@ -37,3 +37,35 @@ for (const width of [1366, 390]) {
         await expect(dialog.getByRole("link", { name: "Pokéciv" })).toHaveCSS("display", "inline");
     });
 }
+
+test("reading the previous release before publication does not dismiss Delibird", async ({ page }) => {
+    let latest = dondozo;
+    await page.route("**/release/latest", route =>
+        route.fulfill({ json: { payload: { notes: [latest] } } }),
+    );
+    await page.route("**/release/all", route =>
+        route.fulfill({ json: { payload: { notes: [] } } }),
+    );
+    const button = page.getByTestId("release-dialog-button");
+    const dialog = page.locator(".release-dialog");
+    const seen = () => page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem("persist:root") ?? "{}");
+        return JSON.parse(saved.sawRelease ?? "{}");
+    });
+    await page.goto("/");
+    await expect(button).toContainText(delibird.version);
+    await button.click();
+    await expect(dialog.locator("h3")).toHaveText(dondozo.version);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect.poll(seen).toEqual({ "1.26": true });
+
+    latest = delibird;
+    await page.reload();
+    await expect(dialog.locator("h3")).toHaveText(delibird.version);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect.poll(seen).toEqual({ "1.26": true, "1.27": true });
+    await page.reload();
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect(dialog.locator("h3")).toHaveText(delibird.version);
+});

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import * as React from "react";
-import { Dialog, Classes, Button, DialogProps } from "@blueprintjs/core";
+import { Dialog, Classes, Button } from "@blueprintjs/core";
 import { css, cx } from "emotion";
 import * as styles from "components/Features/Result/styles";
 import {
@@ -113,7 +113,9 @@ const mascot = css`
 const fetcher = (...args) => fetch(...args).then((res) => res.json());
 
 export interface ReleaseDialogProps {
-    onClose: (e?: React.SyntheticEvent) => void;
+    isOpen: boolean;
+    autoOpenVersion?: string;
+    onClose: (release?: string) => void;
     style: Styles;
 }
 
@@ -124,15 +126,13 @@ export interface ReleaseNote {
     timestamp: string;
 }
 
-export function ReleaseDialog(props: DialogProps & ReleaseDialogProps) {
+export function ReleaseDialog(props: ReleaseDialogProps) {
     const [seePrevious, setSeePrevious] = React.useState(false);
     const { data, error } = useSwr("/release/latest", fetcher);
     const { data: allNotesData, error: allNotesError } = useSwr(
         "/release/all",
         fetcher,
     );
-
-    React.useEffect(() => console.log(data), [data]);
 
     // @TODO: figure out these states
     if (error || allNotesError) return null;
@@ -145,11 +145,13 @@ export function ReleaseDialog(props: DialogProps & ReleaseDialogProps) {
 
     const version = note.version;
     const patchlessVersion = getPatchlessVersion(version);
+    // The app and its GitHub release can be published at different times.
+    const autoOpen = !!patchlessVersion && patchlessVersion === props.autoOpenVersion;
 
     return (
         <Dialog
-            isOpen={props.isOpen}
-            onClose={props.onClose}
+            isOpen={props.isOpen || autoOpen}
+            onClose={() => props.onClose(patchlessVersion)}
             icon="document"
             title={`Release Notes ${version}`}
             className={`release-dialog ${props.style.editorDarkMode ? Classes.DARK : ""}`}
