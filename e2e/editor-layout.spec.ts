@@ -1,5 +1,46 @@
 import { expect, test } from "@playwright/test";
 
+test("Style controls and custom stats stay usable at narrow widths", async ({ page }) => {
+    await page.goto("/");
+    const style = page.locator(".style-editor");
+    const stats = page.locator(".stats-editor");
+    await expect(page.getByLabel("Display Stats")).toHaveCount(1);
+    await expect(stats.getByLabel("Level Cap Value")).toHaveCount(0);
+    await stats.getByText("Display Stats").click();
+    await stats.getByText("Level Cap", { exact: true }).click();
+    await stats.getByLabel("Level Cap Value").fill("18");
+    await stats.getByRole("button", { name: "Add Custom Stat" }).click();
+    await stats.getByLabel("custom stat label").last().fill("Attempts");
+    await stats.getByLabel("custom stat value").last().fill("4");
+    await stats.getByText("Display Stats").click();
+    await stats.getByText("Display Stats").click();
+    await expect(stats.getByLabel("custom stat label").last()).toHaveValue("Attempts");
+    await expect(stats.getByLabel("Level Cap Value")).toHaveValue("18");
+    await expect(style.getByLabel("Result height")).toBeDisabled();
+    await style.getByText("Auto Height", { exact: true }).click();
+    await style.getByLabel("Result height").fill("860");
+    await expect(style.getByLabel("Box color instead of badge")).toBeDisabled();
+    await style.getByText("Display Game Origin").click();
+    await style.getByText("Box color instead of badge").click();
+    await expect(style.getByLabel("Box color instead of badge")).toBeChecked();
+    for (const width of [1366, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const section of [style, stats]) {
+            const overflows = await section.evaluate((el) =>
+                [
+                    el,
+                    ...el.querySelectorAll(
+                        "label, button, .editor-field, .style-dimensions > div, .custom-stat",
+                    ),
+                ]
+                    .filter((item) => item.scrollWidth > item.clientWidth + 1)
+                    .map((item) => item.className),
+            );
+            expect(overflows, `${width}px`).toEqual([]);
+        }
+    }
+});
+
 test("expanded Pokémon fields keep working space for moves, artwork and the location checklist", async ({
     page,
 }) => {

@@ -48,6 +48,28 @@ const createProps = (): StyleEditorProps => ({
 });
 
 describe("<StyleEditor />", () => {
+    it("allows explicit trainer dimensions in the vertical layout", () => {
+        const props = createProps();
+        props.style.trainerSectionOrientation = "vertical";
+        render(<StyleEditorBase {...props} />);
+        expect((screen.getByLabelText("Auto Size") as HTMLInputElement).disabled).toBe(true);
+        const width = screen.getByLabelText("Trainer width") as HTMLInputElement;
+        expect(width.disabled).toBe(false);
+        fireEvent.change(width, { target: { value: "30%" } });
+        expect(props.editStyle).toHaveBeenCalledWith({ trainerWidth: "30%" });
+    });
+
+    it("keeps the team image warning and theme-specific dimensions", () => {
+        const props = createProps();
+        props.style.teamImages = "shuffle";
+        props.game.name = "Sword";
+        render(<StyleEditorBase {...props} />);
+        expect(screen.getByText(/Shuffle images are not supported/)).toBeDefined();
+        fireEvent.change(screen.getByLabelText("Template"), { target: { value: "Hexagons" } });
+        expect(props.editStyle).toHaveBeenCalledWith({ template: "Hexagons" });
+        expect(props.editStyle).toHaveBeenCalledWith(expect.objectContaining({ resultWidth: 1320 }));
+    });
+
     it("renders a separate Minimal Champs Layout toggle", () => {
         const props = createProps();
 
