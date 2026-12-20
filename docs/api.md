@@ -118,6 +118,8 @@ await editor.save();              // IndexedDB write barrier
 
 Methods that edit shared data use the editor's local queue. They update the editor immediately, including offline. The HTTP API sees them after synchronization. No method needs DOM selectors. Finish any uncommitted text input before issuing an edit to the same field.
 
+A successful `await editor.save()` covers the local queue, including changes from an offline tab. Server confirmation arrives separately. The browser stores pending edits and the confirmed history in the same strict transaction when processing a receipt. Closing a tab after the save barrier preserves unacknowledged edits for the next connection.
+
 | Method | Behavior |
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |

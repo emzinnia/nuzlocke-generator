@@ -2,9 +2,8 @@ import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
 import { advance, editProtocol, type Delta } from "./publication.ts";
+import { localStore, type Pending, type Snapshot } from "./local-store.ts";
 
-type Pending = Change & { conflict?: boolean };
-type Snapshot = { confirmed: Run; pending: Pending[] };
 type Message = {
   state?: Run;
   others?: Run[];
@@ -20,54 +19,16 @@ type Message = {
 };
 export type View = { run: Run; status: string; count: number; conflict?: Change; confirmed: Run };
 
-function open() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("red-team-v1", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("runs");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-// Keep the original "red" record and queue. Read under the write lock so two
-// tabs can append without either replacing the other's unacknowledged edits.
-function transact(db: IDBDatabase, ids?: string[], change?: (s: Snapshot) => void) {
-  return new Promise<Snapshot[]>((resolve, reject) => {
-    const tx = db.transaction("runs", change ? "readwrite" : "readonly", { durability: "strict" });
-    const store = tx.objectStore("runs");
-    const results: Snapshot[] = [];
-    function read(snapshot: Snapshot) {
-      if (!snapshot.confirmed.boxes) snapshot.confirmed = { ...initial(), ...snapshot.confirmed };
-      if (change) {
-        change(snapshot);
-        store.put(snapshot, snapshot.confirmed.id);
-      }
-      results.push(snapshot);
-    }
-    if (ids) {
-      for (const id of ids) {
-        const request = store.get(id);
-        request.onsuccess = () =>
-          read(request.result ?? { confirmed: { ...initial(), id }, pending: [] });
-      }
-    } else {
-      const request = store.getAll();
-      request.onsuccess = () => request.result.forEach(read);
-    }
-    tx.oncomplete = () => resolve(results);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
 export async function session(
   display: (views: Map<string, View>) => void,
   record: (before: Run | undefined, after: Run, edit: Change, confirmed?: boolean) => void,
+  blocked: () => void,
 ) {
   let rendered = new Map<string, View>();
-  const db = await open();
+  const transact = await localStore(blocked);
   const tabs = new BroadcastChannel("red-team-v1");
   const saved = new Map<string, Snapshot>([["red", { confirmed: initial(), pending: [] }]]);
-  for (const s of await transact(db)) saved.set(s.confirmed.id, s);
+  for (const s of await transact()) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
   let count = 0,
     delay = 150,
@@ -124,9 +85,10 @@ export async function session(
     ids: string[] | undefined,
     change?: (s: Snapshot) => void,
     after?: () => void,
+    delta?: Delta,
   ) {
     try {
-      for (const s of await transact(db, ids, change)) saved.set(s.confirmed.id, s);
+      for (const s of await transact(ids, change, delta)) saved.set(s.confirmed.id, s);
       after?.();
       if (change) tabs.postMessage(ids);
       render();
@@ -183,7 +145,7 @@ export async function session(
           !("action" in s.pending[i] && s.pending[i].action === "create")
         )
           accepted = [previous, s.confirmed, s.pending[i]];
-        if (message.status === "conflict") s.pending[i].conflict = true;
+        if (message.status === "conflict") s.pending[i] = { ...s.pending[i], conflict: true };
         else s.pending.splice(i, 1);
       },
       () => {
@@ -197,6 +159,7 @@ export async function session(
           inFlight = undefined;
         }
       },
+      delta,
     );
   }
   function disconnect() {
@@ -332,8 +295,9 @@ export async function session(
         if (!("base" in first)) return;
         if (!keep) s.pending.shift();
         else {
-          first.base = version;
-          delete first.conflict;
+          const retry = { ...first, base: version };
+          delete retry.conflict;
+          s.pending[0] = retry;
         }
       });
     },

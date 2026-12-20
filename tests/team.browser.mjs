@@ -51,7 +51,8 @@ async function fixture(t) {
   await start();
   browser = await chromium.launch({ channel: "chromium" });
   const page = async (delay = 0, intercept) => {
-    const p = await browser.newPage();
+    const context = await browser.newContext();
+    const p = await context.newPage();
     p.setDefaultTimeout(6000);
     if (intercept) await p.routeWebSocket("**/sync", intercept);
     else if (delay)
@@ -188,6 +189,40 @@ test("time level clicks across independent profiles with 20 ms added per network
     );
   }
   assert.equal(await pages[0].locator("#level").inputValue(), "63");
+});
+test("two tabs append offline, reopen the same queue and flush each edit once", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page();
+  const b = await a.context().newPage();
+  b.setDefaultTimeout(6000);
+  await b.goto(a.url());
+  await synced(b);
+  const pages = [a, b];
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await Promise.all(pages.map((p) => p.getByText("Offline", { exact: true }).waitFor()));
+  await Promise.all([a.locator("#up").click(), rename(b, "Quill")]);
+  for (const p of pages) {
+    await level(p, 4);
+    await named(p, "Quill");
+    assert.equal(await p.evaluate(() => window.nuzlocke.v1.save()), true);
+  }
+  await Promise.all(pages.map((p) => p.reload()));
+  for (const p of pages) {
+    await level(p, 4);
+    await named(p, "Quill");
+  }
+  await a.context().setOffline(false);
+  await Promise.all(pages.map(synced));
+  const observer = await f.page();
+  await level(observer, 4);
+  await named(observer, "Quill");
+  const db = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT count(*) AS n FROM edits").get().n, 2);
+  } finally {
+    db.close();
+  }
 });
 test("a skipped edit and a missed final publication both recover from a fresh snapshot", async (t) => {
   const f = await fixture(t);
@@ -488,41 +523,28 @@ test("an old offline Red snapshot and its pending edit survive the library upgra
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);
   await p.getByText("Offline", { exact: true }).waitFor();
-  await p.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const open = indexedDB.open("red-team-v1", 1);
-        open.onsuccess = () => {
-          const db = open.result;
-          const tx = db.transaction("runs", "readwrite");
-          const store = tx.objectStore("runs");
-          const get = store.get("red");
-          get.onsuccess = () => {
-            const { revision, members, activity } = get.result.confirmed;
-            store.put(
-              {
-                confirmed: { revision, members, activity },
-                pending: [
-                  {
-                    id: crypto.randomUUID(),
-                    field: "name",
-                    value: "Legacy",
-                    member: "pidgey",
-                    base: "",
-                  },
-                ],
-              },
-              "red",
-            );
-          };
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-          tx.onabort = () => reject(tx.error);
-        };
-      }),
-  );
+  // Seed an actual v1 database before reopening the cached editor offline.
+  await p.evaluate(async () => {
+    const request = (q) => new Promise((resolve, reject) => {
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    const current = await request(indexedDB.open("red-team-v1"));
+    const saved = await request(current.transaction("runs").objectStore("runs").get("red"));
+    const { revision, members, activity } = saved.confirmed;
+    current.close();
+    await request(indexedDB.deleteDatabase("red-team-v1"));
+    const open = indexedDB.open("red-team-v1", 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore("runs").put({
+        confirmed: { revision, members, activity },
+        pending: [
+          { id: crypto.randomUUID(), field: "name", value: "Legacy", member: "pidgey", base: "" },
+        ],
+      }, "red");
+    };
+    (await request(open)).close();
+  });
   await p.reload();
   await named(p, "Legacy");
   await p.context().setOffline(false);

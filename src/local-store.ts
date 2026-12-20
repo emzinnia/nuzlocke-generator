@@ -1,0 +1,175 @@
+import { initial, type Run } from "./run.ts";
+import type { Change } from "./library.ts";
+import { advance, type Delta } from "./publication.ts";
+
+export type Pending = Change & { conflict?: boolean };
+export type Snapshot = { confirmed: Run; pending: Pending[] };
+type Queued = { order: number; edit: Pending };
+type Head = {
+  version: number;
+  checkpoint: number;
+  queue: number;
+  revision: number;
+  length: number;
+};
+type Cached = { head?: Head; confirmed: Run; queued: Queued[]; incomplete?: boolean };
+
+const stores = ["runs", "heads", "edits", "pending"];
+const checkpointInterval = 128;
+const range = (id: string, after = -1) => IDBKeyRange.bound([id, after], [id, []], true);
+
+function request<T>(query: IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    query.onsuccess = () => resolve(query.result);
+    query.onerror = () => reject(query.error);
+  });
+}
+
+export async function localStore(blocked: () => void) {
+  const open = indexedDB.open("red-team-v1", 2);
+  open.onblocked = blocked;
+  open.onupgradeneeded = () => {
+    for (const name of stores)
+      if (!open.result.objectStoreNames.contains(name)) open.result.createObjectStore(name);
+  };
+  const db = await request(open);
+  db.onversionchange = () => db.close();
+  const cache = new Map<string, Cached>();
+
+  // Always read the head under the transaction lock. A second tab may have
+  // appended changes or queued offline edits since the last notification.
+  async function read(tx: IDBTransaction, id: string): Promise<Cached> {
+    const head: Head | undefined = await request(tx.objectStore("heads").get(id));
+    const old = cache.get(id);
+    const runs = tx.objectStore("runs");
+    if (!head) {
+      // Version 1 stored its entire queue beside the snapshot. Migrate one
+      // run at a time, atomically with its first write, even while offline.
+      const legacy: Snapshot | undefined = await request(runs.get(id));
+      return {
+        confirmed: { ...initial(), ...legacy?.confirmed, id },
+        queued: (legacy?.pending ?? []).map((edit, order) => ({ order, edit })),
+      };
+    }
+    if (old?.head?.version === head.version) return old;
+    const queued: Queued[] =
+      old?.head?.queue === head.queue
+        ? old.queued
+        : (await request(tx.objectStore("pending").getAll(range(id)))).sort(
+            (a, b) => a.order - b.order,
+          );
+    const cached =
+      old?.head?.checkpoint === head.checkpoint && !old.incomplete ? old.confirmed : undefined;
+    const base: Run = cached ?? (await request(runs.get(id))).confirmed;
+    let confirmed = base;
+    if (confirmed.revision < head.revision) {
+      const edits: Delta[] = await request(
+        tx.objectStore("edits").getAll(range(id, confirmed.revision)),
+      );
+      for (const edit of edits) {
+        const next = advance(confirmed, edit);
+        if (!next || next.revision > head.revision) break;
+        confirmed = next;
+      }
+    }
+    // A missing tail can only be repaired by a full server snapshot.
+    // Preserve the last verified prefix and the independent pending queue.
+    return { head, confirmed, queued, incomplete: confirmed.revision !== head.revision };
+  }
+
+  function store(tx: IDBTransaction, old: Cached, current: Snapshot, delta?: Delta): Cached {
+    const { confirmed, pending } = current;
+    const id = confirmed.id;
+    const previous = old.head;
+    const version = (previous?.version ?? 0) + 1;
+    const outbox = tx.objectStore("pending");
+    const rows = new Map(old.queued.map((row) => [row.edit.id, row]));
+    let queueChanged = false;
+    let last = -1;
+    const queued = pending.map((edit) => {
+      const row = rows.get(edit.id);
+      const order = row?.order ?? last + 1;
+      if (order <= last) throw new Error("Pending edit order changed.");
+      last = order;
+      rows.delete(edit.id);
+      if (previous && row?.edit === edit) return row;
+      const item = { order, edit };
+      outbox.put(item, [id, edit.id]);
+      queueChanged = true;
+      return item;
+    });
+    for (const key of rows.keys()) {
+      outbox.delete([id, key]);
+      queueChanged = true;
+    }
+
+    if (previous && old.confirmed === confirmed && !queueChanged) return old;
+    const head: Head = {
+      version,
+      checkpoint: previous?.checkpoint ?? version,
+      queue: queueChanged ? version : (previous?.queue ?? 0),
+      revision: previous?.revision ?? confirmed.revision,
+      length: previous?.length ?? 0,
+    };
+    if (!previous || old.confirmed !== confirmed) {
+      const edits = tx.objectStore("edits");
+      if (
+        previous &&
+        !old.incomplete &&
+        delta &&
+        delta.previous === old.confirmed.revision &&
+        delta.revision === confirmed.revision &&
+        head.length + 1 < checkpointInterval
+      ) {
+        edits.add(delta, [id, delta.revision]);
+        head.length++;
+      } else {
+        tx.objectStore("runs").put({ confirmed, pending: [] }, id);
+        if (previous) edits.delete(range(id));
+        head.length = 0;
+        head.checkpoint = version;
+      }
+      head.revision = confirmed.revision;
+    }
+    tx.objectStore("heads").put(head, id);
+    return { head, confirmed, queued, incomplete: head.revision !== confirmed.revision };
+  }
+
+  return async function transact(
+    ids?: string[],
+    change?: (s: Snapshot) => void,
+    delta?: Delta,
+  ): Promise<Snapshot[]> {
+    const tx = db.transaction(stores, change ? "readwrite" : "readonly", { durability: "strict" });
+    const done = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error("Local save aborted."));
+    });
+    try {
+      const keys = ids ?? ((await request(tx.objectStore("runs").getAllKeys())) as string[]);
+      const result = await Promise.all(
+        keys.map(async (id) => {
+          const old = await read(tx, id);
+          if (!change) return old;
+          const state = { confirmed: old.confirmed, pending: old.queued.map((row) => row.edit) };
+          change(state);
+          return store(tx, old, state, delta);
+        }),
+      );
+      // Update in-memory owners only after the entire transaction commits.
+      await done;
+      return result.map((row) => {
+        cache.set(row.confirmed.id, row);
+        return { confirmed: row.confirmed, pending: row.queued.map((item) => item.edit) };
+      });
+    } catch (error) {
+      try {
+        tx.abort();
+      } catch {
+        /* The database already aborted. */
+      }
+      await done.catch(() => {});
+      throw error;
+    }
+  };
+}

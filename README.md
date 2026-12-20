@@ -124,6 +124,8 @@ Each editor gets a full snapshot on connection and when a new run is created. Af
 
 After the first online load and service worker installation, the built app can reopen offline. IndexedDB keeps the last confirmed snapshot and pending edits. Wait for **Offline · saved here** before reloading offline. **Synced** means the server confirmed the queue. Competing edits pause delivery for a choice. A storage failure leaves unsaved edits in memory until retry, so keep that tab open. The development server (`npm run dev`) supports live edits but does not install the offline worker.
 
+Browser storage keeps the confirmed run, up to 127 later edits and a separate queue of pending changes. Saving an ordinary edit writes only that edit and a small revision record. Each 128th accepted change writes a fresh checkpoint. Multiple tabs share the same queue under an IndexedDB transaction lock. When upgrading from an older version, close older editor tabs if prompted. Saved runs and pending edits migrate together on the next write.
+
 ## Beta releases
 
 Click the version in the top right to read the latest notes or select a previous beta. For each new beta, prepend its version and notes to [src/releases.ts](src/releases.ts) and update the package version with `npm version --no-git-tag-version prerelease --preid=beta`. The browser test checks that the latest entry matches the package.

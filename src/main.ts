@@ -420,7 +420,9 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display);
-session(library.refresh, edits.record)
+session(library.refresh, edits.record, () => {
+  status.textContent = "Close older editor tabs to finish updating offline saves.";
+})
   .then((value) => {
     client = value;
     window.nuzlocke = {
