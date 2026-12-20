@@ -105,7 +105,7 @@ export function navigation(viewport: HTMLElement) {
 
   // Tall cards fit at 100%. Allow the same readable magnification as
   // a short portrait, and preserve the pan offset when its height changes.
-  return (canvas: HTMLCanvasElement) => {
+  function size(canvas: HTMLCanvasElement) {
     const ratio = canvas.height / canvas.width;
     if (ratio === aspect) return;
     aspect = ratio;
@@ -115,5 +115,10 @@ export function navigation(viewport: HTMLElement) {
     const after = stage.getBoundingClientRect();
     viewport.scrollBy((after.width - before.width) / 2, (after.height - before.height) / 2);
     change(zoom);
+  }
+  return {
+    size, fit, change,
+    pan: (x: number, y: number) => viewport.scrollBy(x, y),
+    get state() { return { zoom, x: viewport.scrollLeft, y: viewport.scrollTop }; },
   };
 }

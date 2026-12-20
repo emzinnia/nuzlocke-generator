@@ -1,0 +1,169 @@
+import { ApiError, command, importRun, newRun, object } from "./api.ts";
+import { catalog, guide, roster } from "./api-data.ts";
+import type { Client, View } from "./sync.ts";
+import type { Change } from "./library.ts";
+import { encodeSave } from "./save.ts";
+import { isTheme, presets } from "./themes/theme.ts";
+import { portraitPng } from "./result.ts";
+import type { editHistory } from "./edit-history.ts";
+import type { manager } from "./manager.ts";
+import type { themeSettings } from "./ui/theme.ts";
+import type { stylePanel } from "./themes/panel.ts";
+import type { navigation } from "./navigation.ts";
+import type { sidebar } from "./sidebar.ts";
+
+type Editor = {
+  client: Client;
+  current: () => View;
+  keep: () => undefined | (() => void);
+  changes: EventTarget;
+  library: ReturnType<typeof manager>;
+  style: ReturnType<typeof stylePanel>;
+  edits: ReturnType<typeof editHistory>;
+  appearance: ReturnType<typeof themeSettings>;
+  panels: Record<"details" | "timeline", ReturnType<typeof sidebar>>;
+  viewport: ReturnType<typeof navigation>;
+};
+declare global {
+  interface Window {
+    nuzlocke: { v1: ReturnType<typeof editorApi> };
+  }
+}
+
+export function editorApi({
+  client,
+  current,
+  keep,
+  changes,
+  library,
+  style,
+  edits,
+  appearance,
+  panels,
+  viewport,
+}: Editor) {
+  const run = () => current().run;
+  function lookup(id: string) {
+    const view = library.views.get(id);
+    if (!view) throw new ApiError("Unknown run.", 404);
+    return view;
+  }
+  // Only detached snapshots cross the API boundary, in either direction.
+  function apply(edit: Change) {
+    if (!client.change(structuredClone(edit)))
+      throw new ApiError("Could not queue the change.", 409);
+    if ("action" in edit && edit.action === "create") library.choose(edit.id);
+    return { id: edit.id, run: structuredClone(run()) };
+  }
+  function history(dir: "undo" | "redo") {
+    if (!edits.available(dir)) return false;
+    edits.step(dir);
+    return true;
+  }
+  function asTheme(input: unknown) {
+    const value =
+      typeof input === "string"
+        ? (presets.find((p) => p.design === input) ??
+          style.library.find((s) => s.name === input)?.theme)
+        : input;
+    if (!isTheme(value)) throw new ApiError("Unknown or invalid theme.", 422);
+    return structuredClone(value);
+  }
+  return {
+    list: () =>
+      Array.from(
+        library.views.values(),
+        ({ run: { id, title, game, revision, deleted }, status }) => ({
+          id,
+          title,
+          game,
+          revision,
+          deleted,
+          status,
+        }),
+      ),
+    get: (id = run().id) => structuredClone(lookup(id).run),
+    open(id: string) {
+      lookup(id);
+      library.choose(id);
+      return structuredClone(run());
+    },
+    create: (input: unknown = {}) => apply(newRun(input)),
+    command(input: unknown) {
+      if (current().conflict) throw new ApiError("Resolve the pending conflict first.", 409);
+      return apply(command(run(), input));
+    },
+    undo: () => history("undo"),
+    redo: () => history("redo"),
+    save: () => client.save(run().id),
+    sync() {
+      const { status, count, conflict, confirmed } = current();
+      return structuredClone({ status, count, conflict, canKeep: !!keep(), confirmed });
+    },
+    resolve(id: string, decision: "mine" | "theirs") {
+      const { conflict } = current();
+      if (!conflict || conflict.id !== id) throw new ApiError("Conflict changed.", 409);
+      const retry = keep();
+      if (decision === "mine" && retry) retry();
+      else if (decision === "theirs") client.resolve(run().id, id, false, "");
+      else throw new ApiError("Unavailable conflict resolution.");
+    },
+    retry: () => client.retry(),
+    subscribe(listener: () => void) {
+      changes.addEventListener("change", listener);
+      return () => changes.removeEventListener("change", listener);
+    },
+    importRun: (bytes: Uint8Array, title?: string) => apply(importRun(bytes, title)),
+    exportRun: () => encodeSave(run()),
+    catalog: () => structuredClone(catalog()),
+    roster: () => structuredClone(roster(run())),
+    guide: () => structuredClone(guide(run())),
+    async analysis(input: unknown) {
+      const snapshot = run();
+      const { analysis } = await import("./api-analysis.ts");
+      return structuredClone(analysis(snapshot, input));
+    },
+    themes: () => structuredClone({ current: style.current, presets, saved: style.library }),
+    setTheme(input: unknown) {
+      style.apply(asTheme(input));
+    },
+    saveTheme(name: string) {
+      if (typeof name !== "string" || !name.trim() || name.trim().length > 40)
+        throw new ApiError("Invalid theme name.");
+      return style.saveTheme(name.trim());
+    },
+    deleteTheme: (name: string) => style.removeTheme(name),
+    png: (theme: unknown = style.current) => portraitPng(run(), asTheme(theme)),
+    appearance(mode?: string) {
+      if (mode !== undefined) {
+        if (!["light", "dark", "system"].includes(mode)) throw new ApiError("Unknown appearance.");
+        appearance.save(mode);
+      }
+      return appearance.current;
+    },
+    panel(name: keyof typeof panels, options: unknown = {}) {
+      if (!Object.hasOwn(panels, name)) throw new ApiError("Unknown sidebar.");
+      object(options, ["collapsed", "size"]);
+      const { collapsed, size } = options;
+      if (
+        (size !== undefined && (typeof size !== "number" || !Number.isFinite(size))) ||
+        (collapsed !== undefined && typeof collapsed !== "boolean")
+      )
+        throw new ApiError("Invalid sidebar options.");
+      const panel = panels[name];
+      if (size !== undefined) panel.setSize(size);
+      if (collapsed !== undefined) panel.collapse(collapsed);
+      return panel.state;
+    },
+    viewport: () => viewport.state,
+    zoom(percent: number) {
+      if (!Number.isFinite(percent)) throw new ApiError("Expected a zoom percentage.");
+      viewport.change(percent);
+    },
+    pan(x: number, y: number) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new ApiError("Expected pixel offsets.");
+      viewport.pan(x, y);
+    },
+    fit: () => viewport.fit(),
+  };
+}

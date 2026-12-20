@@ -130,11 +130,15 @@ async function themedPng(run: Run, theme: Theme) {
   );
 }
 
-export async function downloadPortrait(run: Run, theme: Theme) {
-  // Freeze the local team at click time, independent of scroll and preview zoom.
-  const blob = original(theme)
+export async function portraitPng(run: Run, theme: Theme) {
+  return original(theme)
     ? (await exportPng(await portrait(run.members, run.revision))).blob
     : await themedPng(run, theme);
+}
+
+export async function downloadPortrait(run: Run, theme: Theme) {
+  // Freeze the local team at click time, independent of scroll and preview zoom.
+  const blob = await portraitPng(run, theme);
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;

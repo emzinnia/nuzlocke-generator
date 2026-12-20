@@ -1,3 +1,4 @@
+import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
 import { moveBase, moveList } from "./moves.ts";
 import { boxDescription } from "./box.ts";
@@ -40,13 +41,12 @@ const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
 const name = find<HTMLInputElement>("#name");
 const level = find<HTMLInputElement>("#level");
 const status = find("#status");
-const showDetails = sidebar("details");
-sidebar("timeline");
-const sizePortrait = navigation(find("#viewport"));
+const panels = { details: sidebar("details"), timeline: sidebar("timeline") };
+const viewport = navigation(find("#viewport"));
 const edits = editHistory(() => client);
-const style = stylePanel(preview(find("#stage"), sizePortrait), edits.local);
+const style = stylePanel(preview(find("#stage"), viewport.size), edits.local);
 
-themeSettings(find<HTMLDialogElement>("#settings"));
+const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
 for (const id of ["settings", "credits"]) {
   find("#open-" + id).onclick = () => {
     find("#menu").hidePopover();
@@ -177,6 +177,8 @@ function rosterButton(id: string, species: string) {
   return button;
 }
 
+let keepConflict: (() => void) | undefined;
+const changes = new EventTarget();
 function display(next: View) {
   if (view?.run.id !== next.run.id) {
     selectedId = next.run.members.find((m) => m.slot === 1)?.id ?? next.run.members[0]?.id ?? "";
@@ -243,7 +245,8 @@ function display(next: View) {
   );
   const edit = view.conflict;
   const newConflict = edit && find("#conflict").hidden;
-  if (newConflict) showDetails();
+  if (newConflict) panels.details.collapse(false);
+  keepConflict = undefined;
   find("#conflict").hidden = !edit;
   find("#mine").textContent = "Use mine";
   if (
@@ -253,7 +256,6 @@ function display(next: View) {
   ) {
     find("#conflict p").textContent = "The shared run changed. This edit can no longer be applied.";
     find("#mine").hidden = true;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
   } else if (edit && "action" in edit && edit.action === "log") {
     const catchEntry = edit.entry.kind === "catch";
     find("#conflict p").textContent =
@@ -264,8 +266,7 @@ function display(next: View) {
         : "Review the shared timeline before logging again.");
     find("#mine").hidden = !catchEntry;
     find("#mine").textContent = "Keep in box";
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, "");
+    keepConflict = () => client.resolve(view.run.id, edit.id, true, "");
   } else if (edit && "action" in edit && edit.action === "moves") {
     const current = view.confirmed.members.find((m) => m.id === edit.member);
     const label = (raw: string) => moveName(raw, rosterGen(view.run));
@@ -278,9 +279,8 @@ function display(next: View) {
       ? current.species + " · Moves · Shared: " + shared + ". Yours: " + mine + "."
       : "This Pokémon is no longer available.";
     find("#mine").hidden = !current;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
     if (current)
-      find("#mine").onclick = () =>
+      keepConflict = () =>
         client.resolve(view.run.id, edit.id, true, moveBase(current, edit.values));
   } else if (edit && "action" in edit && edit.action === "box") {
     const box = view.confirmed.boxes.find((b) => b.id === edit.boxId);
@@ -288,15 +288,13 @@ function display(next: View) {
       ? "Box · Shared: " + boxDescription(box) + ". Yours: " + boxDescription(edit) + "."
       : "Could not save box “" + edit.name + "”.";
     find("#mine").hidden = !box;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () => client.resolve(view.run.id, edit.id, true, box!.version);
+    keepConflict = () => client.resolve(view.run.id, edit.id, true, box!.version);
   } else if (edit && "action" in edit && edit.action === "trainer") {
     const shared = view.confirmed.trainer?.[edit.key] ?? "Empty";
     find("#conflict p").textContent =
       trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + (edit.value || "Empty");
     find("#mine").hidden = false;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () =>
+    keepConflict = () =>
       client.resolve(view.run.id, edit.id, true, view.confirmed.trainerVersions?.[edit.key] ?? "");
   } else if (edit && "action" in edit && edit.action === "rules") {
     find("#conflict p").textContent =
@@ -305,8 +303,7 @@ function display(next: View) {
       "\nYours: " +
       describeRules(edit.rules);
     find("#mine").hidden = false;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () =>
+    keepConflict = () =>
       client.resolve(view.run.id, edit.id, true, view.confirmed.rulesVersion ?? "");
   } else if (edit && "action" in edit && edit.action === "game") {
     find("#conflict p").textContent =
@@ -316,15 +313,13 @@ function display(next: View) {
       describeGame(edit) +
       ".";
     find("#mine").hidden = false;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () =>
+    keepConflict = () =>
       client.resolve(view.run.id, edit.id, true, view.confirmed.gameVersion);
   } else if (edit && "action" in edit && edit.action === "rename") {
     find("#conflict p").textContent =
       "Title · Shared: " + view.confirmed.title + ". Yours: " + edit.title + ".";
     find("#mine").hidden = false;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () =>
+    keepConflict = () =>
       client.resolve(view.run.id, edit.id, true, view.confirmed.titleVersion);
   } else if (edit && !("action" in edit)) {
     const current = view.confirmed.members.find((m) => m.id === edit.member)!;
@@ -351,13 +346,18 @@ function display(next: View) {
       label(edit.value) +
       (taken ? " (occupied)." : ".");
     find("#mine").hidden = taken;
-    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
-    find("#mine").onclick = () =>
+    keepConflict = () =>
       client.resolve(view.run.id, edit.id, true, current.versions[edit.field] ?? "");
+  }
+  if (edit) {
+    if (find("#mine").hidden) keepConflict = undefined;
+    find("#mine").onclick = keepConflict ?? null;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
   }
   if (newConflict) find("#conflict").scrollIntoView({ block: "nearest" });
   style.show(view.run);
   edits.show(view);
+  queueMicrotask(() => changes.dispatchEvent(new Event("change")));
 }
 function update(field: Field, value: string | number, base?: string) {
   if (!client) return;
@@ -420,9 +420,17 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display);
-session(library, edits.record)
+session(library.refresh, edits.record)
   .then((value) => {
     client = value;
+    window.nuzlocke = {
+      v1: editorApi({
+        library, style, viewport, panels, appearance, edits, client, changes,
+        current: () => view,
+        keep: () => keepConflict,
+      }),
+    };
+    window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
   })
   .catch(() => {

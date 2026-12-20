@@ -151,5 +151,15 @@ export function sidebar(id: "details" | "timeline") {
     cancel?.();
     layout();
   });
-  return () => collapse(false);
+  return {
+    collapse,
+    setSize(value: number) {
+      sizes[dimension()] = clamp(value);
+      layout();
+      save();
+    },
+    get state() {
+      return { collapsed, dimension: dimension(), size: stacked ? panel.offsetHeight : panel.offsetWidth };
+    },
+  };
 }

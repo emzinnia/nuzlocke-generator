@@ -47,4 +47,10 @@ export function themeSettings(dialog: HTMLDialogElement) {
     saved = event.newValue ?? "system";
     if (!dialog.open) apply(saved);
   });
+  return {
+    get current() {
+      return saved;
+    },
+    save,
+  };
 }

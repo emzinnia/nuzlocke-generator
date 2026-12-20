@@ -159,5 +159,5 @@ export function editHistory(client: () => Client) {
     e.preventDefault();
     step(key === "y" || e.shiftKey ? "redo" : "undo");
   });
-  return { local, show, record };
+  return { local, show, record, step, available };
 }

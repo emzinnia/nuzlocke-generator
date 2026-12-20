@@ -415,5 +415,5 @@ export function manager(client: () => Client, display: (view: View) => void) {
       if (views && !document.querySelector("dialog[open]")) void save();
     }
   });
-  return refresh;
+  return { refresh, choose, get views() { return views; } };
 }

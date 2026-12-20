@@ -170,6 +170,14 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
     });
     return true;
   }
+  function saveTheme(name: string) {
+    const keep = library.filter((s) => s.name.toLowerCase() !== name.toLowerCase());
+    return editLibrary([{ name, theme }, ...keep], "save theme");
+  }
+  function removeTheme(name: string) {
+    const next = library.filter((s) => s.name !== name);
+    return next.length < library.length && editLibrary(next, "delete theme");
+  }
   form.onsubmit = (e) => {
     e.preventDefault();
     const name = title.value.trim();
@@ -178,8 +186,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
       title.reportValidity();
       return;
     }
-    const next = [{ name, theme }, ...library.filter((s) => !sameName(s))];
-    if (editLibrary(next, "save theme")) form.hidden = true;
+    if (saveTheme(name)) form.hidden = true;
   };
   saved.onchange = () => apply(library[Number(saved.value)].theme);
   remove.onclick = () => {
@@ -187,8 +194,8 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
       remove.textContent = "Confirm";
       return;
     }
-    const next = library.filter((_, i) => i !== Number(saved.value));
-    editLibrary(next, "delete theme");
+    const entry = library[Number(saved.value)];
+    if (entry) removeTheme(entry.name);
   };
   remove.onblur = () => (remove.textContent = "Delete");
   window.addEventListener("storage", (event) => {
@@ -214,6 +221,12 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   }
   return {
     show,
+    apply,
+    saveTheme,
+    removeTheme,
+    get library() {
+      return library;
+    },
     get current() {
       return theme;
     },

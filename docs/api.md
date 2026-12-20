@@ -82,3 +82,38 @@ Example for a guided catch after reading the run and the guide.
 ```json
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
+
+## Browser API
+
+Use `window.nuzlocke.v1` in the editor page. If it is absent, wait for the window event `nuzlocke:ready`. This event signals local readiness. Use `sync()` to check whether the server is connected. You can also drive this API from a local browser extension or Playwright. A new browser profile has its own themes and preferences.
+
+```js
+const editor = window.nuzlocke.v1;
+const {run: attempt} = editor.create({title:"Local test", starter:"Bulbasaur"});
+editor.command({action:"trainer", key:"name", value:"Leaf"});
+editor.setTheme("Meadow");
+editor.setTheme({...editor.themes().current, detail:"{trainerName} · {species}"});
+const image = await editor.png(); // PNG Blob
+const save = editor.exportRun();  // Uint8Array with pending local edits
+await editor.save();              // IndexedDB write barrier
+```
+
+Methods that edit shared data use the editor's local queue. They update the editor immediately, including offline. The HTTP API sees them after synchronization. No method needs DOM selectors. Finish any uncommitted text input before issuing an edit to the same field.
+
+| Method | Behavior |
+| --- | --- |
+| `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
+| `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
+| `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
+| `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
+| `sync()`, `subscribe(listener)` | Read status, connected count, confirmed server snapshot, pending conflict and `canKeep`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
+| `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
+| `catalog()`, `roster()`, `guide()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
+| `themes()`, `setTheme(nameOrObject)` | Read current style, presets and saved themes. Apply a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Preset names take precedence. |
+| `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
+| `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |
+| `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
+| `panel(name, options?)` | Read or change `details` or `timeline`. Supply `{collapsed,size}` or either key. Size is clamped to the current layout. |
+| `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |
+
+The browser API returns copies of run data. Use explicit methods to change it. Local styles, view state and undo stacks stay scoped to the editor. They are not shared with other users or packed in `.nuz`.

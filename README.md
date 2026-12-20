@@ -4,7 +4,7 @@ Use Node.js 24 and npm 11. Run `npm ci` and `npm start`, then open [v2.nuzlocke-
 
 ## API
 
-See the [v1 API guide](docs/api.md) to build a local app or agent. Get the live route and command index at [GET /api/v1](https://v2.nuzlocke-generator.localhost/api/v1). This is a trusted local workspace with access to every run. Keep the server on loopback.
+See the [v1 API guide](docs/api.md) to build a local app or agent. Use HTTP for shared data or `window.nuzlocke.v1` in the editor for offline edits, local themes and rendering. Get the live route and command index at [GET /api/v1](https://v2.nuzlocke-generator.localhost/api/v1). This is a trusted local workspace with access to every run. Keep the server on loopback.
 
 ## Nuzlockes
 
