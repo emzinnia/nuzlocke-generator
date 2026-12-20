@@ -206,6 +206,15 @@ html.bp5-dark {
     padding-inline: 0.25rem;
     font-size: 0.8125rem;
 }
+.trainer-field-notes textarea.bp5-input {
+    field-sizing: content;
+    min-height: 1.875rem;
+    max-height: 8rem;
+    height: auto;
+    line-height: 1.125rem;
+    padding-block: 0.3125rem;
+    resize: vertical;
+}
 @container editor (width >= 26rem) {
     .trainer-info-editor {
         grid-template-columns: repeat(10, minmax(0, 1fr));

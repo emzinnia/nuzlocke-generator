@@ -2,11 +2,13 @@ import * as React from "react";
 import { Classes } from "@blueprintjs/core";
 import { debounce } from "utils/debounce";
 
+type TrainerChange = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
+
 export interface TrainerInfoEditFieldProps {
     label: React.ReactNode;
     name: string;
     placeholder: string;
-    onEdit?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onEdit?: (e: TrainerChange) => void;
     onInput?: (e: React.FormEvent<HTMLInputElement>) => void;
     value?: string;
     element?: (
@@ -34,7 +36,7 @@ export function TrainerInfoEditField({
     // about 300ms after each keystroke).
     const delayedValue = React.useMemo(
         () =>
-            debounce((e: React.ChangeEvent<HTMLInputElement>) => {
+            debounce((e: TrainerChange) => {
                 onEditRef.current?.(e);
             }, 300),
         [],
@@ -47,10 +49,19 @@ export function TrainerInfoEditField({
 
     React.useEffect(() => () => delayedValue.cancel(), [delayedValue]);
 
-    const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const onChange = (e: TrainerChange) => {
         e.persist();
         setValue(e.target.value);
         delayedValue(e);
+    };
+    const fieldProps = {
+        id,
+        className: Classes.INPUT,
+        value: innerValue,
+        onChange,
+        onBlur: () => delayedValue.flush(),
+        placeholder,
+        name,
     };
 
     return (
@@ -64,17 +75,10 @@ export function TrainerInfoEditField({
                     onEdit,
                     /*onInput,*/ value: innerValue,
                 })
+            ) : name === "notes" ? (
+                <textarea {...fieldProps} rows={1} />
             ) : (
-                <input
-                    id={id}
-                    className={Classes.INPUT}
-                    type="text"
-                    value={innerValue}
-                    onChange={onChange}
-                    onBlur={() => delayedValue.flush()}
-                    placeholder={placeholder}
-                    name={name}
-                />
+                <input {...fieldProps} type="text" />
             )}
         </div>
     );

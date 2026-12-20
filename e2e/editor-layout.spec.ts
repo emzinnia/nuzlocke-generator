@@ -166,8 +166,15 @@ test("the save list, Game and Trainer fit long titles and a full team", async ({
     const title = "Johto".repeat(13);
     await page.locator(".trainer-editor").getByLabel("Title").fill(title);
     await expect(page.locator(".save-details")).toContainText(title);
+    const notes = page.locator(".trainer-editor").getByLabel("Notes");
+    await notes.fill("Next stop, Azalea Town. Meet Kurt at the well.");
     for (const width of [1366, 390, 320]) {
         await page.setViewportSize({ width, height: 844 });
+        expect(
+            await notes.evaluate(
+                (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1,
+            ),
+        ).toBe(true);
         const overflow = await page
             .locator(".saves-editor, .game-editor, .trainer-editor")
             .evaluateAll((sections) =>
