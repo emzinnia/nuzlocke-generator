@@ -170,6 +170,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
           run.title,
           run.game,
           run.customGame,
+          run.trainer,
           visibleParty(members),
           run.journal,
         ]);

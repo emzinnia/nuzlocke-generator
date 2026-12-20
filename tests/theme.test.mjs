@@ -3,6 +3,21 @@ import assert from "node:assert/strict";
 import { initial } from "../src/run.ts";
 import { cardData, classic, presets, isTheme, readTheme, allFields } from "../src/themes/theme.ts";
 
+test("trainer and game text only appear when requested in a custom line", () => {
+  const run = initial();
+  const member = run.members[0];
+  const template = "{trainerTitle} {trainerName} #{trainerId} · {playTime}/{totalTime} · {money} · {expShareStatus}";
+  const original = cardData(run, member, "", allFields);
+  assert.equal(cardData(run, member, "{trainerName}").line, "");
+  run.trainer = {
+    title: "Ace", name: "Leaf", id: "00010", notes: "Private", time: "1:20",
+    totalTime: "121:00", money: "₽300", expShareStatus: "On",
+  };
+  assert.deepEqual(cardData(run, member, "", allFields), original);
+  assert.equal(cardData(run, member, template).line, "Ace Leaf #00010 · 1:20/121:00 · ₽300 · On");
+  assert.equal(cardData(run, member, "{trainerNotes}").line, "Private");
+});
+
 test("theme values stay within supported bounds", () => {
   assert.ok(presets.every(isTheme));
   for (const unsafe of [

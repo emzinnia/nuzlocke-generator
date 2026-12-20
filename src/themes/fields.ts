@@ -73,6 +73,6 @@ export function cardControls(
     clear.disabled = !theme.fields.length && !theme.title && !theme.detail;
     note.hidden =
       !theme.fields.some((f) => f === "notes" || f === "extra") &&
-      !/\{(notes|extra)\}/.test(theme.detail);
+      !/\{(notes|extra|trainerNotes)\}/.test(theme.detail);
   };
 }
