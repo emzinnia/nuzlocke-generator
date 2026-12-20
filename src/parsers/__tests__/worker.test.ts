@@ -39,6 +39,83 @@ describe("parsers worker", () => {
         await import("../worker");
     });
 
+    it.each([
+        ["blue.sav", "Pokémon Blue Version (USA).sav", "Auto", "Blue"],
+        ["blue.sav", "PokemonBlue.sav", "RBY", "Blue"],
+        ["blue.sav", "save.sav", "Blue", "Blue"],
+        ["red.sav", "blue.sav", "Red", "Red"],
+        ["yellow.sav", "save.sav", "Auto", "Yellow"],
+        ["red.sav", "blueberry.sav", "Auto", "Red"],
+    ])("imports %s named %s with %s as %s", async (fixture, fileName, selectedGame, name) => {
+        const selfRef = globalThis.self as unknown as WorkerSelf;
+        await selfRef.onmessage?.({
+            data: { save: loadSav(fixture), fileName, selectedGame, boxMappings: [] },
+        });
+        expect(selfRef.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+            detectedGame: expect.objectContaining({ name }),
+            detectedSaveFormat: "RBY",
+        }));
+    });
+
+    it.each([
+        ["Auto", 0],
+        ["Auto", 20],
+        ["Auto", 0x7fff],
+        ["Blue", 20],
+        ["GS", 20],
+        ["Crystal", 20],
+    ] as const)("rejects truncated saves in %s mode (%i bytes)", async (selectedGame, size) => {
+        const worker = globalThis.self as unknown as WorkerSelf;
+        const save = loadSav("blue.sav").subarray(0, size);
+        await worker.onmessage?.({
+            data: { save, fileName: "short.sav", selectedGame, boxMappings: [] },
+        });
+        expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({
+            error: expect.stringMatching(/incomplete/i),
+        });
+    });
+
+    it.each([
+        ["Auto", 0x8000],
+        ["GS", 0x8000],
+        ["Blue", 0x8000],
+        ["Auto", 0x10000],
+        ["Crystal", 0x10000],
+    ] as const)("rejects unsupported data in %s mode (%i bytes)", async (selectedGame, length) => {
+        const worker = globalThis.self as unknown as WorkerSelf;
+        await worker.onmessage?.({
+            data: { save: Buffer.alloc(length), selectedGame, boxMappings: [] },
+        });
+        expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({
+            error: expect.any(String),
+        });
+    });
+
+    it.each([
+        ["gold2.sav", "GS"],
+        ["crystal.sav", "Crystal"],
+        ["crystal2.sav", "Crystal"],
+    ])("recognizes padded %s in Auto mode", async (fileName, format) => {
+        const worker = globalThis.self as unknown as WorkerSelf;
+        await worker.onmessage?.({
+            data: { save: loadSav(fileName), selectedGame: "Auto", boxMappings: [] },
+        });
+        expect(worker.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ detectedSaveFormat: format }),
+        );
+    });
+
+    it("recognizes a Gen 3 save with a 16-byte footer", async () => {
+        const worker = globalThis.self as unknown as WorkerSelf;
+        const save = Buffer.concat([loadSav("emerald.sav"), Buffer.alloc(16)]);
+        await worker.onmessage?.({
+            data: { save, selectedGame: "Auto", boxMappings: [] },
+        });
+        expect(worker.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ detectedSaveFormat: "Emerald" }),
+        );
+    });
+
     it("detects Emerald from emerald.sav", async () => {
         const save = loadSav("emerald.sav");
         const selfRef = globalThis.self as unknown as WorkerSelf;
@@ -75,6 +152,23 @@ describe("parsers worker", () => {
         const call = (selfRef.postMessage as PostMessageMock).mock.calls.at(-1)?.[0] as WorkerResult;
         expect(call.detectedGame?.name).toBe("FireRed");
         expect(call.detectedSaveFormat).toBe("FRLG");
+    });
+
+    it("rejects unvalidated 512 KiB saves instead of importing Gen 4 garbage", async () => {
+        const selfRef = globalThis.self as unknown as WorkerSelf;
+
+        await selfRef.onmessage?.({
+            data: {
+                save: Buffer.alloc(0x80000),
+                selectedGame: "Auto",
+                boxMappings: [],
+                fileName: "unknown.sav",
+            },
+        });
+
+        const call = (selfRef.postMessage as PostMessageMock).mock.calls.at(-1)?.[0] as WorkerResult;
+        expect(call.error).toBe("Unable to validate Gen 4 save data.");
+        expect(call.detectedSaveFormat).toBeUndefined();
     });
 
     it.each([

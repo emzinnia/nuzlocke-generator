@@ -7,6 +7,7 @@ import {
     formatBallText,
     getHeldItemIconPath,
     getGameGeneration,
+    getAssetUrl,
     getPokemonImage,
     stripURLCSS,
     typeToColor,
@@ -57,7 +58,10 @@ const LinkedPokemon = ({ linkedPokemon, style }) => {
 const TeamCheckpointsDisplay = ({ game, pokemon, style }) => {
     return (
         <ErrorBoundary>
-            <div className="flex flex-wrap" style={{ maxWidth: "14rem" }}>
+            <div
+                className="flex flex-wrap pokemon-checkpoints"
+                style={{ maxWidth: "14rem" }}
+            >
                 <CheckpointsDisplay
                     className="pokemon-checkpoint"
                     game={game}
@@ -158,8 +162,11 @@ export function TeamPokemon({
         type2: pokemon?.types?.[1],
         type1Color: typeToColor(pokemon?.types?.[0] ?? "Normal"),
         type2Color: typeToColor(pokemon?.types?.[1] ?? "Normal"),
+        mvpCrown: getAssetUrl("assets/mvp-crown.png"),
         pokeball: pokemon.pokeball
-            ? `icons/pokeball/${formatBallText(pokemon?.pokeball || "None")}.png`
+            ? getAssetUrl(
+                  `icons/pokeball/${formatBallText(pokemon?.pokeball || "None")}.png`,
+              )
             : undefined,
         pokeballComponent: ReactDOMServer.renderToString(
             <PokemonPokeball
@@ -190,6 +197,7 @@ export function TeamPokemon({
             <GenderElementReact gender={pokemon?.gender} />,
         ),
         notes: pokemon.notes ?? "",
+        extraNotes: pokemon.extraNotes ?? "",
         linkedPokemon: ReactDOMServer.renderToString(
             <LinkedPokemon style={style} linkedPokemon={linkedPokemon} />,
         ),
@@ -233,6 +241,7 @@ export function TeamPokemon({
         .replace(/\{{icon}}/g, view.icon)
         .replace(/\{{linkedPokemon}}/g, view.linkedPokemon)
         .replace(/\{{notes}}/g, view.notes)
+        .replace(/\{{extraNotes}}/g, view.extraNotes)
         .replace(/\{{itemComponent}}/g, view.itemComponent)
         .replace(/\{{pokeballComponent}}/g, view.pokeballComponent)
         .replace(/\{{movesColoredWithClasses}}/g, view.movesColoredWithClasses)

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { connect } from "store/reactZustand";
 import { State } from "state";
-import { PokemonIcon } from "components/Pokemon/PokemonIcon/PokemonIcon";
+import { PokemonIconPlain } from "components/Pokemon/PokemonIcon/PokemonIcon";
 import { Layout, LayoutDisplay } from "components/Layout/Layout/Layout";
 import { range } from "ramda";
 
@@ -37,18 +37,13 @@ export class StatsBase extends React.Component<
 
         this.props.pokemon.forEach((poke) => {
             if (poke && Array.isArray(poke.types)) {
-                const type1 = poke.types[0];
-                const type2 = poke.types[1];
+                const uniqueTypes = Array.from(
+                    new Set(poke.types.filter(Boolean)),
+                );
 
-                typesFreq[type1] = (typesFreq[type1] ?? 0) + 1;
-
-                if (Object.prototype.hasOwnProperty.call(typesFreq, type2)) {
-                    if (type1 !== type2) {
-                        typesFreq[type2] = (typesFreq[type2] ?? 0) + 1;
-                    }
-                } else {
-                    typesFreq[type2] = 1;
-                }
+                uniqueTypes.forEach((type) => {
+                    typesFreq[type] = (typesFreq[type] ?? 0) + 1;
+                });
             }
         });
 
@@ -127,30 +122,25 @@ export class StatsBase extends React.Component<
     }
 
     private getAverageLevel() {
-        const pokes = this.props.pokemon.filter((p) => !p.hidden);
-        return (
-            pokes.reduce((prev, poke, arr) => {
-                if (Number.isNaN(poke.level) || !poke.level) {
-                    return prev;
-                }
-                return prev + Number.parseInt(poke.level as unknown as string);
-            }, 0) / pokes.length
+        return this.getAverageLevelForPokemon(
+            this.props.pokemon.filter((p) => !p.hidden),
         );
     }
 
     private getAverageLevelByStatus(status: string) {
-        const pokes = this.props.pokemon.filter(
-            (p) => !p.hidden && p.status === status,
+        return this.getAverageLevelForPokemon(
+            this.props.pokemon.filter((p) => !p.hidden && p.status === status),
         );
-        if (!pokes.length) return 0;
-        return (
-            pokes.reduce((prev, poke, arr) => {
-                if (Number.isNaN(poke.level) || !poke.level) {
-                    return prev;
-                }
-                return prev + Number.parseInt(poke.level as unknown as string);
-            }, 0) / pokes.length
-        );
+    }
+
+    private getAverageLevelForPokemon(pokemon: State["pokemon"]) {
+        const levels = pokemon
+            .map((poke) => Number.parseInt(String(poke.level), 10))
+            .filter((level) => Number.isFinite(level));
+
+        if (!levels.length) return 0;
+
+        return levels.reduce((total, level) => total + level, 0) / levels.length;
     }
 
     private getLevelCapValue() {
@@ -212,11 +202,13 @@ export class StatsBase extends React.Component<
         return this.props.pokemon
             .filter((s) => s.shiny)
             .map((p) => (
-                <PokemonIcon
+                <PokemonIconPlain
                     key={p.id}
                     shiny={p.shiny}
                     species={p.species}
                     id={p.id}
+                    selectedId={null}
+                    onClick={() => undefined}
                 />
             ));
     }
@@ -233,12 +225,12 @@ export class StatsBase extends React.Component<
                 Average Level:{" "}
                 {this.props.box.map((b, idx, arr) => {
                     return (
-                        <>
+                        <React.Fragment key={b.id}>
                             {" "}
                             {b.name} (
                             {this.getAverageLevelByStatus(b.name)?.toFixed(0)})
                             {idx < arr.length - 1 ? "," : ""}
-                        </>
+                        </React.Fragment>
                     );
                 })}
             </div>

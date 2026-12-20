@@ -6,6 +6,7 @@ import {
 } from "actions";
 import {
     getEditorDarkModePreference,
+    restorePokemonBackgrounds,
     styleDefaults,
     Styles,
 } from "utils";
@@ -23,6 +24,7 @@ const mergeStyleWithoutDarkMode = (
     return {
         ...state,
         ...rest,
+        ...(next && restorePokemonBackgrounds(next)),
         editorDarkMode: state.editorDarkMode,
     };
 };

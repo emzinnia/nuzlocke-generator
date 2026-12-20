@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../../package.json";
-import { editStyle, newNuzlocke } from "actions";
+import { editStyle, newNuzlocke, replaceState } from "actions";
 import { PokemonFixtures, TeamFixture } from "utils/fixtures";
 import {
     createDefaultState,
@@ -47,6 +47,36 @@ describe("Zustand persistence compatibility", () => {
 
     afterEach(() => {
         window.localStorage.clear();
+    });
+
+    it("keeps the shared background setting on legacy imports and reloads", () => {
+        const legacy = JSON.parse(serializeNuzlockeJson(createFixtureState()));
+        delete legacy.style.pokemonBackgroundSource;
+        delete legacy.style.displayTeamBackgroundInsteadOfBadge;
+        legacy.style.displayGameOriginForBoxedAndDead = true;
+        legacy.style.displayBackgroundInsteadOfBadge = true;
+        const expected = {
+            ...legacy.style,
+            pokemonBackgroundSource: "auto",
+            displayTeamBackgroundInsteadOfBadge: true,
+        };
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+        });
+        try {
+            store.dispatch(editStyle({ pokemonBackgroundSource: "type" }));
+            store.dispatch(replaceState(legacy));
+            expect(store.getState().style).toMatchObject(expected);
+            expect(store.getState().pokemon).toEqual(legacy.pokemon);
+            const persisted = serializePersistedState(legacy);
+            expect(deserializePersistedState(persisted)?.style).toMatchObject(expected);
+
+            legacy.style.displayTeamBackgroundInsteadOfBadge = false;
+            store.dispatch(replaceState(legacy));
+            expect(store.getState().style.displayTeamBackgroundInsteadOfBadge).toBe(false);
+        } finally {
+            unsubscribePersistence();
+        }
     });
 
     it("serializes Zustand state into the legacy redux-persist localStorage envelope", () => {
@@ -278,4 +308,50 @@ describe("Zustand persistence compatibility", () => {
         unsubscribeFailure();
         unsubscribePersistence();
     });
+
+    it("rehydrates saves without metadata without overriding default boxes", () => {
+        const legacyEnvelope = JSON.stringify({
+            trainer: JSON.stringify({
+                badges: [],
+                name: "Metadata Missing",
+                title: "Recovered Save",
+            }),
+            customAreas: JSON.stringify(["Viridian outskirts"]),
+            excludedAreas: JSON.stringify(["Route 1"]),
+        });
+
+        window.localStorage.setItem(PERSIST_KEY, legacyEnvelope);
+
+        const { store, unsubscribePersistence } = createNuzlockeStore({
+            enableLogger: false,
+            storage: window.localStorage,
+        });
+
+        expect(store.getState().trainer.name).toBe("Metadata Missing");
+        expect(store.getState().box).toEqual(createDefaultState().box);
+        expect(store.getState().customAreas).toEqual(["Viridian outskirts"]);
+        expect(store.getState().excludedAreas).toEqual(["Route 1"]);
+
+        unsubscribePersistence();
+    });
+
+    it("normalizes numeric persisted versions before choosing migrations", () => {
+        const defaultState = createDefaultState();
+        const numericVersionEnvelope = JSON.stringify({
+            box: JSON.stringify(defaultState.box),
+            customAreas: JSON.stringify(["Numeric custom area"]),
+            excludedAreas: JSON.stringify(["Numeric excluded area"]),
+            _persist: JSON.stringify({
+                version: 1.16,
+                rehydrated: true,
+            }),
+        });
+
+        const persistedState = deserializePersistedState(numericVersionEnvelope);
+
+        expect(persistedState?.box).toEqual(defaultState.box);
+        expect(persistedState?.customAreas).toEqual(["Numeric custom area"]);
+        expect(persistedState?.excludedAreas).toEqual(["Numeric excluded area"]);
+    });
+
 });

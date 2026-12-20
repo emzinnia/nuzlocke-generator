@@ -20,6 +20,7 @@ import { normalizeSpeciesName } from "utils/getters/normalizeSpeciesName";
 import { PokemonImage } from "components/Common/Shared/PokemonImage";
 import { ResizedImage } from "components/Common/Shared/ResizedImage";
 import { Pokemon } from "models";
+import { getAssetUrl } from "utils/assets";
 
 export interface PokemonIconProps {
     /** The id of the Pokemon, used for selection **/
@@ -57,6 +58,75 @@ type IconURLArgs = Pick<
     "id" | "species" | "forme" | "shiny" | "gender" | "customIcon" | "egg"
 >;
 
+export const getCustomIconImageStyle = (
+    imageStyle?: React.CSSProperties,
+): React.CSSProperties => {
+    const iconSize = imageStyle?.width ?? imageStyle?.height ?? "32px";
+
+    return {
+        ...imageStyle,
+        height: imageStyle?.height ?? iconSize,
+        maxWidth: iconSize,
+        objectFit: "contain",
+        width: iconSize,
+    };
+};
+
+type PokemonIconDragItem = {
+    id?: string | null;
+    position?: number | null;
+    status?: string | null;
+};
+
+export type PokemonIconSwapEdits = {
+    targetId: string;
+    targetEdits: { position: number; status: string };
+    sourceId: string;
+    sourceEdits: { position: number; status: string };
+};
+
+/**
+ * Build the position/status swap for icon-to-icon drops.
+ * Returns null when either side is missing id/position/status so we never
+ * write `undefined` into persisted Pokémon (which orphans them from boxes).
+ */
+export function buildPokemonIconSwapEdits(
+    dropTarget: PokemonIconDragItem,
+    dragItem: PokemonIconDragItem,
+): PokemonIconSwapEdits | null {
+    const targetId = dropTarget?.id;
+    const targetPosition = dropTarget?.position;
+    const targetStatus = dropTarget?.status;
+    const sourceId = dragItem?.id;
+    const sourcePosition = dragItem?.position;
+    const sourceStatus = dragItem?.status;
+
+    if (
+        targetId == null ||
+        sourceId == null ||
+        targetId === sourceId ||
+        targetPosition == null ||
+        sourcePosition == null ||
+        targetStatus == null ||
+        sourceStatus == null
+    ) {
+        return null;
+    }
+
+    return {
+        targetId,
+        targetEdits: {
+            position: sourcePosition,
+            status: sourceStatus,
+        },
+        sourceId,
+        sourceEdits: {
+            position: targetPosition,
+            status: targetStatus,
+        },
+    };
+}
+
 const usePokemonDrag = (props: BasePokemonIconProps) => {
     const [, dragRef] = useDrag({
         type: "POKEMON_ICON",
@@ -80,41 +150,21 @@ const usePokemonDrag = (props: BasePokemonIconProps) => {
 const usePokemonDrop = (props: BasePokemonIconProps) => {
     const [, dropRef] = useDrop({
         accept: "POKEMON_ICON",
-        drop: (item: { id: string; position: number; status: string }) => {
-            const newPosition = props.position;
-            const newId = props.id;
-            const newStatus = props.status;
-            const oldId = item?.id;
-            const oldPosition = item?.position;
-            const oldStatus = item?.status;
-
-            if (
-                newId == null ||
-                oldId == null ||
-                oldPosition == null ||
-                oldStatus == null
-            ) {
+        drop: (item: PokemonIconDragItem) => {
+            const swap = buildPokemonIconSwapEdits(
+                {
+                    id: props.id,
+                    position: props.position,
+                    status: props.status,
+                },
+                item,
+            );
+            if (!swap) {
                 return;
             }
 
-            store.dispatch(
-                editPokemon(
-                    {
-                        position: oldPosition,
-                        status: oldStatus,
-                    },
-                    newId,
-                ),
-            );
-            store.dispatch(
-                editPokemon(
-                    {
-                        position: newPosition,
-                        status: newStatus,
-                    },
-                    oldId,
-                ),
-            );
+            store.dispatch(editPokemon(swap.targetEdits, swap.targetId));
+            store.dispatch(editPokemon(swap.sourceEdits, swap.sourceId));
         },
     });
 
@@ -138,11 +188,13 @@ export const getIconURL = ({
             ? "female/"
             : "";
 
-    if (species === "Egg" || egg) return `${baseURL}egg.png`;
+    if (species === "Egg" || egg) return getAssetUrl(`${baseURL}egg.png`);
 
-    return `${baseURL}${isShiny}/${isFemaleSpecific}${normalizeSpeciesName(
-        species as Species,
-    )}${getIconFormeSuffix(forme as keyof typeof Forme)}.png`;
+    return getAssetUrl(
+        `${baseURL}${isShiny}/${isFemaleSpecific}${normalizeSpeciesName(
+            species as Species,
+        )}${getIconFormeSuffix(forme as keyof typeof Forme)}.png`,
+    );
 };
 
 export function PokemonIconPlain({
@@ -188,22 +240,32 @@ export function PokemonIconPlain({
                 <PokemonImage url={customIcon}>
                     {(image) => (
                         <ResizedImage
-                            // Keep layout consistent with default icons, but cap custom icon data at 64x64.
+                            // Resize custom data, then render it inside the same box as default icons.
                             src={image}
                             width={64}
                             height={64}
-                            style={imageStyle}
+                            draggable={false}
+                            style={getCustomIconImageStyle(imageStyle)}
                             alt={species}
                         />
                     )}
                 </PokemonImage>
             ) : (
                 <img
-                    style={{...imageStyle, filter: isUnknown && editorDarkMode ? "invert(100%) drop-shadow(0 0 1px rgba(0, 0, 0, 1))" : undefined}}
+                    draggable={false}
+                    style={{
+                        ...imageStyle,
+                        filter:
+                            isUnknown && editorDarkMode
+                                ? "invert(100%) drop-shadow(0 0 1px rgba(0, 0, 0, 1))"
+                                : undefined,
+                    }}
                     alt={species}
                     onError={({ currentTarget }) => {
                         currentTarget.onerror = null; // prevents looping
-                        currentTarget.src = "icons/pokemon/unknown.png";
+                        currentTarget.src = getAssetUrl(
+                            "icons/pokemon/unknown.png",
+                        );
                     }}
                     src={getIconURL({
                         id,

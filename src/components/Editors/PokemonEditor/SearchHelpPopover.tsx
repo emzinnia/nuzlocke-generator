@@ -189,10 +189,12 @@ const SearchHelpContent: React.FC = () => (
                     "item",
                     "ability",
                     "nature",
+                    "characteristic",
                     "forme",
                     "game",
                     "shiny",
                     "egg",
+                    "static",
                     "alpha",
                     "mvp",
                 ].map((field) => (

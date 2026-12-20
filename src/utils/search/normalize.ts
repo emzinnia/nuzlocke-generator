@@ -37,6 +37,7 @@ export function normalizePokemon(pokemon: Pokemon): NormalizedPokemon {
         item: normalizeString(pokemon.item),
         ability: normalizeString(pokemon.ability),
         nature: normalizeString(pokemon.nature),
+        characteristic: normalizeString(pokemon.characteristic),
         level: pokemon.level ?? 0,
         metLevel: pokemon.metLevel ?? 0,
         status: normalizeString(pokemon.status),
@@ -45,10 +46,12 @@ export function normalizePokemon(pokemon: Pokemon): NormalizedPokemon {
         shiny: Boolean(pokemon.shiny),
         egg: Boolean(pokemon.egg),
         hidden: Boolean(pokemon.hidden),
+        staticEncounter: Boolean(pokemon.staticEncounter),
         alpha: Boolean(pokemon.alpha),
         mvp: Boolean(pokemon.mvp),
         gift: Boolean(pokemon.gift),
         notes: normalizeString(pokemon.notes),
+        extraNotes: normalizeString(pokemon.extraNotes),
     };
 }
 
@@ -98,5 +101,4 @@ export function clearNormalizationCache(): void {
     // WeakMap doesn't have a clear method, so we just create a new one
     // This function exists for API consistency but the WeakMap handles cleanup automatically
 }
-
 

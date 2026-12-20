@@ -123,6 +123,7 @@ export interface NormalizedPokemon {
     item: string; // lowercase
     ability: string; // lowercase
     nature: string; // lowercase
+    characteristic: string; // lowercase
     level: number;
     metLevel: number;
     status: string; // lowercase (box name)
@@ -131,10 +132,12 @@ export interface NormalizedPokemon {
     shiny: boolean;
     egg: boolean;
     hidden: boolean;
+    staticEncounter: boolean;
     alpha: boolean;
     mvp: boolean;
     gift: boolean;
     notes: string; // lowercase
+    extraNotes: string; // lowercase
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,6 +169,8 @@ export const FIELD_ALIASES: Record<string, keyof NormalizedPokemon> = {
     item: "item",
     ability: "ability",
     nature: "nature",
+    characteristic: "characteristic",
+    char: "characteristic",
     level: "level",
     lvl: "level",
     lv: "level",
@@ -179,10 +184,13 @@ export const FIELD_ALIASES: Record<string, keyof NormalizedPokemon> = {
     shiny: "shiny",
     egg: "egg",
     hidden: "hidden",
+    static: "staticEncounter",
+    staticencounter: "staticEncounter",
     alpha: "alpha",
     mvp: "mvp",
     gift: "gift",
     notes: "notes",
+    extranotes: "extraNotes",
     name: "nickname",
 };
 
@@ -200,6 +208,7 @@ export const BOOLEAN_FIELDS = new Set<string>([
     "shiny",
     "egg",
     "hidden",
+    "staticEncounter",
     "alpha",
     "mvp",
     "gift",
@@ -207,5 +216,4 @@ export const BOOLEAN_FIELDS = new Set<string>([
 
 /** Fields that are numeric */
 export const NUMERIC_FIELDS = new Set<string>(["level", "metLevel"]);
-
 

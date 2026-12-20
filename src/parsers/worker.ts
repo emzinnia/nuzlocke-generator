@@ -50,7 +50,6 @@ const getErrorMessage = (err: unknown) =>
 
 type ParseContext = {
     buf: Buffer;
-    gen1Gen2Buf: Buffer;
     selectedGame?: GameSaveFormat;
     boxMappings: BoxMappings;
     fileName?: string;
@@ -91,9 +90,6 @@ const toBuffer = (save: Buffer | Uint8Array) =>
 
 const makeGame = (name: GameName): GameModel => ({ name, customName: "" });
 
-const normalizeGen1Gen2Buffer = (buf: Buffer) =>
-    buf.length >= SAVE_SIZE_GEN1_GEN2 ? buf.subarray(0, SAVE_SIZE_GEN1_GEN2) : buf;
-
 const normalizeForTokenSearch = (s: string) => {
     // "Case and spacing insensitive": remove whitespace and uppercase.
     // For filenames we also strip punctuation to make matching more forgiving.
@@ -116,8 +112,11 @@ const isExplicitGameChoice = (
 const isAutoSelected = (context: ParseContext) =>
     !isExplicitGameChoice(context.selectedGame);
 
+// Gen 3 exports can include a 16-byte trailer (see parseGen3Save).
 const isGen3SizedSave = (buf: Buffer) =>
-    buf.length === SAVE_SIZE_GEN3 || buf.length === SAVE_SIZE_GEN3_TRIMMED;
+    [SAVE_SIZE_GEN3, SAVE_SIZE_GEN3_TRIMMED].some(
+        (size) => buf.length === size || buf.length === size + 16,
+    );
 
 const isGen1Gen2SizedSave = (buf: Buffer) =>
     buf.length >= SAVE_SIZE_GEN1_GEN2 &&
@@ -517,29 +516,14 @@ const isLikelyGen1Save = (buf: Buffer) => {
     return buf[CHECKSUM_OFFSET] === checksumN;
 };
 
-const detectGen2IsCrystal = (buf: Buffer) => {
-    // Score both party layouts; pick the one that yields a plausible party count and non-empty species.
-    const scorePartyLayout = (partyBuf: Buffer) => {
-        const entriesUsed = partyBuf[0x00] ?? 255;
-        const plausible = entriesUsed >= 0 && entriesUsed <= 6 ? 2 : -2;
+const partyOffsets = { RBY: 0x2f2c, GS: 0x288a, Crystal: 0x2865 };
 
-        // species list begins at 0x01; it ends at 0x01 + entries + 1 (terminator)
-        // We'll just count non-0xff bytes in the first 7 entries as a weak signal.
-        let nonEmpty = 0;
-        for (let i = 0; i < 7; i++) {
-            const v = partyBuf[0x01 + i];
-            if (v !== undefined && v !== 0x00 && v !== 0xff) nonEmpty++;
-        }
-        return plausible + nonEmpty;
-    };
-
-    const GS_TEAM = [0x288a, 0x288a + 428] as const;
-    const CR_TEAM = [0x2865, 0x2865 + 428] as const;
-
-    const gsScore = scorePartyLayout(buf.slice(GS_TEAM[0], GS_TEAM[1]));
-    const crScore = scorePartyLayout(buf.slice(CR_TEAM[0], CR_TEAM[1]));
-
-    return crScore > gsScore;
+// A party starts with its count, then that many species bytes and a terminator.
+// Entries beyond the terminator may contain stale data.
+const hasPartyList = (buf: Buffer, format: keyof typeof partyOffsets) => {
+    const offset = partyOffsets[format];
+    const count = buf[offset];
+    return count <= 6 && buf[offset + 1 + count] === 0xff;
 };
 
 const inferGen3GameFromPokemon = (
@@ -599,7 +583,13 @@ const parseGen3WithBestVariant = async (
 
 const detectGen1Gen2GameChoice = (buf: Buffer): "RBY" | "Crystal" | "GS" => {
     if (isLikelyGen1Save(buf)) return "RBY";
-    return detectGen2IsCrystal(buf) ? "Crystal" : "GS";
+    if (
+        hasPartyList(buf, "Crystal") &&
+        (!hasPartyList(buf, "GS") || buf[partyOffsets.Crystal] > buf[partyOffsets.GS])
+    ) {
+        return "Crystal";
+    }
+    return "GS";
 };
 
 const createParseContext = ({
@@ -613,7 +603,9 @@ const createParseContext = ({
     }
 
     const buf = toBuffer(save);
-    const gen1Gen2Buf = normalizeGen1Gen2Buffer(buf);
+    if (buf.length < SAVE_SIZE_GEN1_GEN2) {
+        throw new Error("The save file is incomplete. Choose a full game save.");
+    }
     const gen3SaveFormatHint =
         isGen3SizedSave(buf)
             ? (fileName ? detectGen3SaveFormatFromString(fileName) : undefined)
@@ -630,7 +622,6 @@ const createParseContext = ({
 
     return {
         buf,
-        gen1Gen2Buf,
         selectedGame,
         boxMappings,
         fileName,
@@ -649,80 +640,53 @@ const detectAutoGameChoice = (context: ParseContext): NonAutoGameSaveFormat => {
         return context.gen3SaveFormatHint ?? "Emerald";
     }
     if (isGen1Gen2SizedSave(context.buf)) {
-        return detectGen1Gen2GameChoice(context.gen1Gen2Buf);
+        return detectGen1Gen2GameChoice(context.buf);
     }
 
-    // Fallback: try Gen 3 if it's "large-ish", else assume Gen 2.
-    return context.buf.length > SAVE_SIZE_GEN1_GEN2 ? "Emerald" : "GS";
+    throw new Error("Unsupported save file size. Choose a full game save.");
 };
 
-const selectGameChoice = (context: ParseContext): NonAutoGameSaveFormat =>
-    isExplicitGameChoice(context.selectedGame)
+const isGen1Title = (game?: GameSaveFormat): game is "Red" | "Blue" | "Yellow" =>
+    game === "Red" || game === "Blue" || game === "Yellow";
+
+const selectGameChoice = (context: ParseContext): NonAutoGameSaveFormat => {
+    if (isGen1Title(context.selectedGame)) return "RBY";
+    return isExplicitGameChoice(context.selectedGame)
         ? context.selectedGame
         : detectAutoGameChoice(context);
+};
 
-const parseGen1Choice = async (context: ParseContext) =>
-    asSaveParseResult(
-        await parseGen1Save(context.gen1Gen2Buf, {
-            boxMappings: context.boxMappings,
-        }),
-    );
-
-const parseGen2Choice = async (
-    context: ParseContext,
+const parseGen1Gen2Choice = async (
+    { buf, boxMappings }: ParseContext,
     gameChoice: NonAutoGameSaveFormat,
-) =>
-    asSaveParseResult(
-        await parseGen2Save(context.gen1Gen2Buf, {
-            isCrystal: gameChoice === "Crystal",
-            boxMappings: context.boxMappings,
-        }),
-    );
-
-const isUnexpectedGen3SizeError = (err: unknown) => {
-    const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-    return msg.includes("Unexpected Gen 3 save size");
-};
-
-const parsePaddedGen1Gen2Fallback = async (context: ParseContext) => {
-    const fallbackChoice = detectGen1Gen2GameChoice(context.gen1Gen2Buf);
-    return fallbackChoice === "RBY"
-        ? parseGen1Choice(context)
-        : parseGen2Choice(context, fallbackChoice);
-};
-
-const parseAutoGen3Choice = async (context: ParseContext) => {
-    try {
-        if (context.gen3SaveFormatHint) {
-            return asSaveParseResult(
-                await parseGen3Save(context.buf, {
-                    boxMappings: context.boxMappings,
-                    selectedGame: context.gen3SaveFormatHint,
-                }),
-            );
-        }
-
-        return asSaveParseResult(
-            await parseGen3WithBestVariant(context.buf, context.boxMappings),
-        );
-    } catch (err) {
-        // Some Gen1/2 saves come with tiny padding (e.g. 0x802c) which can trick Auto into Gen3.
-        // If Gen3 rejects the size, fall back to Gen1/2 parsing on the normalized 32KiB buffer.
-        if (isUnexpectedGen3SizeError(err)) {
-            return parsePaddedGen1Gen2Fallback(context);
-        }
-        throw err;
+) => {
+    if (
+        !(isGen1SaveFormat(gameChoice) || isGen2SaveFormat(gameChoice)) ||
+        !isGen1Gen2SizedSave(buf) ||
+        !hasPartyList(buf, gameChoice)
+    ) {
+        throw new Error("Unable to validate the Gen 1 or Gen 2 save data.");
     }
+    const save = buf.subarray(0, SAVE_SIZE_GEN1_GEN2);
+    return asSaveParseResult(
+        gameChoice === "RBY"
+            ? await parseGen1Save(save, { boxMappings })
+            : await parseGen2Save(save, {
+                  boxMappings,
+                  isCrystal: gameChoice === "Crystal",
+              }),
+    );
 };
 
 const parseGen3Choice = async (
     context: ParseContext,
     gameChoice: NonAutoGameSaveFormat,
 ) => {
-    if (isAutoSelected(context)) {
-        return parseAutoGen3Choice(context);
+    if (isAutoSelected(context) && !context.gen3SaveFormatHint) {
+        return asSaveParseResult(
+            await parseGen3WithBestVariant(context.buf, context.boxMappings),
+        );
     }
-
     return asSaveParseResult(
         await parseGen3Save(context.buf, {
             boxMappings: context.boxMappings,
@@ -765,7 +729,16 @@ const detectGen1Game = (
     context: ParseContext,
     gameChoice: NonAutoGameSaveFormat,
     result: SaveParseResult,
-) => makeGame(result.isYellow ? "Yellow" : "Red");
+) => {
+    if (isGen1Title(context.selectedGame)) return makeGame(context.selectedGame);
+    const tokens = getHintTokens(context.fileName ?? "");
+    for (const title of ["Red", "Blue", "Yellow"] as const) {
+        if (hasHintToken(tokens, title.toUpperCase(), "POKEMON" + title.toUpperCase())) {
+            return makeGame(title);
+        }
+    }
+    return makeGame(result.isYellow ? "Yellow" : "Red");
+};
 
 const detectGen2Game = (
     context: ParseContext,
@@ -825,12 +798,12 @@ const detectGen5Game = (
 const parserHandlers: ParserHandler[] = [
     {
         isFormat: isGen1SaveFormat,
-        parse: parseGen1Choice,
+        parse: parseGen1Gen2Choice,
         detectGame: detectGen1Game,
     },
     {
         isFormat: isGen2SaveFormat,
-        parse: parseGen2Choice,
+        parse: parseGen1Gen2Choice,
         detectGame: detectGen2Game,
     },
     {

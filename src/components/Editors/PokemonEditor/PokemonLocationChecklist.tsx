@@ -157,6 +157,8 @@ export const PokemonLocationChecklist = ({
         const counts = new Map<string, number>();
         for (const poke of pokemon) {
             if (!poke || poke.hidden) continue;
+            if ((excludeGifts && poke.gift)) continue;
+            if (poke.staticEncounter) continue;
             if (!pokemonMatchesChecklistGame(poke, currentGame, runGame))
                 continue;
             if (!encounterSet.has(normalizeEncounterArea(poke.met))) continue;
@@ -185,13 +187,15 @@ export const PokemonLocationChecklist = ({
         for (const poke of pokemon) {
             const met = poke?.met?.trim();
             if (!met) continue;
+            if ((excludeGifts && poke.gift)) continue;
+            if (poke.staticEncounter) continue;
             if (!pokemonMatchesChecklistGame(poke, currentGame, game.name))
                 continue;
             const key = normalizeEncounterArea(met);
             if (!map.has(key)) map.set(key, poke);
         }
         return map;
-    }, [pokemon, currentGame, game.name]);
+    }, [pokemon, currentGame, game.name, excludeGifts]);
     const encounterMap = React.useMemo(
         () =>
             getEncounterMap(game.name)
@@ -205,7 +209,7 @@ export const PokemonLocationChecklist = ({
     );
     const totals = React.useMemo(
         () => calcTotals(boxes, pokemon, encounterMap, currentGame, game.name),
-        [boxes, pokemon, encounterMap, currentGame, game.name],
+        [boxes, pokemon, encounterMap, currentGame, game.name, excludeGifts],
     );
     const hideArea = (area: string) => () =>
         dispatch(updateExcludedAreas([...excludedAreas, area]));
@@ -372,7 +376,7 @@ export const PokemonLocationChecklist = ({
                 style={{ fontSize: "80%", marginTop: "0.5rem" }}
             >
                 Tip: Pokémon with the &quot;hidden&quot; attribute are a great
-                option for including Pokemon that got away on a certain route!
+                option for including Pokémon that got away on a certain route!
             </Callout>
         </div>
     );
