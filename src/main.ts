@@ -439,10 +439,15 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display, edits.local);
-session(library.refresh, edits.record, () => {
-  status.textContent = "Close older editor tabs to finish updating offline saves.";
-})
+function waitingForStorage() {
+  status.textContent = "Close older v2 tabs";
+  find("#retry").hidden = false;
+}
+// A request queued behind an already blocked upgrade gets no blocked event.
+const startupTimer = window.setTimeout(waitingForStorage, 3000);
+session(library.refresh, edits.record, waitingForStorage)
   .then((value) => {
+    clearTimeout(startupTimer);
     client = value;
     window.nuzlocke = {
       v1: editorApi({
@@ -455,6 +460,7 @@ session(library.refresh, edits.record, () => {
     find("main").inert = false;
   })
   .catch(() => {
+    clearTimeout(startupTimer);
     status.textContent = "Storage unavailable";
     find("#retry").hidden = false;
   });

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.33",
+    notes: [
+      "Keep editing while an older tab has offline saves open. Storage upgrades on a later solo load.",
+    ],
+  },
+  {
     version: "2.0.0-beta.32",
     notes: [
       "Organize Nuzlockes in folders. Open the run title to create a folder or move a run.",

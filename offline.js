@@ -1,4 +1,15 @@
 // Vite supplies the build version and exact list of application files.
+// Checking for older windows before upgrading IndexedDB avoids trapping
+// subsequent tab loads behind an exclusive upgrade request.
+self.addEventListener("message", (event) => {
+  if (event.data !== "only-editor" || !event.ports[0]) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      event.ports[0].postMessage(windows.every((client) => client.id === event.source.id));
+    }),
+  );
+});
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

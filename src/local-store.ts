@@ -25,21 +25,52 @@ function request<T>(query: IDBRequest<T>) {
   });
 }
 
+const database = "red-team-v1";
+
+// Early editors never released their version 1 connection on versionchange.
+// A blocked upgrade also queues every later open, even in unrelated tabs.
+// Keep their snapshot layout until a sole editor can safely migrate it.
+async function deferUpgrade() {
+  const databases = await indexedDB.databases?.().catch(() => undefined);
+  if (!databases || databases.find((db) => db.name === database)?.version !== 1) return false;
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) return true;
+  return new Promise<boolean>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    function finish(defer: boolean) {
+      clearTimeout(timeout);
+      port1.close();
+      resolve(defer);
+    }
+    // A previous offline worker may not understand the query yet.
+    const timeout = setTimeout(() => finish(true), 300);
+    port1.onmessage = (event) => finish(event.data !== true);
+    try {
+      worker.postMessage("only-editor", [port2]);
+    } catch {
+      finish(true);
+    }
+  });
+}
+
 export async function localStore(blocked: () => void) {
-  const open = indexedDB.open("red-team-v1", 2);
+  const defer = await deferUpgrade();
+  // The version may have advanced in another tab since the enumeration.
+  const open = defer ? indexedDB.open(database) : indexedDB.open(database, 2);
   open.onblocked = blocked;
   open.onupgradeneeded = () => {
-    for (const name of stores)
+    for (const name of open.result.version === 1 ? ["runs"] : stores)
       if (!open.result.objectStoreNames.contains(name)) open.result.createObjectStore(name);
   };
   const db = await request(open);
   db.onversionchange = () => db.close();
+  const legacy = db.version === 1;
   const cache = new Map<string, Cached>();
 
   // Always read the head under the transaction lock. A second tab may have
   // appended changes or queued offline edits since the last notification.
   async function read(tx: IDBTransaction, id: string): Promise<Cached> {
-    const head: Head | undefined = await request(tx.objectStore("heads").get(id));
+    const head: Head | undefined = legacy ? undefined : await request(tx.objectStore("heads").get(id));
     const old = cache.get(id);
     const runs = tx.objectStore("runs");
     if (!head) {
@@ -80,6 +111,12 @@ export async function localStore(blocked: () => void) {
   function store(tx: IDBTransaction, old: Cached, current: Snapshot, delta?: Delta): Cached {
     const { confirmed, pending } = current;
     const id = confirmed.id;
+    if (legacy) {
+      // Read and replace the whole queue under the same transaction lock as
+      // version 1. Never write a second copy in a different database.
+      tx.objectStore("runs").put(current, id);
+      return { confirmed, queued: pending.map((edit, order) => ({ order, edit })) };
+    }
     const previous = old.head;
     const version = (previous?.version ?? 0) + 1;
     const outbox = tx.objectStore("pending");
@@ -140,7 +177,9 @@ export async function localStore(blocked: () => void) {
     change?: (s: Snapshot) => void,
     delta?: Delta,
   ): Promise<Snapshot[]> {
-    const tx = db.transaction(stores, change ? "readwrite" : "readonly", { durability: "strict" });
+    const tx = db.transaction(legacy ? ["runs"] : stores, change ? "readwrite" : "readonly", {
+      durability: "strict",
+    });
     const done = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new Error("Local save aborted."));
