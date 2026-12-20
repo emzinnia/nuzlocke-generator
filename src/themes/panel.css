@@ -25,12 +25,6 @@
   font-size: 15px;
   margin-right: auto;
 }
-#style-panel :is(#undo-style, #redo-style) {
-  font: 20px/1 Arial;
-  padding: 0;
-  width: 28px;
-  border: none;
-}
 #presets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

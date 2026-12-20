@@ -1,3 +1,4 @@
+import type { LocalEdit } from "../edit-history.ts";
 import { cardControls } from "./fields.ts";
 import { initial, type Run } from "../run.ts";
 import { classic, presets, fonts, readTheme, type Theme } from "./theme.ts";
@@ -14,7 +15,7 @@ function load(key: string) {
   }
 }
 
-export function stylePanel(draw: (run: Run, theme: Theme) => void) {
+export function stylePanel(draw: (run: Run, theme: Theme) => void, record: LocalEdit) {
   const panel = document.getElementById("style-panel")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(s: string) => panel.querySelector<T>(s)!;
   const strip = get<HTMLDivElement>("#presets");
@@ -31,14 +32,11 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
   const title = get<HTMLInputElement>("#name-style input");
   const saved = get<HTMLSelectElement>("#saved-styles select");
   const remove = get("#remove-style");
-  const undo = get("#undo-style"),
-    redo = get("#redo-style");
   const error = get<HTMLElement>("#style-error");
   let run: Run,
     key = "",
     theme = classic;
-  const past: Theme[] = [],
-    future: Theme[] = [];
+  let group: object | undefined;
   let editing = "";
   let timer = 0;
   let library = readLibrary();
@@ -80,8 +78,6 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
   }
   function status() {
     syncCards(theme);
-    undo.disabled = !past.length;
-    redo.disabled = !future.length;
     for (const button of strip.querySelectorAll("button"))
       button.ariaPressed = String(button.value === theme.design);
     const exact = library.findIndex((s) => s.theme === theme);
@@ -94,11 +90,15 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
     remove.textContent = "Delete";
   }
   function apply(value: Theme, field = "", history = true) {
-    if (history && (!field || editing !== field)) {
-      past.push(theme);
-      if (past.length > 50) past.shift();
+    if (history && JSON.stringify(value) !== JSON.stringify(theme)) {
+      const previous = theme;
+      if (!field || editing !== field) group = field ? {} : undefined;
+      record(run.id, "style change", {
+        group,
+        undo: () => apply(previous, "", false),
+        redo: () => apply(value, "", false),
+      });
     }
-    if (history) future.length = 0;
     editing = field;
     theme = value;
     store(key, theme);
@@ -107,14 +107,6 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
     clearTimeout(timer);
     timer = window.setTimeout(() => draw(run, theme), field ? 75 : 0);
   }
-  undo.onclick = () => {
-    future.push(theme);
-    apply(past.pop()!, "", false);
-  };
-  redo.onclick = () => {
-    past.push(theme);
-    apply(future.pop()!, "", false);
-  };
   get("#reset-style").onclick = () => apply(presets.find((p) => p.design === theme.design)!);
   for (const preset of presets) {
     const button = document.createElement("button");
@@ -161,6 +153,23 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
     title.setCustomValidity("");
     submit.textContent = library.some(sameName) ? "Replace" : "Save";
   };
+  function updateLibrary(next: Saved[]) {
+    if (!store(storage, next)) return false;
+    library = next;
+    refreshLibrary();
+    status();
+    return true;
+  }
+  function editLibrary(next: Saved[], label: string) {
+    const previous = library;
+    if (!updateLibrary(next)) return false;
+    record(run.id, label, {
+      available: (dir) => library === (dir === "undo" ? next : previous),
+      undo: () => updateLibrary(previous),
+      redo: () => updateLibrary(next),
+    });
+    return true;
+  }
   form.onsubmit = (e) => {
     e.preventDefault();
     const name = title.value.trim();
@@ -170,11 +179,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
       return;
     }
     const next = [{ name, theme }, ...library.filter((s) => !sameName(s))];
-    if (!store(storage, next)) return;
-    library = next;
-    form.hidden = true;
-    refreshLibrary();
-    status();
+    if (editLibrary(next, "save theme")) form.hidden = true;
   };
   saved.onchange = () => apply(library[Number(saved.value)].theme);
   remove.onclick = () => {
@@ -183,10 +188,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
       return;
     }
     const next = library.filter((_, i) => i !== Number(saved.value));
-    if (!store(storage, next)) return;
-    library = next;
-    refreshLibrary();
-    status();
+    editLibrary(next, "delete theme");
   };
   remove.onblur = () => (remove.textContent = "Delete");
   window.addEventListener("storage", (event) => {
@@ -201,7 +203,6 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void) {
       key = storage + ":" + next.id;
       const current = load(key);
       theme = readTheme(current) ?? classic;
-      past.length = future.length = 0;
       editing = "";
       form.hidden = true;
       error.hidden = true;

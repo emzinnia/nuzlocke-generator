@@ -147,13 +147,13 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
           id,
           runId,
           boxId: box?.id,
+          assign: source ? { member: source.id, base: source.versions.slot } : undefined,
           style,
           name,
           base: box?.version ?? "",
         })
       )
         return;
-      if (source) move(id, source);
       close();
       if (mode === "empty")
         picker

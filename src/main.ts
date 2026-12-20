@@ -1,3 +1,4 @@
+import { editHistory } from "./edit-history.ts";
 import { moveBase, moveList } from "./moves.ts";
 import { boxDescription } from "./box.ts";
 import { redGuide } from "./red/guide.ts";
@@ -41,7 +42,8 @@ const status = find("#status");
 const showDetails = sidebar("details");
 sidebar("timeline");
 const sizePortrait = navigation(find("#viewport"));
-const style = stylePanel(preview(find("#stage"), sizePortrait));
+const edits = editHistory(() => client);
+const style = stylePanel(preview(find("#stage"), sizePortrait), edits.local);
 
 themeSettings(find<HTMLDialogElement>("#settings"));
 for (const id of ["settings", "credits"]) {
@@ -103,6 +105,8 @@ function selectRelease(index: number) {
 }
 
 version.textContent = releaseButtons[0].textContent;
+version.ariaLabel = version.textContent;
+version.dataset.short = "β" + releases[0].version.split(".").at(-1);
 version.onclick = () => {
   selectRelease(0);
   releaseDialog.showModal();
@@ -241,7 +245,15 @@ function display(next: View) {
   if (newConflict) showDetails();
   find("#conflict").hidden = !edit;
   find("#mine").textContent = "Use mine";
-  if (edit && "action" in edit && edit.action === "log") {
+  if (
+    edit &&
+    (("action" in edit && edit.action === "reverse") ||
+      (!("action" in edit) && !view.confirmed.members.some((m) => m.id === edit.member)))
+  ) {
+    find("#conflict p").textContent = "The shared run changed. This edit can no longer be applied.";
+    find("#mine").hidden = true;
+    find("#theirs").onclick = () => client.resolve(view.run.id, edit.id, false, "");
+  } else if (edit && "action" in edit && edit.action === "log") {
     const catchEntry = edit.entry.kind === "catch";
     find("#conflict p").textContent =
       edit.entry.step +
@@ -336,6 +348,7 @@ function display(next: View) {
   }
   if (newConflict) find("#conflict").scrollIntoView({ block: "nearest" });
   style.show(view.run);
+  edits.show(view);
 }
 function update(field: Field, value: string | number, base?: string) {
   if (!client) return;
@@ -398,7 +411,7 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display);
-session(library)
+session(library, edits.record)
   .then((value) => {
     client = value;
     find("main").inert = false;

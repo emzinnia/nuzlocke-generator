@@ -35,6 +35,14 @@
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
         </div>
+        <div class="history" role="group" aria-label="Edit history">
+          <button id="undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" data-tooltip disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 0 12" /></svg>
+          </button>
+          <button id="redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" data-tooltip disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m6-6H9a6 6 0 0 0 0 12" /></svg>
+          </button>
+        </div>
         <button id="run-link" aria-label="Copy local run link" data-tooltip hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true">
             <path d="M9 7H7a5 5 0 0 0 0 10h2m6-10h2a5 5 0 0 1 0 10h-2M8 12h8"/>
@@ -126,8 +134,6 @@
           <div id="style-panel" role="tabpanel" aria-labelledby="style-tab" hidden>
             <div class="style-heading">
               <h2>Result theme</h2>
-              <button id="undo-style" aria-label="Undo style change" data-tooltip>↶</button>
-              <button id="redo-style" aria-label="Redo style change" data-tooltip>↷</button>
               <button id="save-style">Save as…</button>
             </div>
             <div id="presets" role="group" aria-label="Theme presets"></div>

@@ -45,7 +45,11 @@ function transact(db: IDBDatabase, ids?: string[], change?: (s: Snapshot) => voi
   });
 }
 
-export async function session(display: (views: Map<string, View>) => void) {
+export async function session(
+  display: (views: Map<string, View>) => void,
+  record: (before: Run | undefined, after: Run, edit: Change, confirmed?: boolean) => void,
+) {
+  let rendered = new Map<string, View>();
   const db = await open();
   const tabs = new BroadcastChannel("red-team-v1");
   const saved = new Map<string, Snapshot>([["red", { confirmed: initial(), pending: [] }]]);
@@ -90,6 +94,7 @@ export async function session(display: (views: Map<string, View>) => void) {
                 : "Synced";
       views.set(id, { run, status, count, conflict, confirmed: snapshot.confirmed });
     }
+    rendered = views;
     display(views);
   }
   function send() {
@@ -139,10 +144,17 @@ export async function session(display: (views: Map<string, View>) => void) {
       [...states.keys()],
       (s) => {
         const state = states.get(s.confirmed.id)!;
+        const previous = s.confirmed;
         if (state.revision >= s.confirmed.revision) s.confirmed = state;
         if (!message.id) return;
         const i = s.pending.findIndex((p) => p.id === message.id);
         if (i === -1) return;
+        if (
+          message.status === "accepted" &&
+          state.revision > previous.revision &&
+          !("action" in s.pending[i] && s.pending[i].action === "create")
+        )
+          record(previous, state, s.pending[i], true);
         if (message.status === "conflict") s.pending[i].conflict = true;
         else s.pending.splice(i, 1);
       },
@@ -209,8 +221,10 @@ export async function session(display: (views: Map<string, View>) => void) {
       if ("action" in edit && edit.action === "create")
         saved.set(id, { confirmed: createRun(edit), pending: [] });
       if (!saved.has(id)) return false;
+      const before = rendered.get(id)?.run;
       writing.push(edit);
       render();
+      record(before, rendered.get(id)!.run, edit);
       void sync(
         [id],
         (s) => enqueue(s, edit),
@@ -243,6 +257,10 @@ export async function session(display: (views: Map<string, View>) => void) {
               s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
             }
           }
+          return;
+        }
+        if ("action" in first && first.action === "reverse") {
+          s.pending.shift();
           return;
         }
         if (!("base" in first)) return;

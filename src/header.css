@@ -48,6 +48,11 @@ header {
   box-shadow: var(--popup-shadow);
   color: var(--text);
 }
+.history {
+  display: flex;
+  flex: none;
+}
+.history button,
 #theme-button {
   flex: none;
   display: grid;
@@ -59,10 +64,15 @@ header {
   background: transparent;
   border: 0;
 }
+.history button:disabled {
+  color: var(--disabled);
+}
+.history button:enabled:hover,
 #theme-button:is(:hover, :has(+ :popover-open)) {
   color: var(--text);
   background: var(--hover);
 }
+.history svg,
 #theme-button svg,
 #theme-options svg {
   width: 17px;
@@ -292,7 +302,7 @@ h1 {
     line-height: 1.15;
   }
 }
-@media (max-width: 425px) {
+@media (max-width: 540px) {
   /* Keep the sync dot and the accessible status. Show offline and error text in full. */
   #status[data-state="Synced"] {
     width: 6px;
@@ -301,8 +311,21 @@ h1 {
     margin-inline: 3px;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 450px) {
   #presence:not([hidden]) {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .history button {
+    width: 29px;
+  }
+  #version {
+    font-size: 0;
+  }
+  #version::after {
+    content: attr(data-short);
+    font-size: 11px;
   }
 }

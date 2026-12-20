@@ -36,6 +36,14 @@ Outside Red, enter an opponent, level and optional comma-separated moves. Leave 
 - **Against** ranks party members by their strongest single hit. **Deal** and **Take** estimate each side’s strongest hit as a percentage of full HP, capped at 100%. Hover or focus a move’s damage to see the raw HP range. A dash means there’s no rated attack. The [Red damage calculation](https://github.com/pret/pokered/blob/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/engine/battle/core.asm) assumes a successful, non-critical hit, unmodified stats and no badge boosts. It omits counters, fixed damage and one-hit KO effects. Speed compares stats only. Expand **Defensive type matchups** to see every type.
 - Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. In Red, missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](src/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
 
+### Undo and redo
+
+Use the arrows beside the menu, **Ctrl/⌘ + Z** to undo, or **Ctrl/⌘ + Shift + Z** to redo. **Ctrl + Y** also redoes an edit. Text fields keep native undo while you type. Hover over either arrow to see which change it will affect.
+
+Each run keeps up to 100 edits made in this tab. Switching runs preserves each stack until reload. A fresh edit clears redo. The history covers Pokémon and moves, boxes, game settings, rules, timeline events, titles, run creation and Trash, plus result styling and saved themes. Undoing a new run moves it to Trash. A battle, its deaths and badge are one edit. Navigation, zoom and interface preferences stay outside this history.
+
+Run edits and their reversals sync through the same offline queue. Undo skips changes that would overwrite someone else’s work. If a change collides during reconnection, review it before continuing. Theme changes stay local. Reloading clears the arrows but preserves queued changes.
+
 ### Roster
 
 Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
@@ -72,7 +80,7 @@ Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scrol
 
 ### Style the result
 
-Choose **Style** beside **Pokémon** and **Game**. Classic preserves the original portrait. Eclipse uses illustrated cards, Meadow uses rows, and Arcade uses pixel sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores the current preset. The arrows undo or redo style edits during this run.
+Choose **Style** beside **Pokémon** and **Game**. Classic preserves the original portrait. Eclipse uses illustrated cards, Meadow uses rows, and Arcade uses pixel sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores the current preset. The header arrows include style changes in the active run’s edit history.
 
 Your current style is automatically saved per run in this browser. **Save as…** makes a reusable copy. Use its name again to replace it. Selecting a saved theme copies the design into the current run. Editing it leaves other runs untouched. These styles stay local and are excluded from shared edits and `.nuz` files. Light and dark mode only affect the editor.
 
