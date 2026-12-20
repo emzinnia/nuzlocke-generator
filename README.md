@@ -102,7 +102,7 @@ Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scrol
 
 ### Style the result
 
-Choose **Style** in the left sidebar. Classic preserves the original portrait. Eclipse uses illustrated cards, Meadow uses rows, and Arcade uses pixel sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores the current preset. The header arrows include style changes in the active run’s edit history.
+Choose **Style** in the left sidebar. Start from Classic or one of your saved themes. Choose a grid or rows and pick portraits, illustrations or sprites. Illustrations and portraits fall back to local sprites when unavailable. **Reset theme** restores Classic. The header arrows include style changes in the active run’s edit history.
 
 Your current style is automatically saved per run in this browser. **Save as…** makes a reusable copy. Use its name again to replace it. Selecting a saved theme copies the design into the current run. Editing it leaves other runs untouched. These styles stay local and are excluded from shared edits and `.nuz` files. Light and dark mode only affect the editor.
 

@@ -2661,19 +2661,17 @@ test("A small box can be the opposing team outside Red without moving its member
   assert.equal(await p.locator("#slot").inputValue(), "0");
 });
 
-test("Style presets, custom details, undo and local theme reuse work across runs", async (t) => {
+test("Style controls, custom details, undo and local theme reuse work across runs", async (t) => {
   const p = await (await fixture(t)).page();
   await p.setViewportSize({ width: 320, height: 780 });
   await p.locator("#roster-tab").press("End");
   const panel = p.locator("#style-panel");
   await panel.waitFor();
-  await panel.locator("#presets img").first().waitFor();
-  for (const preset of ["Eclipse", "Arcade", "Meadow"]) {
-    await panel.getByRole("button", { name: preset, exact: true }).click();
-    await p.locator('canvas[data-design="' + preset + '"]').waitFor();
-  }
+  assert.equal(await panel.locator("#presets").count(), 0);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().presets.map(t => t.design)), ["Classic"]);
+  await panel.locator("[name=layout]").selectOption("Rows");
+  await panel.locator("[name=art]").selectOption("Illustrations");
   const line = panel.locator("[name=detail]");
-  // Templates can now be combined with the preset’s fields.
   await line.fill("{dex} · {species} · {nature}");
   const layout = panel.locator("[name=layout]");
   await layout.selectOption("Grid");
@@ -2689,7 +2687,7 @@ test("Style presets, custom details, undo and local theme reuse work across runs
   assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await p.reload();
   await synced(p);
-  await p.locator("canvas[data-design=Meadow]").waitFor();
+  assert.equal(await panel.locator("[name=art]").inputValue(), "Illustrations");
   await p.locator("#style-tab").click();
   assert.equal(await line.inputValue(), "{dex} · {species} · {nature}");
   await openLibrary(p);
@@ -2700,13 +2698,14 @@ test("Style presets, custom details, undo and local theme reuse work across runs
   await p.locator("canvas[data-design=Classic]").waitFor();
   await p.locator("#style-tab").click();
   await picker.selectOption({ label: "Forest" });
-  await p.locator("canvas[data-design=Meadow]").waitFor();
+  assert.equal(await panel.locator("[name=art]").inputValue(), "Illustrations");
   assert.equal(await line.inputValue(), "{dex} · {species} · {nature}");
   await panel.locator("#remove-style").click();
   await panel.locator("#remove-style").click();
   assert.ok(await picker.isHidden());
   await panel.locator("#reset-style").click();
-  assert.equal(await layout.inputValue(), "Rows");
+  assert.equal(await layout.inputValue(), "Grid");
+  assert.equal(await panel.locator("[name=art]").inputValue(), "Portraits");
   await openLibrary(p);
   await card(p, "Pokémon Red").locator(".open-run").click();
   await p.locator("#style-tab").click();
@@ -2720,8 +2719,7 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
   await p.context().setOffline(true);
   await p.getByText("Offline", { exact: true }).waitFor();
   await p.locator("#style-tab").click();
-  await p.locator("#presets button[value=Arcade]").click();
-  await p.locator("canvas[data-design=Arcade]").waitFor();
+  await p.locator("#style-panel [name=art]").selectOption("Sprites");
   await p.locator("#style-panel summary").click();
   await p.locator("#style-panel textarea").fill(`
     #details, header { display:none }
@@ -2731,7 +2729,7 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
     .name::before {content:"<&>"}
   `);
   await p.waitForFunction(
-    () => document.querySelector("canvas").getContext("2d").getImageData(0, 0, 1, 1).data[0] === 18,
+    () => document.querySelector("canvas").getContext("2d")?.getImageData(0, 0, 1, 1).data[0] === 18,
   );
   assert.ok(await p.locator("header").isVisible());
   await p.locator("#roster-tab").click();
@@ -2756,8 +2754,9 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
   }, bytes.toString("base64"));
   assert.equal(matches, true);
   await p.locator("#style-tab").click();
-  await p.locator("#presets button[value=Classic]").click();
-  await p.locator("canvas[data-design=Classic]").waitFor();
+  await p.locator("#reset-style").click();
+  assert.equal(await p.locator("#style-panel textarea").inputValue(), "");
+  assert.equal(await p.locator("#style-panel [name=art]").inputValue(), "Portraits");
 });
 
 test("Card fields combine across groups, persist, and export all rows at the preview aspect ratio", async (t) => {
@@ -2780,7 +2779,7 @@ test("Card fields combine across groups, persist, and export all rows at the pre
   await set("notes", "Pip & Fern <team> ".repeat(35).trim());
   await synced(p);
   await open();
-  await panel.locator("#presets button[value=Arcade]").click();
+  await panel.locator("[name=art]").selectOption("Sprites");
   await panel.locator("#all-fields").click();
   const count = () => panel.locator("#card-groups label input:checked").count();
   assert.equal(await count(), 36);
@@ -3029,7 +3028,8 @@ test("Header history interleaves roster and Style gestures, respects text drafts
   assert.ok(await redo.isDisabled());
   await p.locator("#up").click();
   await p.locator("#style-tab").click();
-  await p.locator("#presets [value=Arcade]").click();
+  const art = p.locator("#style-panel [name=art]");
+  await art.selectOption("Sprites");
   await p.locator("#roster-tab").click();
   await p.getByRole("tab", { name: "Battle" }).click();
   await p.locator("#move-input").fill("Surf, Ice Beam");
@@ -3037,13 +3037,13 @@ test("Header history interleaves roster and Style gestures, respects text drafts
   await p.keyboard.press("Control+z");
   assert.equal(await p.locator(".move-chip").count(), 0);
   await undo.click();
-  await p.locator("canvas[data-design=Classic]").waitFor();
+  assert.equal(await art.inputValue(), "Portraits");
   await p.keyboard.press("Meta+z");
   await level(p, 3);
   await p.keyboard.press("Control+y");
   await level(p, 4);
   await p.keyboard.press("Control+Shift+z");
-  await p.locator("canvas[data-design=Arcade]").waitFor();
+  assert.equal(await art.inputValue(), "Sprites");
   await redo.click();
   assert.equal(await p.locator(".move-chip").count(), 2);
   await p.locator("#name").focus();
@@ -3400,6 +3400,7 @@ test("v1 editor API works offline, renders PNG, respects history and reconnects"
     const { next } = a.guide();
     const scout = await a.analysis({ step: "Brock" });
     const gen = a.roster().gen;
+    // Pre-existing v1 integrations can still edit and save legacy designs.
     a.setTheme("Meadow");
     a.setTheme({ ...a.themes().current, css: ".name { color: navy }" });
     a.saveTheme("Blue");

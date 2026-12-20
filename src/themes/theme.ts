@@ -81,8 +81,11 @@ export const classic: Theme = {
   detail: "",
   css: "",
 };
-export const presets: Theme[] = [
-  classic,
+export const presets: Theme[] = [classic];
+
+// Only for old v1 calls and designs already stored by users. Keep these out
+// of picker options and the public preset catalog.
+const legacyThemes: Theme[] = [
   {
     ...classic,
     design: "Eclipse",
@@ -127,11 +130,15 @@ export const presets: Theme[] = [
   },
 ];
 
+export function legacyTheme(name: string) {
+  return legacyThemes.find((theme) => theme.design === name);
+}
+
 export function isTheme(input: unknown): input is Theme {
   if (!input || typeof input !== "object") return false;
   const t = input as Theme;
   return (
-    presets.some((p) => p.design === t.design) &&
+    (presets.some((p) => p.design === t.design) || !!legacyTheme(t.design)) &&
     [t.background, t.card, t.ink, t.accent].every(
       (color) => typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color),
     ) &&

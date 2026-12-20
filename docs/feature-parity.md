@@ -291,7 +291,7 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| Y01 | Choose from the production template library | Partial | Blank, Cards, Compact, Compact with Icons, Default Dark, Default Light, Generations, Generations Classic and Hexagons have no verified equivalents. v2 offers Classic, Eclipse, Meadow and Arcade. |
+| Y01 | Choose from the production template library | Partial | Blank, Cards, Compact, Compact with Icons, Default Dark, Default Light, Generations, Generations Classic and Hexagons have no verified equivalents. Classic is the only built-in v2 preset. Players can also save their own themes. |
 | Y02 | Set background, accent and header colors | Partial | Background, card, text and accent controls exist. Header color needs CSS. |
 | Y03 | Use and tile a background image | Partial | CSS can use embedded data and repeating backgrounds. No background picker, URL field or tile toggle. |
 | Y04 | Choose fonts by family or use the GBA font | Partial | Four font presets and CSS system fonts. No dedicated GBA option or free-form font field. |

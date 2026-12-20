@@ -11,7 +11,7 @@ test("Stream reuses image themes, isolates the audience and holds across restart
     await api("command", input);
     await synced(p);
   };
-  await api("setTheme", "Arcade");
+  await api("setTheme", { ...(await api("themes")).current, art: "Sprites" });
   await api("saveTheme", "My style");
   await edit({ action: "set", member: "pidgey", field: "name", value: "Secret" });
   await edit({ action: "set", member: "pidgey", field: "notes", value: "Private" });
@@ -19,7 +19,9 @@ test("Stream reuses image themes, isolates the audience and holds across restart
   await p.click("#open-stream");
   await p.waitForSelector("#stream-copy:enabled");
   assert.equal(await p.inputValue("#stream [name=art]"), "Sprites");
-  assert.match(await p.innerText("#stream [name=base]"), /My style/);
+  assert.deepEqual(await p.locator("#stream [name=base] option").allTextContents(), [
+    "Image theme", "Classic", "My style",
+  ]);
   assert.equal(await p.isChecked("#stream [name=names]"), false);
   await p.check("#stream [name=levels]");
   await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -88,10 +90,11 @@ test("Stream reuses image themes, isolates the audience and holds across restart
   await wait((image) => image?.includes("Lv. 19"));
   await p.click("#draft");
   await p.selectOption("#stream [name=layout]", "side");
-  await p.selectOption("#stream [name=base]", { label: "Meadow" });
+  await p.selectOption("#stream [name=base]", { label: "Classic" });
   await p.click("#stream-live");
   await wait((image) => image?.includes('width="720"'));
-  assert.equal((await api("themes")).current.design, "Arcade");
+  assert.equal((await api("themes")).current.art, "Sprites");
+  assert.equal((await api("stream")).config.theme.art, "Portraits");
   assert.equal((await api("stream")).url, url);
   await p.click("#stream-hide");
   await viewer.locator("img").waitFor({ state: "detached" });

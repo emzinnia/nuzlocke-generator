@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.36",
+    notes: [
+      "Style opens directly to the controls. Reset theme returns to Classic. Your saved themes still work in Style and Stream.",
+    ],
+  },
+  {
     version: "2.0.0-beta.35",
     notes: [
       "Pick colors from party sprites, shiny Pokémon, types and games in Style and Stream.",

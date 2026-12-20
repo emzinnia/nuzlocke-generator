@@ -1,9 +1,8 @@
 import type { LocalEdit } from "../edit-history.ts";
 import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
-import { initial, type Run } from "../run.ts";
-import { classic, presets, fonts, readTheme, type Theme } from "./theme.ts";
-import { resultImage } from "./portrait.ts";
+import type { Run } from "../run.ts";
+import { classic, fonts, readTheme, type Theme } from "./theme.ts";
 import "./panel.css";
 
 type Saved = { name: string; theme: Theme };
@@ -19,7 +18,6 @@ function load(key: string) {
 export function stylePanel(draw: (run: Run, theme: Theme) => void, record: LocalEdit) {
   const panel = document.getElementById("style-panel")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(s: string) => panel.querySelector<T>(s)!;
-  const strip = get<HTMLDivElement>("#presets");
   const options = get<HTMLDivElement>("#style-options");
   const fields = options.querySelectorAll<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
@@ -80,8 +78,6 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   }
   function status() {
     syncCards(theme);
-    for (const button of strip.querySelectorAll("button"))
-      button.ariaPressed = String(button.value === theme.design);
     const exact = library.findIndex((s) => s.theme === theme);
     const index =
       exact >= 0
@@ -109,24 +105,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
     clearTimeout(timer);
     timer = window.setTimeout(() => draw(run, theme), field ? 75 : 0);
   }
-  get("#reset-style").onclick = () => apply(presets.find((p) => p.design === theme.design)!);
-  for (const preset of presets) {
-    const button = document.createElement("button");
-    button.value = preset.design;
-    button.textContent = preset.design;
-    button.onclick = () => apply(preset);
-    strip.append(button);
-  }
-  const samples = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    samples.disconnect();
-    presets.forEach(async (preset, i) => {
-      const img = await resultImage(initial(), preset, true);
-      img.alt = "";
-      strip.children[i].prepend(img);
-    });
-  });
-  samples.observe(strip);
+  get("#reset-style").onclick = () => apply(classic);
   for (const field of fields) {
     field.oninput = () => {
       const value =

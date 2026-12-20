@@ -7,7 +7,7 @@ import { catalog, guide, roster } from "./api-data.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { encodeSave } from "./save.ts";
-import { isTheme, presets } from "./themes/theme.ts";
+import { isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { portraitPng } from "./result.ts";
 import type { editHistory } from "./edit-history.ts";
 import type { manager } from "./manager.ts";
@@ -68,7 +68,8 @@ export function editorApi({
     const value =
       typeof input === "string"
         ? (presets.find((p) => p.design === input) ??
-          style.library.find((s) => s.name === input)?.theme)
+          style.library.find((s) => s.name === input)?.theme ??
+          legacyTheme(input))
         : input;
     if (!isTheme(value)) throw new ApiError("Unknown or invalid theme.", 422);
     return structuredClone(value);

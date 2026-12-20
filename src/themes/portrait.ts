@@ -55,10 +55,10 @@ function facts(data: ReturnType<typeof cardData>) {
   const body = traits + battle + table + met + run;
   return body ? `<div class="facts">${body}</div>` : "";
 }
-async function card(run: Run, m: Member, t: Theme, sample: boolean) {
+async function card(run: Run, m: Member, t: Theme) {
   const art = artFor(m.species, m.details);
   const url =
-    sample || t.art === "Sprites"
+    t.art === "Sprites"
       ? undefined
       : t.art === "Portraits"
         ? art.portrait
@@ -119,9 +119,9 @@ function measure(content: string, css: string) {
     host.remove();
   }
 }
-export async function resultImage(run: Run, t: Theme, sample = false) {
+async function resultImage(run: Run, t: Theme) {
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
-  const cards = await Promise.all(party.map((m) => card(run, m, t, sample)));
+  const cards = await Promise.all(party.map((m) => card(run, m, t)));
   const game = gameName(run);
   const variables = `--game-color:${games[run.game].color};--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
