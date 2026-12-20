@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.29",
+    notes: [
+      "Open Trainer for your name, title, ID, portrait and notes. Choose a portrait or paste an image URL.",
+      "Track play time, total time, money and Exp. Share in Game. Gym badges stay in the Red timeline.",
+      "Use {trainerName} or {trainerId} in a custom Style line to include them in your image.",
+    ],
+  },
+  {
     version: "2.0.0-beta.28",
     notes: [
       "Undo and redo from the header across Pokémon, boxes, the timeline, game settings and styles.",
