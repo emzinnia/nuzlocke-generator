@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
+import { actions, streamActions } from "../src/api.ts";
 
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "nuz-api-"));
@@ -54,6 +55,20 @@ async function fixture(t) {
     },
   };
 }
+
+test("v1 discovery matches shared commands and recognizes every advertised endpoint", async (t) => {
+  const { client, request } = await fixture(t);
+  const info = await client.info();
+  assert.deepEqual(info.actions, actions);
+  assert.deepEqual(info.streamActions, streamActions);
+  assert.equal(info.routes.length, Object.keys(client).length + 2); // docs and client.js
+  for (const route of info.routes) {
+    const [, path] = route.split(" ");
+    const response = await request(path.replace(":id", "red"), { method: "PUT" });
+    assert.equal(response.status, 405, route);
+  }
+  assert.equal((await request("/runs/red/unknown")).status, 404);
+});
 
 test("v1 commands cover the advertised API, guide, journal, analysis and portable files", async (t) => {
   const { request, get, post } = await fixture(t);

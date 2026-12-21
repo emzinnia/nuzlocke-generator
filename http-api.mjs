@@ -6,26 +6,10 @@ import { maxBytes, encodeSave } from "./src/save.ts";
 import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
 import { releases } from "./src/releases.ts";
 
+import { routes } from "./api/client.mjs";
+
 const prefix = "/api/v1";
-const routes = [
-  "GET /",
-  "GET /docs",
-  "GET /client.js",
-  "GET /catalog",
-  "GET /runs",
-  "POST /runs",
-  "POST /import",
-  "GET /runs/:id",
-  "GET /runs/:id/stream",
-  "POST /runs/:id/stream",
-  "GET /runs/:id/export",
-  "GET /runs/:id/history?after=0",
-  "GET /runs/:id/guide",
-  "GET /runs/:id/roster",
-  "GET /runs/:id/spreadsheet",
-  "POST /runs/:id/analysis",
-  "POST /runs/:id/commands",
-];
+const endpoints = new Set(routes.map((route) => route.split("?")[0]));
 
 function local(req, port) {
   const { host, origin } = req.headers;
@@ -74,10 +58,12 @@ export function apiMiddleware(http, db, publish, streams) {
     const path = url.pathname.slice(prefix.length).replace(/\/$/, "");
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
       throw new ApiError("Unknown API version.", 404);
-    const match =
-      /^\/runs\/([^/]+)(?:\/(export|history|guide|roster|spreadsheet|commands|analysis|stream))?$/.exec(path);
+    const match = /^\/runs\/([^/]+)(?:\/([^/]+))?$/.exec(path);
     const runId = match?.[1],
       resource = match?.[2];
+    const template = match ? "/runs/:id" + (resource ? "/" + resource : "") : path || "/";
+    if (!endpoints.has("GET " + template) && !endpoints.has("POST " + template))
+      throw new ApiError("Unknown endpoint.", 404);
     const run = () => {
       const current = db.runs.get(runId);
       if (!current) throw new ApiError("Run not found.", 404);
@@ -145,12 +131,7 @@ export function apiMiddleware(http, db, publish, streams) {
       }
     }
     const binary = path === "/import";
-    if (!match && !["", "/catalog", "/runs", "/docs", "/client.js", "/import"].includes(path))
-      throw new ApiError("Unknown endpoint.", 404);
-    if (
-      req.method !== "POST" ||
-      !(path === "/runs" || binary || ["commands", "analysis", "stream"].includes(resource))
-    )
+    if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
     if (resource === "analysis") {

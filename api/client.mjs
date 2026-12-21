@@ -1,4 +1,19 @@
 // Standalone ES module. Works with Node 24 or same-origin browser fetch.
+const runs = "/runs";
+const run = runs + "/:id";
+const paths = {
+  info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog",
+  list: runs, create: runs, importRun: "/import", get: run,
+  stream: run + "/stream", controlStream: run + "/stream",
+  exportRun: run + "/export", history: run + "/history",
+  guide: run + "/guide", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
+  analysis: run + "/analysis", command: run + "/commands",
+};
+const posts = new Set(["create", "importRun", "controlStream", "analysis", "command"]);
+export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
+  (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
+));
+
 export class NuzlockeError extends Error {
   constructor(status, message, key) {
     super(message);
@@ -9,9 +24,9 @@ export class NuzlockeError extends Error {
 }
 export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1") {
   const root = base.replace(/\/$/, "");
-  function path(id) {
+  function path(template, id) {
     if (id !== "red" && !/^[a-f0-9-]{36}$/.test(id)) throw new TypeError("Invalid run ID.");
-    return "/runs/" + id;
+    return template.replace(":id", id);
   }
   async function request(route, input, key) {
     const options = {};
@@ -34,23 +49,23 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       : response.json();
   }
   return {
-    info: () => request("/"),
-    catalog: () => request("/catalog"),
-    list: () => request("/runs"),
-    get: (id) => request(path(id)),
-    create: (options = {}, key = crypto.randomUUID()) => request("/runs", options, key),
+    info: () => request(paths.info),
+    catalog: () => request(paths.catalog),
+    list: () => request(paths.list),
+    get: (id) => request(path(paths.get, id)),
+    create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),
     command: (run, input, key = crypto.randomUUID()) =>
-      request(path(run.id) + "/commands", { ...input, revision: run.revision }, key),
-    history: (id, after = 0) => request(path(id) + "/history?after=" + encodeURIComponent(after)),
-    guide: (id) => request(path(id) + "/guide"),
-    roster: (id) => request(path(id) + "/roster"),
+      request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
+    history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
+    guide: (id) => request(path(paths.guide, id)),
+    roster: (id) => request(path(paths.roster, id)),
     spreadsheet: (id, options = {}) =>
-      request(path(id) + "/spreadsheet?" + new URLSearchParams(options)),
-    stream: (id, preview = false) => request(path(id) + "/stream" + (preview ? "?preview=1" : "")),
+      request(path(paths.spreadsheet, id) + "?" + new URLSearchParams(options)),
+    stream: (id, preview = false) => request(path(paths.stream, id) + (preview ? "?preview=1" : "")),
     controlStream: (id, input, key = crypto.randomUUID()) =>
-      request(path(id) + "/stream", input, key),
-    analysis: (id, input) => request(path(id) + "/analysis", input),
-    importRun: (bytes, key = crypto.randomUUID()) => request("/import", bytes, key),
-    exportRun: (id) => request(path(id) + "/export"),
+      request(path(paths.controlStream, id), input, key),
+    analysis: (id, input) => request(path(paths.analysis, id), input),
+    importRun: (bytes, key = crypto.randomUUID()) => request(paths.importRun, bytes, key),
+    exportRun: (id) => request(path(paths.exportRun, id)),
   };
 }
