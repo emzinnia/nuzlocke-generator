@@ -41,3 +41,21 @@ export const serializeNuzlockeSaveData = (state: State) =>
 
 export const formatNuzlockeSaveData = (state: State) =>
     JSON.stringify(stripNuzlockeSaveData(state), null, 2);
+
+// Older save slots can still embed the whole catalog. REPLACE_STATE now
+// applies a non-blank nuzlockes payload, so loading that blob would replace
+// the live save list and drop runs created after the slot was written.
+export const parseNuzlockeSaveData = (data: string): Partial<State> => {
+    const parsed: unknown = JSON.parse(data);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Data is not in correct format.");
+    }
+
+    const {
+        nuzlockes: _nuzlockes,
+        editorHistory: _editorHistory,
+        ...save
+    } = parsed as Partial<State> & Record<string, unknown>;
+
+    return save;
+};
