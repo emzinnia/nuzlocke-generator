@@ -252,7 +252,10 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         if (id !== "party" && !run.deleted) {
           const edit = document.createElement("a");
           edit.href = "#box-form";
-          edit.textContent = "•••";
+          edit.innerHTML = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16z"/>
+          </svg>`;
           edit.title = "Edit box";
           edit.ariaExpanded = String(inlineId === id);
           edit.setAttribute("aria-controls", "box-form");

@@ -88,13 +88,12 @@
   border-radius: 4px;
 }
 #picker summary a {
+  display: grid;
+  place-items: center;
   margin-left: auto;
-  padding: 4px 8px;
+  padding: 6px;
   border-radius: 5px;
-  letter-spacing: 1px;
   color: inherit;
-  font-size: 13px;
-  text-decoration: none;
 }
 #picker summary a:is(:hover, [aria-expanded="true"]) {
   background: var(--line);
