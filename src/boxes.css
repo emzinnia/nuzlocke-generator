@@ -78,11 +78,22 @@
   margin-top: 8px;
 }
 #picker summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   list-style: none;
   cursor: pointer;
   width: fit-content;
   max-width: 100%;
   border-radius: 4px;
+}
+#picker summary a {
+  color: inherit;
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+#picker summary a:hover {
+  text-decoration-thickness: 2px;
 }
 #picker summary::-webkit-details-marker {
   display: none;

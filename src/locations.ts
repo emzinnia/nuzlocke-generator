@@ -78,7 +78,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   };
   addBox.onclick = () => (form.hidden ? editBox("empty") : close());
 
-  function editBox(mode: "empty" | "move" | "rename") {
+  function editBox(mode: "empty" | "move" | "rename", boxId = member?.box ?? "0") {
     const { boxes, id: runId } = run;
     const source = mode === "move" ? member : undefined;
     boxSelect.closest("label")!.hidden = !!source;
@@ -86,7 +86,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
       new Option("New box", "new"),
       ...boxes.map((box) => new Option(box.name, box.id)),
     );
-    boxSelect.value = mode === "rename" ? (member?.box ?? "0") : "new";
+    boxSelect.value = mode === "rename" ? boxId : "new";
     const current = () => boxes.find((b) => b.id === boxSelect.value);
     let initialName = "";
     if (mode === "empty") {
@@ -233,6 +233,17 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         heading.textContent = name;
         const summary = document.createElement("summary");
         summary.append(heading);
+        if (id !== "party" && !run.deleted) {
+          const edit = document.createElement("a");
+          edit.href = "#box-form";
+          edit.textContent = "Edit";
+          edit.setAttribute("aria-label", `Edit box ${name}`);
+          edit.onclick = (event) => {
+            event.preventDefault();
+            editBox("rename", id);
+          };
+          summary.append(edit);
+        }
         const slots = document.createElement("div");
         slots.className = "slots";
         if (style) {
