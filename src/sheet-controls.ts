@@ -44,8 +44,28 @@ export function sheetControls(picker: HTMLElement, reorder: () => void) {
     reorder();
     picker.scrollTop = 0;
   }
+  const panel = document.getElementById("roster-panel")!;
+  const dialog = document.createElement("dialog");
+  dialog.id = "sheet-dialog";
+  dialog.setAttribute("aria-label", "Spreadsheet Mode");
+  panel.before(dialog);
+  toggle.setAttribute("aria-haspopup", "dialog");
+  dialog.oncancel = (event) => {
+    event.preventDefault();
+    toggle.click();
+  };
   toggle.onclick = () => {
-    mode(bar.hidden === true);
+    if (dialog.open) {
+      dialog.close();
+      dialog.after(panel);
+      mode(false);
+      toggle.focus();
+    } else {
+      mode(true);
+      dialog.append(panel);
+      dialog.showModal();
+      toggle.focus();
+    }
     if (sort) reorder();
     picker.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
   };

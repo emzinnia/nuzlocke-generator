@@ -18,11 +18,15 @@ test("box artwork, folding and spreadsheet rows preserve the roster and selectio
   assert.ok(await pip.isHidden());
   await box.locator("summary").click();
   await p.locator("#sheet").click();
+  const dialog = p.getByRole("dialog", { name: "Spreadsheet Mode" });
+  assert.ok(await dialog.locator("#name").isEditable());
+  assert.ok(await dialog.locator("#slot").isEnabled());
   assert.equal(await art(), "none");
   await pip.click();
   await p.locator("#up").click();
   assert.equal(await pip.getAttribute("data-level"), "Lv. 4");
-  await p.locator("#sheet").click();
+  await p.keyboard.press("Escape");
+  assert.ok(await dialog.isHidden());
   assert.equal(await pip.getAttribute("aria-pressed"), "true");
   await synced(p);
 });

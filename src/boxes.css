@@ -66,6 +66,36 @@
 #box-divider:is(:hover, :focus-visible, .resizing)::after {
   opacity: .9;
 }
+#sheet-dialog {
+  width: min(94vw, 1080px);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: clamp(10px, 2vw, 24px);
+  overflow: auto;
+}
+#sheet-dialog #box-divider {
+  display: none;
+}
+#sheet-dialog #picker {
+  height: auto;
+  max-height: 32dvh;
+}
+@media (min-width: 800px) {
+  #sheet-dialog #roster-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 12px 24px;
+    height: 80dvh;
+  }
+  #sheet-dialog #roster-actions { grid-column: 1 / -1; }
+  #sheet-dialog #picker { grid-area: 3 / 1; max-height: none; }
+  #sheet-dialog #member-form {
+    grid-area: 2 / 2 / 4;
+    overflow: auto;
+    padding: 4px 10px;
+  }
+}
 #picker {
   margin: 0 -4px;
   padding: 4px;

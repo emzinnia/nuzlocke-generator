@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.40",
+    notes: [
+      "Spreadsheet Mode opens a larger window. Select a row to edit the Pokémon’s full profile, then press Escape or choose Box Mode to return.",
+    ],
+  },
+  {
     version: "2.0.0-beta.39",
     notes: [
       "Choose Won or Lost directly when logging a fight. A trophy marks a win and a circled X marks a loss.",
