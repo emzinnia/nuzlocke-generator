@@ -1,4 +1,4 @@
-import species from "../reference/pokemon.json" with { type: "json" };
+import species from "../data/core/pokemon.json" with { type: "json" };
 import { searchKey } from "./utils/pokemon.ts";
 
 const numbers = new Map(species.map((name, index) => [searchKey(name), index + 1]));

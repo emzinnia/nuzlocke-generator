@@ -7,8 +7,8 @@ import { moveID, moveName, moveType } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions } from "./evolutions.ts";
 import { encounters } from "./red/journey.ts";
-import data from "./red/battle-data.json" with { type: "json" };
-import machines from "./red/machines.json" with { type: "json" };
+import data from "../data/games/red/battle-data.json" with { type: "json" };
+import machines from "../data/games/red/machines.json" with { type: "json" };
 
 // A schema describes supported edits, never a destructive migration. Preserve
 // values entered before activation for undo, export and returning to free edit.

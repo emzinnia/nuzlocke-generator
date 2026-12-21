@@ -1,5 +1,5 @@
 import { find } from "./editor-dom.ts";
-import credits from "../reference/credits.json";
+import credits from "../data/credits.json";
 import { releases } from "./releases.ts";
 
 export function editorDialogs() {

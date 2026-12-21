@@ -1,4 +1,4 @@
-import catalog from "../reference/nuzlockeRulesets.json" with { type: "json" };
+import catalog from "../data/nuzlocke/rulesets.json" with { type: "json" };
 
 export const ruleLabels = {
   first: "First encounter per area",

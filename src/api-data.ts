@@ -21,7 +21,7 @@ import {
 } from "./red/journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
-import species from "../reference/pokemon.json" with { type: "json" };
+import species from "../data/core/pokemon.json" with { type: "json" };
 import { moveChoices } from "./move-catalog.ts";
 import { speciesTypes } from "./species-types.ts";
 

@@ -1,0 +1,366 @@
+{
+  "Normal": {
+    "value": "Normal",
+    "iconSuffix": ""
+  },
+  "A": {
+    "value": "a",
+    "iconSuffix": "-a"
+  },
+  "B": {
+    "value": "b",
+    "iconSuffix": "-b"
+  },
+  "C": {
+    "value": "c",
+    "iconSuffix": "-c"
+  },
+  "D": {
+    "value": "d",
+    "iconSuffix": "-d"
+  },
+  "E": {
+    "value": "e",
+    "iconSuffix": "-e"
+  },
+  "F": {
+    "value": "f",
+    "iconSuffix": "-f"
+  },
+  "G": {
+    "value": "g",
+    "iconSuffix": "-g"
+  },
+  "H": {
+    "value": "h",
+    "iconSuffix": "-h"
+  },
+  "I": {
+    "value": "i",
+    "iconSuffix": "-i"
+  },
+  "J": {
+    "value": "j",
+    "iconSuffix": "-j"
+  },
+  "K": {
+    "value": "k",
+    "iconSuffix": "-k"
+  },
+  "L": {
+    "value": "l",
+    "iconSuffix": "-l"
+  },
+  "M": {
+    "value": "m",
+    "iconSuffix": "-m"
+  },
+  "N": {
+    "value": "n",
+    "iconSuffix": "-n"
+  },
+  "O": {
+    "value": "o",
+    "iconSuffix": "-o"
+  },
+  "P": {
+    "value": "p",
+    "iconSuffix": "-p"
+  },
+  "Q": {
+    "value": "q",
+    "iconSuffix": "-q"
+  },
+  "R": {
+    "value": "r",
+    "iconSuffix": "-r"
+  },
+  "S": {
+    "value": "s",
+    "iconSuffix": "-s"
+  },
+  "T": {
+    "value": "t",
+    "iconSuffix": "-t"
+  },
+  "U": {
+    "value": "u",
+    "iconSuffix": "-u"
+  },
+  "V": {
+    "value": "v",
+    "iconSuffix": "-v"
+  },
+  "W": {
+    "value": "w",
+    "iconSuffix": "-w"
+  },
+  "X": {
+    "value": "x",
+    "iconSuffix": "-x"
+  },
+  "Y": {
+    "value": "y",
+    "iconSuffix": "-y"
+  },
+  "Z": {
+    "value": "z",
+    "iconSuffix": "-z"
+  },
+  "!": {
+    "value": "exclamation",
+    "iconSuffix": "-exclamation"
+  },
+  "?": {
+    "value": "question",
+    "iconSuffix": "-question"
+  },
+  "Mega": {
+    "value": "mega",
+    "iconSuffix": "-mega"
+  },
+  "Mega-X": {
+    "value": "mega-x",
+    "iconSuffix": "-mega-x"
+  },
+  "Mega-Y": {
+    "value": "mega-y",
+    "iconSuffix": "-mega-y"
+  },
+  "Alolan": {
+    "value": "alola",
+    "iconSuffix": "-alola"
+  },
+  "Galarian": {
+    "value": "galar",
+    "iconSuffix": "-galar"
+  },
+  "Hisuian": {
+    "value": "hisui",
+    "iconSuffix": "-hisui"
+  },
+  "Paldean": {
+    "value": "paldea",
+    "iconSuffix": "-paldea"
+  },
+  "Gigantamax": {
+    "value": "gigantamax",
+    "iconSuffix": "-gigantamax"
+  },
+  "Paldean-Blaze": {
+    "value": "paldea-blaze",
+    "iconSuffix": "-paldea-blaze"
+  },
+  "Paldean-Aqua": {
+    "value": "paldea-aqua",
+    "iconSuffix": "-paldea-aqua"
+  },
+  "GreenPlumage": {
+    "value": "green-plumage",
+    "iconSuffix": "-green-plumage"
+  },
+  "BluePlumage": {
+    "value": "blue-plumage",
+    "iconSuffix": "-blue-plumage"
+  },
+  "YellowPlumage": {
+    "value": "yellow-plumage",
+    "iconSuffix": "-yellow-plumage"
+  },
+  "WhitePlumage": {
+    "value": "white-plumage",
+    "iconSuffix": "-white-plumage"
+  },
+  "10%": {
+    "value": "10-percent",
+    "iconSuffix": "-10-percent"
+  },
+  "50%": {
+    "value": "50-percent",
+    "iconSuffix": "-50-percent"
+  },
+  "Complete": {
+    "value": "complete",
+    "iconSuffix": "-complete"
+  },
+  "Sunny": {
+    "value": "sunny",
+    "iconSuffix": "-sunny"
+  },
+  "Rainy": {
+    "value": "rainy",
+    "iconSuffix": "-rainy"
+  },
+  "Snowy": {
+    "value": "snowy",
+    "iconSuffix": "-snowy"
+  },
+  "Summer": {
+    "value": "summer",
+    "iconSuffix": "-summer"
+  },
+  "Spring": {
+    "value": "spring",
+    "iconSuffix": ""
+  },
+  "Autumn": {
+    "value": "autumn",
+    "iconSuffix": "-autumn"
+  },
+  "Winter": {
+    "value": "winter",
+    "iconSuffix": "-winter"
+  },
+  "Baile": {
+    "value": "baile",
+    "iconSuffix": "-baile"
+  },
+  "Pa'u": {
+    "value": "pa-u",
+    "iconSuffix": "-pa-u"
+  },
+  "Pom-Pom": {
+    "value": "pom-pom",
+    "iconSuffix": "-pom-pom"
+  },
+  "Sensu": {
+    "value": "sensu",
+    "iconSuffix": "-sensu"
+  },
+  "Dawn Wings": {
+    "value": "dawn-wings",
+    "iconSuffix": "-dawn-wings"
+  },
+  "Dusk Mane": {
+    "value": "dusk-mane",
+    "iconSuffix": "-dusk-mane"
+  },
+  "Ultra": {
+    "value": "ultra",
+    "iconSuffix": "-ultra"
+  },
+  "Plant": {
+    "value": "plant",
+    "iconSuffix": "-plant"
+  },
+  "Sandy": {
+    "value": "sandy",
+    "iconSuffix": "-sandy"
+  },
+  "Trash": {
+    "value": "trash",
+    "iconSuffix": "-trash"
+  },
+  "Sky": {
+    "value": "sky",
+    "iconSuffix": "-sky"
+  },
+  "Origin": {
+    "value": "origin",
+    "iconSuffix": "-origin"
+  },
+  "Attack": {
+    "value": "attack",
+    "iconSuffix": "-attack"
+  },
+  "Defense": {
+    "value": "defense",
+    "iconSuffix": "-defense"
+  },
+  "Speed": {
+    "value": "speed",
+    "iconSuffix": "-speed"
+  },
+  "East Sea": {
+    "value": "east",
+    "iconSuffix": "-east"
+  },
+  "West Sea": {
+    "value": "west",
+    "iconSuffix": "-west"
+  },
+  "Lowkey": {
+    "value": "lowkey",
+    "iconSuffix": "-lowkey"
+  },
+  "AmpedUp": {
+    "value": "amped",
+    "iconSuffix": "-amped"
+  },
+  "White": {
+    "value": "white",
+    "iconSuffix": "-white"
+  },
+  "Black": {
+    "value": "black",
+    "iconSuffix": "-black"
+  },
+  "Mow": {
+    "value": "mow",
+    "iconSuffix": "-mow"
+  },
+  "Wash": {
+    "value": "wash",
+    "iconSuffix": "-wash"
+  },
+  "Frost": {
+    "value": "frost",
+    "iconSuffix": "-frost"
+  },
+  "Fan": {
+    "value": "fan",
+    "iconSuffix": "-fan"
+  },
+  "Heat": {
+    "value": "heat",
+    "iconSuffix": "-heat"
+  },
+  "Hail": {
+    "value": "hail",
+    "iconSuffix": "-hail"
+  },
+  "IceRider": {
+    "value": "ice-rider",
+    "iconSuffix": "-ice-rider"
+  },
+  "ShadowRider": {
+    "value": "shadow-rider",
+    "iconSuffix": "-shadow-rider"
+  },
+  "School": {
+    "value": "school",
+    "iconSuffix": "-school"
+  },
+  "Pirouette": {
+    "value": "pirouette",
+    "iconSuffix": "-pirouette"
+  },
+  "Therian": {
+    "value": "therian",
+    "iconSuffix": "-therian"
+  },
+  "Wellspring": {
+    "value": "wellspring",
+    "iconSuffix": "-wellspring"
+  },
+  "Heartflame": {
+    "value": "heartflame",
+    "iconSuffix": "-heartflame"
+  },
+  "Cornerstone": {
+    "value": "cornerstone",
+    "iconSuffix": "-cornerstone"
+  },
+  "EternalFlower": {
+    "value": "eternal-flower",
+    "iconSuffix": "-eternal"
+  },
+  "Single Strike Gigantamax": {
+    "value": "single-strike-gigantamax",
+    "iconSuffix": "-single-strike-gigantamax"
+  },
+  "Rapid Strike Gigantamax": {
+    "value": "rapid-strike-gigantamax",
+    "iconSuffix": "-rapid-strike-gigantamax"
+  }
+}

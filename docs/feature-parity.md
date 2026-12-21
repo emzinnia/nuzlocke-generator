@@ -124,7 +124,7 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 
 Production · [GameEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/GameEditor/GameEditor.tsx), [RulesEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/RulesEditor/RulesEditor.tsx), [nuzlockeRulesets.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/nuzlockeRulesets.ts)
 
-v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rulesets.ts](../src/rulesets.ts), [nuzlockeRulesets.json](../reference/nuzlockeRulesets.json)
+v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rulesets.ts](../src/rulesets.ts), [nuzlockeRulesets.json](../data/nuzlocke/rulesets.json)
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |

@@ -103,7 +103,7 @@ The game ID still identifies the base game. The schema 6 JSON field additionally
 
 ## Schema 8 • Ruleset packages
 
-Schema 8 adds a required `rules.preset` object to the schema 7 payload. It stores the package name and the selected package-specific `clauses` as unique zero-based indices in `reference/nuzlockeRulesets.json`. Keep existing names and rule indices stable when extending this catalog. Shared switches stay in `enabled`, and free-form notes remain independent. Classic runs without a package keep their earlier format.
+Schema 8 adds a required `rules.preset` object to the schema 7 payload. It stores the package name and the selected package-specific `clauses` as unique zero-based indices in `data/nuzlocke/rulesets.json`. Keep existing names and rule indices stable when extending this catalog. Shared switches stay in `enabled`, and free-form notes remain independent. Classic runs without a package keep their earlier format.
 
 ## Schema 9 • Custom checklists
 

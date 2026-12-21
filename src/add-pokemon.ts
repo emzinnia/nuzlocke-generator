@@ -1,6 +1,6 @@
 import { dexLimits, genName } from "./games.ts";
 import { availableEvolutions, schemaFor } from "./game-schema.ts";
-import names from "../reference/pokemon.json" with { type: "json" };
+import names from "../data/core/pokemon.json" with { type: "json" };
 import art from "virtual:roster-art";
 import type { Run, Member } from "./run.ts";
 import { openPartySlot, searchKey, validName } from "./utils/pokemon.ts";

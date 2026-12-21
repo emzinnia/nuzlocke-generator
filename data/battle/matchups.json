@@ -1,0 +1,255 @@
+{
+  "Normal": {
+    "superEffective": [],
+    "notVeryEffective": [
+      "Rock",
+      "Steel"
+    ],
+    "immune": [
+      "Ghost"
+    ]
+  },
+  "Fire": {
+    "superEffective": [
+      "Grass",
+      "Ice",
+      "Bug",
+      "Steel"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Water",
+      "Rock",
+      "Dragon"
+    ],
+    "immune": []
+  },
+  "Water": {
+    "superEffective": [
+      "Fire",
+      "Ground",
+      "Rock"
+    ],
+    "notVeryEffective": [
+      "Water",
+      "Grass",
+      "Dragon"
+    ],
+    "immune": []
+  },
+  "Electric": {
+    "superEffective": [
+      "Water",
+      "Flying"
+    ],
+    "notVeryEffective": [
+      "Electric",
+      "Grass",
+      "Dragon"
+    ],
+    "immune": [
+      "Ground"
+    ]
+  },
+  "Grass": {
+    "superEffective": [
+      "Water",
+      "Ground",
+      "Rock"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Grass",
+      "Poison",
+      "Flying",
+      "Bug",
+      "Dragon",
+      "Steel"
+    ],
+    "immune": []
+  },
+  "Ice": {
+    "superEffective": [
+      "Grass",
+      "Ground",
+      "Flying",
+      "Dragon"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Water",
+      "Ice",
+      "Steel"
+    ],
+    "immune": []
+  },
+  "Fighting": {
+    "superEffective": [
+      "Normal",
+      "Ice",
+      "Rock",
+      "Dark",
+      "Steel"
+    ],
+    "notVeryEffective": [
+      "Poison",
+      "Flying",
+      "Psychic",
+      "Bug",
+      "Fairy"
+    ],
+    "immune": [
+      "Ghost"
+    ]
+  },
+  "Poison": {
+    "superEffective": [
+      "Grass",
+      "Fairy"
+    ],
+    "notVeryEffective": [
+      "Poison",
+      "Ground",
+      "Rock",
+      "Ghost"
+    ],
+    "immune": [
+      "Steel"
+    ]
+  },
+  "Ground": {
+    "superEffective": [
+      "Fire",
+      "Electric",
+      "Poison",
+      "Rock",
+      "Steel"
+    ],
+    "notVeryEffective": [
+      "Grass",
+      "Bug"
+    ],
+    "immune": [
+      "Flying"
+    ]
+  },
+  "Flying": {
+    "superEffective": [
+      "Grass",
+      "Fighting",
+      "Bug"
+    ],
+    "notVeryEffective": [
+      "Electric",
+      "Rock",
+      "Steel"
+    ],
+    "immune": []
+  },
+  "Psychic": {
+    "superEffective": [
+      "Fighting",
+      "Poison"
+    ],
+    "notVeryEffective": [
+      "Psychic",
+      "Steel"
+    ],
+    "immune": [
+      "Dark"
+    ]
+  },
+  "Bug": {
+    "superEffective": [
+      "Grass",
+      "Psychic",
+      "Dark"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Fighting",
+      "Poison",
+      "Flying",
+      "Ghost",
+      "Steel",
+      "Fairy"
+    ],
+    "immune": []
+  },
+  "Rock": {
+    "superEffective": [
+      "Fire",
+      "Ice",
+      "Flying",
+      "Bug"
+    ],
+    "notVeryEffective": [
+      "Fighting",
+      "Ground",
+      "Steel"
+    ],
+    "immune": []
+  },
+  "Ghost": {
+    "superEffective": [
+      "Psychic",
+      "Ghost"
+    ],
+    "notVeryEffective": [
+      "Dark"
+    ],
+    "immune": [
+      "Normal"
+    ]
+  },
+  "Dragon": {
+    "superEffective": [
+      "Dragon"
+    ],
+    "notVeryEffective": [
+      "Steel"
+    ],
+    "immune": [
+      "Fairy"
+    ]
+  },
+  "Dark": {
+    "superEffective": [
+      "Psychic",
+      "Ghost"
+    ],
+    "notVeryEffective": [
+      "Fighting",
+      "Dark",
+      "Fairy"
+    ],
+    "immune": []
+  },
+  "Steel": {
+    "superEffective": [
+      "Ice",
+      "Rock",
+      "Fairy"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Water",
+      "Electric",
+      "Steel"
+    ],
+    "immune": []
+  },
+  "Fairy": {
+    "superEffective": [
+      "Fighting",
+      "Dragon",
+      "Dark"
+    ],
+    "notVeryEffective": [
+      "Fire",
+      "Poison",
+      "Steel"
+    ],
+    "immune": []
+  }
+}

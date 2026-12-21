@@ -1,0 +1,92 @@
+{
+  "Levitate": {
+    "immunities": [
+      "Ground"
+    ]
+  },
+  "Volt Absorb": {
+    "immunities": [
+      "Electric"
+    ]
+  },
+  "Water Absorb": {
+    "immunities": [
+      "Water"
+    ]
+  },
+  "Flash Fire": {
+    "immunities": [
+      "Fire"
+    ]
+  },
+  "Sap Sipper": {
+    "immunities": [
+      "Grass"
+    ]
+  },
+  "Storm Drain": {
+    "immunities": [
+      "Water"
+    ]
+  },
+  "Lightning Rod": {
+    "immunities": [
+      "Electric"
+    ]
+  },
+  "Motor Drive": {
+    "immunities": [
+      "Electric"
+    ]
+  },
+  "Earth Eater": {
+    "immunities": [
+      "Ground"
+    ]
+  },
+  "Well-Baked Body": {
+    "immunities": [
+      "Fire"
+    ]
+  },
+  "Dry Skin": {
+    "immunities": [
+      "Water"
+    ],
+    "weaknesses": [
+      {
+        "type": "Fire",
+        "multiplier": 1.25
+      }
+    ]
+  },
+  "Thick Fat": {
+    "resistances": [
+      "Fire",
+      "Ice"
+    ]
+  },
+  "Heatproof": {
+    "resistances": [
+      "Fire"
+    ]
+  },
+  "Water Bubble": {
+    "resistances": [
+      "Fire"
+    ]
+  },
+  "Purifying Salt": {
+    "resistances": [
+      "Ghost"
+    ]
+  },
+  "Fluffy": {
+    "weaknesses": [
+      {
+        "type": "Fire",
+        "multiplier": 2
+      }
+    ]
+  }
+}

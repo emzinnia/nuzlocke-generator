@@ -21,7 +21,7 @@ async function rows(name) {
     .slice(1)
     .map((line) => line.split(","));
 }
-const names = JSON.parse(await readFile("reference/pokemon.json", "utf8"));
+const names = JSON.parse(await readFile("data/core/pokemon.json", "utf8"));
 const ids = new Map(
   names.slice(0, 1025).map((name, i) => [i + 1, toID(name.replace("♀", "f").replace("♂", "m"))]),
 );
@@ -53,7 +53,7 @@ for (const [id, group, move, method, level, order] of await rows("pokemon_moves"
   (learn[name] ??= []).push([+level, +move, +order]);
 }
 await writeFile(
-  "src/red/machines.json",
+  "data/games/red/machines.json",
   "{\n" +
     machines
       .map((list, i) => {
@@ -82,7 +82,7 @@ const compact = (obj) =>
     .join(",\n") +
   "\n  }";
 await writeFile(
-  "src/battle/learnsets.json",
+  "data/generated/learnsets.json",
   '{\n  "moves":' +
     compact(moves) +
     ',\n  "changes":' +

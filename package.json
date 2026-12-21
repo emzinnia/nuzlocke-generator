@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "data:compile": "node tools/compile-data.mjs",
+    "prebuild": "npm run data:compile",
     "dev": "portless v2.nuzlocke-generator --no-worktree vite src",
     "build": "vite build src --outDir ../dist --emptyOutDir",
     "typecheck": "tsc --noEmit",

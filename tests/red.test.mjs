@@ -7,7 +7,7 @@ import { openRun } from "../server.mjs";
 import { encodeSave, decodeSave } from "../src/save.ts";
 import { createRun, validChange } from "../src/library.ts";
 import { encounters, starters, steps, teamAt, trainers, badges } from "../src/red/journey.ts";
-import species from "../reference/pokemon.json" with { type: "json" };
+import species from "../data/core/pokemon.json" with { type: "json" };
 
 test("Red has all routes, matched teams and Red-specific encounter choices", () => {
   assert.deepEqual(

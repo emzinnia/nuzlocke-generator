@@ -1,0 +1,14 @@
+{
+  "Ice": {
+    "Fire": 1
+  },
+  "Poison": {
+    "Bug": 2
+  },
+  "Bug": {
+    "Poison": 2
+  },
+  "Ghost": {
+    "Psychic": 0
+  }
+}

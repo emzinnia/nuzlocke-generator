@@ -1,0 +1,7542 @@
+{
+  "Bulbasaur": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Ivysaur": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Venusaur": {
+    "types": [
+      "Grass",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega",
+      "Gigantamax"
+    ]
+  },
+  "Charmander": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Charmeleon": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Charizard": {
+    "types": [
+      "Fire",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega-X",
+      "Mega-Y",
+      "Gigantamax"
+    ]
+  },
+  "Squirtle": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Wartortle": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Blastoise": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Mega",
+      "Gigantamax"
+    ]
+  },
+  "Caterpie": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Metapod": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Butterfree": {
+    "types": [
+      "Bug",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Weedle": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Kakuna": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Beedrill": {
+    "types": [
+      "Bug",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Pidgey": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Pidgeotto": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Pidgeot": {
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Rattata": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Dark",
+        "Normal"
+      ]
+    }
+  },
+  "Raticate": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Dark",
+        "Normal"
+      ]
+    }
+  },
+  "Spearow": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Fearow": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Ekans": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Arbok": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Pikachu": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Rock Star",
+      "Belle",
+      "Pop Star",
+      "Ph. D",
+      "Libre",
+      "Original Cap",
+      "Hoenn Cap",
+      "Sinnoh Cap",
+      "Unova Cap",
+      "Kalos Cap",
+      "Alola Cap",
+      "Partner Cap",
+      "Gigantamax"
+    ]
+  },
+  "Raichu": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Electric",
+        "Psychic"
+      ]
+    }
+  },
+  "Sandshrew": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ice",
+        "Steel"
+      ]
+    }
+  },
+  "Sandslash": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ice",
+        "Steel"
+      ]
+    }
+  },
+  "Nidoran♀": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Nidorina": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Nidoqueen": {
+    "types": [
+      "Poison",
+      "Ground"
+    ]
+  },
+  "Nidoran♂": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Nidorino": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Nidoking": {
+    "types": [
+      "Poison",
+      "Ground"
+    ]
+  },
+  "Clefairy": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Clefable": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Mega"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Vulpix": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ice",
+        "Ice"
+      ]
+    }
+  },
+  "Ninetales": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ice",
+        "Fairy"
+      ]
+    }
+  },
+  "Jigglypuff": {
+    "types": [
+      "Normal",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Wigglytuff": {
+    "types": [
+      "Normal",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Zubat": {
+    "types": [
+      "Poison",
+      "Flying"
+    ]
+  },
+  "Golbat": {
+    "types": [
+      "Poison",
+      "Flying"
+    ]
+  },
+  "Oddish": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Gloom": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Vileplume": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Paras": {
+    "types": [
+      "Bug",
+      "Grass"
+    ]
+  },
+  "Parasect": {
+    "types": [
+      "Bug",
+      "Grass"
+    ]
+  },
+  "Venonat": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Venomoth": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Diglett": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ground",
+        "Steel"
+      ]
+    }
+  },
+  "Dugtrio": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ground",
+        "Steel"
+      ]
+    }
+  },
+  "Meowth": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Alolan",
+      "Galarian"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Dark",
+        "Dark"
+      ],
+      "Galarian": [
+        "Steel",
+        "Steel"
+      ]
+    }
+  },
+  "Persian": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Dark",
+        "Dark"
+      ]
+    }
+  },
+  "Psyduck": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Golduck": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Mankey": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Primeape": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Growlithe": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Fire",
+        "Rock"
+      ]
+    }
+  },
+  "Arcanine": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Poliwag": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Poliwhirl": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Poliwrath": {
+    "types": [
+      "Water",
+      "Fighting"
+    ]
+  },
+  "Abra": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Kadabra": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Alakazam": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Machop": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Machoke": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Machamp": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Bellsprout": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Weepinbell": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Victreebel": {
+    "types": [
+      "Grass",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Tentacool": {
+    "types": [
+      "Water",
+      "Poison"
+    ]
+  },
+  "Tentacruel": {
+    "types": [
+      "Water",
+      "Poison"
+    ]
+  },
+  "Geodude": {
+    "types": [
+      "Rock",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Rock",
+        "Electric"
+      ]
+    }
+  },
+  "Graveler": {
+    "types": [
+      "Rock",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Rock",
+        "Electric"
+      ]
+    }
+  },
+  "Golem": {
+    "types": [
+      "Rock",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Rock",
+        "Electric"
+      ]
+    }
+  },
+  "Ponyta": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Rapidash": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Fairy",
+        "Psychic"
+      ]
+    }
+  },
+  "Slowpoke": {
+    "types": [
+      "Water",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Slowbro": {
+    "types": [
+      "Water",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Galarian",
+      "Mega"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Poison",
+        "Psychic"
+      ]
+    }
+  },
+  "Magnemite": {
+    "types": [
+      "Electric",
+      "Steel"
+    ]
+  },
+  "Magneton": {
+    "types": [
+      "Electric",
+      "Steel"
+    ]
+  },
+  "Farfetch'd": {
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Fighting",
+        "Fighting"
+      ]
+    }
+  },
+  "Doduo": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Dodrio": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Seel": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Dewgong": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Grimer": {
+    "types": [
+      "Poison",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ]
+  },
+  "Muk": {
+    "types": [
+      "Poison",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ]
+  },
+  "Shellder": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Cloyster": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Gastly": {
+    "types": [
+      "Ghost",
+      "Poison"
+    ]
+  },
+  "Haunter": {
+    "types": [
+      "Ghost",
+      "Poison"
+    ]
+  },
+  "Gengar": {
+    "types": [
+      "Ghost",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega",
+      "Gigantamax"
+    ]
+  },
+  "Onix": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Drowzee": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Hypno": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Krabby": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Kingler": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Voltorb": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Electric",
+        "Grass"
+      ]
+    }
+  },
+  "Electrode": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Exeggcute": {
+    "types": [
+      "Grass",
+      "Psychic"
+    ]
+  },
+  "Exeggutor": {
+    "types": [
+      "Grass",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ]
+  },
+  "Cubone": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Marowak": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Alolan"
+    ],
+    "formTypes": {
+      "Alolan": [
+        "Ghost",
+        "Fire"
+      ]
+    }
+  },
+  "Hitmonlee": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Hitmonchan": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Lickitung": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Koffing": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Weezing": {
+    "types": [
+      "Poison",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Poison",
+        "Fairy"
+      ]
+    }
+  },
+  "Rhyhorn": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Rhydon": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Chansey": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Tangela": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Kangaskhan": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Horsea": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Seadra": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Goldeen": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Seaking": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Staryu": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Starmie": {
+    "types": [
+      "Water",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Mr. Mime": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ice",
+        "Psychic"
+      ]
+    },
+    "generationTypes": {
+      "1": [
+        "Psychic",
+        "Psychic"
+      ],
+      "2": [
+        "Psychic",
+        "Psychic"
+      ],
+      "3": [
+        "Psychic",
+        "Psychic"
+      ],
+      "4": [
+        "Psychic",
+        "Psychic"
+      ],
+      "5": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Scyther": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Jynx": {
+    "types": [
+      "Ice",
+      "Psychic"
+    ]
+  },
+  "Electabuzz": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Magmar": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Pinsir": {
+    "types": [
+      "Bug",
+      "Bug"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Tauros": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Paldean",
+      "Paldean-Aqua",
+      "Paldean-Blaze"
+    ],
+    "formTypes": {
+      "Paldean": [
+        "Fighting",
+        "Fighting"
+      ],
+      "Paldean-Blaze": [
+        "Fighting",
+        "Fire"
+      ],
+      "Paldean-Aqua": [
+        "Fighting",
+        "Water"
+      ]
+    }
+  },
+  "Magikarp": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Gyarados": {
+    "types": [
+      "Water",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Lapras": {
+    "types": [
+      "Water",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Ditto": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Eevee": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Vaporeon": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Jolteon": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Flareon": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Porygon": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Omanyte": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Omastar": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Kabuto": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Kabutops": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Aerodactyl": {
+    "types": [
+      "Rock",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Snorlax": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Articuno": {
+    "types": [
+      "Ice",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Psychic",
+        "Flying"
+      ]
+    }
+  },
+  "Zapdos": {
+    "types": [
+      "Electric",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Fighting",
+        "Flying"
+      ]
+    }
+  },
+  "Moltres": {
+    "types": [
+      "Fire",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Dark",
+        "Flying"
+      ]
+    }
+  },
+  "Dratini": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Dragonair": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Dragonite": {
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Mewtwo": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega-X",
+      "Mega-Y"
+    ]
+  },
+  "Mew": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Chikorita": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Bayleef": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Meganium": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Cyndaquil": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Quilava": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Typhlosion": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Totodile": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Croconaw": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Feraligatr": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Sentret": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Furret": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Hoothoot": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Noctowl": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Ledyba": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Ledian": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Spinarak": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Ariados": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Crobat": {
+    "types": [
+      "Poison",
+      "Flying"
+    ]
+  },
+  "Chinchou": {
+    "types": [
+      "Water",
+      "Electric"
+    ]
+  },
+  "Lanturn": {
+    "types": [
+      "Water",
+      "Electric"
+    ]
+  },
+  "Pichu": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Spiky-eared"
+    ]
+  },
+  "Cleffa": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Igglybuff": {
+    "types": [
+      "Normal",
+      "Fairy"
+    ]
+  },
+  "Togepi": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Normal"
+      ],
+      "2": [
+        "Normal",
+        "Normal"
+      ],
+      "3": [
+        "Normal",
+        "Normal"
+      ],
+      "4": [
+        "Normal",
+        "Normal"
+      ],
+      "5": [
+        "Normal",
+        "Normal"
+      ]
+    }
+  },
+  "Togetic": {
+    "types": [
+      "Fairy",
+      "Flying"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Flying"
+      ],
+      "2": [
+        "Normal",
+        "Flying"
+      ],
+      "3": [
+        "Normal",
+        "Flying"
+      ],
+      "4": [
+        "Normal",
+        "Flying"
+      ],
+      "5": [
+        "Normal",
+        "Flying"
+      ]
+    }
+  },
+  "Natu": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Xatu": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Mareep": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Flaaffy": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Ampharos": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Bellossom": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Marill": {
+    "types": [
+      "Water",
+      "Fairy"
+    ]
+  },
+  "Azumarill": {
+    "types": [
+      "Water",
+      "Fairy"
+    ]
+  },
+  "Sudowoodo": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Politoed": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Hoppip": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Skiploom": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Jumpluff": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Aipom": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Sunkern": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Sunflora": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Yanma": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Wooper": {
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Paldean"
+    ],
+    "formTypes": {
+      "Paldean": [
+        "Poison",
+        "Ground"
+      ]
+    }
+  },
+  "Quagsire": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Espeon": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Umbreon": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Murkrow": {
+    "types": [
+      "Dark",
+      "Flying"
+    ]
+  },
+  "Slowking": {
+    "types": [
+      "Water",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Poison",
+        "Psychic"
+      ]
+    }
+  },
+  "Misdreavus": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Unown": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J",
+      "K",
+      "L",
+      "M",
+      "N",
+      "O",
+      "P",
+      "Q",
+      "R",
+      "S",
+      "T",
+      "U",
+      "V",
+      "W",
+      "X",
+      "Y",
+      "Z",
+      "!",
+      "?"
+    ]
+  },
+  "Wobbuffet": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Girafarig": {
+    "types": [
+      "Normal",
+      "Psychic"
+    ]
+  },
+  "Pineco": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Forretress": {
+    "types": [
+      "Bug",
+      "Steel"
+    ]
+  },
+  "Dunsparce": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Gligar": {
+    "types": [
+      "Ground",
+      "Flying"
+    ]
+  },
+  "Steelix": {
+    "types": [
+      "Steel",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Snubbull": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Granbull": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Qwilfish": {
+    "types": [
+      "Water",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Dark",
+        "Poison"
+      ]
+    }
+  },
+  "Scizor": {
+    "types": [
+      "Bug",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Shuckle": {
+    "types": [
+      "Bug",
+      "Rock"
+    ]
+  },
+  "Heracross": {
+    "types": [
+      "Bug",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Sneasel": {
+    "types": [
+      "Dark",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Fighting",
+        "Poison"
+      ]
+    }
+  },
+  "Teddiursa": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Ursaring": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Slugma": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Magcargo": {
+    "types": [
+      "Fire",
+      "Rock"
+    ]
+  },
+  "Swinub": {
+    "types": [
+      "Ground",
+      "Ice"
+    ]
+  },
+  "Piloswine": {
+    "types": [
+      "Ground",
+      "Ice"
+    ]
+  },
+  "Corsola": {
+    "types": [
+      "Water",
+      "Rock"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ghost",
+        "Ghost"
+      ]
+    }
+  },
+  "Remoraid": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Octillery": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Delibird": {
+    "types": [
+      "Ice",
+      "Flying"
+    ]
+  },
+  "Mantine": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Skarmory": {
+    "types": [
+      "Steel",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Houndour": {
+    "types": [
+      "Dark",
+      "Fire"
+    ]
+  },
+  "Houndoom": {
+    "types": [
+      "Dark",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Kingdra": {
+    "types": [
+      "Water",
+      "Dragon"
+    ]
+  },
+  "Phanpy": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Donphan": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Porygon2": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Stantler": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Smeargle": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Tyrogue": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Hitmontop": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Smoochum": {
+    "types": [
+      "Ice",
+      "Psychic"
+    ]
+  },
+  "Elekid": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Magby": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Miltank": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Blissey": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Raikou": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Entei": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Suicune": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Larvitar": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Pupitar": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Tyranitar": {
+    "types": [
+      "Rock",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Lugia": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Ho-Oh": {
+    "types": [
+      "Fire",
+      "Flying"
+    ]
+  },
+  "Celebi": {
+    "types": [
+      "Grass",
+      "Psychic"
+    ]
+  },
+  "Treecko": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Grovyle": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Sceptile": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Torchic": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Combusken": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ]
+  },
+  "Blaziken": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Mudkip": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Marshtomp": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Swampert": {
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Poochyena": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Mightyena": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Zigzagoon": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Dark",
+        "Normal"
+      ]
+    }
+  },
+  "Linoone": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Dark",
+        "Normal"
+      ]
+    }
+  },
+  "Wurmple": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Silcoon": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Beautifly": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Cascoon": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Dustox": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Lotad": {
+    "types": [
+      "Grass",
+      "Water"
+    ]
+  },
+  "Lombre": {
+    "types": [
+      "Grass",
+      "Water"
+    ]
+  },
+  "Ludicolo": {
+    "types": [
+      "Grass",
+      "Water"
+    ]
+  },
+  "Seedot": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Nuzleaf": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Shiftry": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Taillow": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Swellow": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Wingull": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Pelipper": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Ralts": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Psychic",
+        "Psychic"
+      ],
+      "2": [
+        "Psychic",
+        "Psychic"
+      ],
+      "3": [
+        "Psychic",
+        "Psychic"
+      ],
+      "4": [
+        "Psychic",
+        "Psychic"
+      ],
+      "5": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Kirlia": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Psychic",
+        "Psychic"
+      ],
+      "2": [
+        "Psychic",
+        "Psychic"
+      ],
+      "3": [
+        "Psychic",
+        "Psychic"
+      ],
+      "4": [
+        "Psychic",
+        "Psychic"
+      ],
+      "5": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Gardevoir": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Mega"
+    ],
+    "generationTypes": {
+      "1": [
+        "Psychic",
+        "Psychic"
+      ],
+      "2": [
+        "Psychic",
+        "Psychic"
+      ],
+      "3": [
+        "Psychic",
+        "Psychic"
+      ],
+      "4": [
+        "Psychic",
+        "Psychic"
+      ],
+      "5": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Surskit": {
+    "types": [
+      "Bug",
+      "Water"
+    ]
+  },
+  "Masquerain": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Shroomish": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Breloom": {
+    "types": [
+      "Grass",
+      "Fighting"
+    ]
+  },
+  "Slakoth": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Vigoroth": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Slaking": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Nincada": {
+    "types": [
+      "Bug",
+      "Ground"
+    ]
+  },
+  "Ninjask": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Shedinja": {
+    "types": [
+      "Bug",
+      "Ghost"
+    ]
+  },
+  "Whismur": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Loudred": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Exploud": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Makuhita": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Hariyama": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Azurill": {
+    "types": [
+      "Normal",
+      "Fairy"
+    ]
+  },
+  "Nosepass": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Skitty": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Delcatty": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Sableye": {
+    "types": [
+      "Dark",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Mawile": {
+    "types": [
+      "Steel",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Mega"
+    ],
+    "generationTypes": {
+      "1": [
+        "Steel",
+        "Steel"
+      ],
+      "2": [
+        "Steel",
+        "Steel"
+      ],
+      "3": [
+        "Steel",
+        "Steel"
+      ],
+      "4": [
+        "Steel",
+        "Steel"
+      ],
+      "5": [
+        "Steel",
+        "Steel"
+      ]
+    }
+  },
+  "Aron": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Lairon": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Aggron": {
+    "types": [
+      "Rock",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Meditite": {
+    "types": [
+      "Fighting",
+      "Psychic"
+    ]
+  },
+  "Medicham": {
+    "types": [
+      "Fighting",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Electrike": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Manectric": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Plusle": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Minun": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Volbeat": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Illumise": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Roselia": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Gulpin": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Swalot": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Carvanha": {
+    "types": [
+      "Water",
+      "Dark"
+    ]
+  },
+  "Sharpedo": {
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Wailmer": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Wailord": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Numel": {
+    "types": [
+      "Fire",
+      "Ground"
+    ]
+  },
+  "Camerupt": {
+    "types": [
+      "Fire",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Torkoal": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Spoink": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Grumpig": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Spinda": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Trapinch": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Vibrava": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ]
+  },
+  "Flygon": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ]
+  },
+  "Cacnea": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Cacturne": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Swablu": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Altaria": {
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Zangoose": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Seviper": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Lunatone": {
+    "types": [
+      "Rock",
+      "Psychic"
+    ]
+  },
+  "Solrock": {
+    "types": [
+      "Rock",
+      "Psychic"
+    ]
+  },
+  "Barboach": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Whiscash": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Corphish": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Crawdaunt": {
+    "types": [
+      "Water",
+      "Dark"
+    ]
+  },
+  "Baltoy": {
+    "types": [
+      "Ground",
+      "Psychic"
+    ]
+  },
+  "Claydol": {
+    "types": [
+      "Ground",
+      "Psychic"
+    ]
+  },
+  "Lileep": {
+    "types": [
+      "Rock",
+      "Grass"
+    ]
+  },
+  "Cradily": {
+    "types": [
+      "Rock",
+      "Grass"
+    ]
+  },
+  "Anorith": {
+    "types": [
+      "Rock",
+      "Bug"
+    ]
+  },
+  "Armaldo": {
+    "types": [
+      "Rock",
+      "Bug"
+    ]
+  },
+  "Feebas": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Milotic": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Castform": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Sunny",
+      "Rainy",
+      "Snowy"
+    ],
+    "formTypes": {
+      "Sunny": [
+        "Fire",
+        "Fire"
+      ],
+      "Rainy": [
+        "Water",
+        "Water"
+      ],
+      "Hail": [
+        "Ice",
+        "Ice"
+      ]
+    }
+  },
+  "Kecleon": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Shuppet": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Banette": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Duskull": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Dusclops": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Tropius": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Chimecho": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Absol": {
+    "types": [
+      "Dark",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Wynaut": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Snorunt": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Glalie": {
+    "types": [
+      "Ice",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Spheal": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Sealeo": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Walrein": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Clamperl": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Huntail": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Gorebyss": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Relicanth": {
+    "types": [
+      "Rock",
+      "Water"
+    ]
+  },
+  "Luvdisc": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Bagon": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Shelgon": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Salamence": {
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Beldum": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Metang": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Metagross": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Regirock": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Regice": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Registeel": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Latias": {
+    "types": [
+      "Dragon",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Latios": {
+    "types": [
+      "Dragon",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Kyogre": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Primal"
+    ]
+  },
+  "Groudon": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Primal"
+    ]
+  },
+  "Rayquaza": {
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Jirachi": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Deoxys": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Attack",
+      "Defense",
+      "Speed"
+    ]
+  },
+  "Turtwig": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Grotle": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Torterra": {
+    "types": [
+      "Grass",
+      "Ground"
+    ]
+  },
+  "Chimchar": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Monferno": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ]
+  },
+  "Infernape": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ]
+  },
+  "Piplup": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Prinplup": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Empoleon": {
+    "types": [
+      "Water",
+      "Steel"
+    ]
+  },
+  "Starly": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Staravia": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Staraptor": {
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Bidoof": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Bibarel": {
+    "types": [
+      "Normal",
+      "Water"
+    ]
+  },
+  "Kricketot": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Kricketune": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Shinx": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Luxio": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Luxray": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Budew": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Roserade": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Cranidos": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Rampardos": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Shieldon": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Bastiodon": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Burmy": {
+    "types": [
+      "Bug",
+      "Bug"
+    ],
+    "additionalForms": [
+      "Plant",
+      "Sandy",
+      "Trash"
+    ]
+  },
+  "Wormadam": {
+    "types": [
+      "Bug",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Plant",
+      "Sandy",
+      "Trash"
+    ],
+    "formTypes": {
+      "Sandy": [
+        "Bug",
+        "Ground"
+      ],
+      "Trash": [
+        "Bug",
+        "Steel"
+      ]
+    }
+  },
+  "Mothim": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Combee": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Vespiquen": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Pachirisu": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Buizel": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Floatzel": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Cherubi": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Cherrim": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Shellos": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "West Sea",
+      "East Sea"
+    ]
+  },
+  "Gastrodon": {
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "additionalForms": [
+      "West Sea",
+      "East Sea"
+    ]
+  },
+  "Ambipom": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Drifloon": {
+    "types": [
+      "Ghost",
+      "Flying"
+    ]
+  },
+  "Drifblim": {
+    "types": [
+      "Ghost",
+      "Flying"
+    ]
+  },
+  "Buneary": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Lopunny": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Mismagius": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Honchkrow": {
+    "types": [
+      "Dark",
+      "Flying"
+    ]
+  },
+  "Glameow": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Purugly": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Chingling": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Stunky": {
+    "types": [
+      "Poison",
+      "Dark"
+    ]
+  },
+  "Skuntank": {
+    "types": [
+      "Poison",
+      "Dark"
+    ]
+  },
+  "Bronzor": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Bronzong": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Bonsly": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Mime Jr.": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "1": [
+        "Psychic",
+        "Psychic"
+      ],
+      "2": [
+        "Psychic",
+        "Psychic"
+      ],
+      "3": [
+        "Psychic",
+        "Psychic"
+      ],
+      "4": [
+        "Psychic",
+        "Psychic"
+      ],
+      "5": [
+        "Psychic",
+        "Psychic"
+      ]
+    }
+  },
+  "Happiny": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Chatot": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Spiritomb": {
+    "types": [
+      "Ghost",
+      "Dark"
+    ]
+  },
+  "Gible": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ]
+  },
+  "Gabite": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ]
+  },
+  "Garchomp": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Munchlax": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Riolu": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Lucario": {
+    "types": [
+      "Fighting",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Hippopotas": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Hippowdon": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Skorupi": {
+    "types": [
+      "Poison",
+      "Bug"
+    ]
+  },
+  "Drapion": {
+    "types": [
+      "Poison",
+      "Dark"
+    ]
+  },
+  "Croagunk": {
+    "types": [
+      "Poison",
+      "Fighting"
+    ]
+  },
+  "Toxicroak": {
+    "types": [
+      "Poison",
+      "Fighting"
+    ]
+  },
+  "Carnivine": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Finneon": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Lumineon": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Mantyke": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Snover": {
+    "types": [
+      "Grass",
+      "Ice"
+    ]
+  },
+  "Abomasnow": {
+    "types": [
+      "Grass",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Weavile": {
+    "types": [
+      "Dark",
+      "Ice"
+    ]
+  },
+  "Magnezone": {
+    "types": [
+      "Electric",
+      "Steel"
+    ]
+  },
+  "Lickilicky": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Rhyperior": {
+    "types": [
+      "Rock",
+      "Ground"
+    ]
+  },
+  "Tangrowth": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Electivire": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Magmortar": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Togekiss": {
+    "types": [
+      "Fairy",
+      "Flying"
+    ],
+    "generationTypes": {
+      "1": [
+        "Normal",
+        "Flying"
+      ],
+      "2": [
+        "Normal",
+        "Flying"
+      ],
+      "3": [
+        "Normal",
+        "Flying"
+      ],
+      "4": [
+        "Normal",
+        "Flying"
+      ],
+      "5": [
+        "Normal",
+        "Flying"
+      ]
+    }
+  },
+  "Yanmega": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Leafeon": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Glaceon": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Gliscor": {
+    "types": [
+      "Ground",
+      "Flying"
+    ]
+  },
+  "Mamoswine": {
+    "types": [
+      "Ground",
+      "Ice"
+    ]
+  },
+  "Porygon-Z": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Gallade": {
+    "types": [
+      "Psychic",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Probopass": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Dusknoir": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Froslass": {
+    "types": [
+      "Ice",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Rotom": {
+    "types": [
+      "Electric",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Heat",
+      "Wash",
+      "Frost",
+      "Fan",
+      "Mow"
+    ],
+    "formTypes": {
+      "Mow": [
+        "Electric",
+        "Grass"
+      ],
+      "Wash": [
+        "Electric",
+        "Water"
+      ],
+      "Frost": [
+        "Electric",
+        "Ice"
+      ],
+      "Fan": [
+        "Electric",
+        "Flying"
+      ],
+      "Heat": [
+        "Electric",
+        "Fire"
+      ]
+    }
+  },
+  "Uxie": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Mesprit": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Azelf": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Dialga": {
+    "types": [
+      "Dragon",
+      "Steel"
+    ]
+  },
+  "Palkia": {
+    "types": [
+      "Dragon",
+      "Water"
+    ]
+  },
+  "Heatran": {
+    "types": [
+      "Steel",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Regigigas": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Giratina": {
+    "types": [
+      "Ghost",
+      "Dragon"
+    ],
+    "additionalForms": [
+      "Altered",
+      "Origin"
+    ]
+  },
+  "Cresselia": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Phione": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Manaphy": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Darkrai": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Shaymin": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Land",
+      "Sky"
+    ],
+    "formTypes": {
+      "Sky": [
+        "Grass",
+        "Flying"
+      ]
+    }
+  },
+  "Arceus": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Victini": {
+    "types": [
+      "Fire",
+      "Psychic"
+    ]
+  },
+  "Snivy": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Servine": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Serperior": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Tepig": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Pignite": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ]
+  },
+  "Emboar": {
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Oshawott": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Dewott": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Samurott": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Patrat": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Watchog": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Lillipup": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Herdier": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Stoutland": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Purrloin": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Liepard": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Pansage": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Simisage": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Pansear": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Simisear": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Panpour": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Simipour": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Munna": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Musharna": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Pidove": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Tranquill": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Unfezant": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Blitzle": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Zebstrika": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Roggenrola": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Boldore": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Gigalith": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Woobat": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Swoobat": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Drilbur": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Excadrill": {
+    "types": [
+      "Ground",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Audino": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Timburr": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Gurdurr": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Conkeldurr": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Tympole": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Palpitoad": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Seismitoad": {
+    "types": [
+      "Water",
+      "Ground"
+    ]
+  },
+  "Throh": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Sawk": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Sewaddle": {
+    "types": [
+      "Bug",
+      "Grass"
+    ]
+  },
+  "Swadloon": {
+    "types": [
+      "Bug",
+      "Grass"
+    ]
+  },
+  "Leavanny": {
+    "types": [
+      "Bug",
+      "Grass"
+    ]
+  },
+  "Venipede": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Whirlipede": {
+    "types": [
+      "Bug",
+      "Poison"
+    ]
+  },
+  "Scolipede": {
+    "types": [
+      "Bug",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Cottonee": {
+    "types": [
+      "Grass",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "5": [
+        "Grass",
+        "Grass"
+      ]
+    }
+  },
+  "Whimsicott": {
+    "types": [
+      "Grass",
+      "Fairy"
+    ],
+    "generationTypes": {
+      "5": [
+        "Grass",
+        "Grass"
+      ]
+    }
+  },
+  "Petilil": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Lilligant": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ]
+  },
+  "Basculin": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Red-Striped",
+      "Blue-Striped",
+      "White-Striped"
+    ]
+  },
+  "Sandile": {
+    "types": [
+      "Ground",
+      "Dark"
+    ]
+  },
+  "Krokorok": {
+    "types": [
+      "Ground",
+      "Dark"
+    ]
+  },
+  "Krookodile": {
+    "types": [
+      "Ground",
+      "Dark"
+    ]
+  },
+  "Darumaka": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ice",
+        "Ice"
+      ]
+    }
+  },
+  "Darmanitan": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ice",
+        "Ice"
+      ]
+    }
+  },
+  "Maractus": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Dwebble": {
+    "types": [
+      "Bug",
+      "Rock"
+    ]
+  },
+  "Crustle": {
+    "types": [
+      "Bug",
+      "Rock"
+    ]
+  },
+  "Scraggy": {
+    "types": [
+      "Dark",
+      "Fighting"
+    ]
+  },
+  "Scrafty": {
+    "types": [
+      "Dark",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Sigilyph": {
+    "types": [
+      "Psychic",
+      "Flying"
+    ]
+  },
+  "Yamask": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ground",
+        "Ghost"
+      ]
+    }
+  },
+  "Cofagrigus": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Tirtouga": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Carracosta": {
+    "types": [
+      "Water",
+      "Rock"
+    ]
+  },
+  "Archen": {
+    "types": [
+      "Rock",
+      "Flying"
+    ]
+  },
+  "Archeops": {
+    "types": [
+      "Rock",
+      "Flying"
+    ]
+  },
+  "Trubbish": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Garbodor": {
+    "types": [
+      "Poison",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Zorua": {
+    "types": [
+      "Dark",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Normal",
+        "Ghost"
+      ]
+    }
+  },
+  "Zoroark": {
+    "types": [
+      "Dark",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Normal",
+        "Ghost"
+      ]
+    }
+  },
+  "Minccino": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Cinccino": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Gothita": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Gothorita": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Gothitelle": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Solosis": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Duosion": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Reuniclus": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Ducklett": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Swanna": {
+    "types": [
+      "Water",
+      "Flying"
+    ]
+  },
+  "Vanillite": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Vanillish": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Vanilluxe": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Deerling": {
+    "types": [
+      "Normal",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Spring",
+      "Summer",
+      "Autumn",
+      "Winter"
+    ]
+  },
+  "Sawsbuck": {
+    "types": [
+      "Normal",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Spring",
+      "Summer",
+      "Autumn",
+      "Winter"
+    ]
+  },
+  "Emolga": {
+    "types": [
+      "Electric",
+      "Flying"
+    ]
+  },
+  "Karrablast": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Escavalier": {
+    "types": [
+      "Bug",
+      "Steel"
+    ]
+  },
+  "Foongus": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Amoonguss": {
+    "types": [
+      "Grass",
+      "Poison"
+    ]
+  },
+  "Frillish": {
+    "types": [
+      "Water",
+      "Ghost"
+    ]
+  },
+  "Jellicent": {
+    "types": [
+      "Water",
+      "Ghost"
+    ]
+  },
+  "Alomomola": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Joltik": {
+    "types": [
+      "Bug",
+      "Electric"
+    ]
+  },
+  "Galvantula": {
+    "types": [
+      "Bug",
+      "Electric"
+    ]
+  },
+  "Ferroseed": {
+    "types": [
+      "Grass",
+      "Steel"
+    ]
+  },
+  "Ferrothorn": {
+    "types": [
+      "Grass",
+      "Steel"
+    ]
+  },
+  "Klink": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Klang": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Klinklang": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Tynamo": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Eelektrik": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Eelektross": {
+    "types": [
+      "Electric",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Elgyem": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Beheeyem": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Litwick": {
+    "types": [
+      "Ghost",
+      "Fire"
+    ]
+  },
+  "Lampent": {
+    "types": [
+      "Ghost",
+      "Fire"
+    ]
+  },
+  "Chandelure": {
+    "types": [
+      "Ghost",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Axew": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Fraxure": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Haxorus": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Cubchoo": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Beartic": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Cryogonal": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Shelmet": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Accelgor": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Stunfisk": {
+    "types": [
+      "Ground",
+      "Electric"
+    ],
+    "additionalForms": [
+      "Galarian"
+    ],
+    "formTypes": {
+      "Galarian": [
+        "Ground",
+        "Steel"
+      ]
+    }
+  },
+  "Mienfoo": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Mienshao": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Druddigon": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Golett": {
+    "types": [
+      "Ground",
+      "Ghost"
+    ]
+  },
+  "Golurk": {
+    "types": [
+      "Ground",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Pawniard": {
+    "types": [
+      "Dark",
+      "Steel"
+    ]
+  },
+  "Bisharp": {
+    "types": [
+      "Dark",
+      "Steel"
+    ]
+  },
+  "Bouffalant": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Rufflet": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Braviary": {
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ],
+    "formTypes": {
+      "Hisuian": [
+        "Psychic",
+        "Flying"
+      ]
+    }
+  },
+  "Vullaby": {
+    "types": [
+      "Dark",
+      "Flying"
+    ]
+  },
+  "Mandibuzz": {
+    "types": [
+      "Dark",
+      "Flying"
+    ]
+  },
+  "Heatmor": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Durant": {
+    "types": [
+      "Bug",
+      "Steel"
+    ]
+  },
+  "Deino": {
+    "types": [
+      "Dark",
+      "Dragon"
+    ]
+  },
+  "Zweilous": {
+    "types": [
+      "Dark",
+      "Dragon"
+    ]
+  },
+  "Hydreigon": {
+    "types": [
+      "Dark",
+      "Dragon"
+    ]
+  },
+  "Larvesta": {
+    "types": [
+      "Bug",
+      "Fire"
+    ]
+  },
+  "Volcarona": {
+    "types": [
+      "Bug",
+      "Fire"
+    ]
+  },
+  "Cobalion": {
+    "types": [
+      "Steel",
+      "Fighting"
+    ]
+  },
+  "Terrakion": {
+    "types": [
+      "Rock",
+      "Fighting"
+    ]
+  },
+  "Virizion": {
+    "types": [
+      "Grass",
+      "Fighting"
+    ]
+  },
+  "Tornadus": {
+    "types": [
+      "Flying",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Incarnate",
+      "Therian"
+    ]
+  },
+  "Thundurus": {
+    "types": [
+      "Electric",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Incarnate",
+      "Therian"
+    ]
+  },
+  "Reshiram": {
+    "types": [
+      "Dragon",
+      "Fire"
+    ]
+  },
+  "Zekrom": {
+    "types": [
+      "Dragon",
+      "Electric"
+    ]
+  },
+  "Landorus": {
+    "types": [
+      "Ground",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Incarnate",
+      "Therian"
+    ]
+  },
+  "Kyurem": {
+    "types": [
+      "Dragon",
+      "Ice"
+    ],
+    "additionalForms": [
+      "White",
+      "Black"
+    ]
+  },
+  "Keldeo": {
+    "types": [
+      "Water",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Resolute"
+    ]
+  },
+  "Meloetta": {
+    "types": [
+      "Normal",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Aria",
+      "Pirouette"
+    ],
+    "formTypes": {
+      "Pirouette": [
+        "Normal",
+        "Fighting"
+      ]
+    }
+  },
+  "Genesect": {
+    "types": [
+      "Bug",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Shock Drive",
+      "Burn Drive",
+      "Chill Drive",
+      "Douse Drive"
+    ]
+  },
+  "Chespin": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Quilladin": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Chesnaught": {
+    "types": [
+      "Grass",
+      "Fighting"
+    ]
+  },
+  "Fennekin": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Braixen": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Delphox": {
+    "types": [
+      "Fire",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Froakie": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Frogadier": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Greninja": {
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Bunnelby": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Diggersby": {
+    "types": [
+      "Normal",
+      "Ground"
+    ]
+  },
+  "Fletchling": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Fletchinder": {
+    "types": [
+      "Fire",
+      "Flying"
+    ]
+  },
+  "Talonflame": {
+    "types": [
+      "Fire",
+      "Flying"
+    ]
+  },
+  "Scatterbug": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Spewpa": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Vivillon": {
+    "types": [
+      "Bug",
+      "Flying"
+    ]
+  },
+  "Litleo": {
+    "types": [
+      "Fire",
+      "Normal"
+    ]
+  },
+  "Pyroar": {
+    "types": [
+      "Fire",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Flabébé": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Red",
+      "Yellow",
+      "Orange",
+      "Blue",
+      "White"
+    ]
+  },
+  "Floette": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Red",
+      "Yellow",
+      "Orange",
+      "Blue",
+      "White",
+      "Eternal Flower"
+    ]
+  },
+  "Florges": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Red",
+      "Yellow",
+      "Orange",
+      "Blue",
+      "White"
+    ]
+  },
+  "Skiddo": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Gogoat": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Pancham": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Pangoro": {
+    "types": [
+      "Fighting",
+      "Dark"
+    ]
+  },
+  "Furfrou": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Heart",
+      "Diamond",
+      "Star",
+      "Pharaoh",
+      "Kabuki",
+      "La Reine",
+      "Matron",
+      "Dandy",
+      "Debutante"
+    ]
+  },
+  "Espurr": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Meowstic": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Honedge": {
+    "types": [
+      "Steel",
+      "Ghost"
+    ]
+  },
+  "Doublade": {
+    "types": [
+      "Steel",
+      "Ghost"
+    ]
+  },
+  "Aegislash": {
+    "types": [
+      "Steel",
+      "Ghost"
+    ]
+  },
+  "Spritzee": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Aromatisse": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Swirlix": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Slurpuff": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Inkay": {
+    "types": [
+      "Dark",
+      "Psychic"
+    ]
+  },
+  "Malamar": {
+    "types": [
+      "Dark",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Binacle": {
+    "types": [
+      "Rock",
+      "Water"
+    ]
+  },
+  "Barbaracle": {
+    "types": [
+      "Rock",
+      "Water"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Skrelp": {
+    "types": [
+      "Water",
+      "Poison"
+    ]
+  },
+  "Dragalge": {
+    "types": [
+      "Dragon",
+      "Poison"
+    ]
+  },
+  "Clauncher": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Clawitzer": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Helioptile": {
+    "types": [
+      "Electric",
+      "Normal"
+    ]
+  },
+  "Heliolisk": {
+    "types": [
+      "Electric",
+      "Normal"
+    ]
+  },
+  "Tyrunt": {
+    "types": [
+      "Rock",
+      "Dragon"
+    ]
+  },
+  "Tyrantrum": {
+    "types": [
+      "Rock",
+      "Dragon"
+    ]
+  },
+  "Amaura": {
+    "types": [
+      "Rock",
+      "Ice"
+    ]
+  },
+  "Aurorus": {
+    "types": [
+      "Rock",
+      "Ice"
+    ]
+  },
+  "Sylveon": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Hawlucha": {
+    "types": [
+      "Fighting",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Dedenne": {
+    "types": [
+      "Electric",
+      "Fairy"
+    ]
+  },
+  "Carbink": {
+    "types": [
+      "Rock",
+      "Fairy"
+    ]
+  },
+  "Goomy": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Sliggoo": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Goodra": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ]
+  },
+  "Klefki": {
+    "types": [
+      "Steel",
+      "Fairy"
+    ]
+  },
+  "Phantump": {
+    "types": [
+      "Ghost",
+      "Grass"
+    ]
+  },
+  "Trevenant": {
+    "types": [
+      "Ghost",
+      "Grass"
+    ]
+  },
+  "Pumpkaboo": {
+    "types": [
+      "Ghost",
+      "Grass"
+    ]
+  },
+  "Gourgeist": {
+    "types": [
+      "Ghost",
+      "Grass"
+    ]
+  },
+  "Bergmite": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Avalugg": {
+    "types": [
+      "Ice",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Hisuian"
+    ]
+  },
+  "Noibat": {
+    "types": [
+      "Flying",
+      "Dragon"
+    ]
+  },
+  "Noivern": {
+    "types": [
+      "Flying",
+      "Dragon"
+    ]
+  },
+  "Xerneas": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Yveltal": {
+    "types": [
+      "Dark",
+      "Flying"
+    ]
+  },
+  "Zygarde": {
+    "types": [
+      "Dragon",
+      "Ground"
+    ],
+    "additionalForms": [
+      "10%",
+      "Complete"
+    ]
+  },
+  "Diancie": {
+    "types": [
+      "Rock",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Hoopa": {
+    "types": [
+      "Psychic",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Confined",
+      "Unbound"
+    ]
+  },
+  "Volcanion": {
+    "types": [
+      "Fire",
+      "Water"
+    ]
+  },
+  "Rowlet": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Dartrix": {
+    "types": [
+      "Grass",
+      "Flying"
+    ]
+  },
+  "Decidueye": {
+    "types": [
+      "Grass",
+      "Ghost"
+    ]
+  },
+  "Litten": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Torracat": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Incineroar": {
+    "types": [
+      "Fire",
+      "Dark"
+    ]
+  },
+  "Popplio": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Brionne": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Primarina": {
+    "types": [
+      "Water",
+      "Fairy"
+    ]
+  },
+  "Pikipek": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Trumbeak": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Toucannon": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Yungoos": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Gumshoos": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Grubbin": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Charjabug": {
+    "types": [
+      "Bug",
+      "Electric"
+    ]
+  },
+  "Vikavolt": {
+    "types": [
+      "Bug",
+      "Electric"
+    ]
+  },
+  "Crabrawler": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Crabominable": {
+    "types": [
+      "Fighting",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Oricorio": {
+    "types": [
+      "Fire",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Baile",
+      "Pom-Pom",
+      "Pa'u",
+      "Sensu"
+    ],
+    "formTypes": {
+      "Baile": [
+        "Fire",
+        "Flying"
+      ],
+      "Pa'u": [
+        "Psychic",
+        "Flying"
+      ],
+      "Pom-Pom": [
+        "Electric",
+        "Flying"
+      ],
+      "Sensu": [
+        "Ghost",
+        "Flying"
+      ]
+    }
+  },
+  "Cutiefly": {
+    "types": [
+      "Bug",
+      "Fairy"
+    ]
+  },
+  "Ribombee": {
+    "types": [
+      "Bug",
+      "Fairy"
+    ]
+  },
+  "Rockruff": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Lycanroc": {
+    "types": [
+      "Rock",
+      "Rock"
+    ],
+    "additionalForms": [
+      "Midday",
+      "Midnight",
+      "Dusk"
+    ]
+  },
+  "Wishiwashi": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Solo",
+      "School"
+    ]
+  },
+  "Mareanie": {
+    "types": [
+      "Water",
+      "Poison"
+    ]
+  },
+  "Toxapex": {
+    "types": [
+      "Water",
+      "Poison"
+    ]
+  },
+  "Mudbray": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Mudsdale": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Dewpider": {
+    "types": [
+      "Bug",
+      "Water"
+    ]
+  },
+  "Araquanid": {
+    "types": [
+      "Bug",
+      "Water"
+    ]
+  },
+  "Fomantis": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Lurantis": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Morelull": {
+    "types": [
+      "Grass",
+      "Fairy"
+    ]
+  },
+  "Shiinotic": {
+    "types": [
+      "Grass",
+      "Fairy"
+    ]
+  },
+  "Salandit": {
+    "types": [
+      "Poison",
+      "Fire"
+    ]
+  },
+  "Salazzle": {
+    "types": [
+      "Poison",
+      "Fire"
+    ]
+  },
+  "Stufful": {
+    "types": [
+      "Normal",
+      "Fighting"
+    ]
+  },
+  "Bewear": {
+    "types": [
+      "Normal",
+      "Fighting"
+    ]
+  },
+  "Bounsweet": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Steenee": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Tsareena": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Comfey": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Oranguru": {
+    "types": [
+      "Normal",
+      "Psychic"
+    ]
+  },
+  "Passimian": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Wimpod": {
+    "types": [
+      "Bug",
+      "Water"
+    ]
+  },
+  "Golisopod": {
+    "types": [
+      "Bug",
+      "Water"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Sandygast": {
+    "types": [
+      "Ghost",
+      "Ground"
+    ]
+  },
+  "Palossand": {
+    "types": [
+      "Ghost",
+      "Ground"
+    ]
+  },
+  "Pyukumuku": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Type: Null": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Silvally": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Minior": {
+    "types": [
+      "Rock",
+      "Flying"
+    ]
+  },
+  "Komala": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Turtonator": {
+    "types": [
+      "Dragon",
+      "Fire"
+    ]
+  },
+  "Togedemaru": {
+    "types": [
+      "Electric",
+      "Steel"
+    ]
+  },
+  "Mimikyu": {
+    "types": [
+      "Ghost",
+      "Fairy"
+    ]
+  },
+  "Bruxish": {
+    "types": [
+      "Psychic",
+      "Water"
+    ]
+  },
+  "Drampa": {
+    "types": [
+      "Normal",
+      "Dragon"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Dhelmise": {
+    "types": [
+      "Ghost",
+      "Grass"
+    ]
+  },
+  "Jangmo-o": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Hakamo-o": {
+    "types": [
+      "Dragon",
+      "Fighting"
+    ]
+  },
+  "Kommo-o": {
+    "types": [
+      "Dragon",
+      "Fighting"
+    ]
+  },
+  "Tapu Koko": {
+    "types": [
+      "Electric",
+      "Fairy"
+    ]
+  },
+  "Tapu Lele": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ]
+  },
+  "Tapu Bulu": {
+    "types": [
+      "Grass",
+      "Fairy"
+    ]
+  },
+  "Tapu Fini": {
+    "types": [
+      "Water",
+      "Fairy"
+    ]
+  },
+  "Cosmog": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Cosmoem": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Solgaleo": {
+    "types": [
+      "Psychic",
+      "Steel"
+    ]
+  },
+  "Lunala": {
+    "types": [
+      "Psychic",
+      "Ghost"
+    ]
+  },
+  "Nihilego": {
+    "types": [
+      "Rock",
+      "Poison"
+    ]
+  },
+  "Buzzwole": {
+    "types": [
+      "Bug",
+      "Fighting"
+    ]
+  },
+  "Pheromosa": {
+    "types": [
+      "Bug",
+      "Fighting"
+    ]
+  },
+  "Xurkitree": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Celesteela": {
+    "types": [
+      "Steel",
+      "Flying"
+    ]
+  },
+  "Kartana": {
+    "types": [
+      "Steel",
+      "Grass"
+    ]
+  },
+  "Guzzlord": {
+    "types": [
+      "Dark",
+      "Dragon"
+    ]
+  },
+  "Necrozma": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Dusk Mane",
+      "Dawn Wings",
+      "Ultra"
+    ]
+  },
+  "Magearna": {
+    "types": [
+      "Steel",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Marshadow": {
+    "types": [
+      "Ghost",
+      "Fighting"
+    ]
+  },
+  "Poipole": {
+    "types": [
+      "Poison",
+      "Poison"
+    ]
+  },
+  "Naganadel": {
+    "types": [
+      "Poison",
+      "Dragon"
+    ]
+  },
+  "Stakataka": {
+    "types": [
+      "Rock",
+      "Steel"
+    ]
+  },
+  "Blacephalon": {
+    "types": [
+      "Fire",
+      "Ghost"
+    ]
+  },
+  "Zeraora": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Meltan": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Melmetal": {
+    "types": [
+      "Steel",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Grookey": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Thwackey": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Rillaboom": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Scorbunny": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Raboot": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Cinderace": {
+    "types": [
+      "Fire",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Sobble": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Drizzile": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Inteleon": {
+    "types": [
+      "Water",
+      "Water"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Skwovet": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Greedent": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Rookidee": {
+    "types": [
+      "Flying",
+      "Flying"
+    ]
+  },
+  "Corvisquire": {
+    "types": [
+      "Flying",
+      "Flying"
+    ]
+  },
+  "Corviknight": {
+    "types": [
+      "Steel",
+      "Flying"
+    ]
+  },
+  "Blipbug": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Dottler": {
+    "types": [
+      "Bug",
+      "Psychic"
+    ]
+  },
+  "Orbeetle": {
+    "types": [
+      "Bug",
+      "Psychic"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Nickit": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Thievul": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Gossifleur": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Eldegoss": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Wooloo": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Dubwool": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Chewtle": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Drednaw": {
+    "types": [
+      "Water",
+      "Rock"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Yamper": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Boltund": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Rolycoly": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Carkol": {
+    "types": [
+      "Rock",
+      "Fire"
+    ]
+  },
+  "Coalossal": {
+    "types": [
+      "Rock",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Applin": {
+    "types": [
+      "Grass",
+      "Dragon"
+    ]
+  },
+  "Flapple": {
+    "types": [
+      "Grass",
+      "Dragon"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Appletun": {
+    "types": [
+      "Grass",
+      "Dragon"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Silicobra": {
+    "types": [
+      "Ground",
+      "Ground"
+    ]
+  },
+  "Sandaconda": {
+    "types": [
+      "Ground",
+      "Ground"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Cramorant": {
+    "types": [
+      "Flying",
+      "Water"
+    ]
+  },
+  "Arrokuda": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Barraskewda": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Toxel": {
+    "types": [
+      "Electric",
+      "Poison"
+    ]
+  },
+  "Toxtricity": {
+    "types": [
+      "Electric",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Amped-Up",
+      "Lowkey",
+      "Gigantamax"
+    ]
+  },
+  "Sizzlipede": {
+    "types": [
+      "Fire",
+      "Bug"
+    ]
+  },
+  "Centiskorch": {
+    "types": [
+      "Fire",
+      "Bug"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Clobbopus": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Grapploct": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Sinistea": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Polteageist": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Hatenna": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Hattrem": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Hatterene": {
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Impidimp": {
+    "types": [
+      "Dark",
+      "Fairy"
+    ]
+  },
+  "Morgrem": {
+    "types": [
+      "Dark",
+      "Fairy"
+    ]
+  },
+  "Grimmsnarl": {
+    "types": [
+      "Dark",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Obstagoon": {
+    "types": [
+      "Dark",
+      "Normal"
+    ]
+  },
+  "Perrserker": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Cursola": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Sirfetch'd": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Mr. Rime": {
+    "types": [
+      "Ice",
+      "Psychic"
+    ]
+  },
+  "Runerigus": {
+    "types": [
+      "Ground",
+      "Ghost"
+    ]
+  },
+  "Milcery": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Alcremie": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ],
+    "additionalForms": [
+      "Vanilla Cream",
+      "Matcha Cream",
+      "Ruby Cream",
+      "Mint Cream",
+      "Lemon Cream",
+      "Salted Cream",
+      "Ruby Swirl",
+      "Caramel Swirl",
+      "Rainbow Swirl"
+    ]
+  },
+  "Falinks": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Pincurchin": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Snom": {
+    "types": [
+      "Ice",
+      "Bug"
+    ]
+  },
+  "Frosmoth": {
+    "types": [
+      "Ice",
+      "Bug"
+    ]
+  },
+  "Stonjourner": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Eiscue": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Indeedee": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Morpeko": {
+    "types": [
+      "Electric",
+      "Dark"
+    ]
+  },
+  "Cufant": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Copperajah": {
+    "types": [
+      "Steel",
+      "Steel"
+    ],
+    "additionalForms": [
+      "Gigantamax"
+    ]
+  },
+  "Dracozolt": {
+    "types": [
+      "Electric",
+      "Dragon"
+    ]
+  },
+  "Arctozolt": {
+    "types": [
+      "Electric",
+      "Ice"
+    ]
+  },
+  "Dracovish": {
+    "types": [
+      "Water",
+      "Dragon"
+    ]
+  },
+  "Arctovish": {
+    "types": [
+      "Water",
+      "Ice"
+    ]
+  },
+  "Duraludon": {
+    "types": [
+      "Steel",
+      "Dragon"
+    ]
+  },
+  "Dreepy": {
+    "types": [
+      "Dragon",
+      "Ghost"
+    ]
+  },
+  "Drakloak": {
+    "types": [
+      "Dragon",
+      "Ghost"
+    ]
+  },
+  "Dragapult": {
+    "types": [
+      "Dragon",
+      "Ghost"
+    ]
+  },
+  "Zacian": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Zamazenta": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Eternatus": {
+    "types": [
+      "Poison",
+      "Dragon"
+    ]
+  },
+  "Kubfu": {
+    "types": [
+      "Fighting",
+      "Fighting"
+    ]
+  },
+  "Urshifu": {
+    "types": [
+      "Fighting",
+      "Water"
+    ],
+    "additionalForms": [
+      "Single Strike",
+      "Rapid Strike",
+      "Single Strike Gigantamax",
+      "Rapid Strike Gigantamax"
+    ]
+  },
+  "Zarude": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Regieleki": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Regidrago": {
+    "types": [
+      "Dragon",
+      "Dragon"
+    ]
+  },
+  "Glastrier": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Spectrier": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Calyrex": {
+    "types": [
+      "Psychic",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Ice Rider",
+      "Shadow Rider"
+    ],
+    "formTypes": {
+      "IceRider": [
+        "Psychic",
+        "Ice"
+      ],
+      "ShadowRider": [
+        "Psychic",
+        "Ghost"
+      ]
+    }
+  },
+  "Wyrdeer": {
+    "types": [
+      "Normal",
+      "Psychic"
+    ]
+  },
+  "Kleavor": {
+    "types": [
+      "Bug",
+      "Rock"
+    ]
+  },
+  "Ursaluna": {
+    "types": [
+      "Ground",
+      "Normal"
+    ]
+  },
+  "Basculegion": {
+    "types": [
+      "Water",
+      "Ghost"
+    ]
+  },
+  "Sneasler": {
+    "types": [
+      "Fighting",
+      "Poison"
+    ]
+  },
+  "Overqwil": {
+    "types": [
+      "Dark",
+      "Poison"
+    ]
+  },
+  "Enamorus": {
+    "types": [
+      "Fairy",
+      "Flying"
+    ],
+    "additionalForms": [
+      "Incarnate",
+      "Therian"
+    ]
+  },
+  "Sprigatito": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Floragato": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Meowscarada": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Fuecoco": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Crocalor": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Skeledirge": {
+    "types": [
+      "Fire",
+      "Ghost"
+    ]
+  },
+  "Quaxly": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Quaxwell": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Quaquaval": {
+    "types": [
+      "Water",
+      "Fighting"
+    ]
+  },
+  "Lechonk": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Oinkologne": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Tarountula": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Spidops": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Nymble": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Lokix": {
+    "types": [
+      "Bug",
+      "Dark"
+    ]
+  },
+  "Pawmi": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Pawmo": {
+    "types": [
+      "Electric",
+      "Fighting"
+    ]
+  },
+  "Pawmot": {
+    "types": [
+      "Electric",
+      "Fighting"
+    ]
+  },
+  "Tandemaus": {
+    "types": [
+      "Normal",
+      "Normal"
+    ]
+  },
+  "Maushold": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Family of Four"
+    ]
+  },
+  "Fidough": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Dachsbun": {
+    "types": [
+      "Fairy",
+      "Fairy"
+    ]
+  },
+  "Smoliv": {
+    "types": [
+      "Grass",
+      "Normal"
+    ]
+  },
+  "Dolliv": {
+    "types": [
+      "Grass",
+      "Normal"
+    ]
+  },
+  "Arboliva": {
+    "types": [
+      "Grass",
+      "Normal"
+    ]
+  },
+  "Squawkabilly": {
+    "types": [
+      "Normal",
+      "Flying"
+    ]
+  },
+  "Nacli": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Naclstack": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Garganacl": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Charcadet": {
+    "types": [
+      "Fire",
+      "Fire"
+    ]
+  },
+  "Armarouge": {
+    "types": [
+      "Fire",
+      "Psychic"
+    ]
+  },
+  "Ceruledge": {
+    "types": [
+      "Fire",
+      "Ghost"
+    ]
+  },
+  "Tadbulb": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Bellibolt": {
+    "types": [
+      "Electric",
+      "Electric"
+    ]
+  },
+  "Wattrel": {
+    "types": [
+      "Electric",
+      "Flying"
+    ]
+  },
+  "Kilowattrel": {
+    "types": [
+      "Electric",
+      "Flying"
+    ]
+  },
+  "Maschiff": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Mabosstiff": {
+    "types": [
+      "Dark",
+      "Dark"
+    ]
+  },
+  "Shroodle": {
+    "types": [
+      "Poison",
+      "Normal"
+    ]
+  },
+  "Grafaiai": {
+    "types": [
+      "Poison",
+      "Normal"
+    ]
+  },
+  "Bramblin": {
+    "types": [
+      "Grass",
+      "Ghost"
+    ]
+  },
+  "Brambleghast": {
+    "types": [
+      "Grass",
+      "Ghost"
+    ]
+  },
+  "Toedscool": {
+    "types": [
+      "Ground",
+      "Grass"
+    ]
+  },
+  "Toedscruel": {
+    "types": [
+      "Ground",
+      "Grass"
+    ]
+  },
+  "Klawf": {
+    "types": [
+      "Rock",
+      "Rock"
+    ]
+  },
+  "Capsakid": {
+    "types": [
+      "Grass",
+      "Grass"
+    ]
+  },
+  "Scovillain": {
+    "types": [
+      "Grass",
+      "Fire"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Rellor": {
+    "types": [
+      "Bug",
+      "Bug"
+    ]
+  },
+  "Rabsca": {
+    "types": [
+      "Bug",
+      "Psychic"
+    ]
+  },
+  "Flittle": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Espathra": {
+    "types": [
+      "Psychic",
+      "Psychic"
+    ]
+  },
+  "Tinkatink": {
+    "types": [
+      "Fairy",
+      "Steel"
+    ]
+  },
+  "Tinkatuff": {
+    "types": [
+      "Fairy",
+      "Steel"
+    ]
+  },
+  "Tinkaton": {
+    "types": [
+      "Fairy",
+      "Steel"
+    ]
+  },
+  "Wiglett": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Wugtrio": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Bombirdier": {
+    "types": [
+      "Flying",
+      "Dark"
+    ]
+  },
+  "Finizen": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Palafin": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Varoom": {
+    "types": [
+      "Steel",
+      "Poison"
+    ]
+  },
+  "Revavroom": {
+    "types": [
+      "Steel",
+      "Poison"
+    ]
+  },
+  "Cyclizar": {
+    "types": [
+      "Dragon",
+      "Normal"
+    ]
+  },
+  "Orthworm": {
+    "types": [
+      "Steel",
+      "Steel"
+    ]
+  },
+  "Glimmet": {
+    "types": [
+      "Rock",
+      "Poison"
+    ]
+  },
+  "Glimmora": {
+    "types": [
+      "Rock",
+      "Poison"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Greavard": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Houndstone": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ]
+  },
+  "Flamigo": {
+    "types": [
+      "Flying",
+      "Fighting"
+    ]
+  },
+  "Cetoddle": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Cetitan": {
+    "types": [
+      "Ice",
+      "Ice"
+    ]
+  },
+  "Veluza": {
+    "types": [
+      "Water",
+      "Psychic"
+    ]
+  },
+  "Dondozo": {
+    "types": [
+      "Water",
+      "Water"
+    ]
+  },
+  "Tatsugiri": {
+    "types": [
+      "Dragon",
+      "Water"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Annihilape": {
+    "types": [
+      "Fighting",
+      "Ghost"
+    ]
+  },
+  "Clodsire": {
+    "types": [
+      "Poison",
+      "Ground"
+    ]
+  },
+  "Farigiraf": {
+    "types": [
+      "Normal",
+      "Psychic"
+    ]
+  },
+  "Dudunsparce": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Three Segment"
+    ]
+  },
+  "Kingambit": {
+    "types": [
+      "Dark",
+      "Steel"
+    ]
+  },
+  "Great Tusk": {
+    "types": [
+      "Ground",
+      "Fighting"
+    ]
+  },
+  "Scream Tail": {
+    "types": [
+      "Fairy",
+      "Psychic"
+    ]
+  },
+  "Brute Bonnet": {
+    "types": [
+      "Grass",
+      "Dark"
+    ]
+  },
+  "Flutter Mane": {
+    "types": [
+      "Ghost",
+      "Fairy"
+    ]
+  },
+  "Slither Wing": {
+    "types": [
+      "Bug",
+      "Fighting"
+    ]
+  },
+  "Sandy Shocks": {
+    "types": [
+      "Electric",
+      "Ground"
+    ]
+  },
+  "Iron Treads": {
+    "types": [
+      "Ground",
+      "Steel"
+    ]
+  },
+  "Iron Bundle": {
+    "types": [
+      "Ice",
+      "Water"
+    ]
+  },
+  "Iron Hands": {
+    "types": [
+      "Fighting",
+      "Electric"
+    ]
+  },
+  "Iron Jugulis": {
+    "types": [
+      "Flying",
+      "Dark"
+    ]
+  },
+  "Iron Moth": {
+    "types": [
+      "Fire",
+      "Poison"
+    ]
+  },
+  "Iron Thorns": {
+    "types": [
+      "Steel",
+      "Electric"
+    ]
+  },
+  "Frigibax": {
+    "types": [
+      "Dragon",
+      "Ice"
+    ]
+  },
+  "Arctibax": {
+    "types": [
+      "Dragon",
+      "Ice"
+    ]
+  },
+  "Baxcalibur": {
+    "types": [
+      "Dragon",
+      "Ice"
+    ],
+    "additionalForms": [
+      "Mega"
+    ]
+  },
+  "Gimmighoul": {
+    "types": [
+      "Ghost",
+      "Ghost"
+    ],
+    "additionalForms": [
+      "Roaming"
+    ]
+  },
+  "Gholdengo": {
+    "types": [
+      "Steel",
+      "Ghost"
+    ]
+  },
+  "Wo-Chien": {
+    "types": [
+      "Dark",
+      "Grass"
+    ]
+  },
+  "Chien-Pao": {
+    "types": [
+      "Dark",
+      "Ice"
+    ]
+  },
+  "Ting-Lu": {
+    "types": [
+      "Dark",
+      "Ground"
+    ]
+  },
+  "Chi-Yu": {
+    "types": [
+      "Dark",
+      "Fire"
+    ]
+  },
+  "Roaring Moon": {
+    "types": [
+      "Dragon",
+      "Dark"
+    ]
+  },
+  "Iron Valiant": {
+    "types": [
+      "Fairy",
+      "Fighting"
+    ]
+  },
+  "Koraidon": {
+    "types": [
+      "Fighting",
+      "Dragon"
+    ]
+  },
+  "Miraidon": {
+    "types": [
+      "Electric",
+      "Dragon"
+    ]
+  },
+  "Walking Wake": {
+    "types": [
+      "Water",
+      "Dragon"
+    ]
+  },
+  "Iron Leaves": {
+    "types": [
+      "Grass",
+      "Psychic"
+    ]
+  },
+  "Dipplin": {
+    "types": [
+      "Grass",
+      "Dragon"
+    ]
+  },
+  "Poltchageist": {
+    "types": [
+      "Grass",
+      "Ghost"
+    ]
+  },
+  "Sinistcha": {
+    "types": [
+      "Grass",
+      "Ghost"
+    ]
+  },
+  "Okidogi": {
+    "types": [
+      "Poison",
+      "Fighting"
+    ]
+  },
+  "Munkidori": {
+    "types": [
+      "Poison",
+      "Psychic"
+    ]
+  },
+  "Fezandipiti": {
+    "types": [
+      "Poison",
+      "Fairy"
+    ]
+  },
+  "Ogerpon": {
+    "types": [
+      "Grass",
+      "Grass"
+    ],
+    "additionalForms": [
+      "Teal Mask",
+      "Wellspring",
+      "Heartflame",
+      "Cornerstone"
+    ],
+    "formTypes": {
+      "Wellspring": [
+        "Grass",
+        "Water"
+      ],
+      "Heartflame": [
+        "Grass",
+        "Fire"
+      ],
+      "Cornerstone": [
+        "Grass",
+        "Rock"
+      ]
+    }
+  },
+  "Archaludon": {
+    "types": [
+      "Steel",
+      "Dragon"
+    ]
+  },
+  "Hydrapple": {
+    "types": [
+      "Grass",
+      "Dragon"
+    ]
+  },
+  "Gouging Fire": {
+    "types": [
+      "Fire",
+      "Dragon"
+    ]
+  },
+  "Raging Bolt": {
+    "types": [
+      "Electric",
+      "Dragon"
+    ]
+  },
+  "Iron Boulder": {
+    "types": [
+      "Rock",
+      "Psychic"
+    ]
+  },
+  "Iron Crown": {
+    "types": [
+      "Steel",
+      "Psychic"
+    ]
+  },
+  "Terapagos": {
+    "types": [
+      "Normal",
+      "Normal"
+    ],
+    "additionalForms": [
+      "Terastal"
+    ]
+  },
+  "Pecharunt": {
+    "types": [
+      "Poison",
+      "Ghost"
+    ]
+  }
+}

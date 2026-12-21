@@ -60,7 +60,7 @@ Proposed credits include an in-app artist index with portfolio links and a credi
 
 ## From six to 150
 
-The first milestone covers every starter and grass encounter before Brock in the [Red guide](../src/red/journey.ts). The [encounters](../src/red/encounters.json) represent 11 [evolution families](../src/evolutions.ts). Including their later Kanto evolutions brings the collection to exactly 30 portraits.
+The first milestone covers every starter and grass encounter before Brock in the [Red guide](../src/red/journey.ts). The [encounters](../data/games/red/encounters.json) represent 11 [evolution families](../src/evolutions.ts). Including their later Kanto evolutions brings the collection to exactly 30 portraits.
 
 - **Starters** include the Bulbasaur, Charmander and Squirtle lines.
 - **Routes 1, 22 and 2** add Pidgey, Rattata, Spearow, Nidoran♀, Nidoran♂ and Weedle.
@@ -92,4 +92,4 @@ At 12 accepted portraits a month, budget **$3,450 per month** for the 144 remain
 
 To revise the estimate, change the fee, reserve, pace and monthly funds on **Plan**. A per-piece quote on **Roster** replaces the default fee. Use **Assignments** and **Scenes** to select families, **Artists** to track inquiries and **Booking** for the outreach draft and review steps.
 
-At the same rate, all 1,025 base species in the [v2 catalog](../reference/pokemon.json) would cost about **$294,688 including Kanto**. Revisit the scope, rates and rights after each set before planning another region.
+At the same rate, all 1,025 base species in the [v2 catalog](../data/core/pokemon.json) would cost about **$294,688 including Kanto**. Revisit the scope, rates and rights after each set before planning another region.

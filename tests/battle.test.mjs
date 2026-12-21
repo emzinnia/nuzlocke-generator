@@ -13,7 +13,7 @@ import {
   types,
 } from "../src/red/battle.ts";
 import { starters, trainers } from "../src/red/journey.ts";
-import data from "../src/red/battle-data.json" with { type: "json" };
+import data from "../data/games/red/battle-data.json" with { type: "json" };
 
 test("Red coverage respects Gen I types, immunities and opponent-specific moves", () => {
   assert.equal(Object.keys(data.species).length, 151);

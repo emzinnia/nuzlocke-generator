@@ -8,8 +8,8 @@ import { battleRules } from "../src/battle/generations.ts";
 import { moveInfo, combatant, hitRange } from "../src/red/battle.ts";
 import { cardData } from "../src/themes/theme.ts";
 import { initial } from "../src/run.ts";
-import species from "../reference/species.json" with { type: "json" };
-import red from "../src/red/battle-data.json" with { type: "json" };
+import species from "../data/core/species.json" with { type: "json" };
+import red from "../data/games/red/battle-data.json" with { type: "json" };
 
 test("the compact editor catalog agrees with battle data in all nine generations", () => {
   for (let gen = 1; gen <= 9; gen++) {

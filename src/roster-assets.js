@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import names from "../reference/pokemon.json" with { type: "json" };
-import forms from "../reference/forms.json" with { type: "json" };
+import names from "../data/core/pokemon.json" with { type: "json" };
+import forms from "../data/core/forms.json" with { type: "json" };
 
 // Package available sprites locally so alternate appearances work offline.
 const folder = resolve(import.meta.dirname, "assets/icons/pokemon");

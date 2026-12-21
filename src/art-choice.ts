@@ -1,5 +1,5 @@
 import type roster from "virtual:roster-art";
-import forms from "../reference/forms.json" with { type: "json" };
+import forms from "../data/core/forms.json" with { type: "json" };
 import type { Details } from "./profile.ts";
 
 const iconOnly = (icon: string) => ({ icon, width: 40, height: 30 });

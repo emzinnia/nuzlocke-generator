@@ -1,6 +1,6 @@
-import changes from "./battle/type-changes.json" with { type: "json" };
+import changes from "../data/generated/type-changes.json" with { type: "json" };
 import { searchKey } from "./utils/pokemon.ts";
-import species from "../reference/species.json" with { type: "json" };
+import species from "../data/core/species.json" with { type: "json" };
 
 type Entry = {
   types: string[];

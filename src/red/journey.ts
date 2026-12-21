@@ -1,5 +1,5 @@
-import maps from "./encounters.json" with { type: "json" };
-import parties from "./trainers.json" with { type: "json" };
+import maps from "../../data/games/red/encounters.json" with { type: "json" };
+import parties from "../../data/games/red/trainers.json" with { type: "json" };
 
 export const encounters: Record<string, Record<string, Record<string, number[]>>> = maps;
 export const trainers: Record<string, (string | number)[][][]> = parties;

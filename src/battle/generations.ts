@@ -11,7 +11,8 @@ import {
 } from "@smogon/calc";
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
-import data from "./learnsets.json" with { type: "json" };
+import charts from "../../data/generated/matchups.json" with { type: "json" };
+import data from "../../data/generated/learnsets.json" with { type: "json" };
 
 export type Gen = (typeof games)[Game]["gen"];
 // PokeAPI version groups. Use standard generation mechanics for spin-offs.
@@ -105,11 +106,14 @@ export function typeList(gen: Gen) {
 export function typeFactor(gen: Gen, attack: string, defense: string[]) {
   const type = Generations.get(gen).types.get(toID(attack));
   if (!type || !defense.length) return;
-  const chart: Record<string, number | undefined> = type.effectiveness;
+  const matrix: Record<string, Record<string, number>> = charts[gen === 1 ? 1 : gen <= 5 ? 2 : 6];
+  // The calculator also supports special types outside the standard chart.
+  const chart: Record<string, number | undefined> = matrix[type.name] ?? type.effectiveness;
   let factor = 1;
   for (const t of defense) {
-    if (!Object.hasOwn(chart, t)) return;
-    factor *= chart[t]!;
+    const row: Record<string, number | undefined> = Object.hasOwn(chart, t) ? chart : type.effectiveness;
+    if (!Object.hasOwn(row, t)) return;
+    factor *= row[t]!;
   }
   return factor;
 }

@@ -7,7 +7,7 @@ import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokem
 import { artFor } from "../appearance.ts";
 import { combatant } from "../red/battle.ts";
 import type { Run } from "../run.ts";
-import names from "../../reference/pokemon.json" with { type: "json" };
+import names from "../../data/core/pokemon.json" with { type: "json" };
 
 // Scouting controls are local. They never edit the run or its roster generation.
 export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {

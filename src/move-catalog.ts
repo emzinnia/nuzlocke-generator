@@ -1,4 +1,4 @@
-import changes from "./battle/move-index.json" with { type: "json" };
+import changes from "../data/generated/move-index.json" with { type: "json" };
 import { searchKey } from "./utils/pokemon.ts";
 
 // English names used through Gen V. A single ID also joins learnsets,

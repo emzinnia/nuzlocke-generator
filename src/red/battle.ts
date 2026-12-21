@@ -11,7 +11,7 @@ import {
   type Rules,
   type Gen,
 } from "../battle/generations.ts";
-import data from "./battle-data.json" with { type: "json" };
+import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import { teamAt } from "./journey.ts";
@@ -52,7 +52,7 @@ const championMoves: Record<string, string> = {
 export function multiplier(attack: string, defense: string[], gen: Gen = 1) {
   if (gen !== 1) return typeFactor(gen, attack, defense);
   if (!types.includes(attack) || !defense.length || defense.some((t) => !types.includes(t))) return;
-  return defense.reduce((factor, t) => factor * (chart[attack][t] ?? 1), 1);
+  return typeFactor(gen, attack, defense);
 }
 export function moveInfo(name: string, rules: Rules = battleRules("red")) {
   if (rules.gen !== 1) return laterMove(name, rules);

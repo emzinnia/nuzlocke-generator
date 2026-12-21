@@ -2,9 +2,9 @@
 // Store each name once per type change, in order of first appearance.
 import { Generations, toID } from "@smogon/calc";
 import { writeFile } from "node:fs/promises";
-import legacy from "../reference/movesByType.json" with { type: "json" };
-import red from "../src/red/battle-data.json" with { type: "json" };
-import species from "../reference/species.json" with { type: "json" };
+import legacy from "../data/core/moves.json" with { type: "json" };
+import red from "../data/games/red/battle-data.json" with { type: "json" };
+import species from "../data/core/species.json" with { type: "json" };
 import { searchKey } from "../src/utils/pokemon.ts";
 
 const changes = {};
@@ -40,7 +40,7 @@ for (const [type, names] of Object.entries(legacy)) {
     add(type === "Shadow" ? 3 : 7, name === "Floaty Tail" ? "Floaty Fall" : name, type);
   }
 }
-await writeFile("src/battle/move-index.json", JSON.stringify(changes) + "\n");
+await writeFile("data/generated/move-index.json", JSON.stringify(changes) + "\n");
 
 // Keep only species that changed type or differ from the old editor table.
 // Resolve forms by the same keys as the damage calculator.
@@ -60,4 +60,4 @@ for (const [name, entry] of Object.entries(species)) {
       overrides[id] = history;
   }
 }
-await writeFile("src/battle/type-changes.json", JSON.stringify(overrides) + "\n");
+await writeFile("data/generated/type-changes.json", JSON.stringify(overrides) + "\n");

@@ -60,7 +60,7 @@ Outside Red, enter an opponent, level and optional comma-separated moves. Leave 
 
 - Open **Analysis** for a side-by-side comparison. Scout any Red trainer or preview a rival team without changing your journey. Select a sprite or grid cell to compare a pair. Switch attack direction to see each pair’s highest type multiplier among ordinary damaging moves.
 - **Against** ranks party members by their strongest single hit. **Deal** and **Take** estimate each side’s strongest hit as a percentage of full HP, capped at 100%. Hover or focus a move’s damage to see the raw HP range. A dash means there’s no rated attack. The [Red damage calculation](https://github.com/pret/pokered/blob/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/engine/battle/core.asm) assumes a successful, non-critical hit, unmodified stats and no badge boosts. It omits counters, fixed damage and one-hit KO effects. Speed compares stats only. Expand **Defensive type matchups** to see every type.
-- Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. In Red, missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](src/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
+- Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. In Red, missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](data/games/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
 
 ### Undo and redo
 
@@ -187,7 +187,7 @@ The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](h
 
 The 60 × 60 Tera icons include two custom composites. Shadow combines facets from Dark, Ghost and Dragon around a violet eye. Stellar uses Electric, Grass, Ice, Water, Dragon and Psychic around a four-point sparkle. Both are bundled for offline use.
 
-The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 1,025 base species in `reference/pokemon.json` and matching form and shiny icons. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
+The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 1,025 base species in `data/core/pokemon.json` and matching form and shiny icons. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
 `reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The editor reads the species and evolution lists and uses the reference tables for optional suggestions.
 
