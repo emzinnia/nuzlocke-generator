@@ -47,10 +47,30 @@
   #roster-actions button { gap: 3px; padding-inline: 4px; font-size: 12px; }
   #sheet { width: 30px; }
 }
+#box-divider {
+  display: grid;
+  place-items: center;
+  height: 16px;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+#box-divider::after {
+  content: "";
+  width: 44px;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: .35;
+}
+#box-divider:is(:hover, :focus-visible, .resizing)::after {
+  opacity: .9;
+}
 #picker {
-  margin: 0 -4px 10px;
+  margin: 0 -4px;
   padding: 4px;
-  max-height: min(44dvh, 450px);
+  height: var(--boxes-height, auto);
+  max-height: var(--boxes-height, min(44dvh, 450px));
   overflow: auto;
   scrollbar-width: thin;
 }

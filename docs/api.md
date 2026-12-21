@@ -231,6 +231,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
+| `boxesHeight(value?)` | `window.nuzlocke.v1.boxesHeight(220)` sets and returns pixels for this page (80–75% of viewport height, minimum 80). Omit to read; `null` restores automatic sizing and returns `null`. Non-finite or nonnumeric values other than `null` throw `ApiError`. |
 | `panel(name, options?)` | Read or change `details` or `timeline`. Supply `{collapsed,size}` or either key. Size is clamped to the current layout. |
 | `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |
 

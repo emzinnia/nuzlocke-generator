@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
 
+test("boxes divider adjusts the picker height", async (t) => {
+  const p = await (await fixture(t)).page();
+  const handle = p.getByRole("separator", { name: "Boxes height" });
+  await p.evaluate(() => window.nuzlocke.v1.boxesHeight(180));
+  await handle.press("ArrowDown");
+  assert.equal(await p.locator("#picker").evaluate(el => el.offsetHeight), 196);
+  await handle.dblclick();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.boxesHeight()), null);
+});
+
 test("sidebar dividers resize independently, cancel, reset and remember the layout", async (t) => {
   const p = await (await fixture(t)).page();
   await p.setViewportSize({ width: 1280, height: 800 });

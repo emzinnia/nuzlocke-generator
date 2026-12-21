@@ -203,7 +203,6 @@
                 <img hidden alt="" referrerpolicy="no-referrer" />
               </button>
               <label>Trainer name<input id="trainer-name" autocomplete="off"></label>
-              <label>Title<input id="trainer-title" placeholder="Ace Trainer" autocomplete="off"></label>
             </div>
             <div class="trainer-fields trainer-meta">
               <label>Trainer ID<input id="trainer-id" placeholder="00000" autocomplete="off"></label>
@@ -220,6 +219,7 @@
             aria-labelledby="version-label game-version"
           ></button>
           <div id="game-panel" role="tabpanel" aria-labelledby="game-tab" hidden>
+            <label>Title<input id="trainer-title" placeholder="Ace Trainer" autocomplete="off"></label>
             <div id="game-config">
               <span id="game-base"></span>
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
@@ -299,6 +299,9 @@
               <span aria-live="polite" aria-atomic="true"></span>
             </div>
             <div id="picker"></div>
+            <div id="box-divider" role="separator" tabindex="0" aria-controls="picker"
+              aria-orientation="horizontal" aria-label="Boxes height"
+              data-tooltip="Drag or use arrow keys to resize · Double-click to reset"></div>
             <form id="member-form">
               <div class="member-heading">
                 <img id="member-icon" alt="" />

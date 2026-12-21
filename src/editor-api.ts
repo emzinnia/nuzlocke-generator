@@ -36,6 +36,52 @@ declare global {
   }
 }
 
+function setupBoxesHeight() {
+  const picker = document.getElementById("picker")!;
+  const divider = document.getElementById("box-divider")!;
+  const max = () => Math.max(80, Math.round(innerHeight * .75));
+  let size: number | null = null;
+  function update() {
+    if (size === null) picker.style.removeProperty("--boxes-height");
+    else picker.style.setProperty("--boxes-height", `${Math.min(size, max())}px`);
+    divider.ariaValueMin = "80";
+    divider.ariaValueMax = String(max());
+    divider.ariaValueNow = String(picker.offsetHeight || size || 80);
+  }
+  function boxesHeight(value?: number | null) {
+    if (value !== undefined) {
+      if (value !== null && !Number.isFinite(value)) throw new ApiError("Invalid boxes height.");
+      size = value === null ? null : Math.max(80, Math.min(max(), Math.round(value)));
+      update();
+    }
+    return size === null ? null : Math.min(size, max());
+  }
+  divider.onpointerdown = (event) => {
+    if (event.button || !event.isPrimary) return;
+    divider.setPointerCapture(event.pointerId);
+    divider.classList.add("resizing");
+    const start = picker.offsetHeight - event.clientY;
+    divider.onpointermove = (move) => {
+      if (move.pointerId === event.pointerId) boxesHeight(start + move.clientY);
+    };
+  };
+  divider.onlostpointercapture = () => {
+    divider.onpointermove = null;
+    divider.classList.remove("resizing");
+  };
+  divider.ondblclick = () => boxesHeight(null);
+  divider.onkeydown = (event) => {
+    if (event.key === "Enter") boxesHeight(null);
+    else if (event.key === "ArrowUp" || event.key === "ArrowDown")
+      boxesHeight(picker.offsetHeight + (event.key === "ArrowUp" ? -16 : 16));
+    else return;
+    event.preventDefault();
+  };
+  window.addEventListener("resize", update);
+  new ResizeObserver(update).observe(picker);
+  return boxesHeight;
+}
+
 export function editorApi({
   client,
   current,
@@ -169,6 +215,7 @@ export function editorApi({
       }
       return appearance.current;
     },
+    boxesHeight: setupBoxesHeight(),
     panel(name: keyof typeof panels, options: unknown = {}) {
       if (!Object.hasOwn(panels, name)) throw new ApiError("Unknown sidebar.");
       object(options, ["collapsed", "size"]);
