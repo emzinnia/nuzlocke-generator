@@ -1,0 +1,72 @@
+import { find } from "./editor-dom.ts";
+import credits from "../reference/credits.json";
+import { releases } from "./releases.ts";
+
+export function editorDialogs() {
+  for (const id of ["settings", "credits"]) {
+    find("#open-" + id).onclick = () => {
+      find("#menu").hidePopover();
+      find("#menu-button").focus();
+      find<HTMLDialogElement>("#" + id).showModal();
+    };
+  }
+
+  const contributors = find<HTMLDetailsElement>("#credits details");
+  contributors.ontoggle = () => {
+    const list = find("#credits ul");
+    if (!contributors.open || list.childElementCount) return;
+    for (const { name, role, link } of [...credits.dev, ...credits.art]) {
+      const item = document.createElement("li");
+      if (link.startsWith("https://")) {
+        const artist = document.createElement("a");
+        artist.href = link;
+        artist.target = "_blank";
+        artist.rel = "noopener noreferrer";
+        artist.textContent = name;
+        item.append(artist);
+      } else item.append(name);
+      item.append(" · " + role);
+      list.append(item);
+    }
+  };
+  find<HTMLDialogElement>("#credits").onclose = () => {
+    contributors.open = false;
+    find("#credits > div").scrollTop = 0;
+  };
+
+  const version = find("#version");
+  const releaseDialog = find<HTMLDialogElement>("#releases");
+  const releaseList = find("#releases nav");
+  const releaseButtons = releases.map(({ version }, index) => {
+    const button = document.createElement("button");
+    button.textContent = "v" + version;
+    button.onclick = () => selectRelease(index);
+    releaseList.append(button);
+    return button;
+  });
+
+  function selectRelease(index: number) {
+    releaseButtons.forEach((button, i) => {
+      button.ariaCurrent = i === index ? "true" : null;
+    });
+    find("#releases article h2").textContent = releaseButtons[index].textContent;
+    const list = find("#releases ul");
+    list.replaceChildren(
+      ...releases[index].notes.map((note) => {
+        const item = document.createElement("li");
+        item.textContent = note;
+        return item;
+      }),
+    );
+    list.scrollTop = 0;
+  }
+
+  version.textContent = releaseButtons[0].textContent;
+  version.ariaLabel = version.textContent;
+  version.dataset.short = "β" + releases[0].version.split(".").at(-1);
+  version.onclick = () => {
+    selectRelease(0);
+    releaseDialog.showModal();
+    releaseList.scrollTop = 0;
+  };
+}

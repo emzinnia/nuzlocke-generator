@@ -14,7 +14,7 @@ function wallpaper(key: string) {
   return 'url("' + url + '")';
 }
 
-export function locations(buttons: HTMLButtonElement[], client: () => Client) {
+export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, client: () => Client) {
   const picker = document.querySelector<HTMLElement>("#picker")!;
   const addBox = document.querySelector<HTMLButtonElement>("#add-box")!;
   const sheet = sheetControls(picker, reorder);
@@ -63,7 +63,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   }
 
   const cancelDrag = rosterDrag(picker, (button, destination) => {
-    const source = run.members[buttons.indexOf(button)];
+    const source = run.members[memberPosition(run.members, button.dataset.member!)];
     if (source && !run.deleted && move(destination, source)) {
       button.click();
       button.scrollIntoView({ block: "nearest" });
@@ -163,7 +163,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
   form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => close();
 
   // Move the actual buttons so keyboard and reading order follow the sort.
-  // Keep the button array indexed by the run for selection and drag-and-drop.
+  // Selection and drag use member IDs, never presentation indices.
   function reorder(previous?: Run) {
     const sort = sheet.active;
     if (previous) {
@@ -176,7 +176,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
       for (let i = members.length - 1; i >= 0; i--) {
         const member = members[i];
         const index = memberPosition(run.members, member.id);
-        const button = buttons[index];
+        const button = buttons.get(member.id)!;
         // For live edits only the changed rows need to move.
         const moved = !previous || !sort || member[sort.by] !== previous.members[index][sort.by];
         if (moved && button.nextElementSibling !== next) {
@@ -239,7 +239,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
           row.dataset.style = style.inheritFrom;
           slots.style.setProperty("--wallpaper", wallpaper(style.background));
         }
-        for (const m of members) slots.append(buttons[memberPosition(run.members, m.id)]);
+        for (const m of members) slots.append(buttons.get(m.id)!);
         row.append(summary, slots);
         groups.append(row);
       }
@@ -250,7 +250,7 @@ export function locations(buttons: HTMLButtonElement[], client: () => Client) {
     if (!member) return;
     if (picker.dataset.selection !== member.id + locationOf(member)) {
       picker.dataset.selection = member.id + locationOf(member);
-      buttons[run.members.indexOf(member)].closest("details")!.open = true;
+      buttons.get(member.id)!.closest("details")!.open = true;
     }
     const full = !member.slot && !openPartySlot(run.members);
     const party = select.options[0];

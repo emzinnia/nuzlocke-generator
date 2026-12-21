@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gridPosition, squareCrop } from "../src/utils/layout.ts";
 import { initial } from "../src/run.ts";
-import { sheetGroups } from "../src/spreadsheet.ts";
+import { rosterGroups, sheetGroups } from "../src/spreadsheet.ts";
 import {
   boxedMembers,
   isLevel,
@@ -67,6 +67,11 @@ test("spreadsheet ties keep original slots and box order in both directions", ()
     return { ...m, name, species, level, slot };
   });
   const before = structuredClone(run);
+  const canonical = rosterGroups(run);
+  const filtered = sheetGroups(run, { by: "name", direction: "desc" }, (m) => m.name !== "Sea");
+  assert.deepEqual(filtered[1].members.map((m) => m.name), ["Ink", "Fly"]);
+  assert.deepEqual(canonical[1].members.map((m) => m.name), ["Ink", "Sea", "Fly"]);
+  assert.deepEqual(rosterGroups(run), canonical);
   const names = (by, direction) => sheetGroups(run, by ? { by, direction } : null)
     .map((g) => g.members.map((m) => m.name));
   assert.deepEqual(names(), [["A2", "á2", "A10"], ["Ink", "Sea", "Fly"]]);
