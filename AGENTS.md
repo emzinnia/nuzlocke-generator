@@ -11,6 +11,10 @@ People build agents and apps against this editor. Every user-facing capability t
 - Update `docs/api.md` with executable examples, accepted fields, responses and errors. Include HTTP contract coverage in `tests/api.test.mjs` and browser parity tests in `tests/team.browser.mjs` as applicable. Exercise stale edits, duplicate requests and invalid input for new writes. Verify live UI propagation and offline behavior for shared edits.
 - This preview trusts local processes. Keep loopback and origin checks intact. Public or multi-user hosting needs a separate access-control design.
 
+## Preview releases
+
+For every user-facing update, bump the app beta once in `package.json` and `package-lock.json` and prepend matching, user-facing notes in `src/releases.ts`. Include these changes in the same commit as the update. Before refreshing the local preview, check for any unversioned changes since the last release. Rebuild and run the release notes browser test. Do not bump again for a rebuild of the same release.
+
 ## Verification and commits
 
 Use Node 24 and npm 11. Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` for cross-cutting changes. Use a temporary `RUN_DB` for write tests, separate from the user's live runs. Inspect `git status`, stage explicit paths, review the staged diff and create a focused Conventional Commit per completed unit, including its tests, assets and documentation.

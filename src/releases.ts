@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.39",
+    notes: [
+      "Choose Won or Lost directly when logging a fight. A trophy marks a win and a circled X marks a loss.",
+      "Open box settings from the … button in each box heading. Drag the divider below the boxes to make more room for Pokémon details.",
+    ],
+  },
+  {
     version: "2.0.0-beta.38",
     notes: [
       "In Spreadsheet Mode, sort each box and your party by name, species or level. Select a column again to reverse it.",
