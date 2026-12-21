@@ -83,17 +83,24 @@
   gap: 8px;
   list-style: none;
   cursor: pointer;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   border-radius: 4px;
 }
 #picker summary a {
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: 5px;
+  letter-spacing: 1px;
   color: inherit;
   font-size: 13px;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
-#picker summary a:hover {
-  text-decoration-thickness: 2px;
+#picker summary a:is(:hover, [aria-expanded="true"]) {
+  background: var(--line);
+}
+#picker #box-form {
+  margin: 6px 0;
 }
 #picker summary::-webkit-details-marker {
   display: none;
@@ -176,7 +183,7 @@
   content: "Full · ";
   color: var(--muted);
 }
-#picker button {
+#picker .slots button {
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -191,7 +198,7 @@
   border-radius: 3px;
   height: 38px;
 }
-#picker button:hover {
+#picker .slots button:hover {
   background: #ffffff35;
 }
 #picker button[aria-pressed="true"] {
@@ -200,7 +207,7 @@
   background: light-dark(#44854766, #ffffff25);
   box-shadow: inset 0 0 0 2px light-dark(#2a4d2e66, #00000055);
 }
-#picker button:focus-visible {
+#picker .slots button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -442,7 +449,7 @@
 #picker:not(.sheet) [data-style="Team"] .slots {
   grid-template-columns: repeat(auto-fill,minmax(48px,1fr));
 }
-#picker:not(.sheet) [data-style="Team"] :is(button,img) {
+#picker:not(.sheet) [data-style="Team"] .slots :is(button,img) {
   height:46px;
   max-width:48px;
 }

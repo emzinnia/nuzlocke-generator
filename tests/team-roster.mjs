@@ -267,11 +267,16 @@ test("Add box creates independent empty boxes online and offline before the firs
   await p.getByRole("button", { name: "Create box", exact: true }).click();
   await box(other, "Champs").waitFor();
   assert.equal(await box(other, "Champs").locator("button").count(), 0);
-  await p.getByRole("link", { name: "Edit box Champs" }).click();
+  const menu = p.getByRole("link", { name: "Edit box Champs" });
+  await menu.click();
+  assert.ok(await box(p, "Champs").locator("summary + #box-form").isVisible());
+  await input.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  await menu.click();
   assert.equal(await input.inputValue(), "Champs");
   assert.equal(await p.locator("#box-background").inputValue(), "sky");
   await p.locator("#box-style").selectOption("Champs");
-  await input.press("Enter");
+  await box(p, "Champs").locator("#box-form [type=submit]").click();
   await other.locator('#picker details[data-style="Champs"][aria-label="Champs"]').waitFor();
   await named(p, "Pip");
   assert.equal(await p.locator("#slot").inputValue(), "party");

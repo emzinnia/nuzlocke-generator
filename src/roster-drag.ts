@@ -17,7 +17,7 @@ export function rosterDrag(
   picker.onpointerdown = (start) => {
     if (!start.isPrimary || start.button !== 0) return;
     const button = (start.target as Element).closest("button");
-    if (!button) return;
+    if (!button?.hasAttribute("data-member")) return;
     cancel?.();
     dragged = false;
     const source = button.closest<HTMLElement>("[data-location]")!;

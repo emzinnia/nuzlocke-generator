@@ -34,10 +34,20 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   }
   background.onchange = preview;
   url.oninput = () => url.setCustomValidity("");
-  function close() {
+  const home = document.createComment("box editor");
+  form.before(home);
+  let inlineId: string | undefined;
+  function resetEditor() {
+    const trigger = picker.querySelector<HTMLElement>('summary a[aria-expanded="true"]');
+    if (trigger) trigger.ariaExpanded = "false";
+    inlineId = undefined;
     form.hidden = true;
+    home.after(form);
     addBox.ariaExpanded = "false";
-    addBox.focus({ preventScroll: true });
+    return trigger ?? addBox;
+  }
+  function close() {
+    resetEditor().focus({ preventScroll: true });
   }
   form.onkeydown = (e) => {
     if (e.key === "Escape") {
@@ -76,17 +86,24 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     if (value !== "new" && value !== "rename") return move(value);
     editBox(value === "rename" ? "rename" : "move");
   };
-  addBox.onclick = () => (form.hidden ? editBox("empty") : close());
+  addBox.onclick = () => (form.hidden || inlineId ? editBox("empty") : close());
 
-  function editBox(mode: "empty" | "move" | "rename", boxId = member?.box ?? "0") {
+  function editBox(mode: "empty" | "move" | "rename", row?: HTMLDetailsElement) {
+    resetEditor();
+    if (row) {
+      inlineId = row.dataset.location;
+      row.open = true;
+      row.querySelector("a")!.ariaExpanded = "true";
+      row.querySelector("summary")!.after(form);
+    }
     const { boxes, id: runId } = run;
     const source = mode === "move" ? member : undefined;
-    boxSelect.closest("label")!.hidden = !!source;
+    boxSelect.closest("label")!.hidden = !!source || !!row;
     boxSelect.replaceChildren(
       new Option("New box", "new"),
       ...boxes.map((box) => new Option(box.name, box.id)),
     );
-    boxSelect.value = mode === "rename" ? boxId : "new";
+    boxSelect.value = mode === "rename" ? (inlineId ?? member?.box ?? "0") : "new";
     const current = () => boxes.find((b) => b.id === boxSelect.value);
     let initialName = "";
     if (mode === "empty") {
@@ -156,7 +173,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
           ?.scrollIntoView({ block: "nearest" });
     };
     form.hidden = false;
-    addBox.ariaExpanded = "true";
+    addBox.ariaExpanded = String(!row);
     form.scrollIntoView({ block: "nearest" });
     input.select();
   }
@@ -192,8 +209,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
 
   function show(next: Run, selected: Member, locationsChanged: boolean) {
     if (run?.id !== next.id || next.deleted) {
-      form.hidden = true;
-      addBox.ariaExpanded = "false";
+      resetEditor();
     }
     const previous = run;
     run = next;
@@ -236,11 +252,15 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         if (id !== "party" && !run.deleted) {
           const edit = document.createElement("a");
           edit.href = "#box-form";
-          edit.textContent = "Edit";
+          edit.textContent = "•••";
+          edit.title = "Edit box";
+          edit.ariaExpanded = String(inlineId === id);
+          edit.setAttribute("aria-controls", "box-form");
           edit.setAttribute("aria-label", `Edit box ${name}`);
           edit.onclick = (event) => {
             event.preventDefault();
-            editBox("rename", id);
+            if (inlineId === id && row.open) close();
+            else editBox("rename", row);
           };
           summary.append(edit);
         }
@@ -252,11 +272,13 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         }
         for (const m of members) slots.append(buttons.get(m.id)!);
         row.append(summary, slots);
+        if (inlineId === id) summary.after(form);
         groups.append(row);
       }
       for (const { id, name, members, style } of sheetGroups(run, sheet.active))
         group(id, name, members, style);
       picker.replaceChildren(groups);
+      if (inlineId && !picker.contains(form)) resetEditor();
     } else reorder(previous);
     if (!member) return;
     if (picker.dataset.selection !== member.id + locationOf(member)) {
