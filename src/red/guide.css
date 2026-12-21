@@ -243,6 +243,33 @@
   display: block;
   margin: 18px 0 0 auto;
 }
+#outcome {
+  display: flex;
+  gap: 4px;
+}
+#event-dialog #outcome label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 9px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+#outcome input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+#event-dialog #outcome label:is(:hover, :has(:checked)) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
 #fallen label {
   display: flex;
   align-items: center;

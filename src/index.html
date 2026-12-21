@@ -434,7 +434,13 @@
         <div class="bar"><h2 id="event-title">Log fight</h2><button type="button" aria-label="Close" data-tooltip>×</button></div>
         <div id="battle-fields">
           <label>Opponent<input id="opponent" maxlength="60" autocomplete="off" /></label>
-          <label>Result<select id="outcome"><option value="win">Won</option><option value="loss">Lost</option></select></label>
+          <fieldset>
+            <legend>Result</legend>
+            <div id="outcome">
+              <label><input type="radio" name="outcome" value="win" checked />Won</label>
+              <label><input type="radio" name="outcome" value="loss" />Lost</label>
+            </div>
+          </fieldset>
           <fieldset><legend>Deaths</legend><div id="fallen"></div></fieldset>
         </div>
         <label>Notes<input id="event-note" maxlength="240" autocomplete="off" /></label>

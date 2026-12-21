@@ -267,7 +267,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
           .filter(({ cause }) => cause.value.trim())
           .map(({ box, cause }) => [box.value, cause.value.trim()]),
       );
-      const kind = get<HTMLSelectElement>("outcome").value === "win" ? "win" : "loss";
+      const kind = new FormData(form).get("outcome") === "win" ? "win" : "loss";
       if (
         !submit({
           kind,

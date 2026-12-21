@@ -105,7 +105,10 @@ test("guided Red handles mobile onboarding, misses, optional battles and notes",
   await p.getByRole("button", { name: "Missed encounter" }).click();
   await p.locator("#fight").click();
   await p.locator("#opponent").fill("Youngster");
-  await p.locator("#outcome").selectOption("loss");
+  const won = p.getByRole("radio", { name: "Won", exact: true });
+  assert.ok(await won.isChecked());
+  await p.getByRole("radio", { name: "Lost", exact: true }).check();
+  assert.ok(!(await won.isChecked()));
   await p.locator("#event-note").fill("Picked up a Potion");
   await p.locator("#event-dialog [type=submit]").click();
   await synced(p);
