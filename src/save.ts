@@ -180,6 +180,20 @@ function readIds(bytes: Uint8Array, start: number, count: number) {
 
 // One UTF-8 conversion for the entire text column. Validation reserves NUL as
 // a delimiter. Numeric records are fixed width regardless of nickname length.
+// Pick the oldest lossless layout; the header and JSON tail must agree.
+function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (save.strict) return 12;
+  if (save.trainer) return 11;
+  if (styled) return 10;
+  if (save.rules?.unchecked) return 9;
+  if (save.rules?.preset) return 8;
+  if (save.rules || save.customGame) return 7;
+  if (extended) return 6;
+  if (save.journal) return save.journal.some((e) => e.causes || e.kind === "death") ? 5 : 4;
+  if (save.boxes) return 3;
+  return save.game === undefined ? 1 : 2;
+}
+
 export function encodeSave(save: Save) {
   validate(save);
   const strings = [save.title];
@@ -206,8 +220,8 @@ export function encodeSave(save: Save) {
   const boxStyles = save.boxes?.some((b) => b.style)
     ? save.boxes.map((b) => b.style ?? null)
     : undefined;
-  const configured = !!(save.strict || save.customGame || save.rules || boxStyles || save.trainer);
-  if (configured || details.length || extended)
+  const version = saveVersion(save, !!boxStyles, extended || details.length > 0);
+  if (version >= 6)
     strings.push(
       JSON.stringify({
         details,
@@ -228,25 +242,7 @@ export function encodeSave(save: Save) {
   requireValid(out.length <= maxBytes);
   const view = new DataView(out.buffer);
   view.setUint32(0, magic);
-  // Preserve byte-for-byte round trips of legacy snapshots without a game.
-  const journalVersion = save.journal?.some((e) => e.causes || e.kind === "death") ? 5 : 4;
-  const rulesVersion = save.rules?.unchecked ? 9 : save.rules?.preset ? 8 : 7;
-  const configVersion = save.strict ? schema : save.trainer ? 11 : boxStyles ? 10 : rulesVersion;
-  view.setUint16(
-    4,
-    configured
-      ? configVersion
-      : details.length || extended
-        ? 6
-        : save.journal
-          ? journalVersion
-          : save.boxes
-            ? 3
-            : save.game === undefined
-              ? 1
-              : 2,
-    true,
-  );
+  view.setUint16(4, version, true);
   view.setUint32(8, out.length, true);
   view.setUint16(16, save.members.length | (members ? packed : 0), true);
   view.setUint16(18, save.activity.length | (events ? packed : 0), true);
@@ -318,8 +314,17 @@ export function decodeSave(bytes: Uint8Array): Save {
     if (location > 6) save.members[i].box = save.boxes![location - 6].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
-  if (version >= 6) {
-    const extra = JSON.parse(fields[k]);
+  if (version >= 4) decodeTail(save, version, fields[k]);
+  return checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
+}
+
+function decodeTail(save: Save, version: number, json: string) {
+  if (version < 6) {
+    save.journal = JSON.parse(json);
+  } else {
+    const count = save.members.length;
+    const boxCount = save.boxes!.length;
+    const extra = JSON.parse(json);
     requireValid(Array.isArray(extra?.details) && extra.details.length <= count);
     for (const pair of extra.details) {
       requireValid(Array.isArray(pair) && pair.length === 2);
@@ -355,6 +360,5 @@ export function decodeSave(bytes: Uint8Array): Save {
       if (extra.rules !== undefined) save.rules = extra.rules;
     } else requireValid(extra.customGame === undefined && extra.rules === undefined);
     if (extra.journal !== undefined) save.journal = extra.journal;
-  } else if (version >= 4) save.journal = JSON.parse(fields[k]);
-  return checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
+  }
 }

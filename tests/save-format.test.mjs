@@ -57,6 +57,19 @@ test("UUID keys pack losslessly while mixed keys keep their spelling", () => {
   assert.deepEqual(decodeSave(mixed), { ...save, members });
 });
 
+test("journal-only saves switch JSON layouts only when extended members require it", () => {
+  const base = { ...save, game: "red", boxes: [{ id: "0", name: "Box" }], journal: [] };
+  for (const [level, version, tail] of [[100, 4, "[]"], [101, 6, '{"details":[],"journal":[]}']]) {
+    const data = { ...base, members: [{ ...team[0], level }] };
+    const bytes = encodeSave(data);
+    assert.equal(bytes[4], version);
+    assert.equal(Buffer.from(bytes).toString().split("\0").at(-1), tail);
+    assert.deepEqual(decodeSave(bytes), data);
+    bytes[4] = version === 4 ? 6 : 4;
+    assert.throws(() => decodeSave(bytes));
+  }
+});
+
 test("a fixed schema 1 file stays readable across app releases", () => {
   const file = Buffer.from(
     "4e5a4c4b0100000028000000e0de87a3010000800301526564007069700050696467657900506970",
