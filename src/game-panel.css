@@ -38,6 +38,7 @@
   font-size: 13px;
 }
 #game-config {
+  margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

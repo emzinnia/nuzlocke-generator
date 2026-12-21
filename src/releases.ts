@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.41",
+    notes: [
+      "The Custom game button now has the same spacing above and below it in the Game tab.",
+    ],
+  },
+  {
     version: "2.0.0-beta.40",
     notes: [
       "Spreadsheet Mode opens a larger window. Select a row to edit the Pokémon’s full profile, then press Escape or choose Box Mode to return.",
