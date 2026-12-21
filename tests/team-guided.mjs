@@ -1,0 +1,220 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fixture, synced } from "./browser-fixture.mjs";
+import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
+
+test("guided Red follows a starter, offline encounter, gym death and portable journal", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="red"]').click();
+  assert.equal(await p.locator("#starters button").count(), 3);
+  await titleRun(p, "Kanto");
+  await synced(p);
+  assert.equal(await p.locator("#picker [data-species]").count(), 0);
+  assert.ok(await p.locator("#member-form").isHidden());
+  await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
+  await named(p, "Charmander");
+  await level(p, 5);
+  await synced(p);
+  assert.equal(await p.locator("#stop").inputValue(), "Rival · Lab");
+  assert.match(await p.locator("#stage-info").innerText(), /Squirtle/);
+  const save = p.locator("#event-dialog [type=submit]");
+  await p.locator("#fight").click();
+  await save.click();
+  await synced(p);
+  assert.equal(await p.locator("#stop").inputValue(), "Route 1");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.getByLabel("Pidgey encounter level").selectOption("3");
+  await p.getByRole("button", { name: "Catch Pidgey", exact: true }).click();
+  await named(p, "Pidgey");
+  await level(p, 3);
+  assert.equal(await p.locator('#profile [name="met"]').getAttribute("placeholder"), "Route 1");
+  assert.equal(await p.locator('#profile [name="metLevel"]').getAttribute("placeholder"), "3");
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator("#picker [data-species=Pidgey]").waitFor();
+  await p.locator("#badges button").first().click();
+  assert.match(await p.locator("#stage-info").innerText(), /Onix/);
+  await p.locator("#fight").click();
+  await p.locator("#fallen label").filter({ hasText: "Pidgey" }).locator("input").check();
+  await p.locator("#event-note").fill("Critical hit");
+  await save.click();
+  const dead = p.locator("#picker [aria-label=Dead] [data-species=Pidgey]");
+  await dead.waitFor();
+  await p.getByText("Offline · saved here").waitFor();
+  await p.context().setOffline(false);
+  await synced(p);
+  const pending = p.waitForEvent("download");
+  await p.locator("#menu-button").click();
+  await p.locator("#export-run").click();
+  const buffer = await readFile(await (await pending).path());
+  const chooser = p.waitForEvent("filechooser");
+  await p.locator("#menu-button").click();
+  await p.locator("#import-run").click();
+  await (await chooser).setFiles({ name: "red.nuz", mimeType: "application/octet-stream", buffer });
+  await titleRun(p, "Restored Red");
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  await dead.waitFor();
+  assert.match(await p.locator("#next-cap").innerText(), /Misty Lv. 21/);
+  assert.equal(await p.locator("#badges [data-earned=true]").count(), 1);
+  assert.equal(await p.locator("#journey-log [role=listitem]").count(), 4);
+  assert.match(await p.locator("#journey-log").innerText(), /Boulder Badge\s+Died · Pidgey\s+Critical hit/);
+});
+
+test("guided Red preserves both players' catches when the same route is claimed offline", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(), b = await f.page();
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await a.locator("#stop").selectOption("Route 1");
+  await a.getByRole("button", { name: "Catch Pidgey", exact: true }).click();
+  await rename(a, "Falcon");
+  await a.getByText("Offline · saved here").waitFor();
+  await b.locator("#stop").selectOption("Route 1");
+  await b.getByRole("button", { name: "Catch Rattata", exact: true }).click();
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.locator("#mine").filter({ hasText: "Keep in box" }).click();
+  await synced(a);
+  await b.locator('#picker [aria-label="Box 1"] [data-species=Pidgey]').click();
+  await named(b, "Falcon");
+  assert.equal(await b.locator("#journey-log [role=listitem]").count(), 1);
+  assert.match(await b.locator("#journey-log").innerText(), /Rattata/);
+});
+
+test("guided Red handles mobile onboarding, misses, optional battles and notes", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.setViewportSize({ width: 375, height: 800 });
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="red"]').click();
+  await p.locator('#starters [aria-label="Squirtle"]').click();
+  await titleRun(p, "Turtle");
+  await synced(p);
+  await named(p, "Squirtle");
+  assert.match(await p.locator("#stage-info").innerText(), /Bulbasaur/);
+  await p.locator("#skip").click();
+  await p.getByRole("button", { name: "Missed encounter" }).click();
+  await p.locator("#fight").click();
+  await p.locator("#opponent").fill("Youngster");
+  await p.locator("#outcome").selectOption("loss");
+  await p.locator("#event-note").fill("Picked up a Potion");
+  await p.locator("#event-dialog [type=submit]").click();
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.equal(await p.locator("#stop").inputValue(), "Route 22");
+  const journal = await p.locator("#journey-log").innerText();
+  assert.match(journal, /Lost · Youngster/);
+  assert.match(journal, /Picked up a Potion/);
+  await p.locator("#journey-log").getByText("Route 1", { exact: true }).click();
+  assert.match(await p.locator("#stage-info").innerText(), /Missed encounter/);
+  assert.equal(await p.locator("#stage-info .choices").count(), 0);
+});
+
+test("individual death causes sync from the fight and can be corrected in details", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(), b = await f.page();
+  await a.setViewportSize({ width: 320, height: 640 });
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await a.locator("#stop").selectOption("Brock");
+  await a.locator("#fight").click();
+  const check = (name) => a.getByRole("checkbox", { name });
+  assert.equal(await a.locator("#fallen > input:visible").count(), 0);
+  await check(/Pip/).check();
+  await a.getByLabel(/Cause of death for Pip/).fill("Bide");
+  await check(/Fern/).check();
+  await a.getByLabel(/Cause of death for Fern/).fill("Critical hit");
+  await check(/Watt/).check();
+  await a.getByLabel(/Cause of death for Watt/).fill("Ignore");
+  await check(/Watt/).uncheck();
+  await a.locator("#event-note").fill("Last potion");
+  await a.locator("#event-dialog [type=submit]").click();
+  await a.getByText("Offline · saved here").waitFor();
+  await a.reload();
+  await a.locator("#journey-log").getByText(/Pip — Bide/).waitFor();
+  assert.doesNotMatch(await a.locator("#journey-log").innerText(), /Ignore|Watt/);
+  await a.locator("#picker [data-member=pidgey]").click();
+  assert.equal(await a.locator("#cause").inputValue(), "Bide");
+  await a.locator("#cause").fill("Onix used Bide");
+  await a.locator("#cause").press("Enter");
+  await a.getByText("Offline · saved here").waitFor();
+  await a.context().setOffline(false);
+  await synced(a);
+  await b.locator("#journey-log").getByText(/Pip — Onix used Bide/).waitFor();
+  assert.match(await b.locator("#journey-log").innerText(), /Fern — Critical hit\s+Last potion/);
+  await b.locator("#picker [data-member=bulbasaur]").click();
+  assert.equal(await b.locator("#cause").inputValue(), "Critical hit");
+  await b.locator("#cause").fill("");
+  await b.locator("#cause").press("Enter");
+  await synced(b);
+  await a.waitForFunction(() => !document.querySelector("#journey-log").innerText.includes("Critical hit"));
+  assert.match(await a.locator("#journey-log").innerText(), /Pip — Onix used Bide/);
+  await b.locator("#picker [data-member=pikachu]").click();
+  assert.ok(await b.locator("#cause").isHidden());
+  await b.locator("#slot").selectOption({ label: "Dead" });
+  await b.locator("#cause").fill("Poison on Route 3");
+  await b.locator("#cause").press("Enter");
+  await synced(b);
+  await a.locator("#journey-log").getByText(/Watt — Poison on Route 3/).waitFor();
+  assert.equal(await a.locator("#stop").inputValue(), "Route 3");
+});
+
+test("Red shows the matching VS sprite for every battle offline and in the journal", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { trainers } = await import("../src/red/journey.ts");
+  const expected = {
+    "Rival · Lab": "rival1",
+    "Rival · Route 22": "rival1",
+    "Rival · Cerulean": "rival1",
+    "Rival · S.S. Anne": "rival2",
+    "Rival · Tower": "rival2",
+    "Rival · Silph Co.": "rival2",
+    "Rival · Route 22 rematch": "rival2",
+    Champion: "rival3",
+    "Giovanni · Hideout": "giovanni",
+    "Giovanni · Silph Co.": "giovanni",
+    "Lt. Surge": "lt.surge",
+  };
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const step = p.locator("#stop");
+  await p.getByRole("separator", { name: "Run timeline" }).press("Home");
+  const portrait = p.locator("#stage-info .trainer-sprite");
+  for (const name of Object.keys(trainers)) {
+    await step.selectOption(name);
+    const bytes = await portrait.evaluate(async (img) => {
+      await img.decode();
+      return Array.from(new Uint8Array(await (await fetch(img.currentSrc)).arrayBuffer()));
+    });
+    const key = expected[name] ?? name.toLowerCase();
+    assert.deepEqual(Buffer.from(bytes), await readFile("src/red/trainers/" + key + ".png"), name);
+    assert.ok(await p.locator(".matchup").evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  await step.selectOption("Route 1");
+  assert.equal(await portrait.count(), 0);
+  await step.selectOption("Brock");
+  assert.ok(await p.locator("#fight").evaluate(el => el.scrollWidth <= el.clientWidth));
+  const brock = await portrait.getAttribute("src");
+  await p.locator("#fight").click();
+  await p.locator("#event-dialog [type=submit]").click();
+  assert.equal(await p.locator("#journey-log .trainer-sprite").getAttribute("src"), brock);
+  await p.locator("#journey-log button").first().click();
+  assert.equal(await portrait.getAttribute("src"), brock);
+  await p.locator("#fight").click();
+  await p.locator("#opponent").fill("Hiker");
+  await p.locator("#event-dialog [type=submit]").click();
+  assert.equal(await p.locator("#journey-log .trainer-sprite").count(), 1);
+});

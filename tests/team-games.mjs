@@ -1,0 +1,260 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixture, synced } from "./browser-fixture.mjs";
+import { level, rename, named, openLibrary, card, titleRun } from "./team-helpers.mjs";
+
+test("new run filters and sorts all nine generations and preserves a draft on game changes", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  const list = p.locator("#game-results");
+  const search = p.locator("#game-search");
+  assert.equal(await list.getByRole("button").count(), 41);
+  assert.deepEqual(await list.locator("h3").allTextContents(), [
+    "Gen I",
+    "Gen II",
+    "Gen III",
+    "Gen IV",
+    "Gen V",
+    "Gen VI",
+    "Gen VII",
+    "Gen VIII",
+    "Gen IX",
+  ]);
+  await list.locator("img").evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+  await p.locator("#game-sort").selectOption("latest");
+  assert.equal(await list.locator("h3").first().innerText(), "Gen IX");
+  await search.fill("Johto");
+  await p.locator("#generation").selectOption("2");
+  assert.deepEqual(await list.locator("button").allTextContents(), ["Gold", "Silver", "Crystal"]);
+  await search.fill("Charizard");
+  await p.getByRole("button", { name: "Clear filters" }).click();
+  await search.fill("Charizard");
+  assert.deepEqual(await list.locator("button").allTextContents(), ["FireRed", "Red"]);
+  await p.locator("#game-sort").selectOption("name");
+  assert.equal(await list.locator("button").first().getAttribute("data-game"), "firered");
+  await search.fill("Pokémon Fire Red");
+  await search.press("Enter");
+  assert.equal(await p.locator("#run-title").inputValue(), "Pokémon FireRed");
+  await p.locator("#run-title").fill("Rival");
+  await p.locator("#starters [value=pikachu]").click();
+  await p.setViewportSize({ width: 375, height: 720 });
+  await p.locator("#chosen-game").click();
+  assert.equal(await list.locator("[aria-current=true]").getAttribute("data-game"), "firered");
+  await p.keyboard.press("Escape");
+  await p.locator("#chosen-game").click();
+  await p.locator("#generation").selectOption("9");
+  assert.ok(await list.evaluate((l) => l.scrollWidth <= l.clientWidth));
+  await list.getByRole("button", { name: "Violet" }).click();
+  await p.locator("#confirm-run").click();
+  await synced(p);
+  assert.equal(await p.locator("#switch").innerText(), "Rival");
+  await named(p, "Pikachu");
+  assert.equal(await p.locator("#game-version").innerText(), "Violet");
+  await p.reload();
+  await synced(p);
+  await p.getByRole("button", { name: "Game Version Violet" }).click();
+  await search.fill("Pokémon X");
+  await search.press("Enter");
+  await synced(p);
+  assert.equal(await p.locator("#game-version").innerText(), "X");
+  assert.equal(await p.locator("#switch").innerText(), "Rival");
+  await named(p, "Pikachu");
+});
+test("shared game changes handle offline conflict without losing member edits", async (t) => {
+  const f = await fixture(t);
+  const a = await f.page(),
+    b = await f.page();
+  async function change(p, id) {
+    await p.locator("#game-version").click();
+    await p.locator('#game-results [data-game="' + id + '"]').click();
+  }
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact: true }).waitFor();
+  await change(a, "gold");
+  await a.getByText("Offline · saved here").waitFor();
+  await change(b, "silver");
+  await rename(b, "Scout");
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.getByText("Review edit").waitFor();
+  assert.match(await a.locator("#conflict").innerText(), /Silver.*Gold/s);
+  await a.locator("#mine").click();
+  await b.locator("#game-version").getByText("Gold").waitFor();
+  await named(a, "Scout");
+  await synced(a);
+});
+
+test("custom games start empty, reuse their base and roster, and export their rules", async t => {
+  const p = await (await fixture(t)).page();
+  const tab = name => p.getByRole("tab", { name, exact: true });
+  const click = id => p.locator("#" + id).click();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await openLibrary(p);
+  await click("create-run");
+  await p.locator("#game-search").fill("Radical Red");
+  await p.getByRole("button", { name: "Add “Radical Red”" }).waitFor();
+  await p.locator("#game-search").press("Enter");
+  assert.equal(await p.locator("#custom-name").inputValue(), "Radical Red");
+  await p.getByLabel("Base game").selectOption("firered");
+  await p.getByLabel("Roster generation").selectOption("9");
+  await p.locator("#custom-game .primary").click();
+  assert.equal(await p.locator("#run-title").inputValue(), "Radical Red");
+  assert.ok(await p.locator("#starters").isHidden());
+  await click("confirm-run");
+  await synced(p);
+  assert.equal(await p.locator("#picker [data-species]").count(), 0);
+  await tab("Pokémon").press("ArrowRight");
+  await p.getByRole("tabpanel", { name: "Game", exact: true }).waitFor();
+  assert.match(await p.locator("#game-base").innerText(), /FireRed.*Gen IX/);
+  assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth <= el.clientWidth));
+  const dupes = p.getByLabel("Skip duplicate species");
+  assert.ok(await dupes.isChecked());
+  await dupes.uncheck();
+  await p.getByLabel("Use level caps").check();
+  await p.locator("#new-rule").fill("No gifts\nOne trade");
+  await tab("Pokémon").click();
+  await click("add-pokemon");
+  await p.getByRole("searchbox").fill("Sprigatito");
+  await p.getByRole("searchbox").press("Enter");
+  await named(p, "Sprigatito");
+  await tab("Met").click();
+  assert.equal(await p.locator('[name=origin]').getAttribute("placeholder"), "Radical Red");
+  await synced(p);
+  const verify = async () => {
+    await tab("Game").click();
+    assert.equal(await p.locator("#game-version").innerText(), "Radical Red");
+    assert.equal(await dupes.isChecked(), false);
+    assert.ok(await p.getByLabel("Use level caps").isChecked());
+    assert.ok(await p.getByRole("checkbox", {name:"No gifts"}).isChecked());
+    assert.ok(await p.getByRole("checkbox", {name:"One trade"}).isChecked());
+  };
+  await openLibrary(p);
+  await card(p, "Radical Red").locator(".copy").click();
+  await titleRun(p, "Second attempt");
+  await synced(p);
+  await verify();
+  await click("game-version");
+  await p.locator("#generation").selectOption("9");
+  assert.equal(await p.locator("#game-results [data-custom]").count(), 1);
+  await click("close-games");
+  const download = p.waitForEvent("download");
+  await click("menu-button");
+  await click("export-run");
+  const path = await (await download).path();
+  const chooser = p.waitForEvent("filechooser");
+  await click("menu-button");
+  await click("import-run");
+  await (await chooser).setFiles(path);
+  await titleRun(p, "Restored");
+  await synced(p);
+  await verify();
+  await click("edit-custom-game");
+  await p.locator("#roster-gen").selectOption("3");
+  await p.locator("#custom-game .primary").click();
+  await tab("Pokémon").click();
+  await named(p, "Sprigatito");
+  await click("add-pokemon");
+  await p.getByRole("searchbox").fill("Sprigatito");
+  assert.equal(await p.locator("#pokemon-results button").count(), 0);
+  await p.getByLabel("Include Pokémon after Gen III").check();
+  await p.locator("#pokemon-results button").waitFor();
+});
+
+test("offline game and rules edits survive reload, sync and resolve conflicts", async t => {
+  const f = await fixture(t);
+  const a = await f.page(), b = await f.page();
+  for (const p of [a,b]) await p.locator("#game-tab").click();
+  await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await a.context().setOffline(true);
+  await a.getByText("Offline", { exact:true }).waitFor();
+  await a.locator("#edit-custom-game").click();
+  await a.locator("#custom-name").fill("Red remix");
+  await a.locator("#base-game").selectOption("red");
+  await a.locator("#custom-game .primary").click();
+  assert.ok(await a.locator("#guide").isHidden());
+  await a.getByLabel("Use level caps").check();
+  await a.getByText("Offline · saved here").waitFor();
+  await a.reload();
+  await a.locator("#game-tab").click();
+  assert.ok(await a.getByLabel("Use level caps").isChecked());
+  assert.equal(await a.locator("#game-version").innerText(),"Red remix");
+  await b.getByLabel("Set battle style").check();
+  await synced(b);
+  await a.context().setOffline(false);
+  await a.locator("#conflict p").getByText(/Set battle style.*Use level caps/s).waitFor();
+  await a.locator("#mine").click();
+  await synced(a);
+  await b.waitForFunction(() => document.querySelector("#game-version").innerText === "Red remix" &&
+    [...document.querySelectorAll("#rule-options label")].some(label =>
+      label.innerText.includes("Use level caps") && label.querySelector("input").checked));
+  await b.locator("#game-version").click();
+  await b.locator('#game-results [data-game="red"]:not([data-custom])').click();
+  await b.locator("#guide").waitFor();
+  assert.ok(await b.getByLabel("Use level caps").isChecked());
+});
+
+test("ruleset packages preview, cancel, apply and retain edited clauses offline", async t => {
+  const f = await fixture(t);
+  const p = await f.page(), other = await f.page();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await p.locator("#game-tab").click();
+  await other.locator("#game-tab").click();
+  const select = p.getByLabel("Ruleset package");
+  const apply = p.getByRole("button", { name: "Apply ruleset" });
+  const notes = p.locator("#new-rule");
+  const gift = p.getByRole("checkbox", {name:"Only one gift"});
+  const dupes = p.getByLabel("Skip duplicate species");
+  assert.equal(await select.inputValue(), "Classic Nuzlocke");
+  assert.ok(await dupes.isChecked());
+  assert.equal(await select.locator("option:not(:disabled)").count(), 13);
+  await notes.fill("Only one gift");
+  await notes.press("Enter");
+  assert.ok(await gift.isChecked());
+  await gift.uncheck();
+  await notes.fill("Another");
+  await notes.blur();
+  await p.getByLabel("Edit rule 2").fill("Changed");
+  await p.getByLabel("Edit rule 2").press("Enter");
+  assert.ok(await p.getByRole("checkbox", {name:"Changed"}).isChecked());
+  await p.getByLabel("Remove rule 2").click();
+  await synced(p);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await select.selectOption("Tribelocke");
+  assert.match(await p.locator("#ruleset-preview").innerText(), /tribe/i);
+  await p.locator("#cancel-package").click();
+  assert.equal(await select.inputValue(), "Classic Nuzlocke");
+  await select.selectOption("Hardcore Nuzlocke");
+  await apply.click();
+  for (const label of ["Use level caps", "Set battle style", "No bag items in battle"])
+    assert.ok(await p.getByLabel(label).isChecked());
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
+  await select.selectOption("Soul Link");
+  await apply.click();
+  const optional = p.getByLabel(/Optional: No Pokémon across both teams/);
+  assert.ok(!await optional.isChecked());
+  await optional.check();
+  await dupes.uncheck();
+  assert.equal(await select.locator("option:checked").innerText(), "Soul Link (edited)");
+  assert.ok(await p.locator("#details").evaluate(el => el.scrollWidth <= el.clientWidth));
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator("#game-tab").click();
+  assert.ok(await optional.isChecked());
+  assert.ok(!await dupes.isChecked());
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction(() => document.querySelector("#ruleset-package option:checked")?.text === "Soul Link (edited)");
+  assert.ok(await other.getByLabel(/Optional: No Pokémon across both teams/).isChecked());
+  await select.selectOption("Classic Nuzlocke");
+  await apply.click();
+  assert.ok(await dupes.isChecked());
+  assert.equal(await p.locator("#package-clauses input").count(), 0);
+  assert.ok(!await gift.isChecked());
+  assert.equal(await p.locator("#custom-rules input").count(),1);
+});
