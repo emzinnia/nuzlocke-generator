@@ -11,6 +11,7 @@ The editor runs in two modes.
 | --- | --- | --- |
 | `HOSTED=1` | Server | Turn off the local superuser and require owner keys. |
 | `DATABASE_URL` | Server | Postgres connection string. A hosted server stores runs there instead of SQLite. Provided by the Neon integration on Vercel. |
+| `KV_URL` | Server | Redis connection string for the relay between instances. Provided by the Upstash integration on Vercel. |
 | `VITE_HOSTED=1` | Build | The editor creates an owner key and sends it with every request. |
 | `VITE_SHARE_ORIGIN` | Build | Origin used in invite links, if it differs from the page's own origin. |
 
@@ -22,17 +23,21 @@ Known limits for the beta:
 
 - All writes are serialized by one lock. That is enough for the beta's traffic. Per-run locks need a different revision scheme.
 - Each instance keeps every run in memory and replays the log tail on a cold start.
-- Live updates reach only sockets on the instance that accepted the edit until the Redis relay lands.
+- Presence from an instance that stops without saying goodbye lingers for up to 45 seconds.
+
+## Relay
+
+Each instance subscribes to one Redis channel (`relay.mjs`). After it commits an edit or revokes an invite, it announces that on the channel. The other instances catch up from Postgres and publish what they learned to their own sockets, so Redis never carries run data and a lost message only delays an update until the next catch-up. Instances also announce who is connected to them, and repeat it every 15 seconds.
 
 ## Tests
 
-`npm test` runs against SQLite. To run the server suites against Postgres, set `TEST_DATABASE_URL`, preferably to a direct (unpooled) connection. Each fixture creates its own schema and drops it afterwards.
+`npm test` runs against SQLite. To run the server suites against Postgres, set `TEST_DATABASE_URL`, preferably to a direct (unpooled) connection. Each fixture creates its own schema and drops it afterwards. Set `TEST_REDIS_URL` too to test the relay; each test uses its own channel.
 
 ```sh
 vercel env pull .env.local
 set -a; . ./.env.local; set +a
-TEST_DATABASE_URL="$DATABASE_URL_UNPOOLED" node --test --test-timeout=300000 \
-  tests/api.test.mjs tests/share.test.mjs tests/publication.test.mjs tests/pg-store.test.mjs
+TEST_DATABASE_URL="$DATABASE_URL_UNPOOLED" TEST_REDIS_URL="$KV_URL" node --test --test-timeout=300000 \
+  tests/api.test.mjs tests/share.test.mjs tests/publication.test.mjs tests/pg-store.test.mjs tests/relay.test.mjs
 ```
 
 Running these from far outside us-east-1 is slow, because every query is a round trip.

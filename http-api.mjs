@@ -62,7 +62,8 @@ export function apiMiddleware(
   hosted = false,
 ) {
   async function handle(req, res) {
-    const who = authorize(req, local(req, http.address().port));
+    // A hosted server may not listen on a port of its own, and never trusts loopback.
+    const who = authorize(req, !hosted && local(req, http.address()?.port));
     if (!who)
       throw hosted
         ? new ApiError("Supply an owner key as a bearer token.", 401)

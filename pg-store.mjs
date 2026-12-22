@@ -79,11 +79,16 @@ export async function openPostgres({
   const sinceCheckpoint = new Map();
   let revision = 0;
   let shareVersion = 0;
+  // Told about writes this instance learns from the database rather than
+  // makes itself, so it can pass them on to its own connections.
+  const listeners = { edit: () => {}, share: () => {} };
+  let loaded = false;
 
   // Apply committed edits in revision order. Gaps never appear, because
   // every write holds the lock until it commits.
   function apply(row) {
     const edit = JSON.parse(row.body);
+    const previous = runs.get(target(edit))?.revision ?? 0;
     const next =
       edit.action === "create" ? createRun(edit) : changedRun(runs.get(target(edit)), edit);
     next.revision = row.revision;
@@ -91,11 +96,13 @@ export async function openPostgres({
     if (row.owner) owners.set(next.id, row.owner);
     sinceCheckpoint.set(next.id, (sinceCheckpoint.get(next.id) ?? 0) + 1);
     revision = row.revision;
+    if (loaded) listeners.edit(edit, previous);
   }
-  function remember(row) {
+  function remember(row, learned = loaded) {
     shares.set(row.id, row);
     bySecret.set(row.secret, row.id);
     shareVersion = Math.max(shareVersion, row.version);
+    if (learned) listeners.share(row);
   }
   // One round trip: new edits, changed shares, and any already-stored edits
   // among `ids`, which a write uses to detect retries.
@@ -149,6 +156,7 @@ export async function openPostgres({
     revision = Math.max(revision, top);
     const all = await pool.query("SELECT * FROM shares");
     for (const row of all.rows) remember(row);
+    loaded = true;
   }
 
   // Calls that read or change the in-memory mirror run one at a time, in the
@@ -195,6 +203,10 @@ export async function openPostgres({
     },
     get state() {
       return runs.get("red");
+    },
+    // `edit(edit, previous)` and `share(row)` hear about writes from other instances.
+    listen(type, handler) {
+      listeners[type] = handler;
     },
     // Pick up edits and share changes that other instances committed.
     refresh() {
@@ -249,7 +261,10 @@ export async function openPostgres({
           return { status: "accepted", share, secret, version };
         }).then((result) => {
           if (result.version)
-            remember({ ...result.share, secret: digest(result.secret), version: result.version });
+            remember(
+              { ...result.share, secret: digest(result.secret), version: result.version },
+              false,
+            );
           delete result.version;
           return result;
         }),
@@ -275,7 +290,7 @@ export async function openPostgres({
           return { row: rows[0] };
         }).then((result) => {
           if (!result) return;
-          remember(result.row);
+          remember(result.row, false);
           return publicShare(result.row);
         }),
       );

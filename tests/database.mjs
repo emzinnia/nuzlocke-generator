@@ -4,6 +4,8 @@ import { after } from "node:test";
 import pg from "pg";
 
 export const postgres = process.env.TEST_DATABASE_URL;
+// Set TEST_REDIS_URL as well to test the relay between instances.
+export const redis = process.env.TEST_REDIS_URL;
 const schemas = [];
 
 export function database() {

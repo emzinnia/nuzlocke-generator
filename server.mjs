@@ -281,18 +281,31 @@ const noOutputs = { publish() {}, describe: () => ({ available: false }) };
 export function attach(
   http,
   path = process.env.RUN_DB || resolve(".local/red.sqlite"),
-  {
-    hosted = process.env.HOSTED === "1",
-    database = hosted && process.env.DATABASE_URL ? { url: process.env.DATABASE_URL } : undefined,
-  } = {},
+  options = {},
 ) {
-  let run, streams;
+  const { hosted = process.env.HOSTED === "1" } = options;
+  // A hosted server takes both from the environment. Instances that share a
+  // database tell each other about writes over Redis. Passing `database`
+  // explicitly never picks up the environment's relay.
+  const fromEnvironment = !("database" in options) && hosted && !!process.env.DATABASE_URL;
+  const database = fromEnvironment ? { url: process.env.DATABASE_URL } : options.database;
+  const relayConfig =
+    options.relay ??
+    (fromEnvironment && process.env.KV_URL
+      ? { url: process.env.KV_URL, channel: "nuzlocke:events" }
+      : undefined);
+  let run, streams, relay;
   const opened = database
     ? import("./pg-store.mjs")
         .then(({ openPostgres }) => openPostgres(database))
-        .then((store) => {
+        .then(async (store) => {
           run = store;
           streams = noOutputs;
+          if (relayConfig) {
+            const { openRelay } = await import("./relay.mjs");
+            relay = await openRelay(relayConfig);
+            connectRelay();
+          }
         })
     : Promise.resolve();
   if (!database) {
@@ -331,10 +344,12 @@ export function attach(
       return b.role === "owner" ? !superuser(b) && b.owner === a.owner : can(a, b.run);
     return b.role === "owner" ? can(b, a.run) : b.run === a.run;
   };
-  const presence = () => {
+  // `announce` also tells other instances who is connected here.
+  const presence = (announce = true) => {
+    const elsewhere = relay?.elsewhere() ?? [];
     for (const [peer, a] of peers) {
       const people = [];
-      for (const [other, b] of peers) {
+      for (const [other, b] of [...peers, ...elsewhere.map((b) => [undefined, b])]) {
         if (!sees(a, b)) continue;
         people.push({
           name: b.name,
@@ -345,6 +360,10 @@ export function attach(
       }
       send(peer, { count: people.length, people });
     }
+    if (announce && relay)
+      relay.present(
+        [...peers.values()].map(({ name, role, run, owner }) => ({ name, role, run, owner })),
+      );
   };
   // Remove a guest whose share no longer grants access. Its pending edits stay
   // in that browser so the person can recover them privately.
@@ -392,10 +411,38 @@ export function attach(
       }
     }
   };
-  const revoke = (shareId) => {
+  const expelShare = (shareId) => {
     for (const [peer, a] of peers) if (a.share === shareId) expel(peer);
     presence();
   };
+  const revoke = (shareId) => {
+    expelShare(shareId);
+    relay?.share();
+  };
+  // A local write is published here, then announced to other instances.
+  const committed = (edit, previous) => {
+    publish(edit, previous);
+    relay?.edit();
+  };
+  // Catch up at most once at a time; a burst of announcements needs one more pass.
+  let refreshing, again;
+  const refreshSoon = () => {
+    if (refreshing) return void (again = true);
+    refreshing = run
+      .refresh()
+      .catch((error) => console.error("Catch-up failed", error))
+      .finally(() => {
+        refreshing = undefined;
+        if (again) (again = false), refreshSoon();
+      });
+  };
+  function connectRelay() {
+    run.listen("edit", publish);
+    run.listen("share", (row) => row.revoked !== null && expelShare(row.id));
+    relay.on("edit", refreshSoon);
+    relay.on("share", refreshSoon);
+    relay.on("presence", () => presence(false));
+  }
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
     socket.on("error", () => socket.destroy());
@@ -451,8 +498,8 @@ export function attach(
     // A hosted server has no superuser. Locally, never accept cross-site or
     // remote superuser connections.
     const allowed = [
-      `http://localhost:${http.address().port}`,
-      `http://127.0.0.1:${http.address().port}`,
+      `http://localhost:${http.address()?.port}`,
+      `http://127.0.0.1:${http.address()?.port}`,
       "https://v2.nuzlocke-generator.localhost",
     ];
     if (
@@ -540,7 +587,7 @@ export function attach(
       }
       let status;
       try {
-        status = await run.submit(edit, undefined, publish, a.owner);
+        status = await run.submit(edit, undefined, committed, a.owner);
       } catch (error) {
         console.error("Run write failed", error);
         return peer.close(1011);
@@ -560,7 +607,7 @@ export function attach(
   http.once("close", () => {
     for (const peer of sockets.clients) peer.terminate();
     sockets.close();
-    opened.then(() => run.close());
+    opened.then(() => Promise.all([relay?.close(), run.close()]));
   });
   // HTTP callers authenticate the same way: a local superuser where allowed,
   // otherwise an owner key as a bearer token.
@@ -574,7 +621,7 @@ export function attach(
     if (!hosted && isLocal) return access(run, "owner");
   };
   const api = opened.then(() =>
-    apiMiddleware(http, run, publish, streams, revoke, authorize, hosted),
+    apiMiddleware(http, run, committed, streams, revoke, authorize, hosted),
   );
   const middleware = (req, res, next) =>
     api.then(
