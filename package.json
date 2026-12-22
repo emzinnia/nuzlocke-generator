@@ -26,7 +26,7 @@
     "pg": "8.23.1",
     "ws": "8.23.3"
   },
-  "version": "2.0.0-beta.42",
+  "version": "2.0.0-beta.43",
   "engines": {
     "node": "24.x"
   }
