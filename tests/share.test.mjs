@@ -7,16 +7,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { createClient } from "../api/client.mjs";
-import { attach, closeRevoked, shareProtocol } from "../server.mjs";
+import { attach, closeRevoked, ownerProtocol, shareProtocol } from "../server.mjs";
 import { editProtocol } from "../src/publication.ts";
 
-async function fixture(t) {
+async function fixture(t, hosted = false) {
   const dir = mkdtempSync(join(tmpdir(), "nuz-share-"));
   let http, origin;
   const sockets = new Set();
   async function start() {
     http = createServer();
-    http.on("request", attach(http, join(dir, "db.sqlite")));
+    http.on("request", attach(http, join(dir, "db.sqlite"), { hosted }));
     http.listen(0, "127.0.0.1");
     await once(http, "listening");
     origin = "http://127.0.0.1:" + http.address().port;
@@ -32,12 +32,17 @@ async function fixture(t) {
   });
 
   // Collect messages from the first one on, so no publication can be missed.
+  // A secret is an invite; { owner } is an owner key.
   function connect(secret, from = origin) {
-    const socket = new WebSocket(
-      origin.replace("http", "ws") + "/sync",
-      secret ? [shareProtocol + secret] : [],
-      { origin: from },
-    );
+    const protocols =
+      typeof secret === "object"
+        ? [ownerProtocol + secret.owner]
+        : secret
+          ? [shareProtocol + secret]
+          : [];
+    const socket = new WebSocket(origin.replace("http", "ws") + "/sync", protocols, {
+      origin: from,
+    });
     sockets.add(socket);
     const inbox = [];
     const waiters = [];
@@ -69,7 +74,8 @@ async function fixture(t) {
   }
   const settle = () => new Promise((r) => setTimeout(r, 150));
   return {
-    api: () => createClient(origin + "/api/v1"),
+    origin: () => origin,
+    api: (key) => createClient(origin + "/api/v1", { key }),
     connect,
     settle,
     restart: async () => {
@@ -321,4 +327,97 @@ test("presence names people per run and marks your own entry", async (t) => {
   editor.socket.close();
   const after = await latest(owner, 2);
   assert.ok(!after.people.some((p) => p.name === "Sam"));
+});
+
+const key = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Buffer.from(bytes).toString("base64url");
+};
+
+test("a hosted server has no superuser and keeps each owner's runs apart", async (t) => {
+  const { api, connect, origin } = await fixture(t, true);
+  // Without a key there is no access at all, even from loopback.
+  await assert.rejects(api().list(), { status: 401 });
+  const stranger = connect();
+  assert.notEqual(await stranger.closed, closeRevoked);
+  assert.equal(stranger.inbox.length, 0);
+  const bad = await fetch(origin() + "/api/v1/runs", { headers: { Authorization: "Bearer nope" } });
+  assert.equal(bad.status, 401);
+
+  const alice = key(),
+    bob = key();
+  const a = api(alice),
+    b = api(bob);
+  assert.deepEqual(await a.list(), [], "no shared Red run");
+  const { run: mine } = await a.create({ title: "Alice's run" });
+  assert.deepEqual(
+    (await a.list()).map((r) => r.id),
+    [mine.id],
+  );
+  assert.deepEqual(await b.list(), []);
+  await assert.rejects(b.get(mine.id), { status: 404 });
+  await assert.rejects(b.get("red"), { status: 404 });
+  await assert.rejects(b.command(mine, { action: "rename", title: "Bob's now" }), { status: 404 });
+  await assert.rejects(
+    b.changeAccess(mine.id, { action: "invite", role: "editor" }),
+    { status: 404 },
+  );
+  // OBS sources only exist on a local server.
+  await assert.rejects(a.stream(mine.id), { status: 403 });
+
+  // Sockets follow the same ownership.
+  const aliceSocket = connect({ owner: alice });
+  const hello = await aliceSocket.open();
+  assert.deepEqual(hello.scope, { role: "owner" });
+  assert.equal(hello.state, undefined);
+  assert.deepEqual(
+    hello.others.map((r) => r.id),
+    [mine.id],
+  );
+  assert.equal(hello.head, mine.revision);
+  const bobSocket = connect({ owner: bob });
+  assert.deepEqual((await bobSocket.open()).others, []);
+
+  // A run created over the socket belongs to its creator and arrives with `after`.
+  const create = {
+    action: "create",
+    id: crypto.randomUUID(),
+    title: "Made live",
+    game: "red",
+  };
+  bobSocket.send(create);
+  const made = await bobSocket.next((m) => m.id === create.id);
+  assert.equal(made.status, "accepted");
+  assert.equal(made.after, 0);
+  assert.equal(made.others[0].id, create.id);
+  assert.deepEqual(
+    (await b.list()).map((r) => r.id),
+    [create.id],
+  );
+
+  // Alice's edits never reach Bob, and Bob cannot touch Alice's run.
+  await a.command(mine, { action: "rename", title: "Still Alice's" });
+  await aliceSocket.next((m) => m.status === "accepted");
+  const attempt = rename(mine, "Bob was here");
+  bobSocket.send(attempt);
+  const refused = await bobSocket.next((m) => m.id === attempt.id);
+  assert.equal(refused.status, "forbidden");
+  assert.equal(refused.revision, 0, "no hint about another owner's run");
+  assert.equal((await a.get(mine.id)).title, "Still Alice's");
+  assert.ok(!bobSocket.inbox.some((m) => m.delta?.edit.runId === mine.id));
+
+  // Presence: an owner sees its own connections and its guests, not other owners.
+  const { secret } = await a.changeAccess(mine.id, { action: "invite", role: "viewer", label: "Kit" });
+  const guest = connect(secret);
+  await guest.open();
+  const seen = async (peer, names) => {
+    for (;;) {
+      const m = await peer.next((m) => Array.isArray(m.people));
+      const got = m.people.map((p) => p.name).sort();
+      if (JSON.stringify(got) === JSON.stringify(names)) return m;
+    }
+  };
+  await seen(aliceSocket, ["Kit", "Owner"]);
+  await seen(guest, ["Kit", "Owner"]);
+  await seen(bobSocket, ["Owner"]);
 });

@@ -7,6 +7,7 @@ import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-da
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
+import { superuser, visible } from "./access.mjs";
 
 const prefix = "/api/v1";
 const endpoints = new Set(routes.map((route) => route.split("?")[0]));
@@ -51,9 +52,26 @@ function reply(res, value, status = 200, mime = "application/json; charset=utf-8
   res.end(mime.startsWith("application/json") ? JSON.stringify(value) : value);
 }
 
-export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
+export function apiMiddleware(
+  http,
+  db,
+  publish,
+  streams,
+  revoke = () => {},
+  authorize = (_req, isLocal) => (isLocal ? { role: "owner" } : undefined),
+  hosted = false,
+) {
   async function handle(req, res) {
-    if (!local(req, http.address().port)) throw new ApiError("Local clients only.", 403);
+    const who = authorize(req, local(req, http.address().port));
+    if (!who)
+      throw hosted
+        ? new ApiError("Supply an owner key as a bearer token.", 401)
+        : new ApiError("Local clients only.", 403);
+    const can = (id) => visible(db, who, id);
+    // OBS sources listen on this machine, so only a local superuser controls them.
+    const localOnly = () => {
+      if (!superuser(who)) throw new ApiError("OBS sources are only available locally.", 403);
+    };
     const url = new URL(req.url, "http://localhost");
     const path = url.pathname.slice(prefix.length).replace(/\/$/, "");
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
@@ -66,7 +84,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       throw new ApiError("Unknown endpoint.", 404);
     const run = () => {
       const current = db.runs.get(runId);
-      if (!current) throw new ApiError("Run not found.", 404);
+      if (!current || !can(runId)) throw new ApiError("Run not found.", 404);
       return current;
     };
     if (req.method === "GET") {
@@ -97,7 +115,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       if (path === "/runs")
         return reply(
           res,
-          [...db.runs.values()].map(({ id, title, game, customGame, strict, revision, deleted }) => ({
+          [...db.runs.values()].filter((r) => can(r.id)).map(({ id, title, game, customGame, strict, revision, deleted }) => ({
             id,
             title,
             game,
@@ -115,7 +133,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
         return reply(res, db.history(run().id, after));
       }
       if (resource === "stream")
-        return reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
+        return localOnly(), reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
       if (resource === "roster") return reply(res, roster(run()));
       if (resource === "spreadsheet") {
         const options = Object.fromEntries(url.searchParams);
@@ -139,7 +157,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       const { analysis } = await import("./src/api-analysis.ts");
       return reply(res, analysis(run(), data));
     }
-    if (resource === "access") return reply(res, ...changeAccess(req, path, bytes, data));
+    if (resource === "access") return reply(res, ...changeAccess(req, path, bytes, data, can));
     // No awaits between comparing the current revision and committing the change.
     const key = req.headers["idempotency-key"];
     let request;
@@ -151,6 +169,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
         .digest("hex");
       const prior = db.receipt(key);
       if (resource === "stream") {
+        localOnly();
         if (prior) throw new ApiError("Idempotency key already used.", 409);
         const current = run();
         if (!streams.describe(runId).available)
@@ -161,7 +180,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       }
       if (db.outputs.receipt(key)) throw new ApiError("Idempotency key already used.", 409);
       if (prior) {
-        if (prior.fingerprint !== fingerprint)
+        if (prior.fingerprint !== fingerprint || !can(prior.run))
           throw new ApiError("Idempotency key reused with different input.", 409);
         return reply(res, {
           status: "duplicate",
@@ -172,6 +191,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       }
       request = { key, fingerprint };
     }
+    if (resource === "stream") localOnly();
     if (resource === "stream") throw new ApiError("Supply an Idempotency-Key.", 428);
     let edit;
     if (binary) edit = importRun(bytes);
@@ -185,7 +205,7 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
         throw new ApiError("Stale revision. Read the run again.", 409);
       edit = command(current, input, (ref) => db.reversal(runId, ref));
     }
-    const status = db.submit(edit, request, publish);
+    const status = db.submit(edit, request, publish, who.owner);
     if (status !== "accepted")
       throw new ApiError("Change rejected.", status === "invalid" ? 422 : 409);
     const current = db.runs.get(target(edit));
@@ -195,9 +215,9 @@ export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
       edit.action === "create" ? 201 : 200,
     );
   }
-  function changeAccess(req, path, bytes, data) {
+  function changeAccess(req, path, bytes, data, can) {
     const current = db.runs.get(/^\/runs\/([^/]+)/.exec(path)[1]);
-    if (!current || current.deleted) throw new ApiError("Run not found.", 404);
+    if (!current || current.deleted || !can(current.id)) throw new ApiError("Run not found.", 404);
     if (data.action === "revoke") {
       const share = db.revoke(current.id, data.share);
       if (!share) throw new ApiError("Share not found.", 404);

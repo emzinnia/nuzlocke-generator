@@ -1,5 +1,6 @@
 import { ApiError } from "./api.ts";
 import type { Role } from "./sync.ts";
+import { authorization } from "./owner-key.ts";
 
 export type Share = {
   id: string;
@@ -47,10 +48,15 @@ async function request(runId: string, input?: object, key?: string) {
   const response = await fetch("/api/v1/runs/" + encodeURIComponent(runId) + "/access", {
     cache: "no-store",
     signal: AbortSignal.timeout(6000),
+    headers: authorization(),
     ...(input && key
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          headers: {
+            ...authorization(),
+            "Content-Type": "application/json",
+            "Idempotency-Key": key,
+          },
           body: JSON.stringify(input),
         }
       : {}),

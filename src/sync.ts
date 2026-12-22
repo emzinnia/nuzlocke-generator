@@ -24,7 +24,10 @@ type Message = {
 // One entry per open connection. Owners also see which run each guest joined.
 export type Person = { name: string; role: "owner" | Role; run?: string; self?: true };
 export type Role = "editor" | "viewer";
-export type Scope = { run: string; role: Role };
+export type Scope = { run?: string; role: Role | "owner" };
+// How this page proves access: an invite secret for one run, or the owner key
+// this browser keeps for its own runs on a hosted server.
+export type Key = { kind: "share" | "owner"; secret: string; scope?: (scope: Scope) => void };
 export type View = {
   run: Run;
   status: string;
@@ -36,23 +39,25 @@ export type View = {
 // The server closes a guest connection with this code when its invite is revoked.
 export const closeRevoked = 4403;
 export const shareProtocol = "nuzlocke.share.";
+export const ownerProtocol = "nuzlocke.owner.";
 
 export async function session(
   display: (views: Map<string, View>) => void,
   record: (before: Run | undefined, after: Run, edit: Change, confirmed?: boolean) => void,
   blocked: () => void,
-  // A guest joins through an invite secret and only ever sees its shared run.
-  guest?: { secret: string; scope?: (scope: Scope) => void },
+  // A keyed page sees only the runs its key grants, and never the shared Red run.
+  key?: Key,
 ) {
   let rendered = new Map<string, View>();
+  const guest = key?.kind === "share" ? key : undefined;
   const local = guest ? "red-team-guest-" + guest.secret.slice(0, 12) : "red-team-v1";
   const transact = await localStore(blocked, guest ? local : undefined);
   const tabs = new BroadcastChannel(local);
   // Remember the role so a viewer stays read-only offline, before the handshake.
   let role = guest ? (localStorage.getItem(local + ":role") as Role | null) : null;
-  if (guest && role) queueMicrotask(() => guest.scope?.({ run: "", role: role! }));
+  if (guest && role) queueMicrotask(() => guest.scope?.({ role: role! }));
   const saved = new Map<string, Snapshot>(
-    guest ? [] : [["red", { confirmed: initial(), pending: [] }]],
+    key ? [] : [["red", { confirmed: initial(), pending: [] }]],
   );
   for (const s of await transact()) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
@@ -214,8 +219,10 @@ export async function session(
   function connect() {
     clearTimeout(retry);
     if (socket || failed || revoked || !navigator.onLine) return;
-    const source = guest
-      ? new WebSocket("/sync", [shareProtocol + guest.secret])
+    const source = key
+      ? new WebSocket("/sync", [
+          (key.kind === "share" ? shareProtocol : ownerProtocol) + key.secret,
+        ])
       : new WebSocket("/sync");
     let head: number | undefined;
     socket = source;
@@ -226,15 +233,15 @@ export async function session(
         const message: Message = JSON.parse(event.data);
         if (
           message.protocol === editProtocol &&
-          (guest ? message.scope : message.state) &&
+          (key ? message.scope : message.state) &&
           Number.isSafeInteger(message.head)
         ) {
           head = message.head;
-          if (message.scope) {
+          if (message.scope && guest && message.scope.role !== "owner") {
             role = message.scope.role;
             localStorage.setItem(local + ":role", role);
-            guest?.scope?.(message.scope);
           }
+          if (message.scope) key?.scope?.(message.scope);
           source.send(JSON.stringify(editProtocol));
         }
         if (head !== undefined) {
