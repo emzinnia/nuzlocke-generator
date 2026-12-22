@@ -14,13 +14,13 @@ import {
     listOfNatures,
     listOfPokeballs,
     listOfPokemon,
-    matchSpeciesToTypes,
     normalizeFormeKey,
     Species,
     getAssetUrl,
 } from "utils";
 import { Pokemon, Editor } from "models";
 import { CurrentPokemonInput } from "./CurrentPokemonInput";
+import { resolvePokemonTypeEdit } from "utils/syncPokemonTypes";
 import { DeletePokemonButton } from "components/Pokemon/DeletePokemonButton/DeletePokemonButton";
 import { Autocomplete, ErrorBoundary } from "components/Common/Shared";
 import { selectPokemon, editPokemon } from "actions";
@@ -280,20 +280,10 @@ export class CurrentPokemonEditBase extends React.Component<
     }
 
     private setSpecies = (species: Species, nextForme?: keyof typeof Forme) => {
-        const current = this.getCurrentPokemon();
-        const forme = nextForme ?? normalizeFormeKey(current?.forme);
-        const resetForme =
-            forme && forme !== "Normal" && listOfPokemon.includes(species) &&
-            !getAdditionalFormes(species).includes(forme);
-        const selectedForme = resetForme ? "Normal" : forme;
+        const edit = nextForme ? { species, forme: nextForme } : { species };
         const generation = getGameGeneration(this.props.game.name);
         this.props.editPokemon(
-            {
-                species,
-                ...(nextForme || resetForme ? { forme: selectedForme } : {}),
-                types: matchSpeciesToTypes(species, selectedForme, generation),
-                typesOverridden: undefined,
-            },
+            resolvePokemonTypeEdit(this.getCurrentPokemon(), edit, generation),
             this.state.selectedId,
         );
     };

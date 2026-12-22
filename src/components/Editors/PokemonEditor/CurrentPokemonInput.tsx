@@ -2,23 +2,19 @@ import * as React from "react";
 import { useSelector, useDispatch, useStore } from "store/reactZustand";
 
 import {
-    matchSpeciesToTypes,
     Generation,
     getGameGeneration,
-    getTypeHistory,
-    normalizeFormeKey,
     getMoveType,
     formatBallText,
     typeToColor,
     getContrastColor,
     movesByType,
     matchNatureToToxtricityForme,
-    Species,
-    listOfPokemon,
     normalizePokeballName,
     getAssetUrl,
 } from "utils";
 import { editPokemon } from "actions";
+import { resolvePokemonTypeEdit } from "utils/syncPokemonTypes";
 
 import { ErrorBoundary } from "components/Common/Shared";
 
@@ -80,26 +76,10 @@ interface ChangeArgs {
 }
 
 export const createEdit = ({ inputName, value, pokemon, edit, generation }: ChangeArgs) => {
-    if (inputName === "types" && pokemon && edit.types) {
-        const { species, forme } = pokemon;
-        if (!getTypeHistory(species, normalizeFormeKey(forme))) return edit;
-        // A user can intentionally choose another generation's defaults.
-        // Returning to this game's pair re-enables automatic type changes.
-        const [primary, secondary] = matchSpeciesToTypes(species as Species, forme, generation);
-        const manual = edit.types[0] !== primary || edit.types[1] !== secondary;
-        return { ...edit, typesOverridden: manual || undefined };
+    if (inputName === "types" || inputName === "species" || inputName === "forme") {
+        return resolvePokemonTypeEdit(pokemon, edit, generation);
     }
-    if (inputName === "species") {
-        const species = edit["species"];
-        return {
-            ...edit,
-            typesOverridden: undefined,
-            types:
-                typeof species === "string"
-                    ? matchSpeciesToTypes(species as Species, pokemon?.forme, generation)
-                    : pokemon?.types,
-        };
-    } else if (inputName === "nature" && pokemon?.species === "Toxtricity") {
+    if (inputName === "nature" && pokemon?.species === "Toxtricity") {
         return {
             ...edit,
             forme:
@@ -110,22 +90,6 @@ export const createEdit = ({ inputName, value, pokemon, edit, generation }: Chan
                           >[0],
                       )
                     : pokemon.forme,
-        };
-    } else if (inputName === "forme") {
-        if (
-            pokemon?.species &&
-            !listOfPokemon.includes(pokemon.species as Species)
-        ) {
-            return edit;
-        }
-
-        return {
-            ...edit,
-            typesOverridden: undefined,
-            types:
-                pokemon && typeof value === "string"
-                    ? matchSpeciesToTypes(pokemon.species as Species, value, generation)
-                    : pokemon?.types,
         };
     }
 
