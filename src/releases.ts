@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.43",
+    notes: [
+      "Your first Nuzlocke on v2.nuzlocke-generator.com now saves online. Before, a browser with no Nuzlockes yet stayed Offline and kept new runs only on that device.",
+    ],
+  },
+  {
     version: "2.0.0-beta.42",
     notes: [
       "Share a Nuzlocke from Menu → Share…. Create a link that can edit or only view that one run, and revoke it at any time.",

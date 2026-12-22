@@ -149,7 +149,16 @@ export async function session(
     for (const run of message.others ?? []) states.set(run.id, { ...initial(), ...run });
     const delta = message.delta;
     const id = delta ? target(delta.edit) : message.runId;
-    if (!states.size && !id) return;
+    if (!states.size && !id) {
+      // A key with no runs yet still gets a handshake, and must go online to create one.
+      if (message.protocol === editProtocol && socket === source) {
+        ready = true;
+        delay = 150;
+        render();
+        send();
+      }
+      return;
+    }
     let gap = false;
     let accepted: [Run, Run, Change] | undefined;
     void sync(
