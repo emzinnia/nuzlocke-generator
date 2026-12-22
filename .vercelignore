@@ -1,0 +1,6 @@
+# Never upload local runs, secrets or build leftovers.
+.local
+.env*
+!.env.example
+dist
+node_modules
