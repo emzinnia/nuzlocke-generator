@@ -162,6 +162,10 @@ The server stores only a hash of each secret, so the 201 reply is the only time 
 
 **Sync socket.** A guest opens `/sync` from the page's own origin and offers the WebSocket subprotocol `nuzlocke.share.<secret>`. The first message has `scope: {run, role}`, the run in `others`, `protocol` and `head`. It never includes `state` or other runs. Each publication carries `after`, the revision the guest last received, because revisions are global and skip other runs' edits. A ping returns that same per-guest `head`. An edit outside the role or run returns `{id, status: "forbidden", runId, revision}` and changes nothing. A revoked, unknown or deleted share closes with code 4403. Clients should keep pending edits locally and stop reconnecting.
 
+**Presence.** Every connection receives `{count, people}` when someone joins or leaves. Owners see everyone, with `run` on each guest. A guest sees the owners and the guests of its own run. The recipient's own entry has `self: true`. A guest's `name` is its invite label. Owners are named `Owner`.
+
+**Guest page.** Opening `/#share=<secret>` runs the editor as a guest of that run. It keeps a separate local copy, hides run management, Stream and Share, and is read-only for viewers.
+
 ## Commands
 
 Use stable IDs from the snapshot, never an array index. Ignore internal `versions` fields. The server supplies edit IDs, field bases and undo patches. An agent can store its own successful edit IDs to undo just its own changes.
@@ -239,7 +243,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
-| `sync()`, `subscribe(listener)` | Read status, connected count, confirmed server snapshot, pending conflict and `canKeep`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
+| `sync()`, `subscribe(listener)` | Read status, connected count, `people`, confirmed server snapshot, pending conflict and `canKeep`. Each person has `name`, `role` (`owner`, `editor` or `viewer`), `self` on your own connection and, for owners, the guest's `run`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
 | `catalog()`, `roster()`, `guide()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
 | `spreadsheet(options?)` | Read or set the local [spreadsheet order](#spreadsheet-order) and return grouped rows. |
@@ -251,6 +255,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `themes()`, `setTheme(nameOrObject)` | Read current style, presets and saved themes. Apply a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |
+| `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
 | `boxesHeight(value?)` | `window.nuzlocke.v1.boxesHeight(220)` sets and returns pixels for this page (80–75% of viewport height, minimum 80). Omit to read; `null` restores automatic sizing and returns `null`. Non-finite or nonnumeric values other than `null` throw `ApiError`. |
 | `panel(name, options?)` | Read or change `details` or `timeline`. Supply `{collapsed,size}` or either key. Size is clamped to the current layout. |

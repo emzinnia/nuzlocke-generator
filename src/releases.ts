@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.42",
+    notes: [
+      "Share a Nuzlocke from Menu → Share…. Create a link that can edit or only view that one run, and revoke it at any time.",
+      "Hover the people icon in the header to see who's connected and whether they can edit.",
+    ],
+  },
+  {
     version: "2.0.0-beta.41",
     notes: [
       "The Custom game button now has the same spacing above and below it in the Game tab.",

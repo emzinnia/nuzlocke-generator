@@ -19,10 +19,20 @@ type Message = {
   revision?: number;
   after?: number;
   scope?: Scope;
+  people?: Person[];
 };
+// One entry per open connection. Owners also see which run each guest joined.
+export type Person = { name: string; role: "owner" | Role; run?: string; self?: true };
 export type Role = "editor" | "viewer";
 export type Scope = { run: string; role: Role };
-export type View = { run: Run; status: string; count: number; conflict?: Change; confirmed: Run };
+export type View = {
+  run: Run;
+  status: string;
+  count: number;
+  people: Person[];
+  conflict?: Change;
+  confirmed: Run;
+};
 // The server closes a guest connection with this code when its invite is revoked.
 export const closeRevoked = 4403;
 export const shareProtocol = "nuzlocke.share.";
@@ -38,11 +48,15 @@ export async function session(
   const local = guest ? "red-team-guest-" + guest.secret.slice(0, 12) : "red-team-v1";
   const transact = await localStore(blocked, guest ? local : undefined);
   const tabs = new BroadcastChannel(local);
+  // Remember the role so a viewer stays read-only offline, before the handshake.
+  let role = guest ? (localStorage.getItem(local + ":role") as Role | null) : null;
+  if (guest && role) queueMicrotask(() => guest.scope?.({ run: "", role: role! }));
   const saved = new Map<string, Snapshot>(
     guest ? [] : [["red", { confirmed: initial(), pending: [] }]],
   );
   for (const s of await transact()) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
+  let people: Person[] = [];
   let count = 0,
     delay = 150,
     lastResponse = 0;
@@ -79,7 +93,7 @@ export async function session(
               : snapshot.pending.length
                 ? "Syncing"
                 : "Synced";
-      views.set(id, { run, status, count, conflict, confirmed: snapshot.confirmed });
+      views.set(id, { run, status, count, people, conflict, confirmed: snapshot.confirmed });
     }
     rendered = views;
     display(views);
@@ -122,6 +136,7 @@ export async function session(
     lastResponse = Date.now();
     if (message.count !== undefined) {
       count = message.count;
+      people = Array.isArray(message.people) ? message.people : [];
       render();
     }
     const states = new Map<string, Run>();
@@ -187,6 +202,7 @@ export async function session(
     old?.close();
     ready = false;
     count = 0;
+    people = [];
     inFlight = undefined;
     render();
     clearTimeout(retry);
@@ -214,7 +230,11 @@ export async function session(
           Number.isSafeInteger(message.head)
         ) {
           head = message.head;
-          if (message.scope) guest?.scope?.(message.scope);
+          if (message.scope) {
+            role = message.scope.role;
+            localStorage.setItem(local + ":role", role);
+            guest?.scope?.(message.scope);
+          }
           source.send(JSON.stringify(editProtocol));
         }
         if (head !== undefined) {
@@ -274,7 +294,7 @@ export async function session(
   }
   return {
     change(edit: Change) {
-      if (!validChange(edit) || failed) return false;
+      if (!validChange(edit) || failed || revoked || role === "viewer") return false;
       const id = target(edit);
       if ("action" in edit && edit.action === "create")
         saved.set(id, { confirmed: createRun(edit), pending: [] });

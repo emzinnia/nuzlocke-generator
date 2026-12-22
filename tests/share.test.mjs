@@ -275,3 +275,50 @@ test("the access API lists invites without secrets and retries safely", async (t
     status: 404,
   });
 });
+
+test("presence names people per run and marks your own entry", async (t) => {
+  const { api, connect } = await fixture(t);
+  const client = api();
+  const { run: first } = await client.create({ title: "First" });
+  const { run: second } = await client.create({ title: "Second" });
+  const sam = await client.changeAccess(first.id, { action: "invite", role: "editor", label: "Sam" });
+  const kit = await client.changeAccess(second.id, { action: "invite", role: "viewer", label: "Kit" });
+
+  const owner = connect();
+  await owner.open();
+  const editor = connect(sam.secret);
+  await editor.open();
+  const viewer = connect(kit.secret);
+  await viewer.open();
+
+  const latest = async (peer, size) => {
+    let last;
+    for (;;) {
+      last = await peer.next((m) => Array.isArray(m.people));
+      if (last.people.length === size) return last;
+    }
+  };
+  const seen = await latest(owner, 3);
+  assert.deepEqual(
+    seen.people.map((p) => [p.name, p.role, p.run ?? null, !!p.self]).sort(),
+    [
+      ["Kit", "viewer", second.id, false],
+      ["Owner", "owner", null, true],
+      ["Sam", "editor", first.id, false],
+    ],
+  );
+  // A guest never learns about other runs or their guests.
+  const forSam = await latest(editor, 2);
+  assert.deepEqual(
+    forSam.people.map((p) => [p.name, p.role, p.run ?? null, !!p.self]).sort(),
+    [
+      ["Owner", "owner", null, false],
+      ["Sam", "editor", null, true],
+    ],
+  );
+  assert.equal(forSam.count, 2);
+
+  editor.socket.close();
+  const after = await latest(owner, 2);
+  assert.ok(!after.people.some((p) => p.name === "Sam"));
+});

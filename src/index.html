@@ -32,6 +32,7 @@
           <button id="export-run" disabled>Export save…</button>
           <button id="import-run">Import save…</button>
           <input id="save-file" type="file" accept=".nuz" hidden />
+          <button id="open-share" aria-haspopup="dialog" aria-controls="share" disabled>Share…</button>
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
@@ -658,6 +659,26 @@
           <ul></ul>
         </details>
       </div>
+    </dialog>
+    <dialog id="share" aria-labelledby="share-heading">
+      <div class="share-row">
+        <div><h2 id="share-heading">Share</h2><div id="share-title"></div></div>
+        <button id="share-close" aria-label="Close share">×</button>
+      </div>
+      <p id="share-intro">Invite someone to this Nuzlocke only. Editors can change it with you. Viewers can only watch.</p>
+      <form id="share-form">
+        <label>Name<input id="share-label" maxlength="40" placeholder="Sam" autocomplete="off" /></label>
+        <label>Role<select id="share-role"><option value="editor">Can edit</option><option value="viewer">View only</option></select></label>
+        <button class="primary">Create link</button>
+      </form>
+      <div id="share-created" hidden>
+        <p>Copy this link now. It won't be shown again.</p>
+        <input id="share-url" readonly aria-label="Invite link" />
+        <button id="share-copy">Copy</button>
+      </div>
+      <p id="share-error" role="alert" hidden></p>
+      <span id="share-people"></span>
+      <ul id="share-list" aria-label="Active links"></ul>
     </dialog>
     <dialog id="stream" aria-labelledby="stream-heading">
       <div class="stream-row">

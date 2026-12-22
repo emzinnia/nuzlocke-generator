@@ -21,3 +21,4 @@ import "./team-history.mjs";
 import "./team-trainer.mjs";
 import "./team-api.mjs";
 import "./team-strict.mjs";
+import "./team-share.mjs";

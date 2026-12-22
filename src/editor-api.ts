@@ -1,5 +1,7 @@
 import { ApiError, command, importRun, newRun, object } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
+import { invite, listShares, revoke, shareLink } from "./share-client.ts";
+import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
@@ -157,8 +159,8 @@ export function editorApi({
     redo: () => history("redo"),
     save: () => client.save(run().id),
     sync() {
-      const { status, count, conflict, confirmed } = current();
-      return structuredClone({ status, count, conflict, canKeep: !!keep(), confirmed });
+      const { status, count, people, conflict, confirmed } = current();
+      return structuredClone({ status, count, people, conflict, canKeep: !!keep(), confirmed });
     },
     resolve(id: string, decision: "mine" | "theirs") {
       const { conflict } = current();
@@ -196,6 +198,14 @@ export function editorApi({
     streamPreview: (config: StreamConfig = streamDefaults(style.current), sample = false) =>
       streamPreview(run(), config, sample),
     stream: (preview = false) => readOutput(run().id, preview),
+    // Owner only: these call the local HTTP API for the active run.
+    access: () => listShares(run().id),
+    async invite(role: Role, label?: string, key?: string) {
+      if (role !== "editor" && role !== "viewer") throw new ApiError("Role must be editor or viewer.");
+      const result = await invite(run().id, role, label, key);
+      return { ...result, url: shareLink(result.secret) };
+    },
+    revoke: (share: string, key?: string) => revoke(run().id, share, key),
     controlStream: (input: Control, key?: string) => controlOutput(run().id, input, key),
     themes: () => structuredClone({ current: style.current, presets, saved: style.library }),
     setTheme(input: unknown) {
