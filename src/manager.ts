@@ -115,7 +115,9 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       sessionStorage.setItem(key, active);
       linked = null;
     }
-    const current = views.get(active) ?? views.get("red")!;
+    // A guest's copy holds only its shared run, which may not have arrived yet.
+    const current = views.get(active) ?? views.get("red") ?? views.values().next().value;
+    if (!current) return;
     const run = current.run;
     display(current);
     const label = gameTitle(run.game, run.customGame);

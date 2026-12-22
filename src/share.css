@@ -1,0 +1,110 @@
+#share {
+  width: min(480px, 100% - 24px);
+  padding: 20px;
+  font-size: 14px;
+}
+#share h2 {
+  font-size: 19px;
+}
+#share .share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#share-title,
+#share small,
+#share-people,
+#share-intro {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#share-close {
+  font-size: 23px;
+  line-height: 1;
+  width: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+#share-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+#share-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+#share-created {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  margin: 8px 0;
+}
+#share-created[hidden] {
+  display: none;
+}
+#share-created p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+#share-url {
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+#share-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+#share-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#share-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name action" "detail action";
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+#share-list .share-name {
+  grid-area: name;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#share-list small {
+  grid-area: detail;
+}
+#share-list button {
+  grid-area: action;
+}
+@media (max-width: 480px) {
+  #share-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  #share-form label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A guest only ever has one run, and no owner tools. */
+body[data-guest] :is(#browse, #new-run, #import-run, #open-stream, #open-share, #run-link, #stream-badge) {
+  display: none;
+}
+body[data-guest] #switch {
+  pointer-events: none;
+}
+body[data-guest="viewer"] .history {
+  display: none;
+}

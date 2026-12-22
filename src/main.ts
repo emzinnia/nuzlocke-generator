@@ -17,7 +17,9 @@ import { themeSettings } from "./ui/theme.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
 import { navigation } from "./navigation.ts";
-import { session, type View } from "./sync.ts";
+import { session, type Person, type Role, type View } from "./sync.ts";
+import { sharePanel } from "./share-panel.ts";
+import { linkedSecret } from "./share-client.ts";
 import { maxCause } from "./red/journey.ts";
 import {
   canRecordCause,
@@ -53,6 +55,26 @@ download.onclick = async () => {
     download.disabled = false;
   }
 };
+
+// A /#share= link opens this page as a guest of one run.
+const secret = linkedSecret();
+let role: Role | undefined;
+if (secret) document.body.dataset.guest = "editor";
+function joined(scope: { role: Role }) {
+  role = scope.role;
+  document.body.dataset.guest = role;
+  if (view) display(view);
+}
+
+// Owners see everyone on this run, including other owner tabs. Guests see
+// whoever the server lists for their run.
+function present(people: Person[], runId: string) {
+  return people.filter((p) => !p.run || p.run === runId);
+}
+function describe(p: Person) {
+  const name = p.self ? "You" : p.name;
+  return p.role === "owner" ? name : name + " (" + (p.role === "editor" ? "editor" : "viewer") + ")";
+}
 
 let selected = 0;
 let view: View;
@@ -104,12 +126,20 @@ function display(next: View) {
   showGuide(view.run, namesChanged);
   showAdd(view.run);
   const member = view.run.members[selected];
-  status.textContent = view.status;
+  const viewing = role === "viewer" && ["Synced", "Offline"].includes(view.status);
+  status.textContent = viewing ? (view.status === "Synced" ? "View only" : "Offline · view only") : view.status;
   status.dataset.state = view.status;
   find("main").inert = view.status === "Save failed";
+  find("#details").inert = role === "viewer";
   find("#retry").hidden = view.status !== "Save failed";
-  find("#presence").hidden = !view.count;
-  find("#count").textContent = String(view.count);
+  const here = view.people.length ? present(view.people, view.run.id) : [];
+  const count = view.people.length ? here.length : view.count;
+  const presence = find("#presence");
+  presence.hidden = !count;
+  presence.ariaLabel = here.length
+    ? "Connected: " + here.map(describe).join(", ")
+    : "Connected editors";
+  find("#count").textContent = String(count);
   find("#member-form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
   if (member?.id !== previous?.members[oldSelection]?.id || previous?.strict !== view.run.strict)
@@ -218,7 +248,12 @@ function waitingForStorage() {
 }
 // A request queued behind an already blocked upgrade gets no blocked event.
 const startupTimer = window.setTimeout(waitingForStorage, 3000);
-session(library.refresh, edits.record, waitingForStorage)
+session(
+  library.refresh,
+  edits.record,
+  waitingForStorage,
+  secret ? { secret, scope: joined } : undefined,
+)
   .then((value) => {
     clearTimeout(startupTimer);
     client = value;
@@ -229,8 +264,12 @@ session(library.refresh, edits.record, waitingForStorage)
         keep: () => keepConflict,
       }),
     };
-    streamPanel(() => view, style, changes);
-    find<HTMLButtonElement>("#open-stream").disabled = false;
+    if (!secret) {
+      streamPanel(() => view, style, changes);
+      sharePanel(() => view, changes);
+      find<HTMLButtonElement>("#open-stream").disabled = false;
+      find<HTMLButtonElement>("#open-share").disabled = false;
+    }
     window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
   })

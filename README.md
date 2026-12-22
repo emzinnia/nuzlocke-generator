@@ -108,6 +108,8 @@ Use **Export save…** to download a portable `.nuz` snapshot of the active team
 
 ## Try the shared team
 
+To invite someone to one run, choose **Menu → Share…**, pick **Can edit** or **View only**, and send the link. It's shown once. Revoke a link from the same dialog. Hover the people icon in the header to see who's connected. [Shared runs](docs/api.md#shared-runs) covers the rules.
+
 Open the same address in two browser profiles on this Mac. Select a Pokémon, change its level in one window and rename it in the other. Enter or leaving the field commits a typed edit. Escape cancels it. Send a Pokémon to a box, then back to Party. Watch the portrait and the last 12 timeline entries update. The header counts connected sessions.
 
 Drag a sidebar divider to resize it, or focus the divider and use the arrow keys. Double-click a divider to reset it. Use each panel’s icon to hide or reopen it. Stacked panels resize vertically. These preferences stay in this browser and do not change anyone else’s layout.

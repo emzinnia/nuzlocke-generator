@@ -279,12 +279,21 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       status,
     };
   };
+  // Owners see everyone, with each guest's run. A guest sees the owners and the
+  // other guests of its own run. Each list marks the recipient's own entry.
   const presence = () => {
     for (const [peer, access] of peers) {
-      let count = 0;
-      for (const other of peers.values())
-        if (access.role === "owner" || visible(other, access.run)) count++;
-      send(peer, { count });
+      const people = [];
+      for (const [other, them] of peers) {
+        if (access.role !== "owner" && them.role !== "owner" && them.run !== access.run) continue;
+        people.push({
+          name: them.name,
+          role: them.role,
+          ...(them.run && access.role === "owner" ? { run: them.run } : {}),
+          ...(other === peer ? { self: true } : {}),
+        });
+      }
+      send(peer, { count: people.length, people });
     }
   };
   // Remove a guest whose share no longer grants access. Its pending edits stay
@@ -355,6 +364,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
         if (!share) return peer.close(closeRevoked, "Access revoked");
         sockets.emit("connection", peer, {
           role: share.role,
+          name: share.label,
           run: share.run,
           share: share.id,
           head: run.runs.get(share.run).revision,
@@ -374,7 +384,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     )
       return socket.destroy();
     sockets.handleUpgrade(req, socket, head, (peer) =>
-      sockets.emit("connection", peer, { role: "owner" }),
+      sockets.emit("connection", peer, { role: "owner", name: "Owner" }),
     );
   });
   sockets.on("connection", (peer, access) => {
