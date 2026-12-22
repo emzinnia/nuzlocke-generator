@@ -23,18 +23,21 @@ export class NuzlockeError extends Error {
     this.key = key;
   }
 }
-export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1") {
+// On a hosted server, pass { key } with the owner key; it is sent as a bearer token.
+export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1", { key: ownerKey } = {}) {
+  const auth = ownerKey ? { Authorization: "Bearer " + ownerKey } : {};
   const root = base.replace(/\/$/, "");
   function path(template, id) {
     if (id !== "red" && !/^[a-f0-9-]{36}$/.test(id)) throw new TypeError("Invalid run ID.");
     return template.replace(":id", id);
   }
   async function request(route, input, key) {
-    const options = {};
+    const options = { headers: { ...auth } };
     if (input !== undefined) {
       const binary = input instanceof Uint8Array;
       options.method = "POST";
       options.headers = {
+        ...auth,
         "Content-Type": binary ? "application/octet-stream" : "application/json",
       };
       if (key) options.headers["Idempotency-Key"] = key;

@@ -116,8 +116,20 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       linked = null;
     }
     // A guest's copy holds only its shared run, which may not have arrived yet.
-    const current = views.get(active) ?? views.get("red") ?? views.values().next().value;
-    if (!current) return;
+    const current =
+      views.get(active) ??
+      views.get("red") ??
+      [...views.values()].find((v) => !v.run.deleted) ??
+      views.values().next().value;
+    // A new hosted owner starts with no runs; a guest waits for its run.
+    if (!current) {
+      const owner = !document.body.dataset.guest;
+      get("main").hidden = true;
+      get("#empty").hidden = !owner;
+      get("#switch span").textContent = owner ? "Nuzlockes" : "Joining…";
+      if (library.open) paint();
+      return;
+    }
     const run = current.run;
     display(current);
     const label = gameTitle(run.game, run.customGame);

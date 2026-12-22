@@ -6,6 +6,8 @@ import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
 import { outputStore, serveOutputs } from "./stream-server.mjs";
 import { apiMiddleware } from "./http-api.mjs";
+import { access, owned, ownerKey, superuser, visible } from "./access.mjs";
+export { access, owned, ownerKey, superuser, visible };
 import { inverse } from "./src/reverse.ts";
 import { memberById } from "./src/positions.ts";
 import { initial } from "./src/run.ts";
@@ -67,6 +69,13 @@ export function openRun(path) {
   const shareReceipt = db.prepare("SELECT fingerprint,reply FROM share_requests WHERE key=?");
   const rememberShare = db.prepare("INSERT INTO share_requests VALUES(?,?,?)");
   const digest = (secret) => createHash("sha256").update(secret).digest("hex");
+  // On a hosted server, each run belongs to the owner key that created it.
+  // Runs with no row, such as Red, belong only to a local superuser.
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS run_owners(run TEXT PRIMARY KEY, owner TEXT NOT NULL) STRICT",
+  );
+  const ownerOf = db.prepare("SELECT owner FROM run_owners WHERE run=?");
+  const claim = db.prepare("INSERT INTO run_owners VALUES(?,?)");
   const outputs = outputStore(db);
   const receipt = db.prepare("SELECT * FROM api_requests WHERE key=?");
   const rememberRequest = db.prepare("INSERT INTO api_requests VALUES(?,?,?,?,?)");
@@ -197,7 +206,12 @@ export function openRun(path) {
         return { revision, id, action: action ?? "set", member, field, ref };
       });
     },
-    submit(edit, request, publish) {
+    // The SHA-256 of an owner key, or undefined for a run no key owns.
+    owner(runId) {
+      return ownerOf.get(runId)?.owner;
+    },
+    ownerHash: digest,
+    submit(edit, request, publish, owner) {
       if (!validChange(edit)) return "invalid";
       const { id, member, field, value, base } = edit;
       const body = JSON.stringify(
@@ -230,6 +244,7 @@ export function openRun(path) {
       try {
         if (next.deleted && !current?.deleted) outputs.withdraw(next.id);
         append.run(next.revision, id, body);
+        if (owner && edit.action === "create") claim.run(next.id, owner);
         if (request)
           rememberRequest.run(request.key, request.fingerprint, id, next.id, next.revision);
         if (edit.action === "reverse") consume.run(edit.ref);
@@ -251,26 +266,36 @@ export function openRun(path) {
 }
 
 export const shareProtocol = "nuzlocke.share.";
+export const ownerProtocol = "nuzlocke.owner.";
 // Close codes the client treats as final rather than as a dropped connection.
 export const closeRevoked = 4403;
 const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
-
-export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
+export function attach(
+  http,
+  path = process.env.RUN_DB || resolve(".local/red.sqlite"),
+  { hosted = process.env.HOSTED === "1" } = {},
+) {
   const run = openRun(path);
-  const streams = serveOutputs(http, run, path === resolve(".local/red.sqlite") ? 49764 : 0);
-  // Owners see every run. A guest peer sees one run through its share and
-  // tracks its own head, because global revisions skip other runs' edits.
+  const streams = serveOutputs(
+    http,
+    run,
+    !hosted && path === resolve(".local/red.sqlite") ? 49764 : 0,
+  );
+  // A scoped peer tracks its own head, because global revisions skip the
+  // edits of runs it cannot see.
   const peers = new Map();
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: 4 * 1024 * 1024,
-    handleProtocols: (offered) => [...offered].find((p) => p.startsWith(shareProtocol)) ?? false,
+    handleProtocols: (offered) =>
+      [...offered].find((p) => p.startsWith(shareProtocol) || p.startsWith(ownerProtocol)) ??
+      false,
   });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };
   const incremental = new WeakSet();
-  const visible = (access, runId) => access.role === "owner" || access.run === runId;
+  const can = (a, runId) => visible(run, a, runId);
   const update = (edit, status) => {
     const changed = run.runs.get(target(edit));
     return {
@@ -279,17 +304,22 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       status,
     };
   };
-  // Owners see everyone, with each guest's run. A guest sees the owners and the
-  // other guests of its own run. Each list marks the recipient's own entry.
+  // Whether a can see b in its presence list.
+  const sees = (a, b) => {
+    if (superuser(a)) return true;
+    if (a.role === "owner")
+      return b.role === "owner" ? !superuser(b) && b.owner === a.owner : can(a, b.run);
+    return b.role === "owner" ? can(b, a.run) : b.run === a.run;
+  };
   const presence = () => {
-    for (const [peer, access] of peers) {
+    for (const [peer, a] of peers) {
       const people = [];
-      for (const [other, them] of peers) {
-        if (access.role !== "owner" && them.role !== "owner" && them.run !== access.run) continue;
+      for (const [other, b] of peers) {
+        if (!sees(a, b)) continue;
         people.push({
-          name: them.name,
-          role: them.role,
-          ...(them.run && access.role === "owner" ? { run: them.run } : {}),
+          name: b.name,
+          role: b.role,
+          ...(b.run && a.role === "owner" ? { run: b.run } : {}),
           ...(other === peer ? { self: true } : {}),
         });
       }
@@ -306,24 +336,27 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     const runId = target(edit);
     streams.publish(runId);
     let full, compact;
-    for (const [peer, access] of peers) {
-      if (peer.readyState !== WebSocket.OPEN || !visible(access, runId)) continue;
-      if (access.role !== "owner") {
-        if (!run.active(access.share)) {
-          expel(peer);
-          continue;
-        }
+    for (const [peer, a] of peers) {
+      if (peer.readyState !== WebSocket.OPEN) continue;
+      if (a.share && !run.active(a.share)) {
+        if (a.run === runId) expel(peer);
+        continue;
+      }
+      if (!can(a, runId)) continue;
+      if (!superuser(a)) {
         if (!incremental.has(peer)) continue;
-        // A create is owner-only, so a guest only ever receives deltas.
+        const current = run.runs.get(runId);
         peer.send(
           JSON.stringify({
             id: edit.id,
             status: "accepted",
-            after: access.head,
-            delta: { previous, revision: run.revision, edit },
+            after: a.head,
+            ...(edit.action === "create"
+              ? { others: [current] }
+              : { delta: { previous, revision: run.revision, edit } }),
           }),
         );
-        access.head = run.revision;
+        a.head = run.revision;
         continue;
       }
       if (incremental.has(peer) && edit.action !== "create") {
@@ -340,7 +373,7 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     }
   };
   const revoke = (shareId) => {
-    for (const [peer, access] of peers) if (access.share === shareId) expel(peer);
+    for (const [peer, a] of peers) if (a.share === shareId) expel(peer);
     presence();
   };
   http.on("upgrade", (req, socket, head) => {
@@ -350,51 +383,65 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     const offered = req.headers["sec-websocket-protocol"]
       ?.split(",")
       .map((p) => p.trim())
-      .find((p) => p.startsWith(shareProtocol));
+      .find((p) => p.startsWith(shareProtocol) || p.startsWith(ownerProtocol));
     if (offered) {
-      // A guest must open the page from the same origin it syncs with.
+      // A keyed client must open the page from the same origin it syncs with.
       let same = false;
       try {
         same = new URL(origin).host === host;
       } catch {}
       if (!same) return socket.destroy();
+      if (offered.startsWith(ownerProtocol)) {
+        const key = ownerKey(offered.slice(ownerProtocol.length));
+        if (!key) return socket.destroy();
+        const a = access(run, "owner", { owner: run.ownerHash(key) });
+        a.head = Math.max(0, ...owned(run, a).map((r) => r.revision));
+        return sockets.handleUpgrade(req, socket, head, (peer) =>
+          sockets.emit("connection", peer, a),
+        );
+      }
       const share = run.grant(offered.slice(shareProtocol.length));
       return sockets.handleUpgrade(req, socket, head, (peer) => {
         // Accept, then close with a final code so the client stops retrying.
         if (!share) return peer.close(closeRevoked, "Access revoked");
-        sockets.emit("connection", peer, {
-          role: share.role,
-          name: share.label,
-          run: share.run,
-          share: share.id,
-          head: run.runs.get(share.run).revision,
-        });
+        sockets.emit(
+          "connection",
+          peer,
+          access(run, share.role, {
+            name: share.label,
+            run: share.run,
+            share: share.id,
+            head: run.runs.get(share.run).revision,
+          }),
+        );
       });
     }
-    // Never accept cross-site or remote owner connections.
+    // A hosted server has no superuser. Locally, never accept cross-site or
+    // remote superuser connections.
     const allowed = [
       `http://localhost:${http.address().port}`,
       `http://127.0.0.1:${http.address().port}`,
       "https://v2.nuzlocke-generator.localhost",
     ];
     if (
+      hosted ||
       !loopback.includes(req.socket.remoteAddress) ||
       !allowed.includes(origin) ||
       (new URL(origin).host !== host && origin !== allowed[2])
     )
       return socket.destroy();
     sockets.handleUpgrade(req, socket, head, (peer) =>
-      sockets.emit("connection", peer, { role: "owner", name: "Owner" }),
+      sockets.emit("connection", peer, access(run, "owner")),
     );
   });
-  sockets.on("connection", (peer, access) => {
-    peers.set(peer, access);
+  sockets.on("connection", (peer, a) => {
+    peers.set(peer, a);
     peer.on("error", () => peer.terminate());
     peer.on("close", () => {
       peers.delete(peer);
       presence();
     });
-    if (access.role === "owner") {
+    if (superuser(a)) {
       // Keep state for existing single-run clients while they finish syncing.
       send(peer, {
         state: run.state,
@@ -404,10 +451,10 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       });
     } else {
       send(peer, {
-        scope: { run: access.run, role: access.role },
-        others: [run.runs.get(access.run)],
+        scope: a.role === "owner" ? { role: "owner" } : { run: a.run, role: a.role },
+        others: owned(run, a),
         protocol: editProtocol,
-        head: access.head,
+        head: a.head,
       });
     }
     presence();
@@ -424,29 +471,34 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
           peer,
           !incremental.has(peer)
             ? { pong: true }
-            : { pong: true, head: access.role === "owner" ? run.revision : access.head },
+            : { pong: true, head: superuser(a) ? run.revision : a.head },
         );
-      if (access.role !== "owner") {
-        if (!run.active(access.share)) return expel(peer);
+      if (!superuser(a)) {
+        if (a.share && !run.active(a.share)) return expel(peer);
         if (!edit || typeof edit !== "object" || typeof edit.id !== "string")
           return peer.close(1008);
         const runId = edit.action === "create" ? undefined : target(edit);
-        // Guests may edit their run, but never create, delete or restore runs.
-        if (
-          access.role !== "editor" ||
-          runId !== access.run ||
-          ["create", "delete", "restore"].includes(edit.action)
-        )
+        // Owners may create runs and edit their own. Guests may edit their
+        // run, but never create, delete or restore runs.
+        const allowed =
+          a.role === "owner"
+            ? runId === undefined || can(a, runId)
+            : a.role === "editor" &&
+              runId === a.run &&
+              !["create", "delete", "restore"].includes(edit.action);
+        if (!allowed) {
+          const replyRun = a.run ?? runId ?? edit.id;
           return send(peer, {
             id: edit.id,
             status: "forbidden",
-            runId: access.run,
-            revision: run.runs.get(access.run).revision,
+            runId: replyRun,
+            revision: can(a, replyRun) ? run.runs.get(replyRun).revision : 0,
           });
+        }
       }
       let status;
       try {
-        status = run.submit(edit, undefined, publish);
+        status = run.submit(edit, undefined, publish, a.owner);
       } catch (error) {
         console.error("Run write failed", error);
         return peer.close(1011);
@@ -455,7 +507,12 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       if (status === "accepted") return;
       if (!incremental.has(peer)) return send(peer, update(edit, status));
       const runId = target(edit);
-      send(peer, { id: edit.id, status, runId, revision: run.runs.get(runId).revision });
+      send(peer, {
+        id: edit.id,
+        status,
+        runId,
+        revision: can(a, runId) ? run.runs.get(runId).revision : 0,
+      });
     });
   });
   http.once("close", () => {
@@ -463,5 +520,16 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     sockets.close();
     run.close();
   });
-  return apiMiddleware(http, run, publish, streams, revoke);
+  // HTTP callers authenticate the same way: a local superuser where allowed,
+  // otherwise an owner key as a bearer token.
+  const authorize = (req, isLocal) => {
+    const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (bearer !== undefined) {
+      const key = ownerKey(bearer);
+      if (!key) return;
+      return access(run, "owner", { owner: run.ownerHash(key) });
+    }
+    if (!hosted && isLocal) return access(run, "owner");
+  };
+  return apiMiddleware(http, run, publish, streams, revoke, authorize, hosted);
 }

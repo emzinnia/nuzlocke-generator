@@ -2,7 +2,7 @@
 
 Start the local preview with `npm start` from the v2 worktree using Node 24. The base URL is `https://v2.nuzlocke-generator.localhost/api/v1`. For a Node client, use `node --use-system-ca` if the Portless certificate is trusted in the system keychain.
 
-This API is for a trusted local machine. It has no accounts. Local processes can read and change **every run**, including Trash. [Invite links](#shared-runs) are the only way to give someone else access, and each one covers a single run over the sync socket. HTTP handlers require loopback, a local Host, and same-origin browser requests. Use a local process or the editor itself. Do not expose the preview through a tunnel or public reverse proxy. Keep access to the local API out of untrusted webpages and review an agent's requested actions before giving it write access.
+Runs belong to an owner. On a **local server**, the machine running it is the owner of every run, including Trash: HTTP handlers require loopback, a local Host and same-origin browser requests. Do not expose a local server through a tunnel or public reverse proxy. On a **hosted server** (`HOSTED=1`), nobody is trusted by address. Each browser keeps an owner key, a 32-character base64url secret, and sees only the runs that key created. Send it as `Authorization: Bearer <key>`, or pass `createClient(base, { key })`. [Invite links](#shared-runs) give someone else access to a single run. Keep owner keys secret and review an agent's requested actions before giving it write access.
 
 ## JavaScript client
 
@@ -144,7 +144,7 @@ const state = await editor.stream(true);
 
 ## Shared runs
 
-An invite gives one person access to one run without an account. An **editor** can change that run. A **viewer** can only read it. Neither can create, delete or restore runs, or see any other run. Only local clients can manage invites.
+An invite gives one person access to one run without an account. Only that run's owner can manage its invites: the local machine, or the owner key that created the run. An **editor** can change that run. A **viewer** can only read it. Neither can create, delete or restore runs, or see any other run. Only local clients can manage invites.
 
 ```js
 const { share, secret } = await api.changeAccess(id, { action: "invite", role: "editor", label: "Sam" });
@@ -159,6 +159,8 @@ await api.changeAccess(id, { action: "revoke", share: share.id });
 | POST /runs/:id/access `{"action":"revoke","share":"<id>"}` | 200 with `{status:"revoked", share}`. Connected guests using that share are disconnected. Revoking again returns the same share. |
 
 The server stores only a hash of each secret, so the 201 reply is the only time it's returned. Retrying an invite with the same `Idempotency-Key` and body returns 200, `status: "duplicate"` and the same secret, even after a restart. Reusing the key with a different body returns 409. Expect 404 for a missing or deleted run, or a share that belongs to another run.
+
+**Owner socket.** On a hosted server, the editor offers the subprotocol `nuzlocke.owner.<key>` from the page's own origin. The first message has `scope: {role: "owner"}` and that key's runs in `others`. Creating a run over this socket assigns it to the key. Publications carry `after`, as for guests. Edits to runs the key doesn't own return `forbidden` with revision 0. Connections without a key are refused. OBS sources are local only and return 403.
 
 **Sync socket.** A guest opens `/sync` from the page's own origin and offers the WebSocket subprotocol `nuzlocke.share.<secret>`. The first message has `scope: {run, role}`, the run in `others`, `protocol` and `head`. It never includes `state` or other runs. Each publication carries `after`, the revision the guest last received, because revisions are global and skip other runs' edits. A ping returns that same per-guest `head`. An edit outside the role or run returns `{id, status: "forbidden", runId, revision}` and changes nothing. A revoked, unknown or deleted share closes with code 4403. Clients should keep pending edits locally and stop reconnecting.
 

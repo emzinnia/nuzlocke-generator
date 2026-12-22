@@ -17,7 +17,8 @@ import { themeSettings } from "./ui/theme.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
 import { navigation } from "./navigation.ts";
-import { session, type Person, type Role, type View } from "./sync.ts";
+import { session, type Person, type Role, type Scope, type View } from "./sync.ts";
+import { hosted, ownerKey } from "./owner-key.ts";
 import { sharePanel } from "./share-panel.ts";
 import { linkedSecret } from "./share-client.ts";
 import { maxCause } from "./red/journey.ts";
@@ -60,7 +61,8 @@ download.onclick = async () => {
 const secret = linkedSecret();
 let role: Role | undefined;
 if (secret) document.body.dataset.guest = "editor";
-function joined(scope: { role: Role }) {
+function joined(scope: Scope) {
+  if (scope.role === "owner") return;
   role = scope.role;
   document.body.dataset.guest = role;
   if (view) display(view);
@@ -252,7 +254,11 @@ session(
   library.refresh,
   edits.record,
   waitingForStorage,
-  secret ? { secret, scope: joined } : undefined,
+  secret
+    ? { kind: "share", secret, scope: joined }
+    : hosted
+      ? { kind: "owner", secret: ownerKey(), scope: joined }
+      : undefined,
 )
   .then((value) => {
     clearTimeout(startupTimer);
@@ -265,9 +271,12 @@ session(
       }),
     };
     if (!secret) {
-      streamPanel(() => view, style, changes);
       sharePanel(() => view, changes);
-      find<HTMLButtonElement>("#open-stream").disabled = false;
+      // OBS sources run on the owner's own machine, so a hosted page has none.
+      if (!hosted) {
+        streamPanel(() => view, style, changes);
+        find<HTMLButtonElement>("#open-stream").disabled = false;
+      } else find("#open-stream").hidden = true;
       find<HTMLButtonElement>("#open-share").disabled = false;
     }
     window.dispatchEvent(new Event("nuzlocke:ready"));
