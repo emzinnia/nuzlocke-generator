@@ -2,16 +2,13 @@ import * as React from "react";
 import {
     Generation,
     Styles,
-    handleMovesGenerationsExceptions,
     getMoveType,
     typeToColor,
     getContrastColor,
-    Types,
 } from "utils";
 import { Pokemon } from "models";
 import { connect } from "store/reactZustand";
 import { State } from "state";
-import { noop } from "redux-saga/utils";
 import * as ReactDOMServer from "react-dom/server";
 
 export interface MovesProps {
@@ -65,9 +62,6 @@ export const Move = ({
         </div>
     );
 
-export const getMapMove = (moveMap, move) =>
-    moveMap?.find((m) => m.move === move);
-
 export class MovesBase extends React.Component<MovesProps> {
     private generateMoves(moves: MovesProps["moves"]) {
         const {
@@ -80,18 +74,8 @@ export class MovesBase extends React.Component<MovesProps> {
         if (!moves) return null;
 
         return moves.map((move, index) => {
-            let customMove;
-            try {
-                customMove = getMapMove(customMoveMap, move);
-            } catch {
-                noop();
-            }
             move = move.trim();
-            const type = handleMovesGenerationsExceptions({
-                move: move,
-                generation: this.props.generation,
-                originalType: customMove?.type || getMoveType(move),
-            });
+            const type = getMoveType(move, this.props.generation, customMoveMap);
             return (
                 <Move
                     key={index}

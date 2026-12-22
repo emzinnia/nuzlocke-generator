@@ -470,10 +470,8 @@ export function PokemonMoveInput({
     selectedId,
 }: PokemonInputProps) {
     const dispatch = useDispatch();
-    const getCustomMoveType = useMemo(
-        () => (v: string) => customMoveMap?.find((m) => m?.move === v)?.type,
-        [customMoveMap],
-    );
+    const game = useSelector<State, State["game"]>(state => state.game);
+    const generation = getGameGeneration(game.name);
     const values = Array.isArray(value) ? value.map(String) : [];
     const moveSuggestionListId = `move-suggestions-${selectedId || "pokemon"}`;
     const moveSuggestions = useMemo(() => {
@@ -495,15 +493,7 @@ export function PokemonMoveInput({
     const getMoveColor = (move: string) => {
         if (!move.trim()) return undefined;
 
-        return (
-            typeToColor(
-                (getCustomMoveType(move) ||
-                    getMoveType(move.trim())) as Parameters<
-                    typeof typeToColor
-                >[0],
-                customTypes,
-            ) || undefined
-        );
+        return typeToColor(getMoveType(move, generation, customMoveMap), customTypes) || undefined;
     };
     const updateMoveSlot =
         (index: number) => (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -575,7 +565,7 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
     const customMoveMap = useSelector<State, State["customMoveMap"]>(
         (state) => state.customMoveMap,
     );
-    const _customTypes = useSelector<State, State["customTypes"]>(
+    const customTypes = useSelector<State, State["customTypes"]>(
         (state) => state.customTypes,
     );
     const { dispatch, getState } = useStore();
@@ -609,6 +599,7 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
         setEdit,
         edit,
         customMoveMap,
+        customTypes,
     });
     return (
         <div

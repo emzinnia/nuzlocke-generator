@@ -1,6 +1,6 @@
 import * as React from "react";
-import { fireEvent, render, screen } from "utils/testUtils";
-import { selectPokemon } from "actions";
+import { act, fireEvent, render, screen } from "utils/testUtils";
+import { editGame, selectPokemon } from "actions";
 import { store } from "store";
 import { CurrentPokemonInput, PokemonTextInput, PokemonMoveInput } from "../CurrentPokemonInput";
 
@@ -49,6 +49,31 @@ describe("<PokemonTextInput />", () => {
 });
 
 describe("<PokemonMoveInput />", () => {
+    it("recolors existing moves when the game's generation changes", () => {
+        const original = store.getState().game;
+        const member = store.getState().pokemon[0];
+        store.dispatch(selectPokemon(member.id));
+        store.dispatch(editGame({ name: "Crystal" }));
+        const { unmount } = render(
+            <CurrentPokemonInput
+                key="moves"
+                type="moves"
+                inputName="moves"
+                labelName="Moves"
+                value={["Charm"]}
+            />,
+        );
+        try {
+            const slot = screen.getByLabelText("Move 1") as HTMLInputElement;
+            expect(slot.style.backgroundColor).toBe("rgb(225, 227, 211)");
+            act(() => { store.dispatch(editGame({ name: "X" })); });
+            expect(slot.style.backgroundColor).toBe("rgb(240, 199, 229)");
+        } finally {
+            unmount();
+            store.dispatch(editGame(original));
+        }
+    });
+
     it("attaches standard and custom move suggestions to the move input", () => {
         const { container } = render(
             <PokemonMoveInput
