@@ -1,6 +1,6 @@
 # Image rendering
 
-The [standalone engine](../src/renderer/index.ts) accepts a resolved scene. The caller owns layout, field visibility and when to request a frame. The [team preview](../src/result.ts) uses it to render the active party. [Real-time collaboration](build-order.md#real-time-collaboration-proof) remains the first product milestone.
+The [standalone engine](../src/renderer/index.ts) accepts a resolved scene. The caller owns layout, field visibility and when to request a frame. The [team preview](../src/result.ts) uses it to render the active party. [Real-time collaboration](build-order.md#real-time-collaboration-proof) remains the first product milestone. Image export is [step 2](build-order.md#build-order), ahead of the library and tracker, because broken and blurry downloads are the most common v1 complaint.
 
 ## Using the engine
 
