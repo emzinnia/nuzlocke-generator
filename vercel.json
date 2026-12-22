@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "VITE_HOSTED=1 npm run build",
+  "buildCommand": "VITE_HOSTED=1 npm run build && npm run build:server",
   "outputDirectory": "dist",
   "regions": [
     "iad1"
@@ -10,8 +10,8 @@
   "functions": {
     "api/server.mjs": {
       "maxDuration": 800,
-      "includeFiles": "{docs/api.md,api/client.mjs}",
-      "excludeFiles": "{.local/**,src/img/**,src/assets/**,**/*.map}"
+      "includeFiles": "build/**",
+      "excludeFiles": "{.local/**,src/**,**/*.map}"
     }
   },
   "rewrites": [

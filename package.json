@@ -11,7 +11,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node --test tests/*.browser.mjs",
     "build:renderer": "vite build --config vite.renderer.config.js",
-    "start": "npm run build && portless v2.nuzlocke-generator --no-worktree vite preview src"
+    "start": "npm run build && portless v2.nuzlocke-generator --no-worktree vite preview src",
+    "build:server": "vite build --config vite.server.config.js && mkdir -p build/api build/docs && cp api/client.mjs build/api/ && cp docs/api.md build/docs/"
   },
   "devDependencies": {
     "playwright": "^1.57.0",

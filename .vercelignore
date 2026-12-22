@@ -3,4 +3,5 @@
 .env*
 !.env.example
 dist
+build
 node_modules
