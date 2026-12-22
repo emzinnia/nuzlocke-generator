@@ -1,6 +1,6 @@
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "utils/testUtils";
+import { act, fireEvent, render, screen, waitFor, within } from "utils/testUtils";
 import { CurrentPokemonEditBase, EvolutionSelection, getEvolutionOptions } from "../CurrentPokemonEdit";
 import { Pokemon } from "models";
 import { generateEmptyPokemon, Forme } from "utils";
@@ -88,12 +88,13 @@ describe("<CurrentPokemonEdit />", () => {
                 <Provider store={store}>{children}</Provider>
             ),
         });
-        expect(screen.getByRole("option", { name: "Team" })).toBeDefined();
-        expect(screen.queryByRole("option", { name: "Armory" })).toBeNull();
+        const status = () => within(screen.getByLabelText("Status"));
+        expect(status().getByRole("option", { name: "Team" })).toBeDefined();
+        expect(status().queryByRole("option", { name: "Armory" })).toBeNull();
         rerender(
             renderWithBoxes([...boxes, { id: 3, position: 3, name: "Armory" }]),
         );
-        expect(screen.getByRole("option", { name: "Armory" })).toBeDefined();
+        expect(status().getByRole("option", { name: "Armory" })).toBeDefined();
     });
 
     it("updates both species and typing in one edit when evolving in an older game", () => {
