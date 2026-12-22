@@ -51,7 +51,7 @@ function reply(res, value, status = 200, mime = "application/json; charset=utf-8
   res.end(mime.startsWith("application/json") ? JSON.stringify(value) : value);
 }
 
-export function apiMiddleware(http, db, publish, streams) {
+export function apiMiddleware(http, db, publish, streams, revoke = () => {}) {
   async function handle(req, res) {
     if (!local(req, http.address().port)) throw new ApiError("Local clients only.", 403);
     const url = new URL(req.url, "http://localhost");
@@ -124,6 +124,7 @@ export function apiMiddleware(http, db, publish, streams) {
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
       if (resource === "guide") return reply(res, guide(run()));
+      if (resource === "access") return reply(res, { shares: db.shares(run().id) });
       if (resource === "export") {
         const current = run();
         res.setHeader("Content-Disposition", 'attachment; filename="' + current.id + '.nuz"');
@@ -138,6 +139,7 @@ export function apiMiddleware(http, db, publish, streams) {
       const { analysis } = await import("./src/api-analysis.ts");
       return reply(res, analysis(run(), data));
     }
+    if (resource === "access") return reply(res, ...changeAccess(req, path, bytes, data));
     // No awaits between comparing the current revision and committing the change.
     const key = req.headers["idempotency-key"];
     let request;
@@ -192,6 +194,34 @@ export function apiMiddleware(http, db, publish, streams) {
       { status, id: edit.id, revision: current.revision, run: current },
       edit.action === "create" ? 201 : 200,
     );
+  }
+  function changeAccess(req, path, bytes, data) {
+    const current = db.runs.get(/^\/runs\/([^/]+)/.exec(path)[1]);
+    if (!current || current.deleted) throw new ApiError("Run not found.", 404);
+    if (data.action === "revoke") {
+      const share = db.revoke(current.id, data.share);
+      if (!share) throw new ApiError("Share not found.", 404);
+      revoke(share.id);
+      return [{ status: "revoked", share }];
+    }
+    if (data.action !== "invite") throw new ApiError("Action must be invite or revoke.");
+    if (!["editor", "viewer"].includes(data.role))
+      throw new ApiError("Role must be editor or viewer.");
+    const label = data.label ?? (data.role === "editor" ? "Editor" : "Viewer");
+    if (typeof label !== "string" || !label.trim() || label.trim().length > 40)
+      throw new ApiError("Label must be 1 to 40 characters.");
+    const key = req.headers["idempotency-key"];
+    let request;
+    if (key !== undefined) {
+      if (!/^[\w.:-]{1,128}$/.test(key)) throw new ApiError("Invalid Idempotency-Key.");
+      if (db.receipt(key) || db.outputs.receipt(key))
+        throw new ApiError("Idempotency key already used.", 409);
+      const fingerprint = createHash("sha256").update(path + "\n").update(bytes).digest("hex");
+      request = { key, fingerprint };
+    }
+    const { status, share, secret } = db.invite(current.id, data.role, label.trim(), request);
+    if (status === "reused") throw new ApiError("Idempotency key reused with different input.", 409);
+    return [{ status, share, secret }, status === "accepted" ? 201 : 200];
   }
   return (req, res, next) => {
     if (!req.url?.startsWith("/api/")) return next();

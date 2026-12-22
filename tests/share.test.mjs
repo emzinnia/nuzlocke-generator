@@ -1,0 +1,277 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { WebSocket } from "ws";
+import { createClient } from "../api/client.mjs";
+import { attach, closeRevoked, shareProtocol } from "../server.mjs";
+import { editProtocol } from "../src/publication.ts";
+
+async function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-share-"));
+  let http, origin;
+  const sockets = new Set();
+  async function start() {
+    http = createServer();
+    http.on("request", attach(http, join(dir, "db.sqlite")));
+    http.listen(0, "127.0.0.1");
+    await once(http, "listening");
+    origin = "http://127.0.0.1:" + http.address().port;
+  }
+  async function stop() {
+    for (const s of sockets) s.terminate();
+    if (http.listening) await new Promise((r) => http.close(r));
+  }
+  await start();
+  t.after(async () => {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // Collect messages from the first one on, so no publication can be missed.
+  function connect(secret, from = origin) {
+    const socket = new WebSocket(
+      origin.replace("http", "ws") + "/sync",
+      secret ? [shareProtocol + secret] : [],
+      { origin: from },
+    );
+    sockets.add(socket);
+    const inbox = [];
+    const waiters = [];
+    socket.on("message", (raw) => {
+      inbox.push(JSON.parse(raw.toString()));
+      for (const w of waiters.splice(0)) w();
+    });
+    const closed = new Promise((resolve) => socket.on("close", (code) => resolve(code)));
+    socket.on("error", () => {});
+    async function next(match, timeout = 2000) {
+      const deadline = Date.now() + timeout;
+      for (;;) {
+        const i = inbox.findIndex(match);
+        if (i !== -1) return inbox.splice(i, 1)[0];
+        const left = deadline - Date.now();
+        if (left <= 0) throw new Error("No matching message");
+        await Promise.race([
+          new Promise((r) => waiters.push(r)),
+          new Promise((r) => setTimeout(r, left)),
+        ]);
+      }
+    }
+    async function open() {
+      const hello = await next((m) => m.protocol === editProtocol);
+      socket.send(JSON.stringify(editProtocol));
+      return hello;
+    }
+    return { socket, inbox, next, open, closed, send: (edit) => socket.send(JSON.stringify(edit)) };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 150));
+  return {
+    api: () => createClient(origin + "/api/v1"),
+    connect,
+    settle,
+    restart: async () => {
+      await stop();
+      await start();
+    },
+  };
+}
+
+const rename = (run, title) => ({
+  action: "rename",
+  id: crypto.randomUUID(),
+  runId: run.id,
+  title,
+  base: run.titleVersion ?? "",
+});
+
+test("an editor invite sees and edits only its run", async (t) => {
+  const { api, connect, settle } = await fixture(t);
+  const client = api();
+  const { run: shared } = await client.create({ title: "Shared" });
+  const invite = await client.changeAccess(shared.id, {
+    action: "invite",
+    role: "editor",
+    label: "Sam",
+  });
+  assert.equal(invite.status, "accepted");
+  assert.match(invite.secret, /^[\w-]{32}$/);
+
+  const owner = connect();
+  await owner.open();
+  const editor = connect(invite.secret);
+  const hello = await editor.open();
+  assert.deepEqual(hello.scope, { run: shared.id, role: "editor" });
+  assert.equal(hello.state, undefined, "a guest never receives Red");
+  assert.deepEqual(
+    hello.others.map((r) => r.id),
+    [shared.id],
+  );
+  assert.equal(hello.head, shared.revision);
+
+  // Edits to another run never reach the guest.
+  const red = await client.get("red");
+  await client.command(red, { action: "rename", title: "Private" });
+  await owner.next((m) => m.status === "accepted");
+  await settle();
+  assert.equal(
+    editor.inbox.filter((m) => m.status === "accepted").length,
+    0,
+    "no publication for an unrelated run",
+  );
+
+  // The guest checks continuity against the last revision it received.
+  const edit = rename(shared, "Shared together");
+  editor.send(edit);
+  const mine = await editor.next((m) => m.id === edit.id);
+  assert.equal(mine.after, shared.revision);
+  assert.equal(mine.delta.edit.title, "Shared together");
+  const seen = await owner.next((m) => m.id === edit.id);
+  assert.equal(seen.delta.revision, mine.delta.revision);
+
+  const latest = await client.get(shared.id);
+  await client.command(latest, { action: "rename", title: "Owner title" });
+  const next = await editor.next((m) => m.status === "accepted");
+  assert.equal(next.after, mine.delta.revision);
+
+  editor.send("ping");
+  const pong = await editor.next((m) => m.pong);
+  assert.equal(pong.head, next.delta.revision);
+
+  // Writes outside the run and run-level actions are refused.
+  for (const attempt of [
+    rename(red, "Hijack"),
+    { action: "delete", id: crypto.randomUUID(), runId: shared.id },
+  ]) {
+    editor.send(attempt);
+    const reply = await editor.next((m) => m.id === attempt.id);
+    assert.equal(reply.status, "forbidden");
+    assert.equal(reply.runId, shared.id);
+  }
+  assert.equal((await client.get("red")).title, "Private");
+  assert.ok(!(await client.get(shared.id)).deleted);
+});
+
+test("a viewer can read but never write", async (t) => {
+  const { api, connect } = await fixture(t);
+  const client = api();
+  const { run } = await client.create({ title: "Watch" });
+  const { secret } = await client.changeAccess(run.id, { action: "invite", role: "viewer" });
+  const viewer = connect(secret);
+  const hello = await viewer.open();
+  assert.equal(hello.scope.role, "viewer");
+
+  const attempt = rename(run, "Nope");
+  viewer.send(attempt);
+  assert.equal((await viewer.next((m) => m.id === attempt.id)).status, "forbidden");
+  assert.equal((await client.get(run.id)).title, "Watch");
+
+  await client.command(run, { action: "rename", title: "Live" });
+  const update = await viewer.next((m) => m.status === "accepted");
+  assert.equal(update.delta.edit.title, "Live");
+});
+
+test("revoking an invite disconnects the guest for good", async (t) => {
+  const { api, connect, restart } = await fixture(t);
+  const client = api();
+  const { run } = await client.create({ title: "Revocable" });
+  const { share, secret } = await client.changeAccess(run.id, { action: "invite", role: "editor" });
+
+  const editor = connect(secret);
+  await editor.open();
+  const revoked = await client.changeAccess(run.id, { action: "revoke", share: share.id });
+  assert.equal(revoked.status, "revoked");
+  assert.ok(revoked.share.revoked);
+  assert.equal(await editor.closed, closeRevoked);
+
+  // The same secret is refused after a restart too.
+  await restart();
+  const again = connect(secret);
+  assert.equal(await again.closed, closeRevoked);
+  assert.equal(again.inbox.length, 0, "a revoked guest receives no run data");
+
+  // Unknown secrets get the same final answer.
+  const unknown = connect("x".repeat(32));
+  assert.equal(await unknown.closed, closeRevoked);
+  assert.equal(unknown.inbox.length, 0);
+});
+
+test("invites survive a restart and deleting the run ends them", async (t) => {
+  const { api, connect, restart } = await fixture(t);
+  let client = api();
+  const { run } = await client.create({ title: "Durable" });
+  const { secret } = await client.changeAccess(run.id, { action: "invite", role: "editor" });
+  await restart();
+  client = api();
+  const editor = connect(secret);
+  assert.equal((await editor.open()).scope.run, run.id);
+
+  await client.command(run, { action: "delete" });
+  assert.equal(await editor.closed, closeRevoked);
+});
+
+test("a guest must sync from the origin that served it", async (t) => {
+  const { api, connect } = await fixture(t);
+  const client = api();
+  const { run } = await client.create({ title: "Origin" });
+  const { secret } = await client.changeAccess(run.id, { action: "invite", role: "editor" });
+  const foreign = connect(secret, "https://example.com");
+  const code = await foreign.closed;
+  assert.notEqual(code, closeRevoked);
+  assert.equal(foreign.inbox.length, 0);
+});
+
+test("the access API lists invites without secrets and retries safely", async (t) => {
+  const { api } = await fixture(t);
+  const client = api();
+  const { run } = await client.create({ title: "Listed" });
+  const key = crypto.randomUUID();
+  const first = await client.changeAccess(
+    run.id,
+    { action: "invite", role: "viewer", label: "Stream" },
+    key,
+  );
+  const retry = await client.changeAccess(
+    run.id,
+    { action: "invite", role: "viewer", label: "Stream" },
+    key,
+  );
+  assert.equal(retry.status, "duplicate");
+  assert.equal(retry.secret, first.secret);
+  assert.equal(retry.share.id, first.share.id);
+  await assert.rejects(client.changeAccess(run.id, { action: "invite", role: "editor" }, key), {
+    status: 409,
+  });
+
+  const { shares } = await client.access(run.id);
+  assert.equal(shares.length, 1);
+  assert.deepEqual(Object.keys(shares[0]).sort(), [
+    "created",
+    "id",
+    "label",
+    "revoked",
+    "role",
+    "run",
+  ]);
+  assert.equal(shares[0].label, "Stream");
+  assert.ok(!JSON.stringify(shares).includes(first.secret));
+
+  await assert.rejects(client.changeAccess(run.id, { action: "invite", role: "owner" }), {
+    status: 400,
+  });
+  await assert.rejects(
+    client.changeAccess(run.id, { action: "invite", role: "editor", label: " " }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    client.changeAccess(run.id, { action: "revoke", share: crypto.randomUUID() }),
+    { status: 404 },
+  );
+  // A share for one run cannot be revoked through another.
+  const red = await client.get("red");
+  await assert.rejects(client.changeAccess(red.id, { action: "revoke", share: first.share.id }), {
+    status: 404,
+  });
+});

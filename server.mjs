@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
@@ -45,6 +46,27 @@ export function openRun(path) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS api_requests(key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, edit TEXT NOT NULL, run TEXT NOT NULL, revision INTEGER NOT NULL) STRICT",
   );
+  // Invite links grant one run to a guest. Store only a hash of each secret.
+  // A keyed request keeps its original reply so a retry returns the same link.
+  db.exec(`CREATE TABLE IF NOT EXISTS shares(
+      id TEXT PRIMARY KEY, secret TEXT UNIQUE NOT NULL, run TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('editor','viewer')), label TEXT NOT NULL,
+      created INTEGER NOT NULL, revoked INTEGER
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS shares_by_run ON shares(run, created);
+    CREATE TABLE IF NOT EXISTS share_requests(
+      key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, reply TEXT NOT NULL
+    ) STRICT;`);
+  const addShare = db.prepare("INSERT INTO shares VALUES(?,?,?,?,?,?,NULL)");
+  const listShares = db.prepare(
+    "SELECT id,run,role,label,created,revoked FROM shares WHERE run=? ORDER BY created,id",
+  );
+  const shareBySecret = db.prepare("SELECT id,run,role,label FROM shares WHERE secret=?");
+  const shareById = db.prepare("SELECT id,run,role,label,created,revoked FROM shares WHERE id=?");
+  const revokeShare = db.prepare("UPDATE shares SET revoked=? WHERE id=? AND revoked IS NULL");
+  const shareReceipt = db.prepare("SELECT fingerprint,reply FROM share_requests WHERE key=?");
+  const rememberShare = db.prepare("INSERT INTO share_requests VALUES(?,?,?)");
+  const digest = (secret) => createHash("sha256").update(secret).digest("hex");
   const outputs = outputStore(db);
   const receipt = db.prepare("SELECT * FROM api_requests WHERE key=?");
   const rememberRequest = db.prepare("INSERT INTO api_requests VALUES(?,?,?,?,?)");
@@ -118,6 +140,53 @@ export function openRun(path) {
     receipt(key) {
       return receipt.get(key);
     },
+    // Returns the share and its secret once. A retried request with the same
+    // key and input returns the original reply.
+    invite(runId, role, label, request) {
+      if (request) {
+        const prior = shareReceipt.get(request.key);
+        if (prior)
+          return prior.fingerprint === request.fingerprint
+            ? { status: "duplicate", ...JSON.parse(prior.reply) }
+            : { status: "reused" };
+      }
+      const secret = randomBytes(24).toString("base64url");
+      const share = { id: randomUUID(), run: runId, role, label, created: Date.now(), revoked: null };
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        addShare.run(share.id, digest(secret), runId, role, label, share.created);
+        if (request)
+          rememberShare.run(request.key, request.fingerprint, JSON.stringify({ share, secret }));
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      return { status: "accepted", share, secret };
+    },
+    shares(runId) {
+      return listShares.all(runId).map((row) => ({ ...row }));
+    },
+    revoke(runId, shareId) {
+      const share = shareById.get(shareId);
+      if (!share || share.run !== runId) return;
+      revokeShare.run(Date.now(), shareId);
+      return { ...shareById.get(shareId) };
+    },
+    // Resolve a presented secret to an active share for a run that still exists.
+    grant(secret) {
+      if (typeof secret !== "string" || !/^[\w-]{32}$/.test(secret)) return;
+      const share = shareBySecret.get(digest(secret));
+      if (!share) return;
+      const current = shareById.get(share.id);
+      const run = runs.get(share.run);
+      if (current.revoked !== null || !run || run.deleted) return;
+      return { ...share };
+    },
+    active(shareId) {
+      const share = shareById.get(shareId);
+      return !!share && share.revoked === null && !runs.get(share.run)?.deleted;
+    },
     reversal(runId, editId) {
       const row = lookup.get(editId, runId);
       return row && JSON.parse(row.patch);
@@ -181,14 +250,27 @@ export function openRun(path) {
   };
 }
 
+export const shareProtocol = "nuzlocke.share.";
+// Close codes the client treats as final rather than as a dropped connection.
+export const closeRevoked = 4403;
+const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+
 export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sqlite")) {
   const run = openRun(path);
   const streams = serveOutputs(http, run, path === resolve(".local/red.sqlite") ? 49764 : 0);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
+  // Owners see every run. A guest peer sees one run through its share and
+  // tracks its own head, because global revisions skip other runs' edits.
+  const peers = new Map();
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: 4 * 1024 * 1024,
+    handleProtocols: (offered) => [...offered].find((p) => p.startsWith(shareProtocol)) ?? false,
+  });
   const send = (peer, data) => {
     if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data));
   };
   const incremental = new WeakSet();
+  const visible = (access, runId) => access.role === "owner" || access.run === runId;
   const update = (edit, status) => {
     const changed = run.runs.get(target(edit));
     return {
@@ -197,11 +279,44 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       status,
     };
   };
+  const presence = () => {
+    for (const [peer, access] of peers) {
+      let count = 0;
+      for (const other of peers.values())
+        if (access.role === "owner" || visible(other, access.run)) count++;
+      send(peer, { count });
+    }
+  };
+  // Remove a guest whose share no longer grants access. Its pending edits stay
+  // in that browser so the person can recover them privately.
+  const expel = (peer) => {
+    peers.delete(peer);
+    peer.close(closeRevoked, "Access revoked");
+  };
   const publish = (edit, previous) => {
-    streams.publish(target(edit));
+    const runId = target(edit);
+    streams.publish(runId);
     let full, compact;
-    for (const peer of sockets.clients) {
-      if (peer.readyState !== WebSocket.OPEN) continue;
+    for (const [peer, access] of peers) {
+      if (peer.readyState !== WebSocket.OPEN || !visible(access, runId)) continue;
+      if (access.role !== "owner") {
+        if (!run.active(access.share)) {
+          expel(peer);
+          continue;
+        }
+        if (!incremental.has(peer)) continue;
+        // A create is owner-only, so a guest only ever receives deltas.
+        peer.send(
+          JSON.stringify({
+            id: edit.id,
+            status: "accepted",
+            after: access.head,
+            delta: { previous, revision: run.revision, edit },
+          }),
+        );
+        access.head = run.revision;
+        continue;
+      }
       if (incremental.has(peer) && edit.action !== "create") {
         compact ??= JSON.stringify({
           id: edit.id,
@@ -215,33 +330,76 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       }
     }
   };
-  const presence = () => {
-    for (const peer of sockets.clients) send(peer, { count: sockets.clients.size });
+  const revoke = (shareId) => {
+    for (const [peer, access] of peers) if (access.share === shareId) expel(peer);
+    presence();
   };
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
-    // Never accept cross-site WebSocket requests.
     const origin = req.headers.origin;
     const host = req.headers.host;
+    const offered = req.headers["sec-websocket-protocol"]
+      ?.split(",")
+      .map((p) => p.trim())
+      .find((p) => p.startsWith(shareProtocol));
+    if (offered) {
+      // A guest must open the page from the same origin it syncs with.
+      let same = false;
+      try {
+        same = new URL(origin).host === host;
+      } catch {}
+      if (!same) return socket.destroy();
+      const share = run.grant(offered.slice(shareProtocol.length));
+      return sockets.handleUpgrade(req, socket, head, (peer) => {
+        // Accept, then close with a final code so the client stops retrying.
+        if (!share) return peer.close(closeRevoked, "Access revoked");
+        sockets.emit("connection", peer, {
+          role: share.role,
+          run: share.run,
+          share: share.id,
+          head: run.runs.get(share.run).revision,
+        });
+      });
+    }
+    // Never accept cross-site or remote owner connections.
     const allowed = [
       `http://localhost:${http.address().port}`,
       `http://127.0.0.1:${http.address().port}`,
       "https://v2.nuzlocke-generator.localhost",
     ];
-    if (!allowed.includes(origin) || (new URL(origin).host !== host && origin !== allowed[2]))
+    if (
+      !loopback.includes(req.socket.remoteAddress) ||
+      !allowed.includes(origin) ||
+      (new URL(origin).host !== host && origin !== allowed[2])
+    )
       return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, (peer) => sockets.emit("connection", peer));
+    sockets.handleUpgrade(req, socket, head, (peer) =>
+      sockets.emit("connection", peer, { role: "owner" }),
+    );
   });
-  sockets.on("connection", (peer) => {
+  sockets.on("connection", (peer, access) => {
+    peers.set(peer, access);
     peer.on("error", () => peer.terminate());
-    peer.on("close", presence);
-    // Keep state for existing single-run clients while they finish syncing.
-    send(peer, {
-      state: run.state,
-      others: [...run.runs.values()].filter((r) => r.id !== "red"),
-      protocol: editProtocol,
-      head: run.revision,
+    peer.on("close", () => {
+      peers.delete(peer);
+      presence();
     });
+    if (access.role === "owner") {
+      // Keep state for existing single-run clients while they finish syncing.
+      send(peer, {
+        state: run.state,
+        others: [...run.runs.values()].filter((r) => r.id !== "red"),
+        protocol: editProtocol,
+        head: run.revision,
+      });
+    } else {
+      send(peer, {
+        scope: { run: access.run, role: access.role },
+        others: [run.runs.get(access.run)],
+        protocol: editProtocol,
+        head: access.head,
+      });
+    }
     presence();
     peer.on("message", (raw) => {
       let edit;
@@ -254,8 +412,28 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
       if (edit === "ping")
         return send(
           peer,
-          incremental.has(peer) ? { pong: true, head: run.revision } : { pong: true },
+          !incremental.has(peer)
+            ? { pong: true }
+            : { pong: true, head: access.role === "owner" ? run.revision : access.head },
         );
+      if (access.role !== "owner") {
+        if (!run.active(access.share)) return expel(peer);
+        if (!edit || typeof edit !== "object" || typeof edit.id !== "string")
+          return peer.close(1008);
+        const runId = edit.action === "create" ? undefined : target(edit);
+        // Guests may edit their run, but never create, delete or restore runs.
+        if (
+          access.role !== "editor" ||
+          runId !== access.run ||
+          ["create", "delete", "restore"].includes(edit.action)
+        )
+          return send(peer, {
+            id: edit.id,
+            status: "forbidden",
+            runId: access.run,
+            revision: run.runs.get(access.run).revision,
+          });
+      }
       let status;
       try {
         status = run.submit(edit, undefined, publish);
@@ -275,5 +453,5 @@ export function attach(http, path = process.env.RUN_DB || resolve(".local/red.sq
     sockets.close();
     run.close();
   });
-  return apiMiddleware(http, run, publish, streams);
+  return apiMiddleware(http, run, publish, streams, revoke);
 }

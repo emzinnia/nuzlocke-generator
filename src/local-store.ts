@@ -53,10 +53,11 @@ async function deferUpgrade() {
   });
 }
 
-export async function localStore(blocked: () => void) {
-  const defer = await deferUpgrade();
+// Guests keep each invite's copy in its own database, apart from the owner's runs.
+export async function localStore(blocked: () => void, name = database) {
+  const defer = name === database && (await deferUpgrade());
   // The version may have advanced in another tab since the enumeration.
-  const open = defer ? indexedDB.open(database) : indexedDB.open(database, 2);
+  const open = defer ? indexedDB.open(name) : indexedDB.open(name, 2);
   open.onblocked = blocked;
   open.onupgradeneeded = () => {
     for (const name of open.result.version === 1 ? ["runs"] : stores)

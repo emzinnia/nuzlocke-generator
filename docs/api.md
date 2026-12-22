@@ -2,7 +2,7 @@
 
 Start the local preview with `npm start` from the v2 worktree using Node 24. The base URL is `https://v2.nuzlocke-generator.localhost/api/v1`. For a Node client, use `node --use-system-ca` if the Portless certificate is trusted in the system keychain.
 
-This API is for a trusted local machine. It has no accounts or per-run permissions. Local processes can read and change **every run**, including Trash. HTTP handlers require loopback, a local Host, and same-origin browser requests. Use a local process or the editor itself. Do not expose the preview through a tunnel or public reverse proxy. Keep access to the local API out of untrusted webpages and review an agent's requested actions before giving it write access.
+This API is for a trusted local machine. It has no accounts. Local processes can read and change **every run**, including Trash. [Invite links](#shared-runs) are the only way to give someone else access, and each one covers a single run over the sync socket. HTTP handlers require loopback, a local Host, and same-origin browser requests. Use a local process or the editor itself. Do not expose the preview through a tunnel or public reverse proxy. Keep access to the local API out of untrusted webpages and review an agent's requested actions before giving it write access.
 
 ## JavaScript client
 
@@ -69,6 +69,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for Red or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
+| GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
 
 Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Gameplay writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
 
@@ -140,6 +141,26 @@ const state = await editor.stream(true);
 - `POST /runs/:id/stream` accepts `{action,version,revision?,config?}` and requires an `Idempotency-Key`. Use `controlStream(id, input, key?)` or editor `controlStream(input, key?)`. Both generate a key if omitted. A successful response adds `status` of `accepted` or `duplicate` to the latest state. Reuse the same key and bytes for a retry. The version changes for controls and trash, independently of gameplay edits. Missing version or key returns 428, invalid configuration returns 400 or 422, and an unavailable listener returns 503. Stale versions, mismatched run revisions, unavailable transitions and conflicting keys return 409.
 - `configure` creates or updates a hidden source. `test` shows the bundled demo party. `live` publishes the confirmed party or applies a revised look. These three actions require the full config. Omit config for `hold` (freeze a live frame), `resume` (go live with the stored settings), `hide` (blank) and `rotate` (blank and invalidate the old link). Both `live` and `resume` require the latest run revision. Source writes require a connection. They never enter offline replay, undo, copies or portable saves.
 - Start with `catalog().stream.defaults` or browser `streamConfig(theme?)`. Choose `layout` from `strip`, `side`, `break` and set the booleans `names`, `levels`, `tiles`, `transparent`. Theme values are the image theme's `design`, `art`, `font`, six-digit hex `background`, `card`, `ink`, `accent`, and integer `gap` and `radius` from 0 to 64. Editor themes accept the current theme by default, a preset or saved name, or a full image theme. The returned config is a detached copy with extra fields and CSS excluded. `streamPreview(config?, sample?)` works offline with cached art and returns a static SVG string. Pass true for a demo party.
+
+## Shared runs
+
+An invite gives one person access to one run without an account. An **editor** can change that run. A **viewer** can only read it. Neither can create, delete or restore runs, or see any other run. Only local clients can manage invites.
+
+```js
+const { share, secret } = await api.changeAccess(id, { action: "invite", role: "editor", label: "Sam" });
+const { shares } = await api.access(id);
+await api.changeAccess(id, { action: "revoke", share: share.id });
+```
+
+| Request | Result |
+| --- | --- |
+| GET /runs/:id/access | `{shares}`, oldest first. Each share has `id`, `run`, `role`, `label`, `created` and `revoked` (null or milliseconds since the epoch). Secrets are never listed. |
+| POST /runs/:id/access `{"action":"invite","role":"editor"}` | 201 with `{status:"accepted", share, secret}`. `role` is `editor` or `viewer`. Optional `label` is 1–40 characters and defaults to the role name. |
+| POST /runs/:id/access `{"action":"revoke","share":"<id>"}` | 200 with `{status:"revoked", share}`. Connected guests using that share are disconnected. Revoking again returns the same share. |
+
+The server stores only a hash of each secret, so the 201 reply is the only time it's returned. Retrying an invite with the same `Idempotency-Key` and body returns 200, `status: "duplicate"` and the same secret, even after a restart. Reusing the key with a different body returns 409. Expect 404 for a missing or deleted run, or a share that belongs to another run.
+
+**Sync socket.** A guest opens `/sync` from the page's own origin and offers the WebSocket subprotocol `nuzlocke.share.<secret>`. The first message has `scope: {run, role}`, the run in `others`, `protocol` and `head`. It never includes `state` or other runs. Each publication carries `after`, the revision the guest last received, because revisions are global and skip other runs' edits. A ping returns that same per-guest `head`. An edit outside the role or run returns `{id, status: "forbidden", runId, revision}` and changes nothing. A revoked, unknown or deleted share closes with code 4403. Clients should keep pending edits locally and stop reconnecting.
 
 ## Commands
 
