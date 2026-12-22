@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { Pokemon } from "models";
 import { matchSpeciesToTypes } from "utils/formatters/matchSpeciesToTypes";
+import { Generation } from "utils/getters/getGameGeneration";
 import { Forme } from "utils/Forme";
 import { Types } from "utils/Types";
 import { Game as GameName } from "utils";
@@ -210,7 +211,7 @@ const TYPES_BY_SPECIES = new Map<Species, Types[]>();
 const getTypesForSpecies = (species: Species): Types[] => {
     const cached = TYPES_BY_SPECIES.get(species);
     if (cached) return cached;
-    const tuple = matchSpeciesToTypes(species);
+    const tuple = matchSpeciesToTypes(species, undefined, Generation.Gen3);
     const unique = Array.from(new Set(tuple)) as Types[];
     TYPES_BY_SPECIES.set(species, unique);
     return unique;
