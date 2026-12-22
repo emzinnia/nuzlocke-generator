@@ -485,6 +485,11 @@ describe(getMoveType.name, () => {
         }
     });
 
+    it("recognizes the original and modern spellings of Thunder Shock", () => {
+        expect(getMoveType("ThunderShock", Generation.Gen2)).toBe(Types.Electric);
+        expect(getMoveType("Thunder Shock", Generation.Gen6)).toBe(Types.Electric);
+    });
+
     it("preserves a custom move mapping even when its standard type changed", () => {
         const overrides = [{ id: "move", move: "Charm", type: "Electric" }];
         expect(getMoveType("Charm", Generation.Gen2, overrides)).toBe(Types.Electric);

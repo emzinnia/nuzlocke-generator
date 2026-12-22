@@ -145,7 +145,7 @@ export const movesByType: MovesByType = {
         "Thunderbolt",
         "Thunder Wave",
         "Shock Wave",
-        "Thunder Shock",
+        "ThunderShock",
         "Thunder Shock",
         "Ion Deluge",
         "Stoked Sparksurfer",
