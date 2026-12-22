@@ -20,6 +20,7 @@ export interface Pokemon {
     forme?: Forme | string;
     item?: string;
     types?: [Types, Types];
+    typesOverridden?: boolean;
     teraType?: Types;
     customImage?: string;
     customIcon?: string;
@@ -66,6 +67,7 @@ export const PokemonKeys: Pokemon = {
     forme: "Normal" as Forme,
     item: "",
     types: [Types.Normal, Types.Normal],
+    typesOverridden: undefined,
     teraType: Types.Normal,
     customImage: "",
     customIcon: "",

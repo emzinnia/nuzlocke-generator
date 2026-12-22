@@ -4,6 +4,7 @@ import type { State } from "state";
 import { createDefaultState } from "store";
 import { getBadges } from "./getters/getBadges";
 import { styleDefaults } from "./styleDefaults";
+import { syncPokemonTypes } from "./syncPokemonTypes";
 
 // Share run content only. Never accept a save catalog, history, or browser preferences.
 const optionalKeys = [
@@ -165,6 +166,6 @@ export function readRunSnapshot(data: unknown): Run {
         game: pick(["name", "customName"], run.game),
         style: portableStyle(data.style),
         trainer: pick(Object.keys(TrainerKeys), run.trainer),
-        pokemon: run.pokemon.map(readPokemon),
+        pokemon: syncPokemonTypes(run.pokemon.map(readPokemon), run.game.name),
     };
 }

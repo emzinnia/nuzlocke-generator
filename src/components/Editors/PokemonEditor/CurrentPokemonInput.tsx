@@ -1,8 +1,12 @@
 import * as React from "react";
-import { useSelector, useDispatch } from "store/reactZustand";
+import { useSelector, useDispatch, useStore } from "store/reactZustand";
 
 import {
     matchSpeciesToTypes,
+    Generation,
+    getGameGeneration,
+    getTypeHistory,
+    normalizeFormeKey,
     getMoveType,
     formatBallText,
     typeToColor,
@@ -68,20 +72,31 @@ interface CurrentPokemonInputProps {
 }
 interface ChangeArgs {
     inputName: CurrentPokemonInputProps["inputName"];
+    generation?: Generation;
     position?: number;
     value?: PokemonInputValue;
     pokemon?: Pokemon;
     edit: PokemonEditDraft;
 }
 
-export const createEdit = ({ inputName, value, pokemon, edit }: ChangeArgs) => {
+export const createEdit = ({ inputName, value, pokemon, edit, generation }: ChangeArgs) => {
+    if (inputName === "types" && pokemon && edit.types) {
+        const { species, forme } = pokemon;
+        if (!getTypeHistory(species, normalizeFormeKey(forme))) return edit;
+        // A user can intentionally choose another generation's defaults.
+        // Returning to this game's pair re-enables automatic type changes.
+        const [primary, secondary] = matchSpeciesToTypes(species as Species, forme, generation);
+        const manual = edit.types[0] !== primary || edit.types[1] !== secondary;
+        return { ...edit, typesOverridden: manual || undefined };
+    }
     if (inputName === "species") {
         const species = edit["species"];
         return {
             ...edit,
+            typesOverridden: undefined,
             types:
                 typeof species === "string"
-                    ? matchSpeciesToTypes(species as Species)
+                    ? matchSpeciesToTypes(species as Species, pokemon?.forme, generation)
                     : pokemon?.types,
         };
     } else if (inputName === "nature" && pokemon?.species === "Toxtricity") {
@@ -106,12 +121,10 @@ export const createEdit = ({ inputName, value, pokemon, edit }: ChangeArgs) => {
 
         return {
             ...edit,
+            typesOverridden: undefined,
             types:
                 pokemon && typeof value === "string"
-                    ? matchSpeciesToTypes(
-                          pokemon.species as Species,
-                          value as Parameters<typeof matchSpeciesToTypes>[1],
-                      )
+                    ? matchSpeciesToTypes(pokemon.species as Species, value, generation)
                     : pokemon?.types,
         };
     }
@@ -414,7 +427,7 @@ export function PokemonDoubleSelectInput({
             <HTMLSelect
                 aria-label="Secondary type"
                 onChange={onSelect(1)}
-                value={editValue[1]}
+                value={editValue[1] ?? editValue[0]}
                 name={inputName}
             >
                 {options
@@ -565,7 +578,7 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
     const _customTypes = useSelector<State, State["customTypes"]>(
         (state) => state.customTypes,
     );
-    const dispatch = useDispatch();
+    const { dispatch, getState } = useStore();
 
     const [edit, setEdit] = React.useState({ [inputName]: value });
     const draft = React.useRef({ edit, pokemon: props.pokemon });
@@ -573,10 +586,13 @@ export function CurrentPokemonInput(props: CurrentPokemonInputProps) {
     const onChange = useMemo(
         () => debounce(() => {
             const { edit, pokemon } = draft.current;
-            const changes = createEdit({ inputName, value: edit[inputName], edit, pokemon });
+            const changes = createEdit({
+                inputName, value: edit[inputName], edit, pokemon,
+                generation: getGameGeneration(getState().game.name),
+            });
             dispatch(editPokemon(changes, selectedId));
         }, 300),
-        [dispatch, inputName, selectedId],
+        [dispatch, getState, inputName, selectedId],
     );
     React.useEffect(() => {
         setEdit({ [inputName]: value });

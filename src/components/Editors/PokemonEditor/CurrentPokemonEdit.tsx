@@ -15,6 +15,7 @@ import {
     listOfPokeballs,
     listOfPokemon,
     matchSpeciesToTypes,
+    normalizeFormeKey,
     Species,
     getAssetUrl,
 } from "utils";
@@ -110,29 +111,13 @@ export interface EvolutionOption {
     forme?: keyof typeof Forme;
 }
 
-const getFormeKey = (
-    forme?: Pokemon["forme"] | keyof typeof Forme,
-): keyof typeof Forme | undefined => {
-    if (!forme) {
-        return undefined;
-    }
-
-    if (forme in Forme) {
-        return forme as keyof typeof Forme;
-    }
-
-    return Object.entries(Forme).find(([, value]) => value === forme)?.[0] as
-        | keyof typeof Forme
-        | undefined;
-};
-
 export const getEvolutionOptions = (
     currentPokemon?: Pick<Pokemon, "species"> & {
         forme?: Pokemon["forme"] | keyof typeof Forme;
     },
 ): EvolutionOption[] => {
     const species = currentPokemon?.species as Species | undefined;
-    const forme = getFormeKey(currentPokemon?.forme);
+    const forme = normalizeFormeKey(currentPokemon?.forme);
 
     if (!species) {
         return [];
@@ -294,18 +279,27 @@ export class CurrentPokemonEditBase extends React.Component<
         );
     }
 
-    private evolvePokemon =
-        (species: Species, nextForme?: keyof typeof Forme) => (_e) => {
-        const pokemon = this.getCurrentPokemon();
-        const forme = nextForme || getFormeKey(pokemon?.forme) || "Normal";
-        const edit = {
-            species,
-            ...(nextForme ? { forme: nextForme } : {}),
-            types: matchSpeciesToTypes(species, forme as keyof typeof Forme),
-        };
-
-        this.props.editPokemon(edit, this.state.selectedId);
+    private setSpecies = (species: Species, nextForme?: keyof typeof Forme) => {
+        const current = this.getCurrentPokemon();
+        const forme = nextForme ?? normalizeFormeKey(current?.forme);
+        const resetForme =
+            forme && forme !== "Normal" && listOfPokemon.includes(species) &&
+            !getAdditionalFormes(species).includes(forme);
+        const selectedForme = resetForme ? "Normal" : forme;
+        const generation = getGameGeneration(this.props.game.name);
+        this.props.editPokemon(
+            {
+                species,
+                ...(nextForme || resetForme ? { forme: selectedForme } : {}),
+                types: matchSpeciesToTypes(species, selectedForme, generation),
+                typesOverridden: undefined,
+            },
+            this.state.selectedId,
+        );
     };
+
+    private evolvePokemon =
+        (species: Species, nextForme?: keyof typeof Forme) => () => this.setSpecies(species, nextForme);
 
     // levelUp true = +1, false = -1
     private levelPokemon = (levelUp?: boolean) => () => {
@@ -365,6 +359,7 @@ export class CurrentPokemonEditBase extends React.Component<
                     labelName="Types"
                     inputName="types"
                     value={currentPokemon.types}
+                    pokemon={currentPokemon}
                     type="double-select"
                     options={this.getTypes()}
                     key={this.state.selectedId + "types"}
@@ -703,28 +698,7 @@ export class CurrentPokemonEditBase extends React.Component<
                             placeholder="Missing No."
                             value={currentPokemon.species}
                             onChange={(e) => {
-                                const edit = {
-                                    species: e.target.value,
-                                };
-                                this.props.editPokemon(
-                                    edit,
-                                    this.state.selectedId,
-                                );
-                                this.props.editPokemon(
-                                    {
-                                        types: matchSpeciesToTypes(
-                                            e.target.value as Species,
-                                            // @TODO: tighten type
-                                            currentPokemon.forme as Parameters<
-                                                typeof matchSpeciesToTypes
-                                            >[1],
-                                            getGameGeneration(
-                                                this.props.game.name as Game,
-                                            ),
-                                        ),
-                                    },
-                                    this.state.selectedId,
-                                );
+                                this.setSpecies(e.target.value as Species);
                                 this.props.selectPokemon(this.state.selectedId);
                             }}
                             key={this.state.selectedId + "species"}

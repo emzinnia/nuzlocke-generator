@@ -96,6 +96,18 @@ describe("<CurrentPokemonEdit />", () => {
         expect(screen.getByRole("option", { name: "Armory" })).toBeDefined();
     });
 
+    it("updates both species and typing in one edit when evolving in an older game", () => {
+        const edit = vi.fn();
+        const magnemite = createPokemon("magnet", "Magnemite");
+        renderEditor(magnemite.id, [magnemite], edit);
+        fireEvent.click(screen.getByText("Evolve"));
+        expect(edit).toHaveBeenCalledTimes(1);
+        expect(edit).toHaveBeenCalledWith(
+            expect.objectContaining({ species: "Magneton", types: ["Electric", "Electric"] }),
+            magnemite.id,
+        );
+    });
+
     it("does not apply a pending species edit to a newly selected Pokémon", async () => {
         vi.useFakeTimers();
         const pikachu = createPokemon("poke-a", "Pikachu");

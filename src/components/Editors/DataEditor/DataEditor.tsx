@@ -524,7 +524,7 @@ export class DataEditorBase extends React.Component<
 
                 const newState = { ...state, ...data, style: nextStyle };
                 replaceState(newState);
-                syncCurrentNuzlocke(newState, updateNuzlocke);
+                syncCurrentNuzlocke(getState(), updateNuzlocke);
                 if (result.detectedGame) {
                     showToast({
                         message: `Detected game: ${result.detectedGame.name}`,
@@ -702,7 +702,7 @@ export class DataEditorBase extends React.Component<
         const mergedPokemon = [...existingPokemon, ...newPokemon];
         const newState = { ...state, pokemon: mergedPokemon };
         replaceState(newState);
-        syncCurrentNuzlocke(newState, this.props.updateNuzlocke);
+        syncCurrentNuzlocke(this.props.getState(), this.props.updateNuzlocke);
 
         showToast({
             message: `Imported ${newPokemon.length} Pokémon from Showdown format!`,
