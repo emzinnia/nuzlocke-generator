@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { once, on } from "node:events";
 import { createServer } from "node:http";
 import { WebSocket } from "ws";
+import { database, postgres } from "./database.mjs";
 import { attach } from "../server.mjs";
 import { initial } from "../src/run.ts";
 import { advance, editProtocol } from "../src/publication.ts";
@@ -12,7 +13,7 @@ const level = (member = "pidgey") => ({ id: id(), member, field: "level", value:
 
 async function room(t) {
   const server = createServer();
-  server.on("request", attach(server, ":memory:"));
+  server.on("request", attach(server, ":memory:", database()));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const host = "127.0.0.1:" + server.address().port;
@@ -25,7 +26,8 @@ async function room(t) {
   async function connect(compact = true) {
     const socket = new WebSocket("ws://" + host + "/sync", { origin });
     sockets.push(socket);
-    const events = on(socket, "message", { signal: AbortSignal.timeout(10000) });
+    // A remote test database adds a round trip per query.
+    const events = on(socket, "message", { signal: AbortSignal.timeout(postgres ? 120000 : 10000) });
     async function read() {
       for (;;) {
         const {

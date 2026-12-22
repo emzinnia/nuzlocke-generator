@@ -7,16 +7,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { createClient } from "../api/client.mjs";
+import { database } from "./database.mjs";
 import { attach, closeRevoked, ownerProtocol, shareProtocol } from "../server.mjs";
 import { editProtocol } from "../src/publication.ts";
 
 async function fixture(t, hosted = false) {
   const dir = mkdtempSync(join(tmpdir(), "nuz-share-"));
+  const store = database();
   let http, origin;
   const sockets = new Set();
   async function start() {
     http = createServer();
-    http.on("request", attach(http, join(dir, "db.sqlite"), { hosted }));
+    http.on("request", attach(http, join(dir, "db.sqlite"), { hosted, ...store }));
     http.listen(0, "127.0.0.1");
     await once(http, "listening");
     origin = "http://127.0.0.1:" + http.address().port;

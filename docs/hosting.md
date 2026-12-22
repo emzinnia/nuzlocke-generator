@@ -1,0 +1,38 @@
+# Hosting
+
+The editor runs in two modes.
+
+- **Local** (the default). `npm run dev` or `npm start` serves the editor and the sync service on this machine. Runs live in a SQLite file, `.local/red.sqlite`, or `RUN_DB`. The machine itself owns every run, so the HTTP API, OBS sources and invite management accept only loopback callers.
+- **Hosted** (`HOSTED=1`). The public beta at v2.nuzlocke-generator.com runs this way. Nobody is trusted because of their address. Each browser keeps an owner key and sees only its own runs. Invite links grant single runs to guests. OBS sources are unavailable. See [Shared runs](api.md#shared-runs).
+
+## Environment
+
+| Variable | Where | Meaning |
+| --- | --- | --- |
+| `HOSTED=1` | Server | Turn off the local superuser and require owner keys. |
+| `DATABASE_URL` | Server | Postgres connection string. A hosted server stores runs there instead of SQLite. Provided by the Neon integration on Vercel. |
+| `VITE_HOSTED=1` | Build | The editor creates an owner key and sends it with every request. |
+| `VITE_SHARE_ORIGIN` | Build | Origin used in invite links, if it differs from the page's own origin. |
+
+## Storage
+
+`pg-store.mjs` keeps the same guarantees as the SQLite store in `server.mjs`: one global revision order with no gaps, retry receipts and undo records committed with each edit, and checkpoints every 128 edits per run. Several server instances can share one database. Each write takes a transaction-scoped advisory lock, catches up on edits other instances committed, validates against the result, then commits. Reads catch up first, so an HTTP request never sees state older than its own previous request.
+
+Known limits for the beta:
+
+- All writes are serialized by one lock. That is enough for the beta's traffic. Per-run locks need a different revision scheme.
+- Each instance keeps every run in memory and replays the log tail on a cold start.
+- Live updates reach only sockets on the instance that accepted the edit until the Redis relay lands.
+
+## Tests
+
+`npm test` runs against SQLite. To run the server suites against Postgres, set `TEST_DATABASE_URL`, preferably to a direct (unpooled) connection. Each fixture creates its own schema and drops it afterwards.
+
+```sh
+vercel env pull .env.local
+set -a; . ./.env.local; set +a
+TEST_DATABASE_URL="$DATABASE_URL_UNPOOLED" node --test --test-timeout=300000 \
+  tests/api.test.mjs tests/share.test.mjs tests/publication.test.mjs tests/pg-store.test.mjs
+```
+
+Running these from far outside us-east-1 is slow, because every query is a round trip.

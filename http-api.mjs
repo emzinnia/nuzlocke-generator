@@ -67,6 +67,8 @@ export function apiMiddleware(
       throw hosted
         ? new ApiError("Supply an owner key as a bearer token.", 401)
         : new ApiError("Local clients only.", 403);
+    // A shared database may have edits from other server instances.
+    await db.refresh?.();
     const can = (id) => visible(db, who, id);
     // OBS sources listen on this machine, so only a local superuser controls them.
     const localOnly = () => {
@@ -130,7 +132,7 @@ export function apiMiddleware(
         const after = Number(url.searchParams.get("after") ?? 0);
         if (!Number.isSafeInteger(after) || after < 0)
           throw new ApiError("Invalid history cursor.");
-        return reply(res, db.history(run().id, after));
+        return reply(res, await db.history(run().id, after));
       }
       if (resource === "stream")
         return localOnly(), reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
@@ -157,8 +159,9 @@ export function apiMiddleware(
       const { analysis } = await import("./src/api-analysis.ts");
       return reply(res, analysis(run(), data));
     }
-    if (resource === "access") return reply(res, ...changeAccess(req, path, bytes, data, can));
-    // No awaits between comparing the current revision and committing the change.
+    if (resource === "access") return reply(res, ...(await changeAccess(req, path, bytes, data, can)));
+    // The store rechecks the revision when it commits, since a shared database
+    // may change while this request waits.
     const key = req.headers["idempotency-key"];
     let request;
     if (key !== undefined) {
@@ -167,7 +170,7 @@ export function apiMiddleware(
         .update(path + "\n")
         .update(bytes)
         .digest("hex");
-      const prior = db.receipt(key);
+      const prior = await db.receipt(key);
       if (resource === "stream") {
         localOnly();
         if (prior) throw new ApiError("Idempotency key already used.", 409);
@@ -193,7 +196,7 @@ export function apiMiddleware(
     }
     if (resource === "stream") localOnly();
     if (resource === "stream") throw new ApiError("Supply an Idempotency-Key.", 428);
-    let edit;
+    let edit, expected;
     if (binary) edit = importRun(bytes);
     else if (path === "/runs") edit = newRun(data);
     else {
@@ -203,9 +206,15 @@ export function apiMiddleware(
         throw new ApiError("Supply the current run revision.", 428);
       if (revision !== current.revision)
         throw new ApiError("Stale revision. Read the run again.", 409);
-      edit = command(current, input, (ref) => db.reversal(runId, ref));
+      const patch =
+        input.action === "reverse" && typeof input.ref === "string"
+          ? await db.reversal(runId, input.ref)
+          : undefined;
+      edit = command(current, input, () => patch);
+      expected = revision;
     }
-    const status = db.submit(edit, request, publish, who.owner);
+    const status = await db.submit(edit, request, publish, who.owner, expected);
+    if (status === "stale") throw new ApiError("Stale revision. Read the run again.", 409);
     if (status !== "accepted")
       throw new ApiError("Change rejected.", status === "invalid" ? 422 : 409);
     const current = db.runs.get(target(edit));
@@ -215,11 +224,11 @@ export function apiMiddleware(
       edit.action === "create" ? 201 : 200,
     );
   }
-  function changeAccess(req, path, bytes, data, can) {
+  async function changeAccess(req, path, bytes, data, can) {
     const current = db.runs.get(/^\/runs\/([^/]+)/.exec(path)[1]);
     if (!current || current.deleted || !can(current.id)) throw new ApiError("Run not found.", 404);
     if (data.action === "revoke") {
-      const share = db.revoke(current.id, data.share);
+      const share = await db.revoke(current.id, data.share);
       if (!share) throw new ApiError("Share not found.", 404);
       revoke(share.id);
       return [{ status: "revoked", share }];
@@ -234,12 +243,12 @@ export function apiMiddleware(
     let request;
     if (key !== undefined) {
       if (!/^[\w.:-]{1,128}$/.test(key)) throw new ApiError("Invalid Idempotency-Key.");
-      if (db.receipt(key) || db.outputs.receipt(key))
+      if ((await db.receipt(key)) || db.outputs.receipt(key))
         throw new ApiError("Idempotency key already used.", 409);
       const fingerprint = createHash("sha256").update(path + "\n").update(bytes).digest("hex");
       request = { key, fingerprint };
     }
-    const { status, share, secret } = db.invite(current.id, data.role, label.trim(), request);
+    const { status, share, secret } = await db.invite(current.id, data.role, label.trim(), request);
     if (status === "reused") throw new ApiError("Idempotency key reused with different input.", 409);
     return [{ status, share, secret }, status === "accepted" ? 201 : 200];
   }

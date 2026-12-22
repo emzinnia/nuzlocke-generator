@@ -211,7 +211,8 @@ export function openRun(path) {
       return ownerOf.get(runId)?.owner;
     },
     ownerHash: digest,
-    submit(edit, request, publish, owner) {
+    // `expected` is the run revision an HTTP caller read before building the edit.
+    submit(edit, request, publish, owner, expected) {
       if (!validChange(edit)) return "invalid";
       const { id, member, field, value, base } = edit;
       const body = JSON.stringify(
@@ -220,6 +221,8 @@ export function openRun(path) {
       const existing = byId.get(id);
       if (existing) return existing.body === body ? "duplicate" : "invalid";
       const current = runs.get(target(edit));
+      if (expected !== undefined && edit.action !== "create" && current?.revision !== expected)
+        return "stale";
       if (edit.action !== "create") {
         if (!current) return "invalid";
         if (!edit.action && !memberById(current, edit.member))
@@ -270,17 +273,34 @@ export const ownerProtocol = "nuzlocke.owner.";
 // Close codes the client treats as final rather than as a dropped connection.
 export const closeRevoked = 4403;
 const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+// OBS sources need this machine's loopback viewer, so a hosted server has none.
+const noOutputs = { publish() {}, describe: () => ({ available: false }) };
+
+// `database` selects Postgres instead of the SQLite file at `path`, as
+// { url, schema? }. A hosted server uses DATABASE_URL when it is set.
 export function attach(
   http,
   path = process.env.RUN_DB || resolve(".local/red.sqlite"),
-  { hosted = process.env.HOSTED === "1" } = {},
+  {
+    hosted = process.env.HOSTED === "1",
+    database = hosted && process.env.DATABASE_URL ? { url: process.env.DATABASE_URL } : undefined,
+  } = {},
 ) {
-  const run = openRun(path);
-  const streams = serveOutputs(
-    http,
-    run,
-    !hosted && path === resolve(".local/red.sqlite") ? 49764 : 0,
-  );
+  let run, streams;
+  const opened = database
+    ? import("./pg-store.mjs")
+        .then(({ openPostgres }) => openPostgres(database))
+        .then((store) => {
+          run = store;
+          streams = noOutputs;
+        })
+    : Promise.resolve();
+  if (!database) {
+    run = openRun(path);
+    streams = hosted
+      ? noOutputs
+      : serveOutputs(http, run, path === resolve(".local/red.sqlite") ? 49764 : 0);
+  }
   // A scoped peer tracks its own head, because global revisions skip the
   // edits of runs it cannot see.
   const peers = new Map();
@@ -378,6 +398,18 @@ export function attach(
   };
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
+    socket.on("error", () => socket.destroy());
+    opened
+      .then(() => run.refresh?.())
+      .then(
+        () => upgrade(req, socket, head),
+        (error) => {
+          console.error("Run store unavailable", error);
+          socket.destroy();
+        },
+      );
+  });
+  const upgrade = (req, socket, head) => {
     const origin = req.headers.origin;
     const host = req.headers.host;
     const offered = req.headers["sec-websocket-protocol"]
@@ -433,7 +465,7 @@ export function attach(
     sockets.handleUpgrade(req, socket, head, (peer) =>
       sockets.emit("connection", peer, access(run, "owner")),
     );
-  });
+  };
   sockets.on("connection", (peer, a) => {
     peers.set(peer, a);
     peer.on("error", () => peer.terminate());
@@ -458,7 +490,17 @@ export function attach(
       });
     }
     presence();
+    // Handle each peer's messages in order, even when a write has to wait.
+    let pending = Promise.resolve();
     peer.on("message", (raw) => {
+      pending = pending
+        .then(() => receive(raw))
+        .catch((error) => {
+          console.error("Sync message failed", error);
+          peer.close(1011);
+        });
+    });
+    const receive = async (raw) => {
       let edit;
       try {
         edit = JSON.parse(raw.toString());
@@ -498,7 +540,7 @@ export function attach(
       }
       let status;
       try {
-        status = run.submit(edit, undefined, publish, a.owner);
+        status = await run.submit(edit, undefined, publish, a.owner);
       } catch (error) {
         console.error("Run write failed", error);
         return peer.close(1011);
@@ -513,12 +555,12 @@ export function attach(
         runId,
         revision: can(a, runId) ? run.runs.get(runId).revision : 0,
       });
-    });
+    };
   });
   http.once("close", () => {
     for (const peer of sockets.clients) peer.terminate();
     sockets.close();
-    run.close();
+    opened.then(() => run.close());
   });
   // HTTP callers authenticate the same way: a local superuser where allowed,
   // otherwise an owner key as a bearer token.
@@ -531,5 +573,19 @@ export function attach(
     }
     if (!hosted && isLocal) return access(run, "owner");
   };
-  return apiMiddleware(http, run, publish, streams, revoke, authorize, hosted);
+  const api = opened.then(() =>
+    apiMiddleware(http, run, publish, streams, revoke, authorize, hosted),
+  );
+  const middleware = (req, res, next) =>
+    api.then(
+      (handle) => handle(req, res, next),
+      () => {
+        if (!req.url?.startsWith("/api/")) return next();
+        res.statusCode = 503;
+        res.end(JSON.stringify({ error: "Run store unavailable." }));
+      },
+    );
+  // Lets a host wait for the store before it accepts traffic.
+  middleware.ready = opened;
+  return middleware;
 }
