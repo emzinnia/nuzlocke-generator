@@ -4,5 +4,7 @@ dist/
 .DS_Store
 .env
 .env.*
-!.env.example
 .local/
+.vercel
+.env*
+!.env.example
