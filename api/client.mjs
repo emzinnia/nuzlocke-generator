@@ -8,8 +8,9 @@ const paths = {
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   analysis: run + "/analysis", command: run + "/commands",
+  access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "controlStream", "analysis", "command"]);
+const posts = new Set(["create", "importRun", "controlStream", "analysis", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -58,6 +59,10 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
     guide: (id) => request(path(paths.guide, id)),
+    access: (id) => request(path(paths.access, id)),
+    // { action: "invite", role, label } or { action: "revoke", share }
+    changeAccess: (id, input, key = crypto.randomUUID()) =>
+      request(path(paths.changeAccess, id), input, key),
     roster: (id) => request(path(paths.roster, id)),
     spreadsheet: (id, options = {}) =>
       request(path(paths.spreadsheet, id) + "?" + new URLSearchParams(options)),

@@ -17,25 +17,38 @@ type Message = {
   delta?: Delta;
   runId?: string;
   revision?: number;
+  after?: number;
+  scope?: Scope;
 };
+export type Role = "editor" | "viewer";
+export type Scope = { run: string; role: Role };
 export type View = { run: Run; status: string; count: number; conflict?: Change; confirmed: Run };
+// The server closes a guest connection with this code when its invite is revoked.
+export const closeRevoked = 4403;
+export const shareProtocol = "nuzlocke.share.";
 
 export async function session(
   display: (views: Map<string, View>) => void,
   record: (before: Run | undefined, after: Run, edit: Change, confirmed?: boolean) => void,
   blocked: () => void,
+  // A guest joins through an invite secret and only ever sees its shared run.
+  guest?: { secret: string; scope?: (scope: Scope) => void },
 ) {
   let rendered = new Map<string, View>();
-  const transact = await localStore(blocked);
-  const tabs = new BroadcastChannel("red-team-v1");
-  const saved = new Map<string, Snapshot>([["red", { confirmed: initial(), pending: [] }]]);
+  const local = guest ? "red-team-guest-" + guest.secret.slice(0, 12) : "red-team-v1";
+  const transact = await localStore(blocked, guest ? local : undefined);
+  const tabs = new BroadcastChannel(local);
+  const saved = new Map<string, Snapshot>(
+    guest ? [] : [["red", { confirmed: initial(), pending: [] }]],
+  );
   for (const s of await transact()) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
   let count = 0,
     delay = 150,
     lastResponse = 0;
   let ready = false,
-    failed = false;
+    failed = false,
+    revoked = false;
   let inFlight: string | undefined;
   const writing: Pending[] = [];
   let retry: number, receiptTimeout: number;
@@ -51,7 +64,9 @@ export async function session(
         if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }
-      const status = failed
+      const status = revoked
+        ? "Access revoked"
+        : failed
         ? "Save failed"
         : edits.length
           ? "Saving"
@@ -70,7 +85,7 @@ export async function session(
     display(views);
   }
   function send() {
-    if (!ready || failed || inFlight || socket?.readyState !== WebSocket.OPEN) return;
+    if (!ready || failed || revoked || inFlight || socket?.readyState !== WebSocket.OPEN) return;
     // A conflict in one run must not block a different run.
     const next = Array.from(saved.values(), (s) => s.pending[0]).find((e) => e && !e.conflict);
     if (!next || next.conflict) return;
@@ -146,7 +161,9 @@ export async function session(
           !("action" in s.pending[i] && s.pending[i].action === "create")
         )
           accepted = [previous, s.confirmed, s.pending[i]];
-        if (message.status === "conflict") s.pending[i] = { ...s.pending[i], conflict: true };
+        // A forbidden edit stays local for review, like a conflict, and is never resent.
+        if (message.status === "conflict" || message.status === "forbidden")
+          s.pending[i] = { ...s.pending[i], conflict: true };
         else s.pending.splice(i, 1);
       },
       () => {
@@ -173,15 +190,17 @@ export async function session(
     inFlight = undefined;
     render();
     clearTimeout(retry);
-    if (!failed && navigator.onLine) {
+    if (!failed && !revoked && navigator.onLine) {
       retry = window.setTimeout(connect, delay);
       delay = Math.min(1500, delay * 2);
     }
   }
   function connect() {
     clearTimeout(retry);
-    if (socket || failed || !navigator.onLine) return;
-    const source = new WebSocket("/sync");
+    if (socket || failed || revoked || !navigator.onLine) return;
+    const source = guest
+      ? new WebSocket("/sync", [shareProtocol + guest.secret])
+      : new WebSocket("/sync");
     let head: number | undefined;
     socket = source;
     lastResponse = Date.now();
@@ -191,10 +210,11 @@ export async function session(
         const message: Message = JSON.parse(event.data);
         if (
           message.protocol === editProtocol &&
-          message.state &&
+          (guest ? message.scope : message.state) &&
           Number.isSafeInteger(message.head)
         ) {
           head = message.head;
+          if (message.scope) guest?.scope?.(message.scope);
           source.send(JSON.stringify(editProtocol));
         }
         if (head !== undefined) {
@@ -205,7 +225,9 @@ export async function session(
               message.delta?.revision ?? message.state?.revision ?? message.others?.[0]?.revision;
             if (!revision || !Number.isSafeInteger(revision)) return disconnect();
             if (revision <= head) return;
-            if (revision !== head + 1) return disconnect();
+            // A guest sees one run, so it checks the revision it last received instead.
+            if (message.after !== undefined ? message.after !== head : revision !== head + 1)
+              return disconnect();
             head = revision;
           }
         }
@@ -216,15 +238,21 @@ export async function session(
             !validChange(message.delta.edit))
         )
           return disconnect();
-        if (message.runId && message.status !== "conflict" && message.status !== "duplicate")
+        if (
+          message.runId &&
+          !["conflict", "duplicate", "forbidden"].includes(message.status ?? "")
+        )
           return disconnect();
         receive(message, source);
       } catch {
         disconnect();
       }
     };
-    source.onclose = () => {
-      if (socket === source) disconnect();
+    source.onclose = (event) => {
+      if (socket !== source) return;
+      // Keep pending edits in this browser so a revoked guest can recover them.
+      if (event.code === closeRevoked) revoked = true;
+      disconnect();
     };
   }
   window.addEventListener("online", connect);
