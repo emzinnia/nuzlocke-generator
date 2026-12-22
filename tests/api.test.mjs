@@ -6,19 +6,21 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { database, postgres } from "./database.mjs";
 import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "nuz-api-"));
+  const store = database();
   let http, base;
   const stop = async () => {
     if (http.listening) await new Promise((r) => http.close(r));
   };
   async function start() {
     http = createServer();
-    http.on("request", attach(http, join(dir, "db.sqlite")));
+    http.on("request", attach(http, join(dir, "db.sqlite"), store));
     http.listen(0, "127.0.0.1");
     await once(http, "listening");
     base = "http://127.0.0.1:" + http.address().port + "/api/v1";
@@ -293,7 +295,8 @@ test("the standalone client passes revisions, exposes retry keys and round-trips
   assert.equal((await client.list()).length, 3);
 });
 
-test("OBS permissions, versions, stable holds, link reset and trash", async (t) => {
+// OBS sources exist only on a local SQLite server.
+test("OBS permissions, versions, stable holds, link reset and trash", { skip: !!postgres }, async (t) => {
   const { get, post, client, restart } = await fixture(t);
   const path = "/runs/red/stream";
   const config = (await client.catalog()).stream.defaults;

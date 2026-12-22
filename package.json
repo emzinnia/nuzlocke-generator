@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@smogon/calc": "0.12.0",
+    "pg": "8.23.1",
     "ws": "8.23.3"
   },
   "version": "2.0.0-beta.42"
