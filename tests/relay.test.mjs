@@ -116,6 +116,22 @@ test("edits, presence and revocation cross instances", { skip }, async (t) => {
   await stranger.next((m) => m.scope);
   await sees(stranger, ["Owner"]);
 
+  // A chosen name crosses instances, and so do pointers, but only to people
+  // who can see the run.
+  guest.send({ identity: { name: "Kit", icon: "Pichu", shiny: true } });
+  const named = await host.next((m) => m.people?.some((p) => p.icon === "Pichu"));
+  assert.equal(named.people.find((p) => p.icon === "Pichu").shiny, true);
+  const at = [["stage", 0.5, 0.5]];
+  host.send({ cursor: { run: run.id, at } });
+  assert.deepEqual((await guest.next((m) => m.cursor)).cursor.at, at);
+  guest.send({ cursor: { run: run.id, at: [["timeline", 0.1, 0.2]] } });
+  assert.equal((await host.next((m) => m.cursor)).cursor.at[0][0], "timeline");
+  const strangerSaw = await Promise.race([
+    stranger.next((m) => m.cursor).then(() => "a pointer"),
+    new Promise((r) => setTimeout(() => r("nothing"), 500)),
+  ]);
+  assert.equal(strangerSaw, "nothing");
+
   // Revoking on A closes the guest's socket on B and updates A's presence.
   await api.changeAccess(run.id, { action: "revoke", share: share.id });
   assert.equal(await guest.closed, closeRevoked);

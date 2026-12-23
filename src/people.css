@@ -1,0 +1,230 @@
+/* Who's here: avatars in the header, a list with your own Pokémon and name, and live pointers. */
+#presence:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+#presence:is(:hover, :has(+ :popover-open)) {
+  background: var(--hover);
+  color: var(--text);
+}
+#avatars {
+  display: flex;
+}
+/* Icons arrive trimmed to the Pokémon, so they scale to fill without cropping. */
+#avatars img,
+#people-list img,
+#me-icon,
+.cursor-tag img {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#avatars img {
+  width: 28px;
+  height: 26px;
+  margin-left: -6px;
+}
+#avatars img:first-child {
+  margin-left: 0;
+}
+#people {
+  position: absolute;
+  inset: calc(var(--bar-height) + 4px) 8px auto auto;
+  width: min(300px, 100vw - 16px);
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--popup-shadow);
+  color: var(--text);
+  font-size: 13px;
+}
+#people h2,
+#people h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+#people-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+#people-list li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+#people-list img,
+#me-icon {
+  width: 36px;
+  height: 32px;
+}
+#people-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#people-list small {
+  color: var(--muted);
+}
+#me {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+#me label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#me .me-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+#me .me-shiny {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  color: var(--text);
+}
+#share-button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+#share-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#share-button:enabled:hover {
+  background: var(--primary-hover);
+}
+#share-button:disabled {
+  opacity: 0.5;
+}
+
+#cursors {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 90ms linear, opacity 300ms;
+  will-change: transform;
+}
+.cursor[hidden] {
+  display: none;
+}
+.cursor.idle {
+  opacity: 0.35;
+}
+.cursor svg {
+  display: block;
+  width: 16px;
+  height: 20px;
+  fill: var(--cursor);
+  stroke: white;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+.cursor-tag {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -4px 0 0 12px;
+  padding: 1px 8px 1px 2px;
+  border-radius: 10px;
+  background: var(--cursor);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.cursor-tag img {
+  width: 20px;
+  height: 18px;
+  margin: 0 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    transition: none;
+  }
+}
+/* Alone, your avatar is enough. */
+#presence[data-alone] #count {
+  display: none;
+}
+/* Narrow headers keep the run name readable: one avatar, and Share as an icon. */
+@media (max-width: 800px) {
+  .header-end {
+    gap: 4px;
+  }
+  #avatars img:nth-child(n + 2) {
+    display: none;
+  }
+  #share-button:not([hidden]) {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  #share-button span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #presence:not([hidden]) {
+    gap: 2px;
+    padding: 0 3px 0 0;
+  }
+  #avatars img {
+    width: 24px;
+  }
+  #share-button:not([hidden]) {
+    width: 28px;
+    height: 26px;
+  }
+}
+@media (max-width: 450px) {
+  #presence:not([hidden]) {
+    display: none;
+  }
+}

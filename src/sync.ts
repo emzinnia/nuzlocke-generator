@@ -4,6 +4,7 @@ import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
 import { advance, editProtocol, type Delta } from "./publication.ts";
 import { localStore, type Pending, type Snapshot } from "./local-store.ts";
+import type { Cursor, Identity } from "./presence.ts";
 
 type Message = {
   state?: Run;
@@ -20,9 +21,22 @@ type Message = {
   after?: number;
   scope?: Scope;
   people?: Person[];
+  cursor?: Pointer;
 };
-// One entry per open connection. Owners also see which run each guest joined.
-export type Person = { name: string; role: "owner" | Role; run?: string; self?: true };
+// One entry per open connection. Owners also see which run each guest joined,
+// and through which invite. A person who chose a Pokémon has an icon.
+export type Person = {
+  id?: string;
+  name: string;
+  role: "owner" | Role;
+  icon?: string;
+  shiny?: boolean;
+  run?: string;
+  share?: string;
+  self?: true;
+};
+// Another connection's pointer, or word that it left the page.
+export type Pointer = (Cursor & { id: string; gone?: undefined }) | { id: string; gone: true };
 export type Role = "editor" | "viewer";
 export type Scope = { run?: string; role: Role | "owner" };
 // How this page proves access: an invite secret for one run, or the owner key
@@ -63,6 +77,10 @@ export async function session(
   for (const s of await transact()) saved.set(s.confirmed.id, s);
   let socket: WebSocket | undefined;
   let people: Person[] = [];
+  let identity: Identity | undefined;
+  // The socket whose handshake has finished, so it can take presence messages.
+  let greeted: WebSocket | undefined;
+  const pointers = new Set<(pointer: Pointer) => void>();
   let count = 0,
     delay = 150,
     lastResponse = 0;
@@ -241,6 +259,11 @@ export async function session(
       if (socket !== source) return;
       try {
         const message: Message = JSON.parse(event.data);
+        if (message.cursor) {
+          lastResponse = Date.now();
+          if (typeof message.cursor.id === "string") for (const listener of pointers) listener(message.cursor);
+          return;
+        }
         if (
           message.protocol === editProtocol &&
           (key ? message.scope : message.state) &&
@@ -253,6 +276,8 @@ export async function session(
           }
           if (message.scope) key?.scope?.(message.scope);
           source.send(JSON.stringify(editProtocol));
+          greeted = source;
+          if (identity) source.send(JSON.stringify({ identity }));
         }
         if (head !== undefined) {
           // Detect a missed final publication even when nobody writes again.
@@ -310,6 +335,21 @@ export async function session(
     s.pending.push(edit);
   }
   return {
+    // Who this person is to the others on the run. Sent again on each connection.
+    identify(next: Identity) {
+      identity = next;
+      if (socket && socket === greeted && socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ identity }));
+    },
+    // This page's pointer, or null when it leaves. Dropped while offline.
+    point(cursor: Cursor | null) {
+      if (socket && socket === greeted && socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ cursor }));
+    },
+    pointers(listener: (pointer: Pointer) => void) {
+      pointers.add(listener);
+      return () => pointers.delete(listener);
+    },
     change(edit: Change) {
       if (!validChange(edit) || failed || revoked || role === "viewer") return false;
       const id = target(edit);

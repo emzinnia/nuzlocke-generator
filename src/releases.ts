@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.47",
+    notes: [
+      "Share now lives in the header. Copy an edit link for someone to change your Nuzlocke with you, or a view link for anyone to watch. Copying again gives the same link until you revoke it.",
+      "Pick your own Pokémon (shiny or not) and name from the people button in the header. Everyone on a shared Nuzlocke sees it.",
+      "See where everyone is pointing: each person's cursor shows their Pokémon and name.",
+    ],
+  },
+  {
     version: "2.0.0-beta.46",
     notes: [
       "Fixed: if the server briefly couldn't reach its database while starting up, your Nuzlocke could stay Offline until the server restarted. It now tries again on your next connection.",

@@ -18,6 +18,7 @@ import type { themeSettings } from "./ui/theme.ts";
 import type { stylePanel } from "./themes/panel.ts";
 import type { navigation } from "./navigation.ts";
 import type { sidebar } from "./sidebar.ts";
+import type { peoplePanel } from "./people.ts";
 
 type Editor = {
   client: Client;
@@ -31,6 +32,7 @@ type Editor = {
   appearance: ReturnType<typeof themeSettings>;
   panels: Record<"details" | "timeline", ReturnType<typeof sidebar>>;
   viewport: ReturnType<typeof navigation>;
+  people: ReturnType<typeof peoplePanel>;
 };
 declare global {
   interface Window {
@@ -96,6 +98,7 @@ export function editorApi({
   appearance,
   panels,
   viewport,
+  people,
 }: Editor) {
   const run = () => current().run;
   function lookup(id: string) {
@@ -218,6 +221,11 @@ export function editorApi({
     },
     deleteTheme: (name: string) => style.removeTheme(name),
     png: (theme: unknown = style.current) => portraitPng(run(), asTheme(theme)),
+    // How this person appears to others on a shared run. Kept in this browser.
+    identity(next?: unknown) {
+      if (next !== undefined && !people.set(next)) throw new ApiError("Invalid identity.", 422);
+      return people.identity;
+    },
     appearance(mode?: string) {
       if (mode !== undefined) {
         if (!["light", "dark", "system"].includes(mode)) throw new ApiError("Unknown appearance.");

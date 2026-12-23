@@ -331,6 +331,76 @@ test("presence names people per run and marks your own entry", async (t) => {
   assert.ok(!after.people.some((p) => p.name === "Sam"));
 });
 
+test("people choose how they appear, and pointers reach only those who can see the run", async (t) => {
+  const { api, connect, settle } = await fixture(t, true);
+  const alice = key(),
+    bob = key();
+  const { run: mine } = await api(alice).create({ title: "Shared" });
+  const { run: other } = await api(alice).create({ title: "Private" });
+  await api(bob).create({ title: "Bob's" });
+  const sam = await api(alice).changeAccess(mine.id, { action: "invite", role: "editor" });
+  const kit = await api(alice).changeAccess(other.id, { action: "invite", role: "viewer" });
+
+  const owner = connect({ owner: alice });
+  await owner.open();
+  const editor = connect(sam.secret);
+  await editor.open();
+  const viewer = connect(kit.secret);
+  await viewer.open();
+  const stranger = connect({ owner: bob });
+  await stranger.open();
+  await settle();
+
+  // A chosen name and Pokémon replace the invite's label for everyone.
+  editor.send({ identity: { name: "  Sam  ", icon: "Eevee", shiny: true } });
+  const named = await owner.next((m) => m.people?.some((p) => p.name === "Sam"));
+  const entry = named.people.find((p) => p.name === "Sam");
+  assert.equal(entry.icon, "Eevee");
+  assert.equal(entry.shiny, true);
+  assert.equal(entry.share, sam.share.id, "owners see which link a guest used");
+  assert.match(entry.id, /^[\w-]{36}$/);
+  const forSam = await editor.next((m) => m.people?.some((p) => p.self && p.name === "Sam"));
+  assert.ok(forSam.people.every((p) => p.share === undefined), "guests never see link IDs");
+
+  // A pointer on the shared run reaches its owner and its guest, nobody else.
+  const at = [["stage", 0.25, 0.5], ["result", 0.4, 0.5]];
+  owner.send({ cursor: { run: mine.id, at } });
+  const seen = await editor.next((m) => m.cursor);
+  assert.deepEqual(seen.cursor, { id: named.people.find((p) => p.self).id, run: mine.id, at });
+  editor.send({ cursor: { run: mine.id, at: [["details", 0.5, 0.5]] } });
+  assert.equal((await owner.next((m) => m.cursor)).cursor.id, entry.id);
+  // A pointer on another run reaches only that run's people.
+  await new Promise((r) => setTimeout(r, 40));
+  owner.send({ cursor: { run: other.id, at } });
+  await viewer.next((m) => m.cursor?.run === other.id);
+  // A guest cannot point at a run it doesn't hold.
+  await new Promise((r) => setTimeout(r, 40));
+  editor.send({ cursor: { run: other.id, at } });
+  await new Promise((r) => setTimeout(r, 40));
+  owner.send({ cursor: null });
+  assert.equal((await editor.next((m) => m.cursor?.gone)).cursor.gone, true);
+  await settle();
+  assert.equal(stranger.inbox.filter((m) => m.cursor).length, 0);
+  assert.equal(viewer.inbox.filter((m) => m.cursor && !m.cursor.gone).length, 0, "only the one for its run");
+  assert.equal(editor.inbox.filter((m) => m.cursor?.run === other.id).length, 0);
+  assert.equal(owner.inbox.filter((m) => m.cursor?.run === other.id).length, 0);
+
+  // Bad presence messages end the connection.
+  for (const bad of [
+    { identity: { name: "x".repeat(25), icon: "Eevee", shiny: false } },
+    { identity: { name: "Sam", icon: "<script>", shiny: false } },
+    { identity: { name: "Sam", icon: "Eevee", shiny: "yes" } },
+    { identity: { name: "Sam", icon: "Eevee", shiny: false, admin: true } },
+    { cursor: { run: mine.id, at: [["body", 0.5, 0.5]] } },
+    { cursor: { run: mine.id, at: [["stage", 9, 0.5]] } },
+  ]) {
+    const peer = connect(sam.secret);
+    await peer.open();
+    peer.send(bad);
+    assert.equal(await peer.closed, 1008, JSON.stringify(bad));
+  }
+});
+
 const key = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return Buffer.from(bytes).toString("base64url");

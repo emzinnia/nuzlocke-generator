@@ -32,7 +32,6 @@
           <button id="export-run" disabled>Export save…</button>
           <button id="import-run">Import save…</button>
           <input id="save-file" type="file" accept=".nuz" hidden />
-          <button id="open-share" aria-haspopup="dialog" aria-controls="share" disabled>Share…</button>
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
@@ -46,12 +45,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m6-6H9a6 6 0 0 0 0 12" /></svg>
           </button>
         </div>
-        <button id="run-link" aria-label="Copy local run link" data-tooltip hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true">
-            <path d="M9 7H7a5 5 0 0 0 0 10h2m6-10h2a5 5 0 0 1 0 10h-2M8 12h8"/>
-          </svg>
-          <span aria-live="polite"></span>
-        </button>
       </div>
       <h1>
         <button id="switch" aria-haspopup="dialog" data-tooltip="Manage Nuzlockes">
@@ -61,24 +54,27 @@
       <div class="header-end">
         <span id="status" role="status">Connecting</span>
         <button hidden id="retry">Retry</button>
-        <span id="presence" role="group" aria-label="Connected editors" data-tooltip hidden>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="9" cy="8" r="3.5" />
-            <path
-              d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 15q4 1 4 5"
-            />
-          </svg>
+        <button id="presence" popovertarget="people" aria-label="Connected editors" data-tooltip hidden>
+          <span id="avatars" aria-hidden="true"></span>
           <span id="count"></span>
-        </span>
+        </button>
+        <div id="people" popover aria-label="People on this Nuzlocke">
+          <h2>On this Nuzlocke</h2>
+          <ul id="people-list"></ul>
+          <form id="me" aria-label="How others see you">
+            <h3>How others see you</h3>
+            <div class="me-row">
+              <img id="me-icon" alt="" />
+              <label>Pokémon<input id="me-pokemon" maxlength="40" spellcheck="false" /></label>
+              <label class="me-shiny"><input id="me-shiny" type="checkbox" />Shiny</label>
+            </div>
+            <label>Name<input id="me-name" maxlength="24" autocomplete="nickname" /></label>
+          </form>
+        </div>
+        <button id="share-button" aria-haspopup="dialog" aria-controls="share" aria-label="Share" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>
+          <span>Share</span>
+        </button>
         <button id="theme-button" popovertarget="theme-options" aria-label="Theme" data-tooltip></button>
         <div id="theme-options" popover role="group" aria-label="Theme">
           <button value="light">
@@ -665,20 +661,32 @@
         <div><h2 id="share-heading">Share</h2><div id="share-title"></div></div>
         <button id="share-close" aria-label="Close share">×</button>
       </div>
-      <p id="share-intro">Invite someone to this Nuzlocke only. Editors can change it with you. Viewers can only watch.</p>
-      <form id="share-form">
-        <label>Name<input id="share-label" maxlength="40" placeholder="Sam" autocomplete="off" /></label>
-        <label>Role<select id="share-role"><option value="editor">Can edit</option><option value="viewer">View only</option></select></label>
-        <button class="primary">Create link</button>
-      </form>
-      <div id="share-created" hidden>
-        <p>Copy this link now. It won't be shown again.</p>
-        <input id="share-url" readonly aria-label="Invite link" />
-        <button id="share-copy">Copy</button>
+      <div class="share-option">
+        <div>
+          <h3>Invite to edit</h3>
+          <p>Anyone with this link can change this Nuzlocke with you.</p>
+        </div>
+        <button id="share-edit" class="primary" data-role="editor">Copy edit link</button>
+        <input id="share-edit-url" readonly aria-label="Edit link" hidden />
+      </div>
+      <div class="share-option">
+        <div>
+          <h3>Share to watch</h3>
+          <p>Anyone with this link can watch live but can't change anything.</p>
+        </div>
+        <button id="share-view" data-role="viewer">Copy view link</button>
+        <input id="share-view-url" readonly aria-label="View link" hidden />
+      </div>
+      <div class="share-option" id="share-local" hidden>
+        <div>
+          <h3>On this computer</h3>
+          <p>Opens this Nuzlocke in another browser on this computer.</p>
+        </div>
+        <button id="share-local-copy">Copy link</button>
       </div>
       <p id="share-error" role="alert" hidden></p>
-      <span id="share-people"></span>
-      <ul id="share-list" aria-label="Active links"></ul>
+      <h3 id="share-people"></h3>
+      <ul id="share-list" aria-labelledby="share-people"></ul>
     </dialog>
     <dialog id="stream" aria-labelledby="stream-heading">
       <div class="stream-row">
@@ -786,5 +794,6 @@
         </button>
       </form>
     </dialog>
+    <div id="cursors" aria-hidden="true"></div>
   </body>
 </html>
