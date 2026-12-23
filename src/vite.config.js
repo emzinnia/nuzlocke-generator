@@ -27,6 +27,16 @@ export default defineConfig({
   plugins: [
     rosterAssets(),
     {
+      // Show the version from the first paint, so the header doesn't shift when scripts load.
+      name: "version-label",
+      transformIndexHtml(html) {
+        const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+        return html
+          .replaceAll("%APP_VERSION_SHORT%", "β" + version.split(".").at(-1))
+          .replaceAll("%APP_VERSION%", "v" + version);
+      },
+    },
+    {
       name: "local-team",
       configureServer(server) {
         server.middlewares.use(attach(server.httpServer));

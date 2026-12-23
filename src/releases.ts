@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.48",
+    notes: [
+      "Choosing your Pokémon now works like an emoji picker: search every Pokémon by name or number, flip the shiny toggle, and pick from the grid.",
+      "The page no longer jumps around while it loads, or when people join and leave a shared Nuzlocke.",
+    ],
+  },
+  {
     version: "2.0.0-beta.47",
     notes: [
       "Share now lives in the header. Copy an edit link for someone to change your Nuzlocke with you, or a view link for anyone to watch. Copying again gives the same link until you revoke it.",
