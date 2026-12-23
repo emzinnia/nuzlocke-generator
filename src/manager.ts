@@ -107,8 +107,10 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   gameButton.onclick = () => changeGame(false);
   get("#edit-custom-game").onclick = () => changeGame(true);
 
-  function refresh(next: Map<string, View>) {
+  let connection = "Connecting";
+  function refresh(next: Map<string, View>, state = connection) {
     views = next;
+    connection = state;
     // A linked run can arrive after the initial offline snapshot.
     if (linked && views.has(linked)) {
       active = linked;
@@ -127,6 +129,9 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       get("main").hidden = true;
       get("#empty").hidden = !owner;
       get("#switch span").textContent = owner ? "Nuzlockes" : "Joining…";
+      const status = get("#status");
+      status.textContent = connection;
+      status.dataset.state = connection;
       if (library.open) paint();
       return;
     }
