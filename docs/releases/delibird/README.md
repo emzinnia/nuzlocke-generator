@@ -53,7 +53,7 @@ Above 2,000 characters, the dialog warns that chat apps may truncate the URL and
 
 ## Verification
 
-- Type checking, lint and the production build passed. Vitest passed 983 tests with six skipped. All 31 Chromium end-to-end tests passed.
+- Type checking, lint and the production build passed. Vitest passed 987 tests, including checks that opening or copying an older slot preserves later saves. Six tests were skipped. All 31 Chromium end-to-end tests passed.
 - **Editor revision** — At 410 viewport widths in Chromium, the expanded editor and its sections fit horizontally. Firefox, WebKit and Chromium displayed the full game name and background setting at 320 px. The two Delibird builds kept the same active save and all six Pokémon after reload and produced byte-for-byte identical PNGs for all nine templates.
 - **Upgrade from 1.26.0** — Saving and reloading Dondozo’s six-Pokémon Crystal run in Delibird kept the active run ID and all six Pokémon. Default Dark, Default Light, Cards, Generations, Generations Classic, Hexagons and Blank produced byte-for-byte identical PNGs. Compact and Compact with Icons use type backgrounds by default. Disabling only the new move outlines in the test browser restored byte-for-byte matches for those two templates.
 - **Issue #1447** — A second run with five teammates, one boxed Pokémon and one fallen Pokémon produced 36 PNGs across both builds, Crystal and X, and all nine templates. Each pair kept its dimensions. In every template, 11 of 20 moves received outlines in Crystal and nine in X. No move text overflowed its slot.

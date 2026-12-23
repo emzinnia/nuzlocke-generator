@@ -21,6 +21,7 @@ import {
     feature,
     gameOfOriginToColor,
     getContrastColor,
+    parseNuzlockeSaveData,
     serializeNuzlockeSaveData,
 } from "utils";
 import { NuzlockeGameTags } from "./NuzlockeGameTags";
@@ -85,20 +86,27 @@ export class NuzlockeSaveBase extends React.Component<
             throw new Error("Data is not in correct format.");
         }
 
-        const parsedCopyData = JSON.parse(copyData) as State;
+        const parsedCopyData = parseNuzlockeSaveData(copyData);
 
         updateNuzlocke(currentId, state);
-        newNuzlocke(copyData, {
+        newNuzlocke(JSON.stringify(parsedCopyData), {
             isCopy: true,
         });
         replaceState(parsedCopyData);
+    };
+
+    private switchToNuzlocke = (id: string, data: string) => {
+        const { currentId } = this.props.nuzlockes;
+        const { replaceState, state, updateSwitchNuzlocke } = this.props;
+
+        updateSwitchNuzlocke(currentId, id, state);
+        replaceState(parseNuzlockeSaveData(data));
     };
 
     public renderMenu() {
         const {
             state,
             replaceState,
-            updateSwitchNuzlocke,
             deleteNuzlocke,
             switchNuzlocke,
             darkMode,
@@ -120,10 +128,10 @@ export class NuzlockeSaveBase extends React.Component<
                         return null;
                     }
 
-                    let parsedData: State | null = null;
+                    let parsedData: Partial<State> | null = null;
 
                     try {
-                        parsedData = JSON.parse(data);
+                        parsedData = parseNuzlockeSaveData(data);
                     } catch (_e) {
                         // Ignore parse errors
                     }
@@ -132,7 +140,7 @@ export class NuzlockeSaveBase extends React.Component<
                         return null;
                     }
 
-                    const game = parsedData?.game?.name;
+                    const game = parsedData.game?.name ?? "None";
                     const color = getContrastColor(gameOfOriginToColor(game));
 
                     return (
@@ -170,12 +178,10 @@ export class NuzlockeSaveBase extends React.Component<
                                             icon="swap-horizontal"
                                             onClick={() => {
                                                 try {
-                                                    updateSwitchNuzlocke(
-                                                        currentId,
+                                                    this.switchToNuzlocke(
                                                         id,
-                                                        state,
+                                                        data,
                                                     );
-                                                    replaceState(parsedData);
                                                 } catch (e) {
                                                     showToast({
                                                         message: `Failed to switch nuzlockes. ${e}`,
@@ -220,10 +226,10 @@ export class NuzlockeSaveBase extends React.Component<
                                                 const deletionFunction = () => {
                                                     try {
                                                         const next = getReplacementNuzlockeSave(saves, id);
-                                                        const restored = isCurrent && next ? JSON.parse(next.data) : undefined;
+                                                        const restored = isCurrent && next ? parseNuzlockeSaveData(next.data) : undefined;
                                                         if (isCurrent && !next) return;
                                                         deleteNuzlocke(id);
-                                                        if (isCurrent && next) {
+                                                        if (isCurrent && next && restored) {
                                                             switchNuzlocke(
                                                                 next.id,
                                                             );

@@ -8,7 +8,7 @@ export interface NuzlockeGameTagsProps {
     isCurrent?: boolean;
     darkMode?: boolean;
     game: Game;
-    data: State;
+    data: Partial<State>;
     color: string;
     isCopy: boolean;
     /* size in kilobytes */

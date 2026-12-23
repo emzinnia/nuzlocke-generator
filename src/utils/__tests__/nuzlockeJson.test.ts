@@ -6,6 +6,7 @@ import { createDefaultState } from "store";
 import { TeamFixture } from "utils/fixtures";
 import {
     formatNuzlockeSaveData,
+    parseNuzlockeSaveData,
     serializeNuzlockeSaveData,
     serializeNuzlockeJson,
     stripNuzlockeSaveData,
@@ -79,5 +80,24 @@ describe("nuzlocke.json export compatibility", () => {
         expect(saved.style).not.toHaveProperty("editorDarkMode");
         expect(JSON.parse(serializeNuzlockeSaveData(state))).toEqual(saved);
         expect(JSON.parse(formatNuzlockeSaveData(state))).toEqual(saved);
+    });
+
+    it("drops an embedded save catalog when reading a stored run", () => {
+        const state = createDownloadedJsonFixture();
+        const dirtyBlob = JSON.stringify({
+            ...JSON.parse(serializeNuzlockeSaveData(state)),
+            nuzlockes: {
+                currentId: "legacy-run",
+                saves: [{ id: "legacy-run", data: "{}" }],
+            },
+            editorHistory: { past: [], present: {}, future: [] },
+        });
+
+        const parsed = parseNuzlockeSaveData(dirtyBlob);
+
+        expect(parsed.nuzlockes).toBeUndefined();
+        expect(parsed.editorHistory).toBeUndefined();
+        expect(parsed.trainer).toEqual(state.trainer);
+        expect(parsed.game).toEqual(state.game);
     });
 });
