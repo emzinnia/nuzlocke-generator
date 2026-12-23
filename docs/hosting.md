@@ -41,3 +41,17 @@ TEST_DATABASE_URL="$DATABASE_URL_UNPOOLED" TEST_REDIS_URL="$KV_URL" node --test 
 ```
 
 Running these from far outside us-east-1 is slow, because every query is a round trip.
+
+`tests/hosted.browser.mjs` builds the page with `VITE_HOSTED=1`, serves it with `HOSTED=1` on SQLite, and checks that a browser with no runs goes online and saves its first one.
+
+## Timing trials
+
+`tools/measure.mjs` times the [step 1 collaboration targets](build-order.md#proposed-performance-targets) against a running site. It opens two independent browser profiles on this machine and shares one run between them through an editor invite. Each profile edits its own Pokémon twice a second through the real controls, alternating a new nickname with a level step. Each page notes when a party entry it has never seen reaches the rendered canvas label. That moment, two animation callbacks after the label changes, is an estimate of the frame, not a display trace.
+
+```sh
+node tools/measure.mjs --rtt 0     # unshaped
+node tools/measure.mjs --rtt 150   # shaped to a 150 ms round trip
+node tools/measure.mjs --edits 20 --warmup 2   # quick check
+```
+
+Both profiles share this machine's clock. `--rtt` first measures the unshaped round trip with the page's own pings, then delays each socket leg to reach the target. A target below that baseline is reported as unreachable. Each trial creates a run under a new owner key, moves it to Trash when done, and saves the raw timings to `docs/measurements/`. `--viewers` adds read-only profiles that must also receive every edit.
