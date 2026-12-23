@@ -1,4 +1,5 @@
 import type { LocalEdit } from "../edit-history.ts";
+import type { Client } from "../sync.ts";
 import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import type { Run } from "../run.ts";
@@ -15,7 +16,13 @@ function load(key: string) {
   }
 }
 
-export function stylePanel(draw: (run: Run, theme: Theme) => void, record: LocalEdit) {
+// The run carries its style, so everyone on a shared run sees the same image.
+// Saved themes stay in this browser.
+export function stylePanel(
+  draw: (run: Run, theme: Theme) => void,
+  record: LocalEdit,
+  client: () => Client | undefined,
+) {
   const panel = document.getElementById("style-panel")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(s: string) => panel.querySelector<T>(s)!;
   const options = get<HTMLDivElement>("#style-options");
@@ -33,10 +40,11 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   const remove = get("#remove-style");
   const error = get<HTMLElement>("#style-error");
   let run: Run,
-    key = "",
     theme = classic;
+  // Settings changed here and not yet sent. A slider sends once it rests.
+  let pending: Partial<Theme> = {};
+  let sendTimer = 0;
   colorPicker(options, () => run);
-  let group: object | undefined;
   let editing = "";
   let timer = 0;
   let library = readLibrary();
@@ -71,6 +79,8 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
   refreshLibrary();
   function syncFields() {
     for (const field of fields) {
+      // Leave a control alone while someone is typing or dragging in it.
+      if (field === document.activeElement && field !== document.body) continue;
       const value = theme[field.name as keyof Theme];
       if (field instanceof HTMLInputElement && field.type === "checkbox") field.checked = !!value;
       else field.value = String(value);
@@ -87,21 +97,48 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
     remove.disabled = index === -1;
     remove.textContent = "Delete";
   }
+  function send() {
+    clearTimeout(sendTimer);
+    if (!Object.keys(pending).length || !run) return false;
+    const style = pending;
+    pending = {};
+    const change = { action: "style" as const, id: crypto.randomUUID(), runId: run.id, style };
+    const sent = !!client()?.change(change);
+    if (!sent) show(run, true);
+    return sent;
+  }
+  // One undo step per gesture, holding only the settings it touched. Undo sends
+  // those settings back, so a teammate's change to another setting survives.
+  let gesture: { before: Partial<Theme>; after: Partial<Theme> } | undefined;
   function apply(value: Theme, field = "", history = true) {
-    if (history && JSON.stringify(value) !== JSON.stringify(theme)) {
-      const previous = theme;
-      if (!field || editing !== field) group = field ? {} : undefined;
+    const changed = (Object.keys(value) as (keyof Theme)[]).filter(
+      (name) => JSON.stringify(value[name]) !== JSON.stringify(theme[name]),
+    );
+    if (!field || editing !== field) {
+      // A new gesture: send what the last one left first.
+      send();
+      gesture = undefined;
+    }
+    if (history && changed.length) {
+      const step = (gesture ??= { before: {}, after: {} });
+      for (const name of changed) {
+        if (!(name in step.before)) Object.assign(step.before, { [name]: theme[name] });
+        Object.assign(step.after, { [name]: value[name] });
+      }
       record(run.id, "style change", {
-        group,
-        undo: () => apply(previous, "", false),
-        redo: () => apply(value, "", false),
+        group: step,
+        undo: () => apply({ ...theme, ...step.before }, "", false),
+        redo: () => apply({ ...theme, ...step.after }, "", false),
       });
     }
+    for (const name of changed) Object.assign(pending, { [name]: value[name] });
     editing = field;
     theme = value;
-    store(key, theme);
     if (!field) syncFields();
     status();
+    clearTimeout(sendTimer);
+    if (field) sendTimer = window.setTimeout(send, 250);
+    else send();
     clearTimeout(timer);
     timer = window.setTimeout(() => draw(run, theme), field ? 75 : 0);
   }
@@ -118,6 +155,7 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
     };
     field.onchange = () => {
       editing = "";
+      send();
     };
     if (!(field instanceof HTMLButtonElement)) field.onblur = field.onchange;
   }
@@ -187,18 +225,37 @@ export function stylePanel(draw: (run: Run, theme: Theme) => void, record: Local
     status();
     if (!form.hidden) submit.textContent = library.some(sameName) ? "Replace" : "Save";
   });
-  function show(next: Run) {
-    if (run?.id !== next.id) {
-      key = storage + ":" + next.id;
-      const current = load(key);
-      theme = readTheme(current) ?? classic;
+  // Before beta.45 each browser kept a run's style itself. Its owner shares it once.
+  const migrated = new Set<string>();
+  function migrate(next: Run) {
+    const key = storage + ":" + next.id;
+    const local = readTheme(load(key));
+    if (next.style || document.body.dataset.guest || !local || !client() || migrated.has(next.id))
+      return;
+    migrated.add(next.id);
+    if (JSON.stringify(local) === JSON.stringify(classic)) return localStorage.removeItem(key);
+    pending = { ...local };
+    run = next;
+    // Keep the old copy until the edit is queued, which needs a ready session.
+    if (send()) localStorage.removeItem(key);
+  }
+  function show(next: Run, force = false) {
+    const switched = run?.id !== next.id;
+    if (switched) {
+      if (run) send();
+      pending = {};
       editing = "";
       form.hidden = true;
       error.hidden = true;
+    }
+    if (!next.style && !Object.keys(pending).length) migrate(next);
+    run = next;
+    const shown = { ...(next.style ?? classic), ...pending };
+    if (switched || force || JSON.stringify(shown) !== JSON.stringify(theme)) {
+      theme = shown;
       syncFields();
       status();
     }
-    run = next;
     draw(run, theme);
   }
   return {

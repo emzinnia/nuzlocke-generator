@@ -123,7 +123,7 @@ const dimensions = stream.layouts[source.config.layout];
 // Paste source.url into OBS privately. Use dimensions.width and dimensions.height.
 ```
 
-In the editor, use the current run and its local theme library. This example previews a customized style without publishing anything.
+In the editor, use the current run, its style and the browser's saved themes. This example previews a customized style without publishing anything.
 
 ```js
 const editor = window.nuzlocke.v1;
@@ -180,6 +180,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys, `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. |
+| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail` and `css`. Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
 | add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
@@ -217,7 +218,7 @@ Red uses the existing keys for compatibility. `SpA` stores Special, `IV` stores 
 
 ## Browser API
 
-Use `window.nuzlocke.v1` in the editor page. If it is absent, wait for the window event `nuzlocke:ready`. This event signals local readiness. Use `sync()` to check whether the server is connected. You can also drive this API from a local browser extension or Playwright. A new browser profile has its own themes and preferences.
+Use `window.nuzlocke.v1` in the editor page. If it is absent, wait for the window event `nuzlocke:ready`. This event signals local readiness. Use `sync()` to check whether the server is connected. You can also drive this API from a local browser extension or Playwright. A run's style travels with the run, so `setTheme` changes it for everyone on a shared run. A new browser profile has its own saved themes and preferences.
 
 ```js
 const editor = window.nuzlocke.v1;

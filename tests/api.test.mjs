@@ -104,6 +104,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   await send("trainer", { key: "id", value: "00129" });
   await send("package", { name: "Hardcore Nuzlocke" });
   await send("rules", { rules: { ...run.rules, notes: "No trades" } });
+  await send("style", { style: { accent: "#ff6a00" } });
   await send("set", { member, field: "level", value: 16 });
   await send("evolve", { member });
   assert.equal(run.members[0].species, "Wartortle");
@@ -444,4 +445,28 @@ test("Red strict mode shares its schema, rejects incompatible edits and survives
   await set("ability", "Chlorophyll", 422);
   await send({ action: "game", game: "red", strict: false });
   assert.equal(run.members[0].details.ability, "Overgrow");
+});
+
+test("style commands patch the run's shared style, validate each setting and undo", async (t) => {
+  const { get, post, restart } = await fixture(t);
+  const path = "/runs/red/commands";
+  assert.equal((await get("/runs/red")).style, undefined);
+  const color = await post(path, { action: "style", revision: 0, style: { accent: "#ff6a00" } });
+  const layout = await post(path, {
+    action: "style",
+    revision: color.revision,
+    style: { layout: "Rows", art: "Illustrations" },
+  });
+  // Different settings from separate commands both survive.
+  assert.equal(layout.run.style.accent, "#ff6a00");
+  assert.equal(layout.run.style.layout, "Rows");
+  assert.equal(layout.run.style.design, "Classic");
+  const r = layout.revision;
+  for (const style of [{}, { accent: "red" }, { gap: 65 }, { unknown: 1 }, { fields: ["nope"] }, []])
+    await post(path, { action: "style", revision: r, style }, 422);
+  await restart();
+  assert.equal((await get("/runs/red")).style.layout, "Rows");
+  const undone = await post(path, { action: "reverse", ref: layout.id, revision: r });
+  assert.equal(undone.run.style.layout, "Grid");
+  assert.equal(undone.run.style.accent, "#ff6a00");
 });

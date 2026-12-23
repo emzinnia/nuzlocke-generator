@@ -10,6 +10,7 @@ import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
 import { maxRoster, validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, validCustomGame, type Game, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
+import { classic, isTheme, type Theme } from "./themes/theme.ts";
 import {
   apply,
   initial,
@@ -72,8 +73,21 @@ export type Change =
   | { action: "game"; id: string; runId: string; game: Game; customGame?: CustomGame; strict?: boolean; base: string }
   | { action: "trainer"; id: string; runId: string; key: TrainerKey; value: string; base: string }
   | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
+  // Only the changed settings, so concurrent changes to different settings both survive.
+  | { action: "style"; id: string; runId: string; style: Partial<Theme> }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
+
+// Each setting is checked on its own, so any valid patch keeps any valid theme valid.
+export function validThemePatch(patch: unknown): patch is Partial<Theme> {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) return false;
+  const keys = Object.keys(patch);
+  return (
+    keys.length > 0 &&
+    keys.every((key) => Object.hasOwn(classic, key)) &&
+    isTheme({ ...classic, ...patch })
+  );
+}
 
 export function target(change: Change) {
   if ("action" in change && change.action === "create") return change.id;
@@ -200,6 +214,7 @@ export function validChange(change: Change) {
     return validTrainerField(change.key, change.value) && (change.base === "" || uuid(change.base));
   if (change.action === "rules")
     return validRules(change.rules) && (change.base === "" || uuid(change.base));
+  if (change.action === "style") return validThemePatch(change.style);
   if (change.action === "game")
     return isGame(change.game) && (change.base === "" || uuid(change.base));
   if (change.action === "rename")
@@ -442,6 +457,9 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
   } else if (change.action === "rules") {
     run.rules = structuredClone(change.rules);
     run.rulesVersion = change.id;
+  } else if (change.action === "style") {
+    run.style = { ...(run.style ?? classic), ...structuredClone(change.style) };
+    run.styleVersion = change.id;
   } else if (change.action === "game") {
     if (!run.titleVersion && run.title === gameTitle(run.game, run.customGame))
       run.title = gameTitle(change.game, change.customGame);
