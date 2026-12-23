@@ -86,6 +86,8 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       "strict",
       "rules",
       "rulesVersion",
+      "style",
+      "styleVersion",
       "deleted",
     ]);
   const activity = after.activity[0];

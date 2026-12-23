@@ -38,7 +38,7 @@ const status = find("#status");
 const panels = { details: sidebar("details"), timeline: sidebar("timeline") };
 const viewport = navigation(find("#viewport"));
 const edits = editHistory(() => client);
-const style = stylePanel(preview(find("#stage"), viewport.size), edits.local);
+const style = stylePanel(preview(find("#stage"), viewport.size), edits.local, () => client);
 
 const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
 editorDialogs();

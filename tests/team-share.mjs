@@ -84,3 +84,60 @@ test("an owner shares one run, guests edit or watch it live, and revoking ends a
   await editor.getByText("Access revoked", { exact: true }).waitFor();
   assert.notEqual(await owner.locator("#switch span").innerText(), "Hijacked");
 });
+
+test("a run's style is shared: changes from the owner and a guest appear for both", async (t) => {
+  const f = await fixture(t);
+  const owner = await f.page();
+  // A style this browser kept before beta.45 moves into the run once.
+  await owner.evaluate(() => {
+    const theme = window.nuzlocke.v1.themes().current;
+    localStorage.setItem(
+      "nuzlocke-result-themes-v1:red",
+      JSON.stringify({ ...theme, background: "#bb2a22", font: "Book" }),
+    );
+  });
+  await owner.reload();
+  await synced(owner);
+  await owner.waitForFunction(() => window.nuzlocke.v1.get().style?.background === "#bb2a22");
+  assert.equal(
+    await owner.evaluate(() => localStorage.getItem("nuzlocke-result-themes-v1:red")),
+    null,
+  );
+
+  const editor = await join(owner, await share(owner, "Sam", "editor"));
+  await synced(editor);
+  const current = (p) => p.evaluate(() => window.nuzlocke.v1.themes().current);
+  await editor.waitForFunction(() => window.nuzlocke.v1.themes().current.font === "Book");
+
+  // The owner changes a control; the guest's panel and image follow.
+  await owner.locator("#style-tab").click();
+  await owner.locator("#style-options [name=layout]").selectOption("Rows");
+  await editor.waitForFunction(() => window.nuzlocke.v1.themes().current.layout === "Rows");
+  await editor.locator("#style-tab").click();
+  assert.equal(await editor.locator("#style-options [name=layout]").inputValue(), "Rows");
+
+  // The guest changes another setting at the same time; both survive.
+  await Promise.all([
+    editor.evaluate(() =>
+      window.nuzlocke.v1.setTheme({ ...window.nuzlocke.v1.themes().current, accent: "#123456" }),
+    ),
+    owner.evaluate(() =>
+      window.nuzlocke.v1.setTheme({ ...window.nuzlocke.v1.themes().current, gap: 40 }),
+    ),
+  ]);
+  for (const p of [owner, editor])
+    await p.waitForFunction(() => {
+      const t = window.nuzlocke.v1.get().style;
+      return t?.accent === "#123456" && t.gap === 40 && t.layout === "Rows";
+    });
+  await Promise.all([synced(owner), synced(editor)]);
+  assert.deepEqual(await current(owner), await current(editor));
+
+  // Undo reverts only the owner's own setting and keeps the guest's.
+  await owner.locator("#undo").click();
+  for (const p of [owner, editor])
+    await p.waitForFunction(() => {
+      const t = window.nuzlocke.v1.get().style;
+      return t?.gap === 20 && t.accent === "#123456";
+    });
+});

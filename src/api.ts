@@ -35,6 +35,7 @@ export const actions = {
   restore: [],
   game: ["game", "customGame", "strict"],
   rules: ["rules"],
+  style: ["style"],
   package: ["name"],
   trainer: ["key", "value"],
   box: ["name", "boxId", "style", "assign"],
@@ -184,6 +185,8 @@ export function command(
     }
     case "rules":
       return submit({ base: run.rulesVersion ?? "" });
+    case "style":
+      return submit({});
     case "trainer":
       if (typeof input.key !== "string") throw new ApiError("Expected a trainer field.");
       return submit({

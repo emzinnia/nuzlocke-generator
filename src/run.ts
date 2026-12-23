@@ -6,6 +6,7 @@ import { isDetail, validDetail, type DetailKey, type Details } from "./profile.t
 import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game, CustomGame } from "./games.ts";
 import type { Rules } from "./rulesets.ts";
+import type { Theme } from "./themes/theme.ts";
 
 export const team = [
   { id: "pidgey", species: "Pidgey", name: "Pip", level: 3, slot: 1 },
@@ -43,6 +44,9 @@ export type Run = {
   trainer?: Trainer;
   trainerVersions?: Partial<Record<TrainerKey, string>>;
   rulesVersion?: string;
+  // The result image's style, shared with everyone on the run.
+  style?: Theme;
+  styleVersion?: string;
   deleted: boolean;
   revision: number;
   boxes: (Box & { version: string })[];

@@ -101,7 +101,8 @@ export function editHistory(client: () => Client) {
   }
   const local: LocalEdit = (id, label, entry) => push(id, { label, ...entry });
   function record(before: Run | undefined, after: Run, edit: Change, confirmed = false) {
-    if ("action" in edit && edit.action === "reverse") return;
+    // The Style panel keeps its own undo steps, one per gesture. See themes/panel.ts.
+    if ("action" in edit && (edit.action === "reverse" || edit.action === "style")) return;
     // Reconcile optimistic history after a conflict resolution or a concurrent
     // catch claiming the last party slot. Receipts never add new history.
     if (confirmed) {

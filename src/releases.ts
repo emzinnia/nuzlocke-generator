@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.45",
+    notes: [
+      "A Nuzlocke's style is now saved with it, so everyone on a shared Nuzlocke sees the same colors, layout, artwork and card fields. Changes from either side appear for both. Your saved themes stay in your browser.",
+    ],
+  },
+  {
     version: "2.0.0-beta.44",
     notes: [
       "Before you start your first Nuzlocke, the header shows whether you're online instead of staying on Connecting.",
