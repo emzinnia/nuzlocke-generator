@@ -1,8 +1,16 @@
+/* Before the first render the panels hold their space but show nothing. */
+body[data-loading] :is(main, #empty, #switch) {
+  visibility: hidden;
+}
 /* Who's here: avatars in the header, a list with your own Pokémon and name, and live pointers. */
+/* Fixed widths: people joining, leaving or connecting never move the header. */
 #presence:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: none;
+  width: 86px;
   height: 32px;
   padding: 0 6px 0 4px;
   border: 0;
@@ -65,10 +73,13 @@
   gap: 8px;
   min-height: 32px;
 }
-#people-list img,
-#me-icon {
+#people-list img {
   width: 36px;
   height: 32px;
+}
+#me-icon {
+  width: 40px;
+  height: 36px;
 }
 #people-list span {
   overflow: hidden;
@@ -93,16 +104,102 @@
 }
 #me .me-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: end;
   gap: 8px;
 }
-#me .me-shiny {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+#me-pick {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+}
+#me-pick:hover,
+#me-pick[aria-expanded="true"] {
+  background: var(--hover);
+}
+#me-picker[hidden] {
+  display: none;
+}
+.me-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#me-search {
+  min-width: 0;
+}
+#me-shiny {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+}
+#me-shiny img {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+#me-shiny[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+#me-shiny[aria-pressed="true"] img {
+  filter: none;
+  opacity: 1;
+}
+/* Virtualized: only the rows in view are drawn, each cell placed by transform. */
+#me-grid {
+  position: relative;
+  height: 216px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline-offset: -2px;
+}
+.me-grid-inner {
+  position: relative;
+}
+#me-grid button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+#me-grid .me-sprite {
+  width: 34px;
   height: 30px;
-  color: var(--text);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#me-grid button:hover,
+#me-grid:focus-visible button.active,
+#me-picker:focus-within button.active {
+  background: var(--hover);
+}
+#me-grid button[aria-selected="true"] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+#me-none {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 #share-button:not([hidden]) {
   display: flex;
@@ -189,14 +286,32 @@
     transition: none;
   }
 }
+#presence[data-empty] {
+  visibility: hidden;
+}
+#count {
+  min-width: 1.2em;
+}
 /* Alone, your avatar is enough. */
 #presence[data-alone] #count {
-  display: none;
+  visibility: hidden;
+}
+#status {
+  flex: none;
+  min-width: 78px;
+  justify-content: flex-end;
 }
 /* Narrow headers keep the run name readable: one avatar, and Share as an icon. */
 @media (max-width: 800px) {
   .header-end {
     gap: 4px;
+  }
+  #presence:not([hidden]) {
+    width: 50px;
+  }
+  /* Room for "Synced" and "Offline"; only the brief "Connecting" is wider. */
+  #status {
+    min-width: 56px;
   }
   #avatars img:nth-child(n + 2) {
     display: none;
@@ -213,7 +328,11 @@
 @media (max-width: 640px) {
   #presence:not([hidden]) {
     gap: 2px;
+    width: 44px;
     padding: 0 3px 0 0;
+  }
+  #status {
+    min-width: 0;
   }
   #avatars img {
     width: 24px;

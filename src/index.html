@@ -14,7 +14,11 @@
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./main.ts"></script>
   </head>
-  <body>
+  <body data-loading>
+    <script>
+      // A guest link hides owner tools from the first paint, as main.ts does.
+      if (/[#&]share=[\w-]{32}(&|$)/.test(location.hash)) document.body.dataset.guest = "editor";
+    </script>
     <header>
       <div class="header-start">
         <button id="menu-button" popovertarget="menu" aria-label="Menu" data-tooltip>
@@ -54,7 +58,7 @@
       <div class="header-end">
         <span id="status" role="status">Connecting</span>
         <button hidden id="retry">Retry</button>
-        <button id="presence" popovertarget="people" aria-label="Connected editors" data-tooltip hidden>
+        <button id="presence" popovertarget="people" aria-label="Connected editors" data-tooltip data-empty>
           <span id="avatars" aria-hidden="true"></span>
           <span id="count"></span>
         </button>
@@ -64,11 +68,17 @@
           <form id="me" aria-label="How others see you">
             <h3>How others see you</h3>
             <div class="me-row">
-              <img id="me-icon" alt="" />
-              <label>Pokémon<input id="me-pokemon" maxlength="40" spellcheck="false" /></label>
-              <label class="me-shiny"><input id="me-shiny" type="checkbox" />Shiny</label>
+              <button type="button" id="me-pick" aria-expanded="false" aria-controls="me-picker"><img id="me-icon" alt="" /></button>
+              <label>Name<input id="me-name" maxlength="24" autocomplete="nickname" /></label>
             </div>
-            <label>Name<input id="me-name" maxlength="24" autocomplete="nickname" /></label>
+            <div id="me-picker" hidden>
+              <div class="me-search-row">
+                <input id="me-search" type="search" placeholder="Search Pokémon" aria-label="Search Pokémon" aria-controls="me-grid" autocomplete="off" spellcheck="false" />
+                <button type="button" id="me-shiny" aria-pressed="false" aria-label="Shiny" data-tooltip><img alt="" /></button>
+              </div>
+              <div id="me-grid" role="listbox" aria-label="Pokémon" tabindex="0"></div>
+              <p id="me-none" hidden>No Pokémon found</p>
+            </div>
           </form>
         </div>
         <button id="share-button" aria-haspopup="dialog" aria-controls="share" aria-label="Share" disabled>
@@ -102,8 +112,10 @@
           id="version"
           aria-haspopup="dialog"
           aria-controls="releases"
+          aria-label="%APP_VERSION%"
+          data-short="%APP_VERSION_SHORT%"
           data-tooltip="Release notes"
-        ></button>
+        >%APP_VERSION%</button>
       </div>
     </header>
     <div id="empty" hidden>

@@ -49,9 +49,24 @@ test("an owner shares one run, guests edit or watch it live, and revoking ends a
   await owner.locator("#presence").click();
   await owner.locator("#me-name").fill("Ash");
   await owner.locator("#me-name").press("Enter");
-  await owner.locator("#me-pokemon").fill("Pikachu");
-  await owner.locator("#me-pokemon").press("Tab");
-  await owner.locator("#me-shiny").check();
+  // Pick from a searchable grid, like an emoji picker.
+  await owner.locator("#me-pick").click();
+  await owner.locator("#me-search").fill("pika");
+  await owner.locator("#me-grid").getByRole("option", { name: "Pikachu", exact: true }).click();
+  assert.equal(await owner.locator("#me-picker").isHidden(), true);
+  // The keyboard works too: search, then Enter picks the first match.
+  await owner.locator("#me-pick").click();
+  await owner.locator("#me-search").fill("#25");
+  await owner.locator("#me-search").press("Enter");
+  await owner.locator("#me-pick").click();
+  await owner.locator("#me-shiny").click();
+  assert.equal(await owner.locator("#me-shiny").getAttribute("aria-pressed"), "true");
+  // Only rows in view exist, however many Pokémon there are.
+  await owner.locator("#me-search").fill("");
+  assert.ok((await owner.locator("#me-grid [role=option]").count()) < 120);
+  await owner.locator("#me-search").fill("zzzz");
+  await owner.locator("#me-none").waitFor();
+  await owner.keyboard.press("Escape");
   await owner.keyboard.press("Escape");
   assert.deepEqual(await owner.evaluate(() => window.nuzlocke.v1.identity()), {
     name: "Ash",

@@ -1,5 +1,6 @@
 import { regions, type Cursor, type Spot } from "./presence.ts";
-import { nameOf, showIcon } from "./people.ts";
+import { nameOf } from "./people.ts";
+import { showIcon } from "./person-icon.ts";
 import type { Person, Pointer } from "./sync.ts";
 
 // Everyone's pointer, labeled with their Pokémon and name. A pointer is placed

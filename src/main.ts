@@ -118,6 +118,8 @@ function selectMember(id: string) {
 let keepConflict: (() => void) | undefined;
 const changes = new EventTarget();
 function display(next: View) {
+  // The panels stay hidden until their first real render, so nothing jumps into place.
+  document.body.removeAttribute("data-loading");
   const previous = view?.run;
   const oldSelection = selected;
   if (previous && previous.id !== next.run.id) find("#zoom-reset").click();
@@ -136,7 +138,8 @@ function display(next: View) {
   find("#retry").hidden = view.status !== "Save failed";
   const here = view.people.length ? present(view.people, view.run.id) : [];
   const count = view.people.length ? here.length : view.count;
-  find("#presence").hidden = !count;
+  // Keep the space while offline, so the header doesn't shift on connect.
+  find("#presence").toggleAttribute("data-empty", !count);
   people?.show(here);
   pointers?.people(here);
   find("#count").textContent = String(count);
@@ -284,11 +287,13 @@ session(
       } else find("#open-stream").hidden = true;
       find<HTMLButtonElement>("#share-button").disabled = false;
     }
+    document.body.removeAttribute("data-loading");
     window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
   })
   .catch(() => {
     clearTimeout(startupTimer);
+    document.body.removeAttribute("data-loading");
     status.textContent = "Storage unavailable";
     find("#retry").hidden = false;
   });
