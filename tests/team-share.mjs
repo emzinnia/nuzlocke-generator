@@ -102,6 +102,13 @@ test("an owner shares one run, guests edit or watch it live, and revoking ends a
     (src) => [...document.querySelectorAll("#people-list li")].some((li) => li.textContent.includes("Sam") && li.querySelector("img").src === src),
     mine,
   );
+  // Moving over the open list keeps the connection, so the list stays put.
+  const self = () => owner.evaluate(() => window.nuzlocke.v1.sync().people.find((p) => p.self)?.id);
+  const before = await self();
+  for (const id of ["#people-list", "#me-name", "#me-pick"]) await hover(owner, id);
+  await owner.waitForTimeout(400);
+  assert.equal(await self(), before);
+  assert.equal(await owner.locator("#people-list li").count(), 2);
   await owner.keyboard.press("Escape");
 
   // Each pointer shows on the other page, labeled with its person.

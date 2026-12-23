@@ -65,8 +65,13 @@ export function cursors(
     if (!run) return;
     const target = document.elementFromPoint(event.clientX, event.clientY);
     const chain: Spot[] = [];
-    for (let el = target?.closest(selector); el && chain.length < 3; el = el.parentElement?.closest(selector))
-      chain.push(spot(el, event.clientX, event.clientY));
+    // A popover or menu belongs to a region in the page's markup but is drawn
+    // outside it, where the others have nothing to match. Skip regions the
+    // pointer isn't actually over: the server refuses spots far outside them.
+    for (let el = target?.closest(selector); el && chain.length < 3; el = el.parentElement?.closest(selector)) {
+      const at = spot(el, event.clientX, event.clientY);
+      if (at[1] >= 0 && at[1] <= 1 && at[2] >= 0 && at[2] <= 1) chain.push(at);
+    }
     if (!chain.length) return leave();
     away = false;
     last = performance.now();

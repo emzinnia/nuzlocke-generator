@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.49",
+    notes: [
+      "Fixed: moving your mouse over the people list disconnected you for a moment, so the list kept emptying and refilling.",
+    ],
+  },
+  {
     version: "2.0.0-beta.48",
     notes: [
       "Choosing your Pokémon now works like an emoji picker: search every Pokémon by name or number, flip the shiny toggle, and pick from the grid.",

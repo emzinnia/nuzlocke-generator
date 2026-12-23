@@ -42,6 +42,7 @@ function measure(src: string) {
 }
 // A trimmed copy as an image, for the few places that show one person.
 const trimmed = new Map<string, Promise<string>>();
+const ready = new Map<string, string>();
 function trim(src: string) {
   let result = trimmed.get(src);
   if (!result) {
@@ -56,6 +57,7 @@ function trim(src: string) {
       out.getContext("2d")!.drawImage(image, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
       return out.toDataURL();
     });
+    void result.then((url) => ready.set(src, url), () => {});
     trimmed.set(src, result);
   }
   return result;
@@ -65,6 +67,9 @@ export function showIcon(img: HTMLImageElement, p: { icon?: string; shiny?: bool
   const src = iconFor(p);
   if (img.dataset.icon === src) return;
   img.dataset.icon = src;
+  // Already trimmed: show it in this frame, so a rebuilt list doesn't blink.
+  const done = ready.get(src);
+  if (done) return void (img.src = done);
   void trim(src).then((url) => {
     if (img.dataset.icon === src) img.src = url;
   });
