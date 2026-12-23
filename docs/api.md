@@ -255,7 +255,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |
 | `moveRun(runId, folderId)` | Move an existing run into one folder or pass `null` to unfile it. Returns `undefined`. |
 | `await spritePalette(species, details?)` | Read up to eight distinct opaque sprite colors, sorted from dark to light as `#rrggbb`. Pass a member’s details for its form, shiny, egg or sprite override. Invalid details raise 422. Unknown species use the fallback sprite. Available offline. Game colors and type swatches are in `catalog().games[id].color` and `catalog().typeColors[type]`. |
-| `themes()`, `setTheme(nameOrObject)` | Read current style, presets and saved themes. Apply a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
+| `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. |
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
@@ -264,7 +264,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `panel(name, options?)` | Read or change `details` or `timeline`. Supply `{collapsed,size}` or either key. Size is clamped to the current layout. |
 | `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |
 
-The browser API returns copies of run data. Use explicit methods to change it. Local styles, view state and undo stacks stay scoped to the editor. They are not shared with other users or packed in `.nuz`.
+The browser API returns copies of run data. Use explicit methods to change it. `setTheme` changes the run's shared style, which everyone on the run sees. Saved themes, view state and undo stacks stay in this browser. They are not shared with other users or packed in `.nuz`.
 
 ### Personal run folders
 
