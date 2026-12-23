@@ -24,6 +24,12 @@ const mergeStyleWithoutDarkMode = (
     return {
         ...state,
         ...rest,
+        // Don't carry a shared layout or its rendering mode into another save.
+        ...(next && (state.sharedLayout || next.sharedLayout) && {
+            sharedLayout: next.sharedLayout,
+            customCSS: next.customCSS ?? "",
+            customTeamHTML: next.customTeamHTML ?? "",
+        }),
         ...(next && restorePokemonBackgrounds(next)),
         editorDarkMode: state.editorDarkMode,
     };

@@ -34,12 +34,11 @@ const differentFrom = (values: object, defaults: object) =>
         ),
     );
 
-// Drop custom markup and local UI settings in both directions. Only known
-// style fields are portable, including the three colors interpolated into CSS.
+// Only portable fields. A sender can't choose how the recipient renders a layout.
 const portableStyle = (style: Partial<State["style"]>) => {
     const result = { ...styleDefaults };
     for (const key of Object.keys(styleDefaults)) {
-        if (["customCSS", "customTeamHTML", "editorDarkMode"].includes(key)) continue;
+        if (key === "editorDarkMode") continue;
         const value = style[key];
         if (key === "statsOptions") {
             result.statsOptions = { ...styleDefaults.statsOptions };
@@ -144,10 +143,12 @@ export function readRunSnapshot(data: unknown): Run {
     ) {
         throw new Error("Invalid run data");
     }
+    const style = portableStyle(data.style);
+    if (style.customCSS || style.customTeamHTML) style.sharedLayout = true;
     return {
         ...pick([...optionalKeys], run),
         game: pick(["name", "customName"], run.game),
-        style: portableStyle(data.style),
+        style,
         trainer: pick(Object.keys(TrainerKeys), run.trainer),
         pokemon: syncPokemonTypes(run.pokemon.map(readPokemon), run.game.name),
     };

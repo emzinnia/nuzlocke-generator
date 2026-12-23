@@ -18,7 +18,6 @@ import { ErrorBoundary, PokemonIconPlain } from "components";
 import { uniq } from "ramda";
 import { MovesBase } from "./Moves";
 import { GenderElementReact } from "components/Common/Shared";
-import { Result } from "components/Features/Result/Result";
 import { linkedPokemonSelector } from "selectors";
 import { PokemonItem } from "./PokemonItem";
 import { PokemonPokeball } from "./PokemonPokeball";
@@ -73,12 +72,7 @@ const TeamCheckpointsDisplay = ({ game, pokemon, style }) => {
     );
 };
 
-export function TeamPokemon({
-    pokemon,
-    options,
-    customCSS,
-    customHTML,
-}: TeamPokemonProps) {
+export function useTeamTemplate(pokemon: Pokemon) {
     const style = useSelector<State, State["style"]>((state) => state.style);
     const game = useSelector<State, State["game"]>((state) => state.game);
     const linkedPokemon = useSelector<State, Pokemon | undefined>(
@@ -94,8 +88,6 @@ export function TeamPokemon({
         (state) => state.customTypes,
     );
     const store = useStore();
-
-    const teamHTML = style.customTeamHTML;
 
     React.useEffect(() => {
         (async () => {
@@ -124,11 +116,6 @@ export function TeamPokemon({
         pokemon.egg,
     ]);
 
-    const classes = {
-        teamPokemon: teamPokemon(options),
-        teamPokemonImage: teamPokemonImage(options),
-    };
-
     const pokemonImage = stripURLCSS(image);
 
     const pokemonIcon = (
@@ -147,15 +134,9 @@ export function TeamPokemon({
         />
     );
 
-    console.log(linkedPokemon, pokemon?.linkedTo);
-
-    const moves = pokemon?.moves?.map((move, index) => {
-        return { [`move${index + 1}`]: move };
-    });
-
     const view = {
         ...pokemon,
-        ...(moves ?? {}),
+        ...Object.fromEntries((pokemon.moves ?? []).map((move, i) => [`move${i + 1}`, move])),
         typesFiltered: uniq(pokemon.types ?? []),
         image: pokemonImage,
         type1: pokemon?.types?.[0],
@@ -226,7 +207,20 @@ export function TeamPokemon({
         ),
     };
 
-    console.log(view.pokeball, view.item);
+    return { style, image, view };
+}
+
+export function TeamPokemon({
+    pokemon,
+    options,
+    customCSS,
+    customHTML,
+}: TeamPokemonProps) {
+    const { style, image, view } = useTeamTemplate(pokemon);
+    const classes = {
+        teamPokemon: teamPokemon(options),
+        teamPokemonImage: teamPokemonImage(options),
+    };
 
     const CSS = (
         <style>{`
@@ -234,7 +228,8 @@ export function TeamPokemon({
         `}</style>
     );
 
-    const teamViewHTML = customHTML ?? teamHTML;
+    const teamViewHTML = customHTML ?? (style.sharedLayout ? "" : style.customTeamHTML);
+
     // mustache will sanitize the html from renderToString so instead we do it ourselves
     const html = teamViewHTML
         .replace(/\{{genderSymbol}}/g, view.genderSymbol)

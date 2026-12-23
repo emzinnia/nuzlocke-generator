@@ -6,7 +6,11 @@ import { createRunLink } from "utils/runLink";
 export function ShareRunButton() {
     const { getState } = useStore();
     const [open, setOpen] = React.useState(false);
-    const [snapshot, setSnapshot] = React.useState<{ link: string; count: number }>();
+    const [snapshot, setSnapshot] = React.useState<{
+        link: string;
+        count: number;
+        layout: string;
+    }>();
     const [error, setError] = React.useState("");
     const [message, setMessage] = React.useState("");
     const input = React.useRef<HTMLInputElement>(null);
@@ -16,15 +20,24 @@ export function ShareRunButton() {
         if (!open) return;
         let cancelled = false;
         const current = getState();
+        const layout = [
+            current.style.customCSS && "CSS",
+            current.style.customTeamHTML && "team HTML",
+        ]
+            .filter(Boolean)
+            .join(" and ");
         createRunLink(current).then(
             (link) => {
-                if (!cancelled) setSnapshot({ link, count: current.pokemon.length });
+                if (!cancelled) setSnapshot({ link, count: current.pokemon.length, layout });
             },
             (reason) => {
                 if (cancelled) return;
+                const advice = layout
+                    ? `Try shortening the custom ${layout} or replacing embedded images with URLs.`
+                    : "Try replacing embedded images with image URLs.";
                 setError(
                     reason instanceof RangeError
-                        ? "The full run is too large for a link. Try replacing embedded images with image URLs."
+                        ? `The full run is too large for a link. ${advice}`
                         : "Couldn’t create a link. Try again in a current browser.",
                 );
             },
@@ -87,6 +100,12 @@ export function ShareRunButton() {
                                 trainer, every box, hidden Pokémon, notes and stats. Later edits
                                 stay on your device.
                             </p>
+                            {snapshot.layout && (
+                                <p>
+                                    Custom {snapshot.layout} included. Shared layouts block scripts
+                                    and external resources.
+                                </p>
+                            )}
                         </>
                     )}
                     {error ? (
@@ -105,8 +124,8 @@ export function ShareRunButton() {
                     )}
                     {link.length > 2000 && (
                         <p className={Classes.TEXT_MUTED}>
-                            This link is {link.length.toLocaleString()} characters long.
-                            Some chat apps may cut it short.
+                            This link is {link.length.toLocaleString()} characters long. Some chat
+                            apps may cut it short. Send the entire link.
                         </p>
                     )}
                     <div role="status">{message}</div>

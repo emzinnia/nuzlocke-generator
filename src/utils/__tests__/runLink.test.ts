@@ -53,10 +53,24 @@ describe("run links", () => {
         expect(JSON.stringify(getRunSnapshot(run))).not.toContain("private run");
     });
 
-    it("preserves custom checkpoints and disregards embedded saves and active markup", () => {
+    it("keeps layout source editable through a second share without passing on local settings", async () => {
+        const run = exampleRun();
+        const customCSS = ".result { --color: #537; } .card { color: var(--color); }";
+        const customTeamHTML = '<article class="card">⭐ {{nickname}} · {{species}}</article>';
+        run.style = { ...run.style, customCSS, customTeamHTML };
+        const shared = await readRunLink(new URL(await createRunLink(run)).hash);
+        expect(shared.style).toMatchObject({
+            customCSS, customTeamHTML, sharedLayout: true, editorDarkMode: false,
+        });
+        const copy = { ...run, ...shared };
+        expect(getRunSnapshot(copy).style).not.toHaveProperty("sharedLayout");
+        expect(await readRunLink(new URL(await createRunLink(copy)).hash)).toEqual(shared);
+        expect(run.style.sharedLayout).toBeUndefined();
+    });
+
+    it("preserves custom checkpoints and rejects non-text layouts, embedded saves and settings", () => {
         const run = exampleRun();
         run.checkpoints = [{ name: "Final", image: "final" }];
-        run.style.customCSS = "body { display: none }";
         run.pokemon[0].notes = "<b>text</b>";
         const snapshot = getRunSnapshot(run);
         expect(snapshot.style).not.toHaveProperty("customCSS");
@@ -64,12 +78,17 @@ describe("run links", () => {
             ...snapshot,
             nuzlockes: run.nuzlockes,
             hotkeys: { manualSave: "x" },
-            style: { customCSS: "body {}", customTeamHTML: "<div>", bgColor: "red; }" },
+            style: { customCSS: ["body {}"], customTeamHTML: {}, bgColor: "red; }", sharedLayout: true },
         });
         expect(shared).not.toHaveProperty("nuzlockes");
         expect(shared).not.toHaveProperty("hotkeys");
         expect(shared.style.customCSS).toBe("");
         expect(shared.style.customTeamHTML).toBe("");
+        expect(shared.style.sharedLayout).toBeUndefined();
+        expect(readRunSnapshot({
+            ...snapshot,
+            style: { customCSS: "body {}", sharedLayout: false },
+        }).style.sharedLayout).toBe(true);
         expect(shared.style.bgColor).not.toBe("red; }");
         expect(shared.checkpoints).toEqual(run.checkpoints);
         expect(shared.pokemon[0].notes).not.toContain("<");
@@ -84,6 +103,9 @@ describe("run links", () => {
         }
         expect(() => readRunSnapshot({ ...getRunSnapshot(run), pokemon: [null] })).toThrow();
         run.pokemon[1].extraNotes = "a".repeat(2 * 1024 * 1024);
+        await expect(createRunLink(run)).rejects.toThrow(RangeError);
+        delete run.pokemon[1].extraNotes;
+        run.style.customTeamHTML = "a".repeat(2 * 1024 * 1024);
         await expect(createRunLink(run)).rejects.toThrow(RangeError);
     });
 

@@ -72,6 +72,8 @@ export interface Styles {
     statsOptions: StatsOptions;
     linkedPokemonText: string;
     customTeamHTML: string;
+    /** Shared code stays confined to the result, including after Save a Copy. */
+    sharedLayout?: boolean;
     zoomLevel: number;
     useAbilityMatchups: boolean;
 }

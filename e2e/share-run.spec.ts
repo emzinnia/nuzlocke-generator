@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { deflateSync } from "node:zlib";
 
 async function savedRuns(page: Page) {
     return page.evaluate(() => {
@@ -150,6 +151,123 @@ test("oversized boxed notes prevent sharing a partial run", async ({ page }) => 
     await expect(dialog.getByRole("textbox", { name: "Run link" })).toHaveCount(0);
     await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Copy Link" })).toBeDisabled();
+});
+
+test("an oversized custom layout is kept intact and gets specific size guidance", async ({ page }) => {
+    await page.goto("/");
+    const css = page.locator("#customCSS");
+    await css.fill("/*" + "a".repeat(2 * 1024 * 1024) + "*/");
+    await page.getByTestId("share-run-button").click();
+    const dialog = page.getByRole("dialog", { name: "Share Run" });
+    await expect(dialog.getByRole("alert")).toContainText("Try shortening the custom CSS");
+    await expect(dialog.getByRole("button", { name: "Copy Link" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    expect((await css.inputValue()).length).toBe(2 * 1024 * 1024 + 4);
+});
+
+test("custom styles and team HTML survive preview, saving, reload and sharing again", async ({
+    page,
+    browser,
+}) => {
+    const customCSS = ".entry { color: #9c2240; } .editor, .shared-run > header { opacity: .8; }";
+    const customTeamHTML = '<article class="entry">{{nickname}} · {{species}} Lv. {{level}}</article>';
+    const run = {
+        game: { name: "Crystal" },
+        trainer: { name: "Kris", badges: [] },
+        style: { customCSS, customTeamHTML },
+        pokemon: [
+            { id: "a", species: "Cyndaquil", nickname: "Ember", level: 14, status: "Team" },
+            { id: "b", species: "Snubbull", nickname: "Pastel", status: "Boxed" },
+        ],
+    };
+    await page.goto("/");
+    await page.getByTestId("import-data-button").click();
+    await page.locator("#jsonFile").setInputFiles({
+        name: "nuzlocke.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(run)),
+    });
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    const share = async (p: Page) => {
+        await p.getByTestId("share-run-button").click();
+        const dialog = p.getByRole("dialog", { name: "Share Run" });
+        await expect(dialog).toContainText("Custom CSS and team HTML included");
+        return dialog.getByLabel("Run link").inputValue();
+    };
+    const link = await share(page);
+    const recipient = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+        const localCSS = ".result { border-radius: 28px !important; }";
+        await recipient.goto("/");
+        await recipient.locator(".game-editor select").first().selectOption("Blue");
+        await recipient.locator("#customCSS").fill(localCSS);
+        await recipient.locator("#customCSS").blur();
+        await recipient.goto(link);
+        const card = recipient.locator(".result .entry");
+        await expect(card).toHaveText("Ember · Cyndaquil Lv. 14");
+        await expect(card).toHaveCSS("color", "rgb(156, 34, 64)");
+        await expect(recipient.locator(".shared-run > header")).toHaveCSS("opacity", "1");
+        await expect(recipient.getByTestId("boxed-pokemon-name")).toContainText("Pastel");
+        await recipient.getByRole("button", { name: "Save a Copy" }).click();
+        await recipient.setViewportSize({ width: 1440, height: 960 });
+        await expect(recipient.locator("#customTeamHTML")).toHaveValue(customTeamHTML);
+        await recipient.reload();
+        await expect(recipient.locator("#customCSS")).toHaveValue(customCSS);
+        await expect(recipient.locator("#customTeamHTML")).toHaveValue(customTeamHTML);
+        await expect(recipient.locator(".editor")).toHaveCSS("opacity", "1");
+        await expect(card).toHaveCSS("color", "rgb(156, 34, 64)");
+        const switchTo = async (game: string) => {
+            await recipient.getByRole("button", { name: `Manage ${game} save` }).click();
+            const item = recipient.getByRole("menuitem", { name: "Switch to this Nuzlocke" });
+            await item.click();
+            await expect(recipient.locator("#game-version")).toHaveValue(game);
+            await recipient.keyboard.press("Escape");
+            // Blueprint keeps the previous menu mounted during the close animation.
+            await expect(item).toHaveCount(0);
+        };
+        await switchTo("Blue");
+        await expect(recipient.locator("#customCSS")).toHaveValue(localCSS);
+        await expect(recipient.locator("[data-shared-layout]")).toHaveCount(0);
+        await switchTo("Crystal");
+        await expect(card).toHaveCSS("color", "rgb(156, 34, 64)");
+        await expect(recipient.locator("#customTeamHTML")).toHaveValue(customTeamHTML);
+        await recipient.goto(await share(recipient));
+        await expect(recipient.locator(".shared-run .entry")).toHaveText("Ember · Cyndaquil Lv. 14");
+        await expect(card).toHaveCSS("color", "rgb(156, 34, 64)");
+    } finally {
+        await recipient.close();
+    }
+});
+
+test("layout source cannot opt out of filtering on preview or after import", async ({ page }) => {
+    const requests: string[] = [];
+    await page.route("https://layout.invalid/**", async (route) => {
+        requests.push(route.request().url());
+        await route.abort();
+    });
+    const data = {
+        game: { name: "Crystal" },
+        trainer: { name: "Kris" },
+        pokemon: [{ id: "a", status: "Team", species: "Eevee", extraNotes: "<input>" }],
+        style: {
+            sharedLayout: false,
+            customCSS: '@import "https://layout.invalid/s.css"; body { display:none } ' +
+                '.entry { background:url(https://layout.invalid/bg.png); color: #123456 }',
+            customTeamHTML: '<div class="entry">{{species}} {{{extraNotes}}}' +
+                '<img src="https://layout.invalid/img.png"><form></form></div>',
+        },
+    };
+    await page.goto("/#run=1." + deflateSync(JSON.stringify(data)).toString("base64url"));
+    const check = async () => {
+        const card = page.locator(".result .entry");
+        await expect(card).toBeVisible();
+        await expect(card).toHaveCSS("color", "rgb(18, 52, 86)");
+        await expect(card.locator("input, form, img[src]")).toHaveCount(0);
+        expect(requests).toEqual([]);
+    };
+    await check();
+    await page.getByRole("button", { name: "Save a Copy" }).click();
+    await expect(page.locator(".editor")).toBeVisible();
+    await page.reload();
+    await check();
 });
 
 test("the device share sheet receives the link without a file", async ({ page }) => {

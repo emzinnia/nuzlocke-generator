@@ -158,7 +158,7 @@ export const TextAreaDebounced = ({
 };
 
 type ToggleName = {
-    [Key in keyof StylesType]: StylesType[Key] extends boolean ? Key : never;
+    [Key in keyof StylesType]-?: StylesType[Key] extends boolean ? Key : never;
 }[keyof StylesType];
 
 function imageWarning({ game, style }: StyleEditorProps) {
@@ -523,7 +523,7 @@ export class StyleEditorBase extends React.Component<StyleEditorProps, StyleEdit
                     <TextAreaDebounced name="customCSS" props={props} edit={editEvent} />
                 </div>
 
-                {feature.resultv2 && (
+                {(feature.resultv2 || props.style.sharedLayout) && (
                     <div className="custom-css-input-wrapper">
                         <label htmlFor="customTeamHTML" className={Classes.LABEL}>
                             Custom Team HTML {/*<a href=''>Check out Layout Guide</a>*/}

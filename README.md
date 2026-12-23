@@ -28,13 +28,20 @@ notes and imported stats. Anyone with the link can preview the run and use
 **Save a Copy** to keep it alongside their own saves. Later edits stay on each
 person's device.
 
+If you use custom CSS or a **Custom Team HTML** template, the link includes
+the original code. Anyone with the link can read it and edit their saved copy
+under **Style**. Shared styles apply only to the result. The preview and saved
+copy support layout, colors and team fields such as `{{nickname}}` and
+`{{species}}`. They block scripts and external resources in the layout.
+
 The compressed run travels in the URL fragment. No account or server storage
 is required. If the dialog warns about length, send the entire link through a
 service that accepts long messages. If the full run exceeds the size limit,
-Share Run shows an error and leaves your data intact.
+Share Run shows an error and leaves your data intact. Shortening the CSS or
+HTML can help large layouts fit.
 
-Links exclude other saves, editing history, custom CSS and HTML. The preview
-uses built-in artwork. For a JSON backup, use **Export Data**.
+Links exclude other saves and editing history. The preview uses built-in
+artwork. For a JSON backup, use **Export Data**.
 
 ## Translations
 
