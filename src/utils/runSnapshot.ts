@@ -79,23 +79,6 @@ export function getRunSnapshot(state: State) {
     };
 }
 
-// A shorter alternative for chat apps. Never silently remove boxes from the full link.
-export function teamOnlyRun(state: State): State {
-    const members = state.pokemon.filter((p) => p.status === "Team" && !p.hidden);
-    const teamIds = new Set(members.map((p) => p.id));
-    return {
-        ...defaultsFor(state.game),
-        game: state.game,
-        trainer: state.trainer,
-        checkpoints: state.checkpoints,
-        style: state.style,
-        pokemon: members.map(({ extraData, extraNotes, linkedTo, ...member }) => ({
-            ...member,
-            linkedTo: linkedTo && teamIds.has(linkedTo) ? linkedTo : undefined,
-        })),
-    };
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === "object" && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === "string";

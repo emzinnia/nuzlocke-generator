@@ -1,31 +1,30 @@
 import * as React from "react";
-import { Button, Checkbox, Classes, Dialog, Intent } from "@blueprintjs/core";
+import { Button, Classes, Dialog, Intent } from "@blueprintjs/core";
 import { useStore } from "store/reactZustand";
 import { createRunLink } from "utils/runLink";
-import { teamOnlyRun } from "utils/runSnapshot";
 
 export function ShareRunButton() {
     const { getState } = useStore();
     const [open, setOpen] = React.useState(false);
-    const [link, setLink] = React.useState("");
+    const [snapshot, setSnapshot] = React.useState<{ link: string; count: number }>();
     const [error, setError] = React.useState("");
     const [message, setMessage] = React.useState("");
-    const [teamOnly, setTeamOnly] = React.useState(false);
     const input = React.useRef<HTMLInputElement>(null);
+    const link = snapshot?.link ?? "";
 
     React.useEffect(() => {
         if (!open) return;
         let cancelled = false;
         const current = getState();
-        createRunLink(teamOnly ? teamOnlyRun(current) : current).then(
-            (url) => {
-                if (!cancelled) setLink(url);
+        createRunLink(current).then(
+            (link) => {
+                if (!cancelled) setSnapshot({ link, count: current.pokemon.length });
             },
             (reason) => {
                 if (cancelled) return;
                 setError(
                     reason instanceof RangeError
-                        ? "This run is too large for a link. Try removing embedded images."
+                        ? "The full run is too large for a link. Try replacing embedded images with image URLs."
                         : "Couldn’t create a link. Try again in a current browser.",
                 );
             },
@@ -33,14 +32,7 @@ export function ShareRunButton() {
         return () => {
             cancelled = true;
         };
-    }, [open, getState, teamOnly]);
-
-    const reset = (onlyTeam: boolean) => {
-        setLink("");
-        setError("");
-        setMessage("");
-        setTeamOnly(onlyTeam);
-    };
+    }, [open, getState]);
 
     const copy = async () => {
         try {
@@ -68,7 +60,9 @@ export function ShareRunButton() {
                 data-testid="share-run-button"
                 icon="share"
                 onClick={() => {
-                    reset(false);
+                    setSnapshot(undefined);
+                    setError("");
+                    setMessage("");
                     setOpen(true);
                 }}
             >
@@ -83,19 +77,17 @@ export function ShareRunButton() {
                 style={{ maxWidth: "calc(100vw - 2rem)" }}
             >
                 <div className={Classes.DIALOG_BODY}>
-                    <p>
-                        Anyone with the link can view and save a copy of
-                        {teamOnly
-                            ? " your visible team"
-                            : " this run, including notes and hidden Pokémon"}
-                        . Later edits won’t change the snapshot.
-                    </p>
-                    {(teamOnly || link.length > 2000 || error) && (
-                        <Checkbox
-                            checked={teamOnly}
-                            onChange={(event) => reset(event.currentTarget.checked)}
-                            label="Shorter link with just the visible team and trainer"
-                        />
+                    {snapshot && (
+                        <>
+                            <p>
+                                <strong>Full run · {snapshot.count} Pokémon</strong>
+                            </p>
+                            <p>
+                                Anyone with the link can save a copy of this run. It includes your
+                                trainer, every box, hidden Pokémon, notes and stats. Later edits
+                                stay on your device.
+                            </p>
+                        </>
                     )}
                     {error ? (
                         <div role="alert">{error}</div>
@@ -113,7 +105,8 @@ export function ShareRunButton() {
                     )}
                     {link.length > 2000 && (
                         <p className={Classes.TEXT_MUTED}>
-                            This is a long link. Some chat apps may cut it short.
+                            This link is {link.length.toLocaleString()} characters long.
+                            Some chat apps may cut it short.
                         </p>
                     )}
                     <div role="status">{message}</div>

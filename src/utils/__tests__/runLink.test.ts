@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultState } from "store";
 import { createRunLink, readRunLink } from "../runLink";
-import { getRunSnapshot, readRunSnapshot, teamOnlyRun } from "../runSnapshot";
+import { getRunSnapshot, readRunSnapshot } from "../runSnapshot";
 import { getBadges } from "../getters/getBadges";
+import { Types } from "../Types";
 
 function exampleRun() {
     const run = createDefaultState();
@@ -82,22 +83,33 @@ describe("run links", () => {
             await expect(readRunLink(value)).rejects.toThrow();
         }
         expect(() => readRunSnapshot({ ...getRunSnapshot(run), pokemon: [null] })).toThrow();
-        run.trainer.notes = "a".repeat(2 * 1024 * 1024);
+        run.pokemon[1].extraNotes = "a".repeat(2 * 1024 * 1024);
         await expect(createRunLink(run)).rejects.toThrow(RangeError);
     });
 
-    it("can explicitly share just the visible team without changing the full run", async () => {
+    it("keeps every box, hidden Pokémon, links, notes and stats in one run", async () => {
         const run = exampleRun();
-        run.pokemon.push({ id: "secret", species: "Eevee", status: "Team", hidden: true });
-        run.pokemon[0].extraData = { internal: 42 };
-        run.pokemon[0].extraNotes = "private";
-        const { hash } = new URL(await createRunLink(teamOnlyRun(run)));
+        run.box = [
+            ...run.box,
+            { id: 4, name: "Reserves", inheritFrom: "Boxed", position: 4, collapsed: true },
+            { id: 5, name: "Empty", inheritFrom: "Boxed", position: 5 },
+        ];
+        run.pokemon = [
+            ...run.pokemon,
+            { id: "c", species: "Rattata", status: "Dead", causeOfDeath: "Bide" },
+            { id: "d", species: "Lugia", status: "Champs", mvp: true },
+            { id: "e", species: "Eevee", status: "Reserves", hidden: true, linkedTo: "a" },
+        ];
+        run.pokemon[1].types = [Types.Normal, Types.Normal];
+        run.pokemon[1].extraData = { ivs: { hp: 24 }, movePP: [15], box: 2 };
+        run.pokemon[1].extraNotes = "Hatched on Route 30";
+        run.trainer.notes = "Next stop, Azalea Town.";
+        run.stats = [{ id: "wipes", key: "Wipes", value: "1" }];
+        const { hash } = new URL(await createRunLink(run));
         const shared = await readRunLink(hash);
-        expect(shared.pokemon.map((p) => p.species)).toEqual(["Cyndaquil"]);
-        expect(shared.pokemon[0]).not.toHaveProperty("extraData");
-        expect(shared.pokemon[0]).not.toHaveProperty("extraNotes");
-        expect(shared.pokemon[0]).not.toHaveProperty("linkedTo");
-        expect(run.pokemon).toHaveLength(3);
-        expect(run.pokemon[0].linkedTo).toBe("b");
+        expect(shared.pokemon).toEqual(run.pokemon);
+        expect(shared.box).toEqual(run.box);
+        expect(shared.trainer).toEqual(run.trainer);
+        expect(shared.stats).toEqual(run.stats);
     });
 });

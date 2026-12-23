@@ -22,17 +22,19 @@ If you have ideas for features of fixes, please tell me! I want to make this app
 
 ## Sharing a run
 
-In **Data**, choose **Share Run** and then **Copy Link**. The URL contains a
-compressed snapshot of the active run, including notes and hidden Pokémon.
-Anyone with the link can preview it or use **Save a Copy** to add it to their
-own saves. Later edits stay on each person's device.
+In **Data**, choose **Share Run** and then **Copy Link**. Each link includes
+your trainer, team and every box in the active run, including hidden Pokémon,
+notes and imported stats. Anyone with the link can preview the run and use
+**Save a Copy** to keep it alongside their own saves. Later edits stay on each
+person's device.
 
-The snapshot travels in the URL fragment. No account or server storage is
-required. Long links can exceed chat limits, so the dialog also offers a
-shorter link with the visible team and trainer. That option omits the boxes,
-extra notes and raw save stats. Links exclude other saves, editing history,
-custom CSS and HTML. The preview uses built-in artwork. For a full JSON backup,
-use **Export Data**.
+The compressed run travels in the URL fragment. No account or server storage
+is required. If the dialog warns about length, send the entire link through a
+service that accepts long messages. If the full run exceeds the size limit,
+Share Run shows an error and leaves your data intact.
+
+Links exclude other saves, editing history, custom CSS and HTML. The preview
+uses built-in artwork. For a JSON backup, use **Export Data**.
 
 ## Translations
 

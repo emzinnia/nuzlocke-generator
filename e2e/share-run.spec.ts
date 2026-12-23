@@ -85,33 +85,71 @@ test("rejects broken links without replacing the local run", async ({ page }) =>
     await expect(page.getByPlaceholder("Trainer Name")).toHaveValue("Local");
 });
 
-test("large runs keep boxes by default and offer a shorter team link", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-write"]);
+test("a long link restores every box and Pokémon with save stats after reload", async ({
+    page,
+    browser,
+    context,
+}) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const roster = (p: Page) =>
+        p.evaluate(() => {
+            const saved = JSON.parse(localStorage.getItem("persist:root")!);
+            return { box: JSON.parse(saved.box), pokemon: JSON.parse(saved.pokemon) };
+        });
     await page.goto("/");
     await page.locator("#file-hidden").setInputFiles("src/parsers/heartgold.sav");
-    const boxed = page.getByTestId("boxed-pokemon-name");
-    await expect(boxed.first()).toContainText("Moltres");
-    await page.getByTestId("share-run-button").click();
-    const field = page.getByRole("textbox", { name: "Run link" });
-    await expect(field).toHaveValue(/.{2001}/);
-    const full = await field.inputValue();
+    await expect(page.getByTestId("boxed-pokemon-name").first()).toContainText("Moltres");
+    await expect.poll(async () => (await roster(page)).pokemon.length).toBe(47);
+    const source = await roster(page);
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.getByRole("button", { name: "Copy Link" }).click();
-    await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Link copied.");
-    await page.getByText(/Shorter link with just/).click();
-    await expect(field).toHaveValue(/^.{1,2000}$/);
-    const compact = await field.inputValue();
+    await page.getByTestId("share-run-button").click();
+    const dialog = page.getByRole("dialog", { name: "Share Run" });
+    await expect(dialog).toContainText("Full run · 47 Pokémon");
+    await expect(dialog).toContainText("Some chat apps may cut it short.");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    const link = await dialog.getByRole("textbox", { name: "Run link" }).inputValue();
+    expect(link.length).toBeGreaterThan(2000);
+    await dialog.getByRole("button", { name: "Copy Link" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Link copied.");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(link);
 
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto(full);
-    await expect(page.locator(".shared-run")).toBeVisible();
-    await expect(boxed.first()).toContainText("Moltres");
-    await page.goto(compact);
-    await expect(page.locator(".team-container .pokemon-name")).toHaveCount(6);
-    await expect(page.locator(".shared-run")).toContainText("Typhlosion");
-    await expect(boxed).toHaveCount(0);
-    await page.locator(".shared-run").getByRole("button", { name: "Close" }).click();
-    await expect(boxed.first()).toContainText("Moltres");
+    const recipient = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+        await recipient.goto(copied);
+        const preview = recipient.locator(".shared-run");
+        await expect(preview.locator(".team-container .pokemon-name")).toHaveCount(6);
+        await expect(preview.getByTestId("boxed-pokemon-name")).toHaveCount(30);
+        await expect(preview.locator(".dead-container")).toContainText("Heatran");
+        await preview.getByRole("button", { name: "Save a Copy" }).click();
+        await expect.poll(() => roster(recipient)).toEqual(source);
+        await recipient.reload();
+        await expect(recipient.locator(".editor")).toBeVisible();
+        expect(await roster(recipient)).toEqual(source);
+    } finally {
+        await recipient.close();
+    }
+});
+
+test("oversized boxed notes prevent sharing a partial run", async ({ page }) => {
+    await page.addInitScript(() => {
+        const pokemon = [
+            { id: "a", species: "Cyndaquil", status: "Team" },
+            { id: "b", species: "Eevee", status: "Boxed", extraNotes: "a".repeat(2 * 1024 * 1024) },
+        ];
+        localStorage.setItem("persist:root", JSON.stringify({
+            game: JSON.stringify({ name: "Crystal" }),
+            trainer: JSON.stringify({ name: "Kris", badges: [] }),
+            pokemon: JSON.stringify(pokemon),
+        }));
+    });
+    await page.goto("/");
+    await page.getByTestId("share-run-button").click();
+    const dialog = page.getByRole("dialog", { name: "Share Run" });
+    await expect(dialog.getByRole("alert")).toContainText("The full run is too large");
+    await expect(dialog.getByRole("textbox", { name: "Run link" })).toHaveCount(0);
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Copy Link" })).toBeDisabled();
 });
 
 test("the device share sheet receives the link without a file", async ({ page }) => {
