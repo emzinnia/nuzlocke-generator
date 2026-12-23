@@ -295,7 +295,15 @@ export function attach(
       ? { url: process.env.KV_URL, channel: "nuzlocke:events" }
       : undefined);
   let run, streams, relay;
-  const opened = database
+  // A hosted instance can outlive a failed first connection, such as a reset
+  // during a cold start, so a failed open is retried by the next request.
+  let opening;
+  const open = () =>
+    (opening ??= start().catch((error) => {
+      opening = undefined;
+      throw error;
+    }));
+  const start = () => database
     ? import("./pg-store.mjs")
         .then(({ openPostgres }) => openPostgres(database))
         .then(async (store) => {
@@ -303,11 +311,16 @@ export function attach(
           streams = noOutputs;
           if (relayConfig) {
             const { openRelay } = await import("./relay.mjs");
-            relay = await openRelay(relayConfig);
+            relay = await openRelay(relayConfig).catch(async (error) => {
+              await store.close();
+              throw error;
+            });
             connectRelay();
           }
         })
     : Promise.resolve();
+  // Start now, and keep a failure from going unhandled before a request arrives.
+  open().catch((error) => console.error("Run store unavailable", error));
   if (!database) {
     run = openRun(path);
     streams = hosted
@@ -446,7 +459,7 @@ export function attach(
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
     socket.on("error", () => socket.destroy());
-    opened
+    open()
       .then(() => run.refresh?.())
       .then(
         () => upgrade(req, socket, head),
@@ -607,7 +620,7 @@ export function attach(
   http.once("close", () => {
     for (const peer of sockets.clients) peer.terminate();
     sockets.close();
-    opened.then(() => Promise.all([relay?.close(), run.close()]));
+    opening?.then(() => Promise.all([relay?.close(), run.close()]), () => {});
   });
   // HTTP callers authenticate the same way: a local superuser where allowed,
   // otherwise an owner key as a bearer token.
@@ -620,11 +633,17 @@ export function attach(
     }
     if (!hosted && isLocal) return access(run, "owner");
   };
-  const api = opened.then(() =>
-    apiMiddleware(http, run, committed, streams, revoke, authorize, hosted),
-  );
+  let api;
+  const handler = () =>
+    (api ??= open().then(
+      () => apiMiddleware(http, run, committed, streams, revoke, authorize, hosted),
+      (error) => {
+        api = undefined;
+        throw error;
+      },
+    ));
   const middleware = (req, res, next) =>
-    api.then(
+    handler().then(
       (handle) => handle(req, res, next),
       () => {
         if (!req.url?.startsWith("/api/")) return next();
@@ -633,6 +652,6 @@ export function attach(
       },
     );
   // Lets a host wait for the store before it accepts traffic.
-  middleware.ready = opened;
+  Object.defineProperty(middleware, "ready", { get: open });
   return middleware;
 }

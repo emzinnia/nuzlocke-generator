@@ -55,12 +55,8 @@ function decode(id, row) {
 }
 
 // { url } connects to Postgres. { schema } keeps a test's tables apart.
-export async function openPostgres({
-  url,
-  schema,
-  pool: given,
-  checkpointEvery = checkpointInterval,
-} = {}) {
+export async function openPostgres(options = {}) {
+  const { url, schema, pool: given } = options;
   const pool =
     given ??
     new pg.Pool({
@@ -69,6 +65,16 @@ export async function openPostgres({
       max: 5,
       ...(schema ? { options: "-c search_path=" + schema } : {}),
     });
+  try {
+    return await openWith(pool, options);
+  } catch (error) {
+    // A failed open must not leave connections behind, since the caller retries.
+    if (!given) await pool.end().catch(() => {});
+    throw error;
+  }
+}
+
+async function openWith(pool, { schema, pool: given, checkpointEvery = checkpointInterval }) {
   if (schema) await pool.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
   await pool.query(schemaSql);
 

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.46",
+    notes: [
+      "Fixed: if the server briefly couldn't reach its database while starting up, your Nuzlocke could stay Offline until the server restarted. It now tries again on your next connection.",
+    ],
+  },
+  {
     version: "2.0.0-beta.45",
     notes: [
       "A Nuzlocke's style is now saved with it, so everyone on a shared Nuzlocke sees the same colors, layout, artwork and card fields. Changes from either side appear for both. Your saved themes stay in your browser.",
