@@ -14,8 +14,7 @@
 }
 #share-title,
 #share small,
-#share-people,
-#share-intro {
+#share-people {
   display: block;
   color: var(--muted);
   font-size: 12px;
@@ -28,36 +27,47 @@
   background: transparent;
   border: none;
 }
-#share-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 8px;
-  margin: 16px 0 8px;
-}
-#share-form label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-#share-created {
+.share-option {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 8px;
-  margin: 8px 0;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
-#share-created[hidden] {
+.share-option:first-of-type {
+  margin-top: 12px;
+}
+.share-option[hidden] {
   display: none;
 }
-#share-created p {
-  grid-column: 1 / -1;
+.share-option h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+.share-option p {
   margin: 0;
+  color: var(--muted);
   font-size: 12px;
 }
-#share-url {
+.share-option button {
+  min-width: 128px;
+}
+.share-option input {
+  grid-column: 1 / -1;
   min-width: 0;
   font-family: ui-monospace, monospace;
   font-size: 12px;
+}
+.share-option input[hidden] {
+  display: none;
+}
+#share-people {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
 }
 #share-error {
   color: var(--danger);
@@ -90,16 +100,13 @@
   grid-area: action;
 }
 @media (max-width: 480px) {
-  #share-form {
-    grid-template-columns: 1fr 1fr;
-  }
-  #share-form label:first-child {
-    grid-column: 1 / -1;
+  .share-option {
+    grid-template-columns: 1fr;
   }
 }
 
 /* A guest only ever has one run, and no owner tools. */
-body[data-guest] :is(#browse, #new-run, #import-run, #open-stream, #open-share, #run-link, #stream-badge) {
+body[data-guest] :is(#browse, #new-run, #import-run, #open-stream, #share-button, #stream-badge) {
   display: none;
 }
 body[data-guest] #switch {

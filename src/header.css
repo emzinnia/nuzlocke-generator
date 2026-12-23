@@ -121,47 +121,6 @@ header {
 #open-settings {
   margin-top: 6px;
 }
-#run-link:not([hidden]) {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  contain: inline-size;
-  min-width: 30px;
-  max-width: 252px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border);
-  background: var(--field);
-  color: var(--muted);
-  border-radius: 4px;
-  overflow: hidden;
-}
-#run-link svg {
-  width: 27px;
-  height: 100%;
-  padding: 4px 5px;
-  flex: none;
-  background: var(--selected);
-  color: var(--accent);
-}
-#run-link:hover svg {
-  background: var(--hover);
-}
-#run-link[aria-label="Copied"] svg {
-  color: var(--on-primary);
-  background: var(--primary);
-}
-#run-link span {
-  padding: 0 9px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font:
-    12px/1.3 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-}
 h1 {
   min-width: 0;
   font-size: 14px;
@@ -212,8 +171,7 @@ h1 {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-#status,
-#presence:not([hidden]) {
+#status {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -229,10 +187,6 @@ h1 {
 #status[data-state="Synced"]:before {
   background: var(--success);
 }
-#presence {
-  border-left: 1px solid var(--border);
-  padding-left: 12px;
-}
 #retry {
   height: 28px;
 }
@@ -241,9 +195,6 @@ h1 {
     gap: 7px;
     padding-right: 6px;
   }
-  #presence {
-    padding-left: 7px;
-  }
 }
 @media (max-width: 800px) {
   header {
@@ -251,24 +202,6 @@ h1 {
   }
   .header-start {
     gap: 6px;
-  }
-  #run-link:not([hidden]) {
-    flex: none;
-    width: 30px;
-    height: 32px;
-    border: 0;
-    color: var(--muted);
-    background: transparent;
-    justify-content: center;
-  }
-  #run-link svg {
-    background: transparent;
-  }
-  #run-link:hover svg {
-    background: var(--hover);
-  }
-  #run-link span {
-    display: none;
   }
 }
 @media (max-width: 640px) {
@@ -288,13 +221,9 @@ h1 {
     font-size: 11px;
   }
   #status,
-  #presence:not([hidden]),
   .header-start,
   .header-end {
     gap: 4px;
-  }
-  #presence {
-    padding-left: 4px;
   }
   #version {
     padding: 0 2px;

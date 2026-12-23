@@ -12,6 +12,7 @@ import { inverse } from "./src/reverse.ts";
 import { memberById } from "./src/positions.ts";
 import { initial } from "./src/run.ts";
 import { editProtocol } from "./src/publication.ts";
+import { readCursor, readIdentity } from "./src/presence.ts";
 import { changedRun, conflicts, createRun, target, validChange, maxRoster } from "./src/library.ts";
 
 const checkpointInterval = 128;
@@ -368,9 +369,13 @@ export function attach(
       for (const [other, b] of [...peers, ...elsewhere.map((b) => [undefined, b])]) {
         if (!sees(a, b)) continue;
         people.push({
-          name: b.name,
+          id: b.id,
+          // A chosen name wins over the invite's label.
+          name: b.identity?.name || b.name,
           role: b.role,
+          ...(b.identity ? { icon: b.identity.icon, shiny: b.identity.shiny } : {}),
           ...(b.run && a.role === "owner" ? { run: b.run } : {}),
+          ...(b.share && a.role === "owner" ? { share: b.share } : {}),
           ...(other === peer ? { self: true } : {}),
         });
       }
@@ -378,8 +383,21 @@ export function attach(
     }
     if (announce && relay)
       relay.present(
-        [...peers.values()].map(({ name, role, run, owner }) => ({ name, role, run, owner })),
+        [...peers.values()].map(({ id, name, role, run, owner, share, identity }) => ({
+          id, name, role, run, owner, share, identity,
+        })),
       );
+  };
+  // Pass a pointer on to everyone who can see its sender and its run. Pointers
+  // are never stored: a lost one is replaced by the next.
+  const point = (from, message, here) => {
+    const runId = message.cursor.run;
+    const raw = JSON.stringify(message);
+    for (const [peer, b] of peers) {
+      if (peer === here || b.id === from.id || peer.readyState !== WebSocket.OPEN) continue;
+      if (!sees(b, from) || (runId !== undefined && !can(b, runId))) continue;
+      peer.send(raw);
+    }
   };
   // Remove a guest whose share no longer grants access. Its pending edits stay
   // in that browser so the person can recover them privately.
@@ -458,6 +476,7 @@ export function attach(
     relay.on("edit", refreshSoon);
     relay.on("share", refreshSoon);
     relay.on("presence", () => presence(false));
+    relay.on("cursor", ({ person, cursor }) => person && cursor && point(person, { cursor }));
   }
   http.on("upgrade", (req, socket, head) => {
     if (req.url !== "/sync") return;
@@ -530,6 +549,7 @@ export function attach(
     );
   };
   sockets.on("connection", (peer, a) => {
+    a.id = randomUUID();
     peers.set(peer, a);
     peer.on("error", () => peer.terminate());
     peer.on("close", () => {
@@ -578,8 +598,33 @@ export function attach(
             ? { pong: true }
             : { pong: true, head: superuser(a) ? run.revision : a.head },
         );
+      if (a.share && !run.active(a.share)) return expel(peer);
+      // Presence: who this person is, and where their pointer is.
+      if (edit && typeof edit === "object" && "identity" in edit) {
+        const identity = readIdentity(edit.identity);
+        if (!identity) return peer.close(1008);
+        if (JSON.stringify(identity) === JSON.stringify(a.identity)) return;
+        a.identity = identity;
+        return presence();
+      }
+      if (edit && typeof edit === "object" && "cursor" in edit) {
+        const now = Date.now();
+        // At most about 30 a second; the rest are dropped.
+        if (now - (a.pointed ?? 0) < 30) return;
+        a.pointed = now;
+        if (edit.cursor === null) {
+          const gone = { cursor: { id: a.id, gone: true } };
+          point(a, gone, peer);
+          return relay?.cursor(a, gone.cursor);
+        }
+        const cursor = readCursor(edit.cursor);
+        if (!cursor) return peer.close(1008);
+        if (!can(a, cursor.run)) return;
+        const message = { cursor: { id: a.id, ...cursor } };
+        point(a, message, peer);
+        return relay?.cursor(a, message.cursor);
+      }
       if (!superuser(a)) {
-        if (a.share && !run.active(a.share)) return expel(peer);
         if (!edit || typeof edit !== "object" || typeof edit.id !== "string")
           return peer.close(1008);
         const runId = edit.action === "create" ? undefined : target(edit);

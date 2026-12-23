@@ -2,53 +2,104 @@ import { invite, listShares, revoke, shareLink, type Share } from "./share-clien
 import type { Role, View } from "./sync.ts";
 import "./share.css";
 
-// The owner's Share dialog: invite someone to the current run, copy the link
-// once, and revoke links later. Guests never see it.
-export function sharePanel(current: () => View, changes: EventTarget) {
+// The owner's Share dialog. One link to edit and one to watch: copying one
+// again gives the same link until it's revoked. Guests never see it.
+const storageKey = "nuzlocke-share-links-v1";
+type Link = { id: string; secret: string };
+type Kept = Record<string, Partial<Record<Role, Link>>>;
+function kept(): Kept {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+function keep(runId: string, role: Role, link?: Link) {
+  const all = kept();
+  const run = { ...all[runId] };
+  if (link) run[role] = link;
+  else delete run[role];
+  if (Object.keys(run).length) all[runId] = run;
+  else delete all[runId];
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(all));
+  } catch {
+    /* The link still works; this browser just can't offer it again. */
+  }
+}
+
+// Links made here carry the role as their label. API callers may name theirs.
+const linkName = (share: Share) =>
+  share.label && share.label.toLowerCase() !== share.role
+    ? share.label
+    : share.role === "editor"
+      ? "Edit link"
+      : "View link";
+const roles = ["editor", "viewer"] as const;
+
+export function sharePanel(current: () => View, changes: EventTarget, local: boolean) {
   const get = <T extends HTMLElement = HTMLButtonElement>(id: string) =>
     document.getElementById(id) as T;
   const modal = get<HTMLDialogElement>("share");
-  const form = get<HTMLFormElement>("share-form");
-  const label = get<HTMLInputElement>("share-label");
-  const role = get<HTMLSelectElement>("share-role");
-  const created = get("share-created");
-  const url = get<HTMLInputElement>("share-url");
-  const copy = get("share-copy");
   const error = get("share-error");
   const list = get<HTMLUListElement>("share-list");
-  const people = get("share-people");
+  const heading = get("share-people");
+  const localCopy = get("share-local-copy");
+  const buttons = { editor: get("share-edit"), viewer: get("share-view") };
+  const fields = {
+    editor: get<HTMLInputElement>("share-edit-url"),
+    viewer: get<HTMLInputElement>("share-view-url"),
+  };
+  const words = { editor: "Copy edit link", viewer: "Copy view link" };
   let runId = "";
   let shares: Share[] = [];
   let busy = false;
+  get("share-local").hidden = !local;
 
   function fail(message: string) {
     error.textContent = message;
     error.hidden = false;
   }
-  function online(share: Share) {
-    return current().people.some((p) => p.role !== "owner" && p.run === share.run && p.name === share.label);
+  function reset(role: Role) {
+    fields[role].hidden = true;
+    fields[role].value = "";
+    buttons[role].textContent = words[role];
   }
+  const online = (share: Share) =>
+    current().people.filter((p) => p.share === share.id).length;
   function render() {
     const active = shares.filter((s) => s.revoked === null);
     list.replaceChildren();
-    people.textContent = active.length
-      ? active.length + (active.length === 1 ? " active link" : " active links")
-      : "No active links";
+    heading.textContent = active.length ? "Active links" : "No active links";
     for (const share of active) {
       const item = document.createElement("li");
       const name = document.createElement("span");
       name.className = "share-name";
-      name.textContent = share.label;
+      name.textContent = linkName(share);
+      const date = new Date(share.created).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      });
+      const here = online(share);
       const detail = document.createElement("small");
       detail.textContent =
-        (share.role === "editor" ? "Can edit" : "View only") + (online(share) ? " · Online" : "");
+        (share.role === "editor" ? "Can edit" : "View only") +
+        " · Created " +
+        date +
+        (here ? " · " + here + " here now" : "");
       const button = document.createElement("button");
       button.textContent = "Revoke";
-      button.ariaLabel = "Revoke " + share.label;
+      button.ariaLabel = "Revoke " + linkName(share).toLowerCase() + " created " + date;
       button.onclick = async () => {
         button.disabled = true;
         try {
           await revoke(share.run, share.id);
+          for (const role of roles)
+            if (kept()[share.run]?.[role]?.id === share.id) {
+              keep(share.run, role);
+              reset(role);
+            }
           await load();
         } catch {
           button.disabled = false;
@@ -60,55 +111,71 @@ export function sharePanel(current: () => View, changes: EventTarget) {
     }
   }
   async function load() {
+    shares = await listShares(runId);
+    render();
+  }
+  async function copy(text: string) {
     try {
-      shares = await listShares(runId);
-      render();
+      await navigator.clipboard.writeText(text);
+      return true;
     } catch {
-      fail("Couldn't load links for this Nuzlocke.");
+      return false;
     }
   }
 
-  get("open-share").onclick = () => {
+  get("share-button").onclick = () => {
     runId = current().run.id;
     get("share-title").textContent = current().run.title;
-    created.hidden = error.hidden = true;
-    url.value = "";
-    form.reset();
+    error.hidden = true;
+    for (const role of roles) reset(role);
+    localCopy.textContent = "Copy link";
     modal.showModal();
-    void load();
+    load().catch(() => fail("Couldn't load links for this Nuzlocke."));
   };
   get("share-close").onclick = () => modal.close();
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (busy) return;
-    busy = true;
-    error.hidden = true;
-    form.querySelector("button")!.disabled = true;
-    try {
-      const result = await invite(runId, role.value as Role, label.value.trim() || undefined);
-      url.value = shareLink(result.secret);
-      created.hidden = false;
-      copy.textContent = "Copy";
-      form.reset();
-      await load();
-      url.focus();
-      url.select();
-    } catch (e) {
-      fail(e instanceof Error && e.message ? e.message : "Couldn't create the link.");
-    } finally {
-      busy = false;
-      form.querySelector("button")!.disabled = false;
-    }
+  for (const role of roles) {
+    const button = buttons[role];
+    button.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      error.hidden = true;
+      button.disabled = true;
+      try {
+        // Reuse this browser's link while it's still active.
+        await load();
+        const mine = kept()[runId]?.[role];
+        let secret =
+          mine && shares.some((s) => s.id === mine.id && s.revoked === null) ? mine.secret : "";
+        if (!secret) {
+          const result = await invite(runId, role);
+          secret = result.secret;
+          keep(runId, role, { id: result.share.id, secret });
+          await load();
+        }
+        const url = shareLink(secret);
+        const field = fields[role];
+        field.value = url;
+        field.hidden = false;
+        if (await copy(url)) button.textContent = "Copied";
+        else {
+          // Let the person copy it by hand.
+          field.focus();
+          field.select();
+        }
+      } catch (e) {
+        fail(e instanceof Error && e.message ? e.message : "Couldn't create the link.");
+      } finally {
+        busy = false;
+        button.disabled = false;
+      }
+    };
+  }
+  localCopy.onclick = async () => {
+    const url = location.origin + location.pathname + "#run=" + runId;
+    if (await copy(url)) localCopy.textContent = "Copied";
+    else window.prompt("Copy link", url);
   };
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(url.value);
-      copy.textContent = "Copied";
-    } catch {
-      url.select();
-    }
-  };
-  // Keep the Online labels current while the dialog is open.
+  // Keep the counts current while the dialog is open.
   changes.addEventListener("change", () => {
     if (modal.open && current().run.id === runId) render();
   });

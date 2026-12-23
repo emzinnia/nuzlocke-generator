@@ -213,8 +213,10 @@ test("the themed header centers the run name and copies a working local link", a
       writeText: async url => { window.copied = url; },
     } });
   });
-  await p.locator("#run-link").click();
-  await p.getByText("Copied", { exact: true }).waitFor();
+  await p.locator("#share-button").click();
+  await p.locator("#share-local-copy").click();
+  await p.locator("#share-local-copy").getByText("Copied", { exact: true }).waitFor();
+  await p.locator("#share-close").click();
   const url = await p.evaluate(() => window.copied);
   assert.equal(new URL(url).origin, new URL(p.url()).origin);
   const other = await f.page();

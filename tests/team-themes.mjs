@@ -182,7 +182,7 @@ test("editor controls and all version tints keep readable contrast in both theme
         const css = getComputedStyle(el);
         return [css.backgroundColor, css.color, css.borderColor].map(hex);
       }
-      const controls = ["#menu-button", "#run-link", "#add-pokemon", "#sheet", "#evolve",
+      const controls = ["#menu-button", "#share-button", "#add-pokemon", "#sheet", "#evolve",
         "#level", "#stop", "#fight"].map((s) => read(document.querySelector(s)));
       const game = document.querySelector("#game-version");
       const original = game.style.getPropertyValue("--game");

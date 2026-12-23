@@ -18,7 +18,7 @@ export async function openRelay({ url, channel }) {
   await Promise.all([publisher.connect(), subscriber.connect()]);
   await subscriber.subscribe(channel);
 
-  const handlers = { edit: [], share: [], presence: [] };
+  const handlers = { edit: [], share: [], presence: [], cursor: [] };
   const remote = new Map(); // instance → { people, seen }
   let local = [];
   subscriber.on("message", (_, raw) => {
@@ -59,8 +59,11 @@ export async function openRelay({ url, channel }) {
       handlers[type].push(handler);
     },
     edit: () => send("edit"),
+    // A pointer position, with just enough about its sender to decide who may see it.
+    cursor: ({ id, role, run, owner }, cursor) =>
+      send("cursor", { person: { id, role, run, owner }, cursor }),
     share: () => send("share"),
-    // People connected to this instance, as { name, role, run?, owner?, share? }.
+    // People connected to this instance, as { id, name, role, run?, owner?, share?, identity? }.
     present(people) {
       local = people;
       send("presence", { people });

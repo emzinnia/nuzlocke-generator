@@ -20,6 +20,8 @@ import { navigation } from "./navigation.ts";
 import { session, type Person, type Role, type Scope, type View } from "./sync.ts";
 import { hosted, ownerKey } from "./owner-key.ts";
 import { sharePanel } from "./share-panel.ts";
+import { peoplePanel } from "./people.ts";
+import { cursors } from "./cursors.ts";
 import { linkedSecret } from "./share-client.ts";
 import { maxCause } from "./red/journey.ts";
 import {
@@ -73,14 +75,12 @@ function joined(scope: Scope) {
 function present(people: Person[], runId: string) {
   return people.filter((p) => !p.run || p.run === runId);
 }
-function describe(p: Person) {
-  const name = p.self ? "You" : p.name;
-  return p.role === "owner" ? name : name + " (" + (p.role === "editor" ? "editor" : "viewer") + ")";
-}
 
 let selected = 0;
 let view: View;
 let client: Awaited<ReturnType<typeof session>>;
+let people: ReturnType<typeof peoplePanel> | undefined;
+let pointers: ReturnType<typeof cursors> | undefined;
 const cause = find<HTMLInputElement>("#cause");
 cause.maxLength = maxCause;
 name.maxLength = maxName;
@@ -136,11 +136,9 @@ function display(next: View) {
   find("#retry").hidden = view.status !== "Save failed";
   const here = view.people.length ? present(view.people, view.run.id) : [];
   const count = view.people.length ? here.length : view.count;
-  const presence = find("#presence");
-  presence.hidden = !count;
-  presence.ariaLabel = here.length
-    ? "Connected: " + here.map(describe).join(", ")
-    : "Connected editors";
+  find("#presence").hidden = !count;
+  people?.show(here);
+  pointers?.people(here);
   find("#count").textContent = String(count);
   find("#member-form").toggleAttribute("hidden", !member);
   find("#species").hidden = !member;
@@ -263,21 +261,28 @@ session(
   .then((value) => {
     clearTimeout(startupTimer);
     client = value;
+    people = peoplePanel((identity) => client.identify(identity));
+    pointers = cursors(
+      (cursor) => client.point(cursor),
+      (listener) => client.pointers(listener),
+      () => (view?.run.deleted ? undefined : view?.run.id),
+    );
+    if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, picker, appearance, edits, client, changes,
+        library, style, viewport, panels, picker, appearance, edits, client, changes, people,
         current: () => view,
         keep: () => keepConflict,
       }),
     };
     if (!secret) {
-      sharePanel(() => view, changes);
+      sharePanel(() => view, changes, !hosted);
       // OBS sources run on the owner's own machine, so a hosted page has none.
       if (!hosted) {
         streamPanel(() => view, style, changes);
         find<HTMLButtonElement>("#open-stream").disabled = false;
       } else find("#open-stream").hidden = true;
-      find<HTMLButtonElement>("#open-share").disabled = false;
+      find<HTMLButtonElement>("#share-button").disabled = false;
     }
     window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
