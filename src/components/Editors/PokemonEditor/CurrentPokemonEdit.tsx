@@ -817,11 +817,7 @@ export class CurrentPokemonEditBase extends React.Component<
                     data-expandedview={this.state.expandedView.toString()}
                     intent={Intent.PRIMARY}
                     className={cx(Classes.FILL, "current-pokemon-more")}
-                    icon={
-                        this.state.expandedView
-                            ? "chevron-up"
-                            : "chevron-down"
-                    }
+                    icon={this.state.expandedView ? "caret-up" : "caret-down"}
                 >
                     {this.state.expandedView ? "Less" : "More"}
                 </Button>

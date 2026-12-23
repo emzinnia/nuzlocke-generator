@@ -76,7 +76,7 @@ export function TrainerInfoEditField({
                     /*onInput,*/ value: innerValue,
                 })
             ) : name === "notes" ? (
-                <textarea {...fieldProps} rows={1} />
+                <textarea {...fieldProps} />
             ) : (
                 <input {...fieldProps} type="text" />
             )}

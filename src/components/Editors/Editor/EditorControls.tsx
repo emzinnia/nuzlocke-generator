@@ -99,7 +99,6 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     aria-label="History"
                     data-testid="history-timeline-button"
                 >
-                    History{" "}
                     <HotkeyIndicator
                         hotkey={customHotkeys?.toggleHistoryTimeline ?? "h"}
                         showModifier={false}
@@ -114,7 +113,6 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     title="Undo"
                     aria-label="Undo"
                 >
-                    Undo{" "}
                     <HotkeyIndicator hotkey="Z" />
                 </Button>
                 <Button
@@ -126,7 +124,6 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     title="Redo"
                     aria-label="Redo"
                 >
-                    Redo{" "}
                     <HotkeyIndicator hotkey="Y" />
                 </Button>
             </ButtonGroup>

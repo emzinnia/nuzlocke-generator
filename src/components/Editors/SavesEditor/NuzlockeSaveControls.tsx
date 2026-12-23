@@ -22,15 +22,10 @@ export function NuzlockeSaveControls() {
         dispatch(replaceState(data));
     };
     return (
-        <BaseEditor
-            name="Saves"
-            icon="floppy-disk"
-            action={
-                <Button intent={Intent.SUCCESS} icon="add" onClick={startRun}>
-                    New Nuzlocke <HotkeyIndicator hotkey="shift+n" showModifier={false} />
-                </Button>
-            }
-        >
+        <BaseEditor name="Saves" icon="floppy-disk">
+            <Button intent={Intent.SUCCESS} icon="add" onClick={startRun}>
+                New Nuzlocke <HotkeyIndicator hotkey="shift+n" showModifier={false} />
+            </Button>
             <NuzlockeSave />
         </BaseEditor>
     );

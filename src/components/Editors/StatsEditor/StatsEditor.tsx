@@ -73,18 +73,13 @@ export class StatsEditorBase extends React.Component<StatsEditorProps> {
         const customStats = [...(this.props.stats ?? [])].sort(sortById);
 
         return (
-            <BaseEditor
-                icon="chart"
-                name="Stats"
-                action={
-                    <Checkbox
-                        checked={style.displayStats}
-                        name="displayStats"
-                        label="Display Stats"
-                        onChange={this.onDisplayStatsChange}
-                    />
-                }
-            >
+            <BaseEditor icon="chart" name="Stats">
+                <Checkbox
+                    checked={style.displayStats}
+                    name="displayStats"
+                    label="Display Stats"
+                    onChange={this.onDisplayStatsChange}
+                />
                 {style.displayStats && (
                     <ErrorBoundary>
                         <ul className="stat-options">

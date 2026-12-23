@@ -48,6 +48,25 @@ const createProps = (): StyleEditorProps => ({
 });
 
 describe("<StyleEditor />", () => {
+    it("keeps each color label and background toggle tied to its own setting", () => {
+        const props = createProps();
+        render(<StyleEditorBase {...props} />);
+        for (const [label, name] of [
+            ["Background color", "bgColor"],
+            ["Accent color", "accentColor"],
+            ["Header color", "topHeaderColor"],
+        ]) {
+            fireEvent.change(screen.getByLabelText(label), { target: { value: "#adcdef" } });
+            expect(props.editStyle).toHaveBeenLastCalledWith({ [name]: "#adcdef" });
+        }
+        fireEvent.click(screen.getByLabelText("Tile Background"));
+        expect(props.editStyle).toHaveBeenLastCalledWith({ tileBackground: !props.style.tileBackground });
+        fireEvent.click(screen.getByLabelText("Display Game Origin"));
+        expect(props.editStyle).toHaveBeenLastCalledWith({
+            displayGameOriginForBoxedAndDead: !props.style.displayGameOriginForBoxedAndDead,
+        });
+    });
+
     it("selects Horizontal for both new runs and the old misspelled setting", () => {
         const props = createProps();
         expect(props.style.trainerSectionOrientation).toBe("horizontal");

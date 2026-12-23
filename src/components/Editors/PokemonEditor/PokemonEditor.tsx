@@ -143,20 +143,14 @@ export class PokemonEditorBase extends React.Component<
 
         return (
             <>
-                <BaseEditor
-                    className="pokemon-editor"
-                    icon="circle"
-                    name="Pokémon"
-                    action={
+                <BaseEditor className="pokemon-editor" icon="circle" name="Pokémon">
+                    <div data-testid="pokemon-editor" className="pokemon-tools">
                         <AddPokemonButton
                             pokemon={{
                                 ...generateEmptyPokemon(team),
                                 gameOfOrigin: game.name || "None",
                             }}
                         />
-                    }
-                >
-                    <div data-testid="pokemon-editor" className="pokemon-tools">
                         <PokemonSearchBar
                             value={this.state.searchTerm}
                             onChange={this.handleSearchChange}

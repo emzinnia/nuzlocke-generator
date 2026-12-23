@@ -343,12 +343,10 @@ function StyleOptions(props: StyleEditorProps) {
             </div>
 
             <h5>Colors and background</h5>
-            <div className="style-colors">
-                {color("bgColor", "Background")}
-                {color("accentColor", "Accent")}
-                {color("topHeaderColor", "Header")}
-            </div>
-            <div className="style-background">
+            <div className="style-fields">
+                {color("bgColor", "Background color")}
+                {color("accentColor", "Accent color")}
+                {color("topHeaderColor", "Header color")}
                 <div className="editor-field">
                     <label htmlFor="backgroundImage">Background Image</label>
                     <input
@@ -359,18 +357,16 @@ function StyleOptions(props: StyleEditorProps) {
                         onChange={(e) => editEvent(e, props)}
                     />
                 </div>
-                {toggle("tileBackground", "Tile")}
-            </div>
-            <div className="style-background">
                 {select("pokemonBackgroundSource", "Pokémon Backgrounds", [
                     ["auto", "Use game origin settings"],
                     ["accent", "Accent Color"],
                     ["game-origin", "Game Origin"],
                     ["type", "Pokémon Types"],
                 ])}
-                {toggle("displayGameOriginForBoxedAndDead", "Display Game Origin")}
             </div>
             <div className="style-options">
+                {toggle("tileBackground", "Tile Background")}
+                {toggle("displayGameOriginForBoxedAndDead", "Display Game Origin")}
                 {toggle(
                     "displayBackgroundInsteadOfBadge",
                     "Box color instead of badge",
@@ -475,17 +471,12 @@ export class StyleEditorBase extends React.Component<StyleEditorProps, StyleEdit
     public render() {
         const props: StyleEditorProps = this.props;
         return (
-            <BaseEditor
-                icon="style"
-                name="Style"
-                action={
-                    feature.themeEditing && (
-                        <Button onClick={this.toggleThemeEditor} intent={Intent.PRIMARY} minimal>
-                            Edit Theme
-                        </Button>
-                    )
-                }
-            >
+            <BaseEditor icon="style" name="Style">
+                {feature.themeEditing && (
+                    <Button onClick={this.toggleThemeEditor} intent={Intent.PRIMARY} minimal>
+                        Edit Theme
+                    </Button>
+                )}
                 {feature.themeEditing ? (
                     <Drawer
                         isOpen={this.state.isThemeEditorOpen}

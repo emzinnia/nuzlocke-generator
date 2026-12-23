@@ -57,19 +57,7 @@ export class GameEditorBase extends React.Component<
         return (
             <>
                 <RED isOpen={this.state.isOpen} onClose={this.toggleDialog} />
-                <BaseEditor
-                    name="Game"
-                    action={
-                        <Button
-                            onClick={this.toggleDialog}
-                            icon="list"
-                            intent={Intent.PRIMARY}
-                            minimal
-                        >
-                            Modify Rules
-                        </Button>
-                    }
-                >
+                <BaseEditor name="Game">
                     <div className="game-fields">
                         <div className="editor-field">
                             <label htmlFor="game-version">Version</label>
@@ -84,7 +72,10 @@ export class GameEditorBase extends React.Component<
                                 ))}
                             </HTMLSelect>
                         </div>
-                        <div className="editor-field">
+                        <Button onClick={this.toggleDialog} icon="list" intent={Intent.PRIMARY}>
+                            Modify Rules
+                        </Button>
+                        <div className="editor-field game-custom-version">
                             <label htmlFor="game-custom-version">Custom Version</label>
                             <input
                                 id="game-custom-version"
@@ -93,7 +84,7 @@ export class GameEditorBase extends React.Component<
                                 autoComplete="off"
                                 className={Classes.INPUT}
                                 type="text"
-                                placeholder="Optional"
+                                placeholder={game.name === "None" ? "Custom game name" : `Custom ${game.name} name`}
                             />
                         </div>
                         {feature.temTemMode && (

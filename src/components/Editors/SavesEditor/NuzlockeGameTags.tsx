@@ -27,7 +27,13 @@ export function NuzlockeGameTags({
     const name = data.trainer?.title || data.trainer?.name || data.game?.customName;
     return (
         <div className="save-summary">
+            <div className="save-team">
+                {data.pokemon
+                    ?.filter((p) => p.status === "Team")
+                    .map((poke) => <PokemonIcon key={poke.id} {...poke} />)}
+            </div>
             <div className="save-details">
+                {name && <strong>{name}</strong>}
                 <div className="save-tags">
                     <Tag
                         round
@@ -38,16 +44,10 @@ export function NuzlockeGameTags({
                     >
                         {game}
                     </Tag>
-                    {isCurrent && <span className="save-current">Current</span>}
-                    {isCopy && <span>Copy</span>}
-                    {size && <span>{size} KB</span>}
+                    {isCurrent && <Tag round minimal>Current</Tag>}
+                    {isCopy && <Tag round minimal>Copy</Tag>}
+                    {size && <Tag round minimal>{size} KB</Tag>}
                 </div>
-                {name && <strong>{name}</strong>}
-            </div>
-            <div className="save-team">
-                {data.pokemon
-                    ?.filter((p) => p.status === "Team")
-                    .map((poke) => <PokemonIcon key={poke.id} {...poke} />)}
             </div>
         </div>
     );

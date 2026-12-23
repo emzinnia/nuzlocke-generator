@@ -4,13 +4,16 @@ import { BaseEditor } from "..";
 import { fireEvent, render, screen } from "utils/testUtils";
 
 describe("<BaseEditor />", () => {
-    it("keeps the header action separate from its disclosure button", () => {
+    it("keeps actions inside the panel and out of its heading", () => {
         render(
-            <BaseEditor name="Saves" action={<button>New run</button>}>
+            <BaseEditor name="Saves">
+                <button>New run</button>
                 Current run
             </BaseEditor>,
         );
         const toggle = screen.getByRole("button", { name: "Saves" });
+        const heading = screen.getByRole("heading", { name: "Saves", level: 4 });
+        expect(heading.contains(toggle)).toBe(true);
         fireEvent.click(screen.getByRole("button", { name: "New run" }));
         expect(toggle.getAttribute("aria-expanded")).toBe("true");
         fireEvent.click(toggle);

@@ -77,15 +77,13 @@ export class BoxFormBase extends React.Component<BoxFormProps, BoxFormState> {
             <>
                 <Button
                     onClick={this.toggleBoxForm}
-                    icon={isBoxFormOpen ? "chevron-up" : "plus"}
+                    icon={isBoxFormOpen ? "cross" : "plus"}
+                    title={isBoxFormOpen ? "Close Add Box" : "Add Box"}
+                    aria-label="Add Box"
                     aria-expanded={isBoxFormOpen}
                     className="add-box"
-                    minimal
-                    fill
-                    intent={Intent.PRIMARY}
-                >
-                    Add Box
-                </Button>
+                    intent={Intent.SUCCESS}
+                />
                 {isBoxFormOpen && (
                     <div className="box-form">
                         <div className="editor-field">

@@ -13,7 +13,6 @@ export const editorStyles = {
         top: 0;
         z-index: 12;
         background: var(--editor-bg);
-        border-bottom: 1px solid var(--editor-line);
     `,
     buttonGroup: css`
         width: 100%;

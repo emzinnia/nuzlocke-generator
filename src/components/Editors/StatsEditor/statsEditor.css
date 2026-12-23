@@ -1,6 +1,3 @@
-.stats-editor.base-editor:has(> .editor-section-header:only-child) {
-    padding-bottom: 0;
-}
 .stats-editor .bp5-control {
     margin-bottom: 0;
     font-size: 0.8125rem;

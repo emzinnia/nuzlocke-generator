@@ -1,24 +1,29 @@
 # Delibird 1.27.0 release review
 
-Local candidate on `release/delibird`, based on Dondozo 1.26.0 at `8f3a5fdd`. The comparison covers the editor, sharing and type fixes through `303fc48a`.
+Local candidate on `release/delibird`, based on Dondozo 1.26.0 at `8f3a5fdd`. The editor comparison uses the first Delibird layout at `6eb52358` as an additional reference.
 
 ## What changed
 
 - **Data** keeps all six actions inside the panel. The buttons form two rows on desktop and three on narrow phones. Advanced Import Options remains available below them.
 - **Share Run** creates a link to the active run. Recipients can preview the result, zoom in and choose **Save a Copy** to add it alongside their own runs. **Export Data** still downloads a JSON backup.
-- **The editor** groups style settings, aligns the save, game, trainer and Pokémon fields, and gives moves, boxes and encounter controls room to wrap. Stats, keyboard shortcuts and support tools expand on demand. Leaving a field commits pending edits before sharing.
+- **The editor** keeps the right-hand carets, centered team sprites and compact Trainer and Style rows. The save title stays visible, the green Add Box button sits below the last box, and long game names have room on small screens. Stats, keyboard shortcuts and support tools expand on demand. Leaving a field commits pending edits before sharing.
 - **[Pokémon types and move colors](https://github.com/emzinnia/nuzlocke-generator/issues/1447)** follow the selected game. In Crystal, Snubbull is Normal and Marill is pure Water. In X, they are Fairy and Water/Fairy. On type-colored backgrounds, moves that match either end of the gradient get a thin inset outline. This keeps Mega Drain visible on Sunkern without changing the size of its move slots.
 - **Release notes** use Delibird for 1.27 and retain Dondozo for 1.26. If the app updates before the new notes arrive, closing the older notes marks only that release as read.
 
 ## Editor measurements
 
-The same six-Pokémon Crystal run was loaded in Chromium at a viewport height of 940 CSS pixels. Heights exclude the top bar. The expanded check opens Advanced Import Options, More, Stats, Hotkeys and the report form.
+The same six-Pokémon Crystal run was loaded in Chromium in dark mode at a viewport height of 940 CSS pixels. Heights exclude the top bar. The expanded check opens Advanced Import Options, More, Stats, Hotkeys and the report form.
 
-| Panel width | Default height, before → after | Expanded height, before → after | Data overflow, before → after |
-| --- | --- | --- | --- |
-| 480 px | 4,912 → 2,729 px (44% less) | 5,692 → 4,624 px (19% less) | 75 → 0 px |
-| 390 px | 5,084 → 2,894 px (43% less) | 6,004 → 4,907 px (18% less) | 163 → 0 px |
-| 320 px | 5,325 → 3,106 px (42% less) | 6,337 → 5,160 px (19% less) | 231 → 0 px |
+| Panel width | View | Dondozo | First pass | Revised Delibird |
+| --- | --- | ---: | ---: | ---: |
+| 480 px | Default | 4,912 px | 2,729 px | 3,021 px |
+| 480 px | Expanded | 5,692 px | 4,624 px | 4,898 px |
+| 390 px | Default | 5,076 px | 2,894 px | 3,163 px |
+| 390 px | Expanded | 5,990 px | 4,907 px | 5,215 px |
+| 320 px | Default | 5,325 px | 3,106 px | 3,355 px |
+| 320 px | Expanded | 6,337 px | 5,160 px | 5,444 px |
+
+The revised panel is 37–39% shorter than Dondozo with the default sections open. Dondozo's Data controls extended past the panel by 75, 163 and 231 px at the three widths above. Both Delibird layouts kept all six controls inside the panel.
 
 ## Game-specific types
 
@@ -48,7 +53,8 @@ Above 2,000 characters, the dialog warns that chat apps may truncate the URL and
 
 ## Verification
 
-- Type checking, lint, the standard production build and a separate CDN-mode production build passed. Vitest passed 982 tests with six skipped. All 31 Chromium end-to-end tests passed.
+- Type checking, lint and the production build passed. Vitest passed 983 tests with six skipped. All 31 Chromium end-to-end tests passed.
+- **Editor revision** — At 410 viewport widths in Chromium, the expanded editor and its sections fit horizontally. Firefox, WebKit and Chromium displayed the full game name and background setting at 320 px. The two Delibird builds kept the same active save and all six Pokémon after reload and produced byte-for-byte identical PNGs for all nine templates.
 - **Upgrade from 1.26.0** — Saving and reloading Dondozo’s six-Pokémon Crystal run in Delibird kept the active run ID and all six Pokémon. Default Dark, Default Light, Cards, Generations, Generations Classic, Hexagons and Blank produced byte-for-byte identical PNGs. Compact and Compact with Icons use type backgrounds by default. Disabling only the new move outlines in the test browser restored byte-for-byte matches for those two templates.
 - **Issue #1447** — A second run with five teammates, one boxed Pokémon and one fallen Pokémon produced 36 PNGs across both builds, Crystal and X, and all nine templates. Each pair kept its dimensions. In every template, 11 of 20 moves received outlines in Crystal and nine in X. No move text overflowed its slot.
 - **Save data** — Checked 5,294 Pokémon across 15 Generation II–V save fixtures. A separate Dondozo JSON import into Delibird corrected the Crystal defaults and preserved a custom Fire/Dark Granbull through a switch to X and back, including after reload. The Mass Editor CSV retained its original columns.
