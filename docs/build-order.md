@@ -4,7 +4,7 @@
 
 This is a proposed sequence. No milestone is complete yet. Each one ends with a demonstration using a real run. A milestone may span several Conventional Commits, each covering one coherent change and its tests.
 
-**Step 1 is a go/no-go decision.** Can two people edit the same team at once and see each other's changes fast enough to play together? Prove that on separate devices before building the library, game tracker or design tools. The [collaboration test](#real-time-collaboration-proof) defines the proposed targets. The [local prototype](../README.md#try-the-shared-team) has a two-profile Chromium timing check. Separate-device measurements are outstanding.
+**Step 1 is a go/no-go decision.** Can two people edit the same team at once and see each other's changes fast enough to play together? Prove that on separate devices before building the library, game tracker or design tools. The [collaboration test](#real-time-collaboration-proof) defines the proposed targets. The [local prototype](../README.md#try-the-shared-team) has a two-profile Chromium timing check. Separate-device measurements are outstanding. The first hosted trials, two profiles on one laptop, are in [measurements](measurements/README.md).
 
 **Step 2 is image export.** In v1, image downloads are the largest source of open bugs: clipped or blurry exports, downloads that never finish, and custom images that break them. Shareable images are why most people use the generator, so export comes immediately after the collaboration proof, ahead of the library and tracker. It starts with the current team. Rendering past revisions and reusing themes on another run follow once the library and timeline exist.
 
