@@ -358,7 +358,10 @@ export function attach(
     return b.role === "owner" ? can(b, a.run) : b.run === a.run;
   };
   // `announce` also tells other instances who is connected here.
+  let closing = false;
   const presence = (announce = true) => {
+    // Sockets still closing after shutdown must not read the closed store.
+    if (closing) return;
     const elsewhere = relay?.elsewhere() ?? [];
     for (const [peer, a] of peers) {
       const people = [];
@@ -618,6 +621,7 @@ export function attach(
     };
   });
   http.once("close", () => {
+    closing = true;
     for (const peer of sockets.clients) peer.terminate();
     sockets.close();
     opening?.then(() => Promise.all([relay?.close(), run.close()]), () => {});
