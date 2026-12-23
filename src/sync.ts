@@ -42,7 +42,8 @@ export const shareProtocol = "nuzlocke.share.";
 export const ownerProtocol = "nuzlocke.owner.";
 
 export async function session(
-  display: (views: Map<string, View>) => void,
+  // The second argument is the connection state, shown when there are no runs.
+  display: (views: Map<string, View>, connection: string) => void,
   record: (before: Run | undefined, after: Run, edit: Change, confirmed?: boolean) => void,
   blocked: () => void,
   // A keyed page sees only the runs its key grants, and never the shared Red run.
@@ -101,7 +102,7 @@ export async function session(
       views.set(id, { run, status, count, people, conflict, confirmed: snapshot.confirmed });
     }
     rendered = views;
-    display(views);
+    display(views, revoked ? "Access revoked" : failed ? "Save failed" : ready ? "Synced" : "Offline");
   }
   function send() {
     if (!ready || failed || revoked || inFlight || socket?.readyState !== WebSocket.OPEN) return;

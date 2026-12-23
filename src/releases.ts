@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.44",
+    notes: [
+      "Before you start your first Nuzlocke, the header shows whether you're online instead of staying on Connecting.",
+    ],
+  },
+  {
     version: "2.0.0-beta.43",
     notes: [
       "Your first Nuzlocke on v2.nuzlocke-generator.com now saves online. Before, a browser with no Nuzlockes yet stayed Offline and kept new runs only on that device.",

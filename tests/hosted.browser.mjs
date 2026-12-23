@@ -47,6 +47,8 @@ test("a new hosted owner with no runs goes online and saves its first run", asyn
   await p.goto(url);
   await p.waitForFunction(() => window.nuzlocke?.v1);
   await p.locator("#empty").waitFor();
+  // With no runs, the header still reports the connection.
+  await p.locator("#status", { hasText: /^Synced$/ }).waitFor();
   const { id } = await p.evaluate(() =>
     window.nuzlocke.v1.create({ title: "First run", starter: "Squirtle" }),
   );
