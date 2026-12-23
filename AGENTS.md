@@ -18,3 +18,16 @@ For every user-facing update, bump the app beta once in `package.json` and `pack
 ## Verification and commits
 
 Use Node 24 and npm 11. Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` for cross-cutting changes. Use a temporary `RUN_DB` for write tests, separate from the user's live runs. For storage or sync changes, also run the server suites against Postgres with `TEST_DATABASE_URL` (see `docs/hosting.md`). Inspect `git status`, stage explicit paths, review the staged diff and create a focused Conventional Commit per completed unit, including its tests, assets and documentation.
+
+## Shipping
+
+When the user says "ship it" about v2, that is approval to deploy the current work to production now. Do not ask again. Do all of the following:
+
+1. Finish the work: run the checks in Verification and commits, bump the beta if the change is user-facing, and commit everything that belongs to it. If a check fails because of the change, fix it first. Say which failures were already there before the change.
+2. Push `v2` to `origin`. Each push deploys production at v2.nuzlocke-generator.com through the Vercel project `nuzlocke-generator-v2`.
+3. Monitor the deployment until it is Ready or has failed (`vercel ls nuzlocke-generator-v2`, `vercel inspect <url> --wait`). Use command timeouts, so a hung CLI call cannot stall the wait.
+4. Verify the live site. Check that it reports the new beta version, that a fresh browser profile with no runs reaches Synced and saves a run, and that the shipped change works there. Check the runtime logs (`vercel logs`) for new errors. Move any runs the checks create to Trash.
+5. If the build or a live check fails, fix it, verify the fix and ship again under the same approval. If production is broken and a fix is not quick, roll back to the previous deployment (`vercel rollback`) and tell the user.
+6. Report what shipped (commits, version, deployment URL), what was verified live and anything still open.
+
+The approval covers only that one shipment. It never covers force pushes, other branches (including `master`), environment variables, domains, or deleting data other than test runs. Ask first for any of those.
