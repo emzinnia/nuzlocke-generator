@@ -180,7 +180,8 @@ test("Pokémon fields show local sprites offline and leave custom values alone",
   const field = key => p.locator('#profile [name="' + key + '"]');
   const preview = key => field(key).locator("..").locator("img");
   const select = async (key, name) => {
-    await field(key).fill(name);
+    // Badges are picked as chips from their own search box.
+    await (key === "badges" ? p.getByRole("combobox", { name: "Badges" }) : field(key)).fill(name);
     const option = p.getByRole("option", { name, exact: true });
     const src = await option.locator("img").evaluate(async img => {
       await img.decode();

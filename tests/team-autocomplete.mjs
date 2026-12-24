@@ -66,7 +66,10 @@ test("autocomplete ranks offline results, respects drafts and reuses custom valu
   await select("met","mtmoon","Mt. Moon");
   await tab("Run");
   await select("linkedTo","pika","Pip");
-  await select("badges","bould","Boulder Badge");
+  // Badges are chips; the stored list holds the pick.
+  await p.getByRole("combobox", { name: "Badges" }).fill("bould");
+  await option("Boulder Badge").click();
+  assert.equal(await fields("badges").inputValue(), "Boulder Badge");
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
   await p.locator('#picker [data-member=bulbasaur]').click();

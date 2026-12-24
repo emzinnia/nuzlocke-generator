@@ -16,11 +16,12 @@ export function autocomplete(
   choices: () => Suggestion[],
   multiple = false,
   onPick?: () => void,
+  name?: string,
 ) {
   const list = document.createElement("div");
   list.role = "listbox";
   list.className = "completions";
-  list.ariaLabel = (input.labels?.[0]?.textContent || input.name) + " suggestions";
+  list.ariaLabel = (name || input.labels?.[0]?.textContent || input.name) + " suggestions";
   list.id = "completions-" + sequence++;
   list.popover = "manual";
   input.autocomplete = "off";
