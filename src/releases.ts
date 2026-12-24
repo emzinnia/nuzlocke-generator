@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.51",
+    notes: [
+      "With the dupes clause on, Pokémon from a family you already have are grayed out on each route. Picking one warns you first, and you can still catch it anyway.",
+      "The image now shows your Champs, boxed and fallen Pokémon in one quiet line under the team. Champs come from a box named or styled Champs, as in a Generationlocke.",
+    ],
+  },
+  {
     version: "2.0.0-beta.50",
     notes: [
       "Illustrations now cover every Pokémon, not just the first 151, plus over 100 forms (Megas, Rotom, Deoxys and more) and the female Pyroar, Meowstic, Frillish, Jellicent, Unfezant and Indeedee.",
