@@ -74,11 +74,14 @@ test("guided Red preserves both players' catches when the same route is claimed 
   await a.context().setOffline(true);
   await a.getByText("Offline", { exact: true }).waitFor();
   await a.locator("#stop").selectOption("Route 1");
+  // The test party already has a Pidgey and a Rattata, so each is a dupe.
   await a.getByRole("button", { name: "Catch Pidgey", exact: true }).click();
+  await a.getByRole("button", { name: "Catch anyway" }).click();
   await rename(a, "Falcon");
   await a.getByText("Offline · saved here").waitFor();
   await b.locator("#stop").selectOption("Route 1");
   await b.getByRole("button", { name: "Catch Rattata", exact: true }).click();
+  await b.getByRole("button", { name: "Catch anyway" }).click();
   await synced(b);
   await a.context().setOffline(false);
   await a.locator("#mine").filter({ hasText: "Keep in box" }).click();
@@ -220,4 +223,31 @@ test("Red shows the matching VS sprite for every battle offline and in the journ
   await p.locator("#opponent").fill("Hiker");
   await p.locator("#event-dialog [type=submit]").click();
   assert.equal(await p.locator("#journey-log .trainer-sprite").count(), 1);
+});
+
+test("the dupes clause grays out families already caught, and still allows a catch", async (t) => {
+  const p = await (await fixture(t)).page();
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="red"]').click();
+  await titleRun(p, "Dupes");
+  await p.getByRole("button", { name: "Choose Bulbasaur", exact: true }).click();
+  await named(p, "Bulbasaur");
+  await p.locator("#stop").selectOption("Route 1");
+  await p.getByRole("button", { name: "Catch Pidgey", exact: true }).click();
+  await named(p, "Pidgey");
+  await p.locator("#stop").selectOption("Route 2");
+  const pidgey = p.getByRole("button", { name: "Catch Pidgey", exact: true });
+  const rattata = p.getByRole("button", { name: "Catch Rattata", exact: true });
+  assert.equal(await pidgey.getAttribute("aria-description"), "Already caught");
+  assert.ok(await pidgey.locator("xpath=..").evaluate((row) => row.classList.contains("dupe")));
+  assert.equal(await rattata.getAttribute("aria-description"), null);
+  // A first click only warns.
+  await pidgey.click();
+  await p.getByRole("alert").getByText("You've already caught this Pokémon!").waitFor();
+  assert.equal(await p.locator("#picker [data-species=Pidgey]").count(), 1);
+  // Catching anyway records it.
+  await p.getByRole("button", { name: "Catch anyway" }).click();
+  await p.locator("#picker [data-species=Pidgey]").nth(1).waitFor();
+  await synced(p);
 });

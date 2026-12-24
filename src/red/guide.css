@@ -143,6 +143,38 @@
 .encounter span {
   overflow-wrap: anywhere;
 }
+/* Dupes clause: already in the run, so shown faded but still catchable. */
+.encounter.dupe img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.encounter.dupe span,
+.encounter.dupe small {
+  color: var(--muted);
+}
+.dupe-warning {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  font-size: 13px;
+}
+.dupe-warning span {
+  font-weight: 600;
+}
+.dupe-warning small {
+  color: var(--muted);
+}
+.dupe-warning button {
+  margin-top: 6px;
+  height: 30px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
 #guide .encounter select {
   width: 76px;
   gap: 2px;
