@@ -29,6 +29,9 @@ export function rosterAssets() {
   };
 }
 
+// Form names in the art files that differ from the app's.
+const artAliases = { "-school": "-schooling", "-lowkey": "-low-key" };
+
 export function resolveRoster(emit) {
   const art = {};
   const regular = new Set(readdirSync(resolve(folder, "regular")));
@@ -67,32 +70,43 @@ export function resolveRoster(emit) {
         portrait = "/" + fileName;
       } else portrait = "/img/" + filename;
     }
+    // Ken Sugimori's art by National Dex number, with a form or gender suffix.
     // Red comparison art uses the same on-demand offline cache as portraits.
-    let illustration;
-    if (index < 151) {
-      const path = "img/sugimori/" + (index + 1) + ".png";
-      if (emit) {
-        const source = readFileSync(resolve(import.meta.dirname, path));
-        const hash = createHash("sha256").update(source).digest("hex").slice(0, 16);
-        const fileName = "portraits/" + key + "-" + hash + ".png";
-        emit({ type: "asset", fileName, source });
-        illustration = "/" + fileName;
-      } else illustration = "/" + path;
-    }
+    const sugimori = (file, tag) => {
+      const path = "img/sugimori/" + file;
+      if (!existsSync(resolve(import.meta.dirname, path))) return;
+      if (!emit) return "/" + path;
+      const source = readFileSync(resolve(import.meta.dirname, path));
+      const hash = createHash("sha256").update(source).digest("hex").slice(0, 16);
+      const fileName = "portraits/" + key + tag + "-" + hash + ".png";
+      emit({ type: "asset", fileName, source });
+      return "/" + fileName;
+    };
+    const number = index + 1;
+    const illustration = sugimori(number + ".png", "");
+    const female = sugimori("female/" + number + ".png", "-female");
     const variants = {};
     for (const { iconSuffix } of Object.values(forms)) {
+      if (!iconSuffix) continue;
       const variant = key + iconSuffix;
-      if (iconSuffix && regular.has(variant + ".png")) {
-        variants[iconSuffix] = {
+      const art =
+        sugimori(number + iconSuffix + ".png", iconSuffix) ??
+        (artAliases[iconSuffix] && sugimori(number + artAliases[iconSuffix] + ".png", iconSuffix));
+      const icon = regular.has(variant + ".png");
+      if (!icon && !art) continue;
+      variants[iconSuffix] = {
+        ...(icon && {
           icon: pngData(resolve(folder, "regular", variant + ".png")),
           shiny: shinyIcon(variant),
-        };
-      }
+        }),
+        ...(art && { illustration: art }),
+      };
     }
     art[name] = {
       icon,
       portrait,
       illustration,
+      ...(female && { female }),
       width: png.readUInt32BE(16),
       height: png.readUInt32BE(20),
       shiny: shinyIcon(key),
