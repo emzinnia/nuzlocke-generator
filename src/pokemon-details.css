@@ -249,6 +249,12 @@
 #details label[data-flag="gift"] {--tone:light-dark(#b43375,#f89dcd)}
 #details label[data-flag="egg"] {--tone:light-dark(#527c31,#add786)}
 #details label[data-flag="mvp"] {--tone:light-dark(#9a6500,#ffcc46)}
+#details label:is([data-flag="item"],[data-flag="method"]) {--tone:light-dark(#3f7a3a,#9fd88f)}
+#details label:is([data-flag="ball"],[data-flag="cause"]) {--tone:light-dark(#c03a3a,#ff8a80)}
+#details label[data-flag="friendship"] {--tone:light-dark(#b43375,#f89dcd)}
+#details label[data-flag="teraType"] {--tone:light-dark(#5b4ab8,#b9adff)}
+#details label[data-flag="met"] {--tone:light-dark(#1f7a74,#7fdcd3)}
+#details label[data-flag="badges"] {--tone:light-dark(#8a6a12,#f0cf6a)}
 #details label.flag:hover {border-color:var(--tone)}
 #details label.flag:has(:checked) {
   background:color-mix(in srgb,var(--tone) 13%,var(--surface));
@@ -277,7 +283,9 @@
   pointer-events:none;
 }
 .flag img { image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0002) }
-.flag[data-flag=shiny] img {width:24px;height:24px;margin:-2px}
+/* Item sprites sit in wide transparent margins; show them larger to match. */
+.flag:is([data-flag=shiny],[data-flag=friendship],[data-flag=met]) img {width:24px;height:24px;margin:-2px}
+.flag:is([data-flag=item],[data-flag=ball],[data-flag=method]) img {width:28px;height:28px;margin:-4px}
 .flag svg {color:var(--tone);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #card-groups [role=group]:has(.flag) {row-gap:5px}
 @container roster (max-width:310px) {
