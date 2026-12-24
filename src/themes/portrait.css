@@ -142,6 +142,33 @@
   font-size: 24px;
   overflow-wrap: anywhere;
 }
+/* Boxed and fallen Pokémon: one line under the team, quieter than the cards. */
+.bench {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 56px;
+  margin-top: -8px;
+  font: 26px/1 var(--font);
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.bench-group {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.bench-label,
+.bench-more {
+  padding-bottom: 8px;
+}
+.bench-label {
+  margin-right: 4px;
+}
+.bench-sprite {
+  image-rendering: pixelated;
+}
 .empty {
   grid-area: 1/1/-1/-1;
   place-self: center;

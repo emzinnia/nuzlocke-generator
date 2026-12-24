@@ -294,3 +294,23 @@ test("party sprites stay inside their slots at every panel width", async (t) => 
     assert.deepEqual(spill, [], width + "px");
   }
 });
+
+test("boxed Pokémon appear under the team in both image styles, unless hidden", async (t) => {
+  const p = await (await fixture(t)).page();
+  const hash = (themed) => p.evaluate(async (themed) => {
+    const api = window.nuzlocke.v1;
+    const theme = themed ? { ...api.themes().current, accent: "#d03838" } : undefined;
+    const png = await (await api.png(theme)).arrayBuffer();
+    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", png))].join();
+  }, themed);
+  await p.locator("#picker [data-member]").last().click();
+  await p.locator("#slot").selectOption({ label: "Box 1" });
+  await synced(p);
+  const shown = [await hash(false), await hash(true)];
+  await p.getByRole("tab", { name: "Run" }).click();
+  await p.locator("#profile [data-flag=hidden]").click();
+  await synced(p);
+  const hidden = [await hash(false), await hash(true)];
+  assert.notEqual(shown[0], hidden[0]);
+  assert.notEqual(shown[1], hidden[1]);
+});

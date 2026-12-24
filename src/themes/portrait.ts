@@ -3,6 +3,8 @@ import { artFor } from "../appearance.ts";
 import { games, gameName, gameTitle } from "../games.ts";
 import type { Member, Run } from "../run.ts";
 import { partyMembers } from "../utils/pokemon.ts";
+import { bench, shown } from "../bench.ts";
+import { benchIcons } from "../bench-icons.ts";
 import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
 import styles from "./portrait.css?raw";
 
@@ -121,6 +123,28 @@ function measure(content: string, css: string) {
 async function resultImage(run: Run, t: Theme) {
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
   const cards = await Promise.all(party.map((m) => card(run, m, t)));
+  // Boxed and fallen Pokémon: one quiet line of sprites under the team.
+  const { boxed, fallen } = bench(run);
+  const groups = await Promise.all(
+    (
+      [
+        ["Boxed", boxed, false],
+        ["Fallen", fallen, true],
+      ] as const
+    )
+      .filter(([, list]) => list.length)
+      .map(async ([name, list, gray]) => {
+        const { members, more } = shown(list);
+        const icons = await benchIcons(members, gray);
+        return `<div class="bench-group" data-group="${name.toLowerCase()}"><span class="bench-label">${name}</span>${icons
+          .map(
+            ({ member, src, width, height }) =>
+              `<img class="bench-sprite" alt="${xml(member.name)}" src="${xml(src)}" style="width:${width}px;height:${height}px"/>`,
+          )
+          .join("")}${more ? `<span class="bench-more">+${more}</span>` : ""}</div>`;
+      }),
+  );
+  const strip = groups.length ? `<div class="bench">${groups.join("")}</div>` : "";
   const game = gameName(run);
   const variables = `--game-color:${games[run.game].color};--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
@@ -133,7 +157,7 @@ async function resultImage(run: Run, t: Theme) {
     "}";
   const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
     ${t.title ? heading : ""}
-    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div></div>`;
+    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}</div>`;
   const height = expanded ? Math.max(1080, measure(content, preset)) : 1080;
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(1, 10000 / height);
