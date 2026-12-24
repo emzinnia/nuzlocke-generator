@@ -419,7 +419,7 @@
       </div>
     </main>
     <dialog id="match-analysis" aria-labelledby="analysis-title">
-      <div class="analysis-toolbar">
+      <div class="bar analysis-toolbar">
         <h2 id="analysis-title">Battle analysis</h2>
         <span id="analysis-generation"></span>
         <select id="battle-gen" aria-label="Battle generation" hidden></select>
@@ -429,7 +429,7 @@
           <select id="analysis-opponent" aria-label="Analysis opponent"></select>
           <select id="analysis-starter" aria-label="Analysis starter"></select>
         </div>
-        <button id="close-analysis" aria-label="Close analysis" autofocus>×</button>
+        <button class="close" id="close-analysis" aria-label="Close analysis" autofocus></button>
       </div>
       <div id="scout-fields" hidden>
         <label>Opponent<input id="scout-species" name="Opponent species" maxlength="48" /></label>
@@ -440,34 +440,43 @@
     </dialog>
     <dialog id="event-dialog" aria-labelledby="event-title">
       <form>
-        <div class="bar"><h2 id="event-title">Log fight</h2><button type="button" aria-label="Close" data-tooltip>×</button></div>
-        <div id="battle-fields">
-          <label>Opponent<input id="opponent" maxlength="60" autocomplete="off" /></label>
-          <fieldset>
-            <legend>Result</legend>
-            <div id="outcome">
-              <label>
-                <input type="radio" name="outcome" value="win" checked />
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <div class="bar"><h2 id="event-title">Log fight</h2><button class="close" type="button" aria-label="Close" data-tooltip></button></div>
+        <div id="versus">
+          <div id="versus-portrait"></div>
+          <div><strong id="versus-name"></strong><small id="versus-badge"></small></div>
+          <div id="versus-team" role="list" aria-label="Opposing team"></div>
+        </div>
+        <label id="opponent-field">Opponent<input id="opponent" maxlength="60" autocomplete="off" placeholder="Who did you fight?" /></label>
+        <fieldset>
+          <legend>Result</legend>
+          <div id="outcome">
+            <label>
+              <input type="radio" name="outcome" value="win" checked />
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
                   <path d="M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 3v6m-4 0h8"/>
                 </svg>
-                Won
-              </label>
-              <label>
-                <input type="radio" name="outcome" value="loss" />
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              Won
+            </label>
+            <label>
+              <input type="radio" name="outcome" value="loss" />
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                   <circle cx="12" cy="12" r="9"/>
                   <path d="m9 9 6 6m0-6-6 6"/>
                 </svg>
-                Lost
-              </label>
-            </div>
-          </fieldset>
-          <fieldset><legend>Deaths</legend><div id="fallen"></div></fieldset>
+              Lost
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Deaths <small id="death-count" aria-live="polite"></small></legend>
+          <div id="fallen"></div>
+          <div id="causes"></div>
+        </fieldset>
+        <label>Notes<input id="event-note" maxlength="240" autocomplete="off" placeholder="Close calls, lucky crits…" /></label>
+        <div id="event-actions">
+          <small id="event-error" role="alert"></small>
+          <button class="primary" type="submit">Save win</button>
         </div>
-        <label>Notes<input id="event-note" maxlength="240" autocomplete="off" /></label>
-        <small id="event-error" role="alert"></small>
-        <button class="primary" type="submit">Save</button>
       </form>
     </dialog>
     <dialog id="library" aria-labelledby="library-heading">
@@ -482,7 +491,7 @@
           </svg>
         </button>
         <button id="create-run" class="primary" aria-label="New Nuzlocke">New<span> Nuzlocke</span></button>
-        <button id="close-library" aria-label="Close" data-tooltip autofocus>×</button>
+        <button class="close" id="close-library" aria-label="Close" data-tooltip autofocus></button>
       </div>
       <div id="folder-actions" hidden>
         <button id="rename-folder">Rename folder</button>
@@ -504,7 +513,7 @@
     </template>
     <dialog id="folder-form" aria-labelledby="folder-action">
       <form>
-        <h2 id="folder-action"></h2>
+        <div class="bar"><h2 id="folder-action"></h2></div>
         <p id="folder-message"></p>
         <label>Destination<select id="move-destination"></select></label>
         <label>Folder name<input id="folder-name" maxlength="64" required autocomplete="off" /></label>
@@ -532,7 +541,7 @@
     </template>
     <dialog id="run-form" aria-labelledby="run-action">
       <form>
-        <h2 id="run-action"></h2>
+        <div class="bar"><h2 id="run-action"></h2></div>
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
         <label hidden>Folder<select id="run-folder"></select></label>
@@ -571,7 +580,7 @@
     <dialog id="pokemon-dialog" aria-labelledby="pokemon-heading">
       <div class="bar">
         <h2 id="pokemon-heading">Add New Pokémon</h2>
-        <button type="button" aria-label="Close" data-tooltip>×</button>
+        <button class="close" type="button" aria-label="Close" data-tooltip></button>
       </div>
       <div id="pokemon-tools">
         <input type="search" aria-label="Search Pokémon" placeholder="Name or Pokédex number" autocomplete="off" autofocus />
@@ -585,7 +594,7 @@
       <div class="bar">
         <h2 id="game-heading">Choose a game</h2>
         <button id="new-custom-game" aria-haspopup="dialog">+ Custom game</button>
-        <button id="close-games" aria-label="Close" data-tooltip>×</button>
+        <button class="close" id="close-games" aria-label="Close" data-tooltip></button>
       </div>
       <div id="game-tools">
         <div class="search-games">
@@ -628,7 +637,7 @@
     </dialog>
     <dialog id="custom-game" aria-labelledby="custom-game-heading">
       <form>
-        <h2 id="custom-game-heading">Custom game</h2>
+        <div class="bar"><h2 id="custom-game-heading">Custom game</h2></div>
         <label>Game name<input id="custom-name" placeholder="Radical Red" required maxlength="48" autocomplete="off" autofocus /></label>
         <label>Base game<select id="base-game"></select></label>
         <label>Roster generation<select id="roster-gen"></select></label>
@@ -648,7 +657,7 @@
       <form method="dialog" class="bar">
         <img src="./assets/icons/pokemon/regular/seedot.png" width="32" height="32" alt="" />
         <h2 id="credits-heading">Credits</h2>
-        <button aria-label="Close" autofocus data-tooltip>×</button>
+        <button class="close" aria-label="Close" autofocus data-tooltip></button>
       </form>
       <div>
         <p><strong>Nuzlocke Generator</strong> was created by emma with help from
@@ -669,9 +678,9 @@
       </div>
     </dialog>
     <dialog id="share" aria-labelledby="share-heading">
-      <div class="share-row">
+      <div class="bar">
         <div><h2 id="share-heading">Share</h2><div id="share-title"></div></div>
-        <button id="share-close" aria-label="Close share">×</button>
+        <button class="close" id="share-close" aria-label="Close share"></button>
       </div>
       <div class="share-option">
         <div>
@@ -701,9 +710,9 @@
       <ul id="share-list" aria-labelledby="share-people"></ul>
     </dialog>
     <dialog id="stream" aria-labelledby="stream-heading">
-      <div class="stream-row">
+      <div class="bar">
         <div><h2 id="stream-heading">Stream</h2><div id="stream-title"></div></div>
-        <button id="stream-close" aria-label="Close stream">×</button>
+        <button class="close" id="stream-close" aria-label="Close stream"></button>
       </div>
       <div class="stream-row">
         <div class="stream-switch">
@@ -766,7 +775,7 @@
     </dialog>
     <dialog id="settings" aria-label="Settings">
       <form method="dialog">
-        <h2>Settings</h2>
+        <div class="bar"><h2>Settings</h2></div>
         <label
           >Theme
           <select id="theme" autofocus>
@@ -782,29 +791,15 @@
       </form>
     </dialog>
     <dialog id="releases" aria-label="Release notes">
-      <nav aria-labelledby="release-list">
+      <form method="dialog" class="bar">
         <h2 id="release-list">Releases</h2>
-      </nav>
+        <button class="close" aria-label="Close" data-tooltip autofocus></button>
+      </form>
+      <nav aria-labelledby="release-list"></nav>
       <article aria-live="polite">
         <h2></h2>
         <ul></ul>
       </article>
-      <form method="dialog">
-        <button aria-label="Close" data-tooltip autofocus>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M3 3l10 10M13 3 3 13" />
-          </svg>
-        </button>
-      </form>
     </dialog>
     <div id="cursors" aria-hidden="true"></div>
   </body>

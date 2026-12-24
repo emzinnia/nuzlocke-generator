@@ -1,0 +1,74 @@
+/* Every dialog opens with a .bar: a full-width strip with its title, any
+   actions and a .close button. --pad is the dialog's own padding, so the strip
+   can reach the edges. */
+dialog {
+  --pad: 20px;
+}
+dialog .bar {
+  position: sticky;
+  /* Sticky offsets start inside the padding. */
+  top: calc(-1 * var(--pad));
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 16px;
+  padding: 7px 10px 7px var(--pad);
+  background: var(--modal-bar);
+  border-bottom: 1px solid var(--line);
+}
+dialog .bar h2 {
+  min-width: 0;
+  margin-right: auto;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog .bar > div:first-child {
+  min-width: 0;
+  margin-right: auto;
+}
+dialog .close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+dialog .close:hover:enabled {
+  background: var(--selected);
+  color: var(--text);
+}
+dialog .close::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m2 2 10 10M12 2 2 12'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  dialog .close::before {
+    background: ButtonText;
+  }
+}
+@media (max-width: 640px) {
+  dialog {
+    --pad: 16px;
+  }
+}
+@media (pointer: coarse) {
+  dialog .close {
+    width: 40px;
+    height: 40px;
+  }
+}

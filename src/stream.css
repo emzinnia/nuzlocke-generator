@@ -1,11 +1,8 @@
 #stream {
   width: min(680px, 100% - 24px);
   max-height: 92dvh;
-  padding: 20px;
+  padding: var(--pad);
   font-size: 14px;
-}
-#stream h2 {
-  font-size: 19px;
 }
 #stream-title {
   max-width: 70vw;
@@ -27,14 +24,6 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-}
-#stream-close {
-  font-size: 23px;
-  line-height: 1;
-  width: 32px;
-  padding: 0;
-  background: transparent;
-  border: none;
 }
 .stream-switch,
 .stream-backdrops {
@@ -194,9 +183,6 @@
   background: #e64e54;
 }
 @media (max-width: 560px) {
-  #stream {
-    padding: 14px;
-  }
   .stream-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -208,9 +194,6 @@
   }
   #stream .stream-row button {
     font-size: 13px;
-  }
-  #stream #stream-close {
-    font-size: 22px;
   }
   #stream-badge {
     font-size: 0;

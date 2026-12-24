@@ -9,6 +9,7 @@
   --subtle: light-dark(#f7f9f6, #0c0c0c);
   --field: light-dark(#fcfdfb, #121212);
   --bar: light-dark(#f5f8f3, #000000);
+  --modal-bar: light-dark(#e9f2e5, #141414);
   --text: light-dark(#202921, #f4f4f4);
   --muted: light-dark(#59665b, #adadad);
   --disabled: light-dark(#929c93, #777777);

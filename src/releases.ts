@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.52",
+    notes: [
+      "Logging a fight now shows who you're up against: the trainer, their team and levels, and the badge at stake.",
+      "Select your fallen Pokémon by sprite, then add how each one died. Won and Lost are easier to tell apart, and Save says which one you're recording.",
+      "Every dialog now has a matching header with its title and close button, which stay put while you scroll.",
+    ],
+  },
+  {
     version: "2.0.0-beta.51",
     notes: [
       "With the dupes clause on, Pokémon from a family you already have are grayed out on each route. Picking one warns you first, and you can still catch it anyway.",

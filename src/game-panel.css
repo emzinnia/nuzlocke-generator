@@ -192,7 +192,7 @@
   }
 }
 #custom-game {
-  padding: 22px;
+  padding: var(--pad);
   width: min(368px, 100% - 24px);
 }
 #custom-game label {
@@ -200,12 +200,6 @@
 }
 #custom-game .form-actions {
   margin-top: 20px;
-}
-#new-custom-game {
-  margin-left: auto;
-}
-#game-picker .bar {
-  gap: 8px;
 }
 .game-choice,
 #game-results button {
@@ -233,16 +227,6 @@
   margin: 0;
 }
 @media (max-width: 400px) {
-  #game-picker .bar {
-    gap: 3px;
-  }
-  #game-heading {
-    font-size: 13px;
-  }
-  #close-games {
-    padding: 0;
-    width: 26px;
-  }
   #new-custom-game {
     white-space: nowrap;
     padding-inline: 6px;

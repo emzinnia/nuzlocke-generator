@@ -19,10 +19,6 @@
 #match-analysis [hidden] {
   display: none;
 }
-#match-analysis h2 {
-  font-size: 19px;
-  letter-spacing: -0.5px;
-}
 #match-analysis h3 {
   font-size: 15px;
   letter-spacing: -0.25px;
@@ -42,9 +38,11 @@
   gap: 12px;
   align-items: center;
 }
-.analysis-toolbar {
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--line);
+#match-analysis .bar {
+  margin: 0;
+}
+#match-analysis .bar h2 {
+  margin-right: 0;
 }
 .battle-select {
   margin-left: auto;
@@ -59,18 +57,6 @@
 }
 #analysis-opponent {
   font-weight: 600;
-}
-#close-analysis {
-  background: transparent;
-  border: 0;
-  font-size: 24px;
-  width: 32px;
-  padding: 0;
-  color: var(--muted);
-}
-#close-analysis:hover {
-  background: var(--hover);
-  color: var(--text);
 }
 .analysis-content {
   display: grid;
@@ -491,7 +477,6 @@
   .analysis-toolbar {
     flex-wrap: wrap;
     gap: 6px;
-    padding: 9px 12px;
   }
   .battle-select {
     order: 3;

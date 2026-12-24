@@ -96,3 +96,34 @@ test("Credits lists contributors and the fan disclaimer offline and returns focu
     assert.ok(await menu.evaluate((el) => el === document.activeElement));
   }
 });
+
+test("Every modal header reaches the edges and stays in view while scrolling", async (t) => {
+  const p = await (await fixture(t)).page();
+  for (const [width, height] of [[1180, 860], [375, 420]]) {
+    await p.setViewportSize({ width, height });
+    // Battle analysis loads its own styles the first time it opens.
+    const dialogs = await p.locator("dialog:has(.bar):not(#match-analysis)").evaluateAll((all) =>
+      all.map((dialog) => {
+        dialog.showModal();
+        const bar = dialog.querySelector(".bar"), close = bar.querySelector(".close");
+        const gaps = () => {
+          const a = dialog.getBoundingClientRect(), b = bar.getBoundingClientRect();
+          return [b.left - a.left, b.top - a.top, a.right - b.right].map(Math.round);
+        };
+        const before = gaps();
+        for (const el of [dialog, ...dialog.querySelectorAll("*")]) el.scrollTop = 1e4;
+        const result = {
+          id: dialog.id, before, after: gaps(),
+          close: close && Math.round(bar.getBoundingClientRect().right - close.getBoundingClientRect().right),
+        };
+        dialog.close();
+        return result;
+      }));
+    assert.equal(dialogs.length, 12);
+    for (const { id, before, after, close } of dialogs) {
+      assert.deepEqual(before, [0, 0, 0], id);
+      assert.deepEqual(after, [0, 0, 0], id + " scrolled");
+      if (close !== null) assert.equal(close, 10, id);
+    }
+  }
+});

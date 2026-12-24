@@ -25,11 +25,8 @@ dialog {
   flex-direction: column;
   width: min(460px, 100% - 24px);
   max-height: 85dvh;
-  padding: 18px;
+  padding: var(--pad);
   line-height: 1.5;
-}
-#credits .bar {
-  margin-bottom: 12px;
 }
 #credits > div {
   overflow: auto;
@@ -68,28 +65,29 @@ dialog::backdrop {
   background: var(--scrim);
 }
 #settings form {
-  padding: 22px;
-}
-#settings h2 {
-  font-size: 18px;
+  padding: var(--pad);
 }
 #settings label {
-  margin: 18px 0 24px;
+  margin: 0 0 24px;
 }
 #releases[open] {
   display: grid;
+  --pad: 0px;
   grid-template-columns: clamp(112px, 30vw, 168px) 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   width: min(620px, 100% - 24px);
-  height: min(344px, 85dvh);
+  height: min(384px, 85dvh);
+}
+#releases .bar {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 16px;
 }
 #releases nav {
-  padding: 20px 8px;
+  padding: 10px 8px;
   background: var(--subtle);
   border-right: 1px solid var(--line);
   overflow: auto;
-}
-#release-list {
-  margin: 0 8px 12px;
 }
 #releases nav button {
   width: 100%;
@@ -113,31 +111,18 @@ dialog::backdrop {
   padding: 18px 24px;
 }
 #releases article h2 {
-  font-size: 17px;
-  margin-right: 30px;
+  font-size: 15px;
 }
 #releases ul {
   overflow: auto;
   padding-left: 16px;
-  margin: 20px 0 0;
+  margin: 14px 0 0;
   line-height: 1.5;
 }
 #releases li + li {
   margin-top: 12px;
 }
 #releases li::marker {
-  color: var(--muted);
-}
-#releases form {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-}
-#releases form button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  border: 0;
   color: var(--muted);
 }
 main {
@@ -560,35 +545,18 @@ main[hidden],
 }
 #library {
   width: min(658px, 100% - 24px);
-  padding: 22px;
+  padding: var(--pad);
 }
 #library[open] {
   display: flex;
   flex-direction: column;
   max-height: 85dvh;
 }
-.bar,
 .form-actions,
 .actions {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.bar {
-  margin-bottom: 18px;
-}
-.bar h2,
-#run-action {
-  font-size: 18px;
-  letter-spacing: -0.4px;
-  margin-right: auto;
-}
-#close-library {
-  border: 0;
-  font-size: 23px;
-  color: var(--muted);
-  font-weight: 400;
-  line-height: 1;
 }
 #cards {
   display: grid;
@@ -683,10 +651,7 @@ main[hidden],
 }
 #folder-form {
   width: min(360px, 100% - 24px);
-  padding: 20px;
-}
-#folder-form h2 {
-  font-size: 18px;
+  padding: var(--pad);
 }
 #folder-form label {
   margin-top: 14px;
@@ -777,7 +742,7 @@ main[hidden],
 }
 #run-form {
   width: min(390px, 100% - 24px);
-  padding: 22px;
+  padding: var(--pad);
 }
 #run-form label {
   margin-top: 18px;
@@ -820,27 +785,17 @@ main[hidden],
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  #library,
-  #run-form {
-    padding: 16px;
-  }
-  .bar h2 {
-    font-size: 16px;
-  }
-  .bar {
+  dialog .bar {
     gap: 4px;
   }
   .bar .primary {
     padding: 0 9px;
     font-size: 13px;
   }
-  #close-library {
-    padding: 0 6px;
-  }
 }
 
 #file-error {
-  padding: 20px;
+  padding: var(--pad);
   width: min(360px, 100% - 24px);
 }
 #file-error p {
@@ -854,21 +809,11 @@ main[hidden],
 #game-picker {
   width: min(596px, 100% - 24px);
   height: min(666px, 88dvh);
-  padding: 22px 22px 0;
+  padding: var(--pad) var(--pad) 0;
 }
 #game-picker[open] {
   display: flex;
   flex-direction: column;
-}
-#close-games {
-  border: 0;
-  width: 36px;
-  font-size: 23px;
-  color: var(--muted);
-  line-height: 1;
-}
-#game-picker .bar {
-  margin-bottom: 12px;
 }
 #game-tools {
   display: grid;
@@ -1059,9 +1004,6 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   background: transparent;
 }
 @media (max-width: 640px) {
-  #game-picker {
-    padding: 14px 16px 0;
-  }
   #game-tools {
     grid-template-columns: 1fr 1fr;
   }
@@ -1105,21 +1047,12 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
 
 #pokemon-dialog {
   width: min(530px, 100% - 24px);
-  padding: 20px;
+  padding: var(--pad);
 }
 #pokemon-dialog[open] {
   display: flex;
   flex-direction: column;
   height: min(580px, 86dvh);
-}
-#pokemon-dialog .bar {
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-#pokemon-dialog .bar button {
-  font-size: 21px;
-  border: 0;
-  color: var(--muted);
 }
 #pokemon-tools {
   display: grid;
@@ -1168,9 +1101,6 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
 @media (max-width: 520px) {
   #pokemon-results {
     grid-template-columns: 1fr;
-  }
-  #pokemon-dialog {
-    padding: 14px;
   }
   #pokemon-tools {
     grid-template-columns: 1fr;

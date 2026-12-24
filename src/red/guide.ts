@@ -259,34 +259,85 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     get("event-error").textContent = "";
     const at = step;
     const opponentName = trainers[at] && !done.has(at) ? at : "";
-    opponent.value = opponentName;
-    opponent.required = true;
+    const featured = !!opponentName;
+    get("versus").hidden = !featured;
+    get("opponent-field").hidden = featured;
+    opponent.required = !featured;
+    const [name, place] = opponentName.split(" · ");
+    get("versus-name").textContent = name;
+    const badge = leaderBadges[opponentName];
+    get("versus-badge").textContent = badge ? badge + " Badge" : (place ?? "");
+    get("versus-portrait").replaceChildren(...(featured ? [trainerSprite(at)] : []));
+    const enemies = featured ? teamAt(at, starter ?? preview ?? "Bulbasaur") : [];
+    get("versus-team").replaceChildren(
+      ...enemies.map((m) => {
+        const item = document.createElement("div");
+        item.role = "listitem";
+        const image = sprite(m.species);
+        image.alt = m.species;
+        const level = text("small", String(m.level));
+        level.prepend(text("span", "Lv. "));
+        item.append(image, level);
+        return item;
+      }),
+    );
+    const save = form.querySelector<HTMLButtonElement>("[type=submit]")!;
+    const won = () => new FormData(form).get("outcome") === "win";
+    const describe = () => (save.textContent = won() ? "Save win" : "Save loss");
+    get("outcome").onchange = describe;
+
     const party = partyMembers(run.members);
     const list = get("fallen");
+    const causes = get("causes");
+    const count = get("death-count");
     list.replaceChildren();
+    causes.replaceChildren();
+    list.dataset.size = String(party.length);
     list.closest("fieldset")!.hidden = !party.length;
     const rows = party.map((m) => {
+      const { details } = displayMember(run, m);
       const label = document.createElement("label");
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = m.id;
-      label.append(box, sprite(m.species, displayMember(run, m).details), memberLabel(m));
+      box.ariaLabel = memberLabel(m);
+      const nickname = m.name && m.name !== m.species;
+      label.append(
+        box,
+        sprite(m.species, details),
+        text("strong", m.name || m.species),
+        text("small", "Lv. " + m.level + (nickname ? " · " + m.species : "")),
+      );
+      const row = document.createElement("label");
+      row.hidden = true;
       const cause = document.createElement("input");
       cause.maxLength = maxCause;
       cause.placeholder = "Cause of death (optional)";
       cause.ariaLabel = "Cause of death for " + memberLabel(m);
       cause.autocomplete = "off";
-      cause.hidden = true;
+      row.append(text("span", m.name || m.species), cause);
       box.onchange = () => {
-        cause.hidden = !box.checked;
+        row.hidden = !box.checked;
+        countDeaths();
       };
-      list.append(label, cause);
+      list.append(label);
+      causes.append(row);
       return { box, cause };
     });
+    function countDeaths() {
+      const total = rows.filter(({ box }) => box.checked).length;
+      count.textContent = !total
+        ? "Select anyone who died"
+        : total === rows.length && total > 1
+          ? "Whole party died"
+          : total + " died";
+    }
+    describe();
+    countDeaths();
     form.onsubmit = (event) => {
       event.preventDefault();
       const note = input.value.trim();
-      const name = opponent.value.trim();
+      const name = featured ? opponentName : opponent.value.trim();
       if (!name) return opponent.focus();
       const fallen = rows.filter(({ box }) => box.checked);
       const deaths = fallen.map(({ box }) => box.value);
@@ -295,14 +346,14 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
           .filter(({ cause }) => cause.value.trim())
           .map(({ box, cause }) => [box.value, cause.value.trim()]),
       );
-      const kind = new FormData(form).get("outcome") === "win" ? "win" : "loss";
+      const kind = won() ? "win" : "loss";
       if (
         !submit({
           kind,
           step: at,
           deaths,
           ...(Object.keys(causes).length ? { causes } : {}),
-          ...(name !== opponentName ? { opponent: name } : {}),
+          ...(featured ? {} : { opponent: name }),
           ...(note ? { note } : {}),
         })
       )
@@ -310,7 +361,9 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       dialog.close();
     };
     dialog.showModal();
-    opponent.focus();
+    form.scrollTop = 0;
+    if (featured) form.querySelector<HTMLInputElement>("#outcome input")!.focus();
+    else opponent.focus();
   }
   dialog.querySelector("button")!.onclick = () => dialog.close();
   fight.onclick = editFight;
