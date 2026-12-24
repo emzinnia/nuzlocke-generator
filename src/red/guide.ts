@@ -17,6 +17,8 @@ import {
   type Entry,
 } from "./journey.ts";
 import { canLog } from "../library.ts";
+import { familyRoot } from "../evolutions.ts";
+import { classicRules } from "../rulesets.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
@@ -203,6 +205,10 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       info.append(text("small", step === "Starter" ? "Choose your starter" : "Catch · " + method));
       const grid = document.createElement("div");
       grid.className = "choices";
+      // With the dupes clause, a family already in the run is grayed out. It
+      // can still be caught after a warning, for house rules or past mistakes.
+      const dupes = step !== "Starter" && (run.rules ?? classicRules).enabled.includes("dupes");
+      const owned = new Map(run.members.map((m) => [familyRoot(m.species), m.species]));
       for (const [species, levels] of Object.entries(options[method])) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -212,10 +218,32 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
         const level = document.createElement("select");
         level.ariaLabel = species + " encounter level";
         for (const n of levels) level.add(new Option("Lv. " + n, String(n)));
-        pick.onclick = () =>
+        const catchIt = () =>
           submit({ kind: "catch", step, method, species, level: Number(level.value) });
+        const already = dupes ? owned.get(familyRoot(species)) : undefined;
+        pick.onclick = catchIt;
         row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
         grid.append(row);
+        if (already) {
+          row.classList.add("dupe");
+          pick.ariaDescription = "Already caught" + (already === species ? "" : ": " + already);
+          pick.onclick = () => {
+            grid.querySelector(".dupe-warning")?.remove();
+            const warning = document.createElement("div");
+            warning.className = "dupe-warning";
+            warning.role = "alert";
+            const message = text("span", "You've already caught this Pokémon!");
+            const detail = text(
+              "small",
+              already === species ? "Dupes clause is on." : "Dupes clause: you have " + already + ".",
+            );
+            const anyway = text("button", "Catch anyway");
+            anyway.onclick = catchIt;
+            warning.append(message, detail, anyway);
+            row.after(warning);
+            anyway.focus();
+          };
+        }
       }
       info.append(grid);
       if (step !== "Starter") {
