@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.50",
+    notes: [
+      "Illustrations now cover every Pokémon, not just the first 151, plus over 100 forms (Megas, Rotom, Deoxys and more) and the female Pyroar, Meowstic, Frillish, Jellicent, Unfezant and Indeedee.",
+      "Badges are now picked as chips: add several, each with its sprite, and remove any one.",
+      "Every field in the Style tab now has its own icon.",
+      "Fixed: in a wide panel, party sprites spilled out of their selection box.",
+    ],
+  },
+  {
     version: "2.0.0-beta.49",
     notes: [
       "Fixed: moving your mouse over the people list disconnected you for a moment, so the list kept emptying and refilling.",
