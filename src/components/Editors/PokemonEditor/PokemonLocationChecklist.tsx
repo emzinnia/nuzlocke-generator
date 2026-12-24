@@ -1,6 +1,12 @@
 import * as React from "react";
 import { Game, Pokemon, Boxes } from "models";
-import { Game as GameName, getEncounterMap, listOfGames } from "utils";
+import {
+    Game as GameName,
+    getEncounterMap,
+    listOfGames,
+    normalizeEncounterArea,
+    uniqueEncounterAreas,
+} from "utils";
 import { State } from "state";
 import { PokemonIcon } from "components/Pokemon/PokemonIcon/PokemonIcon";
 import {
@@ -31,9 +37,6 @@ export const sortEncounterAreas = (
     return areas;
 };
 
-const normalizeEncounterArea = (area?: string) =>
-    area?.trim().toLocaleLowerCase() ?? "";
-
 const pokemonMatchesChecklistGame = (
     poke: Pokemon,
     currentGame: GameName,
@@ -59,7 +62,7 @@ const EncounterMap = ({
 }) => {
     return encounterMap.map((area) => {
         if (area === "") return null;
-        const found = locationLookup?.get(area.trim().toLocaleLowerCase());
+        const found = locationLookup?.get(normalizeEncounterArea(area));
         return (
             <div
                 key={area.toString()}
@@ -198,9 +201,10 @@ export const PokemonLocationChecklist = ({
     }, [pokemon, currentGame, game.name, excludeGifts]);
     const encounterMap = React.useMemo(
         () =>
-            getEncounterMap(game.name)
-                .concat(customAreas)
-                .filter((area) => !excludedAreas.includes(area)),
+            uniqueEncounterAreas(
+                [...getEncounterMap(game.name), ...customAreas],
+                excludedAreas,
+            ),
         [game.name, excludedAreas, customAreas],
     );
     const sortedEncounterMap = React.useMemo(

@@ -7,10 +7,10 @@ import {
     getAdditionalFormes,
     getGameGeneration,
     getListOfTypes,
+    getLocationSuggestions,
     getNextPokemonPosition,
     listOfAbilities,
     listOfItems,
-    listOfLocations,
     listOfNatures,
     listOfPokeballs,
     listOfPokemon,
@@ -713,7 +713,7 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "level"}
                     />
                     <Autocomplete
-                        items={[...listOfLocations, ...customAreas]}
+                        items={getLocationSuggestions(customAreas)}
                         name="met"
                         label="Met Location"
                         placeholder="Pallet Town"

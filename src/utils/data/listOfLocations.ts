@@ -71,7 +71,7 @@ export const locations = {
         "Pattern Bush",
         "Resort Gorgeous",
         "Ruin Valley",
-        "Seavault Canyon",
+        "Sevault Canyon",
         "Tanoby Ruins",
         "Three Isle Port",
         "Trainer Tower",
@@ -756,7 +756,24 @@ export const locations = {
     Misc: ["Mystery Gift", "Fateful Encounter"],
 };
 
-export const listOfLocations = [
+export const normalizeEncounterArea = (area?: string) => {
+    const name = area?.trim().toLowerCase() ?? "";
+    // Older runs can have the original picker spelling in catches and exclusions.
+    return name === "seavault canyon" ? "sevault canyon" : name;
+};
+
+// Built-in names come first so a custom workaround doesn't create a second row.
+export function uniqueEncounterAreas(areas: string[], excluded: string[] = []) {
+    const seen = new Set(excluded.map(normalizeEncounterArea));
+    return areas.filter((area) => {
+        const key = normalizeEncounterArea(area);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+export const listOfLocations = uniqueEncounterAreas([
     ...locations.Kanto,
     ...locations.Sevii,
     ...locations.Johto,
@@ -770,4 +787,9 @@ export const listOfLocations = [
     ...locations.Galar,
     ...locations.Paldea,
     ...locations.Misc,
-];
+]);
+
+export const getLocationSuggestions = (customAreas: string[]) =>
+    customAreas.length
+        ? uniqueEncounterAreas([...listOfLocations, ...customAreas])
+        : listOfLocations;

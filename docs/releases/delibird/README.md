@@ -8,6 +8,7 @@ Local candidate on `release/delibird`, based on Dondozo 1.26.0 at `8f3a5fdd`. Th
 - **Share Run** creates one link for your trainer, team, every box and any custom CSS or team HTML. Recipients can preview the result, zoom in and choose **Save a Copy** to add it alongside their own runs. **Export Data** still downloads a JSON backup.
 - **The editor** keeps the right-hand carets, centered team sprites and compact Trainer and Style rows. The save title stays visible, the green Add Box button sits below the last box, and long game names have room on small screens. Stats, keyboard shortcuts and support tools expand on demand. Leaving a field commits pending edits before sharing.
 - **[Pokémon types and move colors](https://github.com/emzinnia/nuzlocke-generator/issues/1447)** follow the selected game. In Crystal, Snubbull is Normal and Marill is pure Water. In X, they are Fairy and Water/Fairy. On type-colored backgrounds, moves that match either end of the gradient get a thin inset outline. This keeps Mega Drain visible on Sunkern without changing the size of its move slots.
+- **Locations** use the correct spelling of [Sevault Canyon](https://github.com/emzinnia/nuzlocke-generator/issues/1355). FireRed and LeafGreen checklists still recognize catches and exclusions saved as “Seavault Canyon”.
 - **Release notes** use Delibird for 1.27 and retain Dondozo for 1.26. If the app updates before the new notes arrive, closing the older notes marks only that release as read.
 
 ## Editor measurements
