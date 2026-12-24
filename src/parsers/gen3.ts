@@ -14,7 +14,7 @@ import { parseGen3Time } from "./utils/parseGen3Time";
 import {
     GEN3_SPECIES_MAP,
     ABILITY_MAP,
-    GEN_3_LOCATIONS,
+    getGen3LocationName,
     GEN_3_HELD_ITEM_MAP,
 } from "./utils/gen3";
 
@@ -889,10 +889,9 @@ const decodePokemon = (
         ? (getTypesForSpecies(speciesName) as [Types, Types])
         : undefined;
 
-    // Look up location name from GEN_3_LOCATIONS map
     const met =
         metLocation && metLocation !== 0xff
-            ? GEN_3_LOCATIONS[metLocation]
+            ? getGen3LocationName(metLocation, gameOfOrigin)
             : undefined;
 
     // Generate unique ID based on PID, with deduplication if needed

@@ -4,8 +4,22 @@ import {
     locations,
 } from "utils/data/listOfLocations";
 import { getEncounterMap } from "utils/getters/getEncounterMap";
+import { listOfGames } from "utils/data/listOfGames";
 
 describe("location data", () => {
+    it("suggests Battle Frontier once, even for runs with a custom entry", () => {
+        for (const areas of [listOfLocations, getLocationSuggestions(["Battle Frontier"])]) {
+            expect(areas.filter((area) => area === "Battle Frontier")).toHaveLength(1);
+        }
+    });
+
+    it("only lists Battle Frontier as an encounter in Emerald", () => {
+        const games = listOfGames.filter((game) =>
+            getEncounterMap(game).includes("Battle Frontier"),
+        );
+        expect(games).toEqual(["Emerald"]);
+    });
+
     it("uses Sevault Canyon in suggestions and both Sevii Island checklists", () => {
         for (const areas of [
             listOfLocations,

@@ -170,6 +170,7 @@ export const locations = {
         "Abandoned Ship",
         "Altering Cave",
         "Artisan Cave",
+        "Battle Frontier",
         "Battle Resort",
         "Battle Tower",
         "Birth Island",

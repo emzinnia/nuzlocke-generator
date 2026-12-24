@@ -22,7 +22,10 @@ export function getEncounterMap(game: Game) {
     }
 
     if (region === Region.Hoenn) {
-        return locations.Hoenn;
+        // Only Emerald has a catch at the Battle Frontier (Sudowoodo).
+        return game === "Emerald"
+            ? locations.Hoenn
+            : locations.Hoenn.filter((area) => area !== "Battle Frontier");
     }
 
     if (region === Region.Sinnoh) {
