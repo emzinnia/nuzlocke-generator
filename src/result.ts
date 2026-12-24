@@ -6,7 +6,7 @@ import { gridPosition, squareCrop } from "./utils/layout.ts";
 import { createRenderer, exportPng, type Scene, type Layer } from "./renderer/index.ts";
 import type { Member, Run } from "./run.ts";
 import { artFor } from "./appearance.ts";
-import { bench, shown } from "./bench.ts";
+import { bench, benchGroups } from "./bench.ts";
 import { benchIcons } from "./bench-icons.ts";
 import type { Source } from "./renderer/index.ts";
 
@@ -50,10 +50,10 @@ async function portrait(run: Run, revision: number): Promise<Scene> {
   const images: Record<string, Source> = {};
   const party = visibleParty(members);
   const pictures = await Promise.all(party.map(picture));
-  // Boxed and fallen Pokémon get a strip along the bottom; the team moves up
+  // Champs, boxed and fallen Pokémon get a strip along the bottom; the team moves up
   // and shrinks a little to make room.
-  const { boxed, fallen } = bench(run);
-  const strip = boxed.length + fallen.length > 0;
+  const groups = benchGroups(run);
+  const strip = groups.length > 0;
   const art = strip ? 260 : 300;
   const top = strip ? 44 : 80;
   const pitch = strip ? 430 : 490;
@@ -130,32 +130,21 @@ async function portrait(run: Run, revision: number): Promise<Scene> {
       align: "center",
       fill: "#737881",
     });
-  if (strip) await benchStrip(layers, images, boxed, fallen);
+  if (strip) await benchStrip(layers, images, groups);
   return { revision, width: 1440, height: 1080, images, layers };
 }
 
-// One centered line: "Boxed" then its sprites, "Fallen" then gray sprites.
+// One centered line: each group's name, then its sprites, then "+N".
 async function benchStrip(
   layers: Layer[],
   images: Record<string, Source>,
-  boxed: Member[],
-  fallen: Member[],
+  list: ReturnType<typeof benchGroups>,
 ) {
   const y = 960;
   const step = 58;
   const label = "26px Arial";
   const groups = await Promise.all(
-    (
-      [
-        ["Boxed", boxed, false],
-        ["Fallen", fallen, true],
-      ] as const
-    )
-      .filter(([, list]) => list.length)
-      .map(async ([name, list, gray]) => {
-        const { members, more } = shown(list);
-        return { name, more, icons: await benchIcons(members, gray) };
-      }),
+    list.map(async (g) => ({ name: g.name, more: g.more, icons: await benchIcons(g.members, g.gray) })),
   );
   metrics.font = label;
   const widths = groups.map(
@@ -235,8 +224,8 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     const { members } = run;
     const simple = original(theme);
     // The strip below the team changes with boxes and deaths too.
-    const { boxed, fallen } = bench(run);
-    const benched = [boxed, fallen].map((list) =>
+    const { champs, boxed, fallen } = bench(run);
+    const benched = [champs, boxed, fallen].map((list) =>
       list.map(({ id, species, details: d }) => [id, species, d?.shiny, d?.egg, d?.form, d?.sprite, d?.gender]),
     );
     const key = simple

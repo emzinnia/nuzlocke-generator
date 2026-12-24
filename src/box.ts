@@ -33,6 +33,10 @@ export function validStyle(value: BoxStyle) {
 export function isDead(box: Box) {
   return box.name.toLowerCase() === "dead" || box.style?.inheritFrom === "Dead";
 }
+// Pokémon that beat an earlier game, as in a Generationlocke.
+export function isChamps(box: Box) {
+  return ["champs", "champions"].includes(box.name.toLowerCase()) || box.style?.inheritFrom === "Champs";
+}
 export function boxDescription(box: Pick<Box, "name" | "style">) {
   return box.name + (box.style ? " · " + box.style.inheritFrom + " · " + box.style.background : "");
 }
