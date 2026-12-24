@@ -27,7 +27,7 @@ The revised panel is 37–39% shorter than Dondozo with the default sections ope
 
 ## Game-specific types
 
-Changing games updates the team and every box. The same rules apply when editing a species or form, evolving a Pokémon, using Mass Editor, loading an older run or opening a shared link. Move fields, Edit Moves and exported results use the selected generation for moves such as Charm and Bite.
+Changing games updates the team and every box. The same rules apply when editing a species or form, evolving a Pokémon, using Mass Editor, loading an older run or opening a shared link. Move fields, Edit Moves and exported results use the selected generation for moves such as Charm and Bite. Both [AncientPower and Ancient Power](https://github.com/emzinnia/nuzlocke-generator/issues/1432) use the Rock color and keep the spelling in your save.
 
 The [historical type records](https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_types_past.csv) cover 24 species and five appliance forms. Remakes use their own generation.
 

@@ -220,7 +220,6 @@ export const movesByType: MovesByType = {
         "Hi Jump Kick",
         "High Jump Kick",
         "Rolling Kick",
-        "AncientPower",
         "Rock Smash",
         "Reversal",
         "Arm Thrust",
@@ -839,6 +838,7 @@ export const movesByType: MovesByType = {
     Rock: [
         "Rock Throw",
         "Diamond Storm",
+        "AncientPower",
         "Ancient Power",
         "Stealth Rock",
         "Smack Down",

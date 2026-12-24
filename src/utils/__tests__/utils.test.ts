@@ -490,6 +490,14 @@ describe(getMoveType.name, () => {
         expect(getMoveType("Thunder Shock", Generation.Gen6)).toBe(Types.Electric);
     });
 
+    it("colors both spellings of Ancient Power as Rock across generations", () => {
+        for (const move of ["AncientPower", "Ancient Power"]) {
+            expect(getMoveType(move, Generation.Gen2)).toBe(Types.Rock);
+            expect(getMoveType(move, Generation.Gen6)).toBe(Types.Rock);
+            expect(getMoveType(move)).toBe(Types.Rock);
+        }
+    });
+
     it("preserves a custom move mapping even when its standard type changed", () => {
         const overrides = [{ id: "move", move: "Charm", type: "Electric" }];
         expect(getMoveType("Charm", Generation.Gen2, overrides)).toBe(Types.Electric);
