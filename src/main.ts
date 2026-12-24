@@ -149,7 +149,9 @@ function display(next: View) {
     find("#strict-error").hidden = true;
   if (member) {
     find("#species").textContent = member.species;
-    find("#cause-field").hidden = !canRecordCause(view.run, member);
+    // Causes belong to a recorded death, so there is nothing to edit before one.
+    cause.disabled = !canRecordCause(view.run, member);
+    cause.placeholder = cause.disabled ? "Available after a death" : "";
     const schema = schemaFor(view.run);
     level.max = String(schema?.maxLevel ?? maxLevel);
     profile.show(view.run, member);

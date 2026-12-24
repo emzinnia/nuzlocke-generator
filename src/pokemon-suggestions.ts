@@ -140,7 +140,7 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
   if (key === "badges" && region === "Kanto")
     preferred.push(...Object.values(badges).map((b) => b + " Badge"));
   if (key === "checkpoints") preferred.push(...journal.map((e) => e.opponent || e.step));
-  if (key === "metDate" || key === "deathDate") preferred.push(...recentDates());
+  if (key === "metDate") preferred.push(...recentDates());
   if (key === "metLevel") preferred.push(String(current.level));
   if (key.endsWith(" IV")) preferred.push("31", "0");
   if (key.endsWith(" EV")) preferred.push("0", "4", "252");

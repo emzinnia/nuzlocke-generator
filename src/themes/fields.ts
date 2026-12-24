@@ -69,7 +69,7 @@ export function cardControls(
   return (theme: Theme) => {
     for (const [key, box] of inputs) box.checked = theme.fields.includes(key);
     for (const sync of syncGroups) sync();
-    showAll.disabled = theme.fields.length === allFields.length && theme.title;
+    showAll.disabled = allFields.every((key) => theme.fields.includes(key)) && theme.title;
     clear.disabled = !theme.fields.length && !theme.title && !theme.detail;
     note.hidden =
       !theme.fields.some((f) => f === "notes" || f === "extra") &&

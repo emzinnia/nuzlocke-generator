@@ -158,6 +158,8 @@ test("individual death causes sync from the fight and can be corrected in detail
   await a.locator("#journey-log").getByText(/Pip — Bide/).waitFor();
   assert.doesNotMatch(await a.locator("#journey-log").innerText(), /Ignore|Watt/);
   await a.locator("#picker [data-member=pidgey]").click();
+  await a.getByRole("tab", { name: "Run", exact: true }).click();
+  assert.equal(await a.getByLabel("Date of death").count(), 0);
   assert.equal(await a.locator("#cause").inputValue(), "Bide");
   await a.locator("#cause").fill("Onix used Bide");
   await a.locator("#cause").press("Enter");
@@ -167,6 +169,7 @@ test("individual death causes sync from the fight and can be corrected in detail
   await b.locator("#journey-log").getByText(/Pip — Onix used Bide/).waitFor();
   assert.match(await b.locator("#journey-log").innerText(), /Fern — Critical hit\s+Last potion/);
   await b.locator("#picker [data-member=bulbasaur]").click();
+  await b.getByRole("tab", { name: "Run", exact: true }).click();
   assert.equal(await b.locator("#cause").inputValue(), "Critical hit");
   await b.locator("#cause").fill("");
   await b.locator("#cause").press("Enter");
@@ -174,7 +177,8 @@ test("individual death causes sync from the fight and can be corrected in detail
   await a.waitForFunction(() => !document.querySelector("#journey-log").innerText.includes("Critical hit"));
   assert.match(await a.locator("#journey-log").innerText(), /Pip — Onix used Bide/);
   await b.locator("#picker [data-member=pikachu]").click();
-  assert.ok(await b.locator("#cause").isHidden());
+  assert.ok(await b.locator("#cause").isVisible());
+  assert.ok(await b.locator("#cause").isDisabled());
   await b.locator("#slot").selectOption({ label: "Dead" });
   await b.locator("#cause").fill("Poison on Route 3");
   await b.locator("#cause").press("Enter");

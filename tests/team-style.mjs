@@ -125,7 +125,7 @@ test("Card fields combine across groups, persist, and export all rows at the pre
   await panel.locator("[name=art]").selectOption("Sprites");
   await panel.locator("#all-fields").click();
   const count = () => panel.locator("#card-groups label input:checked").count();
-  assert.equal(await count(), 36);
+  assert.equal(await count(), 35);
   assert.ok(await panel.locator("#personal-fields").isVisible());
   const battle = panel.getByRole("checkbox", { name: "All Battle fields" });
   await panel.locator('[aria-controls="card-group-Battle"]').click();
@@ -142,7 +142,7 @@ test("Card fields combine across groups, persist, and export all rows at the pre
   await p.reload();
   await synced(p);
   await open();
-  assert.equal(await count(), 36);
+  assert.equal(await count(), 35);
   await p.waitForFunction(() => document.querySelector("canvas")?.height > 1400);
   const size = await canvas.evaluate((c) => [c.width, c.height]);
   await p.setViewportSize({ width: 320, height: 800 });
