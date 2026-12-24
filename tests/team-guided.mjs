@@ -309,3 +309,30 @@ test("the opponent and their whole team share one line when logging any fight", 
     assert.equal(largest, 6);
   }
 });
+
+test("Champs count as dupes only under their subclause", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { encodeSave } = await import("../src/save.ts");
+  const hall = crypto.randomUUID();
+  const file = encodeSave({
+    title: "Second gen", game: "red", activity: [],
+    boxes: [{ id: "0", name: "Box 1" }, { id: hall, name: "Gen 1", style: { inheritFrom: "Champs", background: "route-1" } }],
+    members: [{ id: crypto.randomUUID(), species: "Beedrill", name: "Stinger", level: 60, slot: 0, box: hall }],
+  });
+  await p.evaluate((data) => window.nuzlocke.v1.importRun(new Uint8Array(data)), [...file]);
+  await synced(p);
+  await p.locator("#stop").selectOption("Route 2");
+  const weedle = p.getByRole("button", { name: "Catch Weedle", exact: true });
+  assert.equal(await weedle.getAttribute("aria-description"), null);
+  // The subclause shows only under the dupes clause, and bans the Champ's line.
+  await p.locator("#game-tab").click();
+  const sub = p.getByRole("checkbox", { name: "Count Champs' lines as dupes" });
+  await sub.check();
+  await synced(p);
+  assert.equal(await weedle.getAttribute("aria-description"), "Already caught: Beedrill");
+  await p.getByRole("checkbox", { name: "Skip duplicate species" }).uncheck();
+  assert.ok(await sub.isHidden());
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().rules.enabled.filter((k) => k.startsWith("dupe"))), []);
+  assert.equal(await weedle.getAttribute("aria-description"), null);
+});

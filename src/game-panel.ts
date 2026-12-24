@@ -143,10 +143,15 @@ export function gamePanel(client: () => Client) {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.onchange = () => {
-      const enabled = options.filter((o) => o.input.checked).map((o) => o.key);
+      const dupes = options.find((o) => o.key === "dupes")!.input.checked;
+      // The Champs subclause only applies while the dupes clause is on.
+      const enabled = options
+        .filter((o) => o.input.checked && (o.key !== "dupeChamps" || dupes))
+        .map((o) => o.key);
       change(run, { ...(run.rules ?? classicRules), enabled });
     };
     label.append(input, ruleLabels[key]);
+    if (key === "dupeChamps") label.className = "subclause";
     rules.append(label);
     return { key, input, label };
   });
@@ -177,7 +182,9 @@ export function gamePanel(client: () => Client) {
     const expLabel = document.getElementById("exp-share-label")!;
     if (updated) expLabel.textContent = schema?.expShareLabel ?? "Exp. Share";
     for (const option of options) {
-      option.label.hidden = !!schema?.hiddenRules.includes(option.key);
+      option.label.hidden =
+        !!schema?.hiddenRules.includes(option.key) ||
+        (option.key === "dupeChamps" && !current.enabled.includes("dupes"));
       option.input.checked = current.enabled.includes(option.key);
     }
     if (updated) showRules(run);

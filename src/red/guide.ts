@@ -19,6 +19,7 @@ import {
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
+import { isChamps } from "../box.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
@@ -208,7 +209,14 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       // With the dupes clause, a family already in the run is grayed out. It
       // can still be caught after a warning, for house rules or past mistakes.
       const dupes = step !== "Starter" && (run.rules ?? classicRules).enabled.includes("dupes");
-      const owned = new Map(run.members.map((m) => [familyRoot(m.species), m.species]));
+      // Champs come from earlier games and count only under the Champs subclause.
+      const rules = (run.rules ?? classicRules).enabled;
+      const champs = new Set(rules.includes("dupeChamps") ? [] : run.boxes.filter(isChamps).map((b) => b.id));
+      const owned = new Map(
+        run.members
+          .filter((m) => m.slot || !champs.has(m.box ?? "0"))
+          .map((m) => [familyRoot(m.species), m.species]),
+      );
       for (const [species, levels] of Object.entries(options[method])) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -391,6 +399,10 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       run.id,
       run.strict,
       log,
+      // What the dupes clause reads: rules, species and where each one is.
+      run.rules?.enabled,
+      run.members.map((m) => [m.species, m.slot, m.box]),
+      run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
       !panel.open
         ? null
         : partyMembers(run.members).map((m) => [m.id, m.level, m.species, m.details]),

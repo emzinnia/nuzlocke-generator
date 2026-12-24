@@ -5,6 +5,8 @@ export const ruleLabels = {
   faint: "Fainted Pokémon retire",
   nicknames: "Nickname every catch",
   dupes: "Skip duplicate species",
+  // A subclause of dupes: Champs from earlier games ban their whole lines.
+  dupeChamps: "Count Champs' lines as dupes",
   shiny: "Allow extra shiny catches",
   caps: "Use level caps",
   set: "Set battle style",
