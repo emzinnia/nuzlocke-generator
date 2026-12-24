@@ -9,6 +9,33 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 describe("Gen 3 Save Parser", () => {
+    it("keeps the game of each encounter, including trades in a FireRed save", async () => {
+        const { pokemon } = await parseGen3Save(
+            readFileSync(join(__dirname, "../firered.sav")),
+            { boxMappings: [], selectedGame: "FRLG" },
+        );
+
+        for (const [species, met, origin] of [
+            ["Skarmory", "Sevault Canyon", "FireRed"],
+            ["Venusaur", "Pallet Town", "LeafGreen"],
+            ["Mew", "Faraway Island", "Emerald"],
+            ["Treecko", "Route 101", "Ruby"],
+            ["Mudkip", "Route 101", "Sapphire"],
+        ]) {
+            const caught = pokemon.find(
+                (p) => p.species === species && p.met === met,
+            );
+            expect(caught, species).toMatchObject({
+                gameOfOrigin: origin,
+                extraData: { originGame: origin },
+            });
+        }
+
+        const gameCube = pokemon.find((p) => p.species === "Sneasel");
+        expect(gameCube?.extraData).toMatchObject({ originGame: "Colosseum/XD" });
+        expect(gameCube?.gameOfOrigin).toBeUndefined();
+    });
+
     describe("Emerald Save File", () => {
         let saveData: Buffer;
 

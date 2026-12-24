@@ -113,13 +113,15 @@ const FRLG_OFFSETS = {
     SECURITY_KEY: 0x0af8,
 };
 
-const ORIGIN_GAME_MAP: Record<number, string> = {
-    0: "Ruby",
+// Version IDs stored in each Pokémon's origin info, including traded Pokémon.
+// https://github.com/pret/pokeemerald/blob/master/include/constants/global.h
+const ORIGIN_GAME_MAP: Partial<Record<number, GameName | "Colosseum/XD">> = {
     1: "Sapphire",
-    2: "Emerald",
-    3: "FireRed",
-    4: "LeafGreen",
-    5: "Colosseum/XD",
+    2: "Ruby",
+    3: "Emerald",
+    4: "FireRed",
+    5: "LeafGreen",
+    15: "Colosseum/XD",
 };
 
 const BALL_MAP: Record<number, string> = {
@@ -661,19 +663,6 @@ export const parseGen3Money = (
     return (rawMoney ^ securityKey) >>> 0;
 };
 
-const getGameFromOrigin = (value: number) =>
-    ORIGIN_GAME_MAP[value] || undefined;
-
-const getGameOfOrigin = (value: number): GameName | undefined => {
-    const game = getGameFromOrigin(value);
-    if (game === "Ruby") return "Ruby";
-    if (game === "Sapphire") return "Sapphire";
-    if (game === "Emerald") return "Emerald";
-    if (game === "FireRed") return "FireRed";
-    if (game === "LeafGreen") return "LeafGreen";
-    return undefined;
-};
-
 const getBoxStatus = (boxIndex: number, options: ParserOptions) => {
     const mapping = options.boxMappings?.find(
         (entry) => entry.key === boxIndex + 1,
@@ -839,7 +828,9 @@ const decodePokemon = (
 
     const ivs = parseIvs(ivData);
     const metLevelRaw = originInfo & 0x7f;
-    const originGame = (originInfo >> 7) & 0xf;
+    const originGame = ORIGIN_GAME_MAP[(originInfo >> 7) & 0xf];
+    // The two GameCube titles share an ID. Keep that label in the import metadata.
+    const gameOfOrigin = originGame === "Colosseum/XD" ? undefined : originGame;
     const ballId = (originInfo >> 11) & 0xf;
     const otGender = (originInfo >> 15) & 0x1 ? "F" : "M";
 
@@ -864,7 +855,6 @@ const decodePokemon = (
     const shiny = shinyCheck(personality, otId);
     const forme =
         speciesName === "Unown" ? determineUnownForme(personality) : undefined;
-    const gameOfOrigin = getGameOfOrigin(originGame);
 
     if (DEBUG) {
         log(
@@ -946,7 +936,7 @@ const decodePokemon = (
             ivs,
             ribbons,
             otGender,
-            originGame: getGameFromOrigin(originGame),
+            originGame,
             box:
                 context.boxIndex !== undefined
                     ? context.boxIndex + 1
