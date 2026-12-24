@@ -136,14 +136,21 @@ test("individual death causes sync from the fight and can be corrected in detail
   await a.locator("#stop").selectOption("Brock");
   await a.locator("#fight").click();
   const check = (name) => a.getByRole("checkbox", { name });
-  assert.equal(await a.locator("#fallen > input:visible").count(), 0);
+  const count = a.locator("#death-count");
+  assert.equal(await a.locator("#causes input:visible").count(), 0);
+  assert.equal(await count.innerText(), "Select anyone who died");
   await check(/Pip/).check();
   await a.getByLabel(/Cause of death for Pip/).fill("Bide");
   await check(/Fern/).check();
   await a.getByLabel(/Cause of death for Fern/).fill("Critical hit");
   await check(/Watt/).check();
   await a.getByLabel(/Cause of death for Watt/).fill("Ignore");
+  assert.equal(await count.innerText(), "3 died");
   await check(/Watt/).uncheck();
+  assert.equal(await count.innerText(), "2 died");
+  assert.equal(await a.locator("#causes input:visible").count(), 2);
+  const form = a.locator("#event-dialog form");
+  assert.ok(await form.evaluate(el => el.scrollWidth <= el.clientWidth));
   await a.locator("#event-note").fill("Last potion");
   await a.locator("#event-dialog [type=submit]").click();
   await a.getByText("Offline · saved here").waitFor();
@@ -215,11 +222,21 @@ test("Red shows the matching VS sprite for every battle offline and in the journ
   assert.ok(await p.locator("#fight").evaluate(el => el.scrollWidth <= el.clientWidth));
   const brock = await portrait.getAttribute("src");
   await p.locator("#fight").click();
+  const versus = p.locator("#versus"), opponent = p.locator("#opponent");
+  assert.equal(await versus.locator(".trainer-sprite").getAttribute("src"), brock);
+  assert.deepEqual(await versus.locator("#versus-team img").evaluateAll(els => els.map(el => el.alt)), ["Geodude", "Onix"]);
+  await p.waitForFunction(() => [...document.querySelectorAll("#event-dialog img")].every(el => el.complete && el.naturalWidth));
+  assert.match(await versus.innerText(), /Brock\s*Boulder Badge/);
+  assert.ok(await opponent.isHidden());
+  await p.getByRole("radio", { name: "Lost", exact: true }).check();
+  assert.equal(await p.locator("#event-dialog [type=submit]").innerText(), "Save loss");
+  await p.getByRole("radio", { name: "Won", exact: true }).check();
   await p.locator("#event-dialog [type=submit]").click();
   assert.equal(await p.locator("#journey-log .trainer-sprite").getAttribute("src"), brock);
   await p.locator("#journey-log button").first().click();
   assert.equal(await portrait.getAttribute("src"), brock);
   await p.locator("#fight").click();
+  assert.ok(await versus.isHidden());
   await p.locator("#opponent").fill("Hiker");
   await p.locator("#event-dialog [type=submit]").click();
   assert.equal(await p.locator("#journey-log .trainer-sprite").count(), 1);
@@ -250,4 +267,41 @@ test("the dupes clause grays out families already caught, and still allows a cat
   await p.getByRole("button", { name: "Catch anyway" }).click();
   await p.locator("#picker [data-species=Pidgey]").nth(1).waitFor();
   await synced(p);
+});
+
+test("the opponent and their whole team share one line when logging any fight", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { trainers } = await import("../src/red/journey.ts");
+  for (const [width, height] of [[1180, 860], [375, 740], [320, 640]]) {
+    await p.setViewportSize({ width, height });
+    let largest = 0;
+    for (const name of Object.keys(trainers)) {
+      await p.locator("#stop").selectOption(name);
+      await p.locator("#fight").click();
+      const row = await p.locator("#versus").evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const team = [...el.querySelectorAll("#versus-team > div")].map((m) => m.getBoundingClientRect());
+        const text = el.querySelector("#versus-name").parentElement.getBoundingClientRect();
+        return {
+          size: team.length,
+          height: box.height,
+          tops: new Set(team.map((m) => m.top)).size,
+          clear: team[0].left - text.right,
+          spill: Math.round(team.at(-1).right - box.right),
+          sideways: el.closest("form").scrollWidth - el.closest("form").clientWidth,
+          cut: [...el.querySelectorAll("strong, #versus-badge")].some((n) => n.scrollWidth > n.clientWidth),
+        };
+      });
+      const at = name + " at " + width;
+      assert.equal(row.tops, 1, at);
+      assert.ok(row.height <= 64, at + ": " + row.height);
+      assert.ok(row.clear >= 0, at + ": " + row.clear);
+      assert.ok(row.spill <= 0, at + ": " + row.spill);
+      assert.equal(row.sideways, 0, at);
+      assert.ok(!row.cut, at);
+      largest = Math.max(largest, row.size);
+      await p.keyboard.press("Escape");
+    }
+    assert.equal(largest, 6);
+  }
 });

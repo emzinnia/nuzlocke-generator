@@ -1,10 +1,7 @@
 #share {
   width: min(480px, 100% - 24px);
-  padding: 20px;
+  padding: var(--pad);
   font-size: 14px;
-}
-#share h2 {
-  font-size: 19px;
 }
 #share .share-row {
   display: flex;
@@ -18,14 +15,6 @@
   display: block;
   color: var(--muted);
   font-size: 12px;
-}
-#share-close {
-  font-size: 23px;
-  line-height: 1;
-  width: 32px;
-  padding: 0;
-  background: transparent;
-  border: none;
 }
 .share-option {
   display: grid;
@@ -61,6 +50,10 @@
 }
 .share-option input[hidden] {
   display: none;
+}
+.bar + .share-option {
+  border-top: 0;
+  padding-top: 0;
 }
 #share-people {
   margin: 12px 0 0;

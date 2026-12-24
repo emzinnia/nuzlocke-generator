@@ -119,8 +119,7 @@
   gap: 6px;
   min-height: 38px;
 }
-.encounter img,
-#fallen img {
+.encounter img {
   width: 32px;
   height: 32px;
   object-fit: contain;
@@ -247,81 +246,254 @@
   text-align: left;
 }
 #event-dialog {
-  width: min(365px, 100% - 24px);
-  padding: 20px;
+  width: min(460px, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
 }
-#event-dialog .bar {
-  justify-content: space-between;
-}
-#event-dialog .bar button {
-  border: 0;
-  font-size: 21px;
-}
-#event-dialog label,
-#event-dialog fieldset {
-  margin-top: 12px;
+#event-dialog form {
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* Keep focused fields clear of the sticky Save bar. */
+  scroll-padding-bottom: 80px;
+  padding: var(--pad) var(--pad) 0;
 }
 #event-dialog fieldset {
   border: 0;
   padding: 0;
-  margin-inline: 0;
+  margin: 14px 0 0;
+}
+#event-dialog [hidden] {
+  display: none;
+}
+#event-dialog form > label {
+  margin-top: 14px;
 }
 #event-dialog legend {
   font-size: 12px;
   color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 5px;
+}
+#versus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#versus .trainer-sprite {
+  display: block;
+  width: 56px;
+  height: 56px;
   padding: 0;
 }
-#event-dialog .primary {
+#versus :is(strong, small) {
   display: block;
-  margin: 18px 0 0 auto;
+}
+#versus strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+#versus small {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Narrow enough for six on one line. Neighboring frames may overlap. */
+#versus-team {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+#versus-team > div {
+  width: 40px;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  #versus {
+    gap: 6px;
+  }
+  #versus .trainer-sprite {
+    width: 40px;
+    height: 40px;
+  }
+  #versus-team > div {
+    width: 29px;
+  }
+  #versus-team span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #versus-portrait {
+    display: none;
+  }
+  #versus-team > div {
+    width: 27px;
+  }
+}
+/* Box sprites are drawn at their own 68×56 size, so their pixels stay sharp. */
+#versus-team img,
+#fallen img {
+  display: block;
+  width: 68px;
+  height: 56px;
+  margin: -12px calc(50% - 34px) 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+/* Crop the empty sides of each frame, so a tight row can't scroll sideways. */
+#versus-team img {
+  width: 56px;
+  margin-inline: calc(50% - 28px);
+  object-fit: none;
 }
 #outcome {
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-#event-dialog #outcome label {
+#outcome label,
+#fallen label {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  cursor: pointer;
+}
+/* Native controls stay on top of their cards for clicks, keys and screen readers. */
+#outcome input,
+#fallen input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#outcome label {
+  --tone: var(--success);
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 4px 0 0;
-  padding: 9px;
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
 }
-#outcome input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  cursor: pointer;
-}
-#event-dialog #outcome label:is(:hover, :has(:checked)) {
-  border-color: currentColor;
-  background: color-mix(in srgb, currentColor 10%, transparent);
+#outcome label:last-child {
+  --tone: var(--danger);
 }
 #fallen label {
+  --tone: var(--danger);
+}
+#outcome svg {
+  color: var(--muted);
+}
+:is(#outcome, #fallen) label:hover {
+  border-color: var(--border-hover);
+}
+:is(#outcome, #fallen) label:has(:checked) {
+  border-color: var(--tone);
+  box-shadow: inset 0 0 0 1px var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+}
+#outcome :checked + svg {
+  color: var(--tone);
+}
+:is(#outcome, #fallen) label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+#death-count {
+  font-size: 12px;
+}
+fieldset:has(#fallen :checked) #death-count {
+  color: var(--danger);
+  font-weight: 600;
+}
+#fallen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#fallen:is([data-size="1"], [data-size="2"], [data-size="4"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#fallen label {
+  padding: 8px 6px;
+  text-align: center;
+  line-height: 1.35;
+}
+#fallen :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fallen strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+#fallen small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#fallen :checked + img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+#fallen :checked ~ strong {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+#event-dialog #causes label:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
+  gap: 8px;
+  margin-top: 8px;
+}
+#causes span {
+  width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#causes input {
+  flex: 1;
   margin: 0;
-  color: var(--text);
+}
+#event-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 14px calc(-1 * var(--pad)) 0;
+  padding: 10px var(--pad);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+#event-error {
+  flex: 1;
+  color: var(--danger);
+}
+#event-actions button {
+  flex: none;
+  min-width: 104px;
+  height: 40px;
+  font-weight: 600;
 }
 #cause-field[hidden] {
   display: none;
-}
-#fallen > input {
-  width: calc(100% - 22px);
-  margin: 2px 0 8px 22px;
-  font-size: 14px;
-}
-#fallen input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
 }
 @container (max-width:205px) {
   .encounter button,
