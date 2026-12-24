@@ -270,3 +270,27 @@ test("roster container queries reflow fields and boxes without changing the view
   await p.locator(first + " [data-member=pidgey]").waitFor();
   await synced(p);
 });
+
+test("party sprites stay inside their slots at every panel width", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 1440, height: 980 });
+  const slots = p.locator('#picker [data-location="party"] .slots button');
+  assert.ok((await slots.count()) > 0);
+  // Step across the container queries for the party row.
+  for (let width = 300; width <= 720; width += 20) {
+    await p.locator("#details").evaluate((el, width) => {
+      el.style.flex = "none";
+      el.style.width = width + "px";
+      el.style.maxWidth = "none";
+    }, width);
+    const spill = await slots.evaluateAll((buttons) =>
+      buttons.flatMap((b) => {
+        const outer = b.getBoundingClientRect(), inner = b.querySelector("img").getBoundingClientRect();
+        const inside = inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5 &&
+          inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+        return inside ? [] : [b.dataset.member];
+      }),
+    );
+    assert.deepEqual(spill, [], width + "px");
+  }
+});
