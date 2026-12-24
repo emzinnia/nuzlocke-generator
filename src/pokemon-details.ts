@@ -62,7 +62,9 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
     title: "Run",
     rows: [
       ["status", "linkedTo"],
-      ["badges", "deathDate"],
+      // Badges take a full row: several chips need the width.
+      ["badges"],
+      ["deathDate"],
       ["mvp", "hidden"],
       ["notes"],
       ["checkpoints", "extra"],

@@ -1,0 +1,86 @@
+/* Chips before a search box, styled like the move tags. */
+.tag-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px;
+  margin-top: 2px;
+  min-height: 36px;
+  cursor: text;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  color: var(--text);
+}
+.tag-field:focus-within {
+  border-color: var(--focus);
+}
+.tag-field:has(.tag-entry:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.tag-field .tags {
+  display: contents;
+  list-style: none;
+}
+.tag-field li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+  padding-left: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 550;
+}
+.tag-field li img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.tag-field li span {
+  overflow-wrap: anywhere;
+}
+.tag-field li button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+.tag-field li button:hover {
+  background: var(--line);
+  color: var(--text);
+}
+.tag-field .tag-entry {
+  flex: 1 1 80px;
+  width: 80px;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+}
+.tag-message:empty {
+  display: none;
+}
+.tag-message {
+  color: var(--danger);
+  font-size: 12px;
+}

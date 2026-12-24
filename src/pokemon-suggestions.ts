@@ -15,8 +15,9 @@ import { games, gameName, rosterGen } from "./games.ts";
 import { badges } from "./red/journey.ts";
 import { artFor } from "./appearance.ts";
 import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
+import { tagField } from "./ui/tag-field.ts";
 import type { Field, Member, Run } from "./run.ts";
-import { stats, type DetailKey } from "./profile.ts";
+import { labels, stats, type DetailKey } from "./profile.ts";
 
 export const species = names.map((value, i) => ({
   value,
@@ -184,6 +185,15 @@ export function pokemonSuggestions(
   for (const [key, control] of fields) {
     if (control.type === "checkbox" || key === "level" || key === "extra" || key === "notes")
       continue;
+    const list = () => {
+      const { run, member } = current();
+      return choices(key, run, member);
+    };
+    // Badges hold several values: pick them as chips.
+    if (key === "badges" && control instanceof HTMLInputElement) {
+      tagField(control, labels[key], list, (value) => fieldSprite(key, value));
+      continue;
+    }
     autocomplete(
       control,
       () => {

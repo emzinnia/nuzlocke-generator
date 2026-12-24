@@ -34,9 +34,20 @@ test("Pokémon flags use full clickable labels and offline icons across tabs and
   assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await p.locator("#style-tab").click();
   await p.locator('[aria-controls="card-group-Pokémon"]').click();
-  assert.equal(await p.locator("#card-groups .flag").count(), 12);
   await p.locator("#card-groups [data-flag=alpha]").click();
   assert.ok(await p.locator("#card-groups input[value=alpha]").isChecked());
+  // Every field in every group is a card with its own icon, and each sprite loads.
+  assert.deepEqual(
+    await p.locator("#card-groups label").evaluateAll((labels) =>
+      labels.filter((l) => !l.classList.contains("flag") || !l.querySelector("svg, img")).map((l) => l.textContent),
+    ),
+    [],
+  );
+  assert.equal(await p.locator("#card-groups .flag").count(), 36);
+  await p.locator('[aria-controls="card-group-Met"]').click();
+  await p.locator("#card-groups [data-flag=ball] img").evaluate((img) => img.decode());
+  await p.locator("#card-groups [data-flag=ball]").click();
+  assert.ok(await p.locator("#card-groups input[value=ball]").isChecked());
 });
 
 test("Move tags paste, reorder across rows, edit, remove and persist beyond four moves", async (t) => {
@@ -164,4 +175,31 @@ test("Move spelling and type follow a game switch in tags, autocomplete and Anal
     "ViceGrip",
     "Custom Spark",
   ]);
+});
+
+test("Badges are picked as chips, removed one at a time, and saved as one list", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.getByRole("tab", { name: "Run" }).click();
+  const entry = p.getByRole("combobox", { name: "Badges" });
+  const stored = () => p.evaluate(() => window.nuzlocke.v1.get().members[0].details?.badges ?? "");
+  await entry.fill("casc");
+  await p.getByRole("option", { name: "Cascade Badge" }).click();
+  // Enter takes the best match; a comma works too.
+  await entry.fill("boul");
+  await entry.press("Enter");
+  await entry.fill("thun");
+  await entry.press(",");
+  assert.equal(await stored(), "Cascade Badge, Boulder Badge, Thunder Badge");
+  // A picked badge isn't offered again.
+  await entry.fill("casc");
+  assert.equal(await p.getByRole("option", { name: "Cascade Badge" }).count(), 0);
+  await entry.fill("");
+  await p.getByRole("button", { name: "Remove Boulder Badge" }).click();
+  assert.equal(await stored(), "Cascade Badge, Thunder Badge");
+  await entry.press("Backspace");
+  assert.equal(await stored(), "Cascade Badge");
+  await synced(p);
+  await p.reload();
+  await p.getByRole("tab", { name: "Run" }).click();
+  assert.deepEqual(await p.locator(".tag-field li span").allTextContents(), ["Cascade Badge"]);
 });
