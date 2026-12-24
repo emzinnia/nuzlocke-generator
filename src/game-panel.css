@@ -94,7 +94,16 @@
 }
 #rule-options {
   display: grid;
+  grid-auto-flow: row dense;
   gap: 2px 10px;
+}
+/* A subclause sits indented under its rule, both on rows of their own. */
+#rule-options .subclause,
+#rule-options label:has(+ .subclause:not([hidden])) {
+  grid-column: 1 / -1;
+}
+#rule-options .subclause {
+  padding-left: 24px;
 }
 #package-clauses:not(:empty) {
   border-top: 1px solid var(--line);

@@ -12,3 +12,10 @@ test("evolution families share one root for the dupes clause", () => {
   assert.notEqual(familyRoot("Pidgey"), familyRoot("Rattata"));
   assert.equal(familyRoot("Missingno."), "Missingno.");
 });
+
+test("the Champs subclause is a valid rule key", async () => {
+  const { validRules, describeRules } = await import("../src/rulesets.ts");
+  const rules = { enabled: ["dupes", "dupeChamps"], notes: "" };
+  assert.ok(validRules(rules));
+  assert.match(describeRules(rules), /Count Champs' lines as dupes/);
+});
