@@ -114,3 +114,12 @@ test("all fields show available values, catch defaults, moves, and separate stat
   assert.equal(limited.name, "");
   assert.deepEqual(limited.traits, []);
 });
+
+test("styles that listed the retired date of death still load, without drawing it", () => {
+  const fields = [...classic.fields, "deathDate"];
+  assert.ok(isTheme({ ...classic, fields }));
+  assert.ok(!allFields.includes("deathDate"));
+  const run = initial();
+  const member = { ...run.members[0], details: { deathDate: "2026-01-02" } };
+  assert.doesNotMatch(JSON.stringify(cardData(run, member, "", fields)), /2026-01-02/);
+});

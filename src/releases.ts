@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.53",
+    notes: [
+      "Cause of death is back in a Pokémon's Run tab, replacing Date of death. It fills in from the fights you log, and you can change it there.",
+    ],
+  },
+  {
     version: "2.0.0-beta.52",
     notes: [
       "Logging a fight now shows who you're up against: the trainer, their team and levels, and the badge at stake.",

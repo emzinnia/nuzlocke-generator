@@ -20,7 +20,7 @@ import { maxName } from "./utils/pokemon.ts";
 import type { Run, Member } from "./run.ts";
 import { artFor } from "./appearance.ts";
 
-type Key = DetailKey | "species";
+type Key = DetailKey | "species" | "cause";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 // Decorative 24px line icons inherit the active tab's theme color.
 const symbols = {
@@ -64,7 +64,7 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
       ["status", "linkedTo"],
       // Badges take a full row: several chips need the width.
       ["badges"],
-      ["deathDate"],
+      ["cause"],
       ["mvp", "hidden"],
       ["notes"],
       ["checkpoints", "extra"],
@@ -75,7 +75,7 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
 export function pokemonDetails(client: () => Client, setGender: (value: string) => void) {
   const moves = moveInput(client);
   const root = document.querySelector<HTMLElement>("#profile")!;
-  const controls = new Map<Key, Control>();
+  const controls = new Map<Exclude<Key, "cause">, Control>();
   const gender = root.querySelector<HTMLFieldSetElement>("#gender")!;
   const options = Array.from(gender.querySelectorAll("input"));
   const legacy = gender.querySelector("legend span")!;
@@ -91,6 +91,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   }
   function field(key: Key, compact = false) {
     if (key === "gender") return gender;
+    if (key === "cause") return document.getElementById("cause-field")!;
     const label = document.createElement("label");
     const title = key === "species" ? "Species" : labels[key];
     const control =

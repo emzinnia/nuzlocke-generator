@@ -492,9 +492,6 @@ fieldset:has(#fallen :checked) #death-count {
   height: 40px;
   font-weight: 600;
 }
-#cause-field[hidden] {
-  display: none;
-}
 @container (max-width:205px) {
   .encounter button,
   .encounter {

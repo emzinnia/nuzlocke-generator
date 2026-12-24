@@ -24,10 +24,12 @@ export const fieldGroups = {
   Battle: ["ability", "nature", "item", "teraType", "moves", "friendship"],
   Stats: ["Stat", "IV", "EV"],
   Met: ["origin", "met", "metLevel", "metDate", "method", "ball", "tradedFor"],
-  Run: ["status", "linkedTo", "badges", "checkpoints", "deathDate", "cause", "notes", "extra"],
+  Run: ["status", "linkedTo", "badges", "checkpoints", "cause", "notes", "extra"],
 } as const;
 export type CardField = (typeof fieldGroups)[keyof typeof fieldGroups][number];
 export const allFields: CardField[] = Object.values(fieldGroups).flat();
+// Saved styles may still list these. They no longer draw anything.
+const retiredFields: string[] = ["deathDate"];
 export const fieldLabels = {
   ...labels,
   nickname: "Nickname",
@@ -148,7 +150,7 @@ export function isTheme(input: unknown): input is Theme {
     Object.hasOwn(fonts, t.font) &&
     typeof t.title === "boolean" &&
     Array.isArray(t.fields) &&
-    t.fields.every((key) => allFields.includes(key)) &&
+    t.fields.every((key) => allFields.includes(key) || retiredFields.includes(key)) &&
     new Set(t.fields).size === t.fields.length &&
     [t.gap, t.radius].every((n) => Number.isInteger(n) && n >= 0 && n <= 64) &&
     typeof t.detail === "string" &&

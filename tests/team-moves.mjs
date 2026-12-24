@@ -43,7 +43,7 @@ test("Pokémon flags use full clickable labels and offline icons across tabs and
     ),
     [],
   );
-  assert.equal(await p.locator("#card-groups .flag").count(), 36);
+  assert.equal(await p.locator("#card-groups .flag").count(), 35);
   await p.locator('[aria-controls="card-group-Met"]').click();
   await p.locator("#card-groups [data-flag=ball] img").evaluate((img) => img.decode());
   await p.locator("#card-groups [data-flag=ball]").click();

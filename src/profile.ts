@@ -40,6 +40,7 @@ export const labels = {
   linkedTo: "Linked to",
   badges: "Badges",
   checkpoints: "Milestones",
+  // No longer shown or edited. Kept so older saves and API clients still work.
   deathDate: "Date of death",
   notes: "Notes",
   extra: "Custom fields",
