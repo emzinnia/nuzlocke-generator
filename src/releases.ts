@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.54",
+    notes: [
+      "New dupes subclause: \"Count Champs' lines as dupes\" bans the whole line of any Champ from an earlier game. Without it, Champs no longer count as dupes.",
+    ],
+  },
+  {
     version: "2.0.0-beta.53",
     notes: [
       "Cause of death is back in a Pokémon's Run tab, replacing Date of death. It fills in from the fights you log, and you can change it there.",
