@@ -18,7 +18,16 @@ export function chooseArt(
   if (!Object.hasOwn(art, key)) return iconOnly(unknown);
   const base = art[key];
   const suffix = details?.form && suffixes.get(details.form.toLowerCase());
-  const variant = suffix && base.forms?.[suffix];
-  if (variant) return iconOnly((details?.shiny && variant.shiny) || variant.icon);
-  return details?.shiny && base.shiny ? iconOnly(base.shiny) : base;
+  const variant = suffix ? base.forms?.[suffix] : undefined;
+  // Sugimori art shows the usual colors, so a shiny keeps to its sprite.
+  const shiny = details?.shiny;
+  if (variant?.icon) {
+    const icon = iconOnly((shiny && variant.shiny) || variant.icon);
+    return variant.illustration && !shiny ? { ...icon, illustration: variant.illustration } : icon;
+  }
+  if (shiny && base.shiny) return iconOnly(base.shiny);
+  // A form drawn but without its own box sprite keeps the base sprite.
+  if (variant?.illustration) return { ...base, portrait: undefined, illustration: variant.illustration };
+  if (base.female && details?.gender === "Female") return { ...base, illustration: base.female };
+  return base;
 }
