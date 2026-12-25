@@ -10,7 +10,11 @@ import egg from "./assets/icons/pokemon/egg.png";
 // Resolve only local assets. Free-form values without a sprite stay plain text.
 const sprites = new Map<string, string>();
 const images = import.meta.glob<string>(
-  ["./assets/icons/{hold-item,pokeball,tera}/*.png", "./img/checkpoints/*-badge.png"],
+  [
+    "./assets/icons/{hold-item,pokeball,tera}/*.png",
+    "./assets/icons/types/*.{png,svg}",
+    "./img/checkpoints/*-badge.png",
+  ],
   { eager: true, import: "default" },
 );
 export const badgeNames: string[] = [];
@@ -29,6 +33,8 @@ const folders = new Map<Field, string>([
   ["item", "hold-item"],
   ["ball", "pokeball"],
   ["method", "method"],
+  ["type1", "types"],
+  ["type2", "types"],
   ["teraType", "tera"],
   ["badges", "checkpoints"],
   ["checkpoints", "checkpoints"],

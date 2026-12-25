@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.58",
+    notes: [
+      "The Types field has clearer icons, using the type symbols from Scarlet and Violet. They also appear beside each type as you search.",
+    ],
+  },
+  {
     version: "2.0.0-beta.57",
     notes: [
       "Soul Link: copy a Soul Link from Share and send it to your partner. They link a Nuzlocke they have or start a new one, and you each see the other's party live, right below your own.",

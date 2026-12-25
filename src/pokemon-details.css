@@ -290,6 +290,11 @@
   line-height: 22px;
   text-align: center;
 }
+.types img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
 #details .types input {
   height: 100%;
   margin: 0;
