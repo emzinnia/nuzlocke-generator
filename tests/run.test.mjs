@@ -1,3 +1,4 @@
+import { inverse } from "../src/reverse.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -307,4 +308,20 @@ test("a late edit to a deleted Pokémon conflicts, even after a restart, while u
   run = openRun(path);
   assert.equal(run.state.members.length, 5);
   assert.equal(run.submit(edit("level", 9, "pikachu")), "conflict");
+});
+
+test("a late edit to a Pokémon an undone update had added conflicts", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-update-"));
+  const run = openRun(join(dir, "db"));
+  t.after(() => {
+    run.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const member = crypto.randomUUID();
+  const update = { action: "update", id: crypto.randomUUID(), runId: "red", added: [{ id: member, species: "Abra", name: "Abra", level: 9, slot: 0 }] };
+  const before = run.state;
+  assert.equal(run.submit(update), "accepted");
+  const patch = inverse(before, run.state, update);
+  assert.equal(run.submit({ action: "reverse", id: crypto.randomUUID(), runId: "red", ref: update.id, patch }), "accepted");
+  assert.equal(run.submit(edit("level", 10, member)), "conflict");
 });

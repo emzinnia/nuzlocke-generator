@@ -423,6 +423,12 @@ export async function session(
           s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
           return;
         }
+        if ("action" in first && first.action === "update") {
+          s.pending.shift();
+          const gone = new Set(first.added?.map((m) => m.id));
+          s.pending = s.pending.filter((e) => !("member" in e) || !gone.has(e.member));
+          return;
+        }
         if ("action" in first && first.action === "reverse") {
           s.pending.shift();
           return;

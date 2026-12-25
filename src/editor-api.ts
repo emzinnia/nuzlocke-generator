@@ -1,6 +1,6 @@
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
-import { ApiError, command, convertGame, convertV1, importRun, newRun, object } from "./api.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -196,6 +196,12 @@ export function editorApi({
     readGameSave: async (bytes: Uint8Array, options: object = {}) => {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
       return convertGame(bytes, options, () => import("./game-save.ts"));
+    },
+    // What a newer save changes in the open run. Pass its `command` to command. Nothing changes here.
+    readSaveUpdate: async (bytes: Uint8Array, options: object = {}) => {
+      if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+      const { planUpdate } = await import("./save-update.ts");
+      return readUpdate(run(), bytes, options, () => import("./game-save.ts"), planUpdate);
     },
     // Sets from Showdown text, each ready to pass to an add command. Nothing is added here.
     async readTeam(text: string) {

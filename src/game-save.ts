@@ -76,6 +76,28 @@ function endNames(b: Uint8Array, format: Format) {
   if (end >= 0) b[at + end] = 0xff;
 }
 
+// Each of the first games' Pokémon has two bytes of DVs. HP's comes from the others' last bits.
+const boxStarts = [0x4000, 0x4462, 0x48c4, 0x4d26, 0x5188, 0x55ea, 0x6000, 0x6462, 0x68c4, 0x6d26, 0x7188, 0x75ea];
+function smallDVs(b: Uint8Array, format: Format, p: Record<string, unknown>) {
+  let first: number, second: number;
+  if (format === "RBY") {
+    // Its place in the party or box says where it's stored. The open box has a newer copy.
+    const box = Number(/^PC (\d+)$/.exec(String(p.status))?.[1] ?? 0);
+    const index = Number(p.position) / (box || 1) - 1;
+    const start = !box ? 0x2f34 : (box - 1 === (b[0x284c] & 15) ? 0x30c0 : boxStarts[box - 1]) + 0x16;
+    const at = start + index * (box ? 33 : 44) + 0x1b;
+    [first, second] = [b[at], b[at + 1]];
+  } else {
+    // The parser uses the Pokémon's own bytes as its ID.
+    const id = String(p.id);
+    [first, second] = [id.charCodeAt(0x15), id.charCodeAt(0x16)];
+  }
+  if (!(first <= 255 && second <= 255)) return;
+  const [attack, defense, speed, special] = [first >> 4, first & 15, second >> 4, second & 15];
+  const hp = ((attack & 1) << 3) | ((defense & 1) << 2) | ((speed & 1) << 1) | (special & 1);
+  return { hp, attack, defense, speed, specialAttack: special, specialDefense: special };
+}
+
 const kanto = ["Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"];
 const hoenn = ["Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"];
 function part3(b: Uint8Array, id: number) {
@@ -154,6 +176,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
         : undefined;
     return {
       ...p,
+      ...(small && { extraData: { ...extra, ivs: smallDVs(bytes, actual, p) } }),
       position,
       gameOfOrigin: origin(p),
       // They're the species' own, which v2 already knows.

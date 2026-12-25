@@ -8,6 +8,7 @@ import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions } from "./evolutions.ts";
 import { journeyFor } from "./journey.ts";
 import { moveTypeIn } from "./hacks.ts";
+import { updateIssue } from "./update.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import pokemon from "../data/core/pokemon.json" with { type: "json" };
@@ -334,6 +335,7 @@ export function strictIssue(run: Run, change: Change): string | undefined {
       if (change.level && change.level > schema.maxLevel) return "Level must be between 1 and 100.";
       return change.details && detailIssues(run, change.species, change.level ?? 1, change.details).issues[0];
     }
+    if (change.action === "update") return updateIssue(run, change);
     if (change.action === "moves") {
       const m = memberById(run, change.member);
       if (m) return moveIssue(run, m, moveList({ ...m.details, ...change.values }));

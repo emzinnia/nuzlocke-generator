@@ -24,7 +24,7 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
     find("#mine").hidden = true;
   } else if (
     edit &&
-    (("action" in edit && edit.action === "reverse") ||
+    (("action" in edit && (edit.action === "reverse" || edit.action === "update")) ||
       (!("action" in edit) && !view.confirmed.members.some((m) => m.id === edit.member)))
   ) {
     find("#conflict p").textContent = "The shared run changed. This edit can no longer be applied.";

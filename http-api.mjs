@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
@@ -185,7 +185,7 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = ["/import", "/import/v1", "/import/game"].includes(path);
+    const binary = ["/import", "/import/v1", "/import/game"].includes(path) || resource === "save";
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
@@ -200,15 +200,19 @@ export function apiMiddleware(
       const { runs, skipped } = convertV1(text, readV1);
       return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
     }
-    if (path === "/import/game") {
+    if (path === "/import/game" || resource === "save") {
       const { boxes, ...options } = Object.fromEntries(url.searchParams);
-      let map;
       try {
-        if (boxes !== undefined) map = JSON.parse(boxes);
+        if (boxes !== undefined) options.boxes = JSON.parse(boxes);
       } catch {
         throw new ApiError("Send boxes as JSON.", 422);
       }
-      const found = await convertGame(bytes, { ...options, ...(map !== undefined && { boxes: map }) }, () => import("./src/game-save.ts"));
+      const load = () => import("./src/game-save.ts");
+      if (resource === "save") {
+        const { planUpdate } = await import("./src/save-update.ts");
+        return reply(res, await readUpdate(run(), bytes, options, load, planUpdate));
+      }
+      const found = await convertGame(bytes, options, load);
       return reply(res, { ...found, file: Buffer.from(found.file).toString("base64") });
     }
     if (resource === "showdown") {

@@ -8,10 +8,10 @@ const paths = {
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
-  partner: run + "/partner",
+  partner: run + "/partner", readSaveUpdate: run + "/save",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "readV1", "readGameSave", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "readV1", "readGameSave", "readSaveUpdate", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -24,6 +24,8 @@ export class NuzlockeError extends Error {
     this.key = key;
   }
 }
+const saveQuery = ({ boxes, ...options } = {}) =>
+  "?" + new URLSearchParams({ ...options, ...(boxes && { boxes: JSON.stringify(boxes) }) });
 // On a hosted server, pass { key } with the owner key; it is sent as a bearer token.
 export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1", { key: ownerKey } = {}) {
   const auth = ownerKey ? { Authorization: "Bearer " + ownerKey } : {};
@@ -100,11 +102,12 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       return { ...found, runs: found.runs.map((r) => ({ ...r, file: bytes(r.file) })) };
     },
     // A save from Red to White 2: { game, fileName, boxes: { 2: "Dead" } }. Pass its file to importRun.
-    readGameSave: async (bytes, { boxes, ...options } = {}) => {
-      const query = new URLSearchParams({ ...options, ...(boxes && { boxes: JSON.stringify(boxes) }) });
-      const found = await request(paths.readGameSave + "?" + query, bytes);
+    readGameSave: async (bytes, options) => {
+      const found = await request(paths.readGameSave + saveQuery(options), bytes);
       return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
     },
+    // What a newer save changes in a run, with the command that does it. Same options.
+    readSaveUpdate: (id, bytes, options) => request(path(paths.readSaveUpdate, id) + saveQuery(options), bytes),
     exportRun: (id) => request(path(paths.exportRun, id)),
   };
 }

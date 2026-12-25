@@ -791,6 +791,11 @@
           <h2 id="game-save-heading">Import a game save</h2>
           <button class="close" type="button" aria-label="Close" data-tooltip></button>
         </div>
+        <fieldset id="game-save-mode" hidden>
+          <legend>Add this save as</legend>
+          <label><input type="radio" name="save-mode" value="new" /> A new run</label>
+          <label><input type="radio" name="save-mode" value="update" /> <span></span></label>
+        </fieldset>
         <div class="choices">
           <label>Game <select id="game-save-game"></select></label>
           <label>Title <input id="game-save-name" maxlength="64" autocomplete="off" /></label>

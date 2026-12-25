@@ -1,4 +1,5 @@
 import { duplicate, canOrder, order, remove } from "./roster-actions.ts";
+import { applyUpdate, updateConflicts, validUpdate, type Update } from "./update.ts";
 import { strictIssue, supportsStrict } from "./game-schema.ts";
 import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
@@ -95,6 +96,7 @@ export type Change =
   // Before another in the same party or box, or last with null.
   | { action: "order"; id: string; runId: string; member: string; before: string | null; base: string }
   | { action: "order"; id: string; runId: string; boxId: string; before: string | null; base: string }
+  | Update
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
 
@@ -203,6 +205,7 @@ export function validChange(change: Change) {
       versions.every((id) => id === "" || uuid(id))
     );
   }
+  if (change.action === "update") return validUpdate(change);
   if (change.action === "duplicate") return isUUID(change.id) && memberId(change.member);
   if (change.action === "remove" || change.action === "order") {
     if (!(change.base === "" || uuid(change.base)) || "member" in change === "boxId" in change)
@@ -346,6 +349,7 @@ export function conflicts(run: Run, change: Change) {
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
+    if (change.action === "update") return updateConflicts(run, change);
     if (change.action === "duplicate")
       return run.members.length >= maxRoster || !memberById(run, change.member) || !!memberById(run, change.id);
     if (change.action === "remove" || change.action === "order") {
@@ -382,6 +386,8 @@ export function changedRun(current: Run, change: Change): Run {
       run.journal = structuredClone(current.journal);
   } else if (change.action === "reverse") {
     return reversed(current, change.patch) ?? run;
+  } else if (change.action === "update") {
+    return applyUpdate(current, change);
   } else if (change.action === "add" || change.action === "duplicate") {
     run.members = current.members.slice();
     run.activity = current.activity.slice();
@@ -409,7 +415,7 @@ export function changedRun(current: Run, change: Change): Run {
   return run;
 }
 
-function applyChange(run: Run, change: Exclude<Change, Reverse>) {
+function applyChange(run: Run, change: Exclude<Change, Reverse | Update>) {
   if (!("action" in change)) return apply(run, change);
   if (change.action === "moves") {
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])

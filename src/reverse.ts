@@ -84,6 +84,13 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     else if (memberById(before, edit.member)?.slot) {
       for (const m of before.members) if (m.slot) member(m.id);
     } else position("members", edit.member);
+  } else if ("action" in edit && edit.action === "update") {
+    // Boxes come back before the Pokémon in them, and entries after theirs.
+    for (const b of edit.boxes ?? []) row("boxes", b.id);
+    for (const m of [...(edit.members ?? []), ...(edit.added ?? [])]) member(m.id);
+    for (const e of edit.entries ?? []) row("journal", e.id);
+    for (const section of ["trainer", "trainerVersions"] as const)
+      properties(after[section] ?? {}, before[section] ?? {}, (edit.trainer ?? []).map((t) => t.key), { section });
   } else if ("member" in edit) {
     member(edit.member);
     if ("field" in edit && edit.field === "cause") {
