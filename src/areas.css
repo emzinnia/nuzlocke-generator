@@ -1,0 +1,120 @@
+#timeline-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#open-areas {
+  height: 28px;
+  /* Clear of the sidebar toggle in the corner. */
+  margin: 0 40px 0 auto;
+  padding: 0 9px;
+  font-size: 12px;
+}
+#areas {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  font-size: 13px;
+}
+#areas[open] {
+  display: flex;
+  flex-direction: column;
+}
+#areas-summary {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#areas-meter {
+  flex: none;
+  height: 8px;
+  margin-bottom: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent) var(--caught), light-dark(#c9705f, #a85a4c) 0 calc(var(--caught) + var(--missed)), var(--line) 0);
+}
+#areas .area-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+#areas .area-tools select {
+  width: auto;
+}
+#areas .area-tools label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#areas-gifts {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+#areas-list {
+  flex: 1;
+  min-height: 140px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+#areas-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 2px 2px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+#areas-list li > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#areas-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#areas-list [data-state="caught"] small {
+  color: var(--accent);
+}
+#areas-list [data-state="missed"] small {
+  color: light-dark(#9d3829, #ffab9c);
+}
+#areas-list button {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+#areas-list button:has(img) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#areas-list img {
+  display: block;
+  width: 36px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#areas-list [data-state="missed"] img {
+  filter: grayscale(1);
+}
+#areas form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+#areas form input {
+  flex: 1;
+}
+#areas-error {
+  margin: 6px 0 0;
+  color: light-dark(#9d3829, #ffab9c);
+}
+#areas-error:empty {
+  display: none;
+}

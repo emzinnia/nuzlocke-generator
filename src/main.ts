@@ -1,3 +1,9 @@
+import { areasDialog } from "./areas-dialog.ts";
+import { checkpointsDialog } from "./checkpoints-dialog.ts";
+import { typesDialog } from "./types-dialog.ts";
+import "./team-types.css";
+import { showdownDialog } from "./showdown-dialog.ts";
+import { rosterGroups } from "./spreadsheet.ts";
 import { find } from "./editor-dom.ts";
 import { rosterController } from "./roster-controller.ts";
 import { editorDialogs } from "./editor-dialogs.ts";
@@ -10,9 +16,10 @@ import { journeyGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { pokemonSuggestions } from "./pokemon-suggestions.ts";
 import { pokemonDetails } from "./pokemon-details.ts";
-import { maxLevel, maxName } from "./utils/pokemon.ts";
+import { maxLevel, maxName, maxRoster, openPartySlot } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
+import { shortcuts } from "./shortcuts.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
@@ -35,6 +42,7 @@ import {
   occupied,
   valid,
   type Field,
+  locationOf,
 } from "./run.ts";
 import { stylePanel } from "./themes/panel.ts";
 import { preview, downloadPortrait } from "./result.ts";
@@ -145,6 +153,34 @@ const showAdd = addPokemon(
   },
 );
 
+showdownDialog({
+  run: () => view.run,
+  add: ({ species, name, level, details }, destination) => {
+    const id = crypto.randomUUID();
+    return client.change({ action: "add", id, runId: view.run.id, species, name, level, details, destination }) ? id : undefined;
+  },
+  select: (id) => {
+    selectMember(id);
+    roster.reveal(id);
+  },
+});
+
+const showAreas = areasDialog(() => client, selectMember);
+const showCheckpoints = checkpointsDialog(() => client);
+const showTypes = typesDialog(() => client);
+let teamTypes: ReturnType<typeof import("./team-types-dialog.ts").teamTypesDialog> | undefined;
+find("#picker").addEventListener("click", async (event) => {
+  if (!(event.target as Element).closest("#team-types")) return;
+  event.preventDefault();
+  // The type charts and move data load the first time someone opens this.
+  const [{ teamTypesDialog }, { loadEngine }] = await Promise.all([import("./team-types-dialog.ts"), import("./battle/engine.ts")]);
+  await loadEngine(view.run.game);
+  const dialog = find<HTMLDialogElement>("#team-types-dialog");
+  if (dialog.open || view.run.deleted) return;
+  teamTypes ??= teamTypesDialog(dialog, () => client);
+  teamTypes.open(view.run);
+});
+
 function selectMember(id: string) {
   editor.roster();
   roster.select(id);
@@ -228,10 +264,17 @@ function display(next: View) {
       else if (document.activeElement !== input && input.value !== value) input.value = value;
     }
 
+    find<HTMLButtonElement>("#copy-member").disabled = view.run.members.length >= maxRoster;
+    if (member.id !== previous?.members[oldSelection]?.id) askRemoval(false);
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
     find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
   picker.show(view.run, member, locationsChanged);
+  roster.search(view.run);
+  teamTypes?.show(view.run);
+  showAreas(view.run);
+  showCheckpoints(view.run);
+  showTypes(view.run);
   links.paint(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
@@ -322,6 +365,115 @@ for (const [key, input] of fields) {
 find("#member-form").onsubmit = (e) => e.preventDefault();
 find("#up").onclick = () => update("level", view.run.members[selected].level + 1);
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
+const remove = find<HTMLButtonElement>("#delete-member");
+function askRemoval(asking: boolean) {
+  remove.querySelector("svg")!.toggleAttribute("hidden", asking);
+  remove.querySelector("span")!.hidden = !asking;
+  remove.classList.toggle("asking", asking);
+  remove.ariaLabel = asking ? "Confirm delete" : "Delete Pokémon";
+}
+remove.onblur = () => askRemoval(false);
+remove.onclick = () => {
+  if (!remove.classList.contains("asking")) return askRemoval(true);
+  askRemoval(false);
+  const { id, versions } = view.run.members[selected];
+  // Stay in the same place, on the next one along.
+  const group = rosterGroups(view.run).find((g) => g.members.some((m) => m.id === id))!.members;
+  const at = group.findIndex((m) => m.id === id);
+  const next = group[at + 1] ?? group[at - 1];
+  if (next) roster.select(next.id);
+  client.change({ action: "remove", id: crypto.randomUUID(), runId: view.run.id, member: id, base: versions.slot });
+};
+find("#copy-member").onclick = () => {
+  const id = crypto.randomUUID();
+  if (!client.change({ action: "duplicate", id, runId: view.run.id, member: view.run.members[selected].id })) return;
+  selectMember(id);
+  roster.reveal(id);
+};
+const press = (selector: string) => () => {
+  // A script can click what a viewer can’t, or what’s hidden while no run is open.
+  const button = find<HTMLButtonElement>(selector);
+  if (!button.disabled && !button.closest("[inert], main[hidden]")) button.click();
+};
+const onRun = (act: () => void) => () => {
+  if (view && !view.run.deleted && !find("main").hidden) act();
+};
+const onEdit = (act: () => void) => onRun(() => find("#details").inert || act());
+// The next Pokémon on screen, in the order the sidebar lists them.
+function step(by: 1 | -1) {
+  const shown = [...find("#picker").querySelectorAll<HTMLButtonElement>("button[data-member]:not(.miss)")];
+  if (!shown.length) return;
+  const at = shown.findIndex((b) => b.dataset.member === view.run.members[selected]?.id);
+  const next = shown[at < 0 ? 0 : (at + by + shown.length) % shown.length];
+  panels.details.collapse(false);
+  selectMember(next.dataset.member!);
+  roster.showInBoxes(next.dataset.member!);
+}
+function shift(by: 1 | -1) {
+  const member = view.run.members[selected];
+  if (!member || roster.picker.sheet.active) return;
+  const group = rosterGroups(view.run).find((g) => g.members.includes(member))!.members;
+  const at = group.indexOf(member);
+  if (!group[at + by]) return;
+  const before = by < 0 ? group[at - 1].id : (group[at + 2]?.id ?? null);
+  client.change({ action: "order", id: crypto.randomUUID(), runId: view.run.id, member: member.id, before, base: member.versions.slot });
+}
+// The party sits above the first box.
+function shelve(by: 1 | -1) {
+  const member = view.run.members[selected];
+  if (!member) return;
+  const places = ["party", ...view.run.boxes.map((b) => b.id)];
+  const to = places[places.indexOf(locationOf(member)) + by];
+  if (!to || (to === "party" && !openPartySlot(view.run.members))) return;
+  client.change({ id: crypto.randomUUID(), runId: view.run.id, field: "slot", member: member.id, value: to === "0" ? 0 : to, base: member.versions.slot });
+  roster.showInBoxes(member.id);
+}
+const keys = shortcuts({
+  previous: onRun(() => step(-1)),
+  next: onRun(() => step(1)),
+  earlier: onEdit(() => shift(-1)),
+  later: onEdit(() => shift(1)),
+  up: onEdit(() => shelve(-1)),
+  down: onEdit(() => shelve(1)),
+  add: press("#add-pokemon"),
+  remove: onEdit(() => {
+    if (!view.run.members[selected]) return;
+    panels.details.collapse(false);
+    editor.roster();
+    remove.focus();
+    remove.click();
+  }),
+  search: onEdit(() => {
+    panels.details.collapse(false);
+    editor.roster();
+    find("#roster-search input").focus();
+  }),
+  types: press("#team-types"),
+  sheet: press("#sheet"),
+  areas: press("#open-areas"),
+  timeline: onRun(() => panels.timeline.collapse(!panels.timeline.state.collapsed)),
+  sidebars: onRun(() => {
+    const open = !panels.details.state.collapsed || !panels.timeline.state.collapsed;
+    for (const panel of Object.values(panels)) panel.collapse(open);
+  }),
+  image: press("#download"),
+  save: press("#save-run"),
+  import: press("#import-run"),
+  export: press("#export-run"),
+  create: press("#new-run"),
+  library: press("#browse"),
+  appearance() {
+    const { current } = appearance;
+    const dark = current === "dark" || (current === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    appearance.save(dark ? "light" : "dark");
+  },
+  releases: press("#version"),
+  shortcuts: () => keys.open(),
+});
+find("#open-shortcuts").onclick = () => {
+  find("#menu").hidePopover();
+  keys.open();
+};
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display, edits.local);
@@ -367,7 +519,7 @@ session(
     if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
+        shortcuts: keys, library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,
       }),

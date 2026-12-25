@@ -2,16 +2,16 @@
 const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
-  info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog",
-  list: runs, create: runs, importRun: "/import", get: run,
+  info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog", typeChart: "/type-chart",
+  list: runs, create: runs, importRun: "/import", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  analysis: run + "/analysis", command: run + "/commands",
-  partner: run + "/partner",
+  areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
+  partner: run + "/partner", readSaveUpdate: run + "/save",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "controlStream", "analysis", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "readV1", "readGameSave", "readSaveUpdate", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -24,6 +24,8 @@ export class NuzlockeError extends Error {
     this.key = key;
   }
 }
+const saveQuery = ({ boxes, ...options } = {}) =>
+  "?" + new URLSearchParams({ ...options, ...(boxes && { boxes: JSON.stringify(boxes) }) });
 // On a hosted server, pass { key } with the owner key; it is sent as a bearer token.
 export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1", { key: ownerKey } = {}) {
   const auth = ownerKey ? { Authorization: "Bearer " + ownerKey } : {};
@@ -49,6 +51,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       const body = await response.json().catch(() => ({}));
       throw new NuzlockeError(response.status, body.error ?? response.statusText, key);
     }
+    if (response.headers.get("content-type")?.startsWith("text/csv")) return response.text();
     return response.headers.get("content-type")?.startsWith("application/octet-stream")
       ? new Uint8Array(await response.arrayBuffer())
       : response.json();
@@ -56,6 +59,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
   return {
     info: () => request(paths.info),
     catalog: () => request(paths.catalog),
+    // What each type does to each other type.
+    typeChart: ({ gen = 9 } = {}) => request(paths.typeChart + "?gen=" + gen),
     list: () => request(paths.list),
     get: (id) => request(path(paths.get, id)),
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),
@@ -78,8 +83,39 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     stream: (id, preview = false) => request(path(paths.stream, id) + (preview ? "?preview=1" : "")),
     controlStream: (id, input, key = crypto.randomUUID()) =>
       request(path(paths.controlStream, id), input, key),
+    // IDs of the Pokémon matching a search such as "type:water level>=20".
+    search: (id, query) => request(path(paths.search, id) + "?q=" + encodeURIComponent(query)),
+    // Encounter areas and what the run did in each.
+    areas: (id, { gifts = true } = {}) => request(path(paths.areas, id) + "?gifts=" + gifts),
+    // Badges and the run's own checkpoints.
+    checkpoints: (id) => request(path(paths.checkpoints, id)),
+    // The run's own types with their colors, and the moves it gives a type.
+    customTypes: (id) => request(path(paths.customTypes, id)),
+    // Average levels, causes of death, types and the run's own stats.
+    stats: (id) => request(path(paths.stats, id)),
+    csv: (id) => request(path(paths.csv, id)),
+    // { text, notes }: nuzlocke.json for the original generator, and what it can't hold.
+    writeV1: (id) => request(path(paths.writeV1, id)),
+    // A team in Pokémon Showdown's text format. Reading one adds nothing.
+    readTeam: (id, text) => request(path(paths.readTeam, id), { text }),
+    writeTeam: async (id) => (await request(path(paths.writeTeam, id))).text,
+    // Type matchups for the party, or for { party: [member IDs], abilities }.
+    types: (id, input = {}) => request(path(paths.types, id), input),
     analysis: (id, input) => request(path(paths.analysis, id), input),
     importRun: (bytes, key = crypto.randomUUID()) => request(paths.importRun, bytes, key),
+    // Text of a nuzlocke.json from the original generator. Pass each run's file to importRun.
+    readV1: async (text) => {
+      const found = await request(paths.readV1, new TextEncoder().encode(text));
+      const bytes = (file) => Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
+      return { ...found, runs: found.runs.map((r) => ({ ...r, file: bytes(r.file) })) };
+    },
+    // A save from Red to White 2: { game, fileName, boxes: { 2: "Dead" } }. Pass its file to importRun.
+    readGameSave: async (bytes, options) => {
+      const found = await request(paths.readGameSave + saveQuery(options), bytes);
+      return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
+    },
+    // What a newer save changes in a run, with the command that does it. Same options.
+    readSaveUpdate: (id, bytes, options) => request(path(paths.readSaveUpdate, id) + saveQuery(options), bytes),
     exportRun: (id) => request(path(paths.exportRun, id)),
   };
 }

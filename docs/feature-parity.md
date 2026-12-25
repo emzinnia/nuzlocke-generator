@@ -6,7 +6,7 @@
 
 **35 of 136 capabilities are complete (26%).** Another 47 have partial support and 54 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
 
-**Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save or publishing a full run sheet still needs 1.26.0. v2 cannot read that JSON, and its image leaves out storage, fallen Pokémon, champions, trainer portraits, badges, rules and run statistics.
+**Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save can import it, and take a run back. The image can add the trainer, badges, boxes, the fallen, a record and rules. Production’s templates and uploaded images still need 1.26.0.
 
 ## Where to start
 
@@ -106,19 +106,19 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | D01 | Export one run and import it as an independent copy | Full | Portable `.nuz` files support a new title and leave the existing library intact. Format compatibility is tracked separately. |
-| D02 | Open production JSON from a file or pasted text | Missing | No reader for `nuzlocke.json` or Share Run JSON. Preserve the active run and ignore embedded save catalogs. |
-| D03 | Preview and download a compatible JSON save with style settings | Missing | No legacy writer or JSON preview. Local styles stay out of `.nuz` files and shared data. |
+| D02 | Open production JSON from a file or pasted text | Full | **Import save…** reads `nuzlocke.json` with every run in it, and **Paste a v1 save…** takes its text. See [v1 saves](v1-saves.md). |
+| D03 | Preview and download a compatible JSON save with style settings | Partial | **Export for v1…** shows, copies and downloads one run. Only the background and accent colors go along from the style. |
 | D04 | Send a self-contained editable run to another user | Partial | A `.nuz` snapshot works between v2 installations. It omits styling. A local run link shares future edits and requires the same server. |
-| D05 | Detect native saves and choose a parser manually | Missing | No game save picker or format override. The following five rows track format support separately. |
-| D06 | Import Gen I game saves | Missing | Cover RBY and explicit Red, Blue and Yellow choices. |
-| D07 | Import Gen II game saves | Missing | Cover Gold/Silver and Crystal. |
-| D08 | Import Gen III game saves | Missing | Cover Ruby/Sapphire, FireRed/LeafGreen and Emerald. |
-| D09 | Import Gen IV game saves | Missing | Cover Diamond/Pearl, Platinum and HeartGold/SoulSilver. |
-| D10 | Import Gen V game saves | Missing | Cover Black/White and Black 2/White 2. |
-| D11 | Merge a new save dump by identity or replace the roster | Missing | Preserve manual edits on matched Pokémon and avoid duplicating the starter on repeat imports. |
-| D12 | Assign party and PC boxes to statuses before import | Missing | No drag-and-drop mapping for incoming boxes. |
-| D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Missing | No parser-to-run mapping. Retain the source game's badge set and imported detail fields. |
-| D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Missing | No set parser or preview. Production sends overflow past six to storage. |
+| D05 | Detect native saves and choose a parser manually | Full | **Import save…** finds the game, and **Game** overrides it. |
+| D06 | Import Gen I game saves | Full | Red, Blue and Yellow. Green counts as unsupported, as in v1. |
+| D07 | Import Gen II game saves | Full | Gold, Silver and Crystal. |
+| D08 | Import Gen III game saves | Full | Ruby, Sapphire, Emerald, FireRed and LeafGreen. |
+| D09 | Import Gen IV game saves | Full | Diamond, Pearl, Platinum, HeartGold and SoulSilver. |
+| D10 | Import Gen V game saves | Full | Black, White, Black 2 and White 2. |
+| D11 | Merge a new save dump by identity or replace the roster | Full | **Changes to** the open run matches Pokémon, keeps manual edits and undoes in one step. Importing as a new run replaces nothing. See [game saves](game-saves.md#updating-a-run). |
+| D12 | Assign party and PC boxes to statuses before import | Full | A menu for each PC box, or one for all: Boxed, Dead, Champs, its own box or left out. |
+| D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Full | Badges are logged as the wins that award them. See [game saves](game-saves.md). |
+| D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Full | Paste, preview and add, using the run's own generation. A full party spills into the first box. The party also copies back out as Showdown text. |
 
 ### Game and rules
 
@@ -134,8 +134,8 @@ v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rules
 | G04 | Apply a version's visual defaults when switching games | Partial | The game selector and theme variable reflect the version color. The result background remains a separate style choice. |
 | G05 | Preview and apply a packaged ruleset | Full | All 13 names match. Shared clauses use toggles and Classic enables duplicate skipping by default. |
 | G06 | Add, edit and remove custom rules | Full | Each line is a separate editable checklist entry. |
-| G07 | Rewrite or delete any individual preset rule | Partial | Standard and package clauses can be toggled. Editing their wording requires a custom replacement. |
-| G08 | Reset the entire rules list to defaults | Partial | Reapplying Classic keeps custom entries. No single action clears those too. |
+| G07 | Rewrite or delete any individual preset rule | Full | Reword any standard or package clause in place. Uncheck one to leave it out of the run and its image. |
+| G08 | Reset the entire rules list to defaults | Full | **Reset all rules** returns to Classic Nuzlocke and clears custom entries and wording. |
 
 ### Trainer and checkpoints
 
@@ -149,11 +149,11 @@ v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.t
 | T02 | Record play time and money | Full | Both live under Game alongside total time and Exp. Share. |
 | T03 | Use an external trainer portrait | Full | URL entry and preview are available. Shared or imported external images require a load action. |
 | T04 | Use built-in trainer portraits | Partial | Ten of eleven production keywords are available. Sun is missing. |
-| T05 | Track the game's badges or other checkpoints | Partial | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games have no equivalent progression set. |
-| T06 | Check and uncheck individual trainer milestones independently | Missing | Progress depends on fight outcomes. No standalone checklist for correcting an award. |
-| T07 | Create, rename and remove custom checkpoints | Missing | No reusable per-run checkpoint definitions. |
-| T08 | Select checkpoint art from the badge library, URL or device | Missing | No checkpoint image picker. |
-| T09 | Award checkpoints to a particular Pokémon | Partial | Badges and milestones are suggested text. They do not reference shared checkpoint definitions. |
+| T05 | Track the game's badges or other checkpoints | Full | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games can start from their base region’s set. |
+| T06 | Check and uncheck individual trainer milestones independently | Full | **Trainer → Checkpoints** checks or unchecks any badge without touching the log. |
+| T07 | Create, rename and remove custom checkpoints | Full | Add, rename, reorder and remove checkpoints of your own. |
+| T08 | Select checkpoint art from the badge library, URL or device | Partial | Choose from the badge, ribbon and Z-Crystal art, or upload an image. Web addresses are left out on purpose. |
+| T09 | Award checkpoints to a particular Pokémon | Partial | A Pokémon’s Badges and Milestones suggest the run’s checkpoints, but store text. |
 
 ### Party and boxes
 
@@ -169,10 +169,10 @@ v2 · [locations.ts](../src/locations.ts), [box.ts](../src/box.ts), [roster-drag
 | B04 | Choose a box wallpaper | Full | Ten built-in backgrounds and custom image URLs are available. |
 | B05 | Collapse and expand individual roster groups | Full | Disclosure controls work on Party and named boxes. |
 | B06 | Move Pokémon between party and storage by dragging or editing status | Full | Drag onto a group or choose Location. Empty boxes accept drops. |
-| B07 | Reorder Pokémon or set an explicit position | Missing | Party members occupy numbered slots. The UI fills gaps and retains box insertion order without an arbitrary position control. |
-| B08 | Reorder whole boxes | Missing | No drag handle or saved manual box order control. |
+| B07 | Reorder Pokémon or set an explicit position | Full | Drag between neighbors or press Alt with an arrow key. The party keeps the slots it fills. |
+| B08 | Reorder whole boxes | Partial | Edit box has Move up and Move down. No drag handle, and the first box stays first. |
 | B09 | Clear a box in one action | Missing | No bulk removal action. |
-| B10 | Delete a custom box after confirmation | Missing | No delete control or disposition choice for occupants. |
+| B10 | Delete a custom box after confirmation | Full | Edit box deletes after a confirmation. Its Pokémon move to the first box. |
 
 ### Pokémon details
 
@@ -183,19 +183,19 @@ v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | P01 | Add a catch and choose or change its species | Full | Catalog search, Dex number lookup, duplicate species and custom species work. The Dex number follows the species. |
-| P02 | Copy an individual Pokémon | Missing | No member duplicate command. Adding the same species again starts a blank record. |
-| P03 | Delete an arbitrary Pokémon | Missing | Undo can reverse a recent addition. There is no general delete action for an existing member. |
+| P02 | Copy an individual Pokémon | Full | Copy keeps every detail except the Soul Link. |
+| P03 | Delete an arbitrary Pokémon | Full | Delete asks once, removes the Pokémon's log entries, and undoes exactly. |
 | P04 | Set a nickname, gender and level, including one-step changes | Full | Supports male, female, neutral and unset, with levels 1–255. |
 | P05 | Set form, primary and secondary types and Tera type | Full | Catalog defaults can be overridden. Forms and custom values are accepted. |
 | P06 | Evolve directly or select a branch | Full | A sole evolution applies immediately. Multiple results open a chooser. |
-| P07 | Evolve according to regional form | Partial | The chooser uses species alone. Galarian Meowth should go directly to Perrserker and Alolan Meowth to Alolan Persian. |
+| P07 | Evolve according to regional form | Full | A form entered on a Pokémon decides its evolutions. Without one, every branch is offered. |
 | P08 | Record met location, met level and game of origin | Full | Editable encounter fields with location suggestions and origin stored separately from the current game. |
 | P09 | Record nature and ability | Full | Suggested values and free text work for custom games. |
-| P10 | Record a characteristic | Partial | Custom fields can retain the text. No dedicated characteristic field or suggestions. |
+| P10 | Record a characteristic | Partial | Custom fields can retain the text. Production has no field for it either. |
 | P11 | Record held item, capture ball and Wonder Trade counterpart | Full | Item, Ball and Traded for are editable. Artwork is tracked separately. |
 | P12 | Edit the four move slots and use move suggestions | Full | Reorderable tags retain the first four slots and support extra moves. Names and types follow the selected generation. |
-| P13 | Search the move catalog and add, retype or remove custom moves | Partial | Custom names work on members. No shared editable move-to-type catalog. |
-| P14 | Define custom types with colors and reuse them | Partial | Free text works on a member. No custom type registry, color controls or shared move mappings. |
+| P13 | Search the move catalog and add, retype or remove custom moves | Full | **Game → Types and moves** adds, retypes and removes moves for a run. They join the move suggestions and color the chips. |
+| P14 | Define custom types with colors and reuse them | Full | **Game → Types and moves** adds types with colors, or recolors the game’s. They color the editor and join the type suggestions. The image names types without coloring them. |
 | P15 | Mark shiny, egg, alpha, gift, MVP and hidden | Full | All six flags are stored. Hidden members stay in the roster and are omitted from the portrait. |
 | P16 | Mark a static encounter separately | Partial | Static is available as a method. It cannot coexist as a separate flag with another method. |
 | P17 | Record a cause of death and preserve death order | Partial | Fight deaths and Dead boxes support causes. Production also permits direct entry on other statuses and orders deaths for display. |
@@ -211,12 +211,12 @@ v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/journey.ts), [pokemon
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| L01 | See occupied and unused areas for the selected game | Partial | Guides for built-in games track catches and misses. Manual additions and custom games are not matched to areas. |
-| L02 | Keep a failed capture visible without showing a Pokémon in the result | Partial | Guided games support missed encounters. Hidden members elsewhere do not populate an area checklist. |
-| L03 | Filter locations by game and exclude gifts | Missing | No independent game or gift filter for the checklist. |
-| L04 | Switch between map order and alphabetical order | Missing | Each game follows its guide order. |
-| L05 | Hide areas and edit the exclusion list | Missing | Skipping a step leaves the encounter open. |
-| L06 | Add custom encounter areas to the checklist | Missing | A custom met location remains a field on the member. It does not add a trackable area. |
+| L01 | See occupied and unused areas for the selected game | Full | **Areas** lists every area for built-in and custom games. Catches in the timeline and Met at both count. |
+| L02 | Keep a failed capture visible without showing a Pokémon in the result | Full | Missed encounters, and Pokémon hidden from the image, show as missed. |
+| L03 | Filter locations by game and exclude gifts | Partial | **Ignore gifts** leaves gifts and trades out. The list always follows the run's own game, and Pokémon from another game don't count. |
+| L04 | Switch between map order and alphabetical order | Full | Route order or A to Z. |
+| L05 | Hide areas and edit the exclusion list | Full | Hide or show any area. Hidden ones leave the counts. |
+| L06 | Add custom encounter areas to the checklist | Full | Add areas by name. A Pokémon whose Met at matches fills one in. |
 
 ### Roster search and bulk editing
 
@@ -226,12 +226,12 @@ v2 · [locations.ts](../src/locations.ts), [add-pokemon.ts](../src/add-pokemon.t
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| Q01 | Search the existing roster and see matches in boxes | Missing | Species search adds new Pokémon. The active roster lacks a search field, match count, remembered query and search help. |
-| Q02 | Filter by fields, flags and numerical ranges | Missing | No roster filters for identity, form, gender, types, Tera, moves, held item, ability, nature, characteristic, game, flags, status, notes, level or met level. |
-| Q03 | Combine search terms with logic, grouping and wildcards | Missing | No query parser for conjunctions, alternatives, negation, quotes or patterns. |
+| Q01 | Search the existing roster and see matches in boxes | Full | Matches stay lit in their boxes with a count, and Enter steps through them. The search isn't remembered after a reload. |
+| Q02 | Filter by fields, flags and numerical ranges | Full | Fields cover identity, form, gender, types, Tera, moves, item, ability, nature, game, flags, status, notes, level and met level. v2 has no characteristic field. |
+| Q03 | Combine search terms with logic, grouping and wildcards | Full | Adjacent terms, OR, NOT, parentheses, quotes, ranges and wildcards. Mistakes are explained and leave everyone visible. |
 | Q04 | View a spreadsheet and edit cells across members | Partial | Spreadsheet Mode changes the presentation of the picker. Editing stays in the selected Pokémon panel. |
 | Q05 | Sort the spreadsheet by field in either direction | Full | [Spreadsheet Mode](../README.md#roster) sorts by name, species or level within each group. [Browser tests](../tests/team.browser.mjs) cover 300 catches, offline and live edits, keyboard use, reset, reload and unchanged saves and PNGs. |
-| Q06 | Download the roster as CSV | Missing | No CSV action. |
+| Q06 | Download the roster as CSV | Full | **Menu → Download as CSV**, with a column for each detail in use. |
 
 ### Type matchups and team planning
 
@@ -241,11 +241,11 @@ v2 · [analysis.ts](../src/red/analysis.ts), [generations.ts](../src/battle/gene
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| A01 | Use the game generation or choose Gen I–IX for matchups | Partial | Analysis derives the generation from the game. Only custom games expose the override. |
-| A02 | Count party weaknesses, resistances and immunities by type | Partial | Defensive multipliers are available per combatant. No team-wide counts or heat map. |
-| A03 | Include or exclude ability effects | Partial | Battle estimates can use recorded abilities. There is no switch for comparing team coverage with and without them. |
-| A04 | Browse a complete attacking-type versus defending-type chart | Partial | Analysis exposes individual defenses and attacker matchups. No standalone full matrix. |
-| A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Missing | A box can be the opponent. There is no provisional party or swap confirmation. |
+| A01 | Use the game generation or choose Gen I–IX for matchups | Partial | The full chart follows the game and switches between the three sets of rules. Your team’s matchups follow the game, or a custom game’s generation. |
+| A02 | Count party weaknesses, resistances and immunities by type | Full | The shield beside **Party** opens a chart with counts, colors and the biggest weak spots. |
+| A03 | Include or exclude ability effects | Full | **Count abilities** turns recorded abilities on or off in the team chart. |
+| A04 | Browse a complete attacking-type versus defending-type chart | Full | **Full chart** in Team types shows every attacking type against every defending type. |
+| A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Full | Take Pokémon out, bring in living ones from boxes, see each change, then confirm. Newcomers trade places with those leaving. |
 
 ### Images and uploads
 
@@ -271,18 +271,18 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | --- | --- | --- | --- |
 | R01 | Preview a live team, title and game while editing | Full | The portrait follows the active party and can show a run heading. |
 | R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
-| R03 | Show the trainer's identity, portrait, notes and game data in their own section | Partial | Trainer text is available through card tokens. No standalone trainer block or portrait. |
-| R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
-| R05 | Render earned and unearned badges with custom checkpoint art | Missing | Badge names on a member do not render the trainer's badge strip. |
-| R06 | Display rules above, below or inside the trainer section | Missing | The result has no rules section. |
-| R07 | Show Boxed and custom storage sections in box order | Missing | Only visible active party members are passed to the renderer. |
-| R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Missing | Dead storage is absent from the image. |
-| R09 | Show champions with their own sprite and layout options | Missing | Champs styling affects the roster only. |
-| R10 | Control density for each storage role and set boxed members per row | Missing | No independent compact Boxed, Dead or Champs layouts or row counts. |
+| R03 | Show the trainer's identity, portrait, notes and game data in their own section | Full | Trainer in Style adds the portrait, name, title, ID, times and money. Notes stay out, and web portraits aren't drawn. |
+| R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Partial | Style puts the trainer and badges above, left or right of the team. The column has a set width. |
+| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints with their uploaded images, unearned ones faded. Art from web addresses is left out on purpose. |
+| R06 | Display rules above, below or inside the trainer section | Full | Style puts the rules above or below the team, or with the trainer. |
+| R07 | Show Boxed and custom storage sections in box order | Full | Boxes in Style draws each box in order, with names and levels. Otherwise a strip below the team shows up to 18 boxed Pokémon. |
+| R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Partial | Fallen in Style lists the lost in order of death, with place and cause, in grayscale. No color option. |
+| R09 | Show champions with their own sprite and layout options | Partial | Champs appear as their own box or strip group. No separate sprite or layout options. |
+| R10 | Control density for each storage role and set boxed members per row | Partial | Choose the strip or full sections for storage and the fallen. Rows can be changed only with custom CSS. |
 | R11 | Show linked partners with a configurable label | Partial | A custom line can show a stored name. No linked partner lookup or dedicated label setting. |
 | R12 | Show game of origin as a badge or background separately on team and storage | Partial | Origin is a selectable text field. No independent badge and color treatments by section. |
 | R13 | Select met location format and visibility of imported details | Missing | Field toggles and tokens cover manual details. Old location formatting and save metadata display are absent. |
-| R14 | Set image width and height or let height grow with content | Partial | The 1,440 by 1,080 base grows for expanded fields and scales very tall output. No user-defined canvas size. |
+| R14 | Set image width and height or let height grow with content | Full | Style has five sizes and takes others. The height is a minimum, and the image grows with its content. |
 | R15 | Click a team image to select the corresponding Pokémon for editing | Full | Clicking or tapping a Pokémon, including those in the bench strip, selects it and scrolls the editor to it when needed. Works with custom CSS and in the Soul Link layout. |
 
 ### Templates and style controls
@@ -294,7 +294,7 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | Y01 | Choose from the production template library | Partial | Blank, Cards, Compact, Compact with Icons, Default Dark, Default Light, Generations, Generations Classic and Hexagons have no verified equivalents. Classic is the only built-in v2 preset. Players can also save their own themes. |
-| Y02 | Set background, accent and header colors | Partial | Background, card, text and accent controls exist. Header color needs CSS. |
+| Y02 | Set background, accent and header colors | Full | Background, card, text, accent and header each have a color. |
 | Y03 | Use and tile a background image | Partial | CSS can use embedded data and repeating backgrounds. No background picker, URL field or tile toggle. |
 | Y04 | Choose fonts by family or use the GBA font | Partial | Four font presets and CSS system fonts. No dedicated GBA option or free-form font field. |
 | Y05 | Choose round or square artwork and automatic or pixelated rendering | Partial | Card radius and art presets exist. Image clipping and smoothing lack independent controls. |
@@ -302,7 +302,7 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 | Y07 | Choose standard, Sugimori, Dream World, Shuffle or TCG art | Partial | Portrait, illustration and sprite modes exist. No direct source selector covering all five. |
 | Y08 | Use sprite mode and scale sprites | Partial | The Sprites art setting is available. Size overrides require CSS. |
 | Y09 | Switch gradient backgrounds and source colors from accent, game or typing | Partial | Accent colors, game variables and type selectors are available to CSS. No automatic type or origin mode. |
-| Y10 | Choose horizontal or vertical move layout | Partial | Moves can be displayed. There is no moves-only orientation switch. |
+| Y10 | Choose horizontal or vertical move layout | Full | Moves can be one line, a list or type-colored pairs. |
 | Y11 | Apply custom CSS to preview and PNG | Partial | Both support CSS. Existing selectors, external resources and layout-dependent styles need migration to the isolated v2 result. |
 
 ### Run statistics
@@ -313,13 +313,13 @@ v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/journey.ts), [inde
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| N01 | Toggle run statistics on the image | Missing | Card stats describe a single Pokémon. No run summary is rendered. |
-| N02 | Calculate average levels overall and per status | Missing | No aggregate across visible members or boxes. |
-| N03 | Set a level cap and identify over-level Pokémon | Partial | Guides provide fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
-| N04 | Rank common causes of death | Missing | Causes are stored individually. |
-| N05 | Rank common Pokémon types | Missing | Matchup calculations do not count the run's types. |
-| N06 | Count shinies caught | Missing | Only per-member flags are present. |
-| N07 | Add and remove custom statistic labels and values | Missing | No run-level stat list. |
+| N01 | Toggle run statistics on the image | Full | Record in Style counts Pokémon, fallen, fights, shinies and the party's average level. |
+| N02 | Calculate average levels overall and per status | Full | **Trainer → Run stats** lists the overall, party and box averages. |
+| N03 | Set a level cap and identify over-level Pokémon | Full | Any cap from 1 to 255, with living Pokémon over it listed. Guides show their own fight caps separately. |
+| N04 | Rank common causes of death | Partial | Ranked in Run stats and the API. Not drawn on the image. |
+| N05 | Rank common Pokémon types | Partial | Ranked in Run stats and the API. Not drawn on the image. |
+| N06 | Count shinies caught | Full | Record counts visible shinies. |
+| N07 | Add and remove custom statistic labels and values | Full | One **Label: value** on each line. They join Record on the image and import from v1. |
 
 ### Editor, export and help
 
@@ -335,8 +335,8 @@ v2 · [index.html](../src/index.html), [sidebar.ts](../src/sidebar.ts), [navigat
 | E04 | Zoom, pan and reset the result | Full | Floating controls, drag, wheel, pinch, double-click and focused keyboard actions. |
 | E05 | Download the entire current image at any preview zoom | Full | Browser tests cover complete PNG output, extended party fields, custom CSS and offline edits. Missing content is tracked in R and N. |
 | E06 | Preview and save the result on a phone | Partial | Responsive panels and touch gestures exist. The dedicated mobile result view and Android download flow need device verification. |
-| E07 | Use keyboard commands across the editor | Partial | Save, undo, redo and preview navigation work. Most production actions lack global bindings, including roster navigation, moving members, file actions and dialogs. |
-| E08 | Inspect, rebind and reset keyboard shortcuts | Missing | No shortcut editor or per-binding and global resets. |
+| E07 | Use keyboard commands across the editor | Full | Production’s actions have the same keys, except Type Matchups opens Team types and Mass Editor opens Spreadsheet Mode. Areas, sidebars and Nuzlockes have keys too. |
+| E08 | Inspect, rebind and reset keyboard shortcuts | Full | **Menu → Keyboard shortcuts**, or ?, lists every key. Change one, turn it off, or reset one or all. Kept on this device. |
 | E09 | Read release notes from the version button | Full | The dialog lists v2 beta releases. |
 | E10 | View credits and attribution | Full | The menu opens credits and the fan project disclaimer. |
 | E11 | Submit a bug or feature request with an optional save attachment | Missing | No in-app report form or submission workflow. |

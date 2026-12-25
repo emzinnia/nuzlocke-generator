@@ -1,0 +1,79 @@
+#roster-search {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 8px;
+}
+#roster-search input {
+  width: 100%;
+  height: 32px;
+  font-size: 13px;
+}
+#roster-search > button {
+  grid-area: 1 / 3;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-weight: 600;
+}
+#roster-search output {
+  grid-area: 1 / 2;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#roster-search output:empty {
+  display: none;
+}
+#roster-search.wrong output {
+  grid-area: 2 / 1 / auto / -1;
+  white-space: normal;
+  color: light-dark(#9d3829, #ffab9c);
+}
+#search-help {
+  position: fixed;
+  margin: 0;
+  width: min(330px, calc(100vw - 24px));
+  padding: 14px;
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--popup-shadow);
+  font-size: 13px;
+}
+#search-help p {
+  margin: 0 0 10px;
+}
+#search-help div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#search-help div button {
+  width: auto;
+  height: auto;
+  padding: 4px 8px;
+  font: 12px/1.5 monospace;
+}
+#picker:not(.sheet) button.miss:not([aria-pressed="true"], :focus-visible) {
+  opacity: .22;
+}
+#picker:not(.sheet) button.miss img {
+  filter: grayscale(1);
+}
+#picker.sheet button.miss,
+#picker.sheet .no-match {
+  display: none;
+}
+@media (min-width: 800px) {
+  #sheet-dialog #roster-panel {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  #sheet-dialog #roster-search { grid-column: 1 / -1; margin: 0; }
+  #sheet-dialog #picker { grid-area: 4 / 1; }
+  #sheet-dialog #member-form { grid-area: 3 / 2 / 5; }
+}

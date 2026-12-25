@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { createClient, NuzlockeError } from "../api/client.mjs";
 import assert from "node:assert/strict";
@@ -113,6 +115,17 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   await send("box", { name: "Champs", boxId, style: { background: "sky", inheritFrom: "Champs" } });
   const { id: other } = await send("add", { species: "Eevee", destination: boxId });
   await send("set", { member: other, field: "slot", value: "party" });
+  const { id: twin } = await send("duplicate", { member: other });
+  await send("order", { member: twin, before: member });
+  assert.deepEqual([run.members.find((m) => m.id === twin).slot, run.members[0].slot], [1, 2]);
+  await send("remove", { member: twin });
+  await post(path + "/commands", { revision: run.revision, action: "remove", member: twin }, 404);
+  const { id: spare } = await send("box", { name: "Spare" });
+  await send("order", { boxId: spare, before: boxId });
+  await send("remove", { boxId: spare });
+  assert.deepEqual(run.boxes.map((b) => b.name), ["Box 1", "Champs"]);
+  await send("update", { trainer: [{ key: "money", value: "500" }] });
+  assert.equal(run.trainer.money, "500");
   const scan = await post(path + "/analysis", { step: "Brock" });
   assert.equal(scan.matchups.length, 6);
   assert.ok(scan.matchups[0].deal[0].damage.max > 0);
@@ -565,4 +578,181 @@ test("ROM hacks run over HTTP like any other game", async (t) => {
   assert.equal(rules.engine, "radical-red");
   assert.equal(opponents.length, 6);
   assert.equal(plan.opponents.length, 6);
+});
+
+test("a v1 backup converts over HTTP and imports run by run", async (t) => {
+  const { client, request } = await fixture(t);
+  const state = { game: { name: "FireRed" }, pokemon: [{ species: "Pidgey", status: "Team", level: 4 }], nuzlockes: { currentId: "", saves: [{ id: "x", data: "{" }] } };
+  const before = (await client.list()).length;
+  const { runs, skipped } = await client.readV1(JSON.stringify(state));
+  assert.deepEqual([runs.length, skipped.length, runs[0].game, runs[0].party], [1, 1, "FireRed", 1]);
+  assert.equal((await client.list()).length, before);
+  const { run } = await client.importRun(runs[0].file);
+  assert.equal(run.members[0].species, "Pidgey");
+  await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
+  await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});
+
+test("a save from the games converts over HTTP and imports", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/ruby.sav.gz", import.meta.url)));
+  const found = await client.readGameSave(bytes, { game: "sapphire", boxes: { 1: "Dead" } });
+  assert.deepEqual([found.game, found.party, found.boxed, found.trainer.name, found.boxes.length], ["sapphire", 6, 27, "Noky", 2]);
+  const { run } = await client.importRun(found.file);
+  assert.equal(run.members.filter((m) => m.box === run.boxes.find((b) => b.name === "Dead").id).length, found.boxes[0].count);
+  assert.equal((await client.readGameSave(bytes, { fileName: "ruby.sav" })).game, "ruby");
+  for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
+    await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));
+  await assert.rejects(client.readGameSave(new Uint8Array(9)), (e) => e.status === 422);
+});
+
+test("a newer save updates a run over HTTP as one command", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/ruby.sav.gz", import.meta.url)));
+  let { run } = await client.importRun((await client.readGameSave(bytes)).file);
+  assert.equal((await client.readSaveUpdate(run.id, bytes)).command, undefined);
+  const [first, second] = run.members;
+  ({ run } = await client.command(run, { action: "set", member: first.id, field: "level", value: 9 }));
+  ({ run } = await client.command(run, { action: "remove", member: second.id }));
+  const { changed, added, missing, command } = await client.readSaveUpdate(run.id, bytes);
+  assert.deepEqual([changed[0].changes, added, missing], [["Lv. 9 → 60"], [second.name], []]);
+  ({ run } = await client.command(run, command));
+  assert.equal(run.members.find((m) => m.id === first.id).level, 60);
+  assert.equal(run.members.filter((m) => m.slot).length, 6);
+  assert.equal(run.members.find((m) => m.name === second.name).slot, second.slot);
+  // A plain batch works too, and anything unknown is refused.
+  ({ run } = await client.command(run, { action: "update", members: [{ id: first.id, values: { level: 61, notes: "Hi" } }] }));
+  assert.deepEqual([run.members[0].level, run.members[0].details.notes], [61, "Hi"]);
+  for (const bad of [{}, { members: [{ id: crypto.randomUUID(), values: { level: 2 } }] }, { members: [{ id: first.id }] }, { members: 3 }, { members: [{ id: first.id, values: { level: 2 }, base: "" }] }, { trainer: [{ key: "x", value: "1" }] }])
+    await assert.rejects(client.command(run, { action: "update", ...bad }), (e) => e.status >= 400 && e.status < 500, JSON.stringify(bad));
+  const other = await client.create({ title: "Other", game: "red" });
+  await assert.rejects(client.readSaveUpdate(other.run.id, bytes), (e) => e.status === 422);
+});
+
+test("checkpoints correct badges and add goals over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Goals", game: "firered" });
+  assert.equal((await client.checkpoints(run.id)).checkpoints.length, 8);
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: "[x] Boulder Badge\nNo items | legend-ribbon" }));
+  const { checkpoints } = await client.checkpoints(run.id);
+  assert.deepEqual(checkpoints[0], { name: "Boulder Badge", step: "Brock", badge: "Boulder", earned: true, custom: false, corrected: true });
+  assert.deepEqual(checkpoints[8], { name: "No items", earned: false, icon: "legend-ribbon", custom: true, corrected: false });
+  // Naming every badge puts the run's own among them.
+  const lines = checkpoints.slice(0, 8).map((c) => "[-] " + c.name);
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: ["[x] Boulder Badge", "[ ] No items", ...lines.slice(1)].join("\n") }));
+  const moved = (await client.checkpoints(run.id)).checkpoints;
+  assert.deepEqual([moved[1].name, moved[0].corrected, moved[2].corrected, moved.length], ["No items", true, false, 9]);
+  const guide = await client.guide(run.id);
+  assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Brock"]);
+});
+
+test("a run's own types and moves are read and set over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Types", game: "firered" });
+  ({ run } = await client.command(run, { action: "trainer", key: "types", value: "Cosmic #8b6fd1" }));
+  ({ run } = await client.command(run, { action: "trainer", key: "moveTypes", value: "Star Fall | Cosmic" }));
+  assert.deepEqual(await client.customTypes(run.id), { revision: run.revision, types: [{ name: "Cosmic", color: "#8b6fd1" }], moves: [{ name: "Star Fall", type: "Cosmic" }] });
+});
+
+test("checkpoint images are set over HTTP, and anything else is refused", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Art", game: "red" });
+  const png = "data:image/png;base64," + readFileSync(new URL("../src/img/checkpoints/boulder-badge.png", import.meta.url), "base64");
+  ({ run } = await client.command(run, { action: "trainer", key: "pictures", value: "gary | " + png }));
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: "[ ] Beat Gary | own/gary" }));
+  assert.equal((await client.checkpoints(run.id)).checkpoints.at(-1).icon, "own/gary");
+  assert.equal(run.trainer.pictures, "gary | " + png);
+  await assert.rejects(client.command(run, { action: "trainer", key: "pictures", value: "gary | https://example.com/a.png" }), (e) => e.status === 422);
+});
+
+test("the type chart is read for any generation over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { gen, types, factors } = await client.typeChart({ gen: 1 });
+  const hit = (a, b) => factors[types.indexOf(a)][types.indexOf(b)];
+  assert.deepEqual([gen, types.length, hit("Ghost", "Psychic"), hit("Water", "Fire"), hit("Normal", "Rock")], [1, 15, 0, 2, 0.5]);
+  const later = await client.typeChart();
+  assert.deepEqual([later.gen, later.types.length, later.types.includes("Fairy")], [9, 18, true]);
+  assert.equal((await client.typeChart({ gen: 3 })).types.length, 17);
+  await assert.rejects(client.typeChart({ gen: 12 }), (e) => e.status === 422);
+});
+
+test("rules can be reworded and reset over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Rules" });
+  const { classicRules } = await client.catalog();
+  ({ run } = await client.command(run, { action: "rules", rules: { ...classicRules, notes: "No gifts", wording: { faint: "Released on fainting" } } }));
+  assert.equal((await client.get(run.id)).rules.wording.faint, "Released on fainting");
+  await assert.rejects(client.command(run, { action: "rules", rules: { ...classicRules, wording: { nope: "x" } } }));
+  ({ run } = await client.command(run, { action: "rules", rules: classicRules }));
+  assert.deepEqual(run.rules, classicRules);
+});
+
+test("a run goes to v1's format and back over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Back", game: "crystal", trainer: { name: "Kris" } });
+  ({ run } = await client.command(run, { action: "add", species: "Totodile", level: 9, name: "Snap" }));
+  const { text, notes } = await client.writeV1(run.id);
+  assert(Array.isArray(notes) && notes.length);
+  const { runs, skipped } = await client.readV1(text);
+  assert.deepEqual([skipped, runs.length, runs[0].game], [[], 1, "Crystal"]);
+  const back = (await client.importRun(runs[0].file)).run;
+  assert.deepEqual([back.title, back.game, back.trainer.name, back.members[0].name], ["Back", "crystal", "Kris", "Snap"]);
+});
+
+test("Showdown teams read and write over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Paste", game: "emerald" });
+  const { pokemon, skipped } = await client.readTeam(run.id, "Mud (Marshtomp) @ Oran Berry\nLevel: 18\n- Mud Shot\n\nNobody");
+  assert.equal(skipped.length, 1);
+  const [{ notes, ...set }] = pokemon;
+  ({ run } = await client.command(run, { action: "add", ...set }));
+  assert.equal(run.members.at(-1).details.item, "Oran Berry");
+  assert.match(await client.writeTeam(run.id), /Mud \(Marshtomp\) @ Oran Berry\nLevel: 18\n- Mud Shot/);
+  await assert.rejects(client.readTeam(run.id, 4), (e) => e.status === 422);
+});
+
+test("search and CSV read over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ title: "Find", game: "emerald" });
+  await client.command(run, { action: "add", species: "Mudkip", level: 5 });
+  const found = await client.search(run.id, "type:water level<10");
+  assert.equal(found.total, run.members.length + 1);
+  assert.equal(found.members.length, 1);
+  assert.equal((await client.search(run.id, "")).members.length, found.total);
+  await assert.rejects(client.search(run.id, "typ:water"), (e) => e.status === 422 && /Try type/.test(e.message));
+  assert.match(await client.csv(run.id), /\r\n[^,]+,Mudkip,Mudkip,5,Water/);
+});
+
+test("team types read over HTTP without changing the run", async (t) => {
+  const { client } = await fixture(t);
+  const before = await client.get("red");
+  const { rows, members } = await client.types("red");
+  assert.equal(rows.length, 15);
+  assert.equal(members.length, before.members.filter((m) => m.slot).length);
+  const [one] = before.members;
+  assert.deepEqual((await client.types("red", { party: [one.id], abilities: false })).members.map((m) => m.id), [one.id]);
+  await assert.rejects(client.types("red", { party: ["nope"] }), (e) => e.status === 404);
+  assert.equal((await client.get("red")).revision, before.revision);
+});
+
+test("run stats read over HTTP and follow the level cap", async (t) => {
+  const { client } = await fixture(t);
+  let run = await client.get("red");
+  ({ run } = await client.command(run, { action: "trainer", key: "levelCap", value: "8" }));
+  ({ run } = await client.command(run, { action: "trainer", key: "stats", value: "Wipes: 2" }));
+  const stats = await client.stats("red");
+  assert.equal(stats.cap, 8);
+  assert(stats.over.every((m) => m.level > 8) && stats.over.length > 0);
+  assert.deepEqual(stats.custom, [{ label: "Wipes", value: "2" }]);
+  for (const value of ["0", "256", "ten", "1.5"])
+    await assert.rejects(client.command(run, { action: "trainer", key: "levelCap", value }), (e) => e.status === 422, value);
+});
+
+test("encounter areas read over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { areas, total, caught, missed, open } = await client.areas("red");
+  assert.equal(total, caught + missed + open);
+  assert.equal(areas[0].name, "Route 1");
+  assert((await client.areas("red", { gifts: false })).total < total);
+  await assert.rejects(client.areas("red", { gifts: "maybe" }), (e) => e.status === 422);
 });

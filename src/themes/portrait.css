@@ -4,8 +4,8 @@
   min-height: 0;
 }
 .result {
-  width: 1440px;
-  height: 1080px;
+  width: var(--width);
+  height: var(--height);
   padding: 54px 64px;
   background: var(--background);
   color: var(--ink);
@@ -292,7 +292,7 @@
    card in that row, including wrapped custom values. */
 .result.expanded {
   height: auto;
-  min-height: 1080px;
+  min-height: var(--height);
 }
 .expanded .party {
   flex: 1 0 auto;
@@ -448,4 +448,264 @@
 }
 .rows .numbers b {
   font-size: 20px;
+}
+
+/* Optional parts of the run around the team. The image grows to fit them. */
+.result.sections {
+  height: auto;
+  min-height: var(--height);
+}
+.sections:not(.expanded) .party {
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(390px, 1fr);
+  grid-template-rows: none;
+}
+.sections:not(.expanded).rows .party {
+  grid-auto-rows: minmax(250px, 1fr);
+}
+.about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+}
+.trainer {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 100%;
+}
+.trainer-portrait {
+  width: 108px;
+  height: 108px;
+  flex: none;
+  object-fit: cover;
+  object-position: top;
+  border-radius: var(--radius);
+}
+.trainer-name {
+  font-size: 40px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.trainer-title {
+  font-size: 28px;
+  font-weight: normal;
+  opacity: 0.75;
+}
+.trainer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  margin-top: 8px;
+  font-size: 25px;
+}
+.trainer-facts span,
+.record span {
+  opacity: 0.7;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  /* Eight to a line, so Johto's and Kanto's badges stack. */
+  max-width: 578px;
+}
+.badge {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+.badge.unearned {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 48px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.record b {
+  font-size: 34px;
+}
+.section-title {
+  font-size: 28px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.section-title span {
+  font-weight: normal;
+  opacity: 0.7;
+}
+.boxes {
+  display: grid;
+  gap: 26px;
+}
+.box,
+.fallen {
+  padding-top: 26px;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.stored {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin-top: 16px;
+}
+.fallen .stored {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stored-pokemon {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fallen .stored-pokemon {
+  align-items: start;
+}
+.stored-pokemon i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 68px;
+  height: 68px;
+}
+.stored-pokemon div {
+  min-width: 0;
+  font-size: 22px;
+  line-height: 1.3;
+}
+.stored-pokemon :is(b, span) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.stored-pokemon b {
+  font-size: 25px;
+}
+.stored-pokemon span {
+  opacity: 0.75;
+}
+.rules {
+  padding-top: 26px;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  font-size: 25px;
+  line-height: 1.35;
+}
+.rules-title {
+  font-size: 28px;
+  font-weight: bold;
+}
+.rules ul {
+  columns: 2;
+  column-gap: 48px;
+  margin: 12px 0 0;
+  padding: 0 0 0 26px;
+}
+.rules li {
+  break-inside: avoid;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+/* A color behind the title, trainer and badges, out to the edges. */
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  flex: none;
+  margin: -54px -64px 0;
+  padding: 44px 64px;
+  background: var(--header);
+  color: var(--header-ink);
+  --ink: var(--header-ink);
+  --accent: var(--header-ink);
+  --background: var(--header);
+}
+.band .game {
+  color: inherit;
+  opacity: 0.8;
+}
+/* Trainer and badges in a column beside the team. */
+.beside {
+  flex: 1 0 auto;
+  display: flex;
+  gap: 40px;
+}
+.aside-right .beside {
+  flex-direction: row-reverse;
+}
+.beside .team {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+.beside .about {
+  flex: none;
+  width: 300px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: start;
+  gap: 36px;
+}
+.beside .trainer {
+  flex-direction: column;
+  align-items: start;
+}
+.beside .trainer-portrait {
+  width: 200px;
+  height: 200px;
+}
+.beside .trainer-facts {
+  display: grid;
+}
+.about .rules {
+  flex: 1 1 100%;
+}
+.beside .about .rules {
+  flex: none;
+}
+.beside .about .rules ul {
+  columns: 1;
+}
+.beside .stored,
+.beside .fallen .stored {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.move-list .move {
+  display: block;
+}
+.facts .move-colors {
+  gap: 8px;
+}
+.move-colors .value {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.move-colors .move {
+  display: grid;
+  place-content: center;
+  padding: 5px 8px;
+  border-radius: min(8px, var(--radius));
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: center;
+}
+/* Two by three in a tall image, with larger art. */
+.upright .party {
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+.upright.expanded .party {
+  grid-template-rows: repeat(3, auto);
+}
+.upright.expanded:not(.rows) .art {
+  height: 210px;
 }

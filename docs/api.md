@@ -21,6 +21,38 @@ console.log(next.next, next.nextBoss, next.cap);
 
 Pass the latest returned run to each `command(run, input, key?)`. The client supplies its revision. Methods `create(options, key?)`, `command` and `importRun(bytes, key?)` generate a unique key per call by default. Pass your own persisted key to retry after a network error. `NuzlockeError` exposes the HTTP `status` and `key` on server rejection. Other methods are `info()`, `catalog()`, `list()`, `get(id)`, `history(id, after?)`, `guide(id)`, `roster(id)`, `analysis(id, input)` and `exportRun(id)`. Files use `Uint8Array`.
 
+<a id="game-saves"></a>**Saves from the games.** Read one, choose where its PC boxes go, then import it:
+
+```js
+const bytes = await readFile("ruby.sav");
+const { boxes } = await api.readGameSave(bytes, { fileName: "ruby.sav" });
+const { file } = await api.readGameSave(bytes, { game: "ruby", boxes: { 1: "Dead", 2: "own" } });
+const { run } = await api.importRun(file);
+```
+
+`game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a `file`, and `boxes` as `{number, count, names}`. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
+
+To update a run from a newer save, read what changes and send the command it gives:
+
+```js
+const { changed, added, missing, command } = await api.readSaveUpdate(run.id, bytes, { boxes: { 1: "Dead" } });
+if (command) ({ run } = await api.command(run, command));
+```
+
+`changed` lists `{id, name, changes}`, and `added` and `missing` are names. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
+
+<a id="v1-saves"></a>**Saves from the original generator.** One backup can hold many runs, so read it first and import the ones you want:
+
+```js
+const { runs, skipped } = await api.readV1(await readFile("nuzlocke.json", "utf8"));
+for (const run of runs) {
+  console.log(run.title, run.notes);
+  await api.importRun(run.file);
+}
+```
+
+See [what carries over](v1-saves.md). HTTP requests stop at 4 MiB. The editor and `window.nuzlocke.v1` have no limit.
+
 ## First run with HTTP
 
 This example creates a separate Red run, sets the starter's nickname and downloads a portable save. Save it as `example.mjs` and run it with Node 24.
@@ -56,18 +88,31 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET / | API version, app release, routes and command field names |
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
+| GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. The browser API’s `typeChart(gen?)` starts from the run’s own generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
+| POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
+| POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
+| POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/areas | [Encounter areas](#areas) in route order, with what the run did in each. |
+| GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
+| GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
+| GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
+| GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
+| GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
+| GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
+| POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 | GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
@@ -83,6 +128,83 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
+
+Add or hide areas through `trainer`, one name on each line. Each command replaces the whole list:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "areas", value: "Secret Grove" }));
+({ run } = await api.command(run, { action: "trainer", key: "hiddenAreas", value: "Route 1\nRoute 2" }));
+```
+
+The browser API has `areas(options)`.
+
+<a id="checkpoints"></a>**Checkpoints.** `checkpoints` lists the game's badges and the run's own, in the order shown. Each has a `name`, `earned`, and `custom` and `corrected` flags. Badges add the `step` that awards them. Your own can have an `icon`.
+
+Set them through `trainer`, one on each line as `[x] Name | icon`. The mark and icon are optional. A line with a badge's name says whether it was earned, whatever the timeline says. The command replaces the whole list:
+
+```js
+const value = "[x] Boulder Badge\n[ ] Beat it with no items | legend-ribbon";
+({ run } = await api.command(run, { action: "trainer", key: "checkpoints", value }));
+```
+
+Badges come first, in the game's order, then your own. To change the order, name every badge in the list, using `[-] Name` for a badge that should keep following the timeline. Everything then goes where the list has it. For example, in a game with two badges, `"[-] First Badge\n[ ] Beat the rival\n[-] Second Badge"` puts the rival between them.
+
+An icon is the name of a file in `src/img/checkpoints`, without its ending, or `own/name` for one of the run's images. Set those through the trainer field `pictures`, one on each line as `name | data:image/png;base64,…`. Names use lowercase letters, digits and hyphens. Each is a PNG or WebP of up to 256 × 256 pixels and 12,000 characters. A missing image shows a ribbon. Corrections change `earned` in the guide and which badges the image fades. They don't change the next fight or its cap, which follow the timeline.
+
+<a id="custom-types"></a>**Types and moves.** `customTypes` returns `types` as `{name, color}` and `moves` as `{name, type}`. Naming one from the game changes it for this run. Set each list through `trainer`, one on each line:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "types", value: "Cosmic #8b6fd1" }));
+({ run } = await api.command(run, { action: "trainer", key: "moveTypes", value: "Star Fall | Cosmic" }));
+```
+
+They color the editor and join its suggestions. Analysis and team types still use the game’s own data.
+
+<a id="stats"></a>**Run stats.** `stats` returns `average` and `levels` (per party and box), `cap` with the living Pokémon `over` it, `causes` and `types` as `{name, count}` from most to least common, `shiny`, and `custom` as `{label, value}`. Pokémon hidden from the image count only toward `causes`. Set the cap and custom stats through `trainer`:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "levelCap", value: "50" }));
+({ run } = await api.command(run, { action: "trainer", key: "stats", value: "Wipes: 2\nFavorite: Pip" }));
+const { over, causes } = await api.stats(run.id);
+```
+
+The browser API has `stats()`.
+
+<a id="types"></a>**Team types.** Send `{}` for the party, or `{"party": [member IDs]}` to try up to six others. `abilities` (default true) counts recorded abilities such as Levitate. Returns `gen`, `members` and one row per attacking type: `factors` in member order (`null` when unknown), counts of `weak`, `resist` and `immune`, and `best`, the team's strongest hit on that type as `{member, move, factor}`. Members without recorded moves use likely level-up moves and have `estimatedMoves: true`. To save a swap, send `set` commands for `slot`.
+
+```js
+const { rows } = await api.types(run.id, { party: ids });
+rows.filter((r) => r.weak > r.resist + r.immune).map((r) => r.type);
+```
+
+The browser API has `await types(options)`.
+
+<a id="search"></a>**Search.** Words match the start of any word in a name or species. `field:value` looks in one field:
+
+| Kind | Fields |
+| --- | --- |
+| Text | `name`, `species`, `type`, `tera`, `move`, `item`, `ability`, `nature`, `gender`, `form`, `box` (or `box:party`), `game`, `met`, `method`, `ball`, `status`, `linked`, `notes` |
+| Number | `level`, `metlevel`, `friendship`, with `:`, `!=`, `>`, `>=`, `<`, `<=` or a range such as `level:10..20` |
+| Yes or no | `shiny`, `egg`, `gift`, `alpha`, `mvp`, `hidden` |
+
+Terms side by side must all match. Use `|` or `OR` for either, `!`, `-` or `NOT` to exclude, parentheses to group, quotes for spaces, and `*` or `?` as wildcards. A search that can't be read returns 422 with the reason. The limit is 200 characters.
+
+```js
+const { members } = await api.search(run.id, "(type:water | type:ice) level>=30 !box:dead");
+const csv = await api.csv(run.id);
+```
+
+<a id="showdown"></a>**Showdown teams.** `writeTeam` gives the party as text for Pokémon Showdown. `readTeam` reads such text and adds nothing. Each entry in `pokemon` has a `species`, `name`, `level`, `details` and `notes`, and `skipped` lists blocks that couldn't be read. A set without a level is 100, as on Showdown. In a strict run, details the game doesn't have are left out and named in `notes`.
+
+```js
+const { pokemon } = await api.readTeam(run.id, pasted);
+for (const { notes, ...set } of pokemon) ({ run } = await api.command(run, { action: "add", ...set }));
+const text = await api.writeTeam(run.id);
+```
+
+Over HTTP, `GET` returns `{text}` and `POST` takes `{text}`. The browser API has `await readTeam(text)` and `await writeTeam()` for the open run.
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 
@@ -241,6 +363,26 @@ if (ask) await mine.command(current, { action: "set", member: ask.member, field:
 
 **Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
 
+<a id="image-sections"></a>**Image sections.** The style's `sections` lists the parts of the run to draw around the team: `trainer`, `badges`, `boxes`, `fallen`, `record` and `rules`, in any order. Older styles have none, and `[]` removes them.
+
+```js
+await api.command(run, { action: "style", style: { sections: ["trainer", "badges", "rules"] } });
+```
+
+Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. Boxes draws each box that has Pokémon, in box order. Fallen lists the lost in the order the log records them, with the place and cause. Either one replaces its part of the strip under the team. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.boxes`, `.box[data-box]`, `.fallen`, `.stored-pokemon`, `.record` or `.rules`.
+
+<a id="image-layout"></a>**Image layout.** These settings are optional, and Soul Link ignores them:
+
+| Setting | Values |
+| --- | --- |
+| `aside` | `Top`, `Left` or `Right` of the team, for the trainer and badges |
+| `rules` | `Below` or `Above` the team, or with the `Trainer` |
+| `band`, `header` | Whether the header has a color of its own, and which. Its text turns black or white to suit. |
+| `moves` | `Line`, `List` or `Colors`, which uses the run’s [types](#custom-types) |
+| `width`, `height` | 1,080–2,400 and 720–2,400 pixels. The height is the least the image can be. It grows for its content. |
+
+An image more than 1.15 times as tall as it is wide has two columns. In custom CSS, target `.band`, `.beside`, `.move[data-type]` or `.upright`.
+
 **Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
 
 ```js
@@ -262,15 +404,19 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | delete / restore | Move to or from Trash. Deletion is reversible. |
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
-| rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. |
-| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail` and `css`. Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
+| rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. Optional `wording` replaces the text of built-in rules, by rule key or clause index, up to `catalog.maxWording` characters each: `{"faint": "Fainted Pokémon are released", "3": "…"}`. A reworded rule works the same. To reset every rule, send `catalog.classicRules`. |
+| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, [`sections`](#image-sections) and the [layout settings](#image-layout). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
-| add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
+| add | `species`, optional numeric `level`, `name`, `details` (any [catalog](#http-contract) details but `linkedId`) and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
 | set | `member` ID, `field`, `value`, and optional `link` with `linkedTo` (see [Soul Link](#soul-link)). Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
-| evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
+| evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| update | Any of `members`, `added`, `boxes`, `entries` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 to 6 or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
+| duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
+| remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
+| order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |
 | reverse | `ref` is an accepted edit ID in this run. Undo consumes the reference. Reverse the returned edit ID to redo. Overlapping changes can block a reversal. |
 
 Example for a guided catch after reading the run and the guide.
@@ -335,6 +481,11 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
+| `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
+| `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
+| `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
+| `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
+| `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
 | `sync()`, `subscribe(listener)` | Read status, connected count, `people`, confirmed server snapshot, pending conflict and `canKeep`. Each person has `id`, `name`, `role` (`owner`, `editor` or `viewer`), `icon` and `shiny` once they chose a Pokémon, `self` on your own connection and, for owners, the guest's `run` and `share`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
@@ -361,6 +512,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
+| `shortcuts(keys?)` | List this device’s keyboard shortcuts as `{id, name, key, default}`. Pass `{next: "X", search: ""}` to change or turn off some and return the rest to their defaults, or `{}` to reset all. Letters are uppercase, with `Shift+` before shifted ones. A shared or unusable key throws 422. |
 | `boxesHeight(value?)` | `window.nuzlocke.v1.boxesHeight(220)` sets and returns pixels for this page (80–75% of viewport height, minimum 80). Omit to read; `null` restores automatic sizing and returns `null`. Non-finite or nonnumeric values other than `null` throw `ApiError`. |
 | `panel(name, options?)` | Read or change `details` or `timeline`. Supply `{collapsed,size}` or either key. Size is clamped to the current layout. |
 | `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |

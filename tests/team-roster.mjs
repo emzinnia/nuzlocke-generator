@@ -156,7 +156,7 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
   const b = await f.page();
   const trigger = a.getByRole("button", { name: "Add New Pokémon" });
   const popup = a.locator("#pokemon-dialog");
-  const search = popup.getByRole("searchbox");
+  const search = popup.getByRole("searchbox", { name: "Search Pokémon" });
   const target = popup.getByRole("combobox");
   const eevee = a.locator('#picker [data-species="Eevee"]');
   await trigger.click();
@@ -224,12 +224,12 @@ test("adding a Pokémon offline works in a named box and the party, including PN
   const box = await p.locator("#slot").inputValue();
   await p.locator("#add-pokemon").click();
   await p.locator("#pokemon-dialog select").selectOption(box);
-  await p.getByRole("searchbox").fill("flabebe");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("flabebe");
   await p.getByRole("button", { name: "Flabébé" }).click();
   await named(p, "Flabébé");
   assert.equal(await p.locator("#slot").inputValue(), box);
   await p.locator("#add-pokemon").click();
-  await p.getByRole("searchbox").fill("Pecharunt");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Pecharunt");
   await p.getByRole("button", { name: "Pecharunt" }).click();
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
@@ -306,7 +306,7 @@ test("Add box creates independent empty boxes online and offline before the firs
   await synced(p);
   await p.locator("#add-pokemon").click();
   await p.getByLabel("Add to").selectOption({label:"Box 2"});
-  await p.getByRole("searchbox").fill("Eevee");
-  await p.getByRole("searchbox").press("Enter");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Eevee");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).press("Enter");
   await box(p,"Box 2").locator("[data-species=Eevee]").waitFor();
 });

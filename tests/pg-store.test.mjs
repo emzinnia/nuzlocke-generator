@@ -1,3 +1,4 @@
+import { inverse } from "../src/reverse.ts";
 // Several hosted server instances share one Postgres database. These tests
 // open two stores on the same schema to stand in for two instances.
 import assert from "node:assert/strict";
@@ -131,4 +132,45 @@ test("a new instance starts from checkpoints and the log", { skip }, async (t) =
   assert.deepEqual(c.runs.get(create.id), a.runs.get(create.id));
   assert.deepEqual(c.runs.get("red"), a.runs.get("red"));
   assert.equal(c.owner(create.id), a.owner(create.id));
+});
+
+test("a late edit to a Pokémon deleted elsewhere conflicts, and unknown IDs stay invalid", { skip }, async (t) => {
+  const {
+    stores: [a, b],
+  } = await instances(t);
+  const create = { action: "create", id: id(), title: "Shared", game: "red" };
+  assert.equal(await a.submit(create), "accepted");
+  await b.refresh();
+  const run = b.runs.get(create.id);
+  const late = level(run, 9);
+  const { id: member, versions } = run.members[0];
+  const remove = { action: "remove", id: id(), runId: run.id, member, base: versions.slot };
+  assert.equal(await a.submit(remove), "accepted");
+  assert.equal(await b.submit(late), "conflict");
+  assert.equal(await b.submit({ ...late, id: id(), member: id() }), "invalid");
+});
+
+test("an update applies as one edit, and a late edit after its undo conflicts", { skip }, async (t) => {
+  const {
+    stores: [a, b],
+  } = await instances(t);
+  const create = { action: "create", id: id(), title: "Shared", game: "red" };
+  await a.submit(create);
+  const before = a.runs.get(create.id);
+  const member = id();
+  const update = {
+    action: "update", id: id(), runId: create.id,
+    members: [{ id: before.members[0].id, values: { level: 40, notes: "Hi" }, base: "," }],
+    added: [{ id: member, species: "Abra", name: "Abra", level: 9, slot: 0 }],
+  };
+  assert.equal(await a.submit(update), "accepted");
+  await b.refresh();
+  const after = b.runs.get(create.id);
+  assert.deepEqual([after.members[0].level, after.members.at(-1).species], [40, "Abra"]);
+  assert.equal(await b.submit({ ...update, id: id(), added: undefined }), "conflict");
+  const patch = inverse(before, a.runs.get(create.id), update);
+  assert.equal(await b.submit({ action: "reverse", id: id(), runId: create.id, ref: update.id, patch }), "accepted");
+  const late = { id: id(), runId: create.id, member, field: "level", value: 10, base: "" };
+  assert.equal(await a.submit(late), "conflict");
+  assert.equal(await a.submit({ ...late, id: id(), member: id() }), "invalid");
 });

@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, importRun, newRun } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./src/api.ts";
 import { target } from "./src/library.ts";
+import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
+import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
@@ -117,6 +119,10 @@ export function apiMiddleware(
           "text/markdown; charset=utf-8",
         );
       if (path === "/catalog") return reply(res, catalog());
+      if (path === "/type-chart") {
+        const { chart } = await import("./src/api-analysis.ts");
+        return reply(res, chart(Number(url.searchParams.get("gen") ?? 9)));
+      }
       if (path === "/runs")
         return reply(
           res,
@@ -146,6 +152,29 @@ export function apiMiddleware(
           throw new ApiError("Repeated spreadsheet parameter.");
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
+      if (resource === "areas") {
+        const gifts = url.searchParams.get("gifts");
+        if (gifts !== null && gifts !== "true" && gifts !== "false") throw new ApiError("Gifts is true or false.", 422);
+        return reply(res, areas(run(), { gifts: gifts !== "false" }));
+      }
+      if (resource === "custom-types") return reply(res, ownTypes(run()));
+      if (resource === "checkpoints") return reply(res, checkpoints(run()));
+      if (resource === "stats") return reply(res, runStats(run()));
+      if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));
+      if (resource === "csv") {
+        const { rosterCsv } = await import("./src/csv.ts");
+        const current = run();
+        res.setHeader("Content-Disposition", 'attachment; filename="' + current.id + '.csv"');
+        return reply(res, rosterCsv(current), 200, "text/csv; charset=utf-8");
+      }
+      if (resource === "v1") {
+        const { writeV1 } = await import("./src/v1-write.ts");
+        return reply(res, writeV1(run()));
+      }
+      if (resource === "showdown") {
+        const { writeTeam } = await import("./src/showdown.ts");
+        return reply(res, { text: writeTeam(partyMembers(run().members)) });
+      }
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "journal") return reply(res, journal(run()));
       if (resource === "access") {
@@ -166,16 +195,48 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = path === "/import";
+    const binary = ["/import", "/import/v1", "/import/game"].includes(path) || resource === "save";
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
-    if (resource === "analysis") {
-      const { analysis } = await import("./src/api-analysis.ts");
+    if (path === "/import/v1") {
+      const { readV1 } = await import("./src/v1-save.ts");
+      let text;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw new ApiError("Send nuzlocke.json as UTF-8 text.", 422);
+      }
+      const { runs, skipped } = convertV1(text, readV1);
+      return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
+    }
+    if (path === "/import/game" || resource === "save") {
+      const { boxes, ...options } = Object.fromEntries(url.searchParams);
+      try {
+        if (boxes !== undefined) options.boxes = JSON.parse(boxes);
+      } catch {
+        throw new ApiError("Send boxes as JSON.", 422);
+      }
+      const load = () => import("./src/game-save.ts");
+      if (resource === "save") {
+        const { planUpdate } = await import("./src/save-update.ts");
+        return reply(res, await readUpdate(run(), bytes, options, load, planUpdate));
+      }
+      const found = await convertGame(bytes, options, load);
+      return reply(res, { ...found, file: Buffer.from(found.file).toString("base64") });
+    }
+    if (resource === "showdown") {
+      object(data, ["text"]);
+      if (typeof data.text !== "string") throw new ApiError("Supply the team as text.", 422);
+      const { readTeam } = await import("./src/showdown.ts");
+      return reply(res, readTeam(data.text, run()));
+    }
+    if (resource === "analysis" || resource === "types") {
+      const { analysis, types } = await import("./src/api-analysis.ts");
       const { loadEngine } = await import("./src/battle/engine.ts");
       const current = run();
       await loadEngine(current.game);
-      return reply(res, analysis(current, data));
+      return reply(res, resource === "types" ? types(current, data) : analysis(current, data));
     }
     if (resource === "access") return reply(res, ...(await changeAccess(req, path, bytes, data, can)));
     // The store rechecks the revision when it commits, since a shared database

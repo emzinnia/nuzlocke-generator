@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bench, benchGroups } from "../src/bench.ts";
+import { bench, benchGroups, lostMembers, storedBoxes } from "../src/bench.ts";
 
 const member = (name, slot, box, details) => ({ id: crypto.randomUUID(), species: name, name, level: 5, slot, box, details });
 
@@ -49,4 +49,22 @@ test("Champs come first, and each group is capped so one line fits", () => {
   // A box simply named Champs counts too.
   run.boxes[1] = { id: hall, name: "Champs" };
   assert.equal(bench(run).champs.length, 8);
+});
+
+test("boxes list who they hold in box order, and the fallen go by when they were lost", () => {
+  const [dead, gifts, empty] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const [first, second, third] = [member("Spearow", 0), member("Weedle", 0, dead), member("Abra", 0, dead)];
+  const run = {
+    boxes: [{ id: gifts, name: "Gifts" }, { id: "0", name: "Box 1" }, { id: empty, name: "Empty" }, { id: dead, name: "Dead" }],
+    members: [member("Bulbasaur", 1), member("Zubat", 0, dead), third, second, first, member("Rattata", 0), member("Eevee", 0, gifts), member("Mew", 0, gifts, { hidden: "1" })],
+    journal: [
+      { id: crypto.randomUUID(), step: "Route 3", kind: "loss", deaths: [first.id], causes: { [first.id]: "Crit" } },
+      { id: crypto.randomUUID(), step: "Brock", kind: "win", deaths: [second.id] },
+      { id: crypto.randomUUID(), step: "Dead", kind: "death", deaths: [third.id], causes: { [third.id]: "Poison" } },
+    ],
+  };
+  assert.deepEqual(storedBoxes(run).map((b) => [b.name, b.members.map((m) => m.name)]), [["Gifts", ["Eevee"]], ["Box 1", ["Rattata"]]]);
+  assert.deepEqual(lostMembers(run).map((l) => [l.member.name, l.step, l.cause]), [["Spearow", "Route 3", "Crit"], ["Weedle", "Brock", undefined], ["Abra", undefined, "Poison"], ["Zubat", undefined, undefined]]);
+  const names = (options) => benchGroups(run, options).map((g) => g.name);
+  assert.deepEqual([names(), names({ boxes: true }), names({ fallen: true }), names({ boxes: true, fallen: true })], [["Boxed", "Fallen"], ["Fallen"], ["Boxed"], []]);
 });

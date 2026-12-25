@@ -1,6 +1,7 @@
 import { find } from "./editor-dom.ts";
 import { moveBase, moveList } from "./moves.ts";
 import { boxDescription } from "./box.ts";
+import { canOrder } from "./roster-actions.ts";
 import { labels, isDetail } from "./profile.ts";
 import { moveName } from "./move-catalog.ts";
 import { describeGame, rosterGen } from "./games.ts";
@@ -23,7 +24,7 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
     find("#mine").hidden = true;
   } else if (
     edit &&
-    (("action" in edit && edit.action === "reverse") ||
+    (("action" in edit && (edit.action === "reverse" || edit.action === "update")) ||
       (!("action" in edit) && !view.confirmed.members.some((m) => m.id === edit.member)))
   ) {
     find("#conflict p").textContent = "The shared run changed. This edit can no longer be applied.";
@@ -61,10 +62,29 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
       : "Could not save box “" + edit.name + "”.";
     find("#mine").hidden = !box;
     keepConflict = () => client().resolve(view.run.id, edit.id, true, box!.version);
+  } else if (edit && "action" in edit && edit.action === "duplicate") {
+    find("#conflict p").textContent = "This Pokémon can’t be copied. It’s gone, or the roster is full.";
+    find("#mine").hidden = true;
+  } else if (edit && "action" in edit && (edit.action === "remove" || edit.action === "order")) {
+    const { confirmed } = view;
+    const row =
+      "member" in edit
+        ? confirmed.members.find((m) => m.id === edit.member)
+        : confirmed.boxes.find((b) => b.id === edit.boxId);
+    const base = row && ("species" in row ? row.versions.slot : row.version);
+    find("#conflict p").textContent = !row
+      ? "The shared run changed. This edit can no longer be applied."
+      : row.name + " moved or changed. " + (edit.action === "remove" ? "Delete it anyway?" : "Move it anyway?");
+    // A new place next to something that has gone can't be reached.
+    find("#mine").hidden = base === undefined || (edit.action === "order" && !canOrder(confirmed, edit));
+    find("#mine").textContent = edit.action === "remove" ? "Delete" : "Move";
+    keepConflict = () => client().resolve(view.run.id, edit.id, true, base!);
   } else if (edit && "action" in edit && edit.action === "trainer") {
-    const shared = view.confirmed.trainer?.[edit.key] ?? "Empty";
+    // Pictures are too long to read, so they're counted.
+    const show = (value = "") => (edit.key === "pictures" && value ? String(value.split("\n").length) : value || "Empty");
+    const shared = show(view.confirmed.trainer?.[edit.key]);
     find("#conflict p").textContent =
-      trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + (edit.value || "Empty");
+      trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + show(edit.value);
     find("#mine").hidden = false;
     keepConflict = () =>
       client().resolve(view.run.id, edit.id, true, view.confirmed.trainerVersions?.[edit.key] ?? "");

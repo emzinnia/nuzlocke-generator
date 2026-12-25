@@ -19,7 +19,7 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await named(p, "Pip");
   await level(p, 3);
   await p.locator("#add-pokemon").click();
-  await p.getByRole("searchbox").fill("Eevee");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Eevee");
   await choose("Eevee");
   assert.equal(await p.locator("#member-types").innerText(), "Normal");
   assert.equal(await p.locator('#profile [name=type2]').evaluate(el => el.placeholder), "");
@@ -90,4 +90,22 @@ test("quick evolution handles branches offline, keyboard cancellation and shared
   await b.locator("#picker [data-species=Gallade]").waitFor();
   await named(b,"Pip");
   await level(b,3);
+});
+
+test("a regional form decides the evolution offered", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "add", species: "Meowth", name: "Coin", level: 20 }));
+  await p.locator('#picker [data-label="Coin"]').click();
+  const evolve = p.locator("#evolve");
+  await evolve.click();
+  assert.equal(await p.getByRole("menuitem").count(), 2);
+  await p.keyboard.press("Escape");
+  const form = p.locator("#profile [name=form]");
+  await form.fill("Galarian");
+  await form.press("Enter");
+  await p.waitForFunction(() => document.querySelector("#evolve").dataset.tooltip === "Evolve into Perrserker");
+  await assert.rejects(p.evaluate(() => { const api = window.nuzlocke.v1; api.command({ action: "evolve", member: api.get().members.find((m) => m.name === "Coin").id, species: "Persian" }); }), /valid evolution/);
+  await evolve.click();
+  assert.equal(await p.locator("#species").innerText(), "Perrserker");
 });

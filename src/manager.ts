@@ -1,3 +1,6 @@
+import "./v1-import.css";
+import "./game-save.css";
+import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
@@ -128,7 +131,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = get("#export-run").disabled = run.deleted;
+    get("#save-run").disabled = get("#export-run").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();
@@ -375,6 +378,29 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     get("#file-error p").textContent = message;
     fileError.showModal();
   }
+  get("#export-csv").onclick = async () => {
+    dismissMenu();
+    const current = views?.get(active)?.run;
+    if (!current || current.deleted) return;
+    const { rosterCsv } = await import("./csv.ts");
+    // The mark at the start tells Excel the accents are UTF-8.
+    const url = URL.createObjectURL(new Blob(["\ufeff" + rosterCsv(current)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = current.title.replace(/[\\/:*?"<>|]/g, "-") + ".csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
+  get("#export-v1").onclick = async () => {
+    dismissMenu();
+    const current = views?.get(active)?.run;
+    if (!current || current.deleted) return;
+    (await import("./v1-text.ts")).exportV1(current);
+  };
+  get("#paste-v1").onclick = async () => {
+    dismissMenu();
+    (await import("./v1-text.ts")).pasteV1(host());
+  };
   get("#export-run").onclick = () => {
     dismissMenu();
     const current = views?.get(active);
@@ -395,11 +421,29 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     dismissMenu();
     file.click();
   };
+  const host = (): Host => ({
+    add: (change) => client().change(change),
+    open: choose,
+    current: () => views.get(active)?.run,
+    update: (change) => client().change(change),
+    folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
+  });
   file.onchange = async () => {
     const source = file.files?.[0];
     file.value = "";
     if (!source) return;
     try {
+      if (/\.json$/i.test(source.name)) {
+        const { importV1 } = await import("./v1-import.ts");
+        importV1(await source.text(), host());
+        return;
+      }
+      if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
+        if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
+        const { importGame } = await import("./game-save-dialog.ts");
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, host());
+        return;
+      }
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");
       const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
       const game = save.game ?? "red";

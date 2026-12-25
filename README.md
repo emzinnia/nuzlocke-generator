@@ -34,7 +34,7 @@ A new custom run starts empty. **Add New Pokémon** defaults to species through 
 
 Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package updates the standard rules and keeps your custom checklist. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
 
-Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
+Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Point at a built-in rule and select the pencil to put it in your own words, or leave it blank for the usual wording. **Reset all rules** returns to Classic Nuzlocke and clears your own rules. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
 ### Strict mode
 
@@ -76,6 +76,16 @@ Run edits and their reversals sync through the same offline queue. Undo skips ch
 
 Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
 
+The shield beside **Party** opens **Team types**: how much each type hurts every party member, and your best hit back. Take someone out and bring in a boxed Pokémon to see what changes. Nothing moves until you select **Use this team**.
+
+**Areas**, beside the Timeline heading, lists every encounter area in your game with what you caught or missed there. Hide places you won’t use, or add your own. It works for custom games too.
+
+**Trainer → Checkpoints** shows your badges. Select **Edit** to correct one or add goals of your own, with a built-in icon or your own image. Drag to reorder. Custom games can start from their base region’s badges.
+
+**Trainer → Run stats** shows average levels, common causes of death and common types. Set a level cap to see who is over it, and add your own stats, one on each line, such as `Wipes: 2`. Your own stats join **Record** in the image.
+
+**Search your Pokémon** finds names, species and details such as `type:water` or `level>=30`. Select **?** beside it for more. Press Enter to go through the matches and Escape to clear. **Menu → Download as CSV** saves the whole roster for a spreadsheet app. **Menu → Export for v1…** writes a save the original generator can open.
+
 Select the grid button beside **Add box** to open **Spreadsheet Mode**. Select **Name**, **Species** or **Level** to sort the party and each box separately. Select the same column again to reverse it. The curved arrow restores the original order. You can also focus a column and press Enter or Space.
 
 Ties keep their party slot or box order. Rows follow edits, including offline changes and updates from other editors. The sort lasts until you reset it or reload the tab. Switch to **Box Mode** to see the original order at any time. Sorting leaves party slots, undo history, saves and the result image unchanged.
@@ -102,11 +112,13 @@ Choose **Add New Pokémon** above the roster. Search by name or National Pokéde
 
 Choose **Add box** above the party to create an empty box, even before your first catch. The inline form lets you name the box, choose a wallpaper or image URL, and inherit a style. Team enlarges sprites, Boxed keeps the compact grid, Champs highlights champions and Dead marks fallen Pokémon and enables cause of death. Custom images load from their host. Box styles affect the roster. The portrait still shows only the active party.
 
-Drag a Pokémon onto Party or any named box, including empty ones. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Edit box…** changes names and styles, including for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
+To add a whole team, choose **Add New Pokémon → Paste a Showdown team…**. **Copy my party** there gives you the same text for Pokémon Showdown.
+
+Drag a Pokémon onto Party or any named box, including empty ones. Drag it between its neighbors to change the order, or focus it and press Alt with an arrow key. The buttons beside its Dex number copy or delete it. Undo brings a deleted Pokémon back with its log entries. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Edit box…** changes names and styles, including for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
-Use **Export save…** to download a portable `.nuz` snapshot of the active team, guided journal and recent edits. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
+Use **Export save…** to download a portable `.nuz` snapshot of the active team, guided journal and recent edits. **Import save…** opens a title prompt and creates an independent run after validation. It also reads `nuzlocke.json` from the [original generator](docs/v1-saves.md), with every run in it, and [saves from the games](docs/game-saves.md), Red to White 2. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
 
 ## Try the shared team
 

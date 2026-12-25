@@ -33,6 +33,14 @@ function describe(edit: Change) {
       return edit.entry.step;
     case "box":
       return edit.assign ? "create box and move" : edit.boxId ? "edit box" : "add box";
+    case "remove":
+      return "member" in edit ? "delete Pokémon" : "delete box";
+    case "order":
+      return "member" in edit ? "reorder Pokémon" : "reorder boxes";
+    case "update":
+      return "update from a save";
+    case "duplicate":
+      return "copy Pokémon";
     case "add":
       return "add " + edit.species;
     case "trainer":

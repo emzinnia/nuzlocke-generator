@@ -14,7 +14,8 @@ export const ruleLabels = {
 };
 type Rule = keyof typeof ruleLabels;
 type Preset = { name: string; clauses: number[] };
-export type Rules = { enabled: Rule[]; notes: string; unchecked?: number[]; preset?: Preset };
+// Wording replaces a rule's text, by its key or its package's clause number. What the rule does stays the same.
+export type Rules = { enabled: Rule[]; notes: string; unchecked?: number[]; preset?: Preset; wording?: Record<string, string> };
 export const classicRules: Rules = { enabled: ["first", "faint", "nicknames", "dupes"], notes: "" };
 
 // Clause numbers refer to the original, append-only rules in the bundled catalog.
@@ -39,6 +40,36 @@ export const packages = catalog.map(({ name, description, rules }) => {
 });
 export type Ruleset = (typeof packages)[number];
 
+export const maxWording = 300;
+export function ruleText(rules: Rules, key: Rule | number) {
+  const usual = typeof key === "number" ? packageFor(rules).clauses.find((c) => c.index === key)!.text : ruleLabels[key];
+  return rules.wording?.[key] ?? usual;
+}
+// Blank or unchanged text goes back to the usual wording.
+export function withWording(rules: Rules, key: Rule | number, text: string): Rules {
+  const { wording: { [key]: _, ...rest } = {}, ...next } = rules as Rules & { wording?: Record<string, string> };
+  const value = text.replace(/\s+/g, " ").trim();
+  const wording = value && value !== ruleText({ ...next }, key) ? { ...rest, [key]: value } : rest;
+  return Object.keys(wording).length ? { ...next, wording } : next;
+}
+function validWording({ wording, preset }: Rules) {
+  if (wording === undefined) return true;
+  if (!wording || typeof wording !== "object" || Array.isArray(wording)) return false;
+  const pack = packages.find((p) => p.name === preset?.name);
+  const entries = Object.entries(wording);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ([key, text]) =>
+        (Object.hasOwn(ruleLabels, key) || !!pack?.clauses.some((c) => String(c.index) === key)) &&
+        typeof text === "string" &&
+        text.length > 0 &&
+        text.length <= maxWording &&
+        text === text.trim() &&
+        !/[\x00-\x1f\uD800-\uDFFF]/u.test(text),
+    )
+  );
+}
 export function customRules({ notes, unchecked }: Rules) {
   const off = new Set(unchecked);
   return notes
@@ -65,9 +96,12 @@ function validUnchecked(rules: Rules) {
     new Set(indices).size === indices.length
   );
 }
-export function applyPackage(pack: Ruleset, { notes, unchecked }: Rules = classicRules): Rules {
+export function applyPackage(pack: Ruleset, { notes, unchecked, wording }: Rules = classicRules): Rules {
   const rules: Rules = { enabled: [...pack.enabled], notes };
   if (unchecked) rules.unchecked = [...unchecked];
+  // Clause numbers mean something else in another package.
+  const kept = Object.entries(wording ?? {}).filter(([key]) => Object.hasOwn(ruleLabels, key));
+  if (kept.length) rules.wording = Object.fromEntries(kept);
   if (pack !== packages[0]) rules.preset = { name: pack.name, clauses: [...pack.defaults] };
   return rules;
 }
@@ -96,7 +130,7 @@ export function validRules(value: Rules) {
     !!value &&
     typeof value === "object" &&
     Object.keys(value).length ===
-      2 + Number(value.preset !== undefined) + Number(value.unchecked !== undefined) &&
+      2 + Number(value.preset !== undefined) + Number(value.unchecked !== undefined) + Number(value.wording !== undefined) &&
     (value.preset === undefined || validPreset(value.preset)) &&
     Array.isArray(value.enabled) &&
     value.enabled.length <= Object.keys(ruleLabels).length &&
@@ -105,6 +139,7 @@ export function validRules(value: Rules) {
     typeof value.notes === "string" &&
     value.notes.length <= 2000 &&
     validUnchecked(value) &&
+    validWording(value) &&
     !/[\x00-\x09\x0b-\x1f\uD800-\uDFFF]/u.test(value.notes)
   );
 }
@@ -112,12 +147,12 @@ export function describeRules(rules = classicRules) {
   const pack = packageFor(rules);
   const extras = pack.clauses
     .filter((c) => rules.preset?.clauses.includes(c.index))
-    .map((c) => c.text);
+    .map((c) => ruleText(rules, c.index));
   return (
     [
       rules.preset?.name,
       ...extras,
-      ...rules.enabled.map((key) => ruleLabels[key]),
+      ...rules.enabled.map((key) => ruleText(rules, key)),
       ...customRules(rules).map((r) => (r.checked ? r.text : r.text + " (off)")),
     ]
       .filter(Boolean)
