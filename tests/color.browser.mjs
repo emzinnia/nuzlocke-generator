@@ -32,6 +32,9 @@ test("pick sprite, type and game colors, undo a gesture and isolate a Stream dra
     await p.evaluate(() => window.nuzlocke.v1.spritePalette("Seedot")),
   );
   await picker.getByText("Types", { exact: true }).click();
+  const symbols = picker.locator(".types-grid img");
+  assert.equal(await symbols.count(), 20);
+  assert.ok(await symbols.evaluateAll((all) => all.every((img) => img.src)));
   await picker.getByRole("button", { name: "Fire", exact: true }).click();
   assert.equal(
     await current(),
