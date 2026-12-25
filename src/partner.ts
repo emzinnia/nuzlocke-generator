@@ -272,6 +272,17 @@ export function soulLink(options: {
       if (id === runId) use(result.link);
       return result;
     },
+    // Both players, for an image of the two teams.
+    duo(run: Run) {
+      const other = current();
+      if (!other) return;
+      const title = run.title || gameTitle(run.game, run.customGame);
+      // One person's two runs go by title. See current().
+      const mine = options.own(other.run.id)
+        ? title
+        : options.identity()?.name || run.trainer?.name || title;
+      return { mine, name: other.name, run: other.run };
+    },
     describe(run: Run) {
       const other = current();
       return other && { ...other, pairs: describePairs(run, other.run) };

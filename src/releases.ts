@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.58",
+    notes: [
+      "New Soul Link layout in Style: both teams in one image, half black and half white, with each linked pair facing each other across the middle. If you're playing Black and White, Black always gets the black side.",
+    ],
+  },
+  {
     version: "2.0.0-beta.57",
     notes: [
       "Soul Link: copy a Soul Link from Share and send it to your partner. They link a Nuzlocke they have or start a new one, and you each see the other's party live, right below your own.",

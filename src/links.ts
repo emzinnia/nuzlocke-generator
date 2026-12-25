@@ -1,5 +1,6 @@
 // Soul Link compares two runs. Nothing here writes to either one, so a pair is
 // always up to date: undo a death and its prompt goes away on both sides.
+import { bench } from "./bench.ts";
 import { isDead } from "./box.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
 import { memberById } from "./positions.ts";
@@ -94,6 +95,41 @@ export function partyBeside(run: Run, other: Run) {
   }
   return columns;
 }
+// Both teams as rows for an image, each pair side by side.
+type Row = { mine?: Member; theirs?: Member; linked: boolean };
+
+export function duoRows(run: Run, other: Run): Row[] {
+  const seen = (m?: Member) => (m && !m.details?.hidden ? m : undefined);
+  const [...columns] = partyBeside(run, other);
+  // Beside a full party, someone still alive takes the place of a loss.
+  for (const extra of columns.splice(6)) {
+    const lost = columns.findIndex((m) => m && fallen(other, m));
+    if (lost >= 0) columns[lost] = extra;
+  }
+  return columns
+    .map((beside, i) => {
+      const mine = seen(run.members.find((m) => m.slot === i + 1));
+      const theirs = seen(beside);
+      const linked = !!mine && !!theirs && partnerOf(run, mine, other)?.id === theirs.id;
+      return { mine, theirs, linked };
+    })
+    .filter((row) => row.mine || row.theirs);
+}
+// The dead of both runs, with lost pairs in the same position on each side.
+export function duoFallen(run: Run, other: Run, shown: Set<string>) {
+  const mine = bench(run).fallen;
+  const theirs = bench(other).fallen.filter((m) => !shown.has(m.id));
+  const partners = new Map(mine.map((m) => [m.id, partnerOf(run, m, other)?.id]));
+  const paired = mine.filter((m) => theirs.some((t) => t.id === partners.get(m.id)));
+  const facing = paired.map((m) => theirs.find((t) => t.id === partners.get(m.id))!);
+  return [
+    [...paired, ...mine.filter((m) => !paired.includes(m))],
+    [...facing, ...theirs.filter((m) => !facing.includes(m))],
+  ];
+}
+// Black faces White. Otherwise your own team comes first.
+export const duoSwapped = (run: Run, other: Run) =>
+  !run.customGame && !other.customGame && run.game.startsWith("white") && other.game.startsWith("black");
 // Whether a matched loss can be moved out: it needs a Dead box, or room for one.
 export const canBury = (run: Run) => run.boxes.some(isDead) || run.boxes.length < maxBoxes;
 

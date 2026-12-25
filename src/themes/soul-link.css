@@ -1,0 +1,166 @@
+/* One half black, one half white. The left side mirrors the right. */
+.duo {
+  --dark: var(--black);
+  --light: var(--white);
+  padding: 60px 0;
+  gap: 40px;
+  background: linear-gradient(90deg, var(--dark) 50%, var(--light) 50%);
+}
+.duo :is(.heading, .pair, .bench) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.duo :is(.heading, .bench) {
+  gap: 0;
+  flex: none;
+}
+.duo :is(.heading, .bench) > * {
+  padding: 0 64px;
+}
+.duo :is(.heading > :first-child, .bench > :first-child, [data-side="black"]) {
+  color: var(--light);
+  text-align: right;
+}
+.duo :is(.heading > :last-child, .bench > :last-child, [data-side="white"]) {
+  color: var(--dark);
+  text-align: left;
+}
+.duo .heading::before {
+  content: none;
+}
+.duo .title {
+  font-size: 52px;
+  letter-spacing: -1.5px;
+  line-height: 1.2;
+}
+.duo .game {
+  max-width: none;
+  margin: 4px 0 0;
+  font: 400 26px/1.3 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.duo .party {
+  grid-template: repeat(var(--rows), minmax(0, 220px)) / minmax(0, 1fr);
+  align-content: center;
+}
+.duo .pair {
+  position: relative;
+}
+.duo .pokemon {
+  background: none;
+  border-radius: 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 0 64px;
+}
+.duo [data-side="black"] {
+  flex-direction: row-reverse;
+}
+.duo .art {
+  width: auto;
+  height: 100%;
+  max-height: none;
+  flex: none;
+  aspect-ratio: 1;
+}
+.duo .sprite {
+  width: 100%;
+  height: 100%;
+}
+.duo .pixel {
+  aspect-ratio: 1;
+  padding: 10%;
+}
+.duo .info {
+  flex: 1;
+  width: auto;
+  text-align: inherit;
+}
+.duo .name {
+  font-size: 42px;
+  line-height: 1.2;
+}
+.duo .level {
+  font-size: 28px;
+  margin-top: 2px;
+}
+.duo .detail {
+  font-size: 23px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* With more to say, the level moves up beside the name. */
+.duo .info:has(.detail) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.duo .info:has(.detail) .name {
+  max-width: 78%;
+}
+.duo [data-side="black"] .info:has(.detail) {
+  flex-direction: row-reverse;
+}
+.duo .info .detail {
+  width: 100%;
+  margin: 0;
+}
+.duo .empty {
+  color: var(--light);
+  grid-area: auto;
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+}
+.duo .empty span:last-child {
+  color: var(--dark);
+}
+.duo [data-fallen] .sprite {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.duo [data-fallen] .name {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+}
+/* Linked partners meet at a ring on the line, each half in the other's color. */
+.duo .link {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, var(--light) 50%, var(--dark) 50%);
+  mask:
+    linear-gradient(#000, #000) 0 50% / 25px 4px no-repeat,
+    linear-gradient(#000, #000) 100% 50% / 25px 4px no-repeat,
+    radial-gradient(circle at center, transparent 7px, #000 7.5px 11.5px, transparent 12px);
+}
+.duo [data-empty] {
+  visibility: hidden;
+}
+.duo .bench {
+  margin: 0;
+  color: inherit;
+}
+.duo .bench-group {
+  gap: 12px;
+  align-items: center;
+}
+.duo .bench-group:first-child {
+  flex-direction: row-reverse;
+}
+.duo .bench span {
+  padding: 0;
+  margin: 0;
+  color: var(--accent);
+}

@@ -234,7 +234,7 @@ export function editorApi({
       return style.saveTheme(name.trim());
     },
     deleteTheme: (name: string) => style.removeTheme(name),
-    png: (theme: unknown = style.current) => portraitPng(shown(), asTheme(theme)),
+    png: (theme: unknown = style.current) => portraitPng(shown(), asTheme(theme), links.duo(run())),
     // How this person appears to others on a shared run. Kept in this browser.
     identity(next?: unknown) {
       if (next !== undefined && !people.set(next)) throw new ApiError("Invalid identity.", 422);

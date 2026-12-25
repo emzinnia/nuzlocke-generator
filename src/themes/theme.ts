@@ -50,13 +50,15 @@ export const fonts = {
   Mono: "ui-monospace, Menlo, monospace",
   Rounded: "'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif",
 };
+export const layouts = ["Grid", "Rows", "Soul Link"] as const;
 export type Theme = {
   design: string;
   background: string;
   card: string;
   ink: string;
   accent: string;
-  layout: "Grid" | "Rows";
+  // Soul Link shows both teams, and falls back to Grid without a partner.
+  layout: (typeof layouts)[number];
   art: "Portraits" | "Illustrations" | "Sprites";
   font: keyof typeof fonts;
   gap: number;
@@ -144,7 +146,7 @@ export function isTheme(input: unknown): input is Theme {
     [t.background, t.card, t.ink, t.accent].every(
       (color) => typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color),
     ) &&
-    ["Grid", "Rows"].includes(t.layout) &&
+    layouts.includes(t.layout) &&
     ["Portraits", "Illustrations", "Sprites"].includes(t.art) &&
     typeof t.font === "string" &&
     Object.hasOwn(fonts, t.font) &&

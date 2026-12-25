@@ -8,6 +8,7 @@ import type { Member, Run } from "./run.ts";
 import { artFor } from "./appearance.ts";
 import { bench, benchGroups } from "./bench.ts";
 import { benchIcons } from "./bench-icons.ts";
+import type { Duo } from "./themes/soul-link.ts";
 import type { Source } from "./renderer/index.ts";
 
 type Picture = {
@@ -185,8 +186,8 @@ async function benchStrip(
 }
 
 const original = (theme: Theme) => JSON.stringify(theme) === JSON.stringify(classic);
-async function themedPng(run: Run, theme: Theme) {
-  const canvas = await themedPortrait(run, theme);
+async function themedPng(run: Run, theme: Theme, duo?: Duo) {
+  const canvas = await themedPortrait(run, theme, duo);
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG failed")))),
   );
@@ -197,16 +198,24 @@ function displayRun(run: Run) {
   return { ...run, members: run.members.map((m) => (m.slot ? displayMember(run, m) : m)) };
 }
 
-export async function portraitPng(run: Run, theme: Theme) {
-  run = displayRun(run);
-  return original(theme)
-    ? (await exportPng(await portrait(run, run.revision))).blob
-    : await themedPng(run, theme);
+// The Soul Link layout needs a partner. Until there is one, or for a guest who
+// can't see them, draw the same theme as a grid.
+function arrange(theme: Theme, duo?: Duo): [Theme, Duo?] {
+  if (theme.layout !== "Soul Link") return [theme];
+  return duo ? [theme, { ...duo, run: displayRun(duo.run) }] : [{ ...theme, layout: "Grid" }];
 }
 
-export async function downloadPortrait(run: Run, theme: Theme) {
+export async function portraitPng(run: Run, style: Theme, partner?: Duo) {
+  run = displayRun(run);
+  const [theme, duo] = arrange(style, partner);
+  return original(theme)
+    ? (await exportPng(await portrait(run, run.revision))).blob
+    : await themedPng(run, theme, duo);
+}
+
+export async function downloadPortrait(run: Run, theme: Theme, duo?: Duo) {
   // Freeze the local team at click time, independent of scroll and preview zoom.
-  const blob = await portraitPng(run, theme);
+  const blob = await portraitPng(run, theme, duo);
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
@@ -219,8 +228,9 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
   const renderer = createRenderer();
   let revision = 0,
     previous = "";
-  return async (run: Run, theme: Theme) => {
+  return async (run: Run, style: Theme, partner?: Duo) => {
     run = displayRun(run);
+    const [theme, duo] = arrange(style, partner);
     const { members } = run;
     const simple = original(theme);
     // The strip below the team changes with boxes and deaths too.
@@ -253,6 +263,9 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
           run.trainer,
           visibleParty(members),
           run.journal,
+          duo && [duo.mine, duo.name, duo.run.title, duo.run.game, duo.run.customGame, duo.run.members, duo.run.journal, duo.run.boxes],
+          // A link set on any Pokémon can pair two in the image.
+          duo && run.members.map((m) => [m.id, m.details?.linkedId]),
         ]);
     if (key === previous) return;
     previous = key;
@@ -267,13 +280,13 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
         if (current !== revision || frame.status === "stale") return;
         canvas = surface.canvas;
       } else {
-        canvas = await themedPortrait(run, theme);
+        canvas = await themedPortrait(run, theme, duo);
         if (current !== revision) return;
       }
       canvas.dataset.design = theme.design;
-      const summary = visibleParty(members)
-        .map((m) => m.name + " Lv. " + m.level)
-        .join(", ");
+      const list = (r: Run) =>
+        visibleParty(r.members).map((m) => m.name + " Lv. " + m.level).join(", ");
+      const summary = duo ? `${duo.mine}: ${list(run)}. ${duo.name}: ${list(duo.run)}` : list(run);
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", summary || "Empty party");
       sizePortrait(canvas);
