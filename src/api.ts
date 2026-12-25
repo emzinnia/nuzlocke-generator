@@ -294,7 +294,7 @@ export function command(
       if (field === "number") throw new ApiError("Dex number follows species.", 422);
       let value = input.value;
       if (kind === "evolve") {
-        const possible = availableEvolutions(run, m.species);
+        const possible = availableEvolutions(run, m);
         value = input.species === undefined && possible.length === 1 ? possible[0] : input.species;
         if (!possible.includes(value as string))
           throw new ApiError("Choose a valid evolution. Use set for a custom species.", 422);

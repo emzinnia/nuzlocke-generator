@@ -188,10 +188,10 @@ v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), 
 | P04 | Set a nickname, gender and level, including one-step changes | Full | Supports male, female, neutral and unset, with levels 1–255. |
 | P05 | Set form, primary and secondary types and Tera type | Full | Catalog defaults can be overridden. Forms and custom values are accepted. |
 | P06 | Evolve directly or select a branch | Full | A sole evolution applies immediately. Multiple results open a chooser. |
-| P07 | Evolve according to regional form | Partial | The chooser uses species alone. Galarian Meowth should go directly to Perrserker and Alolan Meowth to Alolan Persian. |
+| P07 | Evolve according to regional form | Full | A form entered on a Pokémon decides its evolutions. Without one, every branch is offered. |
 | P08 | Record met location, met level and game of origin | Full | Editable encounter fields with location suggestions and origin stored separately from the current game. |
 | P09 | Record nature and ability | Full | Suggested values and free text work for custom games. |
-| P10 | Record a characteristic | Partial | Custom fields can retain the text. No dedicated characteristic field or suggestions. |
+| P10 | Record a characteristic | Partial | Custom fields can retain the text. Production has no field for it either. |
 | P11 | Record held item, capture ball and Wonder Trade counterpart | Full | Item, Ball and Traded for are editable. Artwork is tracked separately. |
 | P12 | Edit the four move slots and use move suggestions | Full | Reorderable tags retain the first four slots and support extra moves. Names and types follow the selected generation. |
 | P13 | Search the move catalog and add, retype or remove custom moves | Full | **Game → Types and moves** adds, retypes and removes moves for a run. They join the move suggestions and color the chips. |

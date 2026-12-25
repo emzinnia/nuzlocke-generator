@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.87",
+    notes: [
+      "Evolve follows a Pokémon’s regional form. A Galarian Meowth becomes Perrserker, and an Alolan one becomes Persian.",
+    ],
+  },
+  {
     version: "2.0.0-beta.86",
     notes: [
       "Pick a size for the image, such as square, wide or tall, or enter your own. It’s under Style.",
