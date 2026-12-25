@@ -31,6 +31,18 @@ const party = (p) =>
   p.locator("#partner-party .slots > *").evaluateAll((all) => all.map((b) => b.ariaLabel ?? ""));
 const linked = (p) => p.locator("#profile [name=linkedTo]");
 
+// The image as drawn on the page and as exported, sampled near its top corners.
+const corners = (p) =>
+  p.evaluate(async () => {
+    const image = await createImageBitmap(await window.nuzlocke.v1.png());
+    return [image, document.querySelector("#stage canvas")].flatMap((source) => {
+      const canvas = new OffscreenCanvas(source.width, source.height);
+      const context = canvas.getContext("2d");
+      context.drawImage(source, 0, 0);
+      return [10, source.width - 10].map((x) => context.getImageData(x, 10, 1, 1).data[0]);
+    });
+  });
+
 test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   const f = await fixture(t);
   const [a, b] = await Promise.all([f.page(), f.page()]);
@@ -38,6 +50,8 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
   await start(a, "Mine", ["Bulbasaur", "Fern"], [["Route 1", "Pidgey", "Pip"]]);
   await start(b, "Theirs", ["Squirtle", "Puddle"], [["Route 1", "Rattata", "Biscuit"]]);
+
+  assert.ok(await a.locator("#soul-layout").evaluate((option) => option.disabled), "the layout needs a partner");
 
   // Copy a Soul Link from Share, then open it as the partner.
   await a.evaluate(() => {
@@ -87,6 +101,13 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await a.waitForFunction(() => document.querySelector("#profile [name=linkedTo]").value === "Cookie");
   assert.equal(await a.evaluate(() => nuzlocke.v1.partner().pairs.length), 1);
 
+  // One image holds both teams, half black and half white, and follows the partner.
+  await a.locator("#style-tab").click();
+  await a.locator("#style-options [name=layout]").selectOption("Soul Link");
+  await a.locator('#stage canvas[aria-label*="Theirs: Puddle Lv. 5, Cookie"]').waitFor();
+  assert.deepEqual(await corners(a), [0, 255, 0, 255]);
+  await a.locator("#editor-tabs").getByText("Pokémon", { exact: true }).click();
+
   // Losing Pip asks the other player, whose run changes only when they agree.
   await a.locator("#stop").selectOption("Brock");
   await a.locator("#fight").click();
@@ -126,6 +147,9 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await a.locator("#share-link").waitFor();
   await a.locator("#share-close").click();
   for (const p of [a, b]) await p.locator("#partner-party").waitFor({ state: "detached" });
+  // Without a partner the image is a plain grid again.
+  await a.locator("#stage canvas:not([aria-label*=Theirs])").waitFor();
+  assert.deepEqual(await corners(a), [255, 255, 255, 255]);
   await mon(a, "Pip").click();
   assert.equal(await linked(a).inputValue(), "Biscuit");
   assert.deepEqual(errors, []);

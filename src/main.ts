@@ -43,7 +43,8 @@ const status = find("#status");
 const panels = { details: sidebar("details"), timeline: sidebar("timeline") };
 const viewport = navigation(find("#viewport"));
 const edits = editHistory(() => client);
-const style = stylePanel(preview(find("#stage"), viewport.size), edits.local, () => client);
+const drawResult = preview(find("#stage"), viewport.size);
+const style = stylePanel((run, theme) => drawResult(run, theme, links.duo(run)), edits.local, () => client);
 
 const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
 editorDialogs();
@@ -54,7 +55,7 @@ download.onclick = async () => {
   error.hidden = true;
   download.disabled = true;
   try {
-    await downloadPortrait(shown(), style.current);
+    await downloadPortrait(shown(), style.current, links.duo(view.run));
   } catch {
     error.hidden = false;
   } finally {
@@ -210,6 +211,7 @@ function display(next: View) {
     }),
   );
   keepConflict = showConflict(view, () => client, () => panels.details.collapse(false));
+  find<HTMLOptionElement>("#soul-layout").disabled = !links.current;
   style.show(shown());
   edits.show(view);
   queueMicrotask(() => changes.dispatchEvent(new Event("change")));

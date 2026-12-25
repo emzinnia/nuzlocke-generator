@@ -6,7 +6,9 @@ import { partyMembers } from "../utils/pokemon.ts";
 import { benchGroups } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
 import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
+import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
 import styles from "./portrait.css?raw";
+import duoStyles from "./soul-link.css?raw";
 
 const cache = new Map<string, Promise<string>>();
 export async function embed(url: string) {
@@ -120,6 +122,13 @@ function measure(content: string, css: string) {
     host.remove();
   }
 }
+const variables = (t: Theme) =>
+  `--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
+async function duoImage(run: Run, t: Theme, duo: Duo) {
+  const [black, white] = duoColors(t);
+  const preset = `@layer preset { .result{${variables(t)};--black:${black};--white:${white}} ${styles}${duoStyles}}`;
+  return svgImage(await duoMarkup(run, duo, t, embed), preset, t.css, 1080);
+}
 async function resultImage(run: Run, t: Theme) {
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
   const cards = await Promise.all(party.map((m) => card(run, m, t)));
@@ -137,12 +146,12 @@ async function resultImage(run: Run, t: Theme) {
   );
   const strip = groups.length ? `<div class="bench">${groups.join("")}</div>` : "";
   const game = gameName(run);
-  const variables = `--game-color:${games[run.game].color};--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
   const expanded = cards.some((c) => c.expanded);
   const preset =
     "@layer preset { .result{" +
-    variables +
+    `--game-color:${games[run.game].color};` +
+    variables(t) +
     "} .pokemon{grid-area:var(--row)/var(--col)}" +
     styles +
     "}";
@@ -150,10 +159,13 @@ async function resultImage(run: Run, t: Theme) {
     ${t.title ? heading : ""}
     <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}</div>`;
   const height = expanded ? Math.max(1080, measure(content, preset)) : 1080;
+  return svgImage(content, preset, t.css, height);
+}
+async function svgImage(content: string, preset: string, css: string, height: number) {
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(1, 10000 / height);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(1440 * scale)}" height="${Math.ceil(height * scale)}" viewBox="0 0 1440 ${height}">
-    <style>${xml(preset)}</style><style>${xml(t.css)}</style>
+    <style>${xml(preset)}</style><style>${xml(css)}</style>
     <foreignObject width="1440" height="${height}">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -161,8 +173,8 @@ async function resultImage(run: Run, t: Theme) {
   return image;
 }
 
-export async function themedPortrait(run: Run, t: Theme) {
-  const image = await resultImage(run, t);
+export async function themedPortrait(run: Run, t: Theme, duo?: Duo) {
+  const image = await (duo ? duoImage(run, t, duo) : resultImage(run, t));
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;

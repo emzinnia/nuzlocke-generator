@@ -200,6 +200,12 @@ await mine.command(current, { action: "set", member, field: "linkedTo", value: "
 
 **Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
 
+**Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
+
+```js
+await mine.command(current, { action: "style", style: { layout: "Soul Link" } });
+```
+
 **Soul Link page.** Opening `/#link=<secret>` asks which run to link, or starts a new one with the partner's game and rules.
 
 **Share dialog.** The header's Share button offers one link to edit, one to watch and one Soul Link. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
