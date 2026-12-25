@@ -493,3 +493,72 @@ test("a hosted server has no superuser and keeps each owner's runs apart", async
   await seen(guest, ["Kit", "Owner"]);
   await seen(bobSocket, ["Owner"]);
 });
+
+test("a Soul Link swaps view links between two owners", async (t) => {
+  const { api, connect, restart, settle } = await fixture(t, true);
+  let [a, b, c] = ["a", "b", "c"].map((x) => api(x.repeat(32)));
+  const { run: mine } = await a.create({ title: "Mine" });
+  const { run: theirs } = await b.create({ title: "Theirs" });
+  const { run: other } = await c.create({ title: "Other" });
+  const refused = (work, status) => assert.rejects(work, (e) => e.status === status);
+
+  const key = crypto.randomUUID();
+  const invite = await a.changeAccess(mine.id, { action: "link" }, key);
+  assert.equal(invite.share.role, "viewer");
+  assert.equal(invite.share.link, true);
+  assert.equal((await a.changeAccess(mine.id, { action: "link" }, key)).secret, invite.secret);
+  assert.equal((await a.access(mine.id)).link, undefined, "an unanswered invite is not a link");
+  await refused(a.partner(mine.id), 404);
+
+  // An ordinary view link can't be used to join, and only your own run can.
+  const plain = await a.changeAccess(mine.id, { action: "invite", role: "viewer" });
+  const joining = (secret) => ({ action: "join", secret });
+  await refused(b.changeAccess(theirs.id, joining(plain.secret)), 404);
+  await refused(b.changeAccess(theirs.id, joining("x".repeat(32))), 404);
+  await refused(b.changeAccess(theirs.id, joining("short")), 400);
+  await refused(a.changeAccess(mine.id, joining(invite.secret)), 409);
+  await refused(b.changeAccess(mine.id, joining(invite.secret)), 404);
+
+  const owner = connect({ owner: "a".repeat(32) });
+  await owner.open();
+  const outsider = connect({ owner: "c".repeat(32) });
+  await outsider.open();
+  const joined = await b.changeAccess(theirs.id, joining(invite.secret));
+  assert.equal(joined.status, "accepted");
+  assert.equal(joined.link.partner, mine.id);
+  assert.deepEqual((await owner.next((m) => m.link)).link, { run: mine.id });
+  assert.equal((await b.changeAccess(theirs.id, joining(invite.secret))).status, "duplicate");
+  await refused(c.changeAccess(other.id, joining(invite.secret)), 409);
+  await refused(a.changeAccess(mine.id, { action: "link" }), 409);
+
+  // Each side can watch the other, live, but not change it. Nobody else learns of it.
+  const { link, shares } = await a.access(mine.id);
+  assert.equal(link.partner, theirs.id);
+  assert.ok(!JSON.stringify(shares).includes(link.secret), "listed shares never hold secrets");
+  await refused(b.access(mine.id), 404);
+  await refused(a.get(theirs.id), 404);
+  const watching = connect(link.secret);
+  assert.deepEqual((await watching.open()).scope, { run: theirs.id, role: "viewer" });
+  watching.send(rename(theirs, "Not yours"));
+  await watching.next((m) => m.status === "forbidden");
+  await b.command(await b.get(theirs.id), { action: "rename", title: "Renamed" });
+  assert.equal((await watching.next((m) => m.status === "accepted")).delta.edit.title, "Renamed");
+  assert.equal((await a.partner(mine.id)).run.title, "Renamed");
+  assert.equal(outsider.inbox.filter((m) => m.link).length, 0);
+
+  await restart();
+  // The server came back on another port.
+  [a, b, c] = ["a", "b", "c"].map((x) => api(x.repeat(32)));
+  assert.deepEqual((await a.access(mine.id)).link, link);
+
+  // Ending either side ends both.
+  const again = connect(link.secret);
+  await again.open();
+  await b.changeAccess(theirs.id, { action: "revoke", share: (await b.access(theirs.id)).link.share });
+  assert.equal(await again.closed, closeRevoked);
+  await settle();
+  for (const [client, run] of [[a, mine], [b, theirs]])
+    assert.equal((await client.access(run.id)).link, undefined);
+  const fresh = await a.changeAccess(mine.id, { action: "link" });
+  assert.equal((await c.changeAccess(other.id, joining(fresh.secret))).status, "accepted");
+});

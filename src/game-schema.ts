@@ -46,6 +46,7 @@ const redFields: DetailKey[] = [
   "gift",
   "status",
   "linkedTo",
+  "linkedId",
   "badges",
   "deathDate",
   "mvp",

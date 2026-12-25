@@ -38,6 +38,8 @@ export const labels = {
   friendship: "Friendship",
   status: "Status",
   linkedTo: "Linked to",
+  // The partner behind that name in a Soul Link, as "<run>/<Pokémon>".
+  linkedId: "Linked Pokémon",
   badges: "Badges",
   checkpoints: "Milestones",
   // No longer shown or edited. Kept so older saves and API clients still work.
@@ -57,9 +59,12 @@ export function multiline(key: DetailKey) {
 export function limit(key: DetailKey) {
   return multiline(key) ? 2000 : 120;
 }
+export const validLink = (value: unknown) =>
+  typeof value === "string" && /^(red|[0-9a-f-]{36})\/(?:[a-z]{1,20}|[0-9a-f-]{36})$/.test(value);
 export function validDetail(key: DetailKey, value: unknown) {
   if (value === "") return true;
   if (Object.hasOwn(flags, key)) return value === "1";
+  if (key === "linkedId") return typeof value === "string" && validLink(value);
   return (
     typeof value === "string" &&
     value.length <= limit(key) &&

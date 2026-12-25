@@ -172,7 +172,37 @@ After the first message, a connection may send `{"identity":{"name":"Sam","icon"
 
 **Guest page.** Opening `/#share=<secret>` runs the editor as a guest of that run. It keeps a separate local copy, hides run management, Stream and Share, and is read-only for viewers.
 
-**Share dialog.** The header's Share button offers one link to edit and one to watch. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
+### Soul Link
+
+A Soul Link joins two runs, usually with different owners. Each owner gets a view link to the other's run, so both stay live and neither can change the other's.
+
+```js
+const { secret } = await mine.changeAccess(myRun, { action: "link" });
+// The partner, with their own client and run:
+await theirs.changeAccess(theirRun, { action: "join", secret });
+const { run, pairs } = await mine.partner(myRun);
+```
+
+| Request | Result |
+| --- | --- |
+| POST /runs/:id/access `{"action":"link"}` | 201 with `{status:"accepted", share, secret}`. Works like a viewer invite, and its share has `link: true`. Accepts `label` and `Idempotency-Key`. 409 if the run already has a partner. |
+| POST /runs/:id/access `{"action":"join","secret":"…"}` | 201 with `{status:"accepted", link}`. Gives a view link to this run back to the partner. Repeating it returns 200 and `status:"duplicate"`. 404 if the invite is unknown, revoked or an ordinary view link. 409 if it was already used, belongs to this run, or either run already has a partner. |
+| GET /runs/:id/access | Also has `link: {share, partner, secret, created}` once linked: this run's share, the partner's run ID, and the view secret for it. |
+| GET /runs/:id/partner | `{run, pairs}`: the partner's whole run and each linked pair as `{member, partner, status}`. 404 without a partner. |
+
+Unlink by revoking `link.share`. That ends both sides. A run has one partner at a time. Owner sockets receive `{link: {run}}` when a run's Soul Link begins or ends; read `/access` again for the details.
+
+**Linked Pokémon.** To pair two Pokémon, set `linkedTo` to the partner's name and pass `link` as `"<partner run ID>/<partner Pokémon ID>"`. The ID is stored in the `linkedId` detail, so it survives renames, copies and save files. Setting `linkedTo` without `link` clears it. Only one player needs to set it. If both do and they differ, each run keeps its own choice.
+
+```js
+await mine.command(current, { action: "set", member, field: "linkedTo", value: "Biscuit", link: run.id + "/" + run.members[1].id });
+```
+
+**Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
+
+**Soul Link page.** Opening `/#link=<secret>` asks which run to link, or starts a new one with the partner's game and rules.
+
+**Share dialog.** The header's Share button offers one link to edit, one to watch and one Soul Link. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
 
 ## Commands
 
@@ -190,7 +220,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
 | add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
-| set | `member` ID, `field`, `value`. Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
+| set | `member` ID, `field`, `value`, and optional `link` with `linkedTo` (see [Soul Link](#soul-link)). Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. For `catch` include `species`, `method` and numeric `level` from the guide. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
@@ -264,6 +294,9 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. Champs (in a box named Champs or styled as Champs), boxed and fallen Pokémon (in a dead box or with a recorded death) appear as one line of sprites under the team, capped per group so it fits; the `hidden` detail leaves a Pokémon out. |
+| `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |
+| `await linkInvite()`, `await linkJoin(secret)` | Owner only. Create a Soul Link invite, with its `url`, or link the open run to a partner's. |
+| `matchLoss(memberId)` | Move a Pokémon whose partner died to Dead and record why. Two edits, as the prompt in the timeline does. Throws if there is no loss to match. |
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
