@@ -5,9 +5,8 @@ import type { Member } from "./run.ts";
 // it for the fallen, and scale by a whole number so the pixels stay crisp.
 export type BenchIcon = { member: Member; src: string; width: number; height: number };
 const prepared = new Map<string, Promise<Omit<BenchIcon, "member">>>();
-const target = 48;
-function prepare(src: string, gray: boolean) {
-  const key = (gray ? "gray:" : "") + src;
+function prepare(src: string, gray: boolean, target: number) {
+  const key = target + (gray ? "gray:" : ":") + src;
   let result = prepared.get(key);
   if (!result) {
     result = (async () => {
@@ -44,17 +43,26 @@ function prepare(src: string, gray: boolean) {
       o.imageSmoothingEnabled = false;
       o.drawImage(canvas, left, top, bw, bh, 0, 0, out.width, out.height);
       return { src: out.toDataURL(), width: out.width, height: out.height };
-    })().catch(() => ({ src, width: target, height: target }));
+    })().catch(() => {
+      prepared.delete(key);
+      return { src, width: target, height: target };
+    });
     prepared.set(key, result);
   }
   return result;
 }
 
-export async function benchIcons(members: Member[], fallen: boolean): Promise<BenchIcon[]> {
-  return Promise.all(
-    members.map(async (member) => ({
-      member,
-      ...(await prepare(artFor(member.species, member.details).icon, fallen)),
-    })),
-  );
+export async function benchIcons(members: Member[], fallen: boolean, size = 48): Promise<BenchIcon[]> {
+  const icons: BenchIcon[] = [];
+  // Browsers refuse to decode hundreds of images at once.
+  for (let i = 0; i < members.length; i += 32)
+    icons.push(
+      ...(await Promise.all(
+        members.slice(i, i + 32).map(async (member) => ({
+          member,
+          ...(await prepare(artFor(member.species, member.details).icon, fallen, size)),
+        })),
+      )),
+    );
+  return icons;
 }
