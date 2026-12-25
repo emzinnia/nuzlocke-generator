@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.88",
+    notes: [
+      "See how every type does against every other. Open Team types and select Full chart.",
+      "It opens on your game’s rules, and you can switch to another generation’s.",
+    ],
+  },
+  {
     version: "2.0.0-beta.87",
     notes: [
       "Evolve follows a Pokémon’s regional form. A Galarian Meowth becomes Perrserker, and an Alolan one becomes Persian.",

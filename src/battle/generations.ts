@@ -75,6 +75,11 @@ export function typeFactor(gen: Gen, attack: string, defense: string[]) {
   }
   return factor;
 }
+// The whole chart: what each type, down the side, does to each type along the top.
+export function typeChart(gen: Gen) {
+  const types = typeList(gen);
+  return { gen, types, factors: types.map((attack) => types.map((type) => typeFactor(gen, attack, [type]) ?? 1)) };
+}
 export function laterMove(name: string, rules: Rules) {
   const { Move, Generations } = engineFor(rules.engine);
   const gen = Generations.get(rules.gen);

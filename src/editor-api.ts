@@ -1,3 +1,4 @@
+import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./api.ts";
@@ -237,6 +238,10 @@ export function editorApi({
       const [{ types }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
       await loadEngine(snapshot.game);
       return types(snapshot, input);
+    },
+    async typeChart(gen?: number) {
+      const { chart } = await import("./api-analysis.ts");
+      return chart(gen ?? rosterGen(run()));
     },
     async analysis(input: unknown) {
       const snapshot = run();
