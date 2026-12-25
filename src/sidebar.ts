@@ -4,7 +4,7 @@ export function sidebar(id: "details" | "timeline") {
   const name = panel.getAttribute("aria-label")!;
   const shell = panel.parentElement!;
   const toggle = shell.querySelector<HTMLButtonElement>(".panel-toggle")!;
-  const handle = shell.querySelector<HTMLElement>('[role="separator"]')!;
+  const handle = shell.querySelector<HTMLElement>(":scope > .splitter")!;
   const left = id === "details";
   const storageKey = "nuzlocke-panel-" + id;
   const sizes: { width?: number; height?: number } = {};
