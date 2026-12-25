@@ -63,7 +63,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
     guide: (id) => request(path(paths.guide, id)),
-    // A Soul Link partner: { run, pairs }
+    // A Soul Link partner: { run, pairs, prompts }
     partner: (id) => request(path(paths.partner, id)),
     access: (id) => request(path(paths.access, id)),
     // { action: "invite", role, label }, { action: "revoke", share },

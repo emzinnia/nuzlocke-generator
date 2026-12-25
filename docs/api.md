@@ -188,7 +188,7 @@ const { run, pairs } = await mine.partner(myRun);
 | POST /runs/:id/access `{"action":"link"}` | 201 with `{status:"accepted", share, secret}`. Works like a viewer invite, and its share has `link: true`. Accepts `label` and `Idempotency-Key`. 409 if the run already has a partner. |
 | POST /runs/:id/access `{"action":"join","secret":"…"}` | 201 with `{status:"accepted", link}`. Gives a view link to this run back to the partner. Repeating it returns 200 and `status:"duplicate"`. 404 if the invite is unknown, revoked or an ordinary view link. 409 if it was already used, belongs to this run, or either run already has a partner. |
 | GET /runs/:id/access | Also has `link: {share, partner, secret, created}` once linked: this run's share, the partner's run ID, and the view secret for it. |
-| GET /runs/:id/partner | `{run, pairs}`: the partner's whole run and each linked pair as `{member, partner, status}`. 404 without a partner. |
+| GET /runs/:id/partner | `{run, pairs, prompts}`: the partner's whole run, each linked pair as `{member, partner, status}`, and what the [linked rules](#soul-link) ask of this run. 404 without a partner. |
 
 Unlink by revoking `link.share`. That ends both sides. A run has one partner at a time. Owner sockets receive `{link: {run}}` when a run's Soul Link begins or ends; read `/access` again for the details.
 
@@ -196,6 +196,24 @@ Unlink by revoking `link.share`. That ends both sides. A run has one partner at 
 
 ```js
 await mine.command(current, { action: "set", member, field: "linkedTo", value: "Biscuit", link: run.id + "/" + run.members[1].id });
+```
+
+**Automatic pairs.** Without a `linkedTo` on either side, the first catch in an area pairs with the partner's first catch in the same area. The area is `met`, or else the journal step. These pairs are worked out on each read and never stored. Setting or clearing `linkedTo` on either Pokémon ends the automatic pair, and `reverse` restores it.
+
+**Linked rules.** `prompts` lists what the run's rules ask for now. With the Soul Link ruleset, its clauses switch each one on: 2 for missed areas, 3 for losses, 4 for moving together and 5 for primary types. Other rulesets use 2, 3 and 4. Each prompt has a stable `id` and a `kind`:
+
+| Kind | Meaning | To resolve |
+| --- | --- | --- |
+| `loss` | `partner` died, at `step` if known. | Move `member` to a Dead box, then set `cause`. |
+| `missed` | The partner missed the area in `step`, so `member` has no pair. | Set `slot` to a storage box. |
+| `box` | `partner` is boxed and `member` is in the party. | Set `slot` to a storage box. |
+| `party` | `partner` is in the party and `member` is boxed. | Set `slot` to `"party"`. |
+| `types` | `members` and the partner's `partners` share the primary `type`, across both parties or within a living pair. | Change either party. |
+
+```js
+const { prompts } = await mine.partner(myRun);
+const ask = prompts.find((p) => p.kind === "box");
+if (ask) await mine.command(current, { action: "set", member: ask.member, field: "slot", value: current.boxes[0].id === "0" ? 0 : current.boxes[0].id });
 ```
 
 **Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
@@ -300,8 +318,9 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. Champs (in a box named Champs or styled as Champs), boxed and fallen Pokémon (in a dead box or with a recorded death) appear as one line of sprites under the team, capped per group so it fits; the `hidden` detail leaves a Pokémon out. |
-| `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |
+| `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs, prompts}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |
 | `await linkInvite()`, `await linkJoin(secret)` | Owner only. Create a Soul Link invite, with its `url`, or link the open run to a partner's. |
+| `resolvePrompt(id, decision?)` | Do what a prompt from `partner().prompts` asks, or pass `"ignore"` to hide it in this browser until its cause comes back. Ignored prompts stay in `prompts`. `types` can only be ignored and `loss` can only be accepted. Throws if the prompt no longer applies. |
 | `matchLoss(memberId)` | Move a Pokémon whose partner died to Dead and record why. Two edits, as the prompt in the timeline does. Throws if there is no loss to match. |
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |

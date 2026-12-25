@@ -34,7 +34,7 @@
   padding: 0;
 }
 
-/* Losses waiting to be matched, above the rest of the timeline. */
+/* What the linked rules ask for, above the rest of the timeline. */
 #link-asks:not(:empty) {
   display: grid;
   gap: 8px;
@@ -44,8 +44,35 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--danger);
+  border: 1px solid var(--border);
   border-radius: var(--popup-radius);
+}
+#link-asks [data-kind="loss"] {
+  border-color: var(--danger);
+}
+#link-asks .ignore {
+  flex: none;
+  align-self: start;
+  margin-left: auto;
+  min-height: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+#link-asks .ignore:hover {
+  color: var(--text);
+}
+#link-asks .together p {
+  flex: 1;
+  min-width: 0;
+}
+#link-asks .together button {
+  flex: none;
+  max-width: 50%;
+  min-height: 30px;
+  padding: 4px 8px;
 }
 #link-asks div {
   display: flex;
@@ -78,7 +105,7 @@
   object-position: 50% 100%;
   image-rendering: pixelated;
 }
-#link-asks img {
+#link-asks [data-kind="loss"] img {
   filter: grayscale(1);
 }
 .linked-note:not([hidden]) {

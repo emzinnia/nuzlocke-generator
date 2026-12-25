@@ -1,13 +1,15 @@
 import { artFor } from "./appearance.ts";
-import { isDead } from "./box.ts";
+import { isChamps, isDead, type Box } from "./box.ts";
 import {
-  canBury, describePairs, fallen, linkTo, losses, partnerOf, partyBeside, candidates,
+  areaNote, canBury, candidates, describePairs, describePrompts, fallen, linkTo, losses, partnerOf,
+  partyBeside, prompts, type Prompt,
 } from "./links.ts";
 import { gameTitle } from "./games.ts";
 import { memberById } from "./positions.ts";
 import { inviteLink, join, linkUrl, readAccess, type SoulLink } from "./share-client.ts";
 import { session, type Client, type View } from "./sync.ts";
-import { memberLabel } from "./utils/pokemon.ts";
+import { memberLabel, openPartySlot } from "./utils/pokemon.ts";
+import { maxBoxes } from "./save.ts";
 import type { Identity } from "./presence.ts";
 import type { Member, Run } from "./run.ts";
 import "./partner.css";
@@ -33,6 +35,22 @@ function keep(runId: string, link?: Kept) {
     localStorage.setItem(storageKey, JSON.stringify(all));
   } catch {
     /* The server still has the link. Only offline starts need this copy. */
+  }
+}
+const ignoredKey = "nuzlocke-soul-link-ignored-v1";
+function readIgnored(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(ignoredKey) ?? "[]");
+    return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function saveIgnored(ids: Set<string>) {
+  try {
+    localStorage.setItem(ignoredKey, JSON.stringify([...ids].slice(-500)));
+  } catch {
+    /* Ignoring lasts until the page closes. */
   }
 }
 function personName(view: View) {
@@ -134,34 +152,78 @@ export function soulLink(options: {
     if (navigator.onLine) void refresh();
   }
 
-  // Move a Pokémon to Dead after its partner died, and say why.
-  function match(memberId: string) {
+  // Prompts this person chose to ignore. One comes back if its cause does.
+  let ignored = new Set(readIgnored());
+  function ignore(ids: string[]) {
+    ignored = new Set([...ignored, ...ids]);
+    saveIgnored(ignored);
+    options.changed();
+  }
+  function asked(run: Run) {
     const other = current();
-    const view = options.current();
-    if (!other || !view) return false;
-    const { run } = view;
-    const loss = losses(run, other.run).find((p) => p.member.id === memberId);
-    if (!loss || !canBury(run)) return false;
-    const { member, partner } = loss;
-    const dead = run.boxes.find(isDead);
+    if (!other || options.viewing()) return [];
+    const all = prompts(run, other.run);
+    const ids = new Set(all.map((p) => p.id));
+    // Ignored IDs hold Pokémon IDs, so another run's entries are left alone.
+    const mine = new Set(run.members.map((m) => m.id));
+    const stale = [...ignored].filter(
+      (id) => !ids.has(id) && id.split(/[:,]/).some((part) => mine.has(part)),
+    );
+    if (stale.length) {
+      for (const id of stale) ignored.delete(id);
+      saveIgnored(ignored);
+    }
+    return all.filter((p) => !ignored.has(p.id));
+  }
+  // Move into a matching box, making one when there is none.
+  function store(run: Run, member: Member, fits: (box: Box) => boolean, name: string) {
+    const box = run.boxes.find(fits);
     const id = crypto.randomUUID();
     const base = member.versions.slot;
-    const moved = dead
-      ? options.client().change({
-          id, runId: run.id, member: member.id, field: "slot", base,
-          value: dead.id === "0" ? 0 : dead.id,
-        })
+    return box
+      ? move(run, member, box.id === "0" ? 0 : box.id)
       : options.client().change({
-          action: "box", id, runId: run.id, name: "Dead", base: "",
-          assign: { member: member.id, base },
+          action: "box", id, runId: run.id, name, base: "", assign: { member: member.id, base },
         });
-    if (!moved) return false;
+  }
+  const move = (run: Run, member: Member, value: string | number) =>
+    options.client().change({
+      id: crypto.randomUUID(), runId: run.id, member: member.id, field: "slot",
+      base: member.versions.slot, value,
+    });
+  const storage = (box: Box) => !isDead(box) && !isChamps(box);
+  function possible(run: Run, prompt: Prompt) {
+    if (prompt.kind === "types") return false;
+    if (prompt.kind === "loss") return canBury(run);
+    if (prompt.kind === "party") return !!openPartySlot(run.members);
+    return run.boxes.some(storage) || run.boxes.length < maxBoxes;
+  }
+  // Do what a prompt asks, after checking that it still holds.
+  function answer(id: string) {
+    const other = current();
+    const run = options.current()?.run;
+    const prompt = other && run && prompts(run, other.run).find((p) => p.id === id);
+    if (!prompt || prompt.kind === "types" || !possible(run, prompt)) return false;
+    const { member } = prompt;
+    if (prompt.kind === "party") return move(run, member, "party");
+    if (prompt.kind !== "loss") return store(run, member, storage, "Boxed");
+    return bury(run, member, prompt.partner);
+  }
+  // Move a Pokémon to Dead after its partner died, and say why.
+  function bury(run: Run, member: Member, partner: Member) {
+    if (!canBury(run) || !store(run, member, isDead, "Dead")) return false;
     const now = memberById(options.current()!.run, member.id)!;
     options.client().change({
       id: crypto.randomUUID(), runId: run.id, member: member.id, field: "cause",
       value: ("Linked to " + partner.name).trim(), base: now.versions.cause ?? "",
     });
     return true;
+  }
+  function match(memberId: string) {
+    const other = current();
+    const run = options.current()?.run;
+    const loss = other && run && losses(run, other.run).find((p) => p.member.id === memberId);
+    return !!loss && bury(run, loss.member, loss.partner);
   }
 
   function icon(member: Member) {
@@ -179,14 +241,14 @@ export function soulLink(options: {
   row.innerHTML = '<summary><h2></h2><small></small></summary><div class="slots"></div>';
   const [heading, state, slots] = ["h2", "small", ".slots"].map((s) => row.querySelector(s)!);
   let drawn = "";
-  let asked = "";
+  let shown = "";
 
   function paint(run: Run, selected?: Member) {
     const other = run.id === runId && !run.deleted ? current() : undefined;
     if (!other) {
       row.remove();
       asks.replaceChildren();
-      drawn = asked = "";
+      drawn = shown = "";
       return;
     }
     // The picker rebuilds its rows when Pokémon move, so put this one back.
@@ -225,32 +287,105 @@ export function soulLink(options: {
         }),
       );
     }
-    const list = options.viewing() ? [] : losses(run, other.run);
-    const ask = JSON.stringify(list.map((p) => [p.member.id, p.member.name, p.partner.name, p.step]));
-    if (ask === asked) return;
-    asked = ask;
-    asks.replaceChildren(
-      ...list.map(({ member, partner, step }) => {
-        const card = document.createElement("article");
-        const head = document.createElement("div");
-        const strong = document.createElement("strong");
-        strong.textContent = partner.name + " died" + (step ? " at " + step.split(" · ")[0] : "");
-        head.append(icon(partner), strong);
-        const text = document.createElement("p");
-        text.textContent = member.name + " is linked to " + partner.name + ".";
-        const button = document.createElement("button");
+    const list = asked(run);
+    const key2 = JSON.stringify([other.name, list, list.map((p) => possible(run, p))]);
+    if (key2 === shown) return;
+    shown = key2;
+    asks.replaceChildren(...cards(run, other.name, list));
+  }
+
+  function act(run: Run, prompt: Prompt, label: string, blocked?: string) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.disabled = !possible(run, prompt);
+    button.textContent = button.disabled && blocked ? blocked : label;
+    button.onclick = () => answer(prompt.id);
+    return button;
+  }
+  function card(kind: string, title: string, who: Member | undefined, body: Node[], ids?: string[]) {
+    const card = document.createElement("article");
+    card.dataset.kind = kind;
+    const head = document.createElement("div");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    if (who) head.append(icon(who));
+    head.append(strong);
+    if (ids) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ignore";
+      button.textContent = "Ignore";
+      button.ariaLabel = "Ignore: " + title;
+      button.onclick = () => ignore(ids);
+      head.append(button);
+    }
+    card.append(head, ...body);
+    return card;
+  }
+  function line(value: string) {
+    const p = document.createElement("p");
+    p.textContent = value;
+    return p;
+  }
+  function cards(run: Run, owner: string, list: Prompt[]) {
+    const result: HTMLElement[] = [];
+    const together: { id: string; row: HTMLElement }[] = [];
+    const types: { id: string; row: HTMLElement }[] = [];
+    for (const prompt of list) {
+      if (prompt.kind === "loss") {
+        const { member, partner, step } = prompt;
+        const button = act(run, prompt, "Move " + member.name + " to Dead");
         button.className = "primary";
-        button.textContent = "Move " + member.name + " to Dead";
-        button.disabled = !canBury(run);
-        button.onclick = () => match(member.id);
-        card.append(head, text, button);
-        return card;
-      }),
-    );
+        const title = partner.name + " died" + (step ? " at " + step.split(" · ")[0] : "");
+        const text = line(member.name + " is linked to " + partner.name + ".");
+        result.push(card("loss", title, partner, [text, button]));
+      } else if (prompt.kind === "missed") {
+        const { member, step } = prompt;
+        const text = line(member.name + " has no partner, so it can’t stay in your party.");
+        const button = act(run, prompt, "Box " + member.name);
+        result.push(card("missed", owner + " missed " + step, member, [text, button], [prompt.id]));
+      } else if (prompt.kind === "types") {
+        const names = (list: Member[]) => list.map((m) => m.name).join(", ");
+        const theirs = prompt.partners.length && owner + "’s " + names(prompt.partners);
+        const text = [names(prompt.members), theirs].filter(Boolean).join(" and ");
+        types.push({ id: prompt.id, row: line(prompt.type + ": " + text) });
+      } else {
+        const { member, partner, kind } = prompt;
+        const row = document.createElement("div");
+        row.className = "together";
+        const place = kind === "box" ? " is boxed" : " is in their party";
+        row.append(
+          icon(member),
+          line(partner.name + place),
+          kind === "box"
+            ? act(run, prompt, "Box " + member.name)
+            : act(run, prompt, "Add " + member.name, "Party full"),
+        );
+        together.push({ id: prompt.id, row });
+      }
+    }
+    for (const [kind, title, rows] of [
+      ["together", "Keep pairs together", together],
+      ["types", "Shared primary types", types],
+    ] as const)
+      if (rows.length)
+        result.push(card(kind, title, undefined, rows.map((r) => r.row), rows.map((r) => r.id)));
+    return result;
   }
 
   return {
-    show, refresh, paint, match,
+    show, refresh, paint, match, answer,
+    ignore(run: Run, id: string) {
+      const found = asked(run).some((p) => p.id === id && p.kind !== "loss");
+      if (found) ignore([id]);
+      return found;
+    },
+    // What the partner has in an area this player has yet to try.
+    area(run: Run, step: string) {
+      const other = current();
+      const note = other && areaNote(run, other.run, step);
+      return note && { ...note, owner: other.name };
+    },
     get current() { return current(); },
     get link() { return link; },
     identify: (identity: Identity) => watched?.identify(identity),
@@ -285,7 +420,7 @@ export function soulLink(options: {
     },
     describe(run: Run) {
       const other = current();
-      return other && { ...other, pairs: describePairs(run, other.run) };
+      return other && { ...other, pairs: describePairs(run, other.run), prompts: describePrompts(run, other.run) };
     },
   };
 }
