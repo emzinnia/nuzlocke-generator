@@ -49,8 +49,8 @@ export function trainerPanel(client: () => Client) {
     error.hidden = false;
   };
 
-  // Areas have a list of their own in the timeline.
-  const typed = (Object.keys(trainerFields) as TrainerKey[]).filter((key) => key !== "areas" && key !== "hiddenAreas");
+  // Areas and checkpoints have dialogs of their own.
+  const typed = (Object.keys(trainerFields) as TrainerKey[]).filter((key) => key !== "areas" && key !== "hiddenAreas" && key !== "checkpoints");
   const update = typed.map((key) => {
     const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       "#trainer-" + key,

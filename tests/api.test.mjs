@@ -629,6 +629,18 @@ test("a newer save updates a run over HTTP as one command", async (t) => {
   await assert.rejects(client.readSaveUpdate(other.run.id, bytes), (e) => e.status === 422);
 });
 
+test("checkpoints correct badges and add goals over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Goals", game: "firered" });
+  assert.equal((await client.checkpoints(run.id)).checkpoints.length, 8);
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: "[x] Boulder Badge\nNo items | legend-ribbon" }));
+  const { checkpoints } = await client.checkpoints(run.id);
+  assert.deepEqual(checkpoints[0], { name: "Boulder Badge", step: "Brock", badge: "Boulder", earned: true, custom: false, corrected: true });
+  assert.deepEqual(checkpoints[8], { name: "No items", earned: false, icon: "legend-ribbon", custom: true, corrected: false });
+  const guide = await client.guide(run.id);
+  assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Brock"]);
+});
+
 test("Showdown teams read and write over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Paste", game: "emerald" });

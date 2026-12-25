@@ -1,0 +1,129 @@
+.checkpoint-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+#edit-checkpoints {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+#checkpoint-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#checkpoint-strip img,
+#checkpoints li > img,
+#checkpoints li button img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#checkpoint-strip [data-earned="false"],
+#checkpoints [data-earned="false"] img {
+  filter: grayscale(1);
+  opacity: 0.56;
+}
+#checkpoints {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  font-size: 13px;
+}
+#checkpoints[open] {
+  display: flex;
+  flex-direction: column;
+}
+#checkpoints > p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#checkpoints ul {
+  flex: 1;
+  min-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+#checkpoints li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 3px 2px;
+  border-bottom: 1px solid var(--line);
+}
+#checkpoints li > span,
+#checkpoints li > input:not([type]) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#checkpoints li > small {
+  max-width: 45%;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+#checkpoints [type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+#checkpoints li button {
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+#checkpoints li button:has(img) {
+  width: 32px;
+  padding: 3px;
+}
+#checkpoints .icons {
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 150px;
+  overflow: auto;
+}
+#checkpoints .icons [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+#checkpoints form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+#checkpoints form input {
+  flex: 1;
+}
+#fill-checkpoints {
+  align-self: start;
+  margin-top: 10px;
+}
+#checkpoints [role="alert"] {
+  margin: 6px 0 0;
+  color: light-dark(#9d3829, #ffab9c);
+}
+#checkpoints [role="alert"]:empty,
+#checkpoints [hidden] {
+  display: none;
+}
+.checkpoint-heading h3 {
+  margin: 0;
+  font-size: 13px;
+}

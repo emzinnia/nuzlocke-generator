@@ -1,4 +1,5 @@
 import { styles, validStyle, wallpapers, type Box, type BoxStyle } from "./box.ts";
+import { maxCheckpoint, writeCheckpoints, type Line } from "./checkpoints.ts";
 import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
 import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
@@ -200,6 +201,26 @@ function readRules(state: Fields, notes: string[]): Rules | undefined {
   return { enabled: classicRules.enabled.filter((key) => enabled.includes(key)), notes: text };
 }
 
+// v1's own checkpoints, and badges with no fight here that awards them.
+function readOwn(state: Fields, others: string[], known: Set<string>, warn: () => void) {
+  const lines: Line[] = [];
+  const taken = new Set(known);
+  const listed = Array.isArray(state.checkpoints) ? state.checkpoints : [];
+  const given = isFields(state.trainer) && Array.isArray(state.trainer.badges) ? state.trainer.badges : [];
+  const earned = new Set(others.map(searchKey));
+  for (const from of [...listed, ...given]) {
+    const name = clean(nameOf(from), maxCheckpoint).replaceAll("|", " ").trim();
+    const key = searchKey(name);
+    if (!key || taken.has(key)) continue;
+    taken.add(key);
+    const image = isFields(from) && typeof from.image === "string" ? from.image : "";
+    // Its built-in pictures have the same names here.
+    const icon = /^[a-z0-9][a-z0-9_-]*$/i.test(image) && image !== "unknown" ? image : undefined;
+    if (/^(https?|data):/i.test(image)) warn();
+    lines.push({ name, earned: earned.has(key), ...(icon && { icon }) });
+  }
+  return lines;
+}
 // Badges come from won fights here, so each earned badge logs the win that awards it.
 function readBadges(state: Fields, choice: GameChoice) {
   const trainer = isFields(state.trainer) ? state.trainer : {};
@@ -353,14 +374,16 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
     }
     if (text) trainer[to] = text;
   }
-  // Badges from other games have no field of their own yet.
-  if (others.length) {
-    const text = [trainer.notes, "Other badges: " + others.join(", ")].filter(Boolean).join("\n");
-    if (text.length <= trainerFields.notes[1]) {
-      trainer.notes = text;
-      notes.push("Badges from elsewhere are in the trainer’s notes.");
-    } else notes.push("Badges from elsewhere were too long to keep.");
+  let pictures = false;
+  const badges = journey ? Object.values(journey.badges).flatMap((badge) => [badge, awardName(badge)]) : [];
+  const own = readOwn(state, others, new Set(badges.map(searchKey)), () => (pictures = true));
+  if (own.length) {
+    const kept = own.length;
+    while (writeCheckpoints(own).length > trainerFields.checkpoints[1]) own.pop();
+    if (own.length < kept) notes.push("Some checkpoints didn’t fit.");
+    trainer.checkpoints = writeCheckpoints(own);
   }
+  if (pictures) notes.push("Checkpoint pictures from the web or your device aren’t supported, so those have a ribbon.");
 
   const count = (key: string) => (Array.isArray(state[key]) ? (state[key] as unknown[]).length : 0);
   if (count("customTypes")) notes.push("Custom type colors aren’t supported yet. The types themselves are kept.");

@@ -149,11 +149,11 @@ v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.t
 | T02 | Record play time and money | Full | Both live under Game alongside total time and Exp. Share. |
 | T03 | Use an external trainer portrait | Full | URL entry and preview are available. Shared or imported external images require a load action. |
 | T04 | Use built-in trainer portraits | Partial | Ten of eleven production keywords are available. Sun is missing. |
-| T05 | Track the game's badges or other checkpoints | Partial | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games have no equivalent progression set. |
-| T06 | Check and uncheck individual trainer milestones independently | Missing | Progress depends on fight outcomes. No standalone checklist for correcting an award. |
-| T07 | Create, rename and remove custom checkpoints | Missing | No reusable per-run checkpoint definitions. |
-| T08 | Select checkpoint art from the badge library, URL or device | Missing | No checkpoint image picker. |
-| T09 | Award checkpoints to a particular Pokémon | Partial | Badges and milestones are suggested text. They do not reference shared checkpoint definitions. |
+| T05 | Track the game's badges or other checkpoints | Full | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games can start from their base region’s set. |
+| T06 | Check and uncheck individual trainer milestones independently | Full | **Trainer → Checkpoints** checks or unchecks any badge without touching the log. |
+| T07 | Create, rename and remove custom checkpoints | Full | Add, rename and remove checkpoints of your own. |
+| T08 | Select checkpoint art from the badge library, URL or device | Partial | Choose from the badge and ribbon art. Pictures from the web or a device aren’t supported. |
+| T09 | Award checkpoints to a particular Pokémon | Partial | A Pokémon’s Badges and Milestones suggest the run’s checkpoints, but store text. |
 
 ### Party and boxes
 
@@ -273,7 +273,7 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
 | R03 | Show the trainer's identity, portrait, notes and game data in their own section | Full | Trainer in Style adds the portrait, name, title, ID, times and money. Notes stay out, and web portraits aren't drawn. |
 | R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
-| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style shows each guided game's badges, unearned ones faded. No custom checkpoint art. |
+| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints, unearned ones faded. No art from the web or a device. |
 | R06 | Display rules above, below or inside the trainer section | Partial | Rules in Style lists the active rules below the team. No other position. |
 | R07 | Show Boxed and custom storage sections in box order | Missing | Only visible active party members are passed to the renderer. |
 | R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Missing | Dead storage is absent from the image. |

@@ -31,3 +31,4 @@ import "./team-types-browser.mjs";
 import "./team-stats.mjs";
 import "./team-areas.mjs";
 import "./team-game-save.mjs";
+import "./team-checkpoints.mjs";

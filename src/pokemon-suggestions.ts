@@ -1,3 +1,4 @@
+import { checkpointsFor } from "./checkpoints.ts";
 import { memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
 import { moveName } from "./move-catalog.ts";
 import { movesIn } from "./hacks.ts";
@@ -90,7 +91,7 @@ function recentDates() {
   });
 }
 
-const awards = (run: Run) => [...new Set(Object.values(journeyFor(run.game).badges).map(awardName))];
+const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run.game).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
 function choices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
   if (schema) {
@@ -103,7 +104,7 @@ function choices(key: Field, run: Run, current: Member, partner?: Run): Suggesti
         icon: fieldSprite(key, value) || undefined,
       }));
     if (key === "badges") return awards(run);
-    if (key === "checkpoints") return (run.journal ?? []).map((e) => e.opponent || e.step);
+    if (key === "checkpoints") return [...checkpointsFor(run).filter((c) => c.custom).map((c) => c.name), ...(run.journal ?? []).map((e) => e.opponent || e.step)];
     if (key === "ability") return memberAbilities(schema, current);
     if (key === "nature") return natures;
     if (key === "item")
@@ -153,7 +154,7 @@ function choices(key: Field, run: Run, current: Member, partner?: Run): Suggesti
   if (key === "origin") preferred.push(gameName(run));
   if (key === "status") preferred.push(...run.boxes.map((b) => b.name));
   if (key === "badges") preferred.push(...awards(run));
-  if (key === "checkpoints") preferred.push(...journal.map((e) => e.opponent || e.step));
+  if (key === "checkpoints") preferred.push(...checkpointsFor(run).filter((c) => c.custom).map((c) => c.name), ...journal.map((e) => e.opponent || e.step));
   if (key === "metDate") preferred.push(...recentDates());
   if (key === "metLevel") preferred.push(String(current.level));
   if (key.endsWith(" IV")) preferred.push("31", "0");

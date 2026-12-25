@@ -1,5 +1,6 @@
+import { checkpointsFor } from "./checkpoints.ts";
 import { games } from "./games.ts";
-import { awardAt, awardName, isGuided, journeyFor, progress, type Entry } from "./journey.ts";
+import { awardAt, awardName, isGuided, journeyFor, type Entry } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 
@@ -37,7 +38,7 @@ export function journalText(run: Run) {
   const title = plain(run.title || "Nuzlocke");
   const facts = [run.customGame?.name ?? games[run.game].name];
   if (isGuided(run)) {
-    const earned = progress(journeyFor(run.game), log).awards.filter((a) => a.earned).length;
+    const earned = checkpointsFor(run).filter((c) => c.badge && c.earned).length;
     facts.push(earned + (earned === 1 ? " badge" : " badges"));
   }
   const died = new Set(log.flatMap((e) => e.deaths ?? [])).size;
