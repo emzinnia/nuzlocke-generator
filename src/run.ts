@@ -1,7 +1,7 @@
 import { memberById } from "./positions.ts";
 import type { Trainer, TrainerKey } from "./trainer.ts";
 import { isDead, type Box } from "./box.ts";
-import { maxEntries, validCause, type Entry } from "./red/journey.ts";
+import { maxEntries, validCause, type Entry } from "./journey.ts";
 import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game, CustomGame } from "./games.ts";

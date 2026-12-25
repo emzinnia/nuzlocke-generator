@@ -1,0 +1,17 @@
+{
+  "Starter": {"Starter": {"Eevee": [10]}},
+  "Cave Poké Spot": {"Shadow": {"Voltorb": [19]}, "Poké Spot": {"Zubat": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], "Aron": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], "Wooper": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]}},
+  "Cipher Key Lair": {"Shadow": {"Zangoose": [28], "Growlithe": [28], "Paras": [28], "Shellder": [29], "Beedrill": [30], "Pidgeotto": [30], "Butterfree": [30], "Tangela": [30], "Venomoth": [32], "Weepinbell": [32], "Arbok": [33], "Primeape": [34], "Hypno": [34], "Magneton": [30]}},
+  "Cipher Lab": {"Shadow": {"Spheal": [17], "Baltoy": [17], "Mareep": [17], "Gulpin": [17], "Seedot": [17], "Spinarak": [14], "Numel": [14], "Carvanha": [15], "Delcatty": [18], "Houndour": [17], "Shroomish": [15]}},
+  "Citadark Isle": {"Shadow": {"Raticate": [34], "Golduck": [33], "Sableye": [33], "Dodrio": [34], "Farfetch'd": [36], "Altaria": [36], "Kangaskhan": [35], "Banette": [37], "Magmar": [36], "Pinsir": [35], "Magcargo": [38], "Rapidash": [40], "Hitmonchan": [38], "Hitmonlee": [38], "Lickitung": [38], "Scyther": [40], "Chansey": [39], "Solrock": [41], "Starmie": [41], "Electabuzz": [43], "Swellow": [43], "Snorlax": [43], "Poliwrath": [42], "Mr. Mime": [42], "Dugtrio": [40], "Manectric": [44], "Salamence": [50], "Marowak": [44], "Lapras": [44], "Lugia": [50], "Zapdos": [50], "Moltres": [50], "Articuno": [50], "Tauros": [46], "Rhydon": [46], "Exeggutor": [46]}},
+  "Gateon Port": {"Shadow": {"Dragonite": [55], "Poochyena": [10], "Ledyba": [10]}},
+  "Mt. Battle": {"Gift": {"Chikorita": [5], "Cyndaquil": [5], "Totodile": [5]}},
+  "Oasis Poké Spot": {"Poké Spot": {"Hoppip": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "Phanpy": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "Surskit": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}},
+  "ONBS Building": {"Shadow": {"Vulpix": [18], "Makuhita": [18], "Duskull": [19], "Ralts": [20], "Mawile": [22]}},
+  "Outskirt Stand": {"Shadow": {"Nosepass": [26], "Togepi": [25]}},
+  "Phenac City": {"Shadow": {"Spheal": [17], "Baltoy": [17], "Mareep": [17], "Gulpin": [17], "Seedot": [17], "Roselia": [22], "Houndour": [17], "Snorunt": [20], "Pineco": [20], "Swinub": [22], "Natu": [22], "Meowth": [22], "Spearow": [22], "Grimer": [23], "Seel": [23], "Lunatone": [25]}},
+  "Pokémon HQ Lab": {"Shadow": {"Teddiursa": [11]}},
+  "Pyrite Town": {"Trade": {"Meditite": [20], "Shuckle": [20], "Larvitar": [20]}},
+  "Rock Poké Spot": {"Poké Spot": {"Sandshrew": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], "Gligar": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "Trapinch": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}},
+  "Snagem Hideout": {"Trade": {"Elekid": [20]}}
+}

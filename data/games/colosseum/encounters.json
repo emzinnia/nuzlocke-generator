@@ -1,0 +1,17 @@
+{
+  "Starter": {"Starter": {"Espeon": [25]}},
+  "Agate Village": {"Shadow": {"Hitmontop": [38]}},
+  "Deep Colosseum": {"Shadow": {"Sudowoodo": [35], "Entei": [40], "Suicune": [40], "Raikou": [40], "Shuckle": [45]}},
+  "Mt. Battle": {"Shadow": {"Entei": [40]}},
+  "Outskirt Stand": {"Shadow": {"Togetic": [20]}},
+  "Phenac City": {"Shadow": {"Makuhita": [30], "Bayleef": [30], "Quilava": [30], "Croconaw": [30]}},
+  "Pyrite Bldg": {"Shadow": {"Yanma": [33], "Remoraid": [20], "Mantine": [33], "Qwilfish": [33]}},
+  "Pyrite Cave": {"Shadow": {"Remoraid": [20], "Mantine": [33], "Meditite": [33], "Dunsparce": [33], "Swablu": [33], "Sudowoodo": [35]}},
+  "Pyrite Town": {"Trade": {"Plusle": [13]}, "Shadow": {"Noctowl": [30], "Flaaffy": [30], "Skiploom": [30], "Quagsire": [30], "Misdreavus": [30], "Furret": [33], "Slugma": [30]}},
+  "Realgam Tower": {"Shadow": {"Bayleef": [30], "Quilava": [30], "Croconaw": [30], "Sudowoodo": [35], "Entei": [40], "Suicune": [40], "Raikou": [40], "Sunflora": [45], "Delibird": [45], "Heracross": [45], "Skarmory": [47], "Miltank": [48], "Absol": [48], "Houndoom": [48], "Tropius": [49], "Metagross": [50], "Tyranitar": [55]}},
+  "Second starter": {"Gift": {"Umbreon": [26]}},
+  "Shadow Pokémon Lab": {"Shadow": {"Bayleef": [30], "Quilava": [30], "Croconaw": [30], "Hitmontop": [38], "Aipom": [43], "Murkrow": [43], "Forretress": [43], "Granbull": [43], "Vibrava": [43], "Ariados": [43], "Raikou": [40]}},
+  "Snagem Hideout": {"Shadow": {"Bayleef": [30], "Quilava": [30], "Croconaw": [30], "Yanma": [33], "Hitmontop": [38], "Ledian": [40], "Gligar": [43], "Stantler": [43], "Piloswine": [43], "Sneasel": [43], "Sunflora": [45], "Delibird": [45], "Heracross": [45], "Skarmory": [47], "Smeargle": [45], "Ursaring": [45]}},
+  "The Under": {"Shadow": {"Ledian": [40], "Suicune": [40]}},
+  "The Under Subway": {"Shadow": {"Gligar": [43], "Stantler": [43], "Piloswine": [43], "Sneasel": [43]}}
+}

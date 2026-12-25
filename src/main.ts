@@ -6,7 +6,7 @@ import { hpDV, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
-import { redGuide } from "./red/guide.ts";
+import { journeyGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { pokemonSuggestions } from "./pokemon-suggestions.ts";
 import { pokemonDetails } from "./pokemon-details.ts";
@@ -23,7 +23,7 @@ import { sharePanel } from "./share-panel.ts";
 import { peoplePanel } from "./people.ts";
 import { cursors } from "./cursors.ts";
 import { linkedSecret } from "./share-client.ts";
-import { maxCause } from "./red/journey.ts";
+import { maxCause } from "./journey.ts";
 import {
   canRecordCause,
   fieldValue,
@@ -94,7 +94,7 @@ pokemonSuggestions(fields, () => ({ run: view.run, member: view.run.members[sele
 const roster = rosterController(() => client, selectMember);
 const { picker } = roster;
 const editor = gamePanel(() => client);
-const showGuide = redGuide(() => client, selectMember);
+const showGuide = journeyGuide(() => client, selectMember);
 const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],

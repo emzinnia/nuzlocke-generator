@@ -12,7 +12,7 @@ See the [v1 API guide](docs/api.md) to build a local app or agent. Use HTTP for 
 
 Click the centered run title to open the library. Click the link beside the Poké Ball menu to copy a direct address for this run on the same local server. Choose **New Nuzlocke** and pick a game. Filter by generation, search by game, region or mascot, or sort alphabetically. The suggested title follows the game until you rename the run. Use **Game Version** on the left to switch games later. Older runs open as Red.
 
-For **Pokémon Red**, choose Bulbasaur, Charmander or Squirtle at level 5, or start empty and pick later in **Timeline**. Existing rosters stay intact. Other versions keep the original six demo Pokémon in Box 1 unless you select one for the party.
+Choose one of the game’s starters, or start empty and pick later in **Timeline**. Existing rosters stay intact.
 
 ### Folders
 
@@ -24,13 +24,13 @@ Folders have one level and stay in this browser profile, including offline. Tabs
 
 Open **Trainer** for your name, ID, title, portrait and notes. Choose one of ten bundled portraits or paste an image URL. Click **Load image** to preview an external portrait from a shared run or import. Press Enter or leave a field to save. Notes accept line breaks and save when you leave the field. Fields sync individually and travel with copies and .nuz files.
 
-Use **Game** for play time, total time, money and Exp. Share. Times are entered manually and can exceed 24 hours. Track Gym badges through **Timeline** in guided Red runs.
+Use **Game** for play time, total time, money and Exp. Share. Times are entered manually and can exceed 24 hours. Track badges through **Timeline**.
 
 ### Game and rules
 
 Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For example, set Radical Red to FireRed and Gen IX+. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
 
-A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. The guided Red walkthrough is only available for the original Red version.
+A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. Custom games have no guided timeline, because their encounters and trainers may differ.
 
 Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package updates the standard rules and keeps your custom checklist. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
 
@@ -44,21 +44,23 @@ Pick any of the original 151 species, including trades. **Battle** suggests up t
 
 Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Event-only and cross-generation moves are outside this first pass.
 
-### Guided Red run
+### Guided timeline
 
-Use the step menu to preview any area or fight. The guide suggests a route through Kanto and advances after each encounter or victory. Click a badge to preview that Gym. Rival teams follow your original starter, even after evolution. Battle previews and logged matchups use local [Red trainer sprites](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/gfx/trainers). The rival changes pose on the S.S. Anne and again as Champion. The next level cap is the highest level on the upcoming leader or League team. You can level past it.
+Every built-in game has a guide with its own encounters, notable fights and badges, including Colosseum and XD. Alola shows Z-Crystals from trials and grand trials instead of badges. Orre, Hisui and Lumiose City have none, so their guides show level caps only.
+
+Use the step menu to preview any area or fight. The guide suggests an order and advances after each encounter or victory. Later fights and leftover places come at the end. Click a badge to preview its fight. Rival teams follow your original starter, even after evolution. Where a fight depends on something else, such as Eevee’s evolution in Yellow, pick the version you’re facing. Beating one of two alternatives, such as May or Brendan, passes both. In Red, Blue and Green, battle previews and logged matchups use local [Red trainer sprites](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/gfx/trainers). The rival changes pose on the S.S. Anne and again as Champion. The next level cap is the highest level on the upcoming leader or League team. You can level past it.
 
 - Choose an encounter method and level, then click a species to add it to the party or the first box if the party is full. **Missed encounter** uses the area's encounter. **Skip** leaves it open for later. Each location has one guided encounter across all methods and floors. You can add extra catches manually.
-- **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. Each checked Pokémon gets an optional **Cause of death** field. To add or correct a cause later, select that Pokémon and edit its details. This also works for Pokémon you manually move to a box named **Dead**. Fight notes stay separate. A win against a featured Gym Leader awards the badge. Existing timeline notes stay visible.
-- Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games hides the Red guide until you switch back.
+- **Log fight** records the displayed opponent or a trainer you name. Select any party members who died to move them to **Dead**. Each checked Pokémon gets an optional **Cause of death** field. To add or correct a cause later, select that Pokémon and edit its details. This also works for Pokémon you manually move to a box named **Dead**. Fight notes stay separate. A win against a featured leader awards the badge. Existing timeline notes stay visible.
+- Click an entry to revisit its step. The shared journal holds up to 2,048 entries per run and travels with copies and exported saves. Switching games keeps the journal and shows the new game’s guide. A custom game hides the guide until you switch back.
 
 ### Battle analysis
 
 Analysis uses the selected game’s generation. For a custom game, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. See [battle rules and data](docs/battle-analysis.md).
 
-Outside Red, enter an opponent, level and optional comma-separated moves. Leave moves blank for level-up estimates, or choose a box of one to six Pokémon as an opposing team. Scouting never changes the save.
+Pick **Story fight** to scout any trainer from the game’s guide. Pick **Single opponent** to enter a species, level and optional comma-separated moves, or choose a box of one to six Pokémon as an opposing team. Outside Red, Blue and Green, trainers’ moves are level-up estimates. Scouting never changes the save.
 
-- Open **Analysis** for a side-by-side comparison. Scout any Red trainer or preview a rival team without changing your journey. Select a sprite or grid cell to compare a pair. Switch attack direction to see each pair’s highest type multiplier among ordinary damaging moves.
+- Open **Analysis** for a side-by-side comparison. Scout any listed trainer or preview a rival team without changing your journey. Select a sprite or grid cell to compare a pair. Switch attack direction to see each pair’s highest type multiplier among ordinary damaging moves.
 - **Against** ranks party members by their strongest single hit. **Deal** and **Take** estimate each side’s strongest hit as a percentage of full HP, capped at 100%. Hover or focus a move’s damage to see the raw HP range. A dash means there’s no rated attack. The [Red damage calculation](https://github.com/pret/pokered/blob/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/engine/battle/core.asm) assumes a successful, non-critical hit, unmodified stats and no badge boosts. It omits counters, fixed damage and one-hit KO effects. Speed compares stats only. Expand **Defensive type matchups** to see every type.
 - Enter moves in **Battle** and actual stats in **Stats**. With no moves entered, the guide estimates a level-up set for the current species. In Red, missing stats use trainer DVs and zero stat experience, marked ≈. Red uses one Special stat (SpA, falling back to SpD). Unknown custom moves are shown without multipliers. The local [Red tables](data/games/red/battle-data.json) use [pret/pokered](https://github.com/pret/pokered/tree/1982c0c7c5fee5ce28c6e3406cca1f4dc6b2b9c7/data) base stats, level-up moves, move parameters, type matchups and trainer overrides.
 

@@ -37,7 +37,10 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await search.press("Enter");
   assert.equal(await p.locator("#run-title").inputValue(), "Pokémon FireRed");
   await p.locator("#run-title").fill("Rival");
-  await p.locator("#starters [value=pikachu]").click();
+  assert.deepEqual(
+    await p.locator("#starters button").evaluateAll((all) => all.map((b) => b.value)),
+    ["bulbasaur", "charmander", "squirtle"],
+  );
   await p.setViewportSize({ width: 375, height: 720 });
   await p.locator("#chosen-game").click();
   assert.equal(await list.locator("[aria-current=true]").getAttribute("data-game"), "firered");
@@ -46,10 +49,11 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await p.locator("#generation").selectOption("9");
   assert.ok(await list.evaluate((l) => l.scrollWidth <= l.clientWidth));
   await list.getByRole("button", { name: "Violet" }).click();
+  await p.locator("#starters [value=fuecoco]").click();
   await p.locator("#confirm-run").click();
   await synced(p);
   assert.equal(await p.locator("#switch").innerText(), "Rival");
-  await named(p, "Pikachu");
+  await named(p, "Fuecoco");
   assert.equal(await p.locator("#game-version").innerText(), "Violet");
   await p.reload();
   await synced(p);
@@ -59,7 +63,7 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await synced(p);
   assert.equal(await p.locator("#game-version").innerText(), "X");
   assert.equal(await p.locator("#switch").innerText(), "Rival");
-  await named(p, "Pikachu");
+  await named(p, "Fuecoco");
 });
 test("shared game changes handle offline conflict without losing member edits", async (t) => {
   const f = await fixture(t);

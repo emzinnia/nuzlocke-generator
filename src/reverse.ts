@@ -1,7 +1,7 @@
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import type { Change } from "./library.ts";
 import type { Run } from "./run.ts";
-import { validJournal } from "./red/journey.ts";
+import { validJournal } from "./journey.ts";
 import { maxRoster } from "./utils/pokemon.ts";
 import { maxBoxes } from "./save.ts";
 

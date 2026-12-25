@@ -7,6 +7,7 @@ import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokem
 import { artFor } from "../appearance.ts";
 import { combatant } from "../red/battle.ts";
 import type { Run } from "../run.ts";
+import { isGuided } from "../journey.ts";
 import names from "../../data/core/pokemon.json" with { type: "json" };
 
 // Scouting controls are local. They never edit the run or its roster generation.
@@ -23,6 +24,8 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   let run: Run;
   let key = "";
   let rules = battleRules("red");
+  // Fights from the game itself, chosen outside these controls.
+  const story = "story";
   for (let i = 1; i <= generations.length; i++) generation.add(new Option(genName(i), String(i)));
 
   function setRules() {
@@ -70,7 +73,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   function update(next: Run, opening: boolean) {
     const gameChanged = run?.game !== next.game || run?.customGame?.name !== next.customGame?.name;
     run = next;
-    const guided = run.game === "red" && !run.customGame;
+    const guided = isGuided(run);
     if (opening || gameChanged) {
       const nextKey = "battle-gen:" + JSON.stringify([run.id, run.game, run.customGame?.name]);
       if (key !== nextKey) {
@@ -93,21 +96,20 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
       }
       setRules();
     }
-    const previous = source.value;
+    const previous = opening && guided ? story : source.value;
     boxTeams.clear();
     source.replaceChildren(new Option("Single opponent", ""));
-    if (!guided) {
-      const stored = boxedMembers(run.members);
-      for (const box of run.boxes) {
-        const team = stored.get(box.id);
-        if (!team?.length || team.length > partySize) continue;
-        boxTeams.set(box.id, team);
-        source.add(new Option(box.name, box.id));
-      }
+    if (guided) source.prepend(new Option("Story fight", story));
+    const stored = boxedMembers(run.members);
+    for (const box of run.boxes) {
+      const team = stored.get(box.id);
+      if (!team?.length || team.length > partySize) continue;
+      boxTeams.set(box.id, team);
+      source.add(new Option(box.name, box.id));
     }
-    source.hidden = boxTeams.size === 0;
-    source.value = boxTeams.has(previous) ? previous : "";
-    fields.hidden = guided || !!source.value;
+    source.hidden = source.options.length === 1;
+    source.value = boxTeams.has(previous) || (guided && previous === story) ? previous : "";
+    fields.hidden = !!source.value;
   }
   function team() {
     const box = boxTeams.get(source.value);
@@ -128,6 +130,9 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   return {
     update,
     team,
+    get story() {
+      return source.value === story;
+    },
     get rules() {
       return rules;
     },

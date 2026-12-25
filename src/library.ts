@@ -3,7 +3,16 @@ import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { reversed, type Reverse } from "./reverse.ts";
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
-import { validEntry, validJournal, completes, maxEntries, type Entry } from "./red/journey.ts";
+import {
+  completes,
+  isGuided,
+  maxEntries,
+  splitForm,
+  validEntry,
+  validJournal,
+  validSomewhere,
+  type Entry,
+} from "./journey.ts";
 import { moveBase, validMoves, type MoveValues } from "./moves.ts";
 import { validDetails } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
@@ -184,7 +193,7 @@ export function validChange(change: Change) {
   }
   if (change.action === "log")
     return (
-      validEntry(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id
+      validSomewhere(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id
     );
   if (change.action === "add") {
     return (
@@ -265,12 +274,16 @@ export function createRun(change: Create): Run {
   return run;
 }
 
+// A logged entry must fit its game when it's submitted. Replaying the log skips that check,
+// so a later correction to the tables can't drop part of a run's history.
 export function canLog(run: Run, entry: Entry) {
+  return validEntry(entry, run.game) && canApply(run, entry);
+}
+function canApply(run: Run, entry: Entry) {
   const log = run.journal ?? [];
   if (
     run.deleted ||
-    run.game !== "red" ||
-    run.customGame ||
+    !isGuided(run) ||
     log.length >= maxEntries ||
     log.some((e) => e.id === entry.id)
   )
@@ -378,14 +391,16 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
   }
   if (change.action === "log") {
     const e = change.entry;
-    if (!canLog(run, e)) return;
+    if (!canApply(run, e)) return;
     if (e.kind === "catch") {
+      const { species, form } = splitForm(e.species!);
       run.members.push({
         id: e.id,
-        species: e.species!,
-        name: e.species!,
+        species,
+        name: species,
         level: e.level!,
         slot: openPartySlot(run.members),
+        ...(form && { details: { form } }),
         versions: { name: "", species: "", level: "", slot: "" },
       });
     }

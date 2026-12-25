@@ -160,6 +160,7 @@ test("Move spelling and type follow a game switch in tags, autocomplete and Anal
   await input.press("Escape");
   await input.press("Escape");
   await p.locator("#analysis").click();
+  await p.getByLabel("Opponent team").selectOption("");
   const scout = p.locator("#scout-moves");
   await scout.fill("Charm, Faint Attack");
   await scout.press("Enter");

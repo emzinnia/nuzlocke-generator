@@ -51,7 +51,7 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   assert.ok(await launch.evaluate(el=>document.activeElement===el));
   await launch.click();
   await p.keyboard.press("Escape");
-  assert.ok(await panel.isHidden());
+  await panel.waitFor({ state: "hidden" });
   assert.equal(await p.locator("#stage-info .encounter").count(),2);
   assert.equal(await p.locator("#journey-log [role=listitem]").count(),0);
 });
@@ -91,6 +91,7 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
     await p.locator('#game-results [data-game="' + id + '"]').click();
     await launch.click();
     await modal.waitFor();
+    if (id !== "red") await modal.getByLabel("Opponent team").selectOption("");
   }
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);

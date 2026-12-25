@@ -470,3 +470,32 @@ test("style commands patch the run's shared style, validate each setting and und
   assert.equal(undone.run.style.layout, "Grid");
   assert.equal(undone.run.style.accent, "#ff6a00");
 });
+
+test("guided runs work over HTTP for games beyond Red", async (t) => {
+  const { client, post } = await fixture(t);
+  const { gameStarters, starters } = await client.catalog();
+  assert.deepEqual(gameStarters.emerald, ["Treecko", "Torchic", "Mudkip"]);
+  assert.deepEqual(starters.red, gameStarters.red);
+  const { run } = await client.create({ game: "yellow", guided: true, starter: "Pikachu" });
+  assert.equal(run.members.length, 1);
+  let guide = await client.guide(run.id);
+  assert.equal(guide.nextBoss, "Brock");
+  const rival = guide.steps.find((s) => s.step === "Blue · Indigo Plateau");
+  assert.deepEqual(Object.keys(rival.variants).sort(), ["Flareon", "Jolteon", "Vaporeon"]);
+  const foe = await client.analysis(run.id, { step: rival.step, starter: "Jolteon" });
+  assert.ok(foe.opponents.some((m) => m.species === "Jolteon"));
+  await post("/runs/" + run.id + "/analysis", { step: rival.step, starter: "Mew" }, 422);
+  const caught = await client.command(run, {
+    action: "log",
+    entry: { kind: "catch", step: "Route 1", method: "Grass", species: "Pidgey", level: 2 },
+  });
+  await post("/runs/" + run.id + "/commands", {
+    revision: caught.run.revision,
+    action: "log",
+    entry: { kind: "win", step: "Falkner", deaths: [] },
+  }, 409);
+  await client.command(caught.run, { action: "log", entry: { kind: "win", step: "Brock", deaths: [] } });
+  guide = await client.guide(run.id);
+  assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Misty"]);
+  await post("/runs", { customGame: { name: "Hack", gen: 3 }, guided: true }, 422);
+});
