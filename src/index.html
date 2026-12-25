@@ -193,6 +193,21 @@
                 <label><input type="checkbox" data-section="record" />Record</label>
                 <label><input type="checkbox" data-section="rules" />Rules</label>
               </fieldset>
+              <div id="image-layout">
+                <div class="style-pair">
+                  <label id="aside-place">Trainer and badges<select name="aside"><option value="Top">Above the team</option><option value="Left">Left of the team</option><option value="Right">Right of the team</option></select></label>
+                  <label id="rules-place">Rules go<select name="rules"><option value="Below">Below the team</option><option value="Above">Above the team</option><option value="Trainer">With the trainer</option></select></label>
+                </div>
+                <div class="style-pair" id="header-band">
+                  <label class="run-title-option"><input type="checkbox" name="band" />Color the header</label>
+                  <button type="button" class="color-well" name="header">Header</button>
+                </div>
+                <label>Image size<select id="image-size"><option value="1440x1080">Standard · 1440 × 1080</option><option value="1920x1080">Wide · 1920 × 1080</option><option value="1440x1440">Square · 1440 × 1440</option><option value="1080x1350">Portrait · 1080 × 1350</option><option value="1080x1920">Story · 1080 × 1920</option><option value="">Custom…</option></select></label>
+                <div class="style-pair" id="custom-size" hidden>
+                  <label>Width<input type="number" name="width" min="1080" max="2400" /></label>
+                  <label>Least height<input type="number" name="height" min="720" max="2400" /></label>
+                </div>
+              </div>
               <div id="card-fields">
                 <div class="field-actions">
                   <h3>Card fields</h3>
@@ -201,6 +216,7 @@
                 </div>
                 <div id="card-groups"></div>
                 <small id="personal-fields" hidden>Notes or custom fields will appear in the image.</small>
+                <label id="move-style">Moves look like<select name="moves"><option value="Line">One line</option><option value="List">A list</option><option value="Colors">Type colors</option></select></label>
                 <label id="style-template">Custom line
                   <input name="detail" maxlength="160" placeholder="{species} · {nature}" />
                   <small>Combine fields like {dex}, {ability}, {item}, {move1}, {trainerName} or {HP Stat}.</small>

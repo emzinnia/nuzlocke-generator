@@ -56,6 +56,12 @@ export const layouts = ["Grid", "Rows", "Soul Link"] as const;
 // Parts of the run drawn around the team. Soul Link leaves them out.
 export const sections = ["trainer", "badges", "boxes", "fallen", "record", "rules"] as const;
 export type Section = (typeof sections)[number];
+// Where the trainer and badges stand, where the rules go, and how a card lists moves.
+export const asides = ["Top", "Left", "Right"] as const;
+export const rulePlaces = ["Below", "Above", "Trainer"] as const;
+export const moveStyles = ["Line", "List", "Colors"] as const;
+// The height is the least the image can be. It grows to fit what's in it.
+export const sizeLimits = { width: [1080, 2400], height: [720, 2400] } as const;
 export type Theme = {
   design: string;
   background: string;
@@ -74,6 +80,14 @@ export type Theme = {
   css: string;
   // Styles saved before beta.71 have none.
   sections?: Section[];
+  // Added in beta.86. Soul Link leaves these out.
+  aside?: (typeof asides)[number];
+  rules?: (typeof rulePlaces)[number];
+  moves?: (typeof moveStyles)[number];
+  width?: number;
+  height?: number;
+  band?: boolean;
+  header?: string;
 };
 
 export const classic: Theme = {
@@ -92,6 +106,13 @@ export const classic: Theme = {
   detail: "",
   css: "",
   sections: [],
+  aside: "Top",
+  rules: "Below",
+  moves: "Line",
+  width: 1440,
+  height: 1080,
+  band: false,
+  header: "#22242b",
 };
 export const presets: Theme[] = [classic];
 
@@ -170,7 +191,17 @@ export function isTheme(input: unknown): input is Theme {
     (t.sections === undefined ||
       (Array.isArray(t.sections) &&
         t.sections.every((name) => sections.includes(name)) &&
-        new Set(t.sections).size === t.sections.length))
+        new Set(t.sections).size === t.sections.length)) &&
+    (t.aside === undefined || asides.includes(t.aside)) &&
+    (t.rules === undefined || rulePlaces.includes(t.rules)) &&
+    (t.moves === undefined || moveStyles.includes(t.moves)) &&
+    (["width", "height"] as const).every((key) => {
+      const n = t[key];
+      const [least, most] = sizeLimits[key];
+      return n === undefined || (Number.isInteger(n) && n >= least && n <= most);
+    }) &&
+    (t.band === undefined || typeof t.band === "boolean") &&
+    (t.header === undefined || (typeof t.header === "string" && /^#[a-f0-9]{6}$/i.test(t.header)))
   );
 }
 

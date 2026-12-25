@@ -4,8 +4,8 @@
   min-height: 0;
 }
 .result {
-  width: 1440px;
-  height: 1080px;
+  width: var(--width);
+  height: var(--height);
   padding: 54px 64px;
   background: var(--background);
   color: var(--ink);
@@ -292,7 +292,7 @@
    card in that row, including wrapped custom values. */
 .result.expanded {
   height: auto;
-  min-height: 1080px;
+  min-height: var(--height);
 }
 .expanded .party {
   flex: 1 0 auto;
@@ -453,15 +453,15 @@
 /* Optional parts of the run around the team. The image grows to fit them. */
 .result.sections {
   height: auto;
-  min-height: 1080px;
+  min-height: var(--height);
 }
 .sections:not(.expanded) .party {
   flex: 1 0 auto;
-  grid-auto-rows: 390px;
+  grid-auto-rows: minmax(390px, 1fr);
   grid-template-rows: none;
 }
 .sections:not(.expanded).rows .party {
-  grid-auto-rows: 250px;
+  grid-auto-rows: minmax(250px, 1fr);
 }
 .about {
   display: flex;
@@ -610,4 +610,102 @@
   break-inside: avoid;
   margin-bottom: 8px;
   overflow-wrap: anywhere;
+}
+
+/* A color behind the title, trainer and badges, out to the edges. */
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  flex: none;
+  margin: -54px -64px 0;
+  padding: 44px 64px;
+  background: var(--header);
+  color: var(--header-ink);
+  --ink: var(--header-ink);
+  --accent: var(--header-ink);
+  --background: var(--header);
+}
+.band .game {
+  color: inherit;
+  opacity: 0.8;
+}
+/* Trainer and badges in a column beside the team. */
+.beside {
+  flex: 1 0 auto;
+  display: flex;
+  gap: 40px;
+}
+.aside-right .beside {
+  flex-direction: row-reverse;
+}
+.beside .team {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+.beside .about {
+  flex: none;
+  width: 300px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: start;
+  gap: 36px;
+}
+.beside .trainer {
+  flex-direction: column;
+  align-items: start;
+}
+.beside .trainer-portrait {
+  width: 200px;
+  height: 200px;
+}
+.beside .trainer-facts {
+  display: grid;
+}
+.about .rules {
+  flex: 1 1 100%;
+}
+.beside .about .rules {
+  flex: none;
+}
+.beside .about .rules ul {
+  columns: 1;
+}
+.beside .stored,
+.beside .fallen .stored {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.move-list .move {
+  display: block;
+}
+.facts .move-colors {
+  gap: 8px;
+}
+.move-colors .value {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.move-colors .move {
+  display: grid;
+  place-content: center;
+  padding: 5px 8px;
+  border-radius: min(8px, var(--radius));
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: center;
+}
+/* Two by three in a tall image, with larger art. */
+.upright .party {
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+.upright.expanded .party {
+  grid-template-rows: repeat(3, auto);
+}
+.upright.expanded:not(.rows) .art {
+  height: 210px;
 }

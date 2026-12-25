@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.86",
+    notes: [
+      "Pick a size for the image, such as square, wide or tall, or enter your own. It’s under Style.",
+      "Put the trainer and badges beside the team, move the rules, and give the header its own color.",
+      "Show moves as a list, or in the colors of their types.",
+    ],
+  },
+  {
     version: "2.0.0-beta.85",
     notes: [
       "Add types of your own with a color, or recolor the game’s. Open Game and select Types and moves.",

@@ -33,3 +33,11 @@ test("image sections are optional, checked and absent from older styles", () => 
   assert(validThemePatch({ sections: ["rules", "trainer"] }));
   for (const bad of [["rules", "rules"], ["css"], "rules", null]) assert(!validThemePatch({ sections: bad }));
 });
+
+test("image layout settings are optional and checked", () => {
+  const { aside, rules, moves, width, height, band, header, ...older } = classic;
+  assert.deepEqual(readTheme(older), classic);
+  assert(validThemePatch({ aside: "Left", rules: "Trainer", moves: "Colors", width: 1080, height: 1920, band: true, header: "#7a1f2b" }));
+  for (const bad of [{ aside: "Bottom" }, { rules: null }, { moves: "Grid" }, { width: 800 }, { width: 1440.5 }, { height: 9000 }, { height: "1080" }, { band: 1 }, { header: "red" }])
+    assert(!validThemePatch(bad), JSON.stringify(bad));
+});

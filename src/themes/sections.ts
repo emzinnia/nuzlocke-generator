@@ -5,7 +5,7 @@ import { awardIcon, checkpointIcon } from "../red/icons.ts";
 import { activeRules, record } from "../record.ts";
 import type { Run } from "../run.ts";
 import { trainerPortrait } from "../trainer-portraits.ts";
-import type { Section } from "./theme.ts";
+import type { Section, Theme } from "./theme.ts";
 import { xml } from "./xml.ts";
 
 type Embed = (url: string) => Promise<string>;
@@ -70,12 +70,16 @@ async function fallen(run: Run) {
 const stored = ({ member, src, width, height }: BenchIcon, facts: string) =>
   `<div class="stored-pokemon" data-member="${xml(member.id)}" data-species="${xml(member.species)}"><i><img class="bench-sprite" alt="" src="${xml(src)}" style="width:${width}px;height:${height}px"/></i><div><b>${xml(member.name || member.species)}</b>${facts}</div></div>`;
 
-// Trainer and badges share a line above the team. The rest goes below it.
-export async function sectionMarkup(run: Run, chosen: readonly Section[], embed: Embed) {
+// Trainer and badges share a line above the team, or a column beside it. The rest goes below,
+// except rules, which can go above the team or with the trainer.
+export async function sectionMarkup(run: Run, t: Theme, embed: Embed) {
+  const chosen = t.sections ?? [];
   const has = (name: Section) => chosen.includes(name);
-  const about = (has("trainer") ? await trainer(run, embed) : "") + (has("badges") ? await badges(run, embed) : "");
+  const list = has("rules") ? rules(run) : "";
+  const about = (has("trainer") ? await trainer(run, embed) : "") + (has("badges") ? await badges(run, embed) : "") + (t.rules === "Trainer" ? list : "");
   return {
-    above: about && `<div class="about">${about}</div>`,
-    below: (has("boxes") ? await boxes(run) : "") + (has("fallen") ? await fallen(run) : "") + (has("record") ? numbers(run) : "") + (has("rules") ? rules(run) : ""),
+    about: about && `<div class="about">${about}</div>`,
+    above: t.rules === "Above" ? list : "",
+    below: (has("boxes") ? await boxes(run) : "") + (has("fallen") ? await fallen(run) : "") + (has("record") ? numbers(run) : "") + (t.rules === "Trainer" || t.rules === "Above" ? "" : list),
   };
 }

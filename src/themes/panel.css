@@ -126,7 +126,7 @@
     grid-template-columns: 1fr;
   }
 }
-#style-panel :is(.card-group input, .run-title-option input, #image-sections input) {
+#style-panel :is(.card-group input, .run-title-option input, #image-sections input, #image-layout [type="checkbox"]) {
   width: 15px;
   height: 15px;
   flex: none;
@@ -250,4 +250,22 @@
 }
 #image-sections label {
   min-height: 28px;
+}
+
+#image-layout {
+  display: grid;
+  gap: 12px;
+}
+#image-layout .style-pair:not(:has(> :not([hidden]))) {
+  display: none;
+}
+#image-layout .style-pair:has(> [hidden]) {
+  grid-template-columns: 1fr;
+}
+#header-band {
+  align-items: center;
+}
+#move-style {
+  display: block;
+  margin-top: 12px;
 }

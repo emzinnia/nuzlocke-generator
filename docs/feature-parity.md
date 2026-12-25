@@ -272,9 +272,9 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R01 | Preview a live team, title and game while editing | Full | The portrait follows the active party and can show a run heading. |
 | R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
 | R03 | Show the trainer's identity, portrait, notes and game data in their own section | Full | Trainer in Style adds the portrait, name, title, ID, times and money. Notes stay out, and web portraits aren't drawn. |
-| R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
+| R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Partial | Style puts the trainer and badges above, left or right of the team. The column has a set width. |
 | R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints, unearned ones faded. No art from the web or a device. |
-| R06 | Display rules above, below or inside the trainer section | Partial | Rules in Style lists the active rules below the team. No other position. |
+| R06 | Display rules above, below or inside the trainer section | Full | Style puts the rules above or below the team, or with the trainer. |
 | R07 | Show Boxed and custom storage sections in box order | Full | Boxes in Style draws each box in order, with names and levels. Otherwise a strip below the team shows up to 18 boxed Pokémon. |
 | R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Partial | Fallen in Style lists the lost in order of death, with place and cause, in grayscale. No color option. |
 | R09 | Show champions with their own sprite and layout options | Partial | Champs appear as their own box or strip group. No separate sprite or layout options. |
@@ -282,7 +282,7 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R11 | Show linked partners with a configurable label | Partial | A custom line can show a stored name. No linked partner lookup or dedicated label setting. |
 | R12 | Show game of origin as a badge or background separately on team and storage | Partial | Origin is a selectable text field. No independent badge and color treatments by section. |
 | R13 | Select met location format and visibility of imported details | Missing | Field toggles and tokens cover manual details. Old location formatting and save metadata display are absent. |
-| R14 | Set image width and height or let height grow with content | Partial | The 1,440 by 1,080 base grows for expanded fields and scales very tall output. No user-defined canvas size. |
+| R14 | Set image width and height or let height grow with content | Full | Style has five sizes and takes others. The height is a minimum, and the image grows with its content. |
 | R15 | Click a team image to select the corresponding Pokémon for editing | Full | Clicking or tapping a Pokémon, including those in the bench strip, selects it and scrolls the editor to it when needed. Works with custom CSS and in the Soul Link layout. |
 
 ### Templates and style controls
@@ -294,7 +294,7 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | Y01 | Choose from the production template library | Partial | Blank, Cards, Compact, Compact with Icons, Default Dark, Default Light, Generations, Generations Classic and Hexagons have no verified equivalents. Classic is the only built-in v2 preset. Players can also save their own themes. |
-| Y02 | Set background, accent and header colors | Partial | Background, card, text and accent controls exist. Header color needs CSS. |
+| Y02 | Set background, accent and header colors | Full | Background, card, text, accent and header each have a color. |
 | Y03 | Use and tile a background image | Partial | CSS can use embedded data and repeating backgrounds. No background picker, URL field or tile toggle. |
 | Y04 | Choose fonts by family or use the GBA font | Partial | Four font presets and CSS system fonts. No dedicated GBA option or free-form font field. |
 | Y05 | Choose round or square artwork and automatic or pixelated rendering | Partial | Card radius and art presets exist. Image clipping and smoothing lack independent controls. |
@@ -302,7 +302,7 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 | Y07 | Choose standard, Sugimori, Dream World, Shuffle or TCG art | Partial | Portrait, illustration and sprite modes exist. No direct source selector covering all five. |
 | Y08 | Use sprite mode and scale sprites | Partial | The Sprites art setting is available. Size overrides require CSS. |
 | Y09 | Switch gradient backgrounds and source colors from accent, game or typing | Partial | Accent colors, game variables and type selectors are available to CSS. No automatic type or origin mode. |
-| Y10 | Choose horizontal or vertical move layout | Partial | Moves can be displayed. There is no moves-only orientation switch. |
+| Y10 | Choose horizontal or vertical move layout | Full | Moves can be one line, a list or type-colored pairs. |
 | Y11 | Apply custom CSS to preview and PNG | Partial | Both support CSS. Existing selectors, external resources and layout-dependent styles need migration to the isolated v2 result. |
 
 ### Run statistics
