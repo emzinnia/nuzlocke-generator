@@ -169,6 +169,8 @@ test("offline library changes survive reload, switching runs and a server restar
   await a.locator('#game-results [data-game="moon"]').click();
   await titleRun(a, "Night");
   await a.getByRole("img", { name: "Empty party" }).waitFor();
+  await a.getByRole("button", { name: "Choose Rowlet", exact: true }).click();
+  await named(a, "Rowlet");
   await rename(a, "Moon");
   await a.getByText("Offline · saved here").waitFor();
   await openLibrary(a);

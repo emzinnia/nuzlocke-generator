@@ -1,10 +1,10 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
 import { validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
-import { isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
+import { games, isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
 import { applyPackage, packages } from "./rulesets.ts";
-import { starters, type Entry } from "./red/journey.ts";
+import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
 import { decodeSave, type Save } from "./save.ts";
 import type { TrainerKey } from "./trainer.ts";
@@ -104,8 +104,8 @@ export function importRun(bytes: Uint8Array, title?: string) {
   return checked(fromSave(save, title));
 }
 export function newRun(input: unknown) {
-  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "strict"]);
-  const { game = "red", customGame, starter } = input;
+  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);
+  const { game = "red", customGame, starter, guided } = input;
   if (!isGame(game)) throw new ApiError("Unknown game.", 422);
   const choice = { game, customGame } as GameChoice;
   if (choice.customGame !== undefined && !validCustomGame(choice.customGame))
@@ -121,21 +121,35 @@ export function newRun(input: unknown) {
   } as Create;
   if (customGame && starter !== undefined)
     throw new ApiError("Add custom starters with an add command.");
-  if (game === "red" || customGame) {
-    if (starter !== undefined && (typeof starter !== "string" || !starters.includes(starter)))
-      throw new ApiError("Unknown Red starter.", 422);
+  if (guided !== undefined && (typeof guided !== "boolean" || customGame))
+    throw new ApiError("Set guided to true or false for a built-in game.", 422);
+  const { starters, encounters } = journeyFor(game);
+  const own = typeof starter === "string" && starters.includes(starter);
+  // The older template roster stays the default where its own starters are named.
+  const template = team.find((m) => m.species === starter);
+  if (game === "red" || customGame || (guided ?? (own && !template))) {
+    if (starter !== undefined && !own)
+      throw new ApiError("Unknown " + games[game].name + " starter.", 422);
     const id = crypto.randomUUID();
-    change.copy = {
-      members: starter ? [{ id, species: starter, name: starter, slot: 1, level: 5 }] : [],
-      activity: [],
-      journal: starter
-        ? [{ id, kind: "catch", step: "Starter", species: starter, level: 5, method: "Starter" }]
-        : [],
-    };
+    change.copy = { members: [], activity: [], journal: [] };
+    if (own) {
+      const [level] = encounters.Starter.Starter[starter];
+      const { species, form } = splitForm(starter);
+      change.copy.members.push({
+        id,
+        species,
+        name: species,
+        slot: 1,
+        level,
+        ...(form && { details: { form } }),
+      });
+      change.copy.journal = [
+        { id, kind: "catch", step: "Starter", species: starter, level, method: "Starter" },
+      ];
+    }
   } else if (starter !== undefined) {
-    const pick = team.find((m) => m.species === starter);
-    if (!pick) throw new ApiError("Unknown starter. See the catalog.", 422);
-    change.starter = pick.id;
+    if (!template) throw new ApiError("Unknown starter. See the catalog.", 422);
+    change.starter = template.id;
   }
   return checked(change);
 }

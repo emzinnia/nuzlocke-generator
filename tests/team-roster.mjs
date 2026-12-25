@@ -125,7 +125,9 @@ test("touch moves a sprite into an empty party and persists offline", async (t) 
   await openLibrary(p);
   await p.locator("#create-run").click();
   await p.locator('#game-results [data-game="blue"]').click();
+  await p.locator("#starters").getByRole("button", { name: "Bulbasaur" }).click();
   await titleRun(p, "Touch");
+  await p.locator("#slot").selectOption("0");
   await synced(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);
@@ -145,7 +147,7 @@ test("touch moves a sprite into an empty party and persists offline", async (t) 
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
   await p.locator('#picker [data-location="party"] [data-species=Bulbasaur]').waitFor();
-  await p.getByRole("img", { name: "Bulbasaur Lv. 1" }).waitFor();
+  await p.getByRole("img", { name: "Bulbasaur Lv. 5" }).waitFor();
 });
 
 test("add, distinguish, move, sync, export and restore two catches of the same species", async (t) => {

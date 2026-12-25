@@ -14,7 +14,8 @@ import {
 import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
-import { teamAt } from "./journey.ts";
+import { journeyFor, splitForm, teamAt } from "../journey.ts";
+import type { Game } from "../games.ts";
 
 const species = new Map(
   Object.entries(data.species).map(([name, entry]) => [searchKey(name), entry]),
@@ -118,9 +119,14 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
   };
 }
 export type Combatant = ReturnType<typeof combatant>;
-export function opponentTeam(step: string, starter: string) {
-  return teamAt(step, starter).map((input, i) => {
-    const mon = combatant(input, true);
+export function opponentTeam(step: string, starter: string, game: Game = "red") {
+  // Blue and Green share Red's trainers. Elsewhere, moves come from what each level teaches.
+  const known = game === "red" || game === "blue" || game === "green";
+  const rules = battleRules(game);
+  return teamAt(journeyFor(game), step, starter).map(({ species, level }, i) => {
+    const { form, ...input } = { ...splitForm(species), level };
+    const mon = combatant({ ...input, ...(form && { details: { form } }) }, known, rules);
+    if (!known) return mon;
     const special =
       step === "Champion"
         ? i === 0
