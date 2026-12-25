@@ -83,6 +83,42 @@ export function gamePicker(
   for (const gen of generations)
     generation.add(new Option("Gen " + gen, String(generation.options.length)));
 
+  // A new run can start from a save instead. It says whether the file could be read.
+  const saves = dialog.querySelector<HTMLElement>("#start-from-save")!;
+  const file = saves.querySelector("input")!;
+  let upload: ((file: File) => Promise<boolean>) | undefined;
+  let reading = false;
+  file.accept = document.querySelector<HTMLInputElement>("#save-file")!.accept;
+  async function read(source?: File) {
+    if (!source || !upload || reading) return;
+    reading = true;
+    // After a file that can't be read, the games are still here to choose from.
+    if (await upload(source)) dialog.close();
+    reading = false;
+  }
+  saves.querySelector("button")!.onclick = () => file.click();
+  file.onchange = () => {
+    void read(file.files?.[0]);
+    file.value = "";
+  };
+  const over = (on: boolean) => saves.toggleAttribute("data-over", on);
+  dialog.ondragover = (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    // Taken even when there's nothing to do with it, so the browser doesn't open the file.
+    event.preventDefault();
+    if (upload) over(true);
+    else event.dataTransfer.dropEffect = "none";
+  };
+  dialog.ondragleave = (event) => {
+    if (!dialog.contains(event.relatedTarget as Node | null)) over(false);
+  };
+  dialog.ondrop = (event) => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    over(false);
+    void read(event.dataTransfer.files[0]);
+  };
+
   let current: GameChoice | undefined;
   let select: (choice: GameChoice) => void;
   const customButton = dialog.querySelector<HTMLButtonElement>("#new-custom-game")!;
@@ -217,9 +253,12 @@ export function gamePicker(
     else buttons[next]?.focus();
   };
 
-  return (game: GameChoice | undefined, onSelect: (choice: GameChoice) => void) => {
+  return (game: GameChoice | undefined, onSelect: (choice: GameChoice) => void, onFile?: (file: File) => Promise<boolean>) => {
     current = game;
     select = onSelect;
+    upload = onFile;
+    saves.hidden = !onFile;
+    over(false);
     sort.value = "first";
     reset();
     dialog.showModal();

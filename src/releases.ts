@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.93",
+    notes: [
+      "Start a new Nuzlocke from a save. In New Nuzlocke, upload or drop a file from v1 or v2, or a save from the game itself.",
+    ],
+  },
+  {
     version: "2.0.0-beta.92",
     notes: [
       "Use your own image for a checkpoint. Select its icon in Trainer → Checkpoints, then Upload image. Images are stored with the run, so they reach your other devices.",
