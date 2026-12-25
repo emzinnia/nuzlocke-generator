@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.72",
+    notes: [
+      "Copy or delete a Pokémon with the new buttons beside its Dex number. Undo brings a deleted one back exactly where it was.",
+      "Deleting a Pokémon you caught in the timeline opens that area again.",
+      "Drag a Pokémon between its neighbors to change the order in your party or a box. With the keyboard, use Alt and the arrow keys.",
+      "Edit a box to move it up or down, or delete it. Its Pokémon move to your first box.",
+    ],
+  },
+  {
     version: "2.0.0-beta.71",
     notes: [
       "Your image can now show the whole run. In Style, under Around the team, turn on Trainer, Badges, Record or Rules.",

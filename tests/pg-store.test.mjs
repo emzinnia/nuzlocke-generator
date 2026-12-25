@@ -132,3 +132,19 @@ test("a new instance starts from checkpoints and the log", { skip }, async (t) =
   assert.deepEqual(c.runs.get("red"), a.runs.get("red"));
   assert.equal(c.owner(create.id), a.owner(create.id));
 });
+
+test("a late edit to a Pokémon deleted elsewhere conflicts, and unknown IDs stay invalid", { skip }, async (t) => {
+  const {
+    stores: [a, b],
+  } = await instances(t);
+  const create = { action: "create", id: id(), title: "Shared", game: "red" };
+  assert.equal(await a.submit(create), "accepted");
+  await b.refresh();
+  const run = b.runs.get(create.id);
+  const late = level(run, 9);
+  const { id: member, versions } = run.members[0];
+  const remove = { action: "remove", id: id(), runId: run.id, member, base: versions.slot };
+  assert.equal(await a.submit(remove), "accepted");
+  assert.equal(await b.submit(late), "conflict");
+  assert.equal(await b.submit({ ...late, id: id(), member: id() }), "invalid");
+});

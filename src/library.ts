@@ -1,3 +1,4 @@
+import { duplicate, canOrder, order, remove } from "./roster-actions.ts";
 import { strictIssue, supportsStrict } from "./game-schema.ts";
 import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
@@ -84,6 +85,14 @@ export type Change =
   | { action: "rules"; id: string; runId: string; rules: Rules; base: string }
   // Only the changed settings, so concurrent changes to different settings both survive.
   | { action: "style"; id: string; runId: string; style: Partial<Theme> }
+  // A Pokémon with its catch and death entries, or a box, whose Pokémon move to the first one.
+  | { action: "remove"; id: string; runId: string; member: string; base: string }
+  | { action: "remove"; id: string; runId: string; boxId: string; base: string }
+  // The copy takes the change's ID.
+  | { action: "duplicate"; id: string; runId: string; member: string }
+  // Before another in the same party or box, or last with null.
+  | { action: "order"; id: string; runId: string; member: string; before: string | null; base: string }
+  | { action: "order"; id: string; runId: string; boxId: string; before: string | null; base: string }
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
 
@@ -104,6 +113,7 @@ export function target(change: Change) {
 }
 
 const uuid = (id: unknown) => typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
+const memberId = (id: unknown) => isUUID(id) || team.some((m) => m.id === id);
 export function validTitle(title: string) {
   return (
     typeof title === "string" &&
@@ -190,6 +200,14 @@ export function validChange(change: Change) {
       versions.length === Object.keys(change.values).length &&
       versions.every((id) => id === "" || uuid(id))
     );
+  }
+  if (change.action === "duplicate") return isUUID(change.id) && memberId(change.member);
+  if (change.action === "remove" || change.action === "order") {
+    if (!(change.base === "" || uuid(change.base)) || "member" in change === "boxId" in change)
+      return false;
+    const known = "member" in change ? memberId : isUUID;
+    if (!known("member" in change ? change.member : change.boxId)) return false;
+    return change.action === "remove" || change.before === null || known(change.before);
   }
   if (change.action === "log")
     return (
@@ -324,6 +342,15 @@ export function conflicts(run: Run, change: Change) {
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
+    if (change.action === "duplicate")
+      return run.members.length >= maxRoster || !memberById(run, change.member) || !!memberById(run, change.id);
+    if (change.action === "remove" || change.action === "order") {
+      if (run.deleted) return true;
+      if (change.action === "order" && !canOrder(run, change)) return true;
+      return "member" in change
+        ? memberById(run, change.member)?.versions.slot !== change.base
+        : run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
+    }
     if (change.action === "trainer") return (run.trainerVersions?.[change.key] ?? "") !== change.base;
     if (change.action === "rules") return (run.rulesVersion ?? "") !== change.base;
     if (change.action === "game") return run.gameVersion !== change.base;
@@ -351,8 +378,11 @@ export function changedRun(current: Run, change: Change): Run {
       run.journal = structuredClone(current.journal);
   } else if (change.action === "reverse") {
     return reversed(current, change.patch) ?? run;
-  } else if (change.action === "add") {
+  } else if (change.action === "add" || change.action === "duplicate") {
     run.members = current.members.slice();
+    run.activity = current.activity.slice();
+  } else if (change.action === "remove" || change.action === "order") {
+    // Both build new lists and copy the rows they change.
     run.activity = current.activity.slice();
   } else if (change.action === "trainer") {
     if (current.trainer) run.trainer = { ...current.trainer };
@@ -422,6 +452,9 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
     (run.journal ??= []).push(structuredClone(e));
     return;
   }
+  if (change.action === "remove") return remove(run, change);
+  if (change.action === "order") return order(run, change);
+  if (change.action === "duplicate") return duplicate(run, change.member, change.id);
   if (change.action === "add") {
     if (memberById(run, change.id)) return;
     const { id, species, destination } = change;

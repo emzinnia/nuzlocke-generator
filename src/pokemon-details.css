@@ -566,3 +566,32 @@
   margin-top: 6px;
   font-size: 13px;
 }
+
+#copy-member,
+#delete-member {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+#copy-member {
+  margin-right: -7px;
+}
+:is(#copy-member, #delete-member):hover:not(:disabled) {
+  color: var(--text);
+  background: var(--subtle);
+}
+#delete-member.asking:is(*, :hover:not(:disabled)) {
+  padding: 0 9px;
+  background: var(--danger);
+  color: light-dark(white, #1c0f0d);
+  font-size: 13px;
+}
+#delete-member [hidden] {
+  display: none;
+}

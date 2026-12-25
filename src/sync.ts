@@ -418,7 +418,7 @@ export async function session(
           }
           return;
         }
-        if ("action" in first && first.action === "add") {
+        if ("action" in first && (first.action === "add" || first.action === "duplicate")) {
           s.pending.shift();
           s.pending = s.pending.filter((e) => !("member" in e) || e.member !== id);
           return;

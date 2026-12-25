@@ -169,10 +169,10 @@ v2 · [locations.ts](../src/locations.ts), [box.ts](../src/box.ts), [roster-drag
 | B04 | Choose a box wallpaper | Full | Ten built-in backgrounds and custom image URLs are available. |
 | B05 | Collapse and expand individual roster groups | Full | Disclosure controls work on Party and named boxes. |
 | B06 | Move Pokémon between party and storage by dragging or editing status | Full | Drag onto a group or choose Location. Empty boxes accept drops. |
-| B07 | Reorder Pokémon or set an explicit position | Missing | Party members occupy numbered slots. The UI fills gaps and retains box insertion order without an arbitrary position control. |
-| B08 | Reorder whole boxes | Missing | No drag handle or saved manual box order control. |
+| B07 | Reorder Pokémon or set an explicit position | Full | Drag between neighbors or press Alt with an arrow key. The party keeps the slots it fills. |
+| B08 | Reorder whole boxes | Partial | Edit box has Move up and Move down. No drag handle, and the first box stays first. |
 | B09 | Clear a box in one action | Missing | No bulk removal action. |
-| B10 | Delete a custom box after confirmation | Missing | No delete control or disposition choice for occupants. |
+| B10 | Delete a custom box after confirmation | Full | Edit box deletes after a confirmation. Its Pokémon move to the first box. |
 
 ### Pokémon details
 
@@ -183,8 +183,8 @@ v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | P01 | Add a catch and choose or change its species | Full | Catalog search, Dex number lookup, duplicate species and custom species work. The Dex number follows the species. |
-| P02 | Copy an individual Pokémon | Missing | No member duplicate command. Adding the same species again starts a blank record. |
-| P03 | Delete an arbitrary Pokémon | Missing | Undo can reverse a recent addition. There is no general delete action for an existing member. |
+| P02 | Copy an individual Pokémon | Full | Copy keeps every detail except the Soul Link. |
+| P03 | Delete an arbitrary Pokémon | Full | Delete asks once, removes the Pokémon's log entries, and undoes exactly. |
 | P04 | Set a nickname, gender and level, including one-step changes | Full | Supports male, female, neutral and unset, with levels 1–255. |
 | P05 | Set form, primary and secondary types and Tera type | Full | Catalog defaults can be overridden. Forms and custom values are accepted. |
 | P06 | Evolve directly or select a branch | Full | A sole evolution applies immediately. Multiple results open a chooser. |
