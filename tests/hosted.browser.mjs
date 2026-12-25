@@ -64,3 +64,48 @@ test("a new hosted owner with no runs goes online and saves its first run", asyn
     [id],
   );
 });
+
+test("two hosted owners Soul Link, and a partner with no runs starts one", async (t) => {
+  const { url, browser } = await hosted(t);
+  const visit = async (name) => {
+    const p = await (await browser.newContext()).newPage();
+    p.setDefaultTimeout(10000);
+    await p.goto(url);
+    await p.locator("#status", { hasText: /^Synced$/ }).waitFor();
+    if (name) await p.evaluate((name) => window.nuzlocke.v1.identity({ name, icon: "Eevee", shiny: false }), name);
+    return p;
+  };
+  const [a, b, c] = await Promise.all([visit("Alex"), visit("Sam"), visit()]);
+  const mine = await a.evaluate(() => window.nuzlocke.v1.create({ title: "Mine", starter: "Bulbasaur" }));
+  await a.locator("#status", { hasText: /^Synced$/ }).waitFor();
+  const invite = await a.evaluate(() => window.nuzlocke.v1.linkInvite());
+
+  // Pasted into a tab that already has the app open.
+  await b.evaluate((hash) => { location.hash = hash; }, new URL(invite.url).hash);
+  await b.locator("#join-title").getByText("Mine").waitFor();
+  assert.ok(await b.locator("#join-existing").isHidden(), "there is no run to choose yet");
+  await b.locator("#join-new").click();
+  await b.locator("#join").waitFor({ state: "hidden" });
+
+  // Each sees the other by name, and neither gains the other's run.
+  await a.locator("#partner-party h2").getByText("Sam’s party").waitFor();
+  await b.locator("#partner-party h2").getByText("Alex’s party").waitFor();
+  for (const p of [a, b]) {
+    assert.equal(await p.evaluate(() => window.nuzlocke.v1.list().length), 1);
+    await p.waitForFunction(() => window.nuzlocke.v1.sync().count === 2);
+  }
+  assert.equal(await b.locator("#partner-party button").count(), 1);
+
+  // Changes arrive live, including after the partner's page reloads.
+  await b.reload();
+  await b.locator("#partner-party").waitFor();
+  await a.evaluate((member) => window.nuzlocke.v1.command({ action: "set", member, field: "name", value: "Fern" }), mine.run.members[0].id);
+  await b.waitForFunction(() => window.nuzlocke.v1.partner()?.run.members[0].name === "Fern");
+
+  // Someone else can still use the link to watch.
+  await c.goto("about:blank");
+  await c.goto(invite.url);
+  await c.locator("#join-watch").click();
+  await c.waitForFunction(() => document.body.dataset.guest === "viewer");
+  assert.equal(await c.evaluate(() => window.nuzlocke.v1.get().title), "Mine");
+});

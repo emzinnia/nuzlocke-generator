@@ -22,6 +22,7 @@ type Message = {
   scope?: Scope;
   people?: Person[];
   cursor?: Pointer;
+  link?: { run: string };
 };
 // One entry per open connection. Owners also see which run each guest joined,
 // and through which invite. A person who chose a Pokémon has an icon.
@@ -62,6 +63,8 @@ export async function session(
   blocked: () => void,
   // A keyed page sees only the runs its key grants, and never the shared Red run.
   key?: Key,
+  // Called on each connection, and when a Soul Link on a run begins or ends.
+  linked?: () => void,
 ) {
   let rendered = new Map<string, View>();
   const guest = key?.kind === "share" ? key : undefined;
@@ -86,12 +89,16 @@ export async function session(
     lastResponse = 0;
   let ready = false,
     failed = false,
-    revoked = false;
+    revoked = false,
+    closed = false;
+  const closing = new AbortController();
+  const { signal } = closing;
   let inFlight: string | undefined;
   const writing: Pending[] = [];
   let retry: number, receiptTimeout: number;
 
   function render() {
+    if (closed) return;
     const views = new Map<string, View>();
     for (const [id, snapshot] of saved) {
       const edits = writing.filter((e) => target(e) === id);
@@ -123,7 +130,7 @@ export async function session(
     display(views, revoked ? "Access revoked" : failed ? "Save failed" : ready ? "Synced" : "Offline");
   }
   function send() {
-    if (!ready || failed || revoked || inFlight || socket?.readyState !== WebSocket.OPEN) return;
+    if (!ready || failed || revoked || closed || inFlight || socket?.readyState !== WebSocket.OPEN) return;
     // A conflict in one run must not block a different run.
     const next = Array.from(saved.values(), (s) => s.pending[0]).find((e) => e && !e.conflict);
     if (!next || next.conflict) return;
@@ -144,11 +151,12 @@ export async function session(
     try {
       for (const s of await transact(ids, change, delta)) saved.set(s.confirmed.id, s);
       after?.();
-      if (change) tabs.postMessage(ids);
+      if (change && !closed) tabs.postMessage(ids);
       render();
       send();
       return true;
     } catch {
+      if (closed) return false;
       failed = true;
       disconnect();
       return false;
@@ -239,14 +247,14 @@ export async function session(
     inFlight = undefined;
     render();
     clearTimeout(retry);
-    if (!failed && !revoked && navigator.onLine) {
+    if (!failed && !revoked && !closed && navigator.onLine) {
       retry = window.setTimeout(connect, delay);
       delay = Math.min(1500, delay * 2);
     }
   }
   function connect() {
     clearTimeout(retry);
-    if (socket || failed || revoked || !navigator.onLine) return;
+    if (socket || failed || revoked || closed || !navigator.onLine) return;
     const source = key
       ? new WebSocket("/sync", [
           (key.kind === "share" ? shareProtocol : ownerProtocol) + key.secret,
@@ -259,6 +267,11 @@ export async function session(
       if (socket !== source) return;
       try {
         const message: Message = JSON.parse(event.data);
+        if (message.link) {
+          lastResponse = Date.now();
+          linked?.();
+          return;
+        }
         if (message.cursor) {
           lastResponse = Date.now();
           if (typeof message.cursor.id === "string") for (const listener of pointers) listener(message.cursor);
@@ -278,6 +291,7 @@ export async function session(
           source.send(JSON.stringify(editProtocol));
           greeted = source;
           if (identity) source.send(JSON.stringify({ identity }));
+          linked?.();
         }
         if (head !== undefined) {
           // Detect a missed final publication even when nobody writes again.
@@ -317,10 +331,10 @@ export async function session(
       disconnect();
     };
   }
-  window.addEventListener("online", connect);
-  window.addEventListener("offline", disconnect);
-  window.addEventListener("pageshow", connect);
-  window.setInterval(() => {
+  window.addEventListener("online", connect, { signal });
+  window.addEventListener("offline", disconnect, { signal });
+  window.addEventListener("pageshow", connect, { signal });
+  const heartbeat = window.setInterval(() => {
     if (!socket) return;
     if (Date.now() - lastResponse > 10000) disconnect();
     else if (socket.readyState === WebSocket.OPEN) socket.send('"ping"');
@@ -335,6 +349,15 @@ export async function session(
     s.pending.push(edit);
   }
   return {
+    // Stop watching. The local copy stays for next time.
+    close() {
+      closed = true;
+      closing.abort();
+      clearInterval(heartbeat);
+      disconnect();
+      tabs.close();
+      transact.close();
+    },
     // Who this person is to the others on the run. Sent again on each connection.
     identify(next: Identity) {
       identity = next;

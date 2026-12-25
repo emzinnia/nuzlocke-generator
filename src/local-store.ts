@@ -173,7 +173,7 @@ export async function localStore(blocked: () => void, name = database) {
     return { head, confirmed, queued, incomplete: head.revision !== confirmed.revision };
   }
 
-  return async function transact(
+  async function transact(
     ids?: string[],
     change?: (s: Snapshot) => void,
     delta?: Delta,
@@ -211,5 +211,6 @@ export async function localStore(blocked: () => void, name = database) {
       await done.catch(() => {});
       throw error;
     }
-  };
+  }
+  return Object.assign(transact, { close: () => db.close() });
 }

@@ -14,6 +14,7 @@ import { badgeNames, fieldSprite } from "./profile-sprites.ts";
 import { games, gameName, rosterGen } from "./games.ts";
 import { badges } from "./red/journey.ts";
 import { artFor } from "./appearance.ts";
+import { candidates } from "./links.ts";
 import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
 import { tagField } from "./ui/tag-field.ts";
 import type { Field, Member, Run } from "./run.ts";
@@ -87,7 +88,7 @@ function recentDates() {
   });
 }
 
-function choices(key: Field, run: Run, current: Member): Suggestion[] {
+function choices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
   if (schema) {
     if (key === "species" || key === "tradedFor")
@@ -115,6 +116,14 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
         .filter((m) => m.species === current.species && m.id !== current.id)
         .map((m) => m.name),
     ];
+  // With a Soul Link, offer the partner's Pokémon and put the same area first.
+  if (key === "linkedTo" && partner)
+    return candidates(run, current, partner).map(({ partner: m, area, taken }) => ({
+      value: m.name,
+      hint: taken ? "Already linked" : area ? "Also " + area : m.species,
+      alias: m.species,
+      icon: artFor(m.species, m.details).icon,
+    }));
   if (key === "linkedTo")
     return roster
       .filter((m) => m.id !== current.id)
@@ -180,14 +189,14 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
 
 export function pokemonSuggestions(
   fields: Map<Field, HTMLInputElement | HTMLTextAreaElement>,
-  current: () => { run: Run; member: Member },
+  current: () => { run: Run; member: Member; partner?: Run },
 ) {
   for (const [key, control] of fields) {
     if (control.type === "checkbox" || key === "level" || key === "extra" || key === "notes")
       continue;
     const list = () => {
-      const { run, member } = current();
-      return choices(key, run, member);
+      const { run, member, partner } = current();
+      return choices(key, run, member, partner);
     };
     // Badges hold several values: pick them as chips.
     if (key === "badges" && control instanceof HTMLInputElement) {
@@ -196,10 +205,7 @@ export function pokemonSuggestions(
     }
     autocomplete(
       control,
-      () => {
-        const { run, member } = current();
-        return choices(key, run, member);
-      },
+      list,
       multiple(key),
     );
   }

@@ -22,7 +22,10 @@ import { hosted, ownerKey } from "./owner-key.ts";
 import { sharePanel } from "./share-panel.ts";
 import { peoplePanel } from "./people.ts";
 import { cursors } from "./cursors.ts";
-import { linkedSecret } from "./share-client.ts";
+import { isSoulLink, linkedSecret, soulSecret } from "./share-client.ts";
+import { soulLink } from "./partner.ts";
+import { joinPanel } from "./join-panel.ts";
+import { fallen, withPartnerNames } from "./links.ts";
 import { maxCause } from "./red/journey.ts";
 import {
   canRecordCause,
@@ -51,7 +54,7 @@ download.onclick = async () => {
   error.hidden = true;
   download.disabled = true;
   try {
-    await downloadPortrait(view.run, style.current);
+    await downloadPortrait(shown(), style.current);
   } catch {
     error.hidden = false;
   } finally {
@@ -61,6 +64,10 @@ download.onclick = async () => {
 
 // A /#share= link opens this page as a guest of one run.
 const secret = linkedSecret();
+// Pasting a Soul Link into an open tab only changes the hash, so start over with it.
+window.addEventListener("hashchange", () => {
+  if (isSoulLink() && soulSecret()) location.reload();
+});
 let role: Role | undefined;
 if (secret) document.body.dataset.guest = "editor";
 function joined(scope: Scope) {
@@ -90,11 +97,31 @@ const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.co
 fields.set("name", name);
 fields.set("level", level);
 fields.set("cause", cause);
-pokemonSuggestions(fields, () => ({ run: view.run, member: view.run.members[selected] }));
+const links = soulLink({
+  current: () => view,
+  client: () => client,
+  own: (id) => library.views.get(id)?.run,
+  identity: () => people?.identity,
+  select: selectMember,
+  viewing: () => !!secret,
+  changed: () => view && display(view),
+});
+// The run as drawn, with each partner under their current nickname.
+const shown = () => withPartnerNames(view.run, links.current?.run);
+pokemonSuggestions(fields, () => ({
+  run: view.run,
+  member: view.run.members[selected],
+  partner: links.current?.run,
+}));
 const roster = rosterController(() => client, selectMember);
 const { picker } = roster;
 const editor = gamePanel(() => client);
-const showGuide = redGuide(() => client, selectMember);
+const showGuide = redGuide(() => client, selectMember, (member) => {
+  const other = links.current;
+  const partner = links.of(view.run, member);
+  if (!other || !partner || fallen(other.run, partner)) return;
+  return { ...partner, owner: other.name };
+});
 const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],
@@ -126,6 +153,7 @@ function display(next: View) {
   view = next;
   const { namesChanged, locationsChanged, selected: index } = roster.show(view.run);
   selected = index;
+  if (client) links.show(view.run.id);
   editor.show(view.run);
   showGuide(view.run, namesChanged);
   showAdd(view.run);
@@ -154,10 +182,13 @@ function display(next: View) {
     cause.placeholder = cause.disabled ? "Available after a death" : "";
     const schema = schemaFor(view.run);
     level.max = String(schema?.maxLevel ?? maxLevel);
-    profile.show(view.run, member);
+    const partner = links.of(view.run, member);
+    profile.show(view.run, member, partner);
     for (const [key, input] of fields) {
       const value = schema && key === "HP IV"
         ? hpDV(member.details ?? {})
+        : key === "linkedTo" && partner
+        ? partner.name
         : String(fieldValue(view.run, member, key));
       if (input instanceof HTMLInputElement && input.type === "checkbox")
         input.checked = value === "1";
@@ -168,6 +199,7 @@ function display(next: View) {
     find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
   picker.show(view.run, member, locationsChanged);
+  links.paint(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
   find("ol").replaceChildren(
@@ -178,13 +210,14 @@ function display(next: View) {
     }),
   );
   keepConflict = showConflict(view, () => client, () => panels.details.collapse(false));
-  style.show(view.run);
+  style.show(shown());
   edits.show(view);
   queueMicrotask(() => changes.dispatchEvent(new Event("change")));
 }
 function update(field: Field, value: string | number, base?: string) {
   if (!client) return;
   const member = view.run.members[selected];
+  const link = field === "linkedTo" ? links.named(view.run, member, String(value)) : undefined;
   const edit = {
     id: crypto.randomUUID(),
     runId: view.run.id,
@@ -192,12 +225,14 @@ function update(field: Field, value: string | number, base?: string) {
     field,
     value,
     base: base ?? member.versions[field] ?? "",
+    ...(link && { link }),
   };
   const issue = strictIssue(view.run, edit);
   const message = find("#strict-error");
   message.hidden = !issue;
   message.textContent = issue ?? "";
-  if (!issue && valid(edit) && fieldValue(view.run, member, field) !== value && !occupied(view.run, edit))
+  const same = fieldValue(view.run, member, field) === value && (!link || member.details?.linkedId === link);
+  if (!issue && valid(edit) && !same && !occupied(view.run, edit))
     client.change(edit);
   else display(view);
 }
@@ -237,7 +272,11 @@ for (const [key, input] of fields) {
       owner !== view.run.members[selected]?.id
     )
       return;
-    if (input.value === original) display(view);
+    // A name typed before the runs were linked becomes a real link once confirmed.
+    const member = view.run.members[selected];
+    const upgrade =
+      key === "linkedTo" && !links.of(view.run, member) && links.named(view.run, member, input.value);
+    if (input.value === original && !upgrade) display(view);
     else update(key, key === "level" ? level.valueAsNumber : input.value.trim(), base);
   };
 }
@@ -262,11 +301,15 @@ session(
     : hosted
       ? { kind: "owner", secret: ownerKey(), scope: joined }
       : undefined,
+  () => void links.refresh(),
 )
   .then((value) => {
     clearTimeout(startupTimer);
     client = value;
-    people = peoplePanel((identity) => client.identify(identity));
+    people = peoplePanel((identity) => {
+      client.identify(identity);
+      links.identify(identity);
+    });
     pointers = cursors(
       (cursor) => client.point(cursor),
       (listener) => client.pointers(listener),
@@ -275,13 +318,13 @@ session(
     if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, picker, appearance, edits, client, changes, people,
+        library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown,
         current: () => view,
         keep: () => keepConflict,
       }),
     };
     if (!secret) {
-      sharePanel(() => view, changes, !hosted);
+      sharePanel(() => view, changes, !hosted, links);
       // OBS sources run on the owner's own machine, so a hosted page has none.
       if (!hosted) {
         streamPanel(() => view, style, changes);
@@ -292,6 +335,16 @@ session(
     document.body.removeAttribute("data-loading");
     window.dispatchEvent(new Event("nuzlocke:ready"));
     find("main").inert = false;
+    const invited = !secret && isSoulLink() && soulSecret();
+    if (invited)
+      void joinPanel({
+        secret: invited, links,
+        client: () => client,
+        views: () => library.views,
+        current: () => view,
+        choose: library.choose,
+        identity: () => people?.identity,
+      });
   })
   .catch(() => {
     clearTimeout(startupTimer);

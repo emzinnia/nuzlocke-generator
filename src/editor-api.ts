@@ -19,6 +19,7 @@ import type { stylePanel } from "./themes/panel.ts";
 import type { navigation } from "./navigation.ts";
 import type { sidebar } from "./sidebar.ts";
 import type { peoplePanel } from "./people.ts";
+import type { SoulLinks } from "./partner.ts";
 
 type Editor = {
   client: Client;
@@ -33,6 +34,9 @@ type Editor = {
   panels: Record<"details" | "timeline", ReturnType<typeof sidebar>>;
   viewport: ReturnType<typeof navigation>;
   people: ReturnType<typeof peoplePanel>;
+  links: SoulLinks;
+  // The run as drawn, with partners under their current nicknames.
+  shown: () => View["run"];
 };
 declare global {
   interface Window {
@@ -99,6 +103,8 @@ export function editorApi({
   panels,
   viewport,
   people,
+  links,
+  shown,
 }: Editor) {
   const run = () => current().run;
   function lookup(id: string) {
@@ -208,6 +214,14 @@ export function editorApi({
       const result = await invite(run().id, role, label, key);
       return { ...result, url: shareLink(result.secret) };
     },
+    // The Soul Link partner of the open run, live or last seen, or null.
+    partner: () => structuredClone(links.describe(run()) ?? null),
+    linkInvite: () => links.invite(),
+    linkJoin: (secret: string) => links.join(secret),
+    matchLoss(member: string) {
+      if (!links.match(member)) throw new ApiError("No loss to match for this Pokémon.", 409);
+      return structuredClone(run());
+    },
     revoke: (share: string, key?: string) => revoke(run().id, share, key),
     controlStream: (input: Control, key?: string) => controlOutput(run().id, input, key),
     themes: () => structuredClone({ current: style.current, presets, saved: style.library }),
@@ -220,7 +234,7 @@ export function editorApi({
       return style.saveTheme(name.trim());
     },
     deleteTheme: (name: string) => style.removeTheme(name),
-    png: (theme: unknown = style.current) => portraitPng(run(), asTheme(theme)),
+    png: (theme: unknown = style.current) => portraitPng(shown(), asTheme(theme)),
     // How this person appears to others on a shared run. Kept in this browser.
     identity(next?: unknown) {
       if (next !== undefined && !people.set(next)) throw new ApiError("Invalid identity.", 422);

@@ -1,4 +1,7 @@
-import { invite, listShares, revoke, shareLink, type Share } from "./share-client.ts";
+import {
+  invite, inviteLink, linkUrl, listShares, revoke, shareLink, type Share,
+} from "./share-client.ts";
+import type { SoulLinks } from "./partner.ts";
 import type { Role, View } from "./sync.ts";
 import "./share.css";
 
@@ -6,7 +9,9 @@ import "./share.css";
 // again gives the same link until it's revoked. Guests never see it.
 const storageKey = "nuzlocke-share-links-v1";
 type Link = { id: string; secret: string };
-type Kept = Record<string, Partial<Record<Role, Link>>>;
+// "link" is an unanswered Soul Link.
+type Slot = Role | "link";
+type Kept = Record<string, Partial<Record<Slot, Link>>>;
 function kept(): Kept {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
@@ -15,7 +20,7 @@ function kept(): Kept {
     return {};
   }
 }
-function keep(runId: string, role: Role, link?: Link) {
+function keep(runId: string, role: Slot, link?: Link) {
   const all = kept();
   const run = { ...all[runId] };
   if (link) run[role] = link;
@@ -36,9 +41,9 @@ const linkName = (share: Share) =>
     : share.role === "editor"
       ? "Edit link"
       : "View link";
-const roles = ["editor", "viewer"] as const;
+const roles = ["editor", "viewer", "link"] as const;
 
-export function sharePanel(current: () => View, changes: EventTarget, local: boolean) {
+export function sharePanel(current: () => View, changes: EventTarget, local: boolean, links: SoulLinks) {
   const get = <T extends HTMLElement = HTMLButtonElement>(id: string) =>
     document.getElementById(id) as T;
   const modal = get<HTMLDialogElement>("share");
@@ -46,12 +51,15 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
   const list = get<HTMLUListElement>("share-list");
   const heading = get("share-people");
   const localCopy = get("share-local-copy");
-  const buttons = { editor: get("share-edit"), viewer: get("share-view") };
+  const buttons = { editor: get("share-edit"), viewer: get("share-view"), link: get("share-link") };
   const fields = {
     editor: get<HTMLInputElement>("share-edit-url"),
     viewer: get<HTMLInputElement>("share-view-url"),
+    link: get<HTMLInputElement>("share-link-url"),
   };
-  const words = { editor: "Copy edit link", viewer: "Copy view link" };
+  const words = { editor: "Copy edit link", viewer: "Copy view link", link: "Copy Soul Link" };
+  const invitation = get("share-link-text");
+  const invitationText = invitation.textContent;
   let runId = "";
   let shares: Share[] = [];
   let busy = false;
@@ -61,7 +69,7 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
     error.textContent = message;
     error.hidden = false;
   }
-  function reset(role: Role) {
+  function reset(role: Slot) {
     fields[role].hidden = true;
     fields[role].value = "";
     buttons[role].textContent = words[role];
@@ -70,13 +78,22 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
     current().people.filter((p) => p.share === share.id).length;
   function render() {
     const active = shares.filter((s) => s.revoked === null);
+    // A run has one partner, so the invite makes way for who that is.
+    const partner = links.link && links.current;
+    buttons.link.hidden = !!links.link;
+    if (links.link) fields.link.hidden = true;
+    invitation.textContent = links.link
+      ? "Linked with " + (partner?.name ?? "your partner") + ". Revoke the link below to unlink."
+      : invitationText;
     list.replaceChildren();
     heading.textContent = active.length ? "Active links" : "No active links";
     for (const share of active) {
       const item = document.createElement("li");
       const name = document.createElement("span");
       name.className = "share-name";
-      name.textContent = linkName(share);
+      const joined = links.link?.share === share.id;
+      name.textContent =
+        linkName(share) + (joined && partner ? " with " + partner.name : "");
       const date = new Date(share.created).toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
@@ -84,7 +101,7 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
       const here = online(share);
       const detail = document.createElement("small");
       detail.textContent =
-        (share.role === "editor" ? "Can edit" : "View only") +
+        (share.link ? (joined ? "View only" : "Not used yet") : share.role === "editor" ? "Can edit" : "View only") +
         " · Created " +
         date +
         (here ? " · " + here + " here now" : "");
@@ -100,6 +117,7 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
               keep(share.run, role);
               reset(role);
             }
+          if (share.link) await links.refresh();
           await load();
         } catch {
           button.disabled = false;
@@ -147,12 +165,12 @@ export function sharePanel(current: () => View, changes: EventTarget, local: boo
         let secret =
           mine && shares.some((s) => s.id === mine.id && s.revoked === null) ? mine.secret : "";
         if (!secret) {
-          const result = await invite(runId, role);
+          const result = await (role === "link" ? inviteLink(runId) : invite(runId, role));
           secret = result.secret;
           keep(runId, role, { id: result.share.id, secret });
           await load();
         }
-        const url = shareLink(secret);
+        const url = role === "link" ? linkUrl(secret) : shareLink(secret);
         const field = fields[role];
         field.value = url;
         field.hidden = false;

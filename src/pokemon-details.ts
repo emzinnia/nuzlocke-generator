@@ -149,14 +149,15 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       control.rows = key === "notes" ? 4 : 2;
       if (key === "extra") control.placeholder = "One per line, e.g.\nRibbon — Champion";
     }
-    if (key === "item" || key === "ball" || key === "method" || key === "teraType") {
+    if (key === "item" || key === "ball" || key === "method" || key === "teraType" || key === "linkedTo") {
       const image = new Image();
       image.alt = "";
       image.hidden = true;
       label.className = "sprite-field";
       label.append(image);
       previews.set(key, image);
-      control.addEventListener("input", () => preview(key, image, control.value));
+      if (key === "linkedTo") label.classList.add("linked-field");
+      else control.addEventListener("input", () => preview(key, image, control.value));
     }
     label.append(control);
     controls.set(key, control);
@@ -240,7 +241,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   }
   activate(0);
 
-  function show(run: Run, member: Member) {
+  function show(run: Run, member: Member, partner?: Member) {
     const schema = schemaFor(run);
     if (root.classList.contains("strict-red") !== !!schema) {
       root.classList.toggle("strict-red", !!schema);
@@ -286,7 +287,11 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       if (controls.get(key)!.placeholder !== (defaults[key] ?? ""))
         controls.get(key)!.placeholder = defaults[key] ?? "";
     const display = { ...defaults, ...details };
+    const linked = previews.get("linkedTo")!;
+    linked.hidden = !partner;
+    if (partner) linked.src = artFor(partner.species, partner.details).icon;
     for (const [key, image] of previews) {
+      if (key === "linkedTo") continue;
       const control = controls.get(key)!;
       if (control !== document.activeElement) preview(key, image, display[key] ?? "");
     }

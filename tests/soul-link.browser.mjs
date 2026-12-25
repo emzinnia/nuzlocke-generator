@@ -1,0 +1,159 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixture, synced } from "./browser-fixture.mjs";
+import { openLibrary, titleRun } from "./team-helpers.mjs";
+
+async function start(p, title, starter, catches) {
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="red"]').click();
+  await titleRun(p, title);
+  await synced(p);
+  const nickname = async (species, name) => {
+    await p.locator(`#picker [data-member][data-species="${species}"]`).click();
+    await p.locator("#name").fill(name);
+    await p.locator("#name").press("Enter");
+    await synced(p);
+  };
+  await p.locator("#stop").selectOption("Starter");
+  await p.getByRole("button", { name: "Choose " + starter[0], exact: true }).click();
+  await synced(p);
+  await nickname(...starter);
+  for (const [route, species, name] of catches) {
+    await p.locator("#stop").selectOption(route);
+    await p.getByRole("button", { name: "Catch " + species, exact: true }).click();
+    await synced(p);
+    await nickname(species, name);
+  }
+}
+const mon = (p, name) => p.locator(`#picker [data-member][data-label="${name}"]`);
+const party = (p) =>
+  p.locator("#partner-party .slots > *").evaluateAll((all) => all.map((b) => b.ariaLabel ?? ""));
+const linked = (p) => p.locator("#profile [name=linkedTo]");
+
+test("two players link runs, pair Pokémon, and match a loss", async (t) => {
+  const f = await fixture(t);
+  const [a, b] = await Promise.all([f.page(), f.page()]);
+  const errors = [];
+  for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
+  await start(a, "Mine", ["Bulbasaur", "Fern"], [["Route 1", "Pidgey", "Pip"]]);
+  await start(b, "Theirs", ["Squirtle", "Puddle"], [["Route 1", "Rattata", "Biscuit"]]);
+
+  // Copy a Soul Link from Share, then open it as the partner.
+  await a.evaluate(() => {
+    window.copied = "";
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s) => { window.copied = s; } } });
+  });
+  await a.locator("#share-button").click();
+  await a.locator("#share-link").click();
+  await a.locator("#share-link").getByText("Copied").waitFor();
+  const url = await a.evaluate(() => window.copied);
+  assert.match(url, /#link=[\w-]{32}$/);
+  await a.locator("#share-list").getByText("Not used yet").waitFor();
+  await b.goto("about:blank");
+  await b.goto(url);
+  await b.locator("#join-title").getByText("Mine").waitFor();
+  assert.ok(!(await b.locator("#join-run option").allInnerTexts()).includes("Mine"));
+  await b.locator("#join-run").selectOption({ label: "Theirs" });
+  await b.locator("#join-use").click();
+  await b.locator("#join").waitFor({ state: "hidden" });
+  assert.equal(new URL(b.url()).hash, "");
+
+  // The first player learns about it without reloading.
+  await a.locator("#share-link-text").getByText("Linked with Theirs").waitFor();
+  assert.ok(await a.locator("#share-link").isHidden());
+  await a.locator("#share-close").click();
+  await a.locator("#partner-party h2").getByText("Theirs’s party").waitFor();
+  await b.locator("#partner-party h2").getByText("Mine’s party").waitFor();
+
+  // The same area comes first, and the partner lines up below.
+  await mon(a, "Pip").click();
+  await a.getByRole("tab", { name: "Run", exact: true }).click();
+  await linked(a).click();
+  const first = a.locator(".completions:popover-open [role=option]").first();
+  assert.equal(await first.getAttribute("aria-label"), "Biscuit");
+  assert.equal(await first.locator("small").innerText(), "Also Route 1");
+  await first.click();
+  await synced(a);
+  assert.equal(await linked(a).inputValue(), "Biscuit");
+  assert.match((await party(a))[1], /^Biscuit .*Linked to Pip$/);
+
+  // The other player sees the pair without setting it, and names stay current.
+  await mon(b, "Biscuit").click();
+  await b.getByRole("tab", { name: "Run", exact: true }).click();
+  await b.waitForFunction(() => document.querySelector("#profile [name=linkedTo]").value === "Pip");
+  await b.locator("#name").fill("Cookie");
+  await b.locator("#name").press("Enter");
+  await a.waitForFunction(() => document.querySelector("#profile [name=linkedTo]").value === "Cookie");
+  assert.equal(await a.evaluate(() => nuzlocke.v1.partner().pairs.length), 1);
+
+  // Losing Pip asks the other player, whose run changes only when they agree.
+  await a.locator("#stop").selectOption("Brock");
+  await a.locator("#fight").click();
+  assert.ok(await a.locator(".linked-note").filter({ hasText: "Cookie" }).isHidden());
+  await a.getByRole("checkbox", { name: /Pip/ }).check();
+  await a.locator(".linked-note").getByText("Linked to Cookie. Theirs will be asked to match this.").waitFor();
+  await a.locator("#event-dialog [type=submit]").click();
+  await synced(a);
+  const ask = b.locator("#link-asks article");
+  await ask.getByText("Pip died at Brock").waitFor();
+  assert.equal(await b.evaluate(() => nuzlocke.v1.get().members.find((m) => m.name === "Cookie").slot), 2);
+
+  // Undoing the fight withdraws it; redoing brings it back.
+  await a.locator("header #undo").click();
+  await ask.waitFor({ state: "detached" });
+  await a.locator("header #redo").click();
+  await ask.getByRole("button", { name: "Move Cookie to Dead" }).click();
+  await synced(b);
+  await ask.waitFor({ state: "detached" });
+  await mon(b, "Cookie").click();
+  assert.equal(await b.locator("#cause").inputValue(), "Linked to Pip");
+  await a.waitForFunction(() => nuzlocke.v1.partner().pairs[0].status === "lost");
+
+  // The partner's last known party is still there offline, after a reload.
+  await b.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await b.reload();
+  await synced(b);
+  await b.locator("#partner-party").waitFor();
+  await b.context().setOffline(true);
+  await b.locator("#partner-party small").getByText("Offline").waitFor();
+  await b.context().setOffline(false);
+  await synced(b);
+
+  // Unlinking on one side ends it on both, and the typed name stays.
+  await a.locator("#share-button").click();
+  await a.locator("#share-list li").filter({ hasText: "Soul Link with Theirs" }).getByRole("button").click();
+  await a.locator("#share-link").waitFor();
+  await a.locator("#share-close").click();
+  for (const p of [a, b]) await p.locator("#partner-party").waitFor({ state: "detached" });
+  await mon(a, "Pip").click();
+  assert.equal(await linked(a).inputValue(), "Biscuit");
+  assert.deepEqual(errors, []);
+});
+
+test("a partner without a Nuzlocke starts one with the same game and rules", async (t) => {
+  const f = await fixture(t);
+  const [a, b] = await Promise.all([f.page(), f.page()]);
+  await start(a, "Mine", ["Bulbasaur", "Fern"], []);
+  const { url } = await a.evaluate(async () => {
+    nuzlocke.v1.command({ action: "package", name: "Soul Link" });
+    await new Promise((r) => setTimeout(r, 300));
+    return nuzlocke.v1.linkInvite();
+  });
+  await b.goto("about:blank");
+  await b.goto(url);
+  await b.locator("#join-new").click();
+  await b.locator("#join").waitFor({ state: "hidden" });
+  await b.locator("#partner-party").waitFor();
+  const run = await b.evaluate(() => nuzlocke.v1.get());
+  assert.equal(run.game, "red");
+  assert.equal(run.rules.preset.name, "Soul Link");
+  assert.equal(run.members.length, 0);
+
+  // A used link explains itself.
+  const c = await f.page();
+  await c.goto("about:blank");
+  await c.goto(url);
+  await c.locator("#join-new").click();
+  await c.locator("#join-error").getByText("Someone already used this Soul Link.").waitFor();
+});

@@ -87,7 +87,12 @@ function summary(e: Entry, run: Run) {
     .join("\n");
 }
 
-export function redGuide(client: () => Client, select: (id: string) => void) {
+export function redGuide(
+  client: () => Client,
+  select: (id: string) => void,
+  // The living Soul Link partner of a Pokémon, and whose it is.
+  linked: (member: Run["members"][number]) => { name: string; owner: string; species: string; details?: Details } | undefined,
+) {
   const root = get("guide");
   const stop = get<HTMLSelectElement>("stop");
   const info = get("stage-info");
@@ -324,12 +329,22 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       cause.ariaLabel = "Cause of death for " + memberLabel(m);
       cause.autocomplete = "off";
       row.append(text("span", m.name || m.species), cause);
+      const partner = linked(m);
+      const note = document.createElement("p");
+      note.className = "linked-note";
+      note.hidden = true;
+      if (partner)
+        note.append(
+          sprite(partner.species, partner.details),
+          `Linked to ${partner.name}. ${partner.owner} will be asked to match this.`,
+        );
       box.onchange = () => {
         row.hidden = !box.checked;
+        note.hidden = !box.checked || !partner;
         countDeaths();
       };
       list.append(label);
-      causes.append(row);
+      causes.append(row, note);
       return { box, cause };
     });
     function countDeaths() {
