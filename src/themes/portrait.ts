@@ -1,13 +1,17 @@
 import { xml } from "./xml.ts";
 import { artFor } from "../appearance.ts";
-import { games, gameName, gameTitle } from "../games.ts";
+import { games, gameName, gameTitle, rosterGen } from "../games.ts";
 import type { Member, Run } from "../run.ts";
 import { partyMembers } from "../utils/pokemon.ts";
 import { benchGroups } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
-import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
+import { cardData, classic, fonts, type Theme, type CardField } from "./theme.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
 import { sectionMarkup } from "./sections.ts";
+import { moveTypeFor, typesFor } from "../custom-types.ts";
+import { moveName } from "../move-catalog.ts";
+import { moveList } from "../moves.ts";
+import { controlColors } from "../utils/color.ts";
 import { measureRegions } from "./regions.ts";
 import styles from "./portrait.css?raw";
 import duoStyles from "./soul-link.css?raw";
@@ -41,12 +45,24 @@ export async function embed(url: string) {
 
 // The browser lays out the CSS inside an SVG loaded strictly as a static image.
 // No user markup or stylesheet is ever attached to the editor document.
-function facts(data: ReturnType<typeof cardData>) {
+function moveValues(run: Run, m: Member, colors?: Record<string, string>) {
+  return moveList(m.details).map((raw) => {
+    const name = xml(moveName(raw, rosterGen(run)));
+    if (!colors) return `<span class="move">${name}</span>`;
+    const type = moveTypeFor(run, raw);
+    const key = Object.keys(colors).find((c) => c.toLowerCase() === type?.toLowerCase());
+    const { fill, ink } = controlColors(key ? colors[key] : "#888888");
+    return `<span class="move"${key ? ` data-type="${xml(key)}"` : ""} style="background:${fill};color:${ink}">${name}</span>`;
+  }).join("");
+}
+function facts(data: ReturnType<typeof cardData>, moves = "", kind = "") {
   const [battle, met, run] = data.sections.map((section) =>
     section
       .map(
         ({ key, label, value }) =>
-          `<div class="field" data-field="${key}"><span class="label">${label}</span><span class="value">${xml(value)}</span></div>`,
+          key === "moves" && moves
+            ? `<div class="field ${kind}" data-field="moves"><span class="label">${label}</span><span class="value">${moves}</span></div>`
+            : `<div class="field" data-field="${key}"><span class="label">${label}</span><span class="value">${xml(value)}</span></div>`,
       )
       .join(""),
   );
@@ -60,6 +76,10 @@ function facts(data: ReturnType<typeof cardData>) {
   const body = traits + battle + table + met + run;
   return body ? `<div class="facts">${body}</div>` : "";
 }
+const beside = (t: Theme) => (t.aside === "Left" || t.aside === "Right") && !!t.sections?.some((s) => s === "trainer" || s === "badges" || (s === "rules" && t.rules === "Trainer"));
+// A tall image stacks the team two by three.
+const upright = (t: Theme) => t.height! > t.width! * 1.15;
+const cardRoom = (t: Theme) => upright(t) ? 1 : Math.min(1, (t.width! - (beside(t) ? 340 : 0)) / 1440);
 async function card(run: Run, m: Member, t: Theme) {
   const art = artFor(m.species, m.details);
   const url =
@@ -74,7 +94,7 @@ async function card(run: Run, m: Member, t: Theme) {
   const show = (key: CardField) => t.fields.includes(key);
   const data = cardData(run, m, t.detail, t.fields);
   const { dex, types, line, headline } = data;
-  const columns = t.layout === "Rows" ? 2 : 3;
+  const columns = t.layout === "Rows" || upright(t) ? 2 : 3;
   const index = m.slot - 1;
   const name = (show("mvp") && m.details?.mvp ? "★ " : "") + data.name;
   const labels = [
@@ -82,9 +102,16 @@ async function card(run: Run, m: Member, t: Theme) {
     ["types", show("types") ? types : ""],
     ["custom", line],
   ].filter(([, text]) => text);
-  const extra = facts(data);
+  const listed = show("moves") && t.moves && t.moves !== "Line";
+  const extra = facts(
+    data,
+    listed ? moveValues(run, m, t.moves === "Colors" ? typesFor(run) : undefined) : "",
+    t.moves === "Colors" ? "move-colors" : "move-list",
+  );
+  // A narrower card wraps its text sooner.
+  const room = cardRoom(t);
   const expanded =
-    !!extra || labels.length > 1 || labels.some(([, text]) => text.length > 20) || name.length > 14;
+    !!extra || labels.length > 1 || labels.some(([, text]) => text.length > 20 * room) || name.length > 14 * room;
   const identity =
     name || show("level")
       ? `<div class="identity">${name ? `<span class="name">${xml(name)}</span>` : ""}${show("level") ? `<span class="level">Lv. ${m.level}</span>` : ""}</div>`
@@ -125,13 +152,15 @@ function measure(content: string, css: string) {
   }
 }
 const variables = (t: Theme) =>
-  `--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px`;
+  `--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px;--width:${t.width}px;--height:${t.height}px;--header:${t.header};--header-ink:${controlColors(t.header!).ink}`;
 async function duoImage(run: Run, t: Theme, duo: Duo) {
   const [black, white] = duoColors(t);
+  t = { ...t, width: 1440, height: 1080 };
   const preset = `@layer preset { .result{${variables(t)};--black:${black};--white:${white}} ${styles}${duoStyles}}`;
-  return svgImage(await duoMarkup(run, duo, t, embed), preset, t.css, 1080);
+  return svgImage(await duoMarkup(run, duo, t, embed), preset, t.css, 1440, 1080);
 }
-async function resultImage(run: Run, t: Theme) {
+async function resultImage(run: Run, theme: Theme) {
+  const t = { ...classic, ...theme };
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
   const cards = await Promise.all(party.map((m) => card(run, m, t)));
   // Champs, boxed and fallen Pokémon: one quiet line of sprites under the team.
@@ -149,9 +178,11 @@ async function resultImage(run: Run, t: Theme) {
   const strip = groups.length ? `<div class="bench">${groups.join("")}</div>` : "";
   const game = gameName(run);
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
-  const { above, below } = await sectionMarkup(run, t.sections ?? [], embed);
+  const { about, above, below } = await sectionMarkup(run, t, embed);
+  const aside = !!about && beside(t);
+  const framed = !!(about || above || below);
   const expanded = cards.some((c) => c.expanded);
-  const tall = expanded || !!(above || below);
+  const tall = expanded || framed;
   const preset =
     "@layer preset { .result{" +
     `--game-color:${games[run.game].color};` +
@@ -159,21 +190,23 @@ async function resultImage(run: Run, t: Theme) {
     "} .pokemon{grid-area:var(--row)/var(--col)}" +
     styles +
     "}";
-  const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}${above || below ? " sections" : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
-    ${t.title ? heading : ""}${above}
-    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}${below}</div>`;
-  const height = tall ? Math.max(1080, measure(content, preset)) : 1080;
+  const top = (t.title ? heading : "") + (aside ? "" : about);
+  const team = `${above}
+    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}${below}`;
+  const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}${framed ? " sections" : ""}${upright(t) ? " upright" : ""}${aside ? " aside-" + t.aside!.toLowerCase() : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
+    ${top && t.band ? `<div class="band">${top}</div>` : top}${aside ? `<div class="beside">${about}<div class="team">${team}</div></div>` : team}</div>`;
+  const height = tall ? Math.max(t.height!, measure(content, preset)) : t.height!;
   // Text rarely ends on a whole pixel. Fill the image to its last row.
   const fill = tall ? preset + `@layer preset{.result.${expanded ? "expanded" : "sections"}{min-height:${height}px}}` : preset;
-  return svgImage(content, fill, t.css, height);
+  return svgImage(content, fill, t.css, t.width!, height);
 }
-async function svgImage(content: string, preset: string, css: string, height: number) {
+async function svgImage(content: string, preset: string, css: string, width: number, height: number) {
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(1, 10000 / height);
-  const [w, h] = [Math.ceil(1440 * scale), Math.ceil(height * scale)];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1440 ${height}">
+  const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">
     <style>${xml(preset)}</style><style>${xml(css)}</style>
-    <foreignObject width="1440" height="${height}">${content}</foreignObject></svg>`;
+    <foreignObject width="${width}" height="${height}">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
