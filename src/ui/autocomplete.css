@@ -41,6 +41,13 @@
   image-rendering: pixelated;
   object-fit: contain;
 }
+/* Type icons are smooth tiles, not pixel art. */
+.completions:is([data-field="type1"], [data-field="type2"]) img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  image-rendering: auto;
+}
 @media (pointer: coarse) {
   .completions [role="option"] {
     min-height: 40px;

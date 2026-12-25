@@ -1,8 +1,14 @@
 export const releases = [
   {
-    version: "2.0.0-beta.58",
+    version: "2.0.0-beta.59",
     notes: [
       "New Soul Link layout in Style: both teams in one image, half black and half white, with each linked pair facing each other across the middle. If you're playing Black and White, Black always gets the black side.",
+    ],
+  },
+  {
+    version: "2.0.0-beta.58",
+    notes: [
+      "The Types field has clearer icons, using the type symbols from Scarlet and Violet. They also appear beside each type as you search.",
     ],
   },
   {

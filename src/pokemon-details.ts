@@ -113,8 +113,8 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       const type = value === "None" ? "" : value;
       label.toggleAttribute("data-empty", !type);
       tint(label, type);
-      // Tera art doubles as the type icon. Custom types show a plain dot.
-      const src = fieldSprite("teraType", type);
+      // Custom types have no icon and show a plain dot.
+      const src = fieldSprite(key, type);
       image.hidden = !src;
       if (src && image.getAttribute("src") !== src) image.src = src;
     };
