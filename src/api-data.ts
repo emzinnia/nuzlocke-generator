@@ -14,6 +14,7 @@ import { nextSpecies } from "./evolutions.ts";
 import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
+import { areaCounts, areasFor } from "./areas.ts";
 import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
@@ -70,6 +71,14 @@ export function readSheetSort(input: unknown): SheetSort | null {
   return { by: field, direction };
 }
 
+// Encounter areas in route order. Pass gifts: false to leave gifts and trades out of the count.
+export function areas(run: Run, input: unknown = {}) {
+  object(input, ["gifts"]);
+  const { gifts = true } = input;
+  if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
+  const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
+  return { revision: run.revision, ...areaCounts(list), areas: list };
+}
 export function search(run: Run, query: unknown) {
   if (typeof query !== "string") throw new ApiError("Supply a search.", 422);
   try {

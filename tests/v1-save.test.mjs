@@ -20,6 +20,8 @@ export const firered = () => ({
   ],
   trainer: { name: "Leaf", title: "", badges: [{ name: "Boulder Badge", image: "" }, { name: "Zephyr Badge", image: "" }], notes: "Hi" },
   rules: ["Each Pokémon that faints is considered dead and must be released or permaboxed", "All Pokémon must be nicknamed", "No legendaries"],
+  customAreas: ["Secret Grove", ""],
+  excludedAreas: ["Route 1", "Route 1"],
   stats: [{ id: "a", key: "Resets", value: "3" }, { id: "b", key: "", value: "" }],
   style: { bgColor: "#333" },
 });
@@ -51,6 +53,8 @@ test("a v1 run keeps its party, boxes, details, log and progress", () => {
   assert.deepEqual(run.rules, { enabled: ["faint", "nicknames"], notes: "No legendaries" });
   assert.equal(run.trainer.notes, "Hi\nOther badges: Zephyr Badge");
   assert.equal(run.trainer.stats, "Resets: 3");
+  assert.equal(run.trainer.areas, "Secret Grove");
+  assert.equal(run.trainer.hiddenAreas, "Route 1");
   assert(notes.some((n) => /no level/.test(n)) && notes.some((n) => /Uploaded images/.test(n)));
 });
 

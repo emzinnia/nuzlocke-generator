@@ -434,7 +434,10 @@
           <span>Run timeline</span>
         </button>
         <section id="timeline" aria-label="Run timeline">
-          <h2>Timeline</h2>
+          <div id="timeline-heading">
+            <h2>Timeline</h2>
+            <button type="button" id="open-areas" aria-haspopup="dialog" aria-controls="areas">Areas</button>
+          </div>
           <div id="link-asks" aria-live="polite"></div>
           <div id="guide" hidden>
             <div id="badges" role="group" aria-label="Badges"></div>
@@ -488,6 +491,33 @@
         <label>Moves<input id="scout-moves" name="Opponent moves" maxlength="180" placeholder="Use level-up moves" /></label>
       </div>
       <div class="analysis-content"></div>
+    </dialog>
+    <dialog id="areas" aria-labelledby="areas-title">
+      <div class="bar">
+        <h2 id="areas-title">Encounter areas</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p id="areas-summary" aria-live="polite"></p>
+      <div id="areas-meter" aria-hidden="true"></div>
+      <div class="area-tools">
+        <select id="areas-show" aria-label="Show areas">
+          <option value="all">All areas</option>
+          <option value="open">Open</option>
+          <option value="used">Used</option>
+          <option value="hidden">Hidden</option>
+        </select>
+        <select id="areas-order" aria-label="Order areas">
+          <option value="route">Route order</option>
+          <option value="name">A to Z</option>
+        </select>
+        <label><input id="areas-gifts" type="checkbox" /> Ignore gifts</label>
+      </div>
+      <ul id="areas-list" tabindex="-1" aria-label="Areas"></ul>
+      <form>
+        <input aria-label="Add an area" placeholder="Add an area…" autocomplete="off" />
+        <button>Add</button>
+      </form>
+      <p id="areas-error" role="alert"></p>
     </dialog>
     <dialog id="team-types-dialog" aria-labelledby="team-types-title">
       <div class="bar">

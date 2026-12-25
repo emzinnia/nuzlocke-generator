@@ -4,7 +4,7 @@ import { actions, streamActions, ApiError, command, convertV1, importRun, newRun
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { catalog, guide, journal, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
+import { areas, catalog, guide, journal, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
@@ -147,6 +147,11 @@ export function apiMiddleware(
         if (url.searchParams.size !== Object.keys(options).length)
           throw new ApiError("Repeated spreadsheet parameter.");
         return reply(res, spreadsheet(run(), readSheetSort(options)));
+      }
+      if (resource === "areas") {
+        const gifts = url.searchParams.get("gifts");
+        if (gifts !== null && gifts !== "true" && gifts !== "false") throw new ApiError("Gifts is true or false.", 422);
+        return reply(res, areas(run(), { gifts: gifts !== "false" }));
       }
       if (resource === "stats") return reply(res, runStats(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));

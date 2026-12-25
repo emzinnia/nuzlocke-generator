@@ -17,7 +17,7 @@ In the original generator, open **Data → Export** and download `nuzlocke.json`
 | Trainer | Name, ID, title, notes, money, times and portrait |
 | Run statistics | The trainer's notes |
 
-These have no place here yet, and the import lists them when a run has any: uploaded images, custom type colors, added and hidden areas, templates and CSS. Custom images on the web keep their address in **Custom fields**.
+These have no place here yet, and the import lists them when a run has any: uploaded images, custom type colors, templates and CSS. Custom images on the web keep their address in **Custom fields**.
 
 ## Damaged files
 

@@ -49,7 +49,9 @@ export function trainerPanel(client: () => Client) {
     error.hidden = false;
   };
 
-  const update = (Object.keys(trainerFields) as TrainerKey[]).map((key) => {
+  // Areas have a list of their own in the timeline.
+  const typed = (Object.keys(trainerFields) as TrainerKey[]).filter((key) => key !== "areas" && key !== "hiddenAreas");
+  const update = typed.map((key) => {
     const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       "#trainer-" + key,
     )!;

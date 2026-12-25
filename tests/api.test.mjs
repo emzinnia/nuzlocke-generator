@@ -637,3 +637,12 @@ test("run stats read over HTTP and follow the level cap", async (t) => {
   for (const value of ["0", "256", "ten", "1.5"])
     await assert.rejects(client.command(run, { action: "trainer", key: "levelCap", value }), (e) => e.status === 422, value);
 });
+
+test("encounter areas read over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { areas, total, caught, missed, open } = await client.areas("red");
+  assert.equal(total, caught + missed + open);
+  assert.equal(areas[0].name, "Route 1");
+  assert((await client.areas("red", { gifts: false })).total < total);
+  await assert.rejects(client.areas("red", { gifts: "maybe" }), (e) => e.status === 422);
+});
