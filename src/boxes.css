@@ -490,3 +490,12 @@
 #picker [data-style="Dead"] img {filter:grayscale(1);}
 #picker [data-style="Champs"] img {filter:drop-shadow(0 0 2px #f9bc30);}
 #picker [data-style="Champs"] .slots {box-shadow:inset 0 0 0 2px #c79536;}
+
+#picker .drop-before {box-shadow:-3px 0 0 var(--focus);}
+#picker .drop-after {box-shadow:3px 0 0 var(--focus);}
+#picker.sheet .drop-before {box-shadow:inset 0 3px 0 var(--focus);}
+#picker.sheet .drop-after {box-shadow:inset 0 -3px 0 var(--focus);}
+#box-actions {display:flex; flex-wrap:wrap; gap:6px; grid-column:1/-1;}
+#box-actions small {flex-basis:100%; color:var(--muted);}
+#box-actions small:empty {display:none;}
+#delete-box {color:var(--danger); margin-left:auto;}

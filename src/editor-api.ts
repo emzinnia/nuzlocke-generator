@@ -1,16 +1,19 @@
-import { ApiError, command, importRun, newRun, object } from "./api.ts";
+import { rosterGen } from "./games.ts";
+import { runStats } from "./run-stats.ts";
+import { partyMembers } from "./utils/pokemon.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { encodeSave } from "./save.ts";
-import { isTheme, legacyTheme, presets } from "./themes/theme.ts";
+import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { portraitPng } from "./result.ts";
 import type { editHistory } from "./edit-history.ts";
 import type { manager } from "./manager.ts";
@@ -33,6 +36,7 @@ type Editor = {
   style: ReturnType<typeof stylePanel>;
   edits: ReturnType<typeof editHistory>;
   appearance: ReturnType<typeof themeSettings>;
+  shortcuts: ReturnType<typeof import("./shortcuts.ts").shortcuts>;
   panels: Record<"details" | "timeline", ReturnType<typeof sidebar>>;
   viewport: ReturnType<typeof navigation>;
   people: ReturnType<typeof peoplePanel>;
@@ -103,6 +107,7 @@ export function editorApi({
   style,
   edits,
   appearance,
+  shortcuts,
   panels,
   viewport,
   people,
@@ -136,7 +141,7 @@ export function editorApi({
           legacyTheme(input))
         : input;
     if (!isTheme(value)) throw new ApiError("Unknown or invalid theme.", 422);
-    return structuredClone(value);
+    return structuredClone({ ...classic, ...value });
   }
   return {
     list: () =>
@@ -189,6 +194,40 @@ export function editorApi({
       return () => changes.removeEventListener("change", listener);
     },
     importRun: (bytes: Uint8Array, title?: string) => apply(importRun(bytes, title)),
+    // Import each run's `file` with importRun. Nothing is created here.
+    async readV1(text: string) {
+      if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
+      return convertV1(text, (await import("./v1-save.ts")).readV1);
+    },
+    // The open run as nuzlocke.json text for the original generator, with notes on what stays behind.
+    async writeV1() {
+      return (await import("./v1-write.ts")).writeV1(run());
+    },
+    // A save from Red to White 2. Import its `file` with importRun. Nothing is created here.
+    readGameSave: async (bytes: Uint8Array, options: object = {}) => {
+      if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+      return convertGame(bytes, options, () => import("./game-save.ts"));
+    },
+    // What a newer save changes in the open run. Pass its `command` to command. Nothing changes here.
+    readSaveUpdate: async (bytes: Uint8Array, options: object = {}) => {
+      if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+      const { planUpdate } = await import("./save-update.ts");
+      return readUpdate(run(), bytes, options, () => import("./game-save.ts"), planUpdate);
+    },
+    // Sets from Showdown text, each ready to pass to an add command. Nothing is added here.
+    async readTeam(text: string) {
+      if (typeof text !== "string") throw new ApiError("Pass the text of a team.");
+      return (await import("./showdown.ts")).readTeam(text, run());
+    },
+    async writeTeam() {
+      return (await import("./showdown.ts")).writeTeam(partyMembers(run().members));
+    },
+    search: (query: string) => search(run(), query),
+    areas: (options?: unknown) => areas(run(), options),
+    checkpoints: () => checkpoints(run()),
+    customTypes: () => ownTypes(run()),
+    stats: () => runStats(run()),
+    csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),
     // Restore points kept in this browser, newest first.
     backups: (id?: string) => backup.store.list(id),
@@ -212,6 +251,16 @@ export function editorApi({
     },
     guide: () => structuredClone(guide(run())),
     journal: () => structuredClone(journal(run())),
+    async types(input: unknown = {}) {
+      const snapshot = run();
+      const [{ types }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
+      await loadEngine(snapshot.game);
+      return types(snapshot, input);
+    },
+    async typeChart(gen?: number) {
+      const { chart } = await import("./api-analysis.ts");
+      return chart(gen ?? rosterGen(run()));
+    },
     async analysis(input: unknown) {
       const snapshot = run();
       const [{ analysis }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
@@ -265,6 +314,12 @@ export function editorApi({
     identity(next?: unknown) {
       if (next !== undefined && !people.set(next)) throw new ApiError("Invalid identity.", 422);
       return people.identity;
+    },
+    // Keyboard shortcuts on this device. Pass { next: "X", search: "" } to change or turn off some
+    // and put the rest back, or {} to reset them all.
+    shortcuts(keys?: unknown) {
+      if (keys !== undefined) shortcuts.set(keys);
+      return shortcuts.list();
     },
     appearance(mode?: string) {
       if (mode !== undefined) {

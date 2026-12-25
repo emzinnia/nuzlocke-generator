@@ -3,7 +3,7 @@ import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
 import { schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
 import { games, rosterGen, type Game } from "./games.ts";
-import { ruleLabels, classicRules, packages } from "./rulesets.ts";
+import { ruleLabels, classicRules, maxWording, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
 import { trainerFields, portraits } from "./trainer.ts";
 import { team, type Run } from "./run.ts";
@@ -14,6 +14,10 @@ import { nextSpecies } from "./evolutions.ts";
 import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
+import { areaCounts, areasFor } from "./areas.ts";
+import { checkpointsFor } from "./checkpoints.ts";
+import { customTypes } from "./custom-types.ts";
+import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
 
@@ -35,6 +39,7 @@ export function catalog() {
     wallpapers,
     ruleLabels,
     classicRules,
+    maxWording,
     packages,
     presets,
     fieldGroups,
@@ -69,6 +74,28 @@ export function readSheetSort(input: unknown): SheetSort | null {
   return { by: field, direction };
 }
 
+// The run's own types with their colors, and the moves it gives a type.
+export const ownTypes = (run: Run) => ({ revision: run.revision, ...customTypes(run) });
+// Badges and the run's own checkpoints, with which are earned.
+export const checkpoints = (run: Run) => ({ revision: run.revision, checkpoints: checkpointsFor(run) });
+// Encounter areas in route order. Pass gifts: false to leave gifts and trades out of the count.
+export function areas(run: Run, input: unknown = {}) {
+  object(input, ["gifts"]);
+  const { gifts = true } = input;
+  if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
+  const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
+  return { revision: run.revision, ...areaCounts(list), areas: list };
+}
+export function search(run: Run, query: unknown) {
+  if (typeof query !== "string") throw new ApiError("Supply a search.", 422);
+  try {
+    const members = searchRoster(run, query);
+    return { revision: run.revision, total: run.members.length, members };
+  } catch (error) {
+    if (error instanceof QueryError) throw new ApiError(error.message, 422);
+    throw error;
+  }
+}
 export function spreadsheet(run: Run, sort: SheetSort | null) {
   return {
     revision: run.revision,
@@ -84,7 +111,7 @@ export function spreadsheet(run: Run, sort: SheetSort | null) {
 export function guide(run: Run) {
   if (!isGuided(run)) throw new ApiError("Custom games have no guided timeline.", 422);
   const journey = journeyFor(run.game);
-  const { done, starter, next, nextBoss, awards } = progress(journey, run.journal ?? []);
+  const { done, starter, next, nextBoss } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
   const route = routeOf(journey);
   const stops = new Map(route.stops.flatMap((stop) => stop.steps.map((name) => [name, stop])));
@@ -94,7 +121,7 @@ export function guide(run: Run) {
     preview,
     nextBoss,
     cap: nextBoss && levelCap(journey, nextBoss),
-    earned: awards.filter((a) => a.earned).map((a) => a.badge),
+    earned: checkpointsFor(run).flatMap((c) => (c.earned && c.badge ? [c.badge] : [])),
     chapters: route.chapters.map(({ title, badges }) => ({ title, badges })),
     forks: route.forks.map(({ kind, names, paths }) => ({
       kind,

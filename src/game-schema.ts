@@ -5,9 +5,10 @@ import { memberById } from "./positions.ts";
 import { columns, stats, type Details, type DetailKey } from "./profile.ts";
 import { moveID, moveName, shadowMoves } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
-import { evolutionOptions } from "./evolutions.ts";
+import { evolutionOptions, evolutionsOf } from "./evolutions.ts";
 import { journeyFor } from "./journey.ts";
 import { moveTypeIn } from "./hacks.ts";
+import { updateIssue } from "./update.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import pokemon from "../data/core/pokemon.json" with { type: "json" };
@@ -261,10 +262,10 @@ export function displayMember(run: Run, member: Member): Member {
   }
   return { ...member, details };
 }
-export function availableEvolutions(run: Run, name: string) {
+export function availableEvolutions(run: Run, { species, details }: Pick<Member, "species" | "details">) {
   const schema = schemaFor(run);
-  if (!schema) return evolutionOptions(name);
-  return Object.hasOwn(schema.evolutions, name) ? schema.evolutions[name] : [];
+  const all = !schema ? evolutionOptions(species) : Object.hasOwn(schema.evolutions, species) ? schema.evolutions[species] : [];
+  return evolutionsOf(all, details?.form);
 }
 const typedHiddenPowers = Object.keys(movesByType)
   .filter((type) => !["Normal", "Fairy", "Shadow"].includes(type))
@@ -332,7 +333,9 @@ export function strictIssue(run: Run, change: Change): string | undefined {
     if (change.action === "add") {
       if (!schema.species.includes(change.species)) return missing;
       if (change.level && change.level > schema.maxLevel) return "Level must be between 1 and 100.";
+      return change.details && detailIssues(run, change.species, change.level ?? 1, change.details).issues[0];
     }
+    if (change.action === "update") return updateIssue(run, change);
     if (change.action === "moves") {
       const m = memberById(run, change.member);
       if (m) return moveIssue(run, m, moveList({ ...m.details, ...change.values }));
@@ -416,4 +419,24 @@ export function strictIssue(run: Run, change: Change): string | undefined {
     }
   }
   if (field.endsWith(" Stat") && !inRange(text, 1, 999)) return "Enter a stat from 1 to 999.";
+}
+
+// Fill in a new Pokémon one field at a time, leaving out what a strict run's game doesn't allow.
+export function detailIssues(run: Run, species: string, level: number, details: Details) {
+  if (!schemaFor(run)) return { details, issues: [] };
+  const id = "pidgey";
+  const member: Member = { id, species, name: species, level, slot: 0, versions: { name: "", level: "", slot: "", species: "" } };
+  const kept: Details = {};
+  const issues: string[] = [];
+  // Form and gender decide which moves and abilities fit.
+  const keys = Object.keys(details) as DetailKey[];
+  const first = ["form", "gender"];
+  for (const key of [...keys.filter((k) => first.includes(k)), ...keys.filter((k) => !first.includes(k))]) {
+    const value = details[key]!;
+    const edit = { id, runId: run.id, member: id, field: key, value, base: "" };
+    const issue = strictIssue({ ...run, members: [{ ...member, details: { ...kept } }] }, edit);
+    if (issue) issues.push(issue);
+    else kept[key] = value;
+  }
+  return { details: kept, issues: [...new Set(issues)] };
 }

@@ -3,7 +3,7 @@ import type { Client } from "../sync.ts";
 import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import type { Run } from "../run.ts";
-import { classic, fonts, readTheme, type Theme } from "./theme.ts";
+import { classic, fonts, readTheme, sections, type Section, type Theme } from "./theme.ts";
 import "./panel.css";
 
 type Saved = { name: string; theme: Theme };
@@ -77,6 +77,33 @@ export function stylePanel(
     saved.options[0].disabled = true;
   }
   refreshLibrary();
+  const parts = [...options.querySelectorAll<HTMLInputElement>("[data-section]")];
+  for (const box of parts)
+    box.onchange = () =>
+      apply({ ...theme, sections: sections.filter((name) => parts.some((p) => p.checked && p.dataset.section === name)) });
+  const size = get<HTMLSelectElement>("#image-size");
+  // Someone who picked Custom keeps its boxes, even at a listed size.
+  let customSize = false;
+  size.onchange = () => {
+    customSize = !size.value;
+    const [width, height] = size.value.split("x").map(Number);
+    if (customSize) status();
+    else apply({ ...theme, width, height });
+  };
+  function syncLayout() {
+    const has = (...names: Section[]) => names.some((name) => theme.sections?.includes(name));
+    const show = (id: string, on: boolean) => (get<HTMLElement>(id).hidden = !on);
+    show("#image-layout", theme.layout !== "Soul Link");
+    show("#aside-place", has("trainer", "badges"));
+    show("#rules-place", has("rules"));
+    show("#header-band", theme.title || has("trainer", "badges"));
+    get<HTMLElement>("[name=header]").hidden = !theme.band;
+    show("#move-style", theme.fields.includes("moves") && theme.layout !== "Soul Link");
+    const value = theme.width + "x" + theme.height;
+    const listed = [...size.options].some((o) => o.value === value);
+    size.value = listed && !customSize ? value : "";
+    show("#custom-size", !size.value);
+  }
   function syncFields() {
     for (const field of fields) {
       // Leave a control alone while someone is typing or dragging in it.
@@ -88,6 +115,9 @@ export function stylePanel(
   }
   function status() {
     syncCards(theme);
+    syncLayout();
+    for (const box of parts) box.checked = !!theme.sections?.includes(box.dataset.section as Section);
+    get<HTMLElement>("#image-sections").hidden = theme.layout === "Soul Link";
     const exact = library.findIndex((s) => s.theme === theme);
     const index =
       exact >= 0
@@ -145,15 +175,18 @@ export function stylePanel(
   get("#reset-style").onclick = () => apply(classic);
   for (const field of fields) {
     field.oninput = () => {
+      // A size is half typed until it's in range.
+      if (field instanceof HTMLInputElement && field.type === "number" && (!field.value || !field.checkValidity())) return;
       const value =
         field instanceof HTMLInputElement && field.type === "checkbox"
           ? field.checked
-          : field instanceof HTMLInputElement && field.type === "range"
+          : field instanceof HTMLInputElement && ["range", "number"].includes(field.type)
             ? field.valueAsNumber
             : field.value;
       apply({ ...theme, [field.name]: value }, field.name);
     };
     field.onchange = () => {
+      if (field instanceof HTMLInputElement && field.type === "number") field.value = String(theme[field.name as "width" | "height"]);
       editing = "";
       send();
     };
@@ -242,6 +275,7 @@ export function stylePanel(
   function show(next: Run, force = false) {
     const switched = run?.id !== next.id;
     if (switched) {
+      customSize = false;
       if (run) send();
       pending = {};
       editing = "";
@@ -250,7 +284,7 @@ export function stylePanel(
     }
     if (!next.style && !Object.keys(pending).length) migrate(next);
     run = next;
-    const shown = { ...(next.style ?? classic), ...pending };
+    const shown = { ...classic, ...next.style, ...pending };
     if (switched || force || JSON.stringify(shown) !== JSON.stringify(theme)) {
       theme = shown;
       syncFields();

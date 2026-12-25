@@ -8,9 +8,14 @@ import {
   packages,
   packageFor,
   validRules,
+  describeRules,
+  ruleLabels,
+  soulRules,
+  withWording,
 } from "../src/rulesets.ts";
 import { encodeSave, decodeSave } from "../src/save.ts";
 import { initial } from "../src/run.ts";
+import { activeRules } from "../src/record.ts";
 
 test("all legacy packages round trip, preserving switches, clauses and notes", () => {
   assert.equal(packages.length, 13);
@@ -64,4 +69,31 @@ test("old lines start checked and unchecked duplicates survive package and save 
     assert.ok(!validRules({ ...legacy, unchecked }));
   rows.shift();
   assert.deepEqual(withCustomRules(updated, rows).unchecked, [0]);
+});
+
+test("built-in rules keep a run's own wording without changing what they do", () => {
+  const soul = packages.find((p) => p.name === "Soul Link");
+  const [clause] = soul.clauses;
+  let rules = withWording(applyPackage(soul), "faint", "  Fainted Pokémon\nare released ");
+  rules = withWording(rules, clause.index, "Linked for life");
+  assert(validRules(rules));
+  assert.deepEqual(rules.wording, { faint: "Fainted Pokémon are released", [clause.index]: "Linked for life" });
+  assert.deepEqual(soulRules(rules), soulRules(applyPackage(soul)));
+  const listed = activeRules({ rules });
+  assert(listed.includes("Fainted Pokémon are released") && listed.includes("Linked for life"));
+  assert(!listed.includes(ruleLabels.faint) && !listed.includes(clause.text));
+  assert.match(describeRules(rules), /Linked for life/);
+  const bytes = encodeSave({ ...initial(), rules });
+  assert.equal(bytes[4], 15);
+  assert.deepEqual(decodeSave(bytes).rules, rules);
+  // Clause numbers differ between packages, so only the shared rules keep their wording.
+  assert.deepEqual(applyPackage(packages[1], rules).wording, { faint: "Fainted Pokémon are released" });
+  // Blank and usual text both leave nothing behind.
+  rules = withWording(withWording(rules, "faint", ""), clause.index, clause.text);
+  assert.deepEqual(rules, applyPackage(soul));
+});
+test("wording is refused for unknown rules, other packages' clauses and unusable text", () => {
+  for (const wording of [{}, { nope: "x" }, { 3: "x" }, { faint: "" }, { faint: " x" }, { faint: "a\nb" }, { faint: 3 }, { faint: "x".repeat(301) }, [], null, "x"])
+    assert(!validRules({ ...classicRules, wording }), JSON.stringify(wording));
+  assert(validRules({ ...classicRules, wording: { faint: "x".repeat(300) } }));
 });

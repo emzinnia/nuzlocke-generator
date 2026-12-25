@@ -78,6 +78,26 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
       button.click();
       button.scrollIntoView({ block: "nearest" });
     }
+  }, place, () => !!sheet.active);
+  function place(button: HTMLButtonElement, before: string | null) {
+    const id = button.dataset.member!;
+    const source = run.members[memberPosition(run.members, id)];
+    if (!source || run.deleted || before === id) return;
+    // Already there: the next one along, or already last.
+    if ((button.nextElementSibling as HTMLElement | null)?.dataset.member === (before ?? undefined)) return;
+    const base = source.versions.slot;
+    if (client().change({ action: "order", id: crypto.randomUUID(), runId: run.id, member: id, before, base }))
+      buttons.get(id)!.focus({ preventScroll: true });
+  }
+  picker.addEventListener("keydown", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("button[data-member]");
+    const back = ["ArrowLeft", "ArrowUp"].includes(event.key);
+    if (!button || !event.altKey || sheet.active || !(back || ["ArrowRight", "ArrowDown"].includes(event.key))) return;
+    event.preventDefault();
+    const sibling = back ? button.previousElementSibling : button.nextElementSibling;
+    if (!(sibling instanceof HTMLElement)) return;
+    const next = back ? sibling : sibling.nextElementSibling;
+    place(button, next instanceof HTMLElement ? next.dataset.member! : null);
   });
 
   select.onchange = () => {
@@ -87,6 +107,45 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     editBox(value === "rename" ? "rename" : "move");
   };
   addBox.onclick = () => (form.hidden || inlineId ? editBox("empty") : close());
+
+  // Moving or deleting the box being edited. The first box always stays first.
+  const boxActions = form.querySelector<HTMLElement>("#box-actions")!;
+  const [boxUp, boxDown, boxDelete] = boxActions.querySelectorAll("button");
+  const boxNote = boxActions.querySelector("small")!;
+  function paintActions(id?: string) {
+    const at = run.boxes.findIndex((b) => b.id === id);
+    boxActions.hidden = at < 1;
+    boxUp.disabled = at < 2;
+    boxDown.disabled = at === run.boxes.length - 1;
+    boxDelete.textContent = "Delete box";
+    boxNote.textContent = "";
+  }
+  function orderBox(step: -1 | 1) {
+    const at = run.boxes.findIndex((b) => b.id === boxSelect.value);
+    if (at < 1) return;
+    const { id, version } = run.boxes[at];
+    const before = run.boxes[step < 0 ? at - 1 : at + 2]?.id ?? null;
+    client().change({ action: "order", id: crypto.randomUUID(), runId: run.id, boxId: id, before, base: version });
+    paintActions(id);
+    const button = step < 0 ? boxUp : boxDown;
+    (button.disabled ? (step < 0 ? boxDown : boxUp) : button).focus();
+    form.scrollIntoView({ block: "nearest" });
+  }
+  boxUp.onclick = () => orderBox(-1);
+  boxDown.onclick = () => orderBox(1);
+  boxDelete.onclick = () => {
+    const box = run.boxes.find((b) => b.id === boxSelect.value);
+    if (!box) return;
+    if (boxDelete.textContent === "Delete box") {
+      const count = run.members.filter((m) => m.box === box.id).length;
+      boxDelete.textContent = "Confirm delete";
+      boxNote.textContent = count ? `Its ${count} Pokémon will move to ${run.boxes[0].name}.` : "This box is empty.";
+      return;
+    }
+    close();
+    client().change({ action: "remove", id: crypto.randomUUID(), runId: run.id, boxId: box.id, base: box.version });
+  };
+  boxDelete.onblur = () => paintActions(boxSelect.value);
 
   function editBox(mode: "empty" | "move" | "rename", row?: HTMLDetailsElement) {
     resetEditor();
@@ -114,6 +173,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     }
     function fill() {
       const box = current();
+      paintActions(box?.id);
       input.value = box?.name ?? initialName;
       submit.textContent = box ? "Save" : source ? "Create and move" : "Create box";
       const key = box?.style?.background ?? (box ? "route-1" : "grass-meadow");
@@ -177,7 +237,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     form.scrollIntoView({ block: "nearest" });
     input.select();
   }
-  form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => close();
+  form.querySelector<HTMLButtonElement>('.form-actions [type="button"]')!.onclick = () => close();
 
   // Move the actual buttons so keyboard and reading order follow the sort.
   // Selection and drag use member IDs, never presentation indices.
@@ -249,6 +309,19 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         heading.textContent = name;
         const summary = document.createElement("summary");
         summary.append(heading);
+        if (id === "party") {
+          const types = document.createElement("a");
+          types.href = "#team-types-dialog";
+          types.id = "team-types";
+          types.innerHTML = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM12 3v18M4 11h16"/>
+          </svg>`;
+          types.dataset.tooltip = "Team types";
+          types.setAttribute("aria-label", "Team types");
+          types.setAttribute("aria-haspopup", "dialog");
+          summary.append(types);
+        }
         if (id !== "party" && !run.deleted) {
           const edit = document.createElement("a");
           edit.href = "#box-form";

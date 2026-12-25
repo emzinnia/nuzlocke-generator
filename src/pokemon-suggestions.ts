@@ -1,5 +1,7 @@
+import { checkpointsFor } from "./checkpoints.ts";
+import { readMoveTypes, readTypes } from "./custom-types.ts";
 import { memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
-import { moveName } from "./move-catalog.ts";
+import { moveID, moveName } from "./move-catalog.ts";
 import { movesIn } from "./hacks.ts";
 import { moveList } from "./moves.ts";
 import { dexNumber } from "./dex.ts";
@@ -68,8 +70,11 @@ export function moveSuggestions(run: Run, member?: Member) {
   const schema = schemaFor(run);
   if (schema) return schemaMoves(schema, member);
   const gen = rosterGen(run);
+  const own = readMoveTypes(run.trainer);
+  const retyped = new Set(own.map((m) => moveID(m.name)));
   return [
-    ...movesIn(run.game, gen),
+    ...own.map((m) => ({ value: m.name, hint: m.type })),
+    ...movesIn(run.game, gen).filter((m) => !retyped.has(moveID(m.value))),
     ...run.members.flatMap((m) => moveList(m.details).map((name) => moveName(name, gen))),
   ];
 }
@@ -90,7 +95,7 @@ function recentDates() {
   });
 }
 
-const awards = (run: Run) => [...new Set(Object.values(journeyFor(run.game).badges).map(awardName))];
+const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run.game).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
 function choices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
   if (schema) {
@@ -103,7 +108,7 @@ function choices(key: Field, run: Run, current: Member, partner?: Run): Suggesti
         icon: fieldSprite(key, value) || undefined,
       }));
     if (key === "badges") return awards(run);
-    if (key === "checkpoints") return (run.journal ?? []).map((e) => e.opponent || e.step);
+    if (key === "checkpoints") return [...checkpointsFor(run).filter((c) => c.custom).map((c) => c.name), ...(run.journal ?? []).map((e) => e.opponent || e.step)];
     if (key === "ability") return memberAbilities(schema, current);
     if (key === "nature") return natures;
     if (key === "item")
@@ -152,8 +157,9 @@ function choices(key: Field, run: Run, current: Member, partner?: Run): Suggesti
   if (key === "met") preferred.push(...areas.filter((a) => a.hint === region));
   if (key === "origin") preferred.push(gameName(run));
   if (key === "status") preferred.push(...run.boxes.map((b) => b.name));
+  if (typeFields.includes(key as DetailKey)) preferred.push(...readTypes(run.trainer).map((t) => t.name));
   if (key === "badges") preferred.push(...awards(run));
-  if (key === "checkpoints") preferred.push(...journal.map((e) => e.opponent || e.step));
+  if (key === "checkpoints") preferred.push(...checkpointsFor(run).filter((c) => c.custom).map((c) => c.name), ...journal.map((e) => e.opponent || e.step));
   if (key === "metDate") preferred.push(...recentDates());
   if (key === "metLevel") preferred.push(String(current.level));
   if (key.endsWith(" IV")) preferred.push("31", "0");

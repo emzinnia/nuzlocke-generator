@@ -1,0 +1,154 @@
+import type { Box } from "./box.ts";
+import { detailIssues, schemaFor } from "./game-schema.ts";
+import { isGuided, journeyFor, validJournal, type Entry } from "./journey.ts";
+import { copyInOrder, memberById, memberPosition } from "./positions.ts";
+import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
+import { apply, isUUID, record, valid, type Run } from "./run.ts";
+import { maxBoxes } from "./save.ts";
+import { validTrainerField, type TrainerKey } from "./trainer.ts";
+import { isLevel, isSlot, maxRoster, validName } from "./utils/pokemon.ts";
+
+// Many changes to a run as one edit, so they apply, conflict and undo together.
+type Values = Partial<Record<DetailKey, string>> & {
+  name?: string;
+  species?: string;
+  level?: number;
+  // A party slot, or a box's ID.
+  slot?: number | string;
+};
+export type Added = { id: string; species: string; name: string; level: number; slot: number; box?: string; details?: Details };
+export type UpdateParts = {
+  boxes?: Pick<Box, "id" | "name">[];
+  members?: { id: string; values: Values; base: string }[];
+  added?: Added[];
+  entries?: Entry[];
+  trainer?: { key: TrainerKey; value: string; base: string }[];
+};
+export type Update = { action: "update"; id: string; runId: string } & UpdateParts;
+
+export const valuesBase = (run: Run, id: string, values: Values) => {
+  const versions: Record<string, string | undefined> = memberById(run, id)?.versions ?? {};
+  return Object.keys(values).map((key) => versions[key] ?? "").join(",");
+};
+const lists = ["boxes", "members", "added", "entries", "trainer"] as const;
+const unique = (ids: string[]) => new Set(ids).size === ids.length;
+const uuidOrNone = (id: string) => id === "" || isUUID(id);
+
+export function validUpdate(change: Update) {
+  if (!isUUID(change.id) || !isUUID(change.runId) && change.runId !== "red") return false;
+  if (!lists.every((key) => change[key] === undefined || (Array.isArray(change[key]) && change[key].every((item) => !!item && typeof item === "object")))) return false;
+  const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
+  if (!lists.some((key) => change[key]?.length) || added.length > maxRoster) return false;
+  if (!unique([...boxes, ...members, ...added].map((x) => x.id)) || !unique(trainer.map((t) => t.key))) return false;
+  return (
+    boxes.every((b) => isUUID(b.id) && valid({ id: change.id, member: b.id, field: "name", value: b.name, base: "" })) &&
+    members.every(({ id, values, base }) => {
+      const fields = values && typeof values === "object" ? (Object.entries(values) as [keyof Values, string | number][]) : [];
+      return (
+        fields.length > 0 &&
+        typeof base === "string" &&
+        base.split(",").length === fields.length &&
+        base.split(",").every(uuidOrNone) &&
+        fields.every(([field, value]) =>
+          (isDetail(field) || ["name", "species", "level", "slot"].includes(field)) &&
+          // Links belong to two Pokémon, so they change on their own.
+          field !== "linkedTo" &&
+          value !== "party" &&
+          (field === "slot" && value === "0" || valid({ id: change.id, runId: change.runId, member: id, field, value, base: "" })),
+        )
+      );
+    }) &&
+    added.every((m) =>
+      isUUID(m.id) && validName(m.species) && validName(m.name) && isLevel(m.level) && isSlot(m.slot) &&
+      (m.box === undefined || (!m.slot && isUUID(m.box))) &&
+      (m.details === undefined || (validDetails(m.details) && !m.details.linkedId)),
+    ) &&
+    entries.every((e) => e.kind !== "death") &&
+    validJournal(entries, new Set([...members, ...added].map((m) => m.id).concat(entries.filter((e) => e.kind === "catch").map((e) => e.id)))) &&
+    trainer.every((t) => validTrainerField(t.key, t.value) && typeof t.base === "string" && uuidOrNone(t.base))
+  );
+}
+
+// The run as it would be. The one given isn't touched.
+export function applyUpdate(current: Run, change: Update): Run {
+  const { id: version, boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
+  const run = { ...current, activity: current.activity.slice() };
+  if (boxes.length) run.boxes = [...run.boxes, ...boxes.map(({ id, name }) => ({ id, name, version: "" }))];
+  if (members.length || added.length) run.members = added.length ? current.members.slice() : copyInOrder(current.members);
+  // Everyone leaves their place before anyone takes one, so two can trade.
+  for (const { id, values } of members) {
+    const at = memberPosition(current.members, id);
+    if (at < 0) continue;
+    const m = (run.members[at] = structuredClone(current.members[at]));
+    if (values.slot === undefined) continue;
+    m.slot = 0;
+    delete m.box;
+  }
+  for (const { id, values } of members) {
+    const at = memberPosition(current.members, id);
+    if (at < 0) continue;
+    const m = run.members[at];
+    for (const [field, value] of Object.entries(values) as [keyof Values, string | number][]) {
+      if (field !== "slot") apply(run, { id: version, runId: run.id, member: id, field, value, base: "" });
+      else if (typeof value === "number") m.slot = value;
+      else if (value !== "0") m.box = value;
+      m.versions[field] = version;
+    }
+  }
+  for (const { id, species, name, level, slot, box, details } of added)
+    run.members.push({
+      id,
+      species,
+      name,
+      level,
+      slot,
+      ...(box && { box }),
+      ...(details && Object.keys(details).length && { details: { ...details } }),
+      versions: { name: "", level: "", slot: "", species: "" },
+    });
+  if (entries.length) run.journal = [...(run.journal ?? []), ...structuredClone(entries)];
+  if (trainer.length) {
+    run.trainer = { ...run.trainer };
+    run.trainerVersions = { ...run.trainerVersions };
+    for (const { key, value } of trainer) {
+      if (value) run.trainer[key] = value;
+      else delete run.trainer[key];
+      run.trainerVersions[key] = version;
+    }
+    if (!Object.keys(run.trainer).length) delete run.trainer;
+  }
+  run.activity = current.activity.slice();
+  const parts = [members.length && `${members.length} updated`, added.length && `${added.length} added`].filter(Boolean);
+  record(run, version, parts.length ? "Pokémon: " + parts.join(", ") : "Updated the run");
+  return run;
+}
+
+export function updateConflicts(run: Run, change: Update) {
+  const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
+  if (run.deleted) return true;
+  if (members.some((m) => !memberById(run, m.id) || valuesBase(run, m.id, m.values) !== m.base)) return true;
+  if (trainer.some((t) => (run.trainerVersions?.[t.key] ?? "") !== t.base)) return true;
+  if (added.some((m) => memberById(run, m.id)) || run.members.length + added.length > maxRoster) return true;
+  if (boxes.some((b) => run.boxes.some((other) => other.id === b.id)) || run.boxes.length + boxes.length > maxBoxes) return true;
+  const next = applyUpdate(run, change);
+  const known = new Set(next.boxes.map((b) => b.id));
+  const slots = next.members.map((m) => m.slot).filter(Boolean);
+  if (new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
+  if (!entries.length) return false;
+  if (!isGuided(run) || !entries.every((e) => journeyFor(run.game).known.has(e.step))) return true;
+  return !validJournal(next.journal!, new Set(next.members.map((m) => m.id)));
+}
+
+// What a strict run's game doesn't allow, checked on each Pokémon as it would end up.
+export function updateIssue(run: Run, change: Update): string | undefined {
+  const schema = schemaFor(run);
+  if (!schema) return;
+  const ids = new Set([...(change.members ?? []), ...(change.added ?? [])].map((m) => m.id));
+  for (const m of applyUpdate(run, change).members) {
+    if (!ids.has(m.id)) continue;
+    if (!schema.species.includes(m.species)) return m.species + " isn’t available in this game.";
+    if (m.level > schema.maxLevel) return "Level must be between 1 and 100.";
+    const { issues } = detailIssues(run, m.species, m.level, m.details ?? {});
+    if (issues.length) return m.name + ": " + issues[0];
+  }
+}

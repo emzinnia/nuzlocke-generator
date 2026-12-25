@@ -1,12 +1,14 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
-import { validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
+import { createRun, validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
-import { games, isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
+import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
-import { decodeSave, type Save } from "./save.ts";
+import { decodeSave, encodeSave, type Save } from "./save.ts";
+import type { Place } from "./game-save.ts";
+import { valuesBase } from "./update.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
 
@@ -39,9 +41,13 @@ export const actions = {
   package: ["name"],
   trainer: ["key", "value"],
   box: ["name", "boxId", "style", "assign"],
-  add: ["species", "level", "destination"],
+  add: ["species", "level", "destination", "name", "details"],
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
+  duplicate: ["member"],
+  update: ["boxes", "members", "added", "entries", "trainer"],
+  remove: ["member", "boxId"],
+  order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
   log: ["entry"],
   reverse: ["ref"],
@@ -102,6 +108,59 @@ export function importRun(bytes: Uint8Array, title?: string) {
     throw new ApiError("Invalid or unsupported .nuz file.", 422);
   }
   return checked(fromSave(save, title));
+}
+// Each run in a nuzlocke.json from the original generator, as a .nuz file ready to import.
+// The caller supplies the reader, so nothing loads it until there's such a file.
+export function convertV1(text: string, read: typeof import("./v1-save.ts").readV1) {
+  let found: ReturnType<typeof read>;
+  try {
+    found = read(text);
+  } catch (error) {
+    throw new ApiError((error as Error).message, 422);
+  }
+  return {
+    runs: found.runs.map(({ change, ...run }) => ({ ...run, file: encodeSave(createRun(change)) })),
+    skipped: found.skipped,
+  };
+}
+// A save from the games themselves, as a .nuz file ready to import. `boxes` says where each
+// PC box goes, by its number. The rest go to Boxed.
+export async function convertGame(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
+  object(input, ["game", "fileName", "boxes"]);
+  const { game, fileName = "", boxes = {} } = input;
+  const { openGameSave, places } = await load();
+  if (game !== undefined && !isGame(game)) throw new ApiError("Unknown game.", 422);
+  if (typeof fileName !== "string") throw new ApiError("Supply the file name as text.", 422);
+  if (!boxes || typeof boxes !== "object") throw new ApiError("Send boxes as an object.", 422);
+  for (const [number, place] of Object.entries(boxes))
+    if (!/^([1-9]|[12]\d|3[0-2])$/.test(number) || !(places as readonly unknown[]).includes(place))
+      throw new ApiError("Send each box, 1 to 32, to " + places.join(", ") + ".", 422);
+  let save;
+  try {
+    save = await openGameSave(bytes, { game: game as Game | undefined, fileName });
+  } catch (error) {
+    throw new ApiError((error as Error).message, 422);
+  }
+  const { change, game: name, ...run } = save.read(boxes as Record<number, Place>);
+  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: save.boxes, file: encodeSave(createRun(change)) };
+}
+// What a newer save changes in a run that's already here, and the command that does it.
+export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>, plan: typeof import("./save-update.ts").planUpdate) {
+  if (run.customGame) throw new ApiError("A custom game can’t be updated from a save.", 422);
+  const { game } = (input ?? {}) as { game?: unknown };
+  const found = await convertGame(bytes, { ...(input as object), game: game ?? run.game }, load);
+  if (found.game !== run.game) throw new ApiError("This save is from another game than the run.", 422);
+  const save = decodeSave(found.file);
+  const { parts, ...summary } = plan(run, fromSave(save) as Create);
+  const { members, trainer, ...rest } = parts ?? {};
+  // Bases come from the run when the command is sent.
+  const command = parts && {
+    action: "update" as const,
+    ...rest,
+    ...(members && { members: members.map(({ id, values }) => ({ id, values })) }),
+    ...(trainer && { trainer: trainer.map(({ key, value }) => ({ key, value })) }),
+  };
+  return { ...summary, ...(command && { command }) };
 }
 export function newRun(input: unknown) {
   object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);
@@ -235,7 +294,7 @@ export function command(
       if (field === "number") throw new ApiError("Dex number follows species.", 422);
       let value = input.value;
       if (kind === "evolve") {
-        const possible = availableEvolutions(run, m.species);
+        const possible = availableEvolutions(run, m);
         value = input.species === undefined && possible.length === 1 ? possible[0] : input.species;
         if (!possible.includes(value as string))
           throw new ApiError("Choose a valid evolution. Use set for a custom species.", 422);
@@ -250,6 +309,38 @@ export function command(
         ...(input.link !== undefined && { link: input.link }),
       };
       return checked(edit as Change, run);
+    }
+    case "update": {
+      const list = (value: unknown) => {
+        if (value === undefined) return [];
+        if (!Array.isArray(value) || !value.every((x) => x && typeof x === "object")) throw new ApiError("Send each part of an update as a list.", 422);
+        return value as Record<string, unknown>[];
+      };
+      const members = list(input.members).map(({ id: key, values, ...rest }) => {
+        object(rest, []);
+        if (!values || typeof values !== "object") throw new ApiError("Supply each Pokémon's values.", 422);
+        return { id: member(key).id, values, base: valuesBase(run, key as string, values) };
+      });
+      const trainer = list(input.trainer).map(({ key, value, ...rest }) => {
+        object(rest, []);
+        return { key, value, base: run.trainerVersions?.[key as TrainerKey] ?? "" };
+      });
+      return submit({ ...(input.members !== undefined && { members }), ...(input.trainer !== undefined && { trainer }) });
+    }
+    case "duplicate":
+      if (run.members.length >= maxRoster) throw new ApiError("Roster full.", 409);
+      return submit({ member: member(input.member).id });
+    case "remove":
+    case "order": {
+      if ((input.member === undefined) === (input.boxId === undefined))
+        throw new ApiError("Give a member or a boxId.");
+      const before = kind === "order" && { before: input.before ?? null };
+      if (input.member !== undefined)
+        return submit({ ...before, base: member(input.member).versions.slot });
+      const box = run.boxes.find((b) => b.id === input.boxId);
+      if (!box) throw new ApiError("Unknown box.", 404);
+      if (box.id === "0") throw new ApiError("The first box stays first.", 422);
+      return submit({ ...before, base: box.version });
     }
     case "moves": {
       const m = member(input.member);

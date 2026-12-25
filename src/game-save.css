@@ -1,0 +1,113 @@
+#game-save {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  overflow: auto;
+  font-size: 13px;
+}
+#game-save fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+#game-save legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+#game-save fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+#game-save input[type="radio"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+}
+#game-save .choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+#game-save-summary {
+  margin: 14px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+#game-save-error {
+  margin: 14px 0 0;
+  color: light-dark(#9d3829, #ffab9c);
+}
+#game-save p:empty,
+#game-save [hidden] {
+  display: none;
+}
+#game-save-places > label,
+#game-save-boxes label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--text);
+}
+#game-save-places > label {
+  margin-top: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+#game-save-places select {
+  flex: none;
+  width: 130px;
+  margin: 0;
+  font-weight: 400;
+}
+#game-save-boxes {
+  max-height: min(320px, 40dvh);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+#game-save-boxes li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+#game-save-boxes label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game-save-boxes small {
+  margin-left: 10px;
+  color: var(--muted);
+}
+#game-save-notes {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0 0 16px;
+  line-height: 1.45;
+}
+#game-save details {
+  margin-top: 14px;
+}
+#game-save summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+#game-save form > label {
+  display: block;
+  margin-top: 14px;
+}

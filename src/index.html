@@ -34,11 +34,15 @@
           <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
+          <button id="export-csv">Download as CSV</button>
+          <button id="export-v1" aria-haspopup="dialog">Export for v1…</button>
           <button id="import-run">Import save…</button>
+          <button id="paste-v1" aria-haspopup="dialog">Paste a v1 save…</button>
           <button id="open-backups" aria-haspopup="dialog" aria-controls="backups">Backups</button>
-          <input id="save-file" type="file" accept=".nuz" hidden />
+          <input id="save-file" type="file" accept=".nuz,.json,application/json,.sav,.dsv,.srm,.sa1" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
+          <button id="open-shortcuts" aria-haspopup="dialog" aria-controls="shortcuts">Keyboard shortcuts</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
         </div>
         <button id="stream-badge" aria-haspopup="dialog" aria-controls="stream" hidden></button>
@@ -181,6 +185,30 @@
                 <label>Spacing<input type="range" name="gap" min="0" max="64" /></label>
                 <label>Corners<input type="range" name="radius" min="0" max="64" /></label>
               </div>
+              <fieldset id="image-sections">
+                <legend>Around the team</legend>
+                <label><input type="checkbox" data-section="trainer" />Trainer</label>
+                <label><input type="checkbox" data-section="badges" />Badges</label>
+                <label><input type="checkbox" data-section="boxes" />Boxes</label>
+                <label><input type="checkbox" data-section="fallen" />Fallen</label>
+                <label><input type="checkbox" data-section="record" />Record</label>
+                <label><input type="checkbox" data-section="rules" />Rules</label>
+              </fieldset>
+              <div id="image-layout">
+                <div class="style-pair">
+                  <label id="aside-place">Trainer and badges<select name="aside"><option value="Top">Above the team</option><option value="Left">Left of the team</option><option value="Right">Right of the team</option></select></label>
+                  <label id="rules-place">Rules go<select name="rules"><option value="Below">Below the team</option><option value="Above">Above the team</option><option value="Trainer">With the trainer</option></select></label>
+                </div>
+                <div class="style-pair" id="header-band">
+                  <label class="run-title-option"><input type="checkbox" name="band" />Color the header</label>
+                  <button type="button" class="color-well" name="header">Header</button>
+                </div>
+                <label>Image size<select id="image-size"><option value="1440x1080">Standard · 1440 × 1080</option><option value="1920x1080">Wide · 1920 × 1080</option><option value="1440x1440">Square · 1440 × 1440</option><option value="1080x1350">Portrait · 1080 × 1350</option><option value="1080x1920">Story · 1080 × 1920</option><option value="">Custom…</option></select></label>
+                <div class="style-pair" id="custom-size" hidden>
+                  <label>Width<input type="number" name="width" min="1080" max="2400" /></label>
+                  <label>Least height<input type="number" name="height" min="720" max="2400" /></label>
+                </div>
+              </div>
               <div id="card-fields">
                 <div class="field-actions">
                   <h3>Card fields</h3>
@@ -189,6 +217,7 @@
                 </div>
                 <div id="card-groups"></div>
                 <small id="personal-fields" hidden>Notes or custom fields will appear in the image.</small>
+                <label id="move-style">Moves look like<select name="moves"><option value="Line">One line</option><option value="List">A list</option><option value="Colors">Type colors</option></select></label>
                 <label id="style-template">Custom line
                   <input name="detail" maxlength="160" placeholder="{species} · {nature}" />
                   <small>Combine fields like {dex}, {ability}, {item}, {move1}, {trainerName} or {HP Stat}.</small>
@@ -197,7 +226,7 @@
               <details>
                 <summary>Custom CSS</summary>
                 <textarea name="css" rows="7" maxlength="16000" aria-label="Custom CSS" spellcheck="false" placeholder=".pokemon[data-slot=&quot;1&quot;] {&#10;  border: 4px solid var(--accent);&#10;}"></textarea>
-                <small>Style .result, .heading, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Use [data-field="ability"] to target one field. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
+                <small>Style .result, .heading, .trainer, .badges, .record, .rules, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Use [data-field="ability"] to target one field. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
               </details>
             </div>
             <div class="style-footer"><small>Saved with this Nuzlocke</small><button id="reset-style">Reset theme</button></div>
@@ -221,6 +250,15 @@
             </div>
             <p id="trainer-error" role="alert" hidden></p>
             <label>Trainer notes<textarea id="trainer-notes" rows="5"></textarea></label>
+            <div class="checkpoint-heading">
+              <h3>Checkpoints</h3>
+              <button id="edit-checkpoints" type="button" aria-haspopup="dialog" aria-label="Edit checkpoints">Edit</button>
+            </div>
+            <div id="checkpoint-strip"></div>
+            <h3 id="run-stats-title">Run stats</h3>
+            <dl id="run-stats" aria-labelledby="run-stats-title"></dl>
+            <label>Level cap<input id="trainer-levelCap" inputmode="numeric" placeholder="None" autocomplete="off"></label>
+            <label>Your stats<textarea id="trainer-stats" rows="4" placeholder="Wipes: 2&#10;Favorite: Pip"></textarea><small>One on each line, as Label: value. They join Record in the image.</small></label>
           </div>
           <span id="version-label" hidden>Game Version</span>
           <button
@@ -244,6 +282,7 @@
               <label>Money<input id="trainer-money" placeholder="₽" autocomplete="off"></label>
               <label><span id="exp-share-label">Exp. Share</span><input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
+            <button id="edit-types" type="button" aria-haspopup="dialog" aria-controls="custom-types">Types and moves…</button>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>
             <div id="ruleset-preview" hidden>
@@ -261,6 +300,7 @@
               <label class="new-rule"><span aria-hidden="true">+</span>
                 <textarea id="new-rule" rows="1" aria-label="Add a rule" placeholder="Add a rule…"></textarea>
               </label>
+              <button id="reset-rules" type="button">Reset all rules</button>
             </div>
           </div>
           <div id="roster-panel" role="tabpanel" aria-labelledby="roster-tab">
@@ -286,12 +326,28 @@
                 <span>Spreadsheet Mode</span>
               </button>
             </div>
+            <div id="roster-search" role="search" aria-label="Your Pokémon">
+              <input type="search" aria-label="Search your Pokémon" placeholder="Search your Pokémon" autocomplete="off" spellcheck="false" />
+              <button type="button" popovertarget="search-help" aria-label="Search help" data-tooltip>?</button>
+              <output></output>
+              <div id="search-help" popover aria-label="Search help">
+                <p>Type a name or species, or look in a field such as type, move, item, ability, nature, box, met or level.</p>
+                <p>Put two together to need both, use | for either, and ! to leave some out. Press Enter to go through the matches.</p>
+                <div></div>
+              </div>
+            </div>
             <form id="box-form" aria-label="Box settings" hidden>
               <label>Box<select id="box-target"></select></label>
               <label>Box name<input maxlength="32" autocomplete="off" required /></label>
               <label>Background<select id="box-background"></select></label>
               <label>Inherit from<select id="box-style"></select></label>
               <label hidden>Image URL<input id="box-url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off" /></label>
+              <div id="box-actions" hidden>
+                <button type="button" id="box-up">Move up</button>
+                <button type="button" id="box-down">Move down</button>
+                <button type="button" id="delete-box">Delete box</button>
+                <small role="status"></small>
+              </div>
               <div class="form-actions">
                 <button type="button">Cancel</button>
                 <button type="submit" class="primary">Create box</button>
@@ -317,6 +373,13 @@
                 <img id="member-icon" alt="" />
                 <div><h3 id="species"></h3><div id="member-types"></div></div>
                 <span id="member-dex" aria-label="National Dex number"></span>
+                <button type="button" id="copy-member" aria-label="Copy Pokémon" data-tooltip>
+                  <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 4V3H5a2 2 0 0 0-2 2v8h1"/></svg>
+                </button>
+                <button type="button" id="delete-member" aria-label="Delete Pokémon" data-tooltip>
+                  <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8.5v5m3-5v5"/></svg>
+                  <span hidden>Delete</span>
+                </button>
               </div>
               <div class="member-basics">
                 <div class="profile-row">
@@ -400,7 +463,10 @@
           <span>Run timeline</span>
         </button>
         <section id="timeline" aria-label="Run timeline">
-          <h2>Timeline</h2>
+          <div id="timeline-heading">
+            <h2>Timeline</h2>
+            <button type="button" id="open-areas" aria-haspopup="dialog" aria-controls="areas">Areas</button>
+          </div>
           <div id="link-asks" aria-live="polite"></div>
           <div id="guide" hidden>
             <div id="badges" role="group" aria-label="Badges"></div>
@@ -454,6 +520,64 @@
         <label>Moves<input id="scout-moves" name="Opponent moves" maxlength="180" placeholder="Use level-up moves" /></label>
       </div>
       <div class="analysis-content"></div>
+    </dialog>
+    <dialog id="areas" aria-labelledby="areas-title">
+      <div class="bar">
+        <h2 id="areas-title">Encounter areas</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p id="areas-summary" aria-live="polite"></p>
+      <div id="areas-meter" aria-hidden="true"></div>
+      <div class="area-tools">
+        <select id="areas-show" aria-label="Show areas">
+          <option value="all">All areas</option>
+          <option value="open">Open</option>
+          <option value="used">Used</option>
+          <option value="hidden">Hidden</option>
+        </select>
+        <select id="areas-order" aria-label="Order areas">
+          <option value="route">Route order</option>
+          <option value="name">A to Z</option>
+        </select>
+        <label><input id="areas-gifts" type="checkbox" /> Ignore gifts</label>
+      </div>
+      <ul id="areas-list" tabindex="-1" aria-label="Areas"></ul>
+      <form>
+        <input aria-label="Add an area" placeholder="Add an area…" autocomplete="off" />
+        <button>Add</button>
+      </form>
+      <p id="areas-error" role="alert"></p>
+    </dialog>
+    <dialog id="team-types-dialog" aria-labelledby="team-types-title">
+      <div class="bar">
+        <h2 id="team-types-title">Team types</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <div class="types-views" role="group" aria-label="View">
+        <button type="button" aria-pressed="true">Your team</button>
+        <button type="button" aria-pressed="false">Full chart</button>
+      </div>
+      <section id="types-chart" hidden>
+        <div class="chart-top">
+          <p>Attacks are down the side, and the Pokémon they hit are along the top.</p>
+          <label>Rules <select></select></label>
+        </div>
+        <div class="chart-scroll"><table aria-label="Damage between types"></table></div>
+      </section>
+      <section id="types-team">
+      <h3>Team</h3>
+      <div class="team-row" role="group" aria-label="Team"></div>
+      <h3>In your boxes</h3>
+      <div class="team-row" role="group" aria-label="In your boxes"></div>
+      <p id="types-summary" aria-live="polite"></p>
+      <div id="types-table"><table aria-label="Damage from each type"></table></div>
+      <p id="types-note"></p>
+      <div class="form-actions">
+        <label><input type="checkbox" checked /> Count abilities</label>
+        <button type="button">Reset</button>
+        <button type="button" class="primary"></button>
+      </div>
+      </section>
     </dialog>
     <dialog id="route-map" aria-labelledby="map-title">
       <div class="bar">
@@ -614,6 +738,23 @@
       <label id="roster-scope" hidden><input type="checkbox" /><span></span></label>
       <div id="pokemon-results"></div>
       <button id="custom-species" hidden></button>
+      <button type="button" id="open-showdown" aria-haspopup="dialog">Paste a Showdown team…</button>
+    </dialog>
+    <dialog id="showdown" aria-labelledby="showdown-heading">
+      <form>
+        <div class="bar">
+          <h2 id="showdown-heading">Showdown team</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <label>Team text<textarea rows="9" spellcheck="false" placeholder="Kudzu (Venusaur) (M) @ Leftovers&#10;Ability: Overgrow&#10;Level: 36&#10;Impish Nature&#10;- Razor Leaf"></textarea></label>
+        <ul id="showdown-found" aria-live="polite"></ul>
+        <label>Add the team to<select></select></label>
+        <small hidden>A full party sends the rest to your first box.</small>
+        <div class="form-actions">
+          <button type="button" id="copy-showdown">Copy my party</button>
+          <button class="primary" type="submit"></button>
+        </div>
+      </form>
     </dialog>
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
@@ -669,6 +810,123 @@
         <div class="form-actions">
           <button type="button">Cancel</button>
           <button class="primary" type="submit">Use game</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="v1-import" aria-labelledby="v1-heading">
+      <form>
+        <div class="bar">
+          <h2 id="v1-heading">Import from the original generator</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <ul id="v1-runs"></ul>
+        <label hidden>Folder <select id="v1-folder"></select></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button class="primary" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="custom-types" aria-labelledby="custom-types-title">
+      <div class="bar">
+        <h2 id="custom-types-title">Types and moves</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>Add types and moves of your own, or change the ones in the game. This changes colors and suggestions here. Fight analysis still uses the game’s own data.</p>
+      <h3>Types</h3>
+      <ul aria-label="Types"></ul>
+      <form>
+        <input aria-label="New type" placeholder="Add a type…" autocomplete="off" />
+        <input type="color" aria-label="Color of the new type" value="#8b6fd1" />
+        <button>Add type</button>
+      </form>
+      <h3>Moves</h3>
+      <ul aria-label="Moves with a type of your own"></ul>
+      <form>
+        <input aria-label="New move" placeholder="Add a move…" autocomplete="off" />
+        <select aria-label="Type of the new move"></select>
+        <button>Add move</button>
+      </form>
+      <p role="alert"></p>
+    </dialog>
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="bar">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>These work when you’re not typing. Select a key to change it. They’re kept on this device.</p>
+      <ul></ul>
+      <p role="status"></p>
+      <div class="form-actions">
+        <button id="reset-shortcuts" type="button">Reset all</button>
+      </div>
+    </dialog>
+    <dialog id="v1-text" aria-labelledby="v1-text-title">
+      <form>
+        <div class="bar">
+          <h2 id="v1-text-title"></h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <p></p>
+        <ul></ul>
+        <textarea rows="9" spellcheck="false" autocomplete="off" aria-label="Save as text"></textarea>
+        <p role="alert"></p>
+        <div class="form-actions">
+          <button type="button">Copy</button>
+          <button class="primary" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="checkpoints" aria-labelledby="checkpoints-title">
+      <div class="bar">
+        <h2 id="checkpoints-title">Checkpoints</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>Badges are checked off as you log wins. Change one here, or add goals of your own. Drag to reorder.</p>
+      <ul tabindex="-1" aria-label="Checkpoints"></ul>
+      <button id="fill-checkpoints" type="button" hidden></button>
+      <form>
+        <input aria-label="New checkpoint" placeholder="Add a checkpoint…" autocomplete="off" />
+        <button>Add</button>
+      </form>
+      <p role="alert"></p>
+      <p role="status"></p>
+    </dialog>
+    <dialog id="game-save" aria-labelledby="game-save-heading">
+      <form>
+        <div class="bar">
+          <h2 id="game-save-heading">Import a game save</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <fieldset id="game-save-mode" hidden>
+          <legend>Add this save as</legend>
+          <label><input type="radio" name="save-mode" value="new" /> A new run</label>
+          <label><input type="radio" name="save-mode" value="update" /> <span></span></label>
+        </fieldset>
+        <div class="choices">
+          <label>Game <select id="game-save-game"></select></label>
+          <label>Title <input id="game-save-name" maxlength="64" autocomplete="off" /></label>
+        </div>
+        <p id="game-save-summary"></p>
+        <p id="game-save-error" role="alert"></p>
+        <div id="game-save-places">
+          <label>Put every box in
+            <select id="game-save-all">
+              <option value="" disabled hidden>Choose…</option>
+              <option>Boxed</option>
+              <option>Dead</option>
+              <option>Champs</option>
+              <option value="own">Its own box</option>
+              <option value="skip">Leave out</option>
+            </select>
+          </label>
+          <ul id="game-save-boxes" tabindex="-1" aria-label="Boxes in the save"></ul>
+        </div>
+        <details><summary>What changes</summary><ul id="game-save-notes"></ul></details>
+        <label hidden>Folder <select id="game-save-folder"></select></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button class="primary" type="submit">Import</button>
         </div>
       </form>
     </dialog>

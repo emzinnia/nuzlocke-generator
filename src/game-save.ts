@@ -1,0 +1,234 @@
+import { parseSave, levelFor } from "../vendor/game-saves/index.mjs";
+import { dexNumber } from "./dex.ts";
+import { games, type Game } from "./games.ts";
+import { searchKey } from "./utils/pokemon.ts";
+import { convert, type Converted } from "./v1-save.ts";
+
+// Reads a save from the games themselves, Red to White 2. The parsers are the original
+// generator's. What they get wrong is put right here, from the same bytes.
+const formats = {
+  RBY: ["red", "blue", "yellow"],
+  GS: ["gold", "silver"],
+  Crystal: ["crystal"],
+  RS: ["ruby", "sapphire"],
+  FRLG: ["firered", "leafgreen"],
+  Emerald: ["emerald"],
+  DP: ["diamond", "pearl"],
+  Platinum: ["platinum"],
+  HGSS: ["heartgold", "soulsilver"],
+  BW: ["black", "white"],
+  B2W2: ["black-2", "white-2"],
+} as const satisfies Record<string, readonly Game[]>;
+type Format = keyof typeof formats;
+export const saveGames: Game[] = Object.values(formats).flat();
+const formatOf = (game: Game) => (Object.keys(formats) as Format[]).find((f) => (formats[f] as readonly Game[]).includes(game));
+
+// Where a box in the game's PC goes: one of the usual boxes, a box of its own, or nowhere.
+export const places = ["Boxed", "Dead", "Champs", "own", "skip"] as const;
+export type Place = (typeof places)[number];
+export type SavedBox = { number: number; count: number; names: string[] };
+export type GameSave = {
+  game: Game;
+  trainer: string;
+  boxes: SavedBox[];
+  read: (to?: Record<number, Place>) => Converted;
+};
+
+const smallSave = 0x8000;
+// Emulators add a clock or a footer after the save itself.
+const sizes = [smallSave, 0x20000, 0x80000];
+const trim = (bytes: Uint8Array) => new Uint8Array(bytes).slice(0, sizes.find((size) => bytes.length >= size && bytes.length < size + 0x1000));
+const word = (b: Uint8Array, at: number) => (b[at] << 8) | b[at + 1];
+const wordLE = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
+const sum = (b: Uint8Array, from: number, to: number) => b.subarray(from, to).reduce((total, byte) => total + byte, 0);
+
+// The first two generations look alike by size, but each checks its own data differently.
+function smallFormat(b: Uint8Array): Format | undefined {
+  if ((~sum(b, 0x2598, 0x3523) & 0xff) === b[0x3523] && b[0x2598]) return "RBY";
+  if (!sum(b, 0x2009, 0x2d69)) return;
+  if ((sum(b, 0x2009, 0x2d69) & 0xffff) === wordLE(b, 0x2d69)) return "GS";
+  if ((sum(b, 0x2009, 0x2b83) & 0xffff) === wordLE(b, 0x2d0d)) return "Crystal";
+}
+const time = (hours: number, minutes: number, seconds: number) =>
+  [hours, minutes, seconds].map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":");
+function smallTrainer(b: Uint8Array, format: Format) {
+  const id = (at: number) => String(word(b, at)).padStart(5, "0");
+  // Money is kept in decimal digits in the first generation only.
+  if (format === "RBY")
+    return {
+      id: id(0x2605),
+      money: Number([...b.subarray(0x25f3, 0x25f6)].map((n) => n.toString(16).padStart(2, "0")).join("")),
+      time: time(b[0x2ced], b[0x2cef], b[0x2cf0]),
+    };
+  const crystal = format === "Crystal" ? 1 : 0;
+  const money = 0x23db + crystal;
+  const played = 0x2053 - crystal;
+  return {
+    id: id(0x2009),
+    money: (b[money] << 16) | word(b, money + 1),
+    time: time(word(b, played), b[played + 2], b[played + 3]),
+  };
+}
+// Names end at a marker, and whatever an older name left after it isn't part of them.
+function endNames(b: Uint8Array, format: Format) {
+  const at = format === "RBY" ? 0x2598 : 0x200b;
+  const end = b.subarray(at, at + 11).indexOf(0x50);
+  if (end >= 0) b[at + end] = 0xff;
+}
+
+// Each of the first games' Pokémon has two bytes of DVs. HP's comes from the others' last bits.
+const boxStarts = [0x4000, 0x4462, 0x48c4, 0x4d26, 0x5188, 0x55ea, 0x6000, 0x6462, 0x68c4, 0x6d26, 0x7188, 0x75ea];
+function smallDVs(b: Uint8Array, format: Format, p: Record<string, unknown>) {
+  let first: number, second: number;
+  if (format === "RBY") {
+    // Its place in the party or box says where it's stored. The open box has a newer copy.
+    const box = Number(/^PC (\d+)$/.exec(String(p.status))?.[1] ?? 0);
+    const index = Number(p.position) / (box || 1) - 1;
+    const start = !box ? 0x2f34 : (box - 1 === (b[0x284c] & 15) ? 0x30c0 : boxStarts[box - 1]) + 0x16;
+    const at = start + index * (box ? 33 : 44) + 0x1b;
+    [first, second] = [b[at], b[at + 1]];
+  } else {
+    // The parser uses the Pokémon's own bytes as its ID.
+    const id = String(p.id);
+    [first, second] = [id.charCodeAt(0x15), id.charCodeAt(0x16)];
+  }
+  if (!(first <= 255 && second <= 255)) return;
+  const [attack, defense, speed, special] = [first >> 4, first & 15, second >> 4, second & 15];
+  const hp = ((attack & 1) << 3) | ((defense & 1) << 2) | ((speed & 1) << 1) | (special & 1);
+  return { hp, attack, defense, speed, specialAttack: special, specialDefense: special };
+}
+
+const kanto = ["Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"];
+const hoenn = ["Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"];
+function part3(b: Uint8Array, id: number) {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  // Each save keeps its last two copies. The newer one counts higher.
+  const [slot] = [0, 0xe000]
+    .filter((at) => at + 0xe000 <= b.length)
+    .map((at) => ({ at, count: view.getUint32(at + 0xffc, true) }))
+    .filter(({ count }) => count !== 0xffffffff)
+    .sort((x, y) => y.count - x.count);
+  if (slot) return Array.from({ length: 14 }, (_, i) => slot.at + i * 0x1000).find((at) => wordLE(b, at + 0xff4) === id);
+}
+// Where Emerald keeps a changing key, Ruby and FireRed keep a fixed number.
+function format3(b: Uint8Array): Format | undefined {
+  const part = part3(b, 0);
+  if (part === undefined) return;
+  const code = wordLE(b, part + 0xac) + wordLE(b, part + 0xae) * 0x10000;
+  return code === 0 ? "RS" : code === 1 ? "FRLG" : "Emerald";
+}
+function badges3(b: Uint8Array, format: Format) {
+  const part = part3(b, 2);
+  if (part === undefined) return [];
+  const flags = format === "FRLG" ? b[part + 0x64] : wordLE(b, part + (format === "RS" ? 0x3a0 : 0x3fc)) >> 7;
+  return (format === "FRLG" ? kanto : hoenn).filter((_, i) => flags & (1 << i)).map((name) => name + " Badge");
+}
+
+// The parsers name the third generation's games one place too early in the list.
+const origins3: Record<string, string> = {
+  Sapphire: "Sapphire",
+  Emerald: "Ruby",
+  FireRed: "Emerald",
+  LeafGreen: "FireRed",
+  "Colosseum/XD": "LeafGreen",
+};
+
+const letters = (name: string) => name.toUpperCase().replace(/[^A-Z]/g, "");
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
+
+export async function openGameSave(source: Uint8Array, { game, fileName = "" }: { game?: Game; fileName?: string } = {}): Promise<GameSave> {
+  const bytes = trim(source);
+  const chosen = game && formatOf(game);
+  if (game && !chosen) throw Error(games[game].name + " saves can’t be read yet. Red to White 2 can.");
+  if (bytes.length < smallSave) throw Error("This file is too small to be a game save.");
+  const small = bytes.length < 0x10000;
+  const format = chosen ?? (small ? smallFormat(bytes) : bytes.length < 0x24000 ? format3(bytes) : undefined);
+  if (small && !format) throw Error("This doesn’t look like a save from a game that can be read. If you know which game it’s from, choose it.");
+  if (small !== (format === "RBY" || format === "GS" || format === "Crystal")) throw Error(`This file isn’t the right size for ${games[game!].name}.`);
+  if (format && small) endNames(bytes, format);
+  const all = Array.from({ length: 32 }, (_, i) => ({ key: i + 1, status: "PC " + (i + 1) }));
+  const found = await parseSave(bytes, format, fileName, all);
+  if (found.error) throw Error("This save couldn’t be read. " + (game ? `It may not be from ${games[game].name}.` : "If you know which game it’s from, choose it."));
+  const actual = format ?? (found.detectedSaveFormat as Format);
+  const options: readonly Game[] = formats[actual];
+  // Paired versions save alike, so a name in the file's own is the best hint.
+  const named = options.find((id) => searchKey(fileName).includes(searchKey(games[id].name)));
+  const detected = options.find((id) => games[id].name === found.detectedGame?.name);
+  const gen = games[options[0]].gen;
+  const origin = (p: Record<string, unknown>) => {
+    if (gen !== 3) return p.gameOfOrigin;
+    const label = isObject(p.extraData) ? p.extraData.originGame : undefined;
+    return label ? origins3[String(label)] : "Colosseum or XD";
+  };
+  // Otherwise the version most of its Pokémon were met in is likely the one played.
+  const met = (id: Game) => found.pokemon.filter((p) => origin(p) === games[id].name).length;
+  const likely = gen === 3 ? options.toSorted((a, b) => met(b) - met(a))[0] : detected;
+  const from = game ?? named ?? likely ?? options[0];
+
+  const pokemon = found.pokemon.map((p, position) => {
+    const species = String(p.species);
+    const extra = isObject(p.extraData) ? p.extraData : {};
+    const nickname = String(p.nickname ?? "");
+    // Boxed Pokémon keep only their experience from here on, not their level.
+    const level =
+      (gen === 3 || gen === 4) && p.status !== "Team" && typeof extra.exp === "number"
+        ? levelFor(Number(dexNumber(species).slice(1)), extra.exp)
+        : undefined;
+    return {
+      ...p,
+      ...(small && { extraData: { ...extra, ivs: smallDVs(bytes, actual, p) } }),
+      position,
+      gameOfOrigin: origin(p),
+      // They're the species' own, which v2 already knows.
+      types: undefined,
+      ...(level && { level }),
+      // Without a nickname, older games store the species in capitals.
+      nickname: nickname === nickname.toUpperCase() && letters(nickname) === letters(species) ? species : nickname,
+    } as Record<string, unknown>;
+  });
+  const trainer: Record<string, unknown> = {
+    ...found.trainer,
+    ...(small && smallTrainer(bytes, actual)),
+    ...(gen === 3 && { badges: badges3(bytes, actual) }),
+  };
+  if (typeof trainer.id === "string") trainer.id = trainer.id.padStart(5, "0");
+  // An empty or mismatched file still parses, into nothing.
+  if (!pokemon.length && !trainer.name) throw Error("This save is empty" + (game ? `, or isn’t from ${games[game].name}.` : "."));
+  const boxes: SavedBox[] = [];
+  for (const { status, species } of pokemon) {
+    const number = Number(/^PC (\d+)$/.exec(String(status))?.[1]);
+    if (!number) continue;
+    let box = boxes.find((b) => b.number === number);
+    if (!box) boxes.push((box = { number, count: 0, names: [] }));
+    box.count++;
+    if (box.names.length < 3) box.names.push(String(species));
+  }
+  boxes.sort((a, b) => a.number - b.number);
+
+  function read(to: Record<number, Place> = {}) {
+    const skipped = { boxes: 0, members: 0 };
+    const status = (number: number) => {
+      const place = to[number] ?? "Boxed";
+      return place === "own" ? "Box " + number : place;
+    };
+    for (const { number, count } of boxes)
+      if (status(number) === "skip") {
+        skipped.boxes++;
+        skipped.members += count;
+      }
+    const placed = pokemon.flatMap((p) => {
+      const number = Number(/^PC (\d+)$/.exec(String(p.status))?.[1]);
+      if (!number) return [p];
+      return status(number) === "skip" ? [] : [{ ...p, status: status(number) }];
+    });
+    const own = boxes.map(({ number }) => status(number)).filter((name) => name.startsWith("Box "));
+    const names = ["Team", "Boxed", "Dead", ...(Object.values(to).includes("Champs") ? ["Champs"] : []), ...own];
+    const converted = convert(
+      { game: { name: games[from].name }, trainer, pokemon: placed, box: names.map((name, position) => ({ name, position })) },
+      "Badge from your game save",
+    );
+    if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
+    return converted;
+  }
+  return { game: from, trainer: String(trainer.name ?? ""), boxes, read };
+}

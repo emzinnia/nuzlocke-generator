@@ -15,7 +15,7 @@ test("Pokémon details accept ROM hacks, custom sprites and portable notes", asy
   const panel = name => p.getByRole("tab", {name, exact:true});
   await p.locator("#slot").selectOption("0");
   await p.locator("#add-pokemon").click();
-  await p.getByRole("searchbox").fill("Firfinch");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Firfinch");
   await p.locator("#custom-species").click();
   await named(p, "Firfinch");
   assert.ok(await p.locator("#evolve").isHidden());

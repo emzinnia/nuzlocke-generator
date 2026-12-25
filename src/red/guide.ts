@@ -1,3 +1,4 @@
+import { checkpointsFor } from "../checkpoints.ts";
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
@@ -459,6 +460,7 @@ export function journeyGuide(
       area(step),
       // What the dupes clause reads: rules, species and where each one is.
       run.rules?.enabled,
+      run.trainer?.checkpoints,
       run.members.map((m) => [m.species, m.slot, m.box]),
       run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
       // What the battle estimates read.
@@ -487,7 +489,10 @@ export function journeyGuide(
     strip.replaceChildren();
     strip.ariaLabel = games[run.game].region + " badges";
     strip.hidden = !awards.length;
-    for (const { step: name, badge, earned } of awards) {
+    for (const { step, badge, earned } of checkpointsFor(run)) {
+      // Checkpoints of the run's own have no fight to go to.
+      if (!step || !badge) continue;
+      const name = step;
       const button = document.createElement("button");
       button.dataset.earned = String(earned);
       button.ariaLabel =
