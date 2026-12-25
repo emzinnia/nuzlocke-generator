@@ -151,7 +151,8 @@ main {
   width: 32px;
   padding: 0;
   border: 0;
-  background: transparent;
+  /* Solid, so whatever scrolls underneath doesn't show through. */
+  background: var(--surface);
   color: var(--muted);
   z-index: 1;
 }

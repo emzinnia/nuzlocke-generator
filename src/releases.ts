@@ -16,6 +16,10 @@ export const releases = [
     ],
   },
   {
+    version: "2.0.0-beta.67",
+    notes: ["The button that hides a sidebar has a solid background, so it no longer tangles with icons that scroll under it."],
+  },
+  {
     version: "2.0.0-beta.66",
     notes: [
       "Battle plans no longer count a fight as won when the opponent's damage can't be worked out, or when it would take more than 10 hits.",
