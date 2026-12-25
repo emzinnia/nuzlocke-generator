@@ -2,13 +2,14 @@ import { checkpointsFor, defaultIcon, maxCheckpoint, moveCheckpoint, withCheckpo
 import { games } from "./games.ts";
 import { awardName, isGuided, journeyFor } from "./journey.ts";
 import { awardIcon, checkpointIcon, iconNames } from "./red/icons.ts";
+import { ownIcon, pictureName, readPicture, readPictures, writePictures } from "./pictures.ts";
 import type { Run } from "./run.ts";
 import type { Client } from "./sync.ts";
-import { validTrainerField } from "./trainer.ts";
+import { validTrainerField, type TrainerKey } from "./trainer.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import "./checkpoints.css";
 
-const picture = (run: Run, c: Checkpoint) => (c.badge ? awardIcon(run.game, c.badge) : checkpointIcon(c.icon));
+const picture = (run: Run, c: Checkpoint) => (c.badge ? awardIcon(run.game, c.badge) : checkpointIcon(c.icon, run.trainer));
 const image = (src: string) => Object.assign(new Image(), { src, alt: "" });
 const title = (icon: string) => icon.split("/").at(-1)!.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
 
@@ -26,14 +27,14 @@ export function checkpointsDialog(client: () => Client) {
   let choosing = "";
   let shown = "";
 
-  function save(value: string) {
-    if (!validTrainerField("checkpoints", value)) {
-      error.textContent = "That’s more text than this list can hold.";
+  function save(value: string, key: TrainerKey = "checkpoints") {
+    if (!validTrainerField(key, value)) {
+      error.textContent = key === "pictures" ? "There’s no room for another image. Delete one first." : "That’s more text than this list can hold.";
       return false;
     }
     error.textContent = "";
-    if (value === (run.trainer?.checkpoints ?? "")) return true;
-    return client().change({ action: "trainer", id: crypto.randomUUID(), runId: run.id, key: "checkpoints", value, base: run.trainerVersions?.checkpoints ?? "" });
+    if (value === (run.trainer?.[key] ?? "")) return true;
+    return client().change({ action: "trainer", id: crypto.randomUUID(), runId: run.id, key, value, base: run.trainerVersions?.[key] ?? "" });
   }
   // Why a name can't be used, or nothing.
   function issue(name: string, except = "") {
@@ -136,22 +137,64 @@ export function checkpointsDialog(client: () => Client) {
     };
     return button;
   }
+  async function upload(c: Checkpoint, file: File) {
+    const { id } = run;
+    error.textContent = "";
+    let src: string;
+    try {
+      src = await readPicture(file);
+    } catch {
+      error.textContent = "That file couldn’t be read as an image.";
+      return;
+    }
+    // Another run may have opened, or the checkpoint gone, while it was read.
+    if (run.id !== id || !checkpointsFor(run).some((other) => other.name === c.name)) return;
+    const all = readPictures(run.trainer);
+    const own = all.find((p) => p.src === src) ?? { id: pictureName(file.name.replace(/\.[^.]*$/, ""), all), src };
+    if (!all.includes(own) && !save(writePictures([...all, own]), "pictures")) return;
+    choosing = "";
+    if (!set(c, { icon: ownIcon(own.id) }) || c.icon === ownIcon(own.id)) paint();
+  }
   function icons(c: Checkpoint) {
     const row = document.createElement("li");
     row.className = "icons";
-    for (const name of iconNames) {
+    const group = (label: string, all: HTMLElement[]) => {
+      const set = document.createElement("div");
+      set.role = "group";
+      set.ariaLabel = label;
+      set.append(Object.assign(document.createElement("h4"), { textContent: label }), ...all);
+      row.append(set);
+    };
+    const choice = (name: string) => {
       const pick = document.createElement("button");
       pick.type = "button";
-      pick.ariaLabel = title(name);
-      pick.title = title(name);
+      pick.ariaLabel = pick.title = title(name);
       pick.ariaPressed = String((c.icon ?? defaultIcon) === name);
-      pick.append(image(checkpointIcon(name)));
+      pick.append(image(checkpointIcon(name, run.trainer)));
       pick.onclick = () => {
         choosing = "";
         if (!set(c, { icon: name }) || c.icon === name) paint();
       };
-      row.append(pick);
-    }
+      return pick;
+    };
+    const file = Object.assign(document.createElement("input"), { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/avif", hidden: true });
+    file.ariaLabel = "Image file";
+    file.onchange = () => {
+      if (file.files?.[0]) void upload(c, file.files[0]);
+      file.value = "";
+    };
+    const add = Object.assign(document.createElement("button"), { type: "button", textContent: "Upload image…", onclick: () => file.click() });
+    const own = readPictures(run.trainer).map(({ id }) => {
+      const item = document.createElement("span");
+      const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "×", title: "Delete this image" });
+      remove.ariaLabel = "Delete image " + title(id);
+      remove.onclick = () => save(writePictures(readPictures(run.trainer).filter((p) => p.id !== id)), "pictures");
+      item.append(choice(ownIcon(id)), remove);
+      return item;
+    });
+    group("Your images", [...own, add, file]);
+    const kind = (name: string) => (/ribbon$/.test(name) ? "Ribbons" : /-z$/.test(name) ? "Z-Crystals" : "Badges");
+    for (const label of ["Ribbons", "Badges", "Z-Crystals"]) group(label, iconNames.filter((name) => kind(name) === label).map(choice));
     return row;
   }
   function row(c: Checkpoint) {
@@ -168,7 +211,7 @@ export function checkpointsDialog(client: () => Client) {
     if (!c.custom) {
       const note = document.createElement("small");
       note.textContent = c.corrected ? "Changed by you" : (c.step ?? "");
-      line.append(image(picture(run, c)), Object.assign(document.createElement("span"), { textContent: c.name }), note);
+      line.append(image(picture(run, c)), Object.assign(document.createElement("span"), { textContent: c.name }), note, handle(c, line));
       return [line];
     }
     const pick = document.createElement("button");
@@ -238,7 +281,7 @@ export function checkpointsDialog(client: () => Client) {
     if (run && run.id !== next.id && dialog.open) dialog.close();
     run = next;
     const all = checkpointsFor(run);
-    const key = JSON.stringify([run.id, run.game, all]);
+    const key = JSON.stringify([run.id, run.game, all, run.trainer?.pictures]);
     if (key === shown) return;
     shown = key;
     strip.replaceChildren(

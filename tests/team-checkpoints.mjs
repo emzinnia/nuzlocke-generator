@@ -68,7 +68,7 @@ test("your own checkpoints drag between badges, move by keyboard and stay put fo
   const dialog = p.getByRole("dialog", { name: "Checkpoints" });
   const names = () => p.evaluate(() => window.nuzlocke.v1.checkpoints().checkpoints.map((c) => c.name));
   const at = async (name) => (await names()).indexOf(name);
-  assert.equal(await dialog.getByRole("button", { name: /^Move / }).count(), 2);
+  assert.equal(await dialog.getByRole("button", { name: /^Move / }).count(), 10);
 
   const drag = async (name, onto, drop = true) => {
     const grip = dialog.getByRole("button", { name: "Move " + name, exact: true });
@@ -108,4 +108,44 @@ test("your own checkpoints drag between badges, move by keyboard and stay put fo
   }, { id, want });
   await p.locator("#undo").click();
   await p.waitForFunction(() => window.nuzlocke.v1.checkpoints().checkpoints[0].name === "Goal");
+});
+
+test("a checkpoint takes an uploaded image, which reaches other tabs and comes back with undo", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ title: "Art", game: "emerald", trainer: { checkpoints: "[x] Rival" } }));
+  await p.waitForFunction(() => window.nuzlocke.v1.get().title === "Art");
+  await p.getByRole("tab", { name: "Trainer" }).click();
+  await p.getByRole("button", { name: "Edit checkpoints" }).click();
+  const dialog = p.getByRole("dialog", { name: "Checkpoints" });
+  const pick = dialog.getByRole("button", { name: "Choose an icon for Rival" });
+  await pick.click();
+  for (const name of ["Your images", "Ribbons", "Badges", "Z-Crystals"]) await dialog.getByRole("group", { name }).waitFor();
+  const file = dialog.locator("input[type=file]");
+  await file.setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  await dialog.getByRole("alert").getByText("couldn’t be read").waitFor();
+  // A 350-pixel photo shrinks to fit.
+  await file.setInputFiles(new URL("../src/img/pidgey.jpg", import.meta.url).pathname);
+  await p.waitForFunction(() => window.nuzlocke.v1.get().trainer.pictures);
+  const src = await p.evaluate(() => window.nuzlocke.v1.get().trainer.pictures.split(" | ")[1]);
+  await pick.locator(`img[src="${src}"]`).waitFor();
+  const size = await pick.locator("img").evaluate((i) => i.decode().then(() => [i.naturalWidth, i.naturalHeight]));
+  assert.deepEqual(size, [96, 96]);
+  const run = await p.evaluate(() => window.nuzlocke.v1.get());
+  assert.equal(run.trainer.checkpoints, "[x] Rival | own/pidgey");
+  await other.waitForFunction(({ id, trainer }) => window.nuzlocke.v1.get(id)?.trainer?.pictures === trainer.pictures, run);
+
+  // The same image again isn't stored twice.
+  await pick.click();
+  await file.setInputFiles(new URL("../src/img/pidgey.jpg", import.meta.url).pathname);
+  await file.waitFor({ state: "detached" });
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().trainer.pictures.split("\n").length), 1);
+  await pick.click();
+  await dialog.getByRole("button", { name: "Delete image Pidgey" }).click();
+  await pick.locator(`img:not([src="${src}"])`).waitFor();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().trainer.pictures), undefined);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await p.locator("#undo").click();
+  await p.locator(`#checkpoint-strip img[title^=Rival][src="${src}"]`).waitFor();
 });

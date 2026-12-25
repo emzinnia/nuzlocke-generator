@@ -654,6 +654,17 @@ test("a run's own types and moves are read and set over HTTP", async (t) => {
   assert.deepEqual(await client.customTypes(run.id), { revision: run.revision, types: [{ name: "Cosmic", color: "#8b6fd1" }], moves: [{ name: "Star Fall", type: "Cosmic" }] });
 });
 
+test("checkpoint images are set over HTTP, and anything else is refused", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Art", game: "red" });
+  const png = "data:image/png;base64," + readFileSync(new URL("../src/img/checkpoints/boulder-badge.png", import.meta.url), "base64");
+  ({ run } = await client.command(run, { action: "trainer", key: "pictures", value: "gary | " + png }));
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: "[ ] Beat Gary | own/gary" }));
+  assert.equal((await client.checkpoints(run.id)).checkpoints.at(-1).icon, "own/gary");
+  assert.equal(run.trainer.pictures, "gary | " + png);
+  await assert.rejects(client.command(run, { action: "trainer", key: "pictures", value: "gary | https://example.com/a.png" }), (e) => e.status === 422);
+});
+
 test("the type chart is read for any generation over HTTP", async (t) => {
   const { client } = await fixture(t);
   const { gen, types, factors } = await client.typeChart({ gen: 1 });

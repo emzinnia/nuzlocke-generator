@@ -6,8 +6,8 @@ import { searchKey } from "./utils/pokemon.ts";
 
 // Badges come from won fights. A run's own list, one on each line as "[x] Name | icon", adds
 // checkpoints to them, and a line with a badge's name says whether it was earned instead.
-// Own checkpoints come after the badges, unless the list names every badge. Then it sets the
-// order, and "[-] Name" holds a badge's place without saying whether it was earned.
+// Badges come first, in the game's order, unless the list names every one. Then it sets the
+// order of everything, and "[-] Name" holds a badge's place without saying whether it was earned.
 export type Line = { name: string; earned: boolean; icon?: string; place?: true };
 export type Checkpoint = Omit<Line, "place"> & {
   // The fight that awards it.
@@ -60,16 +60,16 @@ export function checkpointsFor(run: Run): Checkpoint[] {
   const custom = ({ name, earned, icon }: Line): Checkpoint => ({ name, earned, ...(icon && { icon }), custom: true, corrected: false });
   if (!badges.every((b) => own.some((l) => same(l.name, b.name))))
     return [...badges, ...own.filter((l) => !l.place && !isBadge(l)).map(custom)];
-  // Badges stay in the game's order, whichever order the list has them in.
-  const next = badges.values();
-  return own.flatMap((l) => (isBadge(l) ? [next.next().value!] : l.place ? [] : [custom(l)]));
+  return own.flatMap((l) => badges.find((b) => same(b.name, l.name)) ?? (l.place ? [] : custom(l)));
 }
 
 // Drops the lines that only hold a place when the order doesn't need them.
 export function tidyPlaces(lines: Line[], badges: string[]): Line[] {
   const isBadge = (l: Line) => badges.some((name) => same(name, l.name));
   const first = lines.findIndex((l) => !l.place && !isBadge(l));
-  const needed = first >= 0 && lines.slice(first).some(isBadge) && badges.every((name) => lines.some((l) => same(l.name, name)));
+  const listed = lines.filter(isBadge);
+  const moved = (first >= 0 && lines.slice(first).some(isBadge)) || listed.some((l, i) => !same(l.name, badges[i]));
+  const needed = moved && listed.length === badges.length;
   return needed ? lines : lines.filter((l) => !l.place);
 }
 // Every checkpoint as a line, in the order shown.
@@ -80,7 +80,7 @@ function linesFor(run: Run): Line[] {
   );
 }
 const write = (run: Run, lines: Line[]) =>
-  writeCheckpoints(tidyPlaces(lines, checkpointsFor(run).flatMap((c) => (c.custom ? [] : [c.name]))));
+  writeCheckpoints(tidyPlaces(lines, isGuided(run) ? Object.values(journeyFor(run.game).badges).map(awardName) : []));
 
 // The run's list with one checkpoint changed, or without it when there's nothing to change it to.
 export function withCheckpoint(run: Run, name: string, change?: Partial<Line>): string {
@@ -97,10 +97,10 @@ export function withCheckpoint(run: Run, name: string, change?: Partial<Line>): 
   else lines.push({ name, earned: false, ...change });
   return write(run, lines);
 }
-// The run's list with one of its own checkpoints moved to a place among all of them.
+// The run's list with one checkpoint moved to a place among all of them.
 export function moveCheckpoint(run: Run, name: string, to: number): string {
   const lines = linesFor(run);
-  const at = checkpointsFor(run).findIndex((c) => c.custom && same(c.name, name));
+  const at = checkpointsFor(run).findIndex((c) => same(c.name, name));
   if (at >= 0) lines.splice(Math.max(0, Math.min(to, lines.length - 1)), 0, ...lines.splice(at, 1));
   return write(run, lines);
 }

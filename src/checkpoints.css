@@ -95,9 +95,33 @@
 }
 #checkpoints .icons {
   flex-wrap: wrap;
-  gap: 4px;
-  max-height: 150px;
+  gap: 10px;
+  max-height: 230px;
   overflow: auto;
+}
+#checkpoints .icons > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+#checkpoints .icons h4 {
+  width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#checkpoints .icons span {
+  display: flex;
+}
+#checkpoints .icons span button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+#checkpoints .icons span button:last-child {
+  width: 24px;
+  padding: 0;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
 }
 #checkpoints .icons [aria-pressed="true"] {
   border-color: var(--accent);

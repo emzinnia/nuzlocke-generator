@@ -32,7 +32,7 @@ async function badges(run: Run, embed: Embed) {
   const marks = await Promise.all(
     checkpointsFor(run).map(async ({ badge, earned, icon, name: label }) => {
       const name = xml(label);
-      const src = await embed(badge ? awardIcon(run.game, badge) : checkpointIcon(icon));
+      const src = await embed(badge ? awardIcon(run.game, badge) : checkpointIcon(icon, run.trainer));
       return `<img class="badge${earned ? "" : " unearned"}" data-badge="${name}" alt="${name}" src="${src}"/>`;
     }),
   );

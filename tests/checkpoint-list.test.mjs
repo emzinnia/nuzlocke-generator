@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkpointsFor, moveCheckpoint, readCheckpoints, withCheckpoint, writeCheckpoints } from "../src/checkpoints.ts";
 import { journalText } from "../src/journal.ts";
+import { games } from "../src/games.ts";
 import { createRun } from "../src/library.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 
@@ -52,7 +53,7 @@ test("custom games have only their own", () => {
   const run = make("[x] Boulder Badge | boulder-badge", { customGame: { name: "Hack", gen: 3 } });
   assert.deepEqual(checkpointsFor(run), [{ name: "Boulder Badge", earned: true, icon: "boulder-badge", custom: true, corrected: false }]);
 });
-test("own checkpoints move among the badges, which keep their order and follow the timeline", () => {
+test("checkpoints and badges move anywhere, and badges still follow the timeline", () => {
   let run = make("[ ] Rival | legend-ribbon\n[x] Goal");
   const move = (name, to) => (run = { ...run, trainer: { checkpoints: moveCheckpoint(run, name, to) } });
   const names = () => checkpointsFor(run).map((c) => c.name.replace(" Badge", ""));
@@ -72,9 +73,9 @@ test("own checkpoints move among the badges, which keep their order and follow t
   assert.deepEqual(decodeSave(encodeSave(run)).trainer, run.trainer);
   move("Goal", 0);
   assert.equal(names()[0], "Goal");
-  // Badges can't be moved.
   move("Earth Badge", 0);
-  assert.equal(names()[0], "Goal");
+  assert.deepEqual([names().slice(0, 2), earned(run)], [["Earth", "Goal"], ["Goal", "Boulder Badge"]]);
+  move("Earth Badge", 9);
   // Back after the badges, only the run's own are written.
   move("Goal", Infinity);
   move("Rival", 99);
@@ -88,4 +89,14 @@ test("correcting every badge leaves the run's own after them, and another game i
   const other = checkpointsFor({ ...run, game: "emerald", journal: [] });
   assert.deepEqual([other.length, other.at(-1).name], [9, "Goal"]);
   assert.deepEqual(checkpointsFor({ ...run, customGame: { name: "Hack", gen: 3 } }).map((c) => c.name), ["Goal"]);
+});
+test("in every game, moving a badge and back leaves nothing behind", () => {
+  for (const game of Object.keys(games)) {
+    let run = createRun({ action: "create", id: crypto.randomUUID(), title: "All", game });
+    const all = checkpointsFor(run).map((c) => c.name);
+    if (all.length < 2) continue;
+    run = { ...run, trainer: { checkpoints: moveCheckpoint(run, all[0], Infinity) } };
+    assert.deepEqual(checkpointsFor(run).map((c) => c.name), [...all.slice(1), all[0]], game);
+    assert.equal(moveCheckpoint(run, all[0], 0), "", game);
+  }
 });

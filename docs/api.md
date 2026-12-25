@@ -149,9 +149,9 @@ const value = "[x] Boulder Badge\n[ ] Beat it with no items | legend-ribbon";
 ({ run } = await api.command(run, { action: "trainer", key: "checkpoints", value }));
 ```
 
-Your own come after the badges. To put one among them, name every badge in the list, using `[-] Name` for a badge that should keep following the timeline. Your own then go where the list has them, and badges stay in the game's order. For example, in a game with two badges, `"[-] First Badge\n[ ] Beat the rival\n[-] Second Badge"` puts the rival between them.
+Badges come first, in the game's order, then your own. To change the order, name every badge in the list, using `[-] Name` for a badge that should keep following the timeline. Everything then goes where the list has it. For example, in a game with two badges, `"[-] First Badge\n[ ] Beat the rival\n[-] Second Badge"` puts the rival between them.
 
-An icon is the name of a file in `src/img/checkpoints`, without its ending. Corrections change `earned` in the guide and which badges the image fades. They don't change the next fight or its cap, which follow the timeline.
+An icon is the name of a file in `src/img/checkpoints`, without its ending, or `own/name` for one of the run's images. Set those through the trainer field `pictures`, one on each line as `name | data:image/png;base64,…`. Names use lowercase letters, digits and hyphens. Each is a PNG or WebP of up to 256 × 256 pixels and 12,000 characters. A missing image shows a ribbon. Corrections change `earned` in the guide and which badges the image fades. They don't change the next fight or its cap, which follow the timeline.
 
 <a id="custom-types"></a>**Types and moves.** `customTypes` returns `types` as `{name, color}` and `moves` as `{name, type}`. Naming one from the game changes it for this run. Set each list through `trainer`, one on each line:
 
