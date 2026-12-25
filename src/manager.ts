@@ -368,7 +368,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     get("#create-run").onclick =
       () => {
         dismissMenu();
-        pickGame(undefined, (game) => edit("new", undefined, game));
+        pickGame(undefined, (game) => edit("new", undefined, game), (source) => openSave(source, true));
       };
   get("#cancel-run").onclick = () => form.close();
 
@@ -428,21 +428,26 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     update: (change) => client().change(change),
     folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
   });
-  file.onchange = async () => {
+  file.onchange = () => {
     const source = file.files?.[0];
     file.value = "";
-    if (!source) return;
+    if (source) void openSave(source);
+  };
+  // Opens the right import window for a file, and says whether it could be read. A fresh one
+  // doesn't offer to update the open run.
+  async function openSave(source: File, fresh = false) {
     try {
-      if (/\.json$/i.test(source.name)) {
-        const { importV1 } = await import("./v1-import.ts");
-        importV1(await source.text(), host());
-        return;
-      }
       if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
         if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
         const { importGame } = await import("./game-save-dialog.ts");
-        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, host());
-        return;
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, fresh ? { ...host(), current: () => undefined } : host());
+        return true;
+      }
+      // A renamed v1 save still starts like the JSON it is.
+      if (/\.json$/i.test(source.name) || /^\ufeff?\s*[{["]/.test(await source.slice(0, 64).text())) {
+        const { importV1 } = await import("./v1-import.ts");
+        importV1(await source.text(), host());
+        return true;
       }
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");
       const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
@@ -452,14 +457,16 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       if (!validChange(change)) throw Error("This save contains an unsupported Pokémon or roster.");
       const run = createRun(change);
       edit("import", run);
+      return true;
     } catch (error) {
       showError(
         error instanceof Error && !(error instanceof TypeError)
           ? error.message
           : "Could not read this Nuzlocke file.",
       );
+      return false;
     }
-  };
+  }
 
   let feedback: number;
   async function save() {

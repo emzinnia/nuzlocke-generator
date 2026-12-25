@@ -106,7 +106,7 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | D01 | Export one run and import it as an independent copy | Full | Portable `.nuz` files support a new title and leave the existing library intact. Format compatibility is tracked separately. |
-| D02 | Open production JSON from a file or pasted text | Full | **Import save…** reads `nuzlocke.json` with every run in it, and **Paste a v1 save…** takes its text. See [v1 saves](v1-saves.md). |
+| D02 | Open production JSON from a file or pasted text | Full | **Import save…** and **New Nuzlocke** read `nuzlocke.json` with every run in it, and **Paste a v1 save…** takes its text. See [v1 saves](v1-saves.md). |
 | D03 | Preview and download a compatible JSON save with style settings | Partial | **Export for v1…** shows, copies and downloads one run. Only the background and accent colors go along from the style. |
 | D04 | Send a self-contained editable run to another user | Partial | A `.nuz` snapshot works between v2 installations. It omits styling. A local run link shares future edits and requires the same server. |
 | D05 | Detect native saves and choose a parser manually | Full | **Import save…** finds the game, and **Game** overrides it. |

@@ -1,6 +1,6 @@
 # Saves from the games
 
-Open **Menu → Import save…** and choose a save from an emulator or a cartridge dump. `.sav`, `.dsv`, `.srm` and `.sa1` files work. Check the game, choose where each PC box goes, and select **Import**. It becomes a run of its own. The file is only read, in your browser.
+Open **Menu → Import save…**, or **New Nuzlocke → Upload a save…**, and choose a save from an emulator or a cartridge dump. `.sav`, `.dsv`, `.srm` and `.sa1` files work. Check the game, choose where each PC box goes, and select **Import**. It becomes a run of its own. The file is only read, in your browser.
 
 | Games | How the game is found |
 | --- | --- |
