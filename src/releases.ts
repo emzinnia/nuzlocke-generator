@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.82",
+    notes: [
+      "Show every box in the image, with names and levels. Turn on Boxes in Style.",
+      "Turn on Fallen to list the Pokémon you lost, in order, with where and how.",
+    ],
+  },
+  {
     version: "2.0.0-beta.81",
     notes: [
       "Put any built-in rule in your own words. Point at a rule in Game and select the pencil.",

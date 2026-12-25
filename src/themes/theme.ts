@@ -54,7 +54,7 @@ export const fonts = {
 };
 export const layouts = ["Grid", "Rows", "Soul Link"] as const;
 // Parts of the run drawn around the team. Soul Link leaves them out.
-export const sections = ["trainer", "badges", "record", "rules"] as const;
+export const sections = ["trainer", "badges", "boxes", "fallen", "record", "rules"] as const;
 export type Section = (typeof sections)[number];
 export type Theme = {
   design: string;

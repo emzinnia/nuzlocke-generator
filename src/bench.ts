@@ -18,14 +18,37 @@ export function bench(run: Run) {
   return groups;
 }
 
+// Every box with someone in it, in box order. The fallen have a list of their own.
+export function storedBoxes(run: Run) {
+  const { champs, boxed } = bench(run);
+  const kept = new Set([...champs, ...boxed]);
+  return run.boxes
+    .map(({ id, name }) => ({ name, members: run.members.filter((m) => kept.has(m) && (m.box ?? "0") === id) }))
+    .filter(({ members }) => members.length);
+}
+// The fallen in the order they were lost, with what the log says about each. Any it doesn't mention go last.
+export function lostMembers(run: Run) {
+  const log = run.journal ?? [];
+  return bench(run)
+    .fallen.map((member) => {
+      const entry = deathFor(run, member.id);
+      return { member, at: entry ? log.indexOf(entry) : Infinity, 
+        // A loss recorded outside a fight has no place, only "Dead".
+        step: entry?.kind === "death" ? undefined : entry?.step, cause: entry?.causes?.[member.id] };
+    })
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at))
+    .map(({ member, step, cause }) => ({ member, step, cause }));
+}
+
 // The groups in the order they're drawn, each capped so one line fits.
-export function benchGroups(run: Run) {
+// Leave out what the image already draws in full.
+export function benchGroups(run: Run, { boxes = false, fallen: listed = false } = {}) {
   const { champs, boxed, fallen } = bench(run);
   const groups = (
     [
-      ["Champs", champs, false],
-      ["Boxed", boxed, false],
-      ["Fallen", fallen, true],
+      ["Champs", boxes ? [] : champs, false],
+      ["Boxed", boxes ? [] : boxed, false],
+      ["Fallen", listed ? [] : fallen, true],
     ] as const
   ).filter(([, list]) => list.length);
   const limit = [18, 18, 10, 6][groups.length];
