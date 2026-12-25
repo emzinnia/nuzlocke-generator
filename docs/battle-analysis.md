@@ -18,7 +18,8 @@ Trainers use the moves, abilities and held items they have in the game, from `da
 | `safe` | Wins and keeps at least half its health |
 | `wins` | Wins with less than half left |
 | `risky` | Wins with average rolls but not the worst ones |
-| `loses` | Doesn't win, or has no rated attack |
+| `unknown` | Might win, but some of the opponent's damage can't be worked out, such as against a type the game doesn't have |
+| `loses` | Doesn't win within 10 hits, or has no rated attack |
 
 Sturdy and Focus Sash survive one hit. Choice Scarf and Iron Ball change Speed. Critical hits, status, stat changes, weather, accuracy, priority, switching and healing aren't modeled, so treat a safe result as advice.
 

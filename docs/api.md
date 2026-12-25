@@ -84,7 +84,7 @@ steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
 
-<a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky` or `loses`, assuming the worst rolls for your party. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
+<a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 
 ```js
 const { party, opponents, plan } = await api.analysis(run.id, { step: "Brock" });

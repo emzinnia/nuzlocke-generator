@@ -495,7 +495,7 @@ test("Radical Red is chosen as a ROM hack and plays through its own data", async
   await p.locator("#stop").selectOption("Blue · Route 22");
   // Which starter Blue has is a choice, and it stays for the next fight.
   await p.getByLabel("Preview starter").selectOption("Blue’s Charmander");
-  await p.locator("#stage-info .answer").first().waitFor();
+  await p.locator("#stage-info .encounter").first().waitFor();
   await p.locator("#stop").selectOption("Blue · Cerulean City");
   assert.equal(await p.getByLabel("Preview starter").inputValue(), "Blue’s Charmander");
   await p.locator("#analysis").click();

@@ -1,8 +1,8 @@
 import { tint } from "../utils/type-color.ts";
 import { scoutControls } from "../battle/scout.ts";
 import { allies, planFor, type Ally } from "../battle/team.ts";
-import { beaten, speed as speedOf, type Plan, type Race } from "../battle/plan.ts";
-import { battleRules, typeList } from "../battle/generations.ts";
+import { beaten, order, speed as speedOf, type Plan, type Race } from "../battle/plan.ts";
+import { typeList } from "../battle/generations.ts";
 import { hackOf } from "../games.ts";
 import {
   coverage,
@@ -35,10 +35,13 @@ const times = (n: number) => (n === 1 ? "one hit" : n + " hits");
 export function describeRace(race: Race, mine: string, foe: string) {
   if (beaten(race))
     return `${mine} wins in ${times(race.turns!)} with ${race.move}, losing ${race.cost ? "at most " + race.cost + "%" : "no health"}.`;
+  if (race.result === "unknown") return `Some of ${foe}’s damage to ${mine} can’t be worked out.`;
   if (race.survives === 1) return `${foe} can KO ${mine} in one hit with ${race.answer}.`;
   if (race.result === "risky") return `${mine} usually wins with ${race.move}, but not with bad rolls.`;
   return race.move
-    ? `${mine} needs ${times(race.turns!)} and can fall in ${times(race.survives!)}.`
+    ? race.turns === null
+      ? `${mine} can’t hurt ${foe}.`
+      : `${mine} needs ${times(race.turns)}` + (race.survives === null ? ", too long to count on." : ` and can fall in ${times(race.survives)}.`)
     : `${mine} has no rated attack.`;
 }
 const factorText = (n?: number) => (n === undefined ? "—" : n + "×");
@@ -239,7 +242,6 @@ function duel(left: Combatant | undefined, right: Combatant, open: boolean) {
   defense.append(el("summary", "Defensive type matchups"), sides);
   return [pair, ...(left ? [outlook(left, right)] : []), statBars(left, right), profiles, defense];
 }
-const results = ["safe", "wins", "risky", "loses"];
 function options(party: Ally[], foe: Combatant, races: Race[], choose: (id: string) => void) {
   const block = el("div", "", "bench");
   block.append(el("h3", "Against " + foe.species));
@@ -255,7 +257,7 @@ function options(party: Ally[], foe: Combatant, races: Race[], choose: (id: stri
   // Safest first.
   rows.sort(
     (a, b) =>
-      results.indexOf(a.race.result) - results.indexOf(b.race.result) ||
+      order.indexOf(a.race.result) - order.indexOf(b.race.result) ||
       (a.race.cost ?? 0) - (b.race.cost ?? 0) ||
       (b.out?.max ?? -1) - (a.out?.max ?? -1),
   );
@@ -280,11 +282,11 @@ const names = (list: string[]) =>
   list.length < 3 ? list.join(" and ") : list.slice(0, -1).join(", ") + " and " + list.at(-1);
 const called = (m: Combatant) => m.name || m.species;
 // How ready the party is, who to watch, and who could come off the bench.
-export function verdict(plan: Plan, party: Combatant[], foes: Combatant[], bench: Combatant[]) {
+function verdict(plan: Plan, party: Combatant[], foes: Combatant[], bench: Combatant[]) {
   const box = el("div", "", "verdict");
   if (!party.length) return box;
   const all = plan.covered === foes.length;
-  const head = el("strong", all ? "Your party can beat every opponent" : `Your party can beat ${plan.covered} of ${foes.length}`);
+  const head = el("strong", all ? "One-on-one, your party beats every opponent" : `One-on-one, your party beats ${plan.covered} of ${foes.length}`);
   box.dataset.ready = String(all);
   box.append(head);
   const deadly = plan.opponents.filter((o) => o.oneShots.length).sort((a, b) => b.oneShots.length - a.oneShots.length);
@@ -307,29 +309,6 @@ export function verdict(plan: Plan, party: Combatant[], foes: Combatant[], bench
     );
   }
   return box;
-}
-// The same plan beside the fight in the timeline: a verdict, then the best answer to each opponent.
-export function fightNotes(run: Run, step: string, choice: string, summary: HTMLElement, rows: HTMLElement[]) {
-  const rules = battleRules(run.game);
-  const party = allies(run, rules);
-  const foes = opponentTeam(step, choice, run.game);
-  if (!party.length || foes.length !== rows.length) return;
-  const { bench, plan } = planFor(run, party, foes, rules);
-  summary.replaceChildren(...verdict(plan, party, foes, bench).childNodes);
-  summary.dataset.ready = String(plan.covered === foes.length);
-  for (const [i, { best }] of plan.opponents.entries()) {
-    const mine = best && party[best.member];
-    const note = el("small", "", "answer");
-    if (!best || !mine) continue;
-    note.dataset.result = best.result;
-    note.textContent = beaten(best)
-      ? `${called(mine)} · ${best.turns === 1 ? "1 hit" : best.turns + " hits"}, −${best.cost}%`
-      : best.result === "risky"
-        ? `${called(mine)} · risky`
-        : "No safe answer";
-    note.dataset.tooltip = describeRace(best, called(mine), formeName(foes[i]));
-    rows[i].querySelector("span")!.append(note);
-  }
 }
 export function analysisPanel(
   dialog: HTMLDialogElement,
@@ -470,7 +449,8 @@ export function analysisPanel(
       grid.dataset.incoming = String(incoming);
       hint.textContent =
         view === "result"
-          ? "Hits to win at worst · ~ depends on rolls · ✕ KO’d in one hit"
+          ? "Hits to win at worst · ~ depends on rolls · ✕ KO’d in one hit" +
+              (plan.races.some((row) => row.some((r) => r.result === "unknown")) ? " · ? can’t be worked out" : "")
           : "Highest type multiplier per pair. Select a matchup.";
       grid.replaceChildren(el("small", party.length ? "Your party" : "Opponent"));
       team.forEach((m, j) => pick(m, () => (target = j)));
@@ -482,7 +462,7 @@ export function analysisPanel(
           const cell = el("button", "", "match-cell");
           if (view === "result") {
             const race = plan.races[i][j];
-            cell.textContent = beaten(race) ? String(race.turns) : race.result === "risky" ? "~" : race.survives === 1 ? "✕" : "–";
+            cell.textContent = beaten(race) ? String(race.turns) : race.result === "risky" ? "~" : race.result === "unknown" ? "?" : race.survives === 1 ? "✕" : "–";
             cell.dataset.result = race.survives === 1 && !beaten(race) ? "fatal" : race.result;
             cell.ariaLabel = title(a) + " vs. " + title(b) + " · " + describeRace(race, a.name || a.species, b.species);
           } else {

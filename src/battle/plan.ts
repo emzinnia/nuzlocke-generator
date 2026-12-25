@@ -1,10 +1,11 @@
-import { strongestHit, type Combatant } from "../red/battle.ts";
+import { hitRange, moveInfo, strongestHit, type Combatant } from "../red/battle.ts";
 
 // A race between two Pokémon at full health, each using its strongest hit. It plays out the
 // worst case for the player: their lowest rolls against the opponent's highest.
 export type Race = {
-  // From best to worst: wins above half health, wins, wins with average rolls, or doesn't.
-  result: "safe" | "wins" | "risky" | "loses";
+  // From best to worst: wins above half health, wins, wins with average rolls, can't be
+  // worked out, or doesn't win.
+  result: "safe" | "wins" | "risky" | "unknown" | "loses";
   move?: string;
   // The opponent's strongest hit back.
   answer?: string;
@@ -15,7 +16,9 @@ export type Race = {
   cost: number | null;
   faster: boolean | null;
 };
-const order = ["safe", "wins", "risky", "loses"];
+export const order = ["safe", "wins", "risky", "unknown", "loses"];
+// Nobody trades this many hits without a critical hit, a status or a Potion deciding it.
+const longest = 10;
 
 export function speed(mon: Combatant) {
   const value = Number(mon.stats[3].value);
@@ -27,6 +30,16 @@ export function speed(mon: Combatant) {
 // Sturdy and a Focus Sash always leave a Pokémon at full health standing after one hit.
 function holds({ rules, model, details }: Combatant) {
   return details?.item === "Focus Sash" || (rules.gen > 4 && model?.ability === "Sturdy");
+}
+// Whether some of the opponent's damage is missing. That isn't the same as taking none: a
+// type the game doesn't have, for example, leaves every attack against it unrated.
+function unrated(foe: Combatant, mine: Combatant, rated: boolean) {
+  if (!foe.moves.length) return true;
+  return foe.moves.some((name) => {
+    const move = moveInfo(name, foe.rules);
+    if (!move) return !rated;
+    return move.kind !== "Status" && (move.power > 1 || !rated) && !hitRange(foe, mine, name);
+  });
 }
 const hits = (hp: number, damage: number, target: Combatant) =>
   damage > 0 ? Math.max(holds(target) ? 2 : 1, Math.ceil(hp / damage)) : Infinity;
@@ -42,7 +55,7 @@ export function race(mine: Combatant, foe: Combatant): Race {
   const first = faster === true;
   const turns = out ? hits(out.hp, out.min, foe) : Infinity;
   const survives = back ? hits(back.hp, back.max, mine) : Infinity;
-  const beats = (t: number, s: number) => Number.isFinite(t) && (first ? t <= s : t < s);
+  const beats = (t: number, s: number) => t <= longest && (first ? t <= s : t < s);
   const taken = back && Number.isFinite(turns) ? ((first ? turns - 1 : turns) * back.max * 100) / back.hp : 0;
   const won = beats(turns, survives);
   const typical =
@@ -51,13 +64,14 @@ export function race(mine: Combatant, foe: Combatant): Race {
       hits(out.hp, (out.min + out.max) / 2, foe),
       back ? hits(back.hp, (back.min + back.max) / 2, mine) : Infinity,
     );
+  const unknown = (won || typical) && unrated(foe, mine, !!back);
   return {
-    result: won ? (taken <= 50 ? "safe" : "wins") : typical ? "risky" : "loses",
+    result: unknown ? "unknown" : won ? (taken <= 50 ? "safe" : "wins") : typical ? "risky" : "loses",
     ...(out && { move: out.name }),
     ...(back && { answer: back.name }),
     turns: finite(turns),
     survives: finite(survives),
-    cost: won ? Math.ceil(taken) : null,
+    cost: won && !unknown ? Math.ceil(taken) : null,
     faster,
   };
 }
