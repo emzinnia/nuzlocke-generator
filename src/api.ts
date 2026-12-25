@@ -39,7 +39,7 @@ export const actions = {
   package: ["name"],
   trainer: ["key", "value"],
   box: ["name", "boxId", "style", "assign"],
-  add: ["species", "level", "destination"],
+  add: ["species", "level", "destination", "name", "details"],
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],

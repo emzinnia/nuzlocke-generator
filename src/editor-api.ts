@@ -1,3 +1,4 @@
+import { partyMembers } from "./utils/pokemon.ts";
 import { ApiError, command, convertV1, importRun, newRun, object } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
@@ -189,6 +190,14 @@ export function editorApi({
     async readV1(text: string) {
       if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
       return convertV1(text, (await import("./v1-save.ts")).readV1);
+    },
+    // Sets from Showdown text, each ready to pass to an add command. Nothing is added here.
+    async readTeam(text: string) {
+      if (typeof text !== "string") throw new ApiError("Pass the text of a team.");
+      return (await import("./showdown.ts")).readTeam(text, run());
+    },
+    async writeTeam() {
+      return (await import("./showdown.ts")).writeTeam(partyMembers(run().members));
     },
     exportRun: () => encodeSave(run()),
     catalog: () => structuredClone(catalog()),

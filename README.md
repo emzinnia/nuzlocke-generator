@@ -102,6 +102,8 @@ Choose **Add New Pokémon** above the roster. Search by name or National Pokéde
 
 Choose **Add box** above the party to create an empty box, even before your first catch. The inline form lets you name the box, choose a wallpaper or image URL, and inherit a style. Team enlarges sprites, Boxed keeps the compact grid, Champs highlights champions and Dead marks fallen Pokémon and enables cause of death. Custom images load from their host. Box styles affect the roster. The portrait still shows only the active party.
 
+To add a whole team, choose **Add New Pokémon → Paste a Showdown team…**. **Copy my party** there gives you the same text for Pokémon Showdown.
+
 Drag a Pokémon onto Party or any named box, including empty ones. Drag it between its neighbors to change the order, or focus it and press Alt with an arrow key. The buttons beside its Dex number copy or delete it. Undo brings a deleted Pokémon back with its log entries. Press Escape or release outside the roster to cancel. You can also select a Pokémon and use **Location**. Choose **New box…** to create a destination and move the selected Pokémon there. **Edit box…** changes names and styles, including for empty boxes. Each run stores up to 250 boxes, including the original Box 1. Box names may use up to 32 UTF-16 code units. Only party members appear in the portrait. Copies preserve the visible team and recent timeline and start an independent edit history. Deletion moves a run to shared Trash, where anyone using this server can restore it.
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.

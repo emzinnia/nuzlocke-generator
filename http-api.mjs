@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, convertV1, importRun, newRun } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertV1, importRun, newRun, object } from "./src/api.ts";
 import { target } from "./src/library.ts";
+import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
 import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
 import { releases } from "./src/releases.ts";
@@ -146,6 +147,10 @@ export function apiMiddleware(
           throw new ApiError("Repeated spreadsheet parameter.");
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
+      if (resource === "showdown") {
+        const { writeTeam } = await import("./src/showdown.ts");
+        return reply(res, { text: writeTeam(partyMembers(run().members)) });
+      }
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "journal") return reply(res, journal(run()));
       if (resource === "access") {
@@ -180,6 +185,12 @@ export function apiMiddleware(
       }
       const { runs, skipped } = convertV1(text, readV1);
       return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
+    }
+    if (resource === "showdown") {
+      object(data, ["text"]);
+      if (typeof data.text !== "string") throw new ApiError("Supply the team as text.", 422);
+      const { readTeam } = await import("./src/showdown.ts");
+      return reply(res, readTeam(data.text, run()));
     }
     if (resource === "analysis") {
       const { analysis } = await import("./src/api-analysis.ts");

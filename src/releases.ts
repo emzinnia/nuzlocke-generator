@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.73",
+    notes: [
+      "Paste a team from Pokémon Showdown or a Pokepaste. Choose Add New Pokémon, then Paste a Showdown team.",
+      "You'll see each Pokémon before adding it. In strict mode, anything your game doesn't have is left out and listed.",
+      "Copy my party gives you your own team as Showdown text.",
+    ],
+  },
+  {
     version: "2.0.0-beta.72",
     notes: [
       "Copy or delete a Pokémon with the new buttons beside its Dex number. Undo brings a deleted one back exactly where it was.",

@@ -81,6 +81,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 | GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
@@ -96,6 +97,16 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="showdown"></a>**Showdown teams.** `writeTeam` gives the party as text for Pokémon Showdown. `readTeam` reads such text and adds nothing. Each entry in `pokemon` has a `species`, `name`, `level`, `details` and `notes`, and `skipped` lists blocks that couldn't be read. A set without a level is 100, as on Showdown. In a strict run, details the game doesn't have are left out and named in `notes`.
+
+```js
+const { pokemon } = await api.readTeam(run.id, pasted);
+for (const { notes, ...set } of pokemon) ({ run } = await api.command(run, { action: "add", ...set }));
+const text = await api.writeTeam(run.id);
+```
+
+Over HTTP, `GET` returns `{text}` and `POST` takes `{text}`. The browser API has `await readTeam(text)` and `await writeTeam()` for the open run.
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 
@@ -287,7 +298,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css` and [`sections`](#image-sections). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
-| add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
+| add | `species`, optional numeric `level`, `name`, `details` (any [catalog](#http-contract) details but `linkedId`) and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
 | set | `member` ID, `field`, `value`, and optional `link` with `linkedTo` (see [Soul Link](#soul-link)). Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
@@ -359,6 +370,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
+| `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |

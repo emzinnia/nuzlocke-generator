@@ -633,6 +633,23 @@
       <label id="roster-scope" hidden><input type="checkbox" /><span></span></label>
       <div id="pokemon-results"></div>
       <button id="custom-species" hidden></button>
+      <button type="button" id="open-showdown" aria-haspopup="dialog">Paste a Showdown team…</button>
+    </dialog>
+    <dialog id="showdown" aria-labelledby="showdown-heading">
+      <form>
+        <div class="bar">
+          <h2 id="showdown-heading">Showdown team</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <label>Team text<textarea rows="9" spellcheck="false" placeholder="Kudzu (Venusaur) (M) @ Leftovers&#10;Ability: Overgrow&#10;Level: 36&#10;Impish Nature&#10;- Razor Leaf"></textarea></label>
+        <ul id="showdown-found" aria-live="polite"></ul>
+        <label>Add to <select></select></label>
+        <small hidden>A full party sends the rest to your first box.</small>
+        <div class="form-actions">
+          <button type="button" id="copy-showdown">Copy my party</button>
+          <button class="primary" type="submit"></button>
+        </div>
+      </form>
     </dialog>
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
