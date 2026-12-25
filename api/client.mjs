@@ -3,7 +3,7 @@ const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
   info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog",
-  list: runs, create: runs, importRun: "/import", readV1: "/import/v1", get: run,
+  list: runs, create: runs, importRun: "/import", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
@@ -11,7 +11,7 @@ const paths = {
   partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "readV1", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "readV1", "readGameSave", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -98,6 +98,12 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       const found = await request(paths.readV1, new TextEncoder().encode(text));
       const bytes = (file) => Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
       return { ...found, runs: found.runs.map((r) => ({ ...r, file: bytes(r.file) })) };
+    },
+    // A save from Red to White 2: { game, fileName, boxes: { 2: "Dead" } }. Pass its file to importRun.
+    readGameSave: async (bytes, { boxes, ...options } = {}) => {
+      const query = new URLSearchParams({ ...options, ...(boxes && { boxes: JSON.stringify(boxes) }) });
+      const found = await request(paths.readGameSave + "?" + query, bytes);
+      return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
     },
     exportRun: (id) => request(path(paths.exportRun, id)),
   };

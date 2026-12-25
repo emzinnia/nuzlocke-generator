@@ -1,12 +1,13 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
 import { createRun, validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
-import { games, isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
+import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
+import type { Place } from "./game-save.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
 
@@ -119,6 +120,27 @@ export function convertV1(text: string, read: typeof import("./v1-save.ts").read
     runs: found.runs.map(({ change, ...run }) => ({ ...run, file: encodeSave(createRun(change)) })),
     skipped: found.skipped,
   };
+}
+// A save from the games themselves, as a .nuz file ready to import. `boxes` says where each
+// PC box goes, by its number. The rest go to Boxed.
+export async function convertGame(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
+  object(input, ["game", "fileName", "boxes"]);
+  const { game, fileName = "", boxes = {} } = input;
+  const { openGameSave, places } = await load();
+  if (game !== undefined && !isGame(game)) throw new ApiError("Unknown game.", 422);
+  if (typeof fileName !== "string") throw new ApiError("Supply the file name as text.", 422);
+  if (!boxes || typeof boxes !== "object") throw new ApiError("Send boxes as an object.", 422);
+  for (const [number, place] of Object.entries(boxes))
+    if (!/^([1-9]|[12]\d|3[0-2])$/.test(number) || !(places as readonly unknown[]).includes(place))
+      throw new ApiError("Send each box, 1 to 32, to " + places.join(", ") + ".", 422);
+  let save;
+  try {
+    save = await openGameSave(bytes, { game: game as Game | undefined, fileName });
+  } catch (error) {
+    throw new ApiError((error as Error).message, 422);
+  }
+  const { change, game: name, ...run } = save.read(boxes as Record<number, Place>);
+  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: save.boxes, file: encodeSave(createRun(change)) };
 }
 export function newRun(input: unknown) {
   object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);

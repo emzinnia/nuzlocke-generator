@@ -36,7 +36,7 @@
           <button id="export-run" disabled>Export save…</button>
           <button id="export-csv">Download as CSV</button>
           <button id="import-run">Import save…</button>
-          <input id="save-file" type="file" accept=".nuz,.json,application/json" hidden />
+          <input id="save-file" type="file" accept=".nuz,.json,application/json,.sav,.dsv,.srm,.sa1" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
@@ -782,6 +782,39 @@
         <div class="form-actions">
           <button type="button">Cancel</button>
           <button class="primary" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="game-save" aria-labelledby="game-save-heading">
+      <form>
+        <div class="bar">
+          <h2 id="game-save-heading">Import a game save</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <div class="choices">
+          <label>Game <select id="game-save-game"></select></label>
+          <label>Title <input id="game-save-name" maxlength="64" autocomplete="off" /></label>
+        </div>
+        <p id="game-save-summary"></p>
+        <p id="game-save-error" role="alert"></p>
+        <div id="game-save-places">
+          <label>Put every box in
+            <select id="game-save-all">
+              <option value="" disabled hidden>Choose…</option>
+              <option>Boxed</option>
+              <option>Dead</option>
+              <option>Champs</option>
+              <option value="own">Its own box</option>
+              <option value="skip">Leave out</option>
+            </select>
+          </label>
+          <ul id="game-save-boxes" tabindex="-1" aria-label="Boxes in the save"></ul>
+        </div>
+        <details><summary>What changes</summary><ul id="game-save-notes"></ul></details>
+        <label hidden>Folder <select id="game-save-folder"></select></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button class="primary" type="submit">Import</button>
         </div>
       </form>
     </dialog>

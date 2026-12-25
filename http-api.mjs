@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, convertV1, importRun, newRun, object } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
@@ -185,7 +185,7 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = path === "/import" || path === "/import/v1";
+    const binary = ["/import", "/import/v1", "/import/game"].includes(path);
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
@@ -199,6 +199,17 @@ export function apiMiddleware(
       }
       const { runs, skipped } = convertV1(text, readV1);
       return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
+    }
+    if (path === "/import/game") {
+      const { boxes, ...options } = Object.fromEntries(url.searchParams);
+      let map;
+      try {
+        if (boxes !== undefined) map = JSON.parse(boxes);
+      } catch {
+        throw new ApiError("Send boxes as JSON.", 422);
+      }
+      const found = await convertGame(bytes, { ...options, ...(map !== undefined && { boxes: map }) }, () => import("./src/game-save.ts"));
+      return reply(res, { ...found, file: Buffer.from(found.file).toString("base64") });
     }
     if (resource === "showdown") {
       object(data, ["text"]);

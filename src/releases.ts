@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.78",
+    notes: [
+      "Import a save from the games themselves, Red to White 2. Open Menu, select Import save, and choose your .sav file.",
+      "Choose where each PC box goes: Boxed, Dead, Champs, a box of its own, or left out.",
+      "Your trainer, badges, catches and Pokémon details come over too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.77",
     notes: [
       "See every encounter area and which ones you've used. Select Areas beside the Timeline heading.",
