@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.61",
+    notes: [
+      "The color picker's Types tab now uses the same type symbols as the Types field.",
+    ],
+  },
+  {
     version: "2.0.0-beta.60",
     notes: [
       "Strict mode now works in every game. Turn it on in the Game tab to see only the Pokémon, moves, abilities, items, balls and locations that game has.",
