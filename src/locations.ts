@@ -309,6 +309,19 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         heading.textContent = name;
         const summary = document.createElement("summary");
         summary.append(heading);
+        if (id === "party") {
+          const types = document.createElement("a");
+          types.href = "#team-types-dialog";
+          types.id = "team-types";
+          types.innerHTML = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM12 3v18M4 11h16"/>
+          </svg>`;
+          types.title = "Team types";
+          types.setAttribute("aria-label", "Team types");
+          types.setAttribute("aria-haspopup", "dialog");
+          summary.append(types);
+        }
         if (id !== "party" && !run.deleted) {
           const edit = document.createElement("a");
           edit.href = "#box-form";

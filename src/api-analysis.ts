@@ -14,6 +14,23 @@ import { defaultVariant, isGuided, journeyFor, progress, variants } from "./jour
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
 import { games } from "./games.ts";
+import { teamTypes } from "./team-types.ts";
+
+// Type matchups for the party, or for up to six other members. Reads only.
+export function types(run: Run, input: unknown = {}) {
+  object(input, ["party", "abilities"]);
+  const { party, abilities = true } = input;
+  if (typeof abilities !== "boolean") throw new ApiError("Abilities is true or false.", 422);
+  if (party === undefined) return teamTypes(run, undefined, abilities);
+  if (!Array.isArray(party) || party.length > 6 || new Set(party).size !== party.length)
+    throw new ApiError("Expected up to six unique member IDs.", 422);
+  const members = party.map((id) => {
+    const member = run.members.find((m) => m.id === id);
+    if (!member) throw new ApiError("Unknown party member.", 404);
+    return member;
+  });
+  return teamTypes(run, members, abilities);
+}
 
 export function analysis(run: Run, input: unknown) {
   object(input, ["step", "starter", "opponents", "gen", "party"]);

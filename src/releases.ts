@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.75",
+    notes: [
+      "See how your whole team handles every type. Select the shield beside Party.",
+      "Try a swap from your boxes and see what gets better or worse before you use it.",
+      "Abilities such as Levitate count, and you can turn that off to compare.",
+    ],
+  },
+  {
     version: "2.0.0-beta.74",
     notes: [
       "Search your Pokémon by name, species or details such as type:water or level>=30. Select ? beside the search for examples.",
