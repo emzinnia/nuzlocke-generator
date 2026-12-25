@@ -10,7 +10,7 @@ import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { encodeSave } from "./save.ts";
-import { isTheme, legacyTheme, presets } from "./themes/theme.ts";
+import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { portraitPng } from "./result.ts";
 import type { editHistory } from "./edit-history.ts";
 import type { manager } from "./manager.ts";
@@ -132,7 +132,7 @@ export function editorApi({
           legacyTheme(input))
         : input;
     if (!isTheme(value)) throw new ApiError("Unknown or invalid theme.", 422);
-    return structuredClone(value);
+    return structuredClone({ ...classic, ...value });
   }
   return {
     list: () =>

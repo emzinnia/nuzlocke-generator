@@ -7,6 +7,7 @@ import { benchGroups } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
 import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
+import { sectionMarkup } from "./sections.ts";
 import { measureRegions } from "./regions.ts";
 import styles from "./portrait.css?raw";
 import duoStyles from "./soul-link.css?raw";
@@ -148,7 +149,9 @@ async function resultImage(run: Run, t: Theme) {
   const strip = groups.length ? `<div class="bench">${groups.join("")}</div>` : "";
   const game = gameName(run);
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
+  const { above, below } = await sectionMarkup(run, t.sections ?? [], embed);
   const expanded = cards.some((c) => c.expanded);
+  const tall = expanded || !!(above || below);
   const preset =
     "@layer preset { .result{" +
     `--game-color:${games[run.game].color};` +
@@ -156,11 +159,13 @@ async function resultImage(run: Run, t: Theme) {
     "} .pokemon{grid-area:var(--row)/var(--col)}" +
     styles +
     "}";
-  const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
-    ${t.title ? heading : ""}
-    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}</div>`;
-  const height = expanded ? Math.max(1080, measure(content, preset)) : 1080;
-  return svgImage(content, preset, t.css, height);
+  const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}${above || below ? " sections" : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
+    ${t.title ? heading : ""}${above}
+    <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}${below}</div>`;
+  const height = tall ? Math.max(1080, measure(content, preset)) : 1080;
+  // Text rarely ends on a whole pixel. Fill the image to its last row.
+  const fill = tall ? preset + `@layer preset{.result.${expanded ? "expanded" : "sections"}{min-height:${height}px}}` : preset;
+  return svgImage(content, fill, t.css, height);
 }
 async function svgImage(content: string, preset: string, css: string, height: number) {
   // Keep very long journals inside canvas size limits without dropping rows.

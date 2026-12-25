@@ -271,10 +271,10 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | --- | --- | --- | --- |
 | R01 | Preview a live team, title and game while editing | Full | The portrait follows the active party and can show a run heading. |
 | R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
-| R03 | Show the trainer's identity, portrait, notes and game data in their own section | Partial | Trainer text is available through card tokens. No standalone trainer block or portrait. |
+| R03 | Show the trainer's identity, portrait, notes and game data in their own section | Full | Trainer in Style adds the portrait, name, title, ID, times and money. Notes stay out, and web portraits aren't drawn. |
 | R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
-| R05 | Render earned and unearned badges with custom checkpoint art | Missing | Badge names on a member do not render the trainer's badge strip. |
-| R06 | Display rules above, below or inside the trainer section | Missing | The result has no rules section. |
+| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style shows each guided game's badges, unearned ones faded. No custom checkpoint art. |
+| R06 | Display rules above, below or inside the trainer section | Partial | Rules in Style lists the active rules below the team. No other position. |
 | R07 | Show Boxed and custom storage sections in box order | Missing | Only visible active party members are passed to the renderer. |
 | R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Missing | Dead storage is absent from the image. |
 | R09 | Show champions with their own sprite and layout options | Missing | Champs styling affects the roster only. |
@@ -313,12 +313,12 @@ v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/journey.ts), [inde
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| N01 | Toggle run statistics on the image | Missing | Card stats describe a single Pokémon. No run summary is rendered. |
-| N02 | Calculate average levels overall and per status | Missing | No aggregate across visible members or boxes. |
+| N01 | Toggle run statistics on the image | Full | Record in Style counts Pokémon, fallen, fights, shinies and the party's average level. |
+| N02 | Calculate average levels overall and per status | Partial | Record shows the party's average level. None per box. |
 | N03 | Set a level cap and identify over-level Pokémon | Partial | Guides provide fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
 | N04 | Rank common causes of death | Missing | Causes are stored individually. |
 | N05 | Rank common Pokémon types | Missing | Matchup calculations do not count the run's types. |
-| N06 | Count shinies caught | Missing | Only per-member flags are present. |
+| N06 | Count shinies caught | Full | Record counts visible shinies. |
 | N07 | Add and remove custom statistic labels and values | Missing | No run-level stat list. |
 
 ### Editor, export and help

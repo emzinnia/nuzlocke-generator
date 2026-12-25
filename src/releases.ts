@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.71",
+    notes: [
+      "Your image can now show the whole run. In Style, under Around the team, turn on Trainer, Badges, Record or Rules.",
+      "Badges you've earned are in color, and the rest are faded.",
+      "Record counts your Pokémon, the fallen, fights won and lost, shinies and your party's average level.",
+      "The image grows to fit, so long rule lists aren't cut off.",
+    ],
+  },
+  {
     version: "2.0.0-beta.70",
     notes: [
       "Bring your runs over from the original generator. Choose Import save and pick your nuzlocke.json.",

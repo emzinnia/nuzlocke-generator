@@ -23,3 +23,4 @@ import "./team-api.mjs";
 import "./team-strict.mjs";
 import "./team-share.mjs";
 import "./team-v1-import.mjs";
+import "./team-sections.mjs";
