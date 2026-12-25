@@ -335,8 +335,8 @@ v2 · [index.html](../src/index.html), [sidebar.ts](../src/sidebar.ts), [navigat
 | E04 | Zoom, pan and reset the result | Full | Floating controls, drag, wheel, pinch, double-click and focused keyboard actions. |
 | E05 | Download the entire current image at any preview zoom | Full | Browser tests cover complete PNG output, extended party fields, custom CSS and offline edits. Missing content is tracked in R and N. |
 | E06 | Preview and save the result on a phone | Partial | Responsive panels and touch gestures exist. The dedicated mobile result view and Android download flow need device verification. |
-| E07 | Use keyboard commands across the editor | Partial | Save, undo, redo and preview navigation work. Most production actions lack global bindings, including roster navigation, moving members, file actions and dialogs. |
-| E08 | Inspect, rebind and reset keyboard shortcuts | Missing | No shortcut editor or per-binding and global resets. |
+| E07 | Use keyboard commands across the editor | Full | Production’s actions have the same keys, except Type Matchups opens Team types and Mass Editor opens Spreadsheet Mode. Areas, sidebars and Nuzlockes have keys too. |
+| E08 | Inspect, rebind and reset keyboard shortcuts | Full | **Menu → Keyboard shortcuts**, or ?, lists every key. Change one, turn it off, or reset one or all. Kept on this device. |
 | E09 | Read release notes from the version button | Full | The dialog lists v2 beta releases. |
 | E10 | View credits and attribution | Full | The menu opens credits and the fan project disclaimer. |
 | E11 | Submit a bug or feature request with an optional save attachment | Missing | No in-app report form or submission workflow. |

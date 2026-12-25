@@ -1,0 +1,56 @@
+#shortcuts {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  font-size: 13px;
+}
+#shortcuts[open] {
+  display: flex;
+  flex-direction: column;
+}
+#shortcuts > p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#shortcuts > [role="status"] {
+  min-height: 19px;
+  margin: 10px 0 0;
+  color: var(--text);
+}
+#shortcuts ul {
+  flex: 1;
+  min-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+#shortcuts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 3px 2px;
+}
+#shortcuts li + li {
+  border-top: 1px solid var(--line);
+}
+#shortcuts li span {
+  flex: 1;
+}
+#shortcuts li button {
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+#shortcuts .key {
+  min-width: 76px;
+  font-weight: 600;
+}
+#shortcuts .key[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}

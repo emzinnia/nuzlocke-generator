@@ -15,9 +15,10 @@ import { journeyGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { pokemonSuggestions } from "./pokemon-suggestions.ts";
 import { pokemonDetails } from "./pokemon-details.ts";
-import { maxLevel, maxName, maxRoster } from "./utils/pokemon.ts";
+import { maxLevel, maxName, maxRoster, openPartySlot } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
+import { shortcuts } from "./shortcuts.ts";
 import { themeSettings } from "./ui/theme.ts";
 import { gamePanel } from "./game-panel.ts";
 import { manager } from "./manager.ts";
@@ -39,6 +40,7 @@ import {
   occupied,
   valid,
   type Field,
+  locationOf,
 } from "./run.ts";
 import { stylePanel } from "./themes/panel.ts";
 import { preview, downloadPortrait } from "./result.ts";
@@ -384,6 +386,90 @@ find("#copy-member").onclick = () => {
   selectMember(id);
   roster.reveal(id);
 };
+const press = (selector: string) => () => {
+  // A script can click what a viewer can’t, or what’s hidden while no run is open.
+  const button = find<HTMLButtonElement>(selector);
+  if (!button.disabled && !button.closest("[inert], main[hidden]")) button.click();
+};
+const onRun = (act: () => void) => () => {
+  if (view && !view.run.deleted && !find("main").hidden) act();
+};
+const onEdit = (act: () => void) => onRun(() => find("#details").inert || act());
+// The next Pokémon on screen, in the order the sidebar lists them.
+function step(by: 1 | -1) {
+  const shown = [...find("#picker").querySelectorAll<HTMLButtonElement>("button[data-member]:not(.miss)")];
+  if (!shown.length) return;
+  const at = shown.findIndex((b) => b.dataset.member === view.run.members[selected]?.id);
+  const next = shown[at < 0 ? 0 : (at + by + shown.length) % shown.length];
+  panels.details.collapse(false);
+  selectMember(next.dataset.member!);
+  roster.showInBoxes(next.dataset.member!);
+}
+function shift(by: 1 | -1) {
+  const member = view.run.members[selected];
+  if (!member || roster.picker.sheet.active) return;
+  const group = rosterGroups(view.run).find((g) => g.members.includes(member))!.members;
+  const at = group.indexOf(member);
+  if (!group[at + by]) return;
+  const before = by < 0 ? group[at - 1].id : (group[at + 2]?.id ?? null);
+  client.change({ action: "order", id: crypto.randomUUID(), runId: view.run.id, member: member.id, before, base: member.versions.slot });
+}
+// The party sits above the first box.
+function shelve(by: 1 | -1) {
+  const member = view.run.members[selected];
+  if (!member) return;
+  const places = ["party", ...view.run.boxes.map((b) => b.id)];
+  const to = places[places.indexOf(locationOf(member)) + by];
+  if (!to || (to === "party" && !openPartySlot(view.run.members))) return;
+  client.change({ id: crypto.randomUUID(), runId: view.run.id, field: "slot", member: member.id, value: to === "0" ? 0 : to, base: member.versions.slot });
+  roster.showInBoxes(member.id);
+}
+const keys = shortcuts({
+  previous: onRun(() => step(-1)),
+  next: onRun(() => step(1)),
+  earlier: onEdit(() => shift(-1)),
+  later: onEdit(() => shift(1)),
+  up: onEdit(() => shelve(-1)),
+  down: onEdit(() => shelve(1)),
+  add: press("#add-pokemon"),
+  remove: onEdit(() => {
+    if (!view.run.members[selected]) return;
+    panels.details.collapse(false);
+    editor.roster();
+    remove.focus();
+    remove.click();
+  }),
+  search: onEdit(() => {
+    panels.details.collapse(false);
+    editor.roster();
+    find("#roster-search input").focus();
+  }),
+  types: press("#team-types"),
+  sheet: press("#sheet"),
+  areas: press("#open-areas"),
+  timeline: onRun(() => panels.timeline.collapse(!panels.timeline.state.collapsed)),
+  sidebars: onRun(() => {
+    const open = !panels.details.state.collapsed || !panels.timeline.state.collapsed;
+    for (const panel of Object.values(panels)) panel.collapse(open);
+  }),
+  image: press("#download"),
+  save: press("#save-run"),
+  import: press("#import-run"),
+  export: press("#export-run"),
+  create: press("#new-run"),
+  library: press("#browse"),
+  appearance() {
+    const { current } = appearance;
+    const dark = current === "dark" || (current === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    appearance.save(dark ? "light" : "dark");
+  },
+  releases: press("#version"),
+  shortcuts: () => keys.open(),
+});
+find("#open-shortcuts").onclick = () => {
+  find("#menu").hidePopover();
+  keys.open();
+};
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display, edits.local);
@@ -419,7 +505,7 @@ session(
     if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown,
+        shortcuts: keys, library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown,
         current: () => view,
         keep: () => keepConflict,
       }),

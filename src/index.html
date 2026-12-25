@@ -41,6 +41,7 @@
           <input id="save-file" type="file" accept=".nuz,.json,application/json,.sav,.dsv,.srm,.sa1" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
+          <button id="open-shortcuts" aria-haspopup="dialog" aria-controls="shortcuts">Keyboard shortcuts</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
         </div>
         <button id="stream-badge" aria-haspopup="dialog" aria-controls="stream" hidden></button>
@@ -794,6 +795,18 @@
           <button class="primary" type="submit"></button>
         </div>
       </form>
+    </dialog>
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="bar">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>These work when you’re not typing. Select a key to change it. They’re kept on this device.</p>
+      <ul></ul>
+      <p role="status"></p>
+      <div class="form-actions">
+        <button id="reset-shortcuts" type="button">Reset all</button>
+      </div>
     </dialog>
     <dialog id="v1-text" aria-labelledby="v1-text-title">
       <form>
