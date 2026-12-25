@@ -1,4 +1,4 @@
-import { checkpointsFor, defaultIcon, maxCheckpoint, withCheckpoint, writeCheckpoints, type Checkpoint, type Line } from "./checkpoints.ts";
+import { checkpointsFor, defaultIcon, maxCheckpoint, moveCheckpoint, withCheckpoint, writeCheckpoints, type Checkpoint, type Line } from "./checkpoints.ts";
 import { games } from "./games.ts";
 import { awardName, isGuided, journeyFor } from "./journey.ts";
 import { awardIcon, checkpointIcon, iconNames } from "./red/icons.ts";
@@ -22,6 +22,7 @@ export function checkpointsDialog(client: () => Client) {
   const fill = dialog.querySelector<HTMLButtonElement>("#fill-checkpoints")!;
   input.maxLength = maxCheckpoint;
   let run: Run;
+  const status = dialog.querySelector<HTMLElement>("[role=status]")!;
   let choosing = "";
   let shown = "";
 
@@ -42,6 +43,99 @@ export function checkpointsDialog(client: () => Client) {
   }
   const set = (c: Checkpoint, change?: Partial<Line>) => save(withCheckpoint(run, c.name, change));
 
+  function move(c: Checkpoint, to: number) {
+    const all = checkpointsFor(run);
+    const from = all.findIndex((other) => other.name === c.name);
+    to = Math.max(0, Math.min(to, all.length - 1));
+    if (from < 0 || to === from || !save(moveCheckpoint(run, c.name, to))) return;
+    status.textContent = `${c.name}, ${to + 1} of ${all.length}`;
+    grip(c.name)?.scrollIntoView({ block: "nearest" });
+  }
+  const grip = (name: string) => [...list.querySelectorAll<HTMLElement>(".grip")].find((el) => el.ariaLabel === "Move " + name);
+
+  // Drag by the handle, or use the arrow keys on it.
+  function handle(c: Checkpoint, line: HTMLElement) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "grip";
+    button.ariaLabel = "Move " + c.name;
+    button.title = "Drag, or use the arrow keys";
+    button.onkeydown = (e) => {
+      const from = checkpointsFor(run).findIndex((other) => other.name === c.name);
+      const to = { ArrowUp: from - 1, ArrowDown: from + 1, Home: 0, End: Infinity }[e.key];
+      if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      move(c, to);
+    };
+    button.onpointerdown = (start) => {
+      if (!start.isPrimary || start.button !== 0) return;
+      const rows = [...list.querySelectorAll<HTMLElement>("li:not(.icons)")];
+      const from = rows.indexOf(line);
+      const top = list.scrollTop;
+      let y = start.clientY;
+      let to = from;
+      let dragging = false;
+      button.setPointerCapture(start.pointerId);
+      const clear = () => rows.forEach((row) => delete row.dataset.drop);
+      const stop = () => {
+        dragging = false;
+        clear();
+        line.classList.remove("dragging");
+        line.style.translate = "";
+        button.onpointermove = button.onpointerup = button.onlostpointercapture = dialog.oncancel = null;
+      };
+      const follow = () => {
+        line.style.translate = `0 ${y - start.clientY + list.scrollTop - top}px`;
+        clear();
+        // The row whose middle the pointer has passed.
+        const others = rows.filter((row) => row !== line);
+        const next = others.findIndex((row) => {
+          const box = row.getBoundingClientRect();
+          return y < box.top + box.height / 2;
+        });
+        to = next < 0 ? others.length : next;
+        if (to !== from) rows[to].dataset.drop = to < from ? "before" : "after";
+      };
+      // Near an edge, a long list scrolls under the pointer.
+      const scroll = () => {
+        if (!dragging || !line.isConnected) return;
+        const box = list.getBoundingClientRect();
+        const by = y < box.top + 28 ? -6 : y > box.bottom - 28 ? 6 : 0;
+        const before = list.scrollTop;
+        if (by) list.scrollTop = Math.max(0, Math.min(before + by, height - list.clientHeight));
+        if (list.scrollTop !== before) follow();
+        requestAnimationFrame(scroll);
+      };
+      // Measured first, as the dragged row can stretch the list.
+      const height = list.scrollHeight;
+      button.onpointermove = (e) => {
+        if (e.pointerId !== start.pointerId) return;
+        y = e.clientY;
+        if (!dragging) {
+          if (Math.abs(y - start.clientY) < 4) return;
+          dragging = true;
+          line.classList.add("dragging");
+          requestAnimationFrame(scroll);
+        }
+        follow();
+      };
+      button.onpointerup = (e) => {
+        if (e.pointerId !== start.pointerId) return;
+        const moved = dragging && to !== from;
+        stop();
+        if (moved) move(c, to);
+      };
+      button.onlostpointercapture = stop;
+      // Escape puts it back rather than closing the list.
+      dialog.oncancel = (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        stop();
+      };
+    };
+    return button;
+  }
   function icons(c: Checkpoint) {
     const row = document.createElement("li");
     row.className = "icons";
@@ -104,7 +198,7 @@ export function checkpointsDialog(client: () => Client) {
     remove.textContent = "Remove";
     remove.ariaLabel = "Remove " + c.name;
     remove.onclick = () => set(c);
-    line.append(pick, name, remove);
+    line.append(pick, name, remove, handle(c, line));
     return choosing === c.name ? [line, icons(c)] : [line];
   }
   function paint() {
@@ -136,7 +230,7 @@ export function checkpointsDialog(client: () => Client) {
   dialog.querySelector<HTMLButtonElement>(".close")!.onclick = () => dialog.close();
   document.querySelector<HTMLButtonElement>("#edit-checkpoints")!.onclick = () => {
     if (run.deleted) return;
-    choosing = error.textContent = "";
+    choosing = error.textContent = status.textContent = "";
     paint();
     dialog.showModal();
   };

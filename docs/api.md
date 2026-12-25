@@ -140,7 +140,7 @@ Add or hide areas through `trainer`, one name on each line. Each command replace
 
 The browser API has `areas(options)`.
 
-<a id="checkpoints"></a>**Checkpoints.** `checkpoints` lists the game's badges, then the run's own. Each has a `name`, `earned`, and `custom` and `corrected` flags. Badges add the `step` that awards them. Your own can have an `icon`.
+<a id="checkpoints"></a>**Checkpoints.** `checkpoints` lists the game's badges and the run's own, in the order shown. Each has a `name`, `earned`, and `custom` and `corrected` flags. Badges add the `step` that awards them. Your own can have an `icon`.
 
 Set them through `trainer`, one on each line as `[x] Name | icon`. The mark and icon are optional. A line with a badge's name says whether it was earned, whatever the timeline says. The command replaces the whole list:
 
@@ -148,6 +148,8 @@ Set them through `trainer`, one on each line as `[x] Name | icon`. The mark and 
 const value = "[x] Boulder Badge\n[ ] Beat it with no items | legend-ribbon";
 ({ run } = await api.command(run, { action: "trainer", key: "checkpoints", value }));
 ```
+
+Your own come after the badges. To put one among them, name every badge in the list, using `[-] Name` for a badge that should keep following the timeline. Your own then go where the list has them, and badges stay in the game's order. For example, in a game with two badges, `"[-] First Badge\n[ ] Beat the rival\n[-] Second Badge"` puts the rival between them.
 
 An icon is the name of a file in `src/img/checkpoints`, without its ending. Corrections change `earned` in the guide and which badges the image fades. They don't change the next fight or its cap, which follow the timeline.
 

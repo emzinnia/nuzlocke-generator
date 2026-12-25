@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.89",
+    notes: [
+      "Put your own checkpoints in any order, including between badges. Drag them by the handle in Trainer → Checkpoints, or use the arrow keys on it.",
+      "The order shows in the result image, and v1 saves keep theirs.",
+    ],
+  },
+  {
     version: "2.0.0-beta.88",
     notes: [
       "See how every type does against every other. Open Team types and select Full chart.",

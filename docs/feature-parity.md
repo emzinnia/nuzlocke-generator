@@ -151,7 +151,7 @@ v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.t
 | T04 | Use built-in trainer portraits | Partial | Ten of eleven production keywords are available. Sun is missing. |
 | T05 | Track the game's badges or other checkpoints | Full | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games can start from their base region’s set. |
 | T06 | Check and uncheck individual trainer milestones independently | Full | **Trainer → Checkpoints** checks or unchecks any badge without touching the log. |
-| T07 | Create, rename and remove custom checkpoints | Full | Add, rename and remove checkpoints of your own. |
+| T07 | Create, rename and remove custom checkpoints | Full | Add, rename, reorder and remove checkpoints of your own. |
 | T08 | Select checkpoint art from the badge library, URL or device | Partial | Choose from the badge and ribbon art. Pictures from the web or a device aren’t supported. |
 | T09 | Award checkpoints to a particular Pokémon | Partial | A Pokémon’s Badges and Milestones suggest the run’s checkpoints, but store text. |
 

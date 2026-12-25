@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { checkpointsFor, moveCheckpoint } from "../src/checkpoints.ts";
 import { games } from "../src/games.ts";
 import { journeyFor } from "../src/journey.ts";
 import { createRun } from "../src/library.ts";
@@ -79,4 +80,12 @@ test("clashing box names, an empty run and what stays behind are handled", () =>
   const empty = JSON.parse(writeV1(make("red")).text);
   for (const key of ["pokemon", "checkpoints", "rules", "stats", "customAreas", "excludedAreas", "customTypes", "customMoveMap", "history"]) assert(Array.isArray(empty[key]), key);
   assert.equal(empty.style.statsOptions.levelCap, false);
+});
+test("a checkpoint placed between badges keeps its place in v1 and back", () => {
+  const run = make("firered", {}, { trainer: { checkpoints: "[x] Rival | legend-ribbon\n[ ] Goal | champion-ribbon" } });
+  run.trainer = { checkpoints: moveCheckpoint(run, "Rival", 2) };
+  assert.equal(JSON.parse(writeV1(run).text).checkpoints[2].name, "Rival");
+  const { run: got } = back(run);
+  assert.equal(got.trainer.checkpoints, run.trainer.checkpoints);
+  assert.deepEqual(checkpointsFor(got), checkpointsFor(run));
 });

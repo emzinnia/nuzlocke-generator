@@ -56,3 +56,56 @@ test("checkpoints correct badges, take goals of your own and reach other tabs", 
   // Their pictures load, both here and in the result image.
   assert(await p.locator("#checkpoint-strip img").evaluateAll((all) => Promise.all(all.map((i) => i.decode().then(() => i.naturalWidth > 0))).then((ok) => ok.every(Boolean))));
 });
+
+test("your own checkpoints drag between badges, move by keyboard and stay put for other tabs", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ title: "Order", game: "emerald", trainer: { checkpoints: "[ ] Rival\n[ ] Goal" } }));
+  await p.waitForFunction(() => window.nuzlocke.v1.get().title === "Order");
+  await p.getByRole("tab", { name: "Trainer" }).click();
+  await p.getByRole("button", { name: "Edit checkpoints" }).click();
+  const dialog = p.getByRole("dialog", { name: "Checkpoints" });
+  const names = () => p.evaluate(() => window.nuzlocke.v1.checkpoints().checkpoints.map((c) => c.name));
+  const at = async (name) => (await names()).indexOf(name);
+  assert.equal(await dialog.getByRole("button", { name: /^Move / }).count(), 2);
+
+  const drag = async (name, onto, drop = true) => {
+    const grip = dialog.getByRole("button", { name: "Move " + name, exact: true });
+    await grip.scrollIntoViewIfNeeded();
+    const from = await grip.boundingBox();
+    const to = await dialog.getByRole("listitem").filter({ hasText: onto }).boundingBox();
+    await p.mouse.move(from.x + 10, from.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(from.x + 10, to.y + 4, { steps: 8 });
+    if (drop) await p.mouse.up();
+  };
+  await drag("Rival", "Heat Badge");
+  assert.equal(await at("Rival"), 3);
+  assert.equal(await p.locator("#checkpoint-strip img").nth(3).getAttribute("title"), "Rival");
+  // Escape puts it back and leaves the list open.
+  await drag("Rival", "Stone Badge", false);
+  assert.equal(await dialog.locator(".dragging").count(), 1);
+  await p.keyboard.press("Escape");
+  await p.mouse.up();
+  assert.equal(await dialog.locator(".dragging, [data-drop]").count(), 0);
+  assert.deepEqual([await at("Rival"), await dialog.isVisible()], [3, true]);
+
+  const grip = dialog.getByRole("button", { name: "Move Goal", exact: true });
+  await grip.focus();
+  await p.keyboard.press("Home");
+  await p.keyboard.press("ArrowDown");
+  assert.equal(await at("Goal"), 1);
+  assert(await grip.evaluate((el) => el === document.activeElement));
+  assert.equal(await dialog.getByRole("status").textContent(), "Goal, 2 of 10");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await synced(p);
+  const want = await names();
+  const id = await p.evaluate(() => window.nuzlocke.v1.get().id);
+  await other.waitForFunction(({ id, want }) => {
+    const run = window.nuzlocke.v1.get(id);
+    return run?.trainer?.checkpoints.split("\n").map((l) => l.slice(4)).join() === want.join();
+  }, { id, want });
+  await p.locator("#undo").click();
+  await p.waitForFunction(() => window.nuzlocke.v1.checkpoints().checkpoints[0].name === "Goal");
+});
