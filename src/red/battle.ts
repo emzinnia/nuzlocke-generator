@@ -4,6 +4,7 @@ import {
   battleRules,
   laterMove,
   laterPokemon,
+  megaForme,
   levelMoves,
   laterHit,
   typeFactor,
@@ -11,6 +12,7 @@ import {
   type Rules,
   type Gen,
 } from "../battle/generations.ts";
+import { setsAt } from "../battle/sets.ts";
 import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
@@ -70,7 +72,7 @@ export function moveInfo(name: string, rules: Rules = battleRules("red")) {
       : "Physical";
   return { ...move, kind };
 }
-type Input = { species: string; level: number; name?: string; details?: Details };
+type Input = { species: string; level: number; name?: string; details?: Details; forme?: string };
 export function combatant(input: Input, trainer = false, rules: Rules = battleRules("red")) {
   const { level, details: d } = input;
   const entry = species.get(searchKey(input.species));
@@ -84,7 +86,7 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
       return {
         ...input,
         rules,
-        ...laterPokemon(input, rules),
+        ...laterPokemon(input, rules, trainer),
         statNames: modernStats,
         moves,
         estimatedMoves: !recorded.length && moves.length > 0,
@@ -120,13 +122,29 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
 }
 export type Combatant = ReturnType<typeof combatant>;
 export function opponentTeam(step: string, starter: string, game: Game = "red") {
-  // Blue and Green share Red's trainers. Elsewhere, moves come from what each level teaches.
-  const known = game === "red" || game === "blue" || game === "green";
+  // Blue and Green share Red's trainers, whose moves follow their levels apart from one each.
+  const kanto = game === "red" || game === "blue" || game === "green";
   const rules = battleRules(game);
+  const gear = kanto ? [] : setsAt(game, step, starter);
   return teamAt(journeyFor(game), step, starter).map(({ species, level }, i) => {
     const { form, ...input } = { ...splitForm(species), level };
-    const mon = combatant({ ...input, ...(form && { details: { form } }) }, known, rules);
-    if (!known) return mon;
+    const { moves = [], ability, item, forme } = gear[i] ?? {};
+    const details: Details = {
+      ...(form && { form }),
+      ...(ability && { ability }),
+      ...(item && { item }),
+      ...Object.fromEntries(moves.map((name, slot) => ["move" + (slot + 1), name])),
+    };
+    const mon = combatant(
+      {
+        ...input,
+        ...(Object.keys(details).length && { details }),
+        forme: forme ?? (rules.gen > 5 ? megaForme(input.species, item, rules) : undefined),
+      },
+      true,
+      rules,
+    );
+    if (!kanto) return mon;
     const special =
       step === "Champion"
         ? i === 0

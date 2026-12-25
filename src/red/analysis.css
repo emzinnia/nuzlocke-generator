@@ -74,6 +74,9 @@
   min-width: 0;
   container-type: inline-size;
 }
+.coverage-board .verdict {
+  margin: 0 0 12px;
+}
 .coverage-mode {
   display: flex;
   gap: 2px;
@@ -174,6 +177,24 @@
 }
 .team-grid [data-factor="0"] {
   background: color-mix(in srgb, var(--resist) 18%, var(--surface));
+}
+.team-grid [data-result="safe"],
+.team-grid [data-result="wins"] {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 13%, var(--surface));
+}
+.team-grid [data-result="safe"] {
+  background: color-mix(in srgb, var(--good) 24%, var(--surface));
+}
+.team-grid [data-result="fatal"] {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 18%, var(--surface));
+}
+.team-grid [data-result="loses"] {
+  color: var(--muted);
+}
+.fighter .extras {
+  margin-top: 6px;
 }
 .bench {
   grid-area: bench;

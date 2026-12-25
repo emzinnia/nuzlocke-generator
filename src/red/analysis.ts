@@ -1,10 +1,9 @@
-import { displayMember } from "../game-schema.ts";
 import { tint } from "../utils/type-color.ts";
 import { scoutControls } from "../battle/scout.ts";
-import { partyMembers } from "../utils/pokemon.ts";
-import { typeList } from "../battle/generations.ts";
+import { allies, planFor, type Ally } from "../battle/team.ts";
+import { beaten, speed as speedOf, type Plan, type Race } from "../battle/plan.ts";
+import { battleRules, typeList } from "../battle/generations.ts";
 import {
-  combatant,
   coverage,
   hitRange,
   strongestHit,
@@ -25,8 +24,22 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, label = "", className
   node.textContent = label;
   return node;
 }
+// "Gardevoir-Mega" reads as "Mega Gardevoir".
+const formeName = (m: Combatant) =>
+  m.forme ? m.forme.replace(/^(.+)-(Mega|Primal|Ultra)(?:-([XY]))?$/, (_, name, kind, end) => [kind, name, end].filter(Boolean).join(" ")) : m.species;
 const title = (m: Combatant) =>
-  [m.name !== m.species ? m.name : null, m.species, "Lv. " + m.level].filter(Boolean).join(" · ");
+  [m.name !== m.species ? m.name : null, formeName(m), "Lv. " + m.level].filter(Boolean).join(" · ");
+const times = (n: number) => (n === 1 ? "one hit" : n + " hits");
+// What happens at worst when these two meet, in a sentence.
+export function describeRace(race: Race, mine: string, foe: string) {
+  if (beaten(race))
+    return `${mine} wins in ${times(race.turns!)} with ${race.move}, losing ${race.cost ? "at most " + race.cost + "%" : "no health"}.`;
+  if (race.survives === 1) return `${foe} can KO ${mine} in one hit with ${race.answer}.`;
+  if (race.result === "risky") return `${mine} usually wins with ${race.move}, but not with bad rolls.`;
+  return race.move
+    ? `${mine} needs ${times(race.turns!)} and can fall in ${times(race.survives!)}.`
+    : `${mine} has no rated attack.`;
+}
 const factorText = (n?: number) => (n === undefined ? "—" : n + "×");
 
 function tag(type: string) {
@@ -67,14 +80,16 @@ function identity(mon?: Combatant) {
       "small",
       (mon.name && mon.name !== mon.species ? mon.species + " · " : "") + "Lv. " + mon.level,
     ),
-    el("strong", mon.name || mon.species),
+    el("strong", mon.name && mon.name !== mon.species ? mon.name : formeName(mon)),
     pills,
   );
+  const extras = [mon.details?.ability, mon.details?.item].filter(Boolean);
+  if (extras.length) label.append(el("small", extras.join(" · "), "extras"));
   side.append(label, icon(mon, true));
   return side;
 }
 function speed(a: Combatant, b: Combatant) {
-  const delta = Number(a.stats[3].value) - Number(b.stats[3].value);
+  const delta = (speedOf(a) ?? NaN) - (speedOf(b) ?? NaN);
   if (!Number.isFinite(delta)) return "Unknown";
   return delta === 0 ? "Tie" : delta > 0 ? "Faster" : "Slower";
 }
@@ -176,7 +191,7 @@ function defenses(mon: Combatant) {
 }
 function outlook(left: Combatant, right: Combatant) {
   const line = el("div", "", "outlook");
-  const diff = Number(left.stats[3].value) - Number(right.stats[3].value);
+  const diff = (speedOf(left) ?? NaN) - (speedOf(right) ?? NaN);
   if (Number.isFinite(diff))
     line.append(
       el(
@@ -223,20 +238,27 @@ function duel(left: Combatant | undefined, right: Combatant, open: boolean) {
   defense.append(el("summary", "Defensive type matchups"), sides);
   return [pair, ...(left ? [outlook(left, right)] : []), statBars(left, right), profiles, defense];
 }
-type Ally = Combatant & { id: string };
-function options(party: Ally[], foe: Combatant, choose: (id: string) => void) {
+const results = ["safe", "wins", "risky", "loses"];
+function options(party: Ally[], foe: Combatant, races: Race[], choose: (id: string) => void) {
   const block = el("div", "", "bench");
   block.append(el("h3", "Against " + foe.species));
   const head = el("div", "", "switch-row");
   head.append(...["Strongest hit", "Deal", "Take", "Speed"].map((t) => el("small", t)));
   block.append(head);
-  const rows = party.map((mon) => ({
+  const rows = party.map((mon, i) => ({
     mon,
+    race: races[i],
     out: strongestHit(mon, foe),
     incoming: strongestHit(foe, mon),
   }));
-  rows.sort((a, b) => (b.out?.max ?? -1) - (a.out?.max ?? -1));
-  for (const { mon, out, incoming } of rows) {
+  // Safest first.
+  rows.sort(
+    (a, b) =>
+      results.indexOf(a.race.result) - results.indexOf(b.race.result) ||
+      (a.race.cost ?? 0) - (b.race.cost ?? 0) ||
+      (b.out?.max ?? -1) - (a.out?.max ?? -1),
+  );
+  for (const { mon, race, out, incoming } of rows) {
     const row = el("button", "", "switch-row");
     row.dataset.id = mon.id;
     const label = el("span", mon.name || mon.species);
@@ -246,14 +268,67 @@ function options(party: Ally[], foe: Combatant, choose: (id: string) => void) {
     if (out && out.max >= out.hp) dealt.className = "edge";
     if (incoming && incoming.max >= incoming.hp) taken.className = "risk";
     row.append(label, dealt, taken, el("span", speed(mon, foe)));
-    row.dataset.tooltip =
-      title(mon) +
-      " · " +
-      (incoming ? incoming.name + " deals " + range(incoming) : "No rated incoming hit");
+    row.dataset.result = race.result;
+    row.dataset.tooltip = describeRace(race, mon.name || mon.species, foe.species);
     row.onclick = () => choose(mon.id);
     block.append(row);
   }
   return block;
+}
+const names = (list: string[]) =>
+  list.length < 3 ? list.join(" and ") : list.slice(0, -1).join(", ") + " and " + list.at(-1);
+const called = (m: Combatant) => m.name || m.species;
+// How ready the party is, who to watch, and who could come off the bench.
+export function verdict(plan: Plan, party: Combatant[], foes: Combatant[], bench: Combatant[]) {
+  const box = el("div", "", "verdict");
+  if (!party.length) return box;
+  const all = plan.covered === foes.length;
+  const head = el("strong", all ? "Your party can beat every opponent" : `Your party can beat ${plan.covered} of ${foes.length}`);
+  box.dataset.ready = String(all);
+  box.append(head);
+  const deadly = plan.opponents.filter((o) => o.oneShots.length).sort((a, b) => b.oneShots.length - a.oneShots.length);
+  const [fatal] = deadly;
+  const others = deadly.length < 2 ? "" : deadly.length === 2 ? " Another opponent has a one-hit KO too." : ` ${deadly.length - 1} others have one-hit KOs too.`;
+  if (fatal)
+    box.append(
+      el(
+        "p",
+        fatal.oneShots.length === party.length && party.length > 1
+          ? `Their ${formeName(foes[fatal.opponent])} can KO anyone in your party in one hit.${others}`
+          : `Their ${formeName(foes[fatal.opponent])} can KO ${names(fatal.oneShots.map((i) => called(party[i])))} in one hit.${others}`,
+        "risk",
+      ),
+    );
+  for (const { bench: index, covers } of plan.bench.slice(0, 2)) {
+    const mon = bench[index];
+    box.append(
+      el("p", `${called(mon)} from your boxes beats ${names(covers.map((c) => foes[c.opponent].species))} at Lv. ${mon.level}.`, "edge"),
+    );
+  }
+  return box;
+}
+// The same plan beside the fight in the timeline: a verdict, then the best answer to each opponent.
+export function fightNotes(run: Run, step: string, choice: string, summary: HTMLElement, rows: HTMLElement[]) {
+  const rules = battleRules(run.game);
+  const party = allies(run, rules);
+  const foes = opponentTeam(step, choice, run.game);
+  if (!party.length || foes.length !== rows.length) return;
+  const { bench, plan } = planFor(run, party, foes, rules);
+  summary.replaceChildren(...verdict(plan, party, foes, bench).childNodes);
+  summary.dataset.ready = String(plan.covered === foes.length);
+  for (const [i, { best }] of plan.opponents.entries()) {
+    const mine = best && party[best.member];
+    const note = el("small", "", "answer");
+    if (!best || !mine) continue;
+    note.dataset.result = best.result;
+    note.textContent = beaten(best)
+      ? `${called(mine)} · ${best.turns === 1 ? "1 hit" : best.turns + " hits"}, −${best.cost}%`
+      : best.result === "risky"
+        ? `${called(mine)} · risky`
+        : "No safe answer";
+    note.dataset.tooltip = describeRace(best, called(mine), formeName(foes[i]));
+    rows[i].querySelector("span")!.append(note);
+  }
 }
 export function analysisPanel(
   dialog: HTMLDialogElement,
@@ -265,8 +340,9 @@ export function analysisPanel(
   const portrait = dialog.querySelector<HTMLElement>(".trainer-face")!;
   let selected = "",
     target = 0,
-    incoming = false;
+    view: "result" | "deal" | "take" = "result";
   let party: Ally[] = [];
+  let plan: Plan;
   let fixedStarter: string | undefined;
   let run: Run;
   let listed: Game | undefined;
@@ -314,13 +390,12 @@ export function analysisPanel(
     portrait.hidden = !face;
     starter.hidden = !choices.length || known;
     portrait.replaceChildren(...(face ? [face] : []));
-    party = partyMembers(run.members).map((m) => ({
-      ...combatant(displayMember(run, m), false, scout.rules),
-      id: m.id,
-    }));
+    party = allies(run, scout.rules);
     const team = guided
       ? opponentTeam(step, known ? fixedStarter! : starter.value, run.game)
       : scout.team();
+    const planned = planFor(run, party, team, scout.rules);
+    plan = planned.plan;
     if (target >= team.length) target = 0;
     if (!party.some((m) => m.id === selected)) selected = party[0]?.id ?? "";
     const board = el("div", "", "coverage-board");
@@ -328,8 +403,8 @@ export function analysisPanel(
     const grid = el("div", "", "team-grid");
     grid.style.setProperty("--count", String(team.length));
     const detail = el("div", "", "duel");
-    const hint = el("small", "Highest type multiplier per pair. Select a matchup.");
-    if (party.length) board.append(controls);
+    const hint = el("small");
+    if (party.length) board.append(verdict(plan, party, team, planned.bench), controls);
     board.append(grid);
     if (party.length) board.append(hint);
     const note = el(
@@ -339,7 +414,7 @@ export function analysisPanel(
       ["xd", "colosseum"].includes(run.game)
         ? "Standard generation approximation. "
         : "") +
-        "Estimated damage per hit, capped at full HP. Excludes boosts, counters and fixed damage. ≈ marks estimated stats.",
+        "Worst case for you: your lowest damage against their highest, from full HP, without critical hits, boosts, status or weather. Trainers’ IVs are assumed perfect from Gen III. ≈ marks estimated stats.",
       "assumptions",
     );
     content.classList.toggle("scouting", !party.length);
@@ -360,7 +435,7 @@ export function analysisPanel(
         active = target;
         content.querySelector(".bench")?.remove();
         content.insertBefore(
-          options(party, team[target], (id) => {
+          options(party, team[target], plan.races.map((row) => row[target]), (id) => {
             selected = id;
             compare();
           }),
@@ -385,23 +460,36 @@ export function analysisPanel(
     }
     function draw() {
       cells.length = sprites.length = 0;
+      const incoming = view === "take";
       grid.dataset.incoming = String(incoming);
+      hint.textContent =
+        view === "result"
+          ? "Hits to win at worst · ~ depends on rolls · ✕ KO’d in one hit"
+          : "Highest type multiplier per pair. Select a matchup.";
       grid.replaceChildren(el("small", party.length ? "Your party" : "Opponent"));
       team.forEach((m, j) => pick(m, () => (target = j)));
-      for (const a of party) {
+      for (const [i, a] of party.entries()) {
         pick(a, () => (selected = a.id), true);
         team.forEach((b, j) => {
           const from = incoming ? b : a,
             to = incoming ? a : b;
-          const best = coverage(from, to);
-          const cell = el("button", factorText(best?.factor), "match-cell");
-          cell.dataset.factor = String(best?.factor);
-          cell.ariaLabel =
-            title(from) +
-            " vs. " +
-            title(to) +
-            " · " +
-            (best ? best.name + " " + factorText(best.factor) : "No rated attack");
+          const cell = el("button", "", "match-cell");
+          if (view === "result") {
+            const race = plan.races[i][j];
+            cell.textContent = beaten(race) ? String(race.turns) : race.result === "risky" ? "~" : race.survives === 1 ? "✕" : "–";
+            cell.dataset.result = race.survives === 1 && !beaten(race) ? "fatal" : race.result;
+            cell.ariaLabel = title(a) + " vs. " + title(b) + " · " + describeRace(race, a.name || a.species, b.species);
+          } else {
+            const best = coverage(from, to);
+            cell.textContent = factorText(best?.factor);
+            cell.dataset.factor = String(best?.factor);
+            cell.ariaLabel =
+              title(from) +
+              " vs. " +
+              title(to) +
+              " · " +
+              (best ? best.name + " " + factorText(best.factor) : "No rated attack");
+          }
           cell.dataset.tooltip = "";
           cell.onclick = () => {
             selected = a.id;
@@ -414,11 +502,15 @@ export function analysisPanel(
       }
       compare();
     }
-    for (const [i, label] of ["Your attacks", "Their attacks"].entries()) {
+    for (const [key, label] of [
+      ["result", "Matchups"],
+      ["deal", "Your attacks"],
+      ["take", "Their attacks"],
+    ] as const) {
       const button = el("button", label);
-      button.ariaPressed = String(incoming === !!i);
+      button.ariaPressed = String(view === key);
       button.onclick = () => {
-        incoming = !!i;
+        view = key;
         for (const child of controls.children) child.ariaPressed = String(child === button);
         draw();
       };
@@ -444,7 +536,7 @@ export function analysisPanel(
         "";
     }
     target = 0;
-    incoming = false;
+    view = "result";
     selected = "";
     update(next, knownStarter);
     dialog.showModal();

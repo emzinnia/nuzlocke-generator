@@ -19,14 +19,20 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   assert.match(await panel.locator(".pair").innerText(), /Bulbasaur[\s\S]*Onix/);
   assert.match(await panel.innerText(), /Bide/);
   assert.match(await panel.innerText(), /estimated/);
+  assert.match(await panel.locator(".verdict").innerText(), /Your party can beat/);
+  assert.match(await cells.first().getAttribute("aria-label"), /wins in|KO|needs|usually wins/);
   assert.equal(await panel.locator(".stat-track").count(), 10);
   await panel.locator(".fighter img").evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   assert.equal(await panel.locator('.fighter img[src^="/portraits/"]').count(), 2);
-  await panel.locator(".bench button").first().click();
+  const butterfree = await p.evaluate(
+    () => window.nuzlocke.v1.get().members.find((m) => m.species === "Butterfree").id,
+  );
+  await panel.locator(`.bench button[data-id="${butterfree}"]`).click();
   assert.match(await panel.locator(".pair").innerText(), /Butterfree/);
   assert.match(await panel.locator(".move-impact").first().innerText(), /22–27%/);
   await panel.locator("summary").click();
   assert.match(await panel.locator("details").innerText(), /4×/);
+  await panel.getByText("Your attacks").click();
   await other.getByRole("tab", { name: "Battle" }).click();
   await other.locator("#move-input").fill("Surf");
   await other.locator("#move-input").press("Enter");
@@ -158,4 +164,24 @@ test("A small box can be the opposing team outside Red without moving its member
   assert.match(await p.locator(".pair").innerText(), /Pikachu/);
   await p.locator("#close-analysis").click();
   assert.equal(await p.locator("#slot").inputValue(), "0");
+});
+
+test("The timeline shows a plan for the next fight and follows the party", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Emerald" });
+    api.command({ action: "add", species: "Shroomish", level: 22 });
+  });
+  await p.locator("#stop").selectOption("Wattson");
+  const answers = p.locator("#stage-info .answer");
+  await answers.nth(3).waitFor();
+  const verdict = p.locator("#stage-info .verdict");
+  assert.match(await verdict.innerText(), /beat \d of 4/);
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "add", species: "Marshtomp", level: 26 }));
+  await answers.filter({ hasText: "Marshtomp" }).nth(3).waitFor();
+  assert.match(await verdict.innerText(), /beat every opponent/);
+  const plan = await p.evaluate(() => window.nuzlocke.v1.analysis({ step: "Wattson" }));
+  assert.equal(plan.plan.covered, 4);
+  assert.deepEqual(plan.opponents[3].moves.map((m) => m.name), ["Quick Attack", "Thunder Wave", "Shock Wave", "Howl"]);
 });

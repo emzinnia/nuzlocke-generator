@@ -66,12 +66,24 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
-| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways. Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 | GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
 
 Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Gameplay writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
+
+<a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky` or `loses`, assuming the worst rolls for your party. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
+
+```js
+const { party, opponents, plan } = await api.analysis(run.id, { step: "Brock" });
+plan.covered; // Opponents someone in the party beats
+plan.opponents[0]; // { opponent: 0, best: { member, ...race }, oneShots: [member, …] }
+plan.threats; // Opponent indices nobody beats, most dangerous first
+plan.bench; // Up to three boxed Pokémon that beat a threat: { id, name, species, level, covers }
+```
+
+See [battle estimates](battle-analysis.md#the-plan) for what the plan leaves out.
 
 **Concurrency and retries.** Supply the last observed target run revision on each command, including copy, delete and restore. Use one unique `Idempotency-Key` header per intended write (1–128 letters, digits, periods, underscores, hyphens or colons). Persist that key and request body before sending. Retrying the same path and bytes with that key returns 200, `status: "duplicate"`, the original edit ID and revision, and the latest run snapshot, even after restart. Without a key, a repeated creation creates a new run. Keys span all routes. After a conflict, read the current run and reconsider the change before submitting a new request.
 

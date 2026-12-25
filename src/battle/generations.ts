@@ -78,9 +78,9 @@ export function typeFactor(gen: Gen, attack: string, defense: string[]) {
 }
 export function laterMove(name: string, rules: Rules) {
   const gen = Generations.get(rules.gen);
-  const info = gen.moves.get(toID(moveID(name)));
+  const info = calcMove(rules.gen, moveID(name));
   if (!info) return;
-  const move = new Move(gen, info.name);
+  const move = new Move(gen, info.name, { overrides: info });
   const kind = ["Guillotine", "Horn Drill", "Fissure", "Sheer Cold"].includes(move.name)
     ? "OHKO"
     : move.category;
@@ -95,7 +95,7 @@ export function laterMove(name: string, rules: Rules) {
 
 export const modernStats = ["HP", "Atk", "Def", "Spe", "SpA", "SpD"] as const;
 const keys: StatID[] = ["hp", "atk", "def", "spe", "spa", "spd"];
-type Input = { species: string; level: number; details?: Details };
+type Input = { species: string; level: number; details?: Details; forme?: string };
 function numeric(text: string | undefined, max: number) {
   if (!text || !/^\d+$/.test(text) || Number(text) > max) return;
   return Number(text);
@@ -113,7 +113,23 @@ class RecordedPokemon extends Pokemon {
     return copy;
   }
 }
-export function laterPokemon(input: Input, rules: Rules) {
+// Legends: Arceus came out after the calculator's Gen VIII tables, so its own Pokémon and moves
+// are only listed under Gen IX.
+const calcSpecies = (gen: Gen, id: string) =>
+  Generations.get(gen).species.get(toID(id)) ??
+  (gen === 8 ? Generations.get(9).species.get(toID(id)) : undefined);
+const calcMove = (gen: Gen, id: string) =>
+  Generations.get(gen).moves.get(toID(id)) ??
+  (gen === 8 ? Generations.get(9).moves.get(toID(id)) : undefined);
+
+// The Mega Evolution a held stone brings about, if any.
+export function megaForme(species: string, item: string | undefined, rules: Rules): string | undefined {
+  const stone = item && Generations.get(rules.gen).items.get(toID(item))?.megaStone;
+  return stone ? Object.entries(stone).find(([base]) => toID(base) === toID(species))?.[1] : undefined;
+}
+// Trainers' IVs aren't listed, so assume the best ones. A real hit may be a little weaker.
+const trainerIV = 31;
+export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const d = input.details;
   const gen = Generations.get(rules.gen);
   const key = searchKey(input.species);
@@ -123,9 +139,11 @@ export function laterPokemon(input: Input, rules: Rules) {
     .replace(/^Galarian\b/, "Galar");
   const form =
     region &&
-    (gen.species.get(toID(key + searchKey(region))) ??
-      gen.species.get(toID(key + searchKey(region) + "combat")));
-  const entry = form || gen.species.get(toID(key));
+    (calcSpecies(rules.gen, key + searchKey(region)) ??
+      calcSpecies(rules.gen, key + searchKey(region) + "combat"));
+  const forme = input.forme ? calcSpecies(rules.gen, input.forme) : undefined;
+  // Aegislash is only listed by stance. "Both" attacks as Blade and defends as Shield.
+  const entry = forme || form || calcSpecies(rules.gen, key) || calcSpecies(rules.gen, key + "both");
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
   let model: RecordedPokemon | undefined;
@@ -135,15 +153,16 @@ export function laterPokemon(input: Input, rules: Rules) {
     for (const [i, name] of modernStats.entries()) {
       const iv = numeric(d?.[(name + " IV") as keyof Details], 31);
       // Gen II uses DVs. Store them in the calculator's IV representation.
-      ivs[keys[i]] = iv ?? (rules.gen === 2 ? (i === 1 ? 18 : 16) : 15);
+      ivs[keys[i]] = iv ?? (rules.gen === 2 ? (i === 1 ? 18 : 16) : trainer ? trainerIV : 15);
       evs[keys[i]] = numeric(d?.[(name + " EV") as keyof Details], 252) ?? 0;
     }
     if (rules.gen === 2) {
       ivs.spd = ivs.spa;
       evs.spd = evs.spa;
     }
-    const ability =
-      rules.gen >= 3 && d?.ability ? gen.abilities.get(toID(d.ability))?.name : undefined;
+    // A changed forme has its own ability.
+    const named = (forme && forme.abilities?.[0]) || d?.ability;
+    const ability = rules.gen >= 3 && named ? gen.abilities.get(toID(named))?.name : undefined;
     const item = d?.item ? gen.items.get(toID(d.item))?.name : undefined;
     const nature = rules.gen >= 3 && d?.nature ? gen.natures.get(toID(d.nature))?.name : undefined;
     model = new RecordedPokemon(gen, entry.name, {
@@ -153,7 +172,7 @@ export function laterPokemon(input: Input, rules: Rules) {
       ability,
       item,
       nature,
-      overrides: { types: types as Pokemon["types"] },
+      overrides: { ...entry, types: types as Pokemon["types"] },
     });
     // Do not guess a species' first ability when it hasn't been entered.
     model.ability = ability;
@@ -174,6 +193,8 @@ export function laterPokemon(input: Input, rules: Rules) {
   return { model, types, stats };
 }
 
+// Moves whose power is random are rated at their usual one.
+const usualPower: Record<string, number> = { Magnitude: 70, Present: 40 };
 export function laterHit(
   attacker: Pokemon | undefined,
   defender: Pokemon | undefined,
@@ -181,16 +202,19 @@ export function laterHit(
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
   const gen = attacker.gen;
-  const data = gen.moves.get(toID(moveID(name)));
-  if (!data || data.basePower <= 1 || data.category === "Status" || data.isZ || data.isMax) return;
+  const data = calcMove(gen.num as Gen, moveID(name));
+  if (!data || data.category === "Status" || data.isZ || data.isMax) return;
+  // Moves that strike several times use the calculator's usual count, three for a 2–5 hit move.
   const move = new Move(gen, data.name, {
-    hits: 1,
     ability: attacker.ability,
     item: attacker.item,
     species: attacker.name,
+    overrides: usualPower[data.name] ? { basePower: usualPower[data.name] } : data,
   });
   const result = calculate(gen, attacker, defender, move);
   const [min, max] = result.range();
   if (!Number.isFinite(min) || !Number.isFinite(max)) return;
+  // Zero is only a real answer for a move with a set power, such as an immunity.
+  if (!max && data.basePower <= 1) return;
   return { name, hp: defender.rawStats.hp, min, max };
 }

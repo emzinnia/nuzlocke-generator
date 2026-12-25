@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.63",
+    notes: [
+      "The timeline now plans each big fight. See how many opponents your party can beat, who handles each one, and who can knock you out in one hit.",
+      "If a Pokémon in your boxes beats something your party can't, the plan suggests it.",
+      "Analysis opens on real matchups: damage both ways, Speed, abilities and items, always assuming the worst rolls for you.",
+      "Opponents now use the moves, abilities and items they have in the game, including Mega Evolutions. Before, most were guessed from their level.",
+    ],
+  },
+  {
     version: "2.0.0-beta.61",
     notes: [
       "The color picker's Types tab now uses the same type symbols as the Types field.",
