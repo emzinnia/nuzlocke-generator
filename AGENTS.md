@@ -15,6 +15,8 @@ People build agents and apps against this editor. Every user-facing capability t
 
 For every user-facing update, bump the app beta once in `package.json` and `package-lock.json` and prepend matching, user-facing notes in `src/releases.ts`. Include these changes in the same commit as the update. Before refreshing the local preview, check for any unversioned changes since the last release. Rebuild and run the release notes browser test. Do not bump again for a rebuild of the same release.
 
+A rebuild updates only the page. The local preview keeps running the server code it started with, and a newer page on an older server can be stuck on "Offline". After rebuilding, compare `release` from `https://v2.nuzlocke-generator.localhost/api/v1` with `package.json`. If they differ, restart the preview: back up `.local/red.sqlite`, stop its `portless v2.nuzlocke-generator` process, then run `npm start`. Confirm the page reads Synced.
+
 ## Verification and commits
 
 Use Node 24 and npm 11. Run `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser` for cross-cutting changes. Use a temporary `RUN_DB` for write tests, separate from the user's live runs. For storage or sync changes, also run the server suites against Postgres with `TEST_DATABASE_URL` (see `docs/hosting.md`). Inspect `git status`, stage explicit paths, review the staged diff and create a focused Conventional Commit per completed unit, including its tests, assets and documentation.
