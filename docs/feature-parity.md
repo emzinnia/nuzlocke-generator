@@ -241,10 +241,10 @@ v2 · [analysis.ts](../src/red/analysis.ts), [generations.ts](../src/battle/gene
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| A01 | Use the game generation or choose Gen I–IX for matchups | Partial | Analysis derives the generation from the game. Only custom games expose the override. |
+| A01 | Use the game generation or choose Gen I–IX for matchups | Partial | The full chart follows the game and switches between the three sets of rules. Your team’s matchups follow the game, or a custom game’s generation. |
 | A02 | Count party weaknesses, resistances and immunities by type | Full | The shield beside **Party** opens a chart with counts, colors and the biggest weak spots. |
 | A03 | Include or exclude ability effects | Full | **Count abilities** turns recorded abilities on or off in the team chart. |
-| A04 | Browse a complete attacking-type versus defending-type chart | Partial | Analysis exposes individual defenses and attacker matchups. No standalone full matrix. |
+| A04 | Browse a complete attacking-type versus defending-type chart | Full | **Full chart** in Team types shows every attacking type against every defending type. |
 | A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Full | Take Pokémon out, bring in living ones from boxes, see each change, then confirm. Newcomers trade places with those leaving. |
 
 ### Images and uploads

@@ -1,5 +1,7 @@
 import { artFor } from "./appearance.ts";
 import type { Member, Run } from "./run.ts";
+import { typeChart, type Gen } from "./battle/generations.ts";
+import { rosterGen } from "./games.ts";
 import type { Client } from "./sync.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { tint } from "./utils/type-color.ts";
@@ -10,11 +12,15 @@ const words = (n: number | null) => (n === null ? "Unknown" : n === 0 ? "No dama
 
 export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client) {
   const [party, boxes] = dialog.querySelectorAll<HTMLElement>(".team-row");
-  const table = dialog.querySelector("table")!;
+  const table = dialog.querySelector<HTMLTableElement>("#types-table table")!;
+  const [teamView, chartView] = [dialog.querySelector<HTMLElement>("#types-team")!, dialog.querySelector<HTMLElement>("#types-chart")!];
+  const views = dialog.querySelectorAll<HTMLButtonElement>(".types-views button");
+  const chartTable = chartView.querySelector("table")!;
+  const era = chartView.querySelector("select")!;
   const summary = dialog.querySelector<HTMLElement>("#types-summary")!;
   const note = dialog.querySelector<HTMLElement>("#types-note")!;
-  const useAbilities = dialog.querySelector("input")!;
-  const [reset, save] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
+  const useAbilities = teamView.querySelector("input")!;
+  const [reset, save] = teamView.querySelectorAll<HTMLButtonElement>(".form-actions button");
   let run: Run;
   let proposed: string[] = [];
   const find = (id: string) => run.members.find((m) => m.id === id);
@@ -115,6 +121,61 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
     reset.disabled = save.disabled = !changes.length;
     save.textContent = changes.length ? "Use this team" : "No changes";
   }
+  // The chart changed twice: Generation II added Dark and Steel, and VI added Fairy.
+  const eras: [Gen, string][] = [[1, "Generation I"], [2, "Generations II–V"], [6, "Generations VI–IX"]];
+  const eraOf = (gen: number) => (gen === 1 ? 1 : gen < 6 ? 2 : 6);
+  era.append(...eras.map(([gen, name]) => new Option(name, String(gen))));
+  function paintChart() {
+    const { types, factors } = typeChart(Number(era.value) as Gen);
+    const tag = (type: string) => {
+      const pill = el("span", type);
+      pill.className = "type-tag";
+      tint(pill, type);
+      return pill;
+    };
+    const top = el("tr");
+    top.append(el("td"), ...types.map((type) => {
+      const cell = el("th");
+      cell.scope = "col";
+      cell.append(tag(type));
+      return cell;
+    }));
+    const thead = el("thead");
+    thead.append(top);
+    const body = el("tbody");
+    body.append(...types.map((attack, i) => {
+      const line = el("tr");
+      const name = el("th");
+      name.scope = "row";
+      name.append(tag(attack));
+      line.append(name, ...factors[i].map((n, at) => {
+        const cell = el("td", n === 1 ? "" : text(n));
+        // Here a high number is good for the attacker.
+        cell.className = n > 1 ? "strong-hit" : n === 0 ? "no-hit" : n < 1 ? "weak-hit" : "";
+        cell.ariaLabel = cell.title = `${attack} on ${types[at]}: ${words(n)}`;
+        return cell;
+      }));
+      return line;
+    }));
+    chartTable.replaceChildren(thead, body);
+  }
+  era.onchange = paintChart;
+  // Point at a square to pick out its column. Its row lights up on its own.
+  chartTable.onpointerover = (event) => {
+    const at = (event.target as Element).closest<HTMLTableCellElement>("td, th")?.cellIndex ?? 0;
+    for (const cell of chartTable.querySelectorAll(".lit")) cell.classList.remove("lit");
+    if (at) for (const row of chartTable.rows) row.cells[at].classList.add("lit");
+  };
+  chartTable.onpointerleave = () => {
+    for (const cell of chartTable.querySelectorAll(".lit")) cell.classList.remove("lit");
+  };
+  function view(chart: boolean) {
+    views.forEach((button, i) => (button.ariaPressed = String(!!i === chart)));
+    teamView.hidden = chart;
+    chartView.hidden = !chart;
+    if (chart) paintChart();
+  }
+  views.forEach((button, i) => (button.onclick = () => view(!!i)));
   useAbilities.onchange = paint;
   reset.onclick = () => {
     proposed = partyMembers(run.members).map((m) => m.id);
@@ -131,6 +192,8 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
       run = next;
       proposed = partyMembers(run.members).map((m) => m.id);
       paint();
+      era.value = String(eraOf(rosterGen(run)));
+      view(false);
       dialog.showModal();
     },
     // Keep up with edits made elsewhere. A changed party starts the proposal over.

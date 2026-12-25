@@ -552,6 +552,18 @@
         <h2 id="team-types-title">Team types</h2>
         <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
       </div>
+      <div class="types-views" role="group" aria-label="View">
+        <button type="button" aria-pressed="true">Your team</button>
+        <button type="button" aria-pressed="false">Full chart</button>
+      </div>
+      <section id="types-chart" hidden>
+        <div class="chart-top">
+          <p>Attacks are down the side, and the Pokémon they hit are along the top.</p>
+          <label>Rules <select></select></label>
+        </div>
+        <div class="chart-scroll"><table aria-label="Damage between types"></table></div>
+      </section>
+      <section id="types-team">
       <h3>Team</h3>
       <div class="team-row" role="group" aria-label="Team"></div>
       <h3>In your boxes</h3>
@@ -564,6 +576,7 @@
         <button type="button">Reset</button>
         <button type="button" class="primary"></button>
       </div>
+      </section>
     </dialog>
     <dialog id="route-map" aria-labelledby="map-title">
       <div class="bar">

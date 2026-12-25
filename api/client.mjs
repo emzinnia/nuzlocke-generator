@@ -2,7 +2,7 @@
 const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
-  info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog",
+  info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog", typeChart: "/type-chart",
   list: runs, create: runs, importRun: "/import", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
@@ -59,6 +59,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
   return {
     info: () => request(paths.info),
     catalog: () => request(paths.catalog),
+    // What each type does to each other type.
+    typeChart: ({ gen = 9 } = {}) => request(paths.typeChart + "?gen=" + gen),
     list: () => request(paths.list),
     get: (id) => request(path(paths.get, id)),
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),

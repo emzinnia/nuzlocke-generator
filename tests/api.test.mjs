@@ -649,6 +649,17 @@ test("a run's own types and moves are read and set over HTTP", async (t) => {
   assert.deepEqual(await client.customTypes(run.id), { revision: run.revision, types: [{ name: "Cosmic", color: "#8b6fd1" }], moves: [{ name: "Star Fall", type: "Cosmic" }] });
 });
 
+test("the type chart is read for any generation over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { gen, types, factors } = await client.typeChart({ gen: 1 });
+  const hit = (a, b) => factors[types.indexOf(a)][types.indexOf(b)];
+  assert.deepEqual([gen, types.length, hit("Ghost", "Psychic"), hit("Water", "Fire"), hit("Normal", "Rock")], [1, 15, 0, 2, 0.5]);
+  const later = await client.typeChart();
+  assert.deepEqual([later.gen, later.types.length, later.types.includes("Fairy")], [9, 18, true]);
+  assert.equal((await client.typeChart({ gen: 3 })).types.length, 17);
+  await assert.rejects(client.typeChart({ gen: 12 }), (e) => e.status === 422);
+});
+
 test("rules can be reworded and reset over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Rules" });

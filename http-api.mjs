@@ -119,6 +119,10 @@ export function apiMiddleware(
           "text/markdown; charset=utf-8",
         );
       if (path === "/catalog") return reply(res, catalog());
+      if (path === "/type-chart") {
+        const { chart } = await import("./src/api-analysis.ts");
+        return reply(res, chart(Number(url.searchParams.get("gen") ?? 9)));
+      }
       if (path === "/runs")
         return reply(
           res,

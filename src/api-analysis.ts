@@ -6,7 +6,7 @@ import {
   multiplier,
   type Combatant,
 } from "./red/battle.ts";
-import { battleRules, typeList, type Gen } from "./battle/generations.ts";
+import { typeChart, battleRules, typeList, type Gen } from "./battle/generations.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
@@ -16,6 +16,11 @@ import { ApiError, object } from "./api.ts";
 import { games } from "./games.ts";
 import { teamTypes } from "./team-types.ts";
 
+// Every type against every other, in any generation.
+export function chart(gen: unknown) {
+  if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9) throw new ApiError("Expected generation 1–9.", 422);
+  return typeChart(gen as Gen);
+}
 // Type matchups for the party, or for up to six other members. Reads only.
 export function types(run: Run, input: unknown = {}) {
   object(input, ["party", "abilities"]);
