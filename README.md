@@ -116,7 +116,7 @@ Open the same address in two browser profiles on this Mac. Select a Pokémon, ch
 
 Drag a sidebar divider to resize it, or focus the divider and use the arrow keys. Double-click a divider to reset it. Use each panel’s icon to hide or reopen it. Stacked panels resize vertically. These preferences stay in this browser and do not change anyone else’s layout.
 
-Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300% for standard results. Taller results allow extra zoom. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
+Click or tap a Pokémon in the preview to open it in the editor. Drag the preview with a mouse, pen or finger to pan. A two-finger trackpad scroll also pans. Pinch or use Ctrl/⌘ + wheel to zoom at the pointer. The floating − and + buttons zoom from 50% to 300% for standard results. Taller results allow extra zoom. Click the percentage or double-click the preview to fit the team again. With the preview focused, use the arrows to pan, + or − to zoom and 0 to reset. These controls stay local to the tab.
 
 ### Style the result
 

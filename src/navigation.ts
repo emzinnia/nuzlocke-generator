@@ -1,6 +1,13 @@
 // Pan and zoom belong to the viewport. No gesture changes the rendered scene.
 type Point = { clientX: number; clientY: number };
-export function navigation(viewport: HTMLElement) {
+type Targets = {
+  // Whether a click here would do something, for the cursor.
+  over: (point: Point) => Promise<boolean>;
+  tap: (point: Point) => void;
+};
+// Movement a click or tap may include before it counts as a drag.
+const tapSlop = 5;
+export function navigation(viewport: HTMLElement, targets: Targets) {
   const stage = viewport.querySelector<HTMLElement>("#stage")!;
   const plus = document.querySelector<HTMLButtonElement>("#zoom-in")!;
   const minus = document.querySelector<HTMLButtonElement>("#zoom-out")!;
@@ -51,15 +58,35 @@ export function navigation(viewport: HTMLElement) {
   viewport.ondblclick = fit;
 
   const pointers = new Map<number, Point>();
+  let press: Point | undefined;
+  let hover = 0;
+  function point(e: PointerEvent) {
+    const turn = ++hover;
+    void targets.over(e).then((over) => {
+      if (turn === hover) viewport.classList.toggle("over-pokemon", over);
+    });
+  }
+  viewport.onpointerleave = () => {
+    hover++;
+    viewport.classList.remove("over-pokemon");
+  };
+  viewport.onpointerup = () => {
+    if (press) targets.tap(press);
+    press = undefined;
+  };
   viewport.onpointerdown = (e) => {
     if (e.button > 1 || pointers.size >= 2) return;
     e.preventDefault();
+    // The focus ring is for the keyboard. It returns with the next key.
+    viewport.classList.add("pointed");
     viewport.focus({ preventScroll: true });
     viewport.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
+    press = pointers.size === 1 && e.button === 0 ? e : undefined;
     viewport.classList.add("dragging");
   };
   viewport.onlostpointercapture = (e) => {
+    press = undefined;
     pointers.delete(e.pointerId);
     if (!pointers.size) viewport.classList.remove("dragging");
   };
@@ -68,7 +95,12 @@ export function navigation(viewport: HTMLElement) {
   }
   viewport.onpointermove = (e) => {
     const old = pointers.get(e.pointerId);
-    if (!old) return;
+    if (!old) {
+      if (e.pointerType !== "touch") point(e);
+      return;
+    }
+    if (press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > tapSlop)
+      press = undefined;
     pointers.set(e.pointerId, e);
     const other = Array.from(pointers.values()).find((p) => p !== e);
     if (!other) {
@@ -94,7 +126,9 @@ export function navigation(viewport: HTMLElement) {
     },
     { passive: false },
   );
+  viewport.onblur = () => viewport.classList.remove("pointed");
   viewport.onkeydown = (e) => {
+    viewport.classList.remove("pointed");
     if (e.altKey || e.isComposing) return;
     if (e.key === "+" || e.key === "=") step(25);
     else if (e.key === "-") step(-25);

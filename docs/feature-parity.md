@@ -283,7 +283,7 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R12 | Show game of origin as a badge or background separately on team and storage | Partial | Origin is a selectable text field. No independent badge and color treatments by section. |
 | R13 | Select met location format and visibility of imported details | Missing | Field toggles and tokens cover manual details. Old location formatting and save metadata display are absent. |
 | R14 | Set image width and height or let height grow with content | Partial | The 1,440 by 1,080 base grows for expanded fields and scales very tall output. No user-defined canvas size. |
-| R15 | Click a team image to select the corresponding Pokémon for editing | Missing | The preview supports navigation. Select members from the roster instead. |
+| R15 | Click a team image to select the corresponding Pokémon for editing | Full | Clicking or tapping a Pokémon, including those in the bench strip, selects it and scrolls the editor to it when needed. Works with custom CSS and in the Soul Link layout. |
 
 ### Templates and style controls
 

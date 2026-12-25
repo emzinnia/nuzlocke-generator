@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.67",
+    notes: [
+      "Click or tap a Pokémon in the result to open it in the editor, including Champs, boxed and fallen ones.",
+      "The editor opens its box and scrolls to it if it's out of sight. Dragging still moves the image.",
+      "In a Soul Link layout, clicking your partner's Pokémon opens the one linked to it.",
+    ],
+  },
+  {
     version: "2.0.0-beta.65",
     notes: [
       "Radical Red 4.1 is here, in Normal and Hardcore. Find it under ROM hacks when you choose a game.",

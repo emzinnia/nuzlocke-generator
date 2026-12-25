@@ -8,6 +8,7 @@ import type { Member, Run } from "./run.ts";
 import { artFor } from "./appearance.ts";
 import { bench, benchGroups } from "./bench.ts";
 import { benchIcons } from "./bench-icons.ts";
+import { regionAt, type Region } from "./themes/regions.ts";
 import type { Duo } from "./themes/soul-link.ts";
 import type { Source } from "./renderer/index.ts";
 
@@ -46,7 +47,7 @@ function picture(member: Member): Promise<Picture> {
 
 const visibleParty = (members: Member[]) => partyMembers(members).filter((m) => !m.details?.hidden);
 const metrics = document.createElement("canvas").getContext("2d")!;
-async function portrait(run: Run, revision: number): Promise<Scene> {
+async function portrait(run: Run, revision: number) {
   const { members } = run;
   const images: Record<string, Source> = {};
   const party = visibleParty(members);
@@ -58,6 +59,7 @@ async function portrait(run: Run, revision: number): Promise<Scene> {
   const art = strip ? 260 : 300;
   const top = strip ? 44 : 80;
   const pitch = strip ? 430 : 490;
+  const regions: Region[] = [];
   const layers: Layer[] = [
     { id: "paper", kind: "rect", x: 0, y: 0, width: 1440, height: 1080, fill: "#ffffff" },
   ];
@@ -72,6 +74,7 @@ async function portrait(run: Run, revision: number): Promise<Scene> {
     const { column, row } = gridPosition(slot - 1, 3);
     const center = 280 + 440 * column;
     const y = top + pitch * row;
+    regions.push({ member: id, x: center - 208, y, width: 416, height: art + 138 });
     layers.push({
       id,
       kind: "image",
@@ -131,13 +134,15 @@ async function portrait(run: Run, revision: number): Promise<Scene> {
       align: "center",
       fill: "#737881",
     });
-  if (strip) await benchStrip(layers, images, groups);
-  return { revision, width: 1440, height: 1080, images, layers };
+  if (strip) await benchStrip(layers, regions, images, groups);
+  const scene: Scene = { revision, width: 1440, height: 1080, images, layers };
+  return { scene, regions };
 }
 
 // One centered line: each group's name, then its sprites, then "+N".
 async function benchStrip(
   layers: Layer[],
+  regions: Region[],
   images: Record<string, Source>,
   list: ReturnType<typeof benchGroups>,
 ) {
@@ -163,6 +168,7 @@ async function benchStrip(
     x += nameWidth + 12;
     for (const { member, src, width, height } of group.icons) {
       const id = "bench-" + member.id;
+      regions.push({ member: member.id, x, y, width: step, height: 56 });
       images[id] = src;
       // Sit each sprite on a shared baseline, centered in its step.
       layers.push({
@@ -187,7 +193,7 @@ async function benchStrip(
 
 const original = (theme: Theme) => JSON.stringify(theme) === JSON.stringify(classic);
 async function themedPng(run: Run, theme: Theme, duo?: Duo) {
-  const canvas = await themedPortrait(run, theme, duo);
+  const { canvas } = await themedPortrait(run, theme, duo);
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG failed")))),
   );
@@ -209,7 +215,7 @@ export async function portraitPng(run: Run, style: Theme, partner?: Duo) {
   run = displayRun(run);
   const [theme, duo] = arrange(style, partner);
   return original(theme)
-    ? (await exportPng(await portrait(run, run.revision))).blob
+    ? (await exportPng((await portrait(run, run.revision)).scene)).blob
     : await themedPng(run, theme, duo);
 }
 
@@ -228,7 +234,9 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
   const renderer = createRenderer();
   let revision = 0,
     previous = "";
-  return async (run: Run, style: Theme, partner?: Duo) => {
+  // Themed images are measured only once someone points at them.
+  let regions: () => Region[] | Promise<Region[]> = () => [];
+  async function draw(run: Run, style: Theme, partner?: Duo) {
     run = displayRun(run);
     const [theme, duo] = arrange(style, partner);
     const { members } = run;
@@ -272,17 +280,23 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     const current = ++revision;
     try {
       let canvas: HTMLCanvasElement;
+      let next: typeof regions;
       if (simple) {
-        const scene = await portrait(run, current);
+        const { scene, regions } = await portrait(run, current);
         const surface = await renderer;
         if (current !== revision) return;
         const frame = await surface.render(scene);
         if (current !== revision || frame.status === "stale") return;
         canvas = surface.canvas;
+        next = () => regions;
       } else {
-        canvas = await themedPortrait(run, theme, duo);
+        const image = await themedPortrait(run, theme, duo);
         if (current !== revision) return;
+        canvas = image.canvas;
+        let measured: Promise<Region[]> | undefined;
+        next = () => (measured ??= image.regions().catch(() => []));
       }
+      regions = next;
       canvas.dataset.design = theme.design;
       const list = (r: Run) =>
         visibleParty(r.members).map((m) => m.name + " Lv. " + m.level).join(", ");
@@ -294,7 +308,19 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     } catch {
       if (current !== revision) return;
       previous = "";
+      regions = () => [];
       container.textContent = "Team preview unavailable";
     }
-  };
+  }
+  // The Pokémon drawn at a point on the screen.
+  async function memberAt({ clientX, clientY }: { clientX: number; clientY: number }) {
+    const canvas = container.querySelector("canvas");
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    const x = (clientX - rect.left) * scale;
+    const y = (clientY - rect.top) * scale;
+    return regionAt(await regions(), x, y, 6 * scale);
+  }
+  return { draw, memberAt };
 }

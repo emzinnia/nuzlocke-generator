@@ -25,7 +25,8 @@ import { cursors } from "./cursors.ts";
 import { isSoulLink, linkedSecret, soulSecret } from "./share-client.ts";
 import { soulLink } from "./partner.ts";
 import { joinPanel } from "./join-panel.ts";
-import { fallen, withPartnerNames } from "./links.ts";
+import { memberById } from "./positions.ts";
+import { fallen, partnerOf, withPartnerNames } from "./links.ts";
 import { maxCause } from "./journey.ts";
 import {
   canRecordCause,
@@ -41,10 +42,16 @@ const name = find<HTMLInputElement>("#name");
 const level = find<HTMLInputElement>("#level");
 const status = find("#status");
 const panels = { details: sidebar("details"), timeline: sidebar("timeline") };
-const viewport = navigation(find("#viewport"));
+const viewport = navigation(find("#viewport"), {
+  over: async (point) => !!fromResult(await result.memberAt(point)),
+  tap: async (point) => {
+    const id = fromResult(await result.memberAt(point));
+    if (id) showInEditor(id);
+  },
+});
 const edits = editHistory(() => client);
-const drawResult = preview(find("#stage"), viewport.size);
-const style = stylePanel((run, theme) => drawResult(run, theme, links.duo(run)), edits.local, () => client);
+const result = preview(find("#stage"), viewport.size);
+const style = stylePanel((run, theme) => result.draw(run, theme, links.duo(run)), edits.local, () => client);
 
 const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
 editorDialogs();
@@ -141,6 +148,29 @@ function selectMember(id: string) {
   editor.roster();
   roster.select(id);
   display(view);
+}
+
+// A Pokémon clicked in the image. A Soul Link partner's leads to the one linked to it.
+function fromResult(id?: string) {
+  if (!view || !id || memberById(view.run, id)) return id;
+  const other = links.current?.run;
+  const theirs = other && memberById(other, id);
+  return theirs && partnerOf(other, theirs, view.run)?.id;
+}
+function showInEditor(id: string) {
+  panels.details.collapse(false);
+  selectMember(id);
+  roster.showInBoxes(id);
+  // Keep the reader's place in the fields, so clicking through a team compares
+  // the same ones. Scroll only when they're mostly out of sight.
+  const form = find("#member-form");
+  const [fields, panel] = [form, find("#details")].map((el) => el.getBoundingClientRect());
+  const visible =
+    Math.min(fields.bottom, panel.bottom, innerHeight) - Math.max(fields.top, panel.top, 0);
+  if (visible < Math.min(200, fields.height)) {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+  }
 }
 
 let keepConflict: (() => void) | undefined;
