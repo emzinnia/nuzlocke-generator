@@ -260,3 +260,41 @@ test("Gender switches immediately, syncs per Pokémon and keeps Neutral distinct
     assert.ok(await p.locator("#gender").evaluate(el => el.scrollWidth <= el.clientWidth));
   }
 });
+
+test("Types share one field that follows defaults, custom values and an empty second slot", async (t) => {
+  const p = await (await fixture(t)).page();
+  const types = p.getByRole("group", { name: "Types", exact: true });
+  const first = types.getByRole("combobox", { name: "Primary type" });
+  const second = types.getByRole("combobox", { name: "Second type" });
+  const color = (input) =>
+    input.evaluate((el) => el.parentElement.style.getPropertyValue("--type"));
+  const width = async (input) => (await input.locator("..").boundingBox()).width;
+  const pick = async (input, name) => {
+    await input.fill(name);
+    await p.getByRole("option", { name, exact: true }).click();
+  };
+  assert.equal(await first.getAttribute("placeholder"), "Normal");
+  assert.equal(await second.getAttribute("placeholder"), "Flying");
+  await pick(first, "Dark");
+  await pick(second, "Electric");
+  assert.equal(await color(first), "#695649");
+  assert.equal(await color(second), "#dfac16");
+  assert.match(await p.locator("#member-types").innerText(), /^Dark \/ Electric/);
+  assert.equal(await types.locator("img:visible").count(), 2);
+  await pick(second, "None");
+  assert.ok((await width(second)) < 45);
+  await second.click();
+  assert.ok((await width(second)) > 90);
+  await second.fill("Sound");
+  await second.press("Enter");
+  assert.equal(await types.locator("img:visible").count(), 1);
+  // Clearing an override returns to the species default.
+  await second.fill("");
+  await second.press("Enter");
+  assert.equal(await color(second), "#788cdb");
+  await synced(p);
+  for (const size of [1280, 320]) {
+    await p.setViewportSize({ width: size, height: 760 });
+    assert.ok(await p.locator("#details").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+});

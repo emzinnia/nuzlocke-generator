@@ -5,6 +5,7 @@ import { decorateFlag } from "./pokemon-flag.ts";
 import { dexNumber } from "./dex.ts";
 import { speciesTypes } from "./species-types.ts";
 import { fieldSprite } from "./profile-sprites.ts";
+import { tint } from "./utils/type-color.ts";
 import { gameName, rosterGen } from "./games.ts";
 import {
   flags,
@@ -20,7 +21,7 @@ import { maxName } from "./utils/pokemon.ts";
 import type { Run, Member } from "./run.ts";
 import { artFor } from "./appearance.ts";
 
-type Key = DetailKey | "species" | "cause";
+type Key = DetailKey | "species" | "cause" | "types";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 // Decorative 24px line icons inherit the active tab's theme color.
 const symbols = {
@@ -35,7 +36,7 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
     title: "Info",
     rows: [
       ["species", "form"],
-      ["type1", "type2"],
+      ["types"],
       ["gender", "sprite"],
       ["shiny", "alpha"],
     ],
@@ -75,7 +76,7 @@ const sections: { title: keyof typeof symbols; rows: Key[][] }[] = [
 export function pokemonDetails(client: () => Client, setGender: (value: string) => void) {
   const moves = moveInput(client);
   const root = document.querySelector<HTMLElement>("#profile")!;
-  const controls = new Map<Exclude<Key, "cause">, Control>();
+  const controls = new Map<Exclude<Key, "cause" | "types">, Control>();
   const gender = root.querySelector<HTMLFieldSetElement>("#gender")!;
   const options = Array.from(gender.querySelectorAll("input"));
   const legacy = gender.querySelector("legend span")!;
@@ -84,12 +85,46 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   const dex = document.getElementById("member-dex")!;
   const subtitle = document.querySelector<HTMLElement>("#member-types")!;
   const previews = new Map<DetailKey, HTMLImageElement>();
-  function preview(key: Key, image: HTMLImageElement, value: string) {
+  function preview(key: DetailKey, image: HTMLImageElement, value: string) {
     const src = fieldSprite(key, value);
     image.hidden = !src;
     if (src && image.getAttribute("src") !== src) image.src = src;
   }
+  // One capsule holds both types. Each half keeps its own input, so they still sync separately.
+  const types = document.createElement("fieldset");
+  types.className = "types";
+  const legend = document.createElement("legend");
+  legend.textContent = "Types";
+  const pair = document.createElement("div");
+  types.append(legend, pair);
+  const halves = (["type1", "type2"] as const).map((key) => {
+    const label = document.createElement("label");
+    const title = document.createElement("span");
+    title.textContent = labels[key];
+    const image = new Image();
+    image.alt = "";
+    const control = document.createElement("input");
+    control.name = key;
+    control.maxLength = limit(key);
+    label.append(title, image, control);
+    pair.append(label);
+    controls.set(key, control);
+    const paint = (value: string) => {
+      const type = value === "None" ? "" : value;
+      label.toggleAttribute("data-empty", !type);
+      tint(label, type);
+      // Tera art doubles as the type icon. Custom types show a plain dot.
+      const src = fieldSprite("teraType", type);
+      image.hidden = !src;
+      if (src && image.getAttribute("src") !== src) image.src = src;
+    };
+    const repaint = () => paint(control.value || control.placeholder);
+    control.addEventListener("input", repaint);
+    control.addEventListener("blur", repaint);
+    return { key, control, paint };
+  });
   function field(key: Key, compact = false) {
+    if (key === "types") return types;
     if (key === "gender") return gender;
     if (key === "cause") return document.getElementById("cause-field")!;
     const label = document.createElement("label");
@@ -224,6 +259,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
         label.hidden = !!schema && label.dataset.statLabel === "SpD";
         label.textContent = statLabel(label.dataset.statLabel!);
       }
+      types.hidden = halves.every(({ control }) => control.parentElement!.hidden);
       for (const row of root.querySelectorAll<HTMLElement>(".profile-row"))
         row.hidden = !row.querySelector(":scope > :not([hidden])");
     }
@@ -254,6 +290,8 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       const control = controls.get(key)!;
       if (control !== document.activeElement) preview(key, image, display[key] ?? "");
     }
+    for (const { key, control, paint } of halves)
+      if (control !== document.activeElement) paint(display[key] ?? "");
     const src = artFor(species, details).icon;
     if (icon.getAttribute("src") !== src) icon.src = src;
     subtitle.textContent = [
