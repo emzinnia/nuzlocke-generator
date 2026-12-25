@@ -142,7 +142,23 @@ function member(mon) {
   const region = text.match(/Alola|Galar|Hisui|Paldea/)?.[0];
   const breed = Object.keys(breeds).find((b) => text.includes(b));
   const form = breed ? breeds[breed] : region && regions[region];
-  return { name: form ? `${name} (${form})` : name, levels: levels(mon.level) };
+  return { name: form ? `${name} (${form})` : name, levels: levels(mon.level), set: battleSet(mon) };
+}
+// What each member brings to the fight, kept beside its party so names and levels alone decide
+// which fights are the same. An ability is left out when the page gives several.
+const sets = new WeakMap();
+const known = (text) => {
+  const value = plain(text).replaceAll("&nbsp;", " ").replaceAll("’", "'").replace(/\*+$/, "").trim();
+  return /^(none|no item|unknown|\?*|-+|—)$/i.test(value) || /[{}|[\]]/.test(value) ? undefined : value;
+};
+function battleSet(mon) {
+  const moves = [1, 2, 3, 4].map((i) => known(mon["move" + i])).filter(Boolean);
+  return {
+    moves: [...new Set(moves)],
+    ability: mon.ability2 ? undefined : known(mon.ability),
+    // Some items are only held in one version of a pair.
+    item: mon.heldgame ? undefined : known(mon.held),
+  };
 }
 // Members without a level for a stage keep the one they have.
 function stages(mons) {
@@ -151,7 +167,11 @@ function stages(mons) {
   const labels = [...new Set(members.flatMap((m) => m.levels.map(([label]) => label)))];
   return labels.map((label) => [
     label,
-    members.map((m) => [m.name, (m.levels.find(([l]) => l === label) ?? m.levels[0])[1]]),
+    members.map((m) => {
+      const entry = [m.name, (m.levels.find(([l]) => l === label) ?? m.levels[0])[1]];
+      sets.set(entry, m.set);
+      return entry;
+    }),
   ]);
 }
 const place = (s) =>
@@ -277,7 +297,15 @@ for (const title of pages) {
   }
 }
 for (const game of ["ultra-sun", "ultra-moon"])
-  boss(game, "Ultra Necrozma", "Ultra Megalopolis", [["Necrozma", 60]]);
+{
+  const necrozma = ["Necrozma", 60];
+  sets.set(necrozma, {
+    moves: ["Dragon Pulse", "Power Gem", "Smart Strike", "Photon Geyser"],
+    ability: "Neuroforce",
+    forme: "Necrozma-Ultra",
+  });
+  boss(game, "Ultra Necrozma", "Ultra Megalopolis", [necrozma]);
+}
 
 // Rogue Mega Evolutions are rows of a table with shared, row-spanning cells.
 const rogue = source["Rogue Mega Evolution"].text.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, "");
@@ -368,6 +396,27 @@ for (const [game, list] of Object.entries(games)) {
   await writeFile(
     `data/games/${game}/trainers.json`,
     table(sorted.map((f) => [f.label, f.choices ?? [f.team]])),
+  );
+  // sets.json repeats the parties' order: [moves, ability, item, battle forme] for each member.
+  const row = (team) =>
+    team.map((m) => {
+      const { moves = [], ability = "", item = "", forme = "" } = sets.get(m) ?? {};
+      const cells = [moves, ability, item, forme];
+      while (cells.length > 1 && !cells.at(-1)) cells.pop();
+      return cells;
+    });
+  await writeFile(
+    `data/games/${game}/sets.json`,
+    "{\n" +
+      sorted
+        .map((f) => {
+          const value = f.choices
+            ? Object.fromEntries(Object.entries(f.choices).map(([key, team]) => [key, row(team)]))
+            : [row(f.team)];
+          return `  ${JSON.stringify(f.label)}: ${JSON.stringify(value)}`;
+        })
+        .join(",\n") +
+      "\n}\n",
   );
   console.log(game, sorted.length);
 }

@@ -2,9 +2,26 @@
 
 The selected game determines the battle generation and version group. A generation override uses the corresponding generation’s first main-series pair for estimated moves. Missing moves come from level-up tables for the current species, without assuming TMs or earlier evolutions. Recorded moves take precedence.
 
+Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. Their IVs aren't recorded, so from Gen III they count as 31. That can overstate them slightly.
+
 - Gen I uses the Red mechanics in src/red/battle.ts, including one Special stat. Yellow uses its own level-up moves.
 - Gens II–IX use [Smogon's damage calculator](https://github.com/smogon/damage-calc/tree/master/calc) with standard singles rules. Recorded stats override computed values. Missing stats use 9 Attack DV and 8 other DVs for Gen II, or 15 IVs from Gen III, with zero EVs unless supplied. Gen II uses one Special DV and training value. Enter IVs on the 0–31 scale. A recorded ability, held item or nature is used when supported. No ability is assumed.
-- Damage is for one hit from full health. The preview doesn't simulate battle history, weather, field effects, transformations, badge boosts, or custom ROM mechanics. Fixed damage and variable-power moves without a usable base power are unrated. The coverage grid shows type interactions separately from ability and item effects.
+- Damage is for one use of a move from full health. A move that hits 2–5 times counts as three hits, and Magnitude as its usual 70 power. The preview doesn't simulate battle history, weather, field effects, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated. The coverage grid shows type interactions separately from ability and item effects.
+
+## The plan
+
+`src/battle/plan.ts` races each party member against each opponent. Both start at full health and use their strongest hit. The player gets the lowest damage roll and the opponent the highest, and a Speed tie counts as slower.
+
+| Result | Meaning |
+| --- | --- |
+| `safe` | Wins and keeps at least half its health |
+| `wins` | Wins with less than half left |
+| `risky` | Wins with average rolls but not the worst ones |
+| `loses` | Doesn't win, or has no rated attack |
+
+Sturdy and Focus Sash survive one hit. Choice Scarf and Iron Ball change Speed. Critical hits, status, stat changes, weather, accuracy, priority, switching and healing aren't modeled, so treat a safe result as advice.
+
+Opponents nobody beats are threats. The plan then checks living Pokémon in boxes and suggests up to three that beat a threat, trained to the party's highest level. One with recorded stats stays at its own level.
 
 ## Move names and types
 

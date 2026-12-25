@@ -107,6 +107,49 @@
   padding: 3px;
   margin-left: 6px;
 }
+/* The battle plan, here and in the analysis dialog. */
+.verdict {
+  --good: light-dark(#186640, #8adeaf);
+  --bad: light-dark(#9d3829, #ffab9c);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.verdict:not(:empty) {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bad) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--bad) 25%, var(--line));
+}
+.verdict[data-ready="true"]:not(:empty) {
+  background: color-mix(in srgb, var(--good) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--good) 25%, var(--line));
+}
+.verdict strong {
+  font-weight: 600;
+}
+.verdict p,
+#stage-info .verdict p {
+  margin: 3px 0 0;
+}
+.verdict .risk {
+  color: var(--bad);
+}
+.verdict .edge {
+  color: var(--good);
+}
+#stage-info .answer {
+  display: block;
+  font-size: 11px;
+  margin: 0;
+  white-space: normal;
+}
+#stage-info .answer:is([data-result="safe"], [data-result="wins"]) {
+  color: light-dark(#186640, #8adeaf) ;
+}
+#stage-info .answer[data-result="loses"] {
+  color: light-dark(#9d3829, #ffab9c) ;
+}
 .choices {
   max-height: 260px;
   overflow: auto;

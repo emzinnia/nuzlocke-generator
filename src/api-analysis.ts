@@ -1,4 +1,3 @@
-import { displayMember } from "./game-schema.ts";
 import {
   combatant,
   hitRange,
@@ -9,6 +8,7 @@ import {
 } from "./red/battle.ts";
 import { battleRules, typeList, type Gen } from "./battle/generations.ts";
 import { validDetails, type Details } from "./profile.ts";
+import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
@@ -77,15 +77,19 @@ export function analysis(run: Run, input: unknown) {
       : party.map((id) => run.members.find((m) => m.id === id))
   ).map((m) => {
     if (!m) throw new ApiError("Unknown party member.", 404);
-    return combatant(displayMember(run, m), false, rules);
+    return ally(run, m, rules);
   });
   const types = typeList(rules.gen);
   function describe(mon: Combatant) {
-    const { species, level, name, stats, statNames, moves, types: typing, estimatedMoves } = mon;
+    const { species, level, name, stats, statNames, moves, types: typing, estimatedMoves, forme } = mon;
+    const { ability, item } = mon.details ?? {};
     return {
       species,
       level,
       name,
+      ...(forme && { forme }),
+      ...(ability && { ability }),
+      ...(item && { item }),
       stats,
       statNames,
       types: typing,
@@ -97,6 +101,8 @@ export function analysis(run: Run, input: unknown) {
   function attacks(a: Combatant, b: Combatant) {
     return a.moves.map((name) => ({ name, damage: hitRange(a, b, name) ?? null }));
   }
+  const { bench, plan } = planFor(run, team, targets, rules);
+  const { races, ...summary } = plan;
   return {
     rules,
     party: team.map(describe),
@@ -107,7 +113,15 @@ export function analysis(run: Run, input: unknown) {
         opponent,
         deal: attacks(m, o),
         take: attacks(o, m),
+        race: races[member][opponent],
       })),
     ),
+    plan: {
+      ...summary,
+      bench: plan.bench.map(({ bench: index, covers }) => {
+        const { id, name, species, level } = bench[index];
+        return { id, name, species, level, covers };
+      }),
+    },
   };
 }

@@ -164,7 +164,15 @@ export function journeyGuide(
     return true;
   }
 
+  // Calculations load on their own, after the fight itself is on screen.
+  let painted = 0;
+  async function addPlan(at: string, choice: string, summary: HTMLElement, rows: HTMLElement[]) {
+    const id = painted;
+    const { fightNotes } = await import("./analysis.ts");
+    if (id === painted) fightNotes(run, at, choice, summary, rows);
+  }
   function paint() {
+    painted++;
     info.replaceChildren();
     const complete = done.has(step);
     const boss = !!journey.fights[step];
@@ -204,12 +212,21 @@ export function journeyGuide(
       const face = trainerSprite(run.game, step);
       matchup.append(...(face ? [face] : []), details);
       info.append(matchup);
+      const plan = document.createElement("div");
+      plan.className = "verdict";
+      const rows: HTMLElement[] = [];
+      if (!complete) info.append(plan);
       for (const m of team) {
         const row = document.createElement("div");
         row.className = "encounter";
         row.append(sprite(m.species), text("span", m.species), text("small", "Lv. " + m.level));
+        rows.push(row);
         info.append(row);
       }
+      if (!complete)
+        addPlan(step, current, plan, rows).catch(() => {
+          /* Offline before the calculator was saved. The parties still show. */
+        });
     } else if (!complete) {
       const options = journey.encounters[step];
       const methods = Object.keys(options);
@@ -437,9 +454,10 @@ export function journeyGuide(
       run.rules?.enabled,
       run.members.map((m) => [m.species, m.slot, m.box]),
       run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
-      !panel.open
+      // What the battle estimates read.
+      !panel.open && !journey.fights[step]
         ? null
-        : partyMembers(run.members).map((m) => [m.id, m.level, m.species, m.details]),
+        : run.members.map((m) => [m.id, m.name, m.level, m.details]),
     ]);
     if (!namesChanged && signature === key) return;
     signature = key;

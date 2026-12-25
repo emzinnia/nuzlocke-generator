@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Generations } from "@smogon/calc";
 import { games } from "../src/games.ts";
 
@@ -60,6 +60,25 @@ for (const game of Object.keys(games)) {
     }
   }
 }
+
+// What each trainer's Pokémon knows and holds, in the same order as its party. Loaded with the
+// battle code, so the timeline alone stays small. Red's sets are in battle.ts.
+const gear = {};
+for (const game of Object.keys(games)) {
+  if (!existsSync(`data/games/${game}/sets.json`)) continue;
+  const trainers = read(`games/${game}/trainers`);
+  const sets = read(`games/${game}/sets`);
+  assert.deepEqual(Object.keys(sets), Object.keys(trainers), `${game}: sets don't match its trainers`);
+  for (const [name, fight] of Object.entries(trainers))
+    for (const [key, party] of Object.entries(fight)) {
+      assert.equal(sets[name][key]?.length, party.length, `${game}: ${name} ${key} sets`);
+      for (const [moves] of sets[name][key]) assert(moves.length <= 4, `${game}: ${name} moves`);
+    }
+  // As in journeys.json, a fight with one party holds it directly.
+  gear[game] = Object.fromEntries(Object.entries(sets).map(([name, fight]) => [name, Array.isArray(fight) ? fight[0] : fight]));
+}
+writeFileSync("data/generated/sets.json", "{\n" + Object.keys(gear).map((game) =>
+  JSON.stringify(game) + ":" + JSON.stringify(JSON.stringify(gear[game]))).join(",\n") + "\n}\n");
 
 const factors = { superEffective: 2, notVeryEffective: 0.5, immune: 0 };
 assert.deepEqual(Object.keys(matchups), types);
