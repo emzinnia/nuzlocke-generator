@@ -1,0 +1,24 @@
+# Saves from the original generator
+
+In the original generator, open **Data → Export** and download `nuzlocke.json`. Here, open **Menu → Import save…** and choose it. You'll see every run in the file and what changes in each. Pick the ones you want. Each becomes a run of its own, and nothing you already have is touched.
+
+`src/v1-save.ts` does the conversion. The file is only read, in your browser.
+
+| From v1 | Here |
+| --- | --- |
+| Game and custom name | The same game, or a custom game based on it. **None** and unknown games become a custom game with every Pokémon. |
+| Team, Boxed, Dead, Champs and other boxes | Party and boxes in the same order, with backgrounds. A seventh team member moves to the first box. A status without a box gets one. |
+| Pokémon | Level, nickname, form, gender, ability, nature, item, ball, moves, met details, notes, flags, stats, IVs and EVs. Types are recorded only where you changed them. |
+| Links | The partner's name, in **Linked to** |
+| Causes of death | The log, in the order they died |
+| Met locations | The timeline, for catches in this game with a met level. An area counts once, as in the guide. |
+| Badges | The win that awards each one. Badges from other games go in the trainer's notes. |
+| Rules | v1's three standard rules turn on the built-in ones. Others become custom rules. |
+| Trainer | Name, ID, title, notes, money, times and portrait |
+| Run statistics | The trainer's notes |
+
+These have no place here yet, and the import lists them when a run has any: uploaded images, custom type colors, added and hidden areas, templates and CSS. Custom images on the web keep their address in **Custom fields**.
+
+## Damaged files
+
+Backups hold each run separately, so one damaged run is skipped and named while the rest import. Within a run, a missing or malformed part falls back to its default and is listed. Text that is too long is shortened, reused IDs get new ones, and blank entries are left out. A file cut off partway isn't readable JSON, so nothing imports.

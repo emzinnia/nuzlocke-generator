@@ -1,4 +1,4 @@
-import { ApiError, command, importRun, newRun, object } from "./api.ts";
+import { ApiError, command, convertV1, importRun, newRun, object } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -185,6 +185,11 @@ export function editorApi({
       return () => changes.removeEventListener("change", listener);
     },
     importRun: (bytes: Uint8Array, title?: string) => apply(importRun(bytes, title)),
+    // Import each run's `file` with importRun. Nothing is created here.
+    async readV1(text: string) {
+      if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
+      return convertV1(text, (await import("./v1-save.ts")).readV1);
+    },
     exportRun: () => encodeSave(run()),
     catalog: () => structuredClone(catalog()),
     roster: () => structuredClone(roster(run())),

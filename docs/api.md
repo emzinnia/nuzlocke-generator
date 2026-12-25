@@ -21,6 +21,18 @@ console.log(next.next, next.nextBoss, next.cap);
 
 Pass the latest returned run to each `command(run, input, key?)`. The client supplies its revision. Methods `create(options, key?)`, `command` and `importRun(bytes, key?)` generate a unique key per call by default. Pass your own persisted key to retry after a network error. `NuzlockeError` exposes the HTTP `status` and `key` on server rejection. Other methods are `info()`, `catalog()`, `list()`, `get(id)`, `history(id, after?)`, `guide(id)`, `roster(id)`, `analysis(id, input)` and `exportRun(id)`. Files use `Uint8Array`.
 
+<a id="v1-saves"></a>**Saves from the original generator.** One backup can hold many runs, so read it first and import the ones you want:
+
+```js
+const { runs, skipped } = await api.readV1(await readFile("nuzlocke.json", "utf8"));
+for (const run of runs) {
+  console.log(run.title, run.notes);
+  await api.importRun(run.file);
+}
+```
+
+See [what carries over](v1-saves.md). HTTP requests stop at 4 MiB. The editor and `window.nuzlocke.v1` have no limit.
+
 ## First run with HTTP
 
 This example creates a separate Red run, sets the starter's nickname and downloads a portable save. Save it as `example.mjs` and run it with Node 24.
@@ -59,6 +71,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
+| POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
@@ -335,6 +348,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
+| `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
 | `sync()`, `subscribe(listener)` | Read status, connected count, `people`, confirmed server snapshot, pending conflict and `canKeep`. Each person has `id`, `name`, `role` (`owner`, `editor` or `viewer`), `icon` and `shiny` once they chose a Pokémon, `self` on your own connection and, for owners, the guest's `run` and `share`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |

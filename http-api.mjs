@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, importRun, newRun } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertV1, importRun, newRun } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
 import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
@@ -166,10 +166,21 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = path === "/import";
+    const binary = path === "/import" || path === "/import/v1";
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
+    if (path === "/import/v1") {
+      const { readV1 } = await import("./src/v1-save.ts");
+      let text;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw new ApiError("Send nuzlocke.json as UTF-8 text.", 422);
+      }
+      const { runs, skipped } = convertV1(text, readV1);
+      return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
+    }
     if (resource === "analysis") {
       const { analysis } = await import("./src/api-analysis.ts");
       const { loadEngine } = await import("./src/battle/engine.ts");

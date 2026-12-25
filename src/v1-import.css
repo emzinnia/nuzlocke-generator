@@ -1,0 +1,65 @@
+#v1-import {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  overflow: auto;
+}
+#v1-import ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#v1-runs > li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+#v1-runs > li:first-child {
+  padding-top: 0;
+}
+#v1-runs > li > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#v1-runs input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+}
+#v1-runs label small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+#v1-runs details {
+  margin: 6px 0 0 26px;
+  font-size: 13px;
+}
+#v1-runs summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+#v1-runs details ul {
+  padding: 4px 0 0 16px;
+  list-style: disc;
+  line-height: 1.45;
+}
+#v1-runs .skipped {
+  color: light-dark(#9d3829, #ffab9c);
+  font-size: 13px;
+}
+#v1-import form > label {
+  display: block;
+  margin-top: 14px;
+}
+#v1-import [hidden] {
+  display: none;
+}

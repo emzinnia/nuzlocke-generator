@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.70",
+    notes: [
+      "Bring your runs over from the original generator. Choose Import save and pick your nuzlocke.json.",
+      "Every run in the file is listed, with what will change in each, so you can import only the ones you want.",
+      "Your party, boxes, details, causes of death, rules and badges come along, and the timeline picks up where you were.",
+      "A damaged run is skipped and named, and the rest still import.",
+    ],
+  },
+  {
     version: "2.0.0-beta.69",
     notes: [
       "Click or tap a Pokémon in the result to open it in the editor, including Champs, boxed and fallen ones.",
