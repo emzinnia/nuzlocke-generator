@@ -329,7 +329,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
             fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
             <path d="M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16z"/>
           </svg>`;
-          edit.title = "Edit box";
+          edit.dataset.tooltip = "Edit box";
           edit.ariaExpanded = String(inlineId === id);
           edit.setAttribute("aria-controls", "box-form");
           edit.setAttribute("aria-label", `Edit box ${name}`);
