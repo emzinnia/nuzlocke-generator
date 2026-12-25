@@ -1,6 +1,6 @@
 # Saves from the original generator
 
-In the original generator, select **Export Data** and download `nuzlocke.json`. Here, open **Menu → Import save…** and choose it. You'll see every run in the file and what changes in each. Pick the ones you want. Each becomes a run of its own, and nothing you already have is touched.
+In the original generator, select **Export Data** and download `nuzlocke.json`. Here, open **New Nuzlocke** and drop it in, or use **Upload a save…** there or **Menu → Import save…**. You'll see every run in the file and what changes in each. Pick the ones you want. Each becomes a run of its own, and nothing you already have is touched.
 
 `src/v1-save.ts` does the conversion. The file is only read, in your browser.
 
