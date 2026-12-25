@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.70",
+    notes: [
+      "You can resize the left sidebar again. Drag its edge, or use the arrow keys on it.",
+      "The trainer's title is back in the Trainer tab, next to their name.",
+    ],
+  },
+  {
     version: "2.0.0-beta.69",
     notes: [
       "Click or tap a Pokémon in the result to open it in the editor, including Champs, boxed and fallen ones.",
