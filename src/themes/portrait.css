@@ -572,8 +572,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 60px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
 }
 .stored-pokemon div {
   min-width: 0;
