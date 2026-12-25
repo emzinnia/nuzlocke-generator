@@ -4,7 +4,6 @@ import type { Client } from "./sync.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { tint } from "./utils/type-color.ts";
 import { candidates, swapMoves, teamTypes, weakSpots, type Row } from "./team-types.ts";
-import "./team-types.css";
 
 const text = (n: number | null) => (n === null ? "?" : n === 0.5 ? "½" : n === 0.25 ? "¼" : n === 0.125 ? "⅛" : String(n));
 const words = (n: number | null) => (n === null ? "Unknown" : n === 0 ? "No damage" : n + " times damage");
