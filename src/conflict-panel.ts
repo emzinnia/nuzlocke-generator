@@ -80,9 +80,11 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
     find("#mine").textContent = edit.action === "remove" ? "Delete" : "Move";
     keepConflict = () => client().resolve(view.run.id, edit.id, true, base!);
   } else if (edit && "action" in edit && edit.action === "trainer") {
-    const shared = view.confirmed.trainer?.[edit.key] ?? "Empty";
+    // Pictures are too long to read, so they're counted.
+    const show = (value = "") => (edit.key === "pictures" && value ? String(value.split("\n").length) : value || "Empty");
+    const shared = show(view.confirmed.trainer?.[edit.key]);
     find("#conflict p").textContent =
-      trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + (edit.value || "Empty");
+      trainerFields[edit.key][0] + " · Shared: " + shared + "\nYours: " + show(edit.value);
     find("#mine").hidden = false;
     keepConflict = () =>
       client().resolve(view.run.id, edit.id, true, view.confirmed.trainerVersions?.[edit.key] ?? "");

@@ -12,7 +12,7 @@ In the original generator, select **Export Data** and download `nuzlocke.json`. 
 | Links | The partner's name, in **Linked to** |
 | Causes of death | The log, in the order they died |
 | Met locations | The timeline, for catches in this game with a met level. An area counts once, as in the guide. |
-| Badges and checkpoints | The win that awards each badge. Your own checkpoints, and badges from other games, go in **Trainer → Checkpoints**. |
+| Badges and checkpoints | The win that awards each badge. Your own checkpoints, and badges from other games, go in **Trainer → Checkpoints**. Small PNG and WebP pictures come with them. |
 | Rules | v1's three standard rules turn on the built-in ones. Others become custom rules. |
 | Trainer | Name, ID, title, notes, money, times and portrait |
 | Run statistics | **Trainer → Your stats** |

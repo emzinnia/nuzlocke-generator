@@ -1,3 +1,5 @@
+import { validPictures } from "./pictures.ts";
+
 // Keep IDs, currencies and clocks as entered, including leading zeros and hours over 24.
 export const trainerFields = {
   name: ["Trainer name", 64],
@@ -17,6 +19,8 @@ export const trainerFields = {
   hiddenAreas: ["Hidden areas", 2000],
   // One on each line, as "[x] Name | icon".
   checkpoints: ["Checkpoints", 4000],
+  // Images for checkpoints, one on each line as "name | data:image/…".
+  pictures: ["Checkpoint images", 120000],
   // One on each line, as "Name #rrggbb".
   types: ["Custom types", 2000],
   // One on each line, as "Move | Type".
@@ -24,7 +28,7 @@ export const trainerFields = {
 } as const;
 export type TrainerKey = keyof typeof trainerFields;
 export type Trainer = Partial<Record<TrainerKey, string>>;
-export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas", "checkpoints", "types", "moveTypes"].includes(key);
+export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas", "checkpoints", "pictures", "types", "moveTypes"].includes(key);
 export function customStats(trainer?: Trainer) {
   return (trainer?.stats ?? "").split("\n").flatMap((line) => {
     const [, label, value] = line.match(/^\s*(.*?\S)\s*:\s*(.*\S)\s*$/) ?? [];
@@ -50,6 +54,7 @@ export function validTrainerField(key: string, value: string) {
   if (value.length > trainerFields[key as TrainerKey][1] || value !== value.trim()) return false;
   const line = multilineTrainer(key) ? value.replaceAll("\n", "") : value;
   if (/[\x00-\x1f\uD800-\uDFFF]/u.test(line)) return false;
+  if (key === "pictures") return validPictures(value);
   if (key === "levelCap") return !value || (/^[1-9]\d*$/.test(value) && Number(value) <= 255);
   if (
     key !== "image" ||

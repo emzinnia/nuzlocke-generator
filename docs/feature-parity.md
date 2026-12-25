@@ -152,7 +152,7 @@ v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.t
 | T05 | Track the game's badges or other checkpoints | Full | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games can start from their base region’s set. |
 | T06 | Check and uncheck individual trainer milestones independently | Full | **Trainer → Checkpoints** checks or unchecks any badge without touching the log. |
 | T07 | Create, rename and remove custom checkpoints | Full | Add, rename, reorder and remove checkpoints of your own. |
-| T08 | Select checkpoint art from the badge library, URL or device | Partial | Choose from the badge and ribbon art. Pictures from the web or a device aren’t supported. |
+| T08 | Select checkpoint art from the badge library, URL or device | Partial | Choose from the badge, ribbon and Z-Crystal art, or upload an image. Pictures from a web address aren’t supported. |
 | T09 | Award checkpoints to a particular Pokémon | Partial | A Pokémon’s Badges and Milestones suggest the run’s checkpoints, but store text. |
 
 ### Party and boxes
@@ -273,7 +273,7 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R02 | Show or hide detailed team fields and moves | Full | Card field groups, individual toggles, custom lines and Clear support compact or detailed cards. |
 | R03 | Show the trainer's identity, portrait, notes and game data in their own section | Full | Trainer in Style adds the portrait, name, title, ID, times and money. Notes stay out, and web portraits aren't drawn. |
 | R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Partial | Style puts the trainer and badges above, left or right of the team. The column has a set width. |
-| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints, unearned ones faded. No art from the web or a device. |
+| R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints with their uploaded images, unearned ones faded. No art from a web address. |
 | R06 | Display rules above, below or inside the trainer section | Full | Style puts the rules above or below the team, or with the trainer. |
 | R07 | Show Boxed and custom storage sections in box order | Full | Boxes in Style draws each box in order, with names and levels. Otherwise a strip below the team shows up to 18 boxed Pokémon. |
 | R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Partial | Fallen in Style lists the lost in order of death, with place and cause, in grayscale. No color option. |

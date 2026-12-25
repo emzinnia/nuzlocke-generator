@@ -11,6 +11,7 @@ import { limit, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { isUUID } from "./run.ts";
 import { classicRules, type Rules } from "./rulesets.ts";
 import { maxBoxes } from "./save.ts";
+import { ownIcon, pictureName, validPicture, writePictures, type Picture } from "./pictures.ts";
 import { multilineTrainer, trainerFields, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { maxLevel, maxName, maxRoster, partySize, searchKey } from "./utils/pokemon.ts";
 
@@ -228,7 +229,7 @@ function readRules(state: Fields, notes: string[]): Rules | undefined {
 }
 
 // v1's own checkpoints, and badges with no fight here that awards them.
-function readOwn(state: Fields, others: string[], known: Map<string, string>, warn: () => void) {
+function readOwn(state: Fields, others: string[], known: Map<string, string>, pictures: Picture[], warn: () => void) {
   const lines: Line[] = [];
   const taken = new Set<string>();
   const listed = Array.isArray(state.checkpoints) ? state.checkpoints : [];
@@ -244,8 +245,16 @@ function readOwn(state: Fields, others: string[], known: Map<string, string>, wa
     taken.add(key);
     const image = isFields(from) && typeof from.image === "string" ? from.image : "";
     // Its built-in pictures have the same names here.
-    const icon = /^[a-z0-9][a-z0-9_-]*$/i.test(image) && image !== "unknown" ? image : undefined;
-    if (/^(https?|data):/i.test(image)) warn();
+    let icon = /^[a-z0-9][a-z0-9_-]*$/i.test(image) && image !== "unknown" ? image : undefined;
+    if (validPicture(image)) {
+      const id = pictures.find((p) => p.src === image)?.id ?? pictureName(name, pictures);
+      const more = pictures.some((p) => p.id === id) ? pictures : [...pictures, { id, src: image }];
+      if (writePictures(more).length > trainerFields.pictures[1]) warn();
+      else {
+        if (more !== pictures) pictures.push(more.at(-1)!);
+        icon = ownIcon(id);
+      }
+    } else if (/^(https?|data):/i.test(image)) warn();
     lines.push({ name, earned: earned.has(key), ...(icon && { icon }) });
   }
   return tidyPlaces(lines, [...new Set(known.values())]);
@@ -404,15 +413,17 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
     if (text) trainer[to] = text;
   }
   let pictures = false;
+  const images: Picture[] = [];
   const badges = journey ? Object.values(journey.badges).flatMap((badge) => [badge, awardName(badge)].map((name) => [searchKey(name), awardName(badge)] as const)) : [];
-  const own = readOwn(state, others, new Map(badges), () => (pictures = true));
+  const own = readOwn(state, others, new Map(badges), images, () => (pictures = true));
+  if (images.length) trainer.pictures = writePictures(images);
   if (own.length) {
     const kept = own.length;
     while (writeCheckpoints(own).length > trainerFields.checkpoints[1]) own.pop();
     if (own.length < kept) notes.push("Some checkpoints didn’t fit.");
     trainer.checkpoints = writeCheckpoints(own);
   }
-  if (pictures) notes.push("Checkpoint pictures from the web or your device aren’t supported, so those have a ribbon.");
+  if (pictures) notes.push("Large checkpoint pictures and ones from the web don’t carry over, so those have a ribbon.");
 
   readOwnTypes(state, trainer, notes);
   if (isFields(state.style)) notes.push("The image starts in v2’s Classic style. v1 templates and CSS don’t carry over.");

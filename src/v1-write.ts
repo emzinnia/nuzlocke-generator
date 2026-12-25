@@ -7,6 +7,7 @@ import { moveName } from "./move-catalog.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
 import { classicRules, customRules, packages, ruleLabels, ruleText } from "./rulesets.ts";
 import { memberTypes } from "./search.ts";
+import { pictureFor } from "./pictures.ts";
 import { customStats } from "./trainer.ts";
 import { searchKey } from "./utils/pokemon.ts";
 
@@ -130,7 +131,7 @@ export function writeV1(run: Run) {
   ];
 
   const checkpoints = checkpointsFor(run);
-  const badge = ({ name, badge, icon }: (typeof checkpoints)[number]) => ({ name, image: badge ? awardArt(run.game, badge) : (icon ?? defaultIcon) });
+  const badge = ({ name, badge, icon }: (typeof checkpoints)[number]) => ({ name, image: badge ? awardArt(run.game, badge) : (pictureFor(icon, run.trainer) ?? (icon?.startsWith("own/") ? defaultIcon : (icon ?? defaultIcon))) });
   const { name, id, title, notes: about, money, time, totalTime, expShareStatus, image, levelCap, areas, hiddenAreas } = run.trainer ?? {};
   const state = {
     game: v1Game(run),

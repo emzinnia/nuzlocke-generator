@@ -80,7 +80,7 @@ The shield beside **Party** opens **Team types**: how much each type hurts every
 
 **Areas**, beside the Timeline heading, lists every encounter area in your game with what you caught or missed there. Hide places you won’t use, or add your own. It works for custom games too.
 
-**Trainer → Checkpoints** shows your badges. Select **Edit** to correct one or add goals of your own, with an icon. Custom games can start from their base region’s badges.
+**Trainer → Checkpoints** shows your badges. Select **Edit** to correct one or add goals of your own, with a built-in icon or your own image. Drag to reorder. Custom games can start from their base region’s badges.
 
 **Trainer → Run stats** shows average levels, common causes of death and common types. Set a level cap to see who is over it, and add your own stats, one on each line, such as `Wipes: 2`. Your own stats join **Record** in the image.
 

@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.90",
+    notes: [
+      "Use your own image for a checkpoint. Select its icon in Trainer → Checkpoints, then Upload image. Images are stored with the run, so they reach your other devices.",
+      "The built-in icons are now grouped into ribbons, badges and Z-Crystals.",
+      "Badges can be reordered too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.89",
     notes: [
       "Put your own checkpoints in any order, including between badges. Drag them by the handle in Trainer → Checkpoints, or use the arrow keys on it.",
