@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.71",
+    notes: [
+      "Your Nuzlockes now back themselves up as you play. Open Backups in the menu to see each restore point and its team.",
+      "Restoring opens a copy, so nothing you have now is overwritten. You can also download any backup as a file.",
+      "You'll get a warning when your device is almost out of space, or if a backup couldn't be saved.",
+      "One damaged Nuzlocke no longer stops the others from opening.",
+    ],
+  },
+  {
     version: "2.0.0-beta.70",
     notes: [
       "You can resize the left sidebar again. Drag its edge, or use the arrow keys on it.",

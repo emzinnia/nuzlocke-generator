@@ -341,6 +341,11 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
 | `catalog()`, `roster()`, `guide()`, `journal()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
 | `spreadsheet(options?)` | Read or set the local [spreadsheet order](#spreadsheet-order) and return grouped rows. |
+| `await backups(runId?)` | Automatic restore points in this browser, newest first: `{id, run, title, at, revision, size, total, party, style?}`. `at` is in milliseconds. Omit the ID for every run, including deleted ones. |
+| `await backup(runId?)` | Back up a run now. Returns the new restore point, or `null` if nothing changed since the last one. |
+| `await readBackup(id)` | The restore point as `.nuz` bytes. |
+| `await restoreBackup(id, title?)` | Open a restore point as a new run and return `{id, run}`. The original stays as it is. A damaged one throws with status 422. |
+| `await storage()`, `await keepStorage()` | Read `{persisted, usage, quota, low}`, or ask the browser not to clear this site's data. Resolves to whether it agreed. |
 | `folders()` | Read a detached array of `{id, name, runs}`. Each `runs` array contains run IDs, including members currently in Trash. |
 | `createFolder(name, runId?)` | Return the new folder ID. Optionally move a run into it in the same edit. |
 | `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |
@@ -361,6 +366,10 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `viewport()`, `pan(dx,dy)`, `zoom(percent)`, `fit()` | Inspect or change local preview position and magnification. PNG dimensions stay unchanged. |
 
 The browser API returns copies of run data. Use explicit methods to change it. `setTheme` changes the run's shared style, which everyone on the run sees. Saved themes, view state and undo stacks stay in this browser. They are not shared with other users or packed in `.nuz`.
+
+### Automatic backups
+
+The editor saves a restore point a few seconds after a change, at most every 10 minutes per run, and when you leave the page. It keeps the latest 10 for each run, then one a day for two weeks, then one a week for 12 weeks, within 50 MB. Backups live in their own database in this browser and aren't sent to the server, so the HTTP API has no equivalent. To back up from a script, save the bytes from `GET /runs/:id/export`. Guests on a share link don't get backups.
 
 ### Personal run folders
 

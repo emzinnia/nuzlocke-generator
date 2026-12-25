@@ -92,7 +92,10 @@ export async function localStore(blocked: () => void, name = database) {
           );
     const cached =
       old?.head?.checkpoint === head.checkpoint && !old.incomplete ? old.confirmed : undefined;
-    const base: Run = cached ?? (await request(runs.get(id))).confirmed;
+    // A damaged checkpoint must not stop every other run from opening. Start over
+    // from nothing and let the server's copy replace it.
+    const base: Run =
+      cached ?? (await request(runs.get(id)))?.confirmed ?? { ...initial(), id };
     let confirmed = base;
     if (confirmed.revision < head.revision) {
       const edits: Delta[] = await request(

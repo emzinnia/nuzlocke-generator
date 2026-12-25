@@ -35,6 +35,7 @@
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
           <button id="import-run">Import save…</button>
+          <button id="open-backups" aria-haspopup="dialog" aria-controls="backups">Backups</button>
           <input id="save-file" type="file" accept=".nuz" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
@@ -677,6 +678,28 @@
         <button autofocus>Close</button>
       </form>
     </dialog>
+    <dialog id="backups" aria-labelledby="backups-heading">
+      <form method="dialog" class="bar">
+        <h2 id="backups-heading">Backups</h2>
+        <button class="close" aria-label="Close" autofocus data-tooltip></button>
+      </form>
+      <div class="backup-tools">
+        <select id="backup-run" aria-label="Nuzlocke"></select>
+        <button id="backup-now">Back up now</button>
+      </div>
+      <p id="backup-error" role="alert" hidden></p>
+      <ul id="backup-list" aria-label="Restore points"></ul>
+      <p id="backup-none" hidden>No backups yet. The first one is made a few seconds after a change.</p>
+      <p class="backup-note">Restoring opens a copy, so nothing is overwritten. Backups live in this browser.
+        <span id="backup-storage"></span>
+        Clearing its site data deletes them, so download one to keep it somewhere else.</p>
+      <button id="keep-storage" hidden>Ask the browser to keep them</button>
+    </dialog>
+    <div id="storage-warning" role="alert" hidden>
+      <p></p>
+      <button class="open">Backups</button>
+      <button class="close" aria-label="Dismiss">✕</button>
+    </div>
     <dialog id="credits" aria-labelledby="credits-heading">
       <form method="dialog" class="bar">
         <img src="./assets/icons/pokemon/regular/seedot.png" width="32" height="32" alt="" />
