@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.60",
+    notes: [
+      "Strict mode now works in every game. Turn it on in the Game tab to see only the Pokémon, moves, abilities, items, balls and locations that game has.",
+      "Moves cover level-up, TMs, HMs, tutors and eggs, with separate lists for forms like Alolan Vulpix and Heat Rotom.",
+      "Stats use each game's own system, including DVs in Gold and Silver, AVs in Let's Go and effort levels in Legends: Arceus.",
+    ],
+  },
+  {
     version: "2.0.0-beta.59",
     notes: [
       "New Soul Link layout in Style: both teams in one image, half black and half white, with each linked pair facing each other across the middle. If you're playing Black and White, Black always gets the black side.",

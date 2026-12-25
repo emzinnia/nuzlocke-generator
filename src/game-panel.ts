@@ -170,11 +170,13 @@ export function gamePanel(client: () => Client) {
   function show(next: Run) {
     const switched = run?.id !== next.id;
     const updated =
-      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict;
+      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict || run.game !== next.game;
     run = next;
     if (switched) activate(tabs[0]);
     document.getElementById("strict-option")!.hidden = !supportsStrict(run);
     strict.checked = !!run.strict;
+    document.getElementById("strict-description")!.textContent =
+      "Only show options available in " + games[run.game].name.replace(/!$/, "") + ".";
     showTrainer(next);
     const current = run.rules ?? classicRules;
     if (updated) showPackage(current);

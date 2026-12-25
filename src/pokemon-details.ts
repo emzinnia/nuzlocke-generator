@@ -1,4 +1,4 @@
-import { displayMember, schemaFor } from "./game-schema.ts";
+import { derived, displayMember, schemaFor } from "./game-schema.ts";
 import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
@@ -6,7 +6,7 @@ import { dexNumber } from "./dex.ts";
 import { speciesTypes } from "./species-types.ts";
 import { fieldSprite } from "./profile-sprites.ts";
 import { tint } from "./utils/type-color.ts";
-import { gameName, rosterGen } from "./games.ts";
+import { gameName, games, rosterGen } from "./games.ts";
 import {
   flags,
   labels,
@@ -21,6 +21,12 @@ import { maxName } from "./utils/pokemon.ts";
 import type { Run, Member } from "./run.ts";
 import { artFor } from "./appearance.ts";
 
+// Only named where every starter in the region is met in the same place.
+function starterTown({ game }: Run) {
+  const { gen, region } = games[game];
+  if (region === "Kanto" && gen <= 3) return "Pallet Town";
+  return region === "Johto" ? "New Bark Town" : undefined;
+}
 type Key = DetailKey | "species" | "cause" | "types";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 // Decorative 24px line icons inherit the active tab's theme color.
@@ -243,21 +249,26 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
 
   function show(run: Run, member: Member, partner?: Member) {
     const schema = schemaFor(run);
-    if (root.classList.contains("strict-red") !== !!schema) {
-      root.classList.toggle("strict-red", !!schema);
-      gender.hidden = !!schema;
-      const statLabel = (label: string) => schema
-        ? label.replace("SpA", "Special").replace("IV", "DV").replace("EV", "Stat exp.")
-        : label;
+    if (root.dataset.strict !== schema?.game) {
+      if (schema) root.dataset.strict = schema.game;
+      else delete root.dataset.strict;
+      const shows = (key: string) => !schema || schema.fields.some((field) => field === key);
+      gender.hidden = !shows("gender");
+      const statLabel = (label: string) => {
+        if (!schema) return label;
+        // The first two generations store one Special DV and one Special experience value.
+        if (schema.gen === 1 || (schema.gen === 2 && /^SpA (IV|EV)$/.test(label)))
+          label = label.replace("SpA", "Special");
+        return label.replace("IV", schema.ivLabel).replace("EV", schema.evLabel);
+      };
       for (const [key, control] of controls) {
-        const derived = !!schema && key === "HP IV";
-        control.parentElement!.hidden =
-          !!schema && key !== "species" && !schema.fields.includes(key) && !derived;
-        if (key === "HP IV") control.readOnly = derived;
+        const worked = !!schema && derived(schema, key) !== undefined;
+        control.parentElement!.hidden = key !== "species" && !shows(key) && !worked;
+        if (control.inputMode === "numeric") control.readOnly = worked;
         if (control.inputMode === "numeric") control.ariaLabel = statLabel(key);
       }
       for (const label of root.querySelectorAll<HTMLElement>("[data-stat-label]")) {
-        label.hidden = !!schema && label.dataset.statLabel === "SpD";
+        label.hidden = schema?.gen === 1 && label.dataset.statLabel === "SpD";
         label.textContent = statLabel(label.dataset.statLabel!);
       }
       types.hidden = halves.every(({ control }) => control.parentElement!.hidden);
@@ -279,7 +290,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       type2: second,
       sprite: species,
       origin: gameName(run),
-      met: caught?.step === "Starter" ? "Pallet Town" : caught?.step,
+      met: caught?.step === "Starter" ? starterTown(run) : caught?.step,
       metLevel: caught?.level?.toString(),
       method: caught?.method,
     };

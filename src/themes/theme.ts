@@ -5,6 +5,7 @@ import { labels, flags, stats, columns, isDetail } from "../profile.ts";
 import { deathFor, type Run, type Member } from "../run.ts";
 import { moveName } from "../move-catalog.ts";
 import { speciesTypes } from "../species-types.ts";
+import { schemaFor } from "../game-schema.ts";
 
 export const fieldGroups = {
   Pokémon: [
@@ -30,6 +31,7 @@ export type CardField = (typeof fieldGroups)[keyof typeof fieldGroups][number];
 export const allFields: CardField[] = Object.values(fieldGroups).flat();
 // Saved styles may still list these. They no longer draw anything.
 const retiredFields: string[] = ["deathDate"];
+const statLabels = { IV: "IVs", DV: "DVs", EV: "EVs", "Stat exp.": "Exp.", AV: "AVs", "Effort level": "Effort" };
 export const fieldLabels = {
   ...labels,
   nickname: "Nickname",
@@ -250,11 +252,13 @@ export function cardData(run: Run, m: Member, detail: string, fields: CardField[
       return value ? [{ key, label: fieldLabels[key], value }] : [];
     }),
   );
-  const shownStats = run.strict ? stats.filter((s) => s !== "SpD") : stats;
-  const statNames = shownStats.map((s) => (run.strict && s === "SpA" ? "Spc" : s));
+  const schema = schemaFor(run);
+  const oneSpecial = schema?.gen === 1;
+  const shownStats = oneSpecial ? stats.filter((s) => s !== "SpD") : stats;
+  const statNames = shownStats.map((s) => (oneSpecial && s === "SpA" ? "Spc" : s));
   const numbers = columns.flatMap((key) => {
     if (!selected.has(key)) return [];
-    const label = run.strict && key !== "Stat" ? (key === "IV" ? "DVs" : "Exp.") : fieldLabels[key];
+    const label = schema && key !== "Stat" ? statLabels[key === "IV" ? schema.ivLabel : schema.evLabel] : fieldLabels[key];
     const values = shownStats.map((stat) => d[`${stat} ${key}`]);
     return values.some(Boolean) ? [{ key, label, values }] : [];
   });

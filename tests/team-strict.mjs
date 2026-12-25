@@ -112,3 +112,67 @@ test("enabling strict mode while a collaborator is offline offers a way to disca
   await synced(b);
   assert.equal(await b.evaluate(() => window.nuzlocke.v1.get().members.length), 6);
 });
+
+test("strict mode shows each game's own fields, forms and labels offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  const control = (key) => p.locator('#profile [name="' + key + '"]');
+  const edit = async (key, text) => {
+    await control(key).fill(text);
+    await control(key).press("Enter");
+  };
+  const start = async (game, species) => {
+    const id = await p.evaluate(([game, species]) => {
+      const api = window.nuzlocke.v1;
+      const { run } = api.create({ game, guided: true, strict: true, title: game });
+      api.command({ action: "add", species, level: 20 });
+      return run.id;
+    }, [game, species]);
+    await p.waitForFunction((id) => window.nuzlocke.v1.get().id === id, id);
+    await control("species").and(p.locator(":not(:disabled)")).waitFor({ state: "attached" });
+  };
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+
+  await start("crystal", "Eevee");
+  await p.click("#profile-tab-2");
+  await p.getByLabel("Special DV").waitFor();
+  for (const [stat, value] of [["Atk", "15"], ["Def", "12"], ["Spe", "3"], ["SpA", "9"]]) await edit(stat + " IV", value);
+  assert.equal(await control("HP IV").inputValue(), "11");
+  assert.equal(await control("SpD IV").inputValue(), "9");
+  assert.equal(await control("SpD IV").isEditable(), false);
+  assert.ok(await control("SpD Stat").isEditable());
+  await p.click("#profile-tab-1");
+  assert.ok(await control("item").isVisible());
+  assert.ok(await control("ability").isHidden());
+
+  await start("sun", "Vulpix");
+  await p.click("#profile-tab-1");
+  await control("ability").fill("S");
+  await p.getByRole("option", { name: "Drought" }).waitFor({ state: "hidden" });
+  await control("ability").fill("");
+  await p.click("#profile-tab-0");
+  await edit("form", "Alolan");
+  await p.click("#profile-tab-1");
+  await edit("ability", "Flash Fire");
+  await p.getByText("Vulpix can’t have Flash Fire in Sun.").waitFor();
+  await edit("ability", "Snow Cloak");
+  const moves = p.locator("#move-input");
+  await moves.fill("Freeze");
+  await p.getByRole("option", { name: /Freeze-Dry/ }).waitFor();
+  await moves.fill("Ember");
+  await moves.press("Enter");
+  await p.getByText("Vulpix (Alolan) can’t learn Ember in Sun.").waitFor();
+  await p.click("#profile-tab-2");
+  assert.ok(await control("SpD IV").isEditable());
+  assert.equal(await p.getByLabel("Special DV").count(), 0);
+  await p.click("#game-tab");
+  await p.getByText("Only show options available in Sun.").waitFor();
+  assert.ok(await p.locator("#strict-mode").isChecked());
+
+  await start("legends-arceus", "Rowlet");
+  await p.click("#profile-tab-1");
+  for (const key of ["ability", "item"]) assert.ok(await control(key).isHidden());
+  await p.click("#profile-tab-2");
+  await p.getByLabel("Atk Effort level").waitFor();
+});

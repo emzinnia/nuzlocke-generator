@@ -36,13 +36,13 @@ Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applyi
 
 Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
-### Strict mode for Pokémon Red
+### Strict mode
 
-Choose standard **Red** and check **Game → Strict mode**. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
+Check **Game → Strict mode** in any built-in game to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
 
-Pick any of the original 151 species, including trades. **Battle** suggests up to four distinct moves from the species’ level-up list, compatible TMs and HMs, and earlier evolutions. **Stats** uses one Special stat, DVs and stat experience. HP DV follows the other four DVs. **Met** offers Red locations, encounter methods and balls.
+Pick any species in the game’s data, including those you can only get by trading. **Battle** suggests up to four distinct moves from level-up lists, TMs, HMs, tutors, eggs and earlier evolutions, plus moves only in-game gifts and Shadow Pokémon know. Regional and other forms use their own lists, so set the **Form** first. Abilities follow the species and generation. **Stats** uses the game’s own limits: DVs and stat experience in Gens I–II, AVs in Let’s Go, effort levels in Legends: Arceus, and IVs and EVs (up to 510 in total) elsewhere. In Gens I–II, HP DV follows the other four. **Met** offers the game’s locations, encounter methods and balls. Fields a game lacks are hidden, such as held items in Let’s Go.
 
-Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Event-only and cross-generation moves are outside this first pass.
+Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Moves from events or brought over from another generation aren’t offered. Neither are a few rules, such as gender ratios. Any Shadow Pokémon in XD can be given any Shadow move.
 
 ### Guided timeline
 
