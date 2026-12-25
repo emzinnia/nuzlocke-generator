@@ -624,3 +624,16 @@ test("team types read over HTTP without changing the run", async (t) => {
   await assert.rejects(client.types("red", { party: ["nope"] }), (e) => e.status === 404);
   assert.equal((await client.get("red")).revision, before.revision);
 });
+
+test("run stats read over HTTP and follow the level cap", async (t) => {
+  const { client } = await fixture(t);
+  let run = await client.get("red");
+  ({ run } = await client.command(run, { action: "trainer", key: "levelCap", value: "8" }));
+  ({ run } = await client.command(run, { action: "trainer", key: "stats", value: "Wipes: 2" }));
+  const stats = await client.stats("red");
+  assert.equal(stats.cap, 8);
+  assert(stats.over.every((m) => m.level > 8) && stats.over.length > 0);
+  assert.deepEqual(stats.custom, [{ label: "Wipes", value: "2" }]);
+  for (const value of ["0", "256", "ten", "1.5"])
+    await assert.rejects(client.command(run, { action: "trainer", key: "levelCap", value }), (e) => e.status === 422, value);
+});

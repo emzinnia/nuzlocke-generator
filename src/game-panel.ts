@@ -1,5 +1,6 @@
 import { schemaFor, supportsStrict } from "./game-schema.ts";
 import { trainerPanel } from "./trainer-panel.ts";
+import { statsPanel } from "./stats-panel.ts";
 import { ruleList } from "./custom-rules.ts";
 import { games, genName, rosterName } from "./games.ts";
 import {
@@ -16,6 +17,7 @@ import type { Client } from "./sync.ts";
 export function gamePanel(client: () => Client) {
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("#editor-tabs button"));
   const showTrainer = trainerPanel(client);
+  const showStats = statsPanel();
   const showRules = ruleList(change);
   const rules = document.getElementById("rule-options")!;
   const summary = document.getElementById("game-base")!;
@@ -178,6 +180,7 @@ export function gamePanel(client: () => Client) {
     document.getElementById("strict-description")!.textContent =
       "Only show options available in " + games[run.game].name.replace(/!$/, "") + ".";
     showTrainer(next);
+    showStats(next);
     const current = run.rules ?? classicRules;
     if (updated) showPackage(current);
     const schema = schemaFor(run);

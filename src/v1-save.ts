@@ -9,7 +9,7 @@ import { limit, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { isUUID } from "./run.ts";
 import { classicRules, type Rules } from "./rulesets.ts";
 import { maxBoxes } from "./save.ts";
-import { trainerFields, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
+import { multilineTrainer, trainerFields, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
 import { maxLevel, maxName, maxRoster, partySize, searchKey } from "./utils/pokemon.ts";
 
 // Reads nuzlocke.json from the original generator. A backup holds the open run and every
@@ -326,25 +326,30 @@ function convert(state: Fields): Converted {
   const trainer: Trainer = {};
   const given = isFields(state.trainer) ? state.trainer : {};
   for (const key of Object.keys(trainerFields) as TrainerKey[]) {
-    const value = clean(given[key], trainerFields[key][1], key === "notes");
+    const value = clean(given[key], trainerFields[key][1], multilineTrainer(key));
     if (!value) continue;
     if (validTrainerField(key, value)) trainer[key] = value;
     else if (key === "image") notes.push("The trainer’s image was uploaded from a device and can’t be brought over yet.");
   }
-  // Run statistics and badges from other games have no field of their own yet.
-  const lines = [
-    ...(others.length ? ["Other badges: " + others.join(", ")] : []),
-    ...(Array.isArray(state.stats) ? state.stats.filter(isFields) : [])
-      .map((s) => [clean(s.key, 80), clean(s.value, 200)])
-      .filter(([key, value]) => key && value)
-      .map(([key, value]) => key + ": " + value),
-  ];
-  if (lines.length) {
-    const text = [trainer.notes, ...lines].filter(Boolean).join("\n");
+  const stats = (Array.isArray(state.stats) ? state.stats.filter(isFields) : [])
+    .map((s) => [clean(s.key, 80).replaceAll(":", " ").trim(), clean(s.value, 200)])
+    .filter(([key, value]) => key && value)
+    .map(([key, value]) => key + ": " + value);
+  while (stats.join("\n").length > trainerFields.stats[1]) {
+    if (!notes.includes("Some run statistics didn’t fit.")) notes.push("Some run statistics didn’t fit.");
+    stats.pop();
+  }
+  if (stats.length) trainer.stats = stats.join("\n");
+  const options = isFields(state.style) && isFields(state.style.statsOptions) ? state.style.statsOptions : {};
+  const cap = clean(options.levelCapValue, 3);
+  if (options.levelCap && cap && validTrainerField("levelCap", cap)) trainer.levelCap = cap;
+  // Badges from other games have no field of their own yet.
+  if (others.length) {
+    const text = [trainer.notes, "Other badges: " + others.join(", ")].filter(Boolean).join("\n");
     if (text.length <= trainerFields.notes[1]) {
       trainer.notes = text;
-      notes.push((others.length ? "Badges from elsewhere" : "Run statistics") + (others.length && lines.length > 1 ? " and run statistics" : "") + " are in the trainer’s notes.");
-    } else notes.push("Badges from elsewhere and run statistics were too long to keep.");
+      notes.push("Badges from elsewhere are in the trainer’s notes.");
+    } else notes.push("Badges from elsewhere were too long to keep.");
   }
 
   const count = (key: string) => (Array.isArray(state[key]) ? (state[key] as unknown[]).length : 0);

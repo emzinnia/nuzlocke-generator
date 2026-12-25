@@ -1,4 +1,5 @@
 import { bench } from "./bench.ts";
+import { customStats } from "./trainer.ts";
 import type { Run } from "./run.ts";
 import { classicRules, customRules, packages, ruleLabels } from "./rulesets.ts";
 
@@ -10,7 +11,7 @@ export function record(run: Run) {
   const wins = log.filter((e) => e.kind === "win").length;
   const losses = log.filter((e) => e.kind === "loss").length;
   const shiny = visible.filter((m) => m.details?.shiny).length;
-  const rows: [string, number][] = [
+  const rows: [string, number | string][] = [
     ["Pokémon", visible.length],
     ["Fallen", bench(run).fallen.length],
   ];
@@ -18,6 +19,7 @@ export function record(run: Run) {
   if (shiny) rows.push(["Shiny", shiny]);
   if (party.length)
     rows.push(["Average party level", Math.round(party.reduce((sum, m) => sum + m.level, 0) / party.length)]);
+  for (const { label, value } of customStats(run.trainer)) rows.push([label, value]);
   return rows;
 }
 

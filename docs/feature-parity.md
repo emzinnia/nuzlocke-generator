@@ -314,12 +314,12 @@ v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/journey.ts), [inde
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | N01 | Toggle run statistics on the image | Full | Record in Style counts Pokémon, fallen, fights, shinies and the party's average level. |
-| N02 | Calculate average levels overall and per status | Partial | Record shows the party's average level. None per box. |
-| N03 | Set a level cap and identify over-level Pokémon | Partial | Guides provide fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
-| N04 | Rank common causes of death | Missing | Causes are stored individually. |
-| N05 | Rank common Pokémon types | Missing | Matchup calculations do not count the run's types. |
+| N02 | Calculate average levels overall and per status | Full | **Trainer → Run stats** lists the overall, party and box averages. |
+| N03 | Set a level cap and identify over-level Pokémon | Full | Any cap from 1 to 255, with living Pokémon over it listed. Guides show their own fight caps separately. |
+| N04 | Rank common causes of death | Partial | Ranked in Run stats and the API. Not drawn on the image. |
+| N05 | Rank common Pokémon types | Partial | Ranked in Run stats and the API. Not drawn on the image. |
 | N06 | Count shinies caught | Full | Record counts visible shinies. |
-| N07 | Add and remove custom statistic labels and values | Missing | No run-level stat list. |
+| N07 | Add and remove custom statistic labels and values | Full | One **Label: value** on each line. They join Record on the image and import from v1. |
 
 ### Editor, export and help
 

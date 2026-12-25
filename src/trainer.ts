@@ -9,9 +9,19 @@ export const trainerFields = {
   time: ["Play time", 32],
   totalTime: ["Total time", 32],
   expShareStatus: ["Exp. Share", 32],
+  levelCap: ["Level cap", 3],
+  // One "Label: value" on each line.
+  stats: ["Your stats", 1000],
 } as const;
 export type TrainerKey = keyof typeof trainerFields;
 export type Trainer = Partial<Record<TrainerKey, string>>;
+export const multilineTrainer = (key: string) => key === "notes" || key === "stats";
+export function customStats(trainer?: Trainer) {
+  return (trainer?.stats ?? "").split("\n").flatMap((line) => {
+    const [, label, value] = line.match(/^\s*(.*?\S)\s*:\s*(.*\S)\s*$/) ?? [];
+    return label ? [{ label, value }] : [];
+  });
+}
 export const portraits = [
   "Brendan",
   "Dawn",
@@ -29,8 +39,9 @@ export function validTrainerField(key: string, value: string) {
   if (typeof key !== "string" || !Object.hasOwn(trainerFields, key) || typeof value !== "string")
     return false;
   if (value.length > trainerFields[key as TrainerKey][1] || value !== value.trim()) return false;
-  const line = key === "notes" ? value.replaceAll("\n", "") : value;
+  const line = multilineTrainer(key) ? value.replaceAll("\n", "") : value;
   if (/[\x00-\x1f\uD800-\uDFFF]/u.test(line)) return false;
+  if (key === "levelCap") return !value || (/^[1-9]\d*$/.test(value) && Number(value) <= 255);
   if (
     key !== "image" ||
     !value ||

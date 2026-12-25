@@ -7,7 +7,7 @@ const paths = {
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
+  stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
@@ -81,6 +81,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.controlStream, id), input, key),
     // IDs of the Pokémon matching a search such as "type:water level>=20".
     search: (id, query) => request(path(paths.search, id) + "?q=" + encodeURIComponent(query)),
+    // Average levels, causes of death, types and the run's own stats.
+    stats: (id) => request(path(paths.stats, id)),
     csv: (id) => request(path(paths.csv, id)),
     // A team in Pokémon Showdown's text format. Reading one adds nothing.
     readTeam: (id, text) => request(path(paths.readTeam, id), { text }),

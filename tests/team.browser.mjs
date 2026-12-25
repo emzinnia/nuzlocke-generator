@@ -28,3 +28,4 @@ import "./team-roster-actions.mjs";
 import "./team-showdown.mjs";
 import "./team-search.mjs";
 import "./team-types-browser.mjs";
+import "./team-stats.mjs";
