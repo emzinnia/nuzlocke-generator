@@ -2,7 +2,8 @@ import { moveIssue, schemaFor } from "./game-schema.ts";
 import { rosterGen } from "./games.ts";
 import { autocomplete } from "./ui/autocomplete.ts";
 import { moveList, moveBase, movePatch, splitMoves, validMoves } from "./moves.ts";
-import { moveID, moveName, moveType } from "./move-catalog.ts";
+import { moveID, moveName } from "./move-catalog.ts";
+import { moveTypeIn } from "./hacks.ts";
 import { moveSuggestions } from "./pokemon-suggestions.ts";
 import { tint } from "./utils/type-color.ts";
 import type { Run, Member } from "./run.ts";
@@ -157,7 +158,7 @@ export function moveInput(client: () => Client) {
     chip.className = "move-chip";
     const gen = rosterGen(run);
     const name = moveName(raw, gen);
-    const type = moveType(raw, gen, run.game === "legends-za" && gen === 9);
+    const type = moveTypeIn(run.game, raw, gen);
     tint(chip, type);
     const edit = document.createElement("button");
     edit.type = "button";

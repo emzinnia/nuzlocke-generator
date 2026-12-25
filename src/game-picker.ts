@@ -6,6 +6,7 @@ import {
   genName,
   rosterName,
   gameName,
+  hackOf,
   validCustomGame,
   type Game,
   type GameChoice,
@@ -39,7 +40,8 @@ export function customGameEditor() {
   const name = dialog.querySelector("input")!;
   const base = dialog.querySelector<HTMLSelectElement>("#base-game")!;
   const roster = dialog.querySelector<HTMLSelectElement>("#roster-gen")!;
-  for (const game of ids) base.add(new Option(games[game].name, game));
+  // A hack is already a changed game, so custom games start from an original.
+  for (const game of ids) if (!hackOf(game)) base.add(new Option(games[game].name, game));
   for (const i of generations.keys()) roster.add(new Option(rosterName(i + 1), String(i + 1)));
   dialog.querySelector("button")!.onclick = () => dialog.close();
   name.oninput = () => name.setCustomValidity("");
@@ -50,7 +52,7 @@ export function customGameEditor() {
   ) => {
     name.value = current?.customGame?.name ?? initialName;
     name.setCustomValidity("");
-    base.value = current?.game ?? "firered";
+    base.value = current && !hackOf(current.game) ? current.game : "firered";
     roster.value = String(current?.customGame?.gen ?? generations.length);
     dialog.querySelector("form")!.onsubmit = (event) => {
       event.preventDefault();
@@ -103,11 +105,14 @@ export function gamePicker(
       choices.push({ game: entry.game, customGame: entry.customGame });
     }
     const genOf = (c: GameChoice) => c.customGame?.gen ?? games[c.game].gen;
+    const hackFor = (c: GameChoice) => (c.customGame ? undefined : hackOf(c.game));
+    // Hacks follow the original games in their own section, whichever way those are sorted.
+    const groupOf = (c: GameChoice) => (hackFor(c) ? generations.length + 1 : genOf(c));
     const filtered = choices.filter((choice) => {
       const { region, sprite, name } = games[choice.game];
       const gen = genOf(choice);
       if (generation.value && gen !== Number(generation.value)) return false;
-      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen].some(
+      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen, ...(hackFor(choice) ? ["ROM hack"] : [])].some(
         (value) => searchKey(value).includes(query),
       );
     });
@@ -117,7 +122,9 @@ export function gamePicker(
       filtered.sort((a, b) => direction * gameName(a).localeCompare(gameName(b), "en"));
     } else {
       const direction = sort.value === "latest" ? -1 : 1;
-      filtered.sort((a, b) => direction * (genOf(a) - genOf(b)));
+      filtered.sort(
+        (a, b) => Number(!!hackFor(a)) - Number(!!hackFor(b)) || direction * (genOf(a) - genOf(b)),
+      );
     }
     list.replaceChildren();
     empty.hidden = filtered.length !== 0;
@@ -127,19 +134,23 @@ export function gamePicker(
     let previous = 0;
     for (const choice of filtered) {
       const gen = genOf(choice);
-      if (!alphabetical && previous !== gen) {
+      const hack = hackFor(choice);
+      const group = groupOf(choice);
+      if (!alphabetical && previous !== group) {
         const heading = document.createElement("h3");
-        heading.textContent = genName(gen);
+        heading.textContent = hack ? "ROM hacks" : genName(gen);
         list.append(heading);
-        previous = gen;
+        previous = group;
       }
       const button = document.createElement("button");
       showGame(button, choice);
-      if (alphabetical || choice.customGame) {
+      if (alphabetical || choice.customGame || hack) {
         const label = document.createElement("small");
         label.textContent = choice.customGame
           ? games[choice.game].name + " · " + rosterName(gen)
-          : genName(gen);
+          : hack
+            ? (alphabetical ? "ROM hack · v" : "v") + hack.version
+            : genName(gen);
         button.append(label);
         button.ariaLabel = gameName(choice);
       }

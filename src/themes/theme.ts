@@ -4,7 +4,7 @@ import { gameName, rosterGen } from "../games.ts";
 import { labels, flags, stats, columns, isDetail } from "../profile.ts";
 import { deathFor, type Run, type Member } from "../run.ts";
 import { moveName } from "../move-catalog.ts";
-import { speciesTypes } from "../species-types.ts";
+import { typesIn } from "../hacks.ts";
 import { schemaFor } from "../game-schema.ts";
 
 export const fieldGroups = {
@@ -188,7 +188,7 @@ export function readTheme(input: unknown): Theme | undefined {
 export function cardData(run: Run, m: Member, detail: string, fields: CardField[] = []) {
   const d = m.details ?? {};
   const gen = rosterGen(run);
-  const base = speciesTypes(m.species, gen, d.form);
+  const base = typesIn(run.game, m.species, gen, d.form);
   const type1 = d.type1 || base[0];
   const type2 = d.type2 || base[1];
   const types = [...new Set([type1, type2].filter((t) => t && t !== "None"))].join(" / ");

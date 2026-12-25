@@ -1,12 +1,13 @@
 import type { Change } from "./library.ts";
-import { games, type Game, type GameChoice } from "./games.ts";
+import { games, hackOf, type Game, type GameChoice } from "./games.ts";
 import type { Run, Member } from "./run.ts";
 import { memberById } from "./positions.ts";
 import { columns, stats, type Details, type DetailKey } from "./profile.ts";
-import { moveID, moveName, moveType, shadowMoves } from "./move-catalog.ts";
+import { moveID, moveName, shadowMoves } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions } from "./evolutions.ts";
 import { journeyFor } from "./journey.ts";
+import { moveTypeIn } from "./hacks.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import pokemon from "../data/core/pokemon.json" with { type: "json" };
@@ -116,7 +117,7 @@ function locationsFor(game: Game) {
     const lists = places.locations as Record<string, string[]>;
     const regions = [region.replaceAll(" ", ""), "Misc"];
     if (region === "Johto") regions.push("Kanto");
-    if (region === "Kanto" && gen === 3) regions.push("Sevii");
+    if (region === "Kanto" && (gen === 3 || hackOf(game))) regions.push("Sevii");
     if (hasEggs(game)) found.push("Day Care");
     for (const name of regions) found.push(...(lists[name] ?? []));
   }
@@ -149,7 +150,8 @@ function build(game: Game) {
       ...new Set([...lists.values()].flat()),
     ].filter((name) => !unsketchable.has(moveID(name)) && (!shadow.includes(name) || game === "colosseum")));
   const present = new Set([...lists.keys()].map(speciesOf));
-  const species = pokemon.filter((name) => present.has(name));
+  // A hack may add Pokémon of its own, which go last.
+  const species = [...pokemon.filter((name) => present.has(name)), ...[...present].filter((name) => !pokemon.includes(name))];
   const learnsets: Record<string, string[]> = {};
   for (const name of species) {
     // Some species only appear in a regional form, such as Voltorb in Hisui.
@@ -183,7 +185,7 @@ function build(game: Game) {
     learnsets,
     ...(fields.includes("ability") && {
       abilities: Object.fromEntries(
-        [...gameAbilities(gen)].filter(([key]) => present.has(speciesOf(key)) && (key === speciesOf(key) || lists.has(key))),
+        [...gameAbilities(gen, game)].filter(([key]) => present.has(speciesOf(key)) && (key === speciesOf(key) || lists.has(key))),
       ),
     }),
     ...(fields.includes("item") && { items: gameItems(game) }),
@@ -275,7 +277,7 @@ export function schemaMoves(schema: Schema, member?: Member) {
     : [...new Set(Object.values(learnsets).flat())].sort();
   return list
     .flatMap((name) => (name === "Hidden Power" ? [name, ...typedHiddenPowers] : [name]))
-    .map((name) => ({ value: name, hint: moveType(name, gen, game === "legends-za") }));
+    .map((name) => ({ value: name, hint: moveTypeIn(game, name, gen) }));
 }
 export function hpDV(d: Details) {
   const values = [d["Atk IV"], d["Def IV"], d["Spe IV"], d["SpA IV"]];
@@ -315,8 +317,8 @@ function formIssue(schema: Schema, member: Member, form: string) {
   const wrong =
     (regional.test(form) &&
       learnKey(schema, member.species, { form }) === member.species) ||
-    (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za") ||
-    (/^primal\b/i.test(form) && gen !== 6 && gen !== 7) ||
+    (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za" && !hackOf(game)) ||
+    (/^primal\b/i.test(form) && gen !== 6 && gen !== 7 && !hackOf(game)) ||
     (/gigantamax/i.test(form) && game !== "sword" && game !== "shield");
   return wrong ? inGame(`${member.species} has no ${form} form`, schema) : undefined;
 }

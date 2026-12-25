@@ -49,11 +49,12 @@ function build(journey: Journey): Route {
     const group = journey.groupOf.get(boss)!;
     const at = journey.groups.indexOf(group);
     const open = forks.find((f) => f.kind !== "tracks" && at >= f.from && at <= f.to);
-    return { name: boss.split(" · ")[0], badge: awardAt(journey, boss), to: open?.to ?? at };
+    return { name: boss.split(" · ")[0], step: boss, badge: awardAt(journey, boss), to: open?.to ?? at };
   });
   // Fights right after each other, such as an Elite Four, close one chapter together. Where
-  // stories run side by side, their goals come so often that short chapters join the next.
-  const tracks = forks.some((f) => f.kind === "tracks");
+  // stories run side by side or a game has many bosses, goals come so often that short chapters join the next.
+  const crowded = forks.some((f) => f.kind === "tracks") || goals.length > 18;
+  const repeated = (name: string) => goals.filter((g) => g.name === name).length > 1;
   const badged = goals.some((g) => g.badge);
   let from = 0;
   for (let i = 0; i < goals.length; ) {
@@ -62,12 +63,12 @@ function build(journey: Journey): Route {
     const joins = (next: (typeof goals)[number]) =>
       next.to <= to ||
       (!next.badge && !found.at(-1)!.badge && next.to === to + 1) ||
-      (tracks && to - from < 5 && found.length < 3);
+      (crowded && to - from < 5 && found.length < 3);
     while (i < goals.length && joins(goals[i])) {
       to = Math.max(to, goals[i].to);
       found.push(goals[i++]);
     }
-    const names = [...new Set(found.map((g) => g.name))];
+    const names = [...new Set(found.map((g) => (g.badge || !repeated(g.name) ? g.name : g.step)))];
     const badges = found.flatMap((g) => g.badge ?? []);
     const title =
       names.length < 4 ? list(names) : badged && !badges.length ? "Pokémon League" : names.length + (badges.length === names.length ? " badges" : " fights");

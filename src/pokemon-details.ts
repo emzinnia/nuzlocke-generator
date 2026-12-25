@@ -3,7 +3,7 @@ import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
 import { dexNumber } from "./dex.ts";
-import { speciesTypes } from "./species-types.ts";
+import { typesIn } from "./hacks.ts";
 import { fieldSprite } from "./profile-sprites.ts";
 import { tint } from "./utils/type-color.ts";
 import { gameName, games, rosterGen } from "./games.ts";
@@ -283,7 +283,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
     legacy.textContent = options.some((option) => option.checked) ? "" : " · " + value;
     dex.textContent = dexNumber(species);
     dex.hidden = !dex.textContent;
-    const [first, second] = speciesTypes(species, rosterGen(run), details.form);
+    const [first, second] = typesIn(run.game, species, rosterGen(run), details.form);
     const caught = run.journal?.find((e) => e.kind === "catch" && e.id === member.id);
     const defaults: Details = {
       type1: first,

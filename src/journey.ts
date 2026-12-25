@@ -7,6 +7,7 @@ type Party = [species: string, level: number][];
 // "tracks" are stories that run side by side. Paths hold positions in the list of steps.
 export type Fork = { kind: "any" | "either" | "tracks"; names?: string[]; paths: number[][] };
 type Source = {
+  caps?: Record<string, number>;
   forks: Fork[];
   optional: number[];
   steps: (string | string[])[];
@@ -48,6 +49,7 @@ function load(source: Source) {
   return {
     encounters,
     fights: source.fights,
+    caps: source.caps ?? {},
     groups,
     groupOf,
     steps,
@@ -92,15 +94,18 @@ export function teamAt({ fights }: Journey, step: string, choice?: string) {
       : Object.values(fight)[0];
   return party.map(([species, level]) => ({ species, level }));
 }
-export function levelCap({ fights }: Journey, step: string) {
+// The cap before a fight, which some hacks set apart from its highest level.
+export const levelCap = (journey: Journey, step: string) =>
+  Object.hasOwn(journey.caps, step) ? journey.caps[step] : topLevel(journey, step);
+export function topLevel({ fights }: Journey, step: string) {
   const fight = fights[step];
   const parties = Array.isArray(fight) ? [fight] : Object.values(fight);
   return Math.max(...parties.flat().map(([, level]) => level));
 }
 
-// Encounter tables name regional forms as "Vulpix (Alolan)". The roster keeps the form apart.
+// Encounter tables name forms as "Vulpix (Alolan)". The roster keeps the form apart.
 export function splitForm(name: string) {
-  const [, species, form] = name.match(/^(.+) \((Alolan|Galarian|Hisuian|Paldean(?:-Blaze|-Aqua)?)\)$/) ?? [];
+  const [, species, form] = name.match(/^(.+) \(([^()]+)\)$/) ?? [];
   return species ? { species, form } : { species: name };
 }
 

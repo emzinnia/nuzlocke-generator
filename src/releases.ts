@@ -1,5 +1,15 @@
 export const releases = [
   {
+    version: "2.0.0-beta.65",
+    notes: [
+      "Radical Red 4.1 is here, in Normal and Hardcore. Find it under ROM hacks when you choose a game.",
+      "Its timeline has the hack's own encounters, level caps and boss teams, with their moves, items and natures.",
+      "Battle plans use Radical Red's own damage calculator, so changed stats, types, moves and abilities count.",
+      "Strict mode knows what each Pokémon can learn in Radical Red, including Sevii forms.",
+      "Changing the game of a new run now updates its timeline right away.",
+    ],
+  },
+  {
     version: "2.0.0-beta.64",
     notes: [
       "The timeline now draws your route. Follow it chapter by chapter, with your catches, badges and losses along the way.",

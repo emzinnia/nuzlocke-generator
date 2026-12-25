@@ -1,0 +1,40 @@
+# ROM hacks
+
+A hack is a built-in game with its own data and, if its battles differ, its own damage calculator. It gets everything other games have: guided timeline, route, level caps, battle plan, Strict mode and both APIs.
+
+## Supported
+
+| Hack | Games | Covers |
+| --- | --- | --- |
+| Radical Red 4.1, by soupercell | `radical-red`, `radical-red-hardcore` | Encounters by place and time of day, leaders, rivals and bosses in both modes, level caps, learnsets, abilities, items, types and damage |
+
+### Radical Red's sources
+
+Radical Red's source code isn't public. It's built on the open [Complete Fire Red Upgrade](https://github.com/Skeli789/Complete-Fire-Red-Upgrade) engine, but the hack's own changes aren't published there.
+
+- **Game data** comes from the community's [Radical Red Pokédex](https://github.com/JwowSquared/Radical-Red-Pokedex) at commit `488a091`. That repository has no license. Only facts are imported, such as names, numbers and teams. Its descriptions and images are not.
+- **Damage** uses the MIT-licensed [Radical Red Showdown calculator](../vendor/radical-red-calc/README.md).
+
+The two were made separately, so they check each other. Every imported opponent whose moves can be matched has the same nature, IVs and EVs in both.
+
+### What to know
+
+- Many opponents scale with the player's strongest Pokémon. They're listed as they'd be for a party at the level cap.
+- The sources give no level for gifts, trades and stationary Pokémon, so the timeline asks for it.
+- Raid dens aren't listed as encounters.
+- Which rival team you meet is a choice in the timeline, because the sources don't say how the 27 starters map to them.
+- The route has no forks or side trips marked yet.
+
+## Adding a hack
+
+1. Add an entry to `src/games.ts` with a `hack` field. Modes with different teams or caps are separate games that share a hack `id`. IDs are permanent once a run uses them.
+2. Write an importer like `tools/radical-red.mjs`. Read downloads as data and never run them. It writes:
+   - `data/games/<game>/encounters.json` and `trainers.json`, as for any game.
+   - `sets.json`, one row per Pokémon: `[moves, ability, item, battle forme, nature, IVs, EVs]`, leaving off empty ends.
+   - `caps.json`, the level cap at each fight, if the hack sets its own.
+   - `data/hacks/<id>.json`, with its moves, items and Pokémon. Forms are named `Vulpix (Alolan)`.
+3. Add the step order to `data/journeys.json` and the game to `src/compatibility.ts`.
+4. If its battles differ, bundle its calculator with `tools/bundle-calc.mjs` and add a loader in `src/battle/engine.ts`. Check its license, and read what it does before including it.
+5. Run `npm run data:compile` and add the hack to `tests/hacks.test.mjs`.
+
+Use full names for moves, abilities and items. Games often shorten them, and a calculator ignores a name it doesn't know.

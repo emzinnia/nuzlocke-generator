@@ -1,7 +1,7 @@
 import "./route.css";
 import { displayMember } from "../game-schema.ts";
 import { games, type Game } from "../games.ts";
-import { awardAt, awardName, journeyFor, levelCap, type Journey } from "../journey.ts";
+import { awardAt, awardName, journeyFor, levelCap, topLevel, type Journey } from "../journey.ts";
 import { routeOf, travelled, type Chapter, type Route, type Travelled } from "../route.ts";
 import type { Run } from "../run.ts";
 import { awardIcon, sprite, text } from "./icons.ts";
@@ -150,7 +150,7 @@ function chapterRows(
       details.push(done ? awardName(badge) : awardName(badge) + ", Lv. " + levelCap(journey, step));
     } else if (result === "miss") details.push("Missed"), mark.append(text("small", "Missed"));
     else if (skipped) details.push("Skipped"), mark.append(text("small", "Skipped"));
-    else if (fight && !done) mark.append(text("small", "Lv. " + levelCap(journey, step)));
+    else if (fight && !done) mark.append(text("small", "Lv. " + topLevel(journey, step)));
     if (result === "win" && !badge) details.push("Won"), mark.append(text("small", "Won"));
     if (losses) details.push(losses + (losses === 1 ? " loss" : " losses"));
     if (deaths) {

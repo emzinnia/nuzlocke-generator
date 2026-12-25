@@ -1,14 +1,8 @@
 import { moveID, moveName, moveType } from "../move-catalog.ts";
-import { games, type Game } from "../games.ts";
-import {
-  Generations,
-  Move,
-  Pokemon,
-  calculate,
-  toID,
-  type StatsTable,
-  type StatID,
-} from "@smogon/calc";
+import { games, hackOf, type Game } from "../games.ts";
+import { hackData } from "../hacks.ts";
+import { Generations, toID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
+import { engineFor, type Calculator, type EngineName } from "./engine.ts";
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import charts from "../../data/generated/matchups.json" with { type: "json" };
@@ -24,6 +18,9 @@ export function battleRules(game: Game, gen: Gen = games[game].gen) {
     gen,
     za: game === "legends-za" && gen === 9,
     group: games[game].gen === gen ? groups[game] : defaults[gen],
+    // Kept to a name, so rules stay plain data.
+    engine: (games[game].gen === gen ? (hackOf(game)?.id ?? "standard") : "standard") as EngineName,
+    ...(games[game].gen === gen && hackOf(game) && { hack: game }),
   };
 }
 export type Rules = ReturnType<typeof battleRules>;
@@ -46,7 +43,9 @@ function moveDetails(name: string, group: number) {
   }
   return { pp: Number(pp), accuracy: Number(accuracy) };
 }
-export function levelMoves(name: string, level: number, rules: Rules) {
+export function levelMoves(name: string, level: number, rules: Rules, form?: string) {
+  const hack = rules.hack && hackData(rules.hack);
+  if (hack) return hack.levelMoves(name, level, form);
   const key = searchKey(name);
   const index = learn[rules.group]?.[key] ?? learn[defaults[rules.gen]]?.[key];
   const set = data.sets[index] ?? [];
@@ -77,8 +76,10 @@ export function typeFactor(gen: Gen, attack: string, defense: string[]) {
   return factor;
 }
 export function laterMove(name: string, rules: Rules) {
+  const { Move, Generations } = engineFor(rules.engine);
   const gen = Generations.get(rules.gen);
-  const info = calcMove(rules.gen, moveID(name));
+  const info = calcMove(rules, moveID(name));
+  const own = rules.hack && hackData(rules.hack)?.move(name);
   if (!info) return;
   const move = new Move(gen, info.name, { overrides: info });
   const kind = ["Guillotine", "Horn Drill", "Fissure", "Sheer Cold"].includes(move.name)
@@ -86,10 +87,10 @@ export function laterMove(name: string, rules: Rules) {
     : move.category;
   return {
     name: moveName(move.name, rules.gen),
-    type: moveType(move.name, rules.gen, rules.za) ?? String(move.type),
+    type: (own ? undefined : moveType(move.name, rules.gen, rules.za)) ?? String(move.type),
     power: move.bp,
     kind,
-    ...moveDetails(name, rules.group),
+    ...(own ? { pp: own[1], accuracy: own[2] } : moveDetails(name, rules.group)),
   };
 }
 
@@ -103,23 +104,31 @@ function numeric(text: string | undefined, max: number) {
 
 // The calculator clones each participant before applying battle effects. Keep
 // stats recorded in the editor authoritative on those private copies as well.
-class RecordedPokemon extends Pokemon {
-  override clone() {
-    const copy = super.clone();
-    Object.assign(copy.rawStats, this.rawStats);
-    Object.assign(copy.stats, this.stats);
-    copy.originalCurHP = this.rawStats.hp;
-    copy.ability = this.ability;
-    return copy;
-  }
+function recorder({ Pokemon }: Calculator) {
+  return class RecordedPokemon extends Pokemon {
+    override clone() {
+      const copy = super.clone();
+      Object.assign(copy.rawStats, this.rawStats);
+      Object.assign(copy.stats, this.stats);
+      copy.originalCurHP = this.rawStats.hp;
+      copy.ability = this.ability;
+      return copy;
+    }
+  };
+}
+const recorders = new Map<EngineName, ReturnType<typeof recorder>>();
+function recorderFor(name: EngineName) {
+  let found = recorders.get(name);
+  if (!found) recorders.set(name, (found = recorder(engineFor(name))));
+  return found;
 }
 // Legends: Arceus came out after the calculator's Gen VIII tables, so its own Pokémon and moves
 // are only listed under Gen IX.
-const calcSpecies = (gen: Gen, id: string) =>
-  Generations.get(gen).species.get(toID(id)) ??
+const calcSpecies = ({ gen, engine }: Rules, id: string) =>
+  engineFor(engine).Generations.get(gen).species.get(toID(id)) ??
   (gen === 8 ? Generations.get(9).species.get(toID(id)) : undefined);
-const calcMove = (gen: Gen, id: string) =>
-  Generations.get(gen).moves.get(toID(id)) ??
+const calcMove = ({ gen, engine }: Rules, id: string) =>
+  engineFor(engine).Generations.get(gen).moves.get(toID(id)) ??
   (gen === 8 ? Generations.get(9).moves.get(toID(id)) : undefined);
 
 // The Mega Evolution a held stone brings about, if any.
@@ -131,22 +140,23 @@ export function megaForme(species: string, item: string | undefined, rules: Rule
 const trainerIV = 31;
 export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const d = input.details;
-  const gen = Generations.get(rules.gen);
+  const gen = engineFor(rules.engine).Generations.get(rules.gen);
   const key = searchKey(input.species);
   // The calculator names regional forms after the place: Marowak-Alola, Tauros-Paldea-Combat.
   const region = d?.form
     ?.replace(/^(Alola|Hisuia|Paldea)n\b/, (_, place) => place.replace("Hisuia", "Hisui"))
-    .replace(/^Galarian\b/, "Galar");
+    .replace(/^Galarian\b/, "Galar")
+    .replace(/^Female$/, "F");
   const form =
     region &&
-    (calcSpecies(rules.gen, key + searchKey(region)) ??
-      calcSpecies(rules.gen, key + searchKey(region) + "combat"));
-  const forme = input.forme ? calcSpecies(rules.gen, input.forme) : undefined;
+    (calcSpecies(rules, key + searchKey(region)) ??
+      calcSpecies(rules, key + searchKey(region) + "combat"));
+  const forme = input.forme ? calcSpecies(rules, input.forme) : undefined;
   // Aegislash is only listed by stance. "Both" attacks as Blade and defends as Shield.
-  const entry = forme || form || calcSpecies(rules.gen, key) || calcSpecies(rules.gen, key + "both");
+  const entry = forme || form || calcSpecies(rules, key) || calcSpecies(rules, key + "both");
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
-  let model: RecordedPokemon | undefined;
+  let model: Pokemon | undefined;
   if (entry && types.every((t) => gen.types.get(toID(t))?.name === t)) {
     const ivs: Partial<StatsTable> = {},
       evs: Partial<StatsTable> = {};
@@ -165,7 +175,7 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
     const ability = rules.gen >= 3 && named ? gen.abilities.get(toID(named))?.name : undefined;
     const item = d?.item ? gen.items.get(toID(d.item))?.name : undefined;
     const nature = rules.gen >= 3 && d?.nature ? gen.natures.get(toID(d.nature))?.name : undefined;
-    model = new RecordedPokemon(gen, entry.name, {
+    model = new (recorderFor(rules.engine))(gen, entry.name, {
       level: input.level,
       ivs,
       evs,
@@ -199,10 +209,12 @@ export function laterHit(
   attacker: Pokemon | undefined,
   defender: Pokemon | undefined,
   name: string,
+  rules: Rules,
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
+  const { Move, calculate } = engineFor(rules.engine);
   const gen = attacker.gen;
-  const data = calcMove(gen.num as Gen, moveID(name));
+  const data = calcMove(rules, moveID(name));
   if (!data || data.category === "Status" || data.isZ || data.isMax) return;
   // Moves that strike several times use the calculator's usual count, three for a 2–5 hit move.
   const move = new Move(gen, data.name, {

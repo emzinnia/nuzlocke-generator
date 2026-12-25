@@ -1,9 +1,10 @@
 import { test } from "node:test";
+import { moveTypeIn } from "../src/hacks.ts";
 import assert from "node:assert/strict";
 import { derived, displayMember, schemaFor, strictIssue } from "../src/game-schema.ts";
 import { games } from "../src/games.ts";
 import { journeyFor, splitForm } from "../src/journey.ts";
-import { moveID, moveType } from "../src/move-catalog.ts";
+import { moveID } from "../src/move-catalog.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 
 const strict = (game) => schemaFor({ game, strict: true });
@@ -26,7 +27,7 @@ test("every game has a complete schema that fits its own guide", () => {
     for (const [name, list] of Object.entries(schema.learnsets)) {
       assert.ok(list.length, game + " " + name);
       assert.equal(new Set(list.map(moveID)).size, list.length, game + " " + name);
-      for (const move of list) assert.ok(moveType(move, gen), game + " " + move);
+      for (const move of list) assert.ok(moveTypeIn(game, move, gen), game + " " + move);
     }
     if (schema.abilities)
       for (const name of schema.species) assert.ok(schema.abilities[name]?.length, game + " " + name);
