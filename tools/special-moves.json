@@ -1,0 +1,24 @@
+{
+  "4": {
+    "Dratini": ["Extreme Speed"],
+    "Pichu": ["Dizzy Punch"], "Cleffa": ["Dizzy Punch"], "Igglybuff": ["Dizzy Punch"],
+    "Tyrogue": ["Dizzy Punch"], "Smoochum": ["Dizzy Punch"], "Elekid": ["Dizzy Punch"], "Magby": ["Dizzy Punch"]
+  },
+  "12": {
+    "Makuhita": ["Foresight", "Cross Chop"],
+    "Skarmory": ["Drill Peck"],
+    "Absol": ["Feint Attack"]
+  },
+  "13": {
+    "Chikorita": ["Ancient Power", "Frenzy Plant"],
+    "Cyndaquil": ["Reversal", "Blast Burn"],
+    "Totodile": ["Crunch", "Hydro Cannon"],
+    "Elekid": ["Ice Punch", "Fire Punch", "Cross Chop"],
+    "Meditite": ["Dynamic Punch"],
+    "Larvitar": ["Dragon Dance", "Outrage"]
+  },
+  "25": {
+    "Klawf": ["Block"],
+    "Orthworm": ["Headbutt"]
+  }
+}

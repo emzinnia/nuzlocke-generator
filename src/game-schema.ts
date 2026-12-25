@@ -1,84 +1,104 @@
 import type { Change } from "./library.ts";
-import type { GameChoice } from "./games.ts";
+import { games, type Game, type GameChoice } from "./games.ts";
 import type { Run, Member } from "./run.ts";
 import { memberById } from "./positions.ts";
 import { columns, stats, type Details, type DetailKey } from "./profile.ts";
-import { moveID, moveName, moveType } from "./move-catalog.ts";
+import { moveID, moveName, moveType, shadowMoves } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions } from "./evolutions.ts";
-import { encounters } from "./red/journey.ts";
-import data from "../data/games/red/battle-data.json" with { type: "json" };
-import machines from "../data/games/red/machines.json" with { type: "json" };
+import { journeyFor } from "./journey.ts";
+import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
+import { searchKey } from "./utils/pokemon.ts";
+import pokemon from "../data/core/pokemon.json" with { type: "json" };
+import natures from "../data/core/natures.json" with { type: "json" };
+import places from "../data/core/locations.json" with { type: "json" };
+import movesByType from "../data/core/moves.json" with { type: "json" };
 
 // A schema describes supported edits, never a destructive migration. Preserve
 // values entered before activation for undo, export and returning to free edit.
-const species = Object.keys(data.species);
-const names = new Set(species);
-const evolutions = Object.fromEntries(
-  species.map((name) => [name, evolutionOptions(name).filter((n) => names.has(n))]),
-);
-const previous = new Map(
-  species.flatMap((name) => evolutions[name].map((next) => [next, name] as const)),
-);
-const moveNames = Object.keys(data.moves);
-const learnsets: Record<string, string[]> = {};
-for (const name of species) {
-  const moves = new Set<string>();
-  for (let stage: string | undefined = name; stage; stage = previous.get(stage)) {
-    const key = stage as keyof typeof data.species;
-    for (const [, move] of data.species[key].learn) moves.add(moveName(String(move), 1));
-    for (const move of machines[key]) moves.add(moveName(move, 1));
+
+// The side games without held items, abilities or eggs.
+const letsGo = (game: Game) => game.startsWith("lets-go");
+const legends = (game: Game) => game.startsWith("legends");
+const orre = (game: Game) => game === "colosseum" || game === "xd";
+const hasEggs = (game: Game) => games[game].gen > 1 && !letsGo(game) && !legends(game) && !orre(game);
+
+// Fields the editor derives in the first two generations, where stats share values.
+const derivedFields: Record<number, DetailKey[]> = { 1: ["HP IV"], 2: ["HP IV", "SpD IV", "SpD EV"] };
+
+function fieldsFor(game: Game) {
+  const { gen } = games[game];
+  const fields: DetailKey[] = [
+    "move1",
+    "move2",
+    "move3",
+    "move4",
+    "met",
+    "metLevel",
+    "method",
+    "ball",
+    "metDate",
+    "tradedFor",
+    "gift",
+    "status",
+    "linkedTo",
+    "linkedId",
+    "badges",
+    "deathDate",
+    "mvp",
+    "hidden",
+    "notes",
+    "checkpoints",
+  ];
+  if (gen > 1) fields.push("form", "gender", "shiny", "friendship");
+  if (gen > 1 && !letsGo(game) && game !== "legends-arceus") fields.push("item");
+  if (gen > 2) fields.push("nature");
+  if (gen > 2 && !letsGo(game) && !legends(game)) fields.push("ability");
+  if (hasEggs(game)) fields.push("egg");
+  if (legends(game)) fields.push("alpha");
+  if (game === "scarlet" || game === "violet") fields.push("teraType");
+  for (const stat of stats) {
+    if (gen === 1 && stat === "SpD") continue;
+    for (const col of columns) {
+      const key = `${stat} ${col}` as const;
+      if (!derivedFields[gen]?.includes(key)) fields.push(key);
+    }
   }
-  learnsets[name] = [...moves].sort();
+  return fields;
 }
-const allowedMoves = new Map(species.map((name) => [name, new Set(learnsets[name].map(moveID))]));
-const redFields: DetailKey[] = [
-  "move1",
-  "move2",
-  "move3",
-  "move4",
-  "met",
-  "metLevel",
-  "method",
-  "ball",
-  "metDate",
-  "tradedFor",
-  "gift",
-  "status",
-  "linkedTo",
-  "linkedId",
-  "badges",
-  "deathDate",
-  "mvp",
-  "hidden",
-  "notes",
-  "checkpoints",
-];
-for (const stat of stats) {
-  if (stat === "SpD") continue;
-  for (const col of columns) if (stat !== "HP" || col !== "IV") redFields.push(`${stat} ${col}`);
+
+function trainingLabel(game: Game): "EV" | "AV" | "Effort level" | "Stat exp." {
+  if (games[game].gen < 3) return "Stat exp.";
+  return letsGo(game) ? "AV" : game === "legends-arceus" ? "Effort level" : "EV";
 }
-const red = {
-  expShareLabel: "Exp. All",
-  hiddenRules: ["shiny"],
-  maxLevel: 100,
-  maxDV: 15,
-  maxStatExperience: 65535,
-  maxMoves: 4,
-  fields: redFields,
-  species,
-  evolutions,
-  learnsets,
-  balls: ["Poké Ball", "Great Ball", "Ultra Ball", "Master Ball", "Safari Ball"],
-  methods: [
-    ...new Set(Object.values(encounters).flatMap((area) => Object.keys(area))),
-    "Trade",
-    "Game Corner",
-    "Fossil",
-  ],
-  locations: [
-    ...new Set([
-      ...Object.keys(encounters).filter((n) => n !== "Starter"),
+const basic = ["Poké", "Great", "Ultra", "Master"];
+const apricorn = ["Fast", "Level", "Lure", "Heavy", "Love", "Friend", "Moon"];
+const special = ["Net", "Dive", "Nest", "Repeat", "Timer", "Luxury", "Premier"];
+const later = [...basic, ...special, "Dusk", "Heal", "Quick", "Cherish"];
+function ballsFor(game: Game) {
+  const { gen } = games[game];
+  let names: string[];
+  if (gen === 1) names = [...basic, "Safari"];
+  else if (gen === 2) names = [...basic, ...apricorn, "Park"];
+  else if (gen === 3) names = [...basic, ...special, ...(orre(game) ? [] : ["Safari"])];
+  else if (letsGo(game)) names = [...basic, "Premier"];
+  else if (game === "legends-arceus")
+    names = ["Poké", "Great", "Ultra", "Feather", "Wing", "Jet", "Heavy", "Leaden", "Gigaton", "Origin"];
+  else if (gen === 5) names = [...later, "Dream"];
+  else if (gen === 6) names = later;
+  else if (gen === 7) names = [...later, ...apricorn, "Beast"];
+  else if (games[game].region === "Sinnoh") names = [...later, "Safari", ...(gen === 8 ? apricorn : [])];
+  else if (gen === 4) names = [...later, ...apricorn, "Safari", "Sport"];
+  else names = [...later, ...apricorn, "Beast", "Dream", "Safari", "Sport"];
+  return names.map((name) => name + " Ball");
+}
+
+function locationsFor(game: Game) {
+  const { gen, region } = games[game];
+  const { encounters } = journeyFor(game);
+  const found = Object.keys(encounters).filter((name) => name !== "Starter");
+  if (gen === 1)
+    found.push(
       "Pewter City",
       "Lavender Town",
       "Saffron City",
@@ -90,17 +110,139 @@ const red = {
       "Route 2 Gate",
       "Route 11 Gate",
       "Route 18 Gate",
-    ]),
-  ].sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
-};
-export const gameSchemas = { red };
+      ...(game === "red" ? [] : ["Pallet Town"]),
+    );
+  else {
+    const lists = places.locations as Record<string, string[]>;
+    const regions = [region.replaceAll(" ", ""), "Misc"];
+    if (region === "Johto") regions.push("Kanto");
+    if (region === "Kanto" && gen === 3) regions.push("Sevii");
+    if (hasEggs(game)) found.push("Day Care");
+    for (const name of regions) found.push(...(lists[name] ?? []));
+  }
+  // The encounter tables come first, so their spelling wins.
+  const seen = new Set<string>();
+  return found
+    .filter((name) => !seen.has(searchKey(name)) && seen.add(searchKey(name)))
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+}
+
+// Sketch copies nearly any move the game has.
+const unsketchable = new Set(
+  ["Struggle", "Chatter", "Dark Void", "Hyperspace Fury", "Revival Blessing", "Tera Starstorm"].map(moveID),
+);
+function build(game: Game) {
+  const { gen } = games[game];
+  const lists = gameLearnsets(game);
+  // Shadow Pokémon in XD each know some of 18 Shadow moves. Any of them is accepted.
+  const shadow = game === "colosseum" ? ["Shadow Rush"] : game === "xd" ? shadowMoves : [];
+  if (shadow.length)
+    for (const methods of Object.values(journeyFor(game).encounters))
+      for (const name of Object.keys(methods.Shadow ?? {}))
+        for (let stages = [name]; stages.length; stages = stages.flatMap(evolutionOptions))
+          for (const stage of stages) {
+            const list = lists.get(stage);
+            if (list && !list.includes(shadow[0])) list.push(...shadow);
+          }
+  if (lists.has("Smeargle"))
+    lists.set("Smeargle", [
+      ...new Set([...lists.values()].flat()),
+    ].filter((name) => !unsketchable.has(moveID(name)) && (!shadow.includes(name) || game === "colosseum")));
+  const present = new Set([...lists.keys()].map(speciesOf));
+  const species = pokemon.filter((name) => present.has(name));
+  const learnsets: Record<string, string[]> = {};
+  for (const name of species) {
+    // Some species only appear in a regional form, such as Voltorb in Hisui.
+    const base = lists.get(name) ?? [...lists].flatMap(([key, list]) => (speciesOf(key) === name ? list : []));
+    learnsets[name] = [...new Set(base.map((move) => moveName(move, gen)))].sort();
+  }
+  for (const [key, list] of lists)
+    if (!Object.hasOwn(learnsets, key)) learnsets[key] = [...new Set(list.map((move) => moveName(move, gen)))].sort();
+  const eggs = hasEggs(game);
+  const { encounters } = journeyFor(game);
+  const fields = fieldsFor(game);
+  return {
+    game,
+    gen,
+    expShareLabel: gen === 1 ? "Exp. All" : "Exp. Share",
+    hiddenRules: gen === 1 ? ["shiny"] : [],
+    maxLevel: 100,
+    ...(gen < 3 && { maxDV: 15, maxStatExperience: 65535 }),
+    maxIV: gen < 3 ? 15 : 31,
+    maxEV: gen < 3 ? 65535 : letsGo(game) ? 200 : game === "legends-arceus" ? 10 : gen < 6 ? 255 : 252,
+    ...(gen > 2 && !letsGo(game) && game !== "legends-arceus" && { maxTotalEV: 510 }),
+    // What this game calls the values stored as IVs and EVs.
+    ivLabel: gen < 3 ? ("DV" as const) : ("IV" as const),
+    evLabel: trainingLabel(game),
+    maxMoves: 4,
+    fields,
+    species,
+    evolutions: Object.fromEntries(
+      species.map((name) => [name, evolutionOptions(name).filter((next) => present.has(next))]),
+    ),
+    learnsets,
+    ...(fields.includes("ability") && {
+      abilities: Object.fromEntries(
+        [...gameAbilities(gen)].filter(([key]) => present.has(speciesOf(key)) && (key === speciesOf(key) || lists.has(key))),
+      ),
+    }),
+    ...(fields.includes("item") && { items: gameItems(game) }),
+    ...(fields.includes("nature") && { natures }),
+    balls: ballsFor(game),
+    methods: [
+      ...new Set([
+        ...Object.values(encounters).flatMap((area) => Object.keys(area)),
+        ...(gen > 1 ? ["Gift"] : []),
+        "Trade",
+        ...(gen < 5 && !orre(game) ? ["Game Corner"] : []),
+        ...(orre(game) || game === "legends-arceus" ? [] : ["Fossil"]),
+        ...(eggs ? ["Hatched"] : []),
+      ]),
+    ],
+    locations: locationsFor(game),
+  };
+}
+export type Schema = ReturnType<typeof build>;
+const built = new Map<Game, Schema>();
+function gameSchema(game: Game) {
+  let schema = built.get(game);
+  if (!schema) built.set(game, (schema = build(game)));
+  return schema;
+}
+export const strictGames = Object.keys(games) as Game[];
 export function supportsStrict(choice: GameChoice) {
-  return !choice.customGame && Object.hasOwn(gameSchemas, choice.game);
+  return !choice.customGame;
 }
 export function schemaFor(run: GameChoice & { strict?: boolean }) {
-  return run.strict && supportsStrict(run)
-    ? gameSchemas[run.game as keyof typeof gameSchemas]
-    : undefined;
+  return run.strict && supportsStrict(run) ? gameSchema(run.game) : undefined;
+}
+
+// Typed Hidden Powers, such as "Hidden Power Fire", are one move.
+const learnID = (name: string) => moveID(name).replace(/^hiddenpower.+/, "hiddenpower");
+const formKeys = new WeakMap<Schema, Map<string, string>>();
+// The learnset a Pokémon uses: its form's own where it has one, otherwise its species'.
+function learnKey(schema: Schema, species: string, details?: Details) {
+  let keys = formKeys.get(schema);
+  if (!keys)
+    formKeys.set(schema, (keys = new Map(Object.keys(schema.learnsets).map((key) => [searchKey(key), key]))));
+  for (const form of [details?.form, details?.gender === "Female" ? "Female" : undefined]) {
+    const key = form && keys.get(searchKey(species) + searchKey(form));
+    if (key && speciesOf(key) === species) return key;
+  }
+  return species;
+}
+const listed = <T,>(table: Record<string, T> | undefined, key: string) =>
+  table && Object.hasOwn(table, key) ? table[key] : undefined;
+export function memberAbilities(schema: Schema, member: Member) {
+  const key = learnKey(schema, member.species, member.details);
+  return listed(schema.abilities, key) ?? listed(schema.abilities, member.species) ?? [];
+}
+
+// Values worked out from others, so nobody can enter them.
+export function derived(schema: Schema, key: string, d: Details = {}) {
+  if (!derivedFields[schema.gen]?.some((field) => field === key)) return;
+  if (key === "HP IV") return hpDV(d);
+  return d[key.replace("SpD", "SpA") as DetailKey] ?? "";
 }
 // Use this projection for sprites and output, never for writing the save.
 export function displayMember(run: Run, member: Member): Member {
@@ -111,8 +253,10 @@ export function displayMember(run: Run, member: Member): Member {
     const value = member.details[key];
     if (value) details[key] = value;
   }
-  const hp = hpDV(details);
-  if (hp) details["HP IV"] = hp;
+  for (const key of derivedFields[schema.gen] ?? []) {
+    const value = derived(schema, key, details);
+    if (value) details[key] = value;
+  }
   return { ...member, details };
 }
 export function availableEvolutions(run: Run, name: string) {
@@ -120,23 +264,31 @@ export function availableEvolutions(run: Run, name: string) {
   if (!schema) return evolutionOptions(name);
   return Object.hasOwn(schema.evolutions, name) ? schema.evolutions[name] : [];
 }
-export function redMoves(name?: string) {
-  const list =
-    name === undefined
-      ? moveNames.filter((m) => m !== "Struggle")
-      : Object.hasOwn(learnsets, name)
-        ? learnsets[name]
-        : [];
-  return list.map((m) => ({ value: moveName(m, 1), hint: moveType(m, 1) }));
+const typedHiddenPowers = Object.keys(movesByType)
+  .filter((type) => !["Normal", "Fairy", "Shadow"].includes(type))
+  .map((type) => "Hidden Power " + type);
+// Moves this Pokémon can learn, or every move in the game when none is given.
+export function schemaMoves(schema: Schema, member?: Member) {
+  const { gen, game, learnsets } = schema;
+  const list = member
+    ? (listed(learnsets, learnKey(schema, member.species, member.details)) ?? [])
+    : [...new Set(Object.values(learnsets).flat())].sort();
+  return list
+    .flatMap((name) => (name === "Hidden Power" ? [name, ...typedHiddenPowers] : [name]))
+    .map((name) => ({ value: name, hint: moveType(name, gen, game === "legends-za") }));
 }
 export function hpDV(d: Details) {
   const values = [d["Atk IV"], d["Def IV"], d["Spe IV"], d["SpA IV"]];
-  if (values.some((v) => !v || !inRange(v, 0, red.maxDV))) return "";
+  if (values.some((v) => !v || !inRange(v, 0, 15))) return "";
   return String(values.reduce<number>((n, v) => n * 2 + (Number(v) % 2), 0));
 }
 function inRange(s: string, min: number, max: number) {
   return /^\d+$/.test(s) && Number(s) >= min && Number(s) <= max;
 }
+// Some titles already end in punctuation, such as Let’s Go, Pikachu!
+const sentence = (text: string) => text + (/[!?.]$/.test(text) ? "" : ".");
+const inGame = (text: string, { game }: Schema) => sentence(text + " in " + games[game].name);
+
 export function moveIssue(run: Run, member: Member, list: string[]) {
   const schema = schemaFor(run);
   if (!schema) return;
@@ -148,20 +300,35 @@ export function moveIssue(run: Run, member: Member, list: string[]) {
     if (index === list.length) return;
   }
   if (list.length > schema.maxMoves) return "Choose up to four moves.";
-  if (new Set(list.map(moveID)).size !== list.length)
+  if (new Set(list.map(learnID)).size !== list.length)
     return "Choose four different moves or fewer.";
-  const allowed = allowedMoves.get(member.species);
+  const key = learnKey(schema, member.species, member.details);
+  const allowed = new Set(listed(schema.learnsets, key)?.map(learnID));
   for (const move of list)
-    if (!allowed?.has(moveID(move)) || !/^[a-z .'-]+$/i.test(move))
-      return member.species + " can’t learn " + move + " in Red.";
+    if (!allowed.has(learnID(move)) || !/^[a-z0-9 .'’-]+$/i.test(move))
+      return inGame(key + " can’t learn " + move, schema);
+}
+
+const regional = /^(alolan|galarian|hisuian|paldean)/i;
+function formIssue(schema: Schema, member: Member, form: string) {
+  const { gen, game } = schema;
+  const wrong =
+    (regional.test(form) &&
+      learnKey(schema, member.species, { form }) === member.species) ||
+    (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za") ||
+    (/^primal\b/i.test(form) && gen !== 6 && gen !== 7) ||
+    (/gigantamax/i.test(form) && game !== "sword" && game !== "shield");
+  return wrong ? inGame(`${member.species} has no ${form} form`, schema) : undefined;
 }
 
 export function strictIssue(run: Run, change: Change): string | undefined {
   const schema = schemaFor(run);
   if (!schema) return;
+  const { name: title } = games[schema.game];
+  const missing = sentence("Choose a Pokémon available in " + title);
   if ("action" in change) {
     if (change.action === "add") {
-      if (!names.has(change.species)) return "Choose a Pokémon from Red’s Pokédex.";
+      if (!schema.species.includes(change.species)) return missing;
       if (change.level && change.level > schema.maxLevel) return "Level must be between 1 and 100.";
     }
     if (change.action === "moves") {
@@ -175,31 +342,76 @@ export function strictIssue(run: Run, change: Change): string | undefined {
     return !inRange(String(value), 1, schema.maxLevel)
       ? "Level must be between 1 and 100."
       : undefined;
+  const member = memberById(run, change.member);
   if (field === "species") {
     const species = String(value);
-    if (!names.has(species)) return "Choose a Pokémon from Red’s Pokédex.";
-    const member = memberById(run, change.member);
+    if (!schema.species.includes(species)) return missing;
     if (member && moveIssue(run, { ...member, species }, moveList(member.details)))
       return "Remove incompatible moves before changing species.";
     return;
   }
   if (field === "slot" || field === "cause" || field === "name") return;
-  if (!schema.fields.includes(field)) return "That field is unavailable in Pokémon Red.";
-  if (value === "") return;
+  if (!schema.fields.includes(field)) return sentence("That field is unavailable in Pokémon " + title);
   const text = String(value);
-  if (moveKeys.some((k) => field === k)) {
-    const m = memberById(run, change.member);
-    if (m) return moveIssue(run, m, moveList({ ...m.details, [field]: text }));
+  if (field === "form" || field === "gender") {
+    if (!member) return;
+    const issue = field === "form" && text && formIssue(schema, member, text);
+    if (issue) return issue;
+    const next = { ...member, details: { ...member.details, [field]: text } };
+    // Entries from before strict mode shouldn't block a correction that doesn't affect moves.
+    if (
+      learnKey(schema, member.species, next.details) !== learnKey(schema, member.species, member.details) &&
+      moveIssue(run, next, moveList(member.details))
+    )
+      return `Remove incompatible moves before changing ${field}.`;
+    return;
   }
-  if (field === "metLevel" && !inRange(text, 1, schema.maxLevel))
-    return "Met level must be between 1 and 100.";
-  if (field === "tradedFor" && !names.has(text)) return "Choose a Pokémon from Red’s Pokédex.";
-  if (field === "ball" && !schema.balls.includes(text)) return "Choose a ball available in Red.";
+  if (value === "") return;
+  if (moveKeys.some((k) => field === k)) {
+    if (member) return moveIssue(run, member, moveList({ ...member.details, [field]: text }));
+  }
+  // Eggs count as met at level 0 or 1, depending on the generation.
+  const lowest = schema.fields.includes("egg") ? 0 : 1;
+  if (field === "metLevel" && !inRange(text, lowest, schema.maxLevel))
+    return `Met level must be between ${lowest} and 100.`;
+  if (field === "tradedFor" && !schema.species.includes(text)) return missing;
+  if (field === "ball" && !schema.balls.includes(text))
+    return sentence("Choose a ball available in " + title);
   if (field === "method" && !schema.methods.includes(text))
-    return "Choose an encounter method from Red.";
-  if (field === "met" && !schema.locations.includes(text)) return "Choose a location from Red.";
-  if (field.endsWith(" IV") && !inRange(text, 0, schema.maxDV)) return "DVs range from 0 to 15.";
-  if (field.endsWith(" EV") && !inRange(text, 0, schema.maxStatExperience))
-    return "Stat experience ranges from 0 to 65,535.";
+    return sentence("Choose an encounter method from " + title);
+  if (field === "met" && !schema.locations.includes(text))
+    return sentence("Choose a location from " + title);
+  if (field === "nature" && !natures.includes(text)) return "Choose one of the 25 natures.";
+  if (field === "ability" && member) {
+    const list = memberAbilities(schema, member);
+    if (list.length && !list.includes(text))
+      return inGame(`${member.species} can’t have ${text}`, schema);
+  }
+  // The item list isn't complete, so only turn away items known to be from other games.
+  if (field === "item") {
+    const key = searchKey(text);
+    if (itemKeys.has(key) && !schema.items?.some((name) => searchKey(name) === key))
+      return sentence(text + " isn’t available in " + title);
+  }
+  if (field === "friendship" && !inRange(text, 0, 255)) return "Friendship ranges from 0 to 255.";
+  if (field === "teraType" && (text === "Shadow" || (text !== "Stellar" && !Object.hasOwn(movesByType, text))))
+    return "Choose a Tera type.";
+  if (field.endsWith(" IV") && !inRange(text, 0, schema.maxIV))
+    return `${schema.ivLabel}s range from 0 to ${schema.maxIV}.`;
+  if (field.endsWith(" EV")) {
+    const { maxEV, maxTotalEV, evLabel } = schema;
+    if (!inRange(text, 0, maxEV))
+      return evLabel === "Stat exp."
+        ? "Stat experience ranges from 0 to 65,535."
+        : `${evLabel}s range from 0 to ${maxEV}.`;
+    const before = Number(member?.details?.[field]) || 0;
+    if (maxTotalEV && member && Number(text) > before) {
+      const others = stats.reduce((sum, stat) => {
+        const key = `${stat} EV` as const;
+        return sum + (key === field ? 0 : Number(member.details?.[key]) || 0);
+      }, 0);
+      if (others + Number(text) > maxTotalEV) return `EVs can’t total more than ${maxTotalEV}.`;
+    }
+  }
   if (field.endsWith(" Stat") && !inRange(text, 1, 999)) return "Enter a stat from 1 to 999.";
 }

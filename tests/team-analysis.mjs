@@ -50,6 +50,7 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   assert.equal(await step.inputValue(),"Brock");
   assert.ok(await launch.evaluate(el=>document.activeElement===el));
   await launch.click();
+  await panel.waitFor();
   await p.keyboard.press("Escape");
   await panel.waitFor({ state: "hidden" });
   assert.equal(await p.locator("#stage-info .encounter").count(),2);

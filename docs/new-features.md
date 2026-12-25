@@ -26,7 +26,7 @@
 - [ ] Export full run images with boxes, memorials, champions, badges, rules, and statistics.
 - [ ] Import and export Pokémon Showdown teams.
 - [ ] Support flexible party sizes and let players reorder Pokémon and manage custom boxes.
-- [ ] Offer Strict mode across supported official games.
+- [x] Offer Strict mode across supported official games.
 - [ ] Make core workflows accessible on mobile, with a keyboard, and with a screen reader.
 - [ ] Let players customize and reset keyboard shortcuts.
 - [ ] Support localization of the interface and game terminology.

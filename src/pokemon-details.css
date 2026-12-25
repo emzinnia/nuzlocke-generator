@@ -557,7 +557,7 @@
 #profile [hidden] {
   display: none !important;
 }
-#profile.strict-red input[readonly] {
+#profile[data-strict] input[readonly] {
   background: var(--subtle);
   color: var(--muted);
 }
