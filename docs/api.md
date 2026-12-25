@@ -77,6 +77,8 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
+| GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
@@ -96,6 +98,21 @@ chapters[0]; // { title: "Brock", badges: ["Boulder"] }
 forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
+```
+
+<a id="search"></a>**Search.** Words match the start of any word in a name or species. `field:value` looks in one field:
+
+| Kind | Fields |
+| --- | --- |
+| Text | `name`, `species`, `type`, `tera`, `move`, `item`, `ability`, `nature`, `gender`, `form`, `box` (or `box:party`), `game`, `met`, `method`, `ball`, `status`, `linked`, `notes` |
+| Number | `level`, `metlevel`, `friendship`, with `:`, `!=`, `>`, `>=`, `<`, `<=` or a range such as `level:10..20` |
+| Yes or no | `shiny`, `egg`, `gift`, `alpha`, `mvp`, `hidden` |
+
+Terms side by side must all match. Use `|` or `OR` for either, `!`, `-` or `NOT` to exclude, parentheses to group, quotes for spaces, and `*` or `?` as wildcards. A search that can't be read returns 422 with the reason. The limit is 200 characters.
+
+```js
+const { members } = await api.search(run.id, "(type:water | type:ice) level>=30 !box:dead");
+const csv = await api.csv(run.id);
 ```
 
 <a id="showdown"></a>**Showdown teams.** `writeTeam` gives the party as text for Pokémon Showdown. `readTeam` reads such text and adds nothing. Each entry in `pokemon` has a `species`, `name`, `level`, `details` and `notes`, and `skipped` lists blocks that couldn't be read. A set without a level is 100, as on Showdown. In a strict run, details the game doesn't have are left out and named in `notes`.
@@ -370,6 +387,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
+| `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |

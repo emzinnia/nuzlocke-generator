@@ -600,3 +600,15 @@ test("Showdown teams read and write over HTTP", async (t) => {
   assert.match(await client.writeTeam(run.id), /Mud \(Marshtomp\) @ Oran Berry\nLevel: 18\n- Mud Shot/);
   await assert.rejects(client.readTeam(run.id, 4), (e) => e.status === 422);
 });
+
+test("search and CSV read over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ title: "Find", game: "emerald" });
+  await client.command(run, { action: "add", species: "Mudkip", level: 5 });
+  const found = await client.search(run.id, "type:water level<10");
+  assert.equal(found.total, run.members.length + 1);
+  assert.equal(found.members.length, 1);
+  assert.equal((await client.search(run.id, "")).members.length, found.total);
+  await assert.rejects(client.search(run.id, "typ:water"), (e) => e.status === 422 && /Try type/.test(e.message));
+  assert.match(await client.csv(run.id), /\r\n[^,]+,Mudkip,Mudkip,5,Water/);
+});

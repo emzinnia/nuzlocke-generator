@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.74",
+    notes: [
+      "Search your Pokémon by name, species or details such as type:water or level>=30. Select ? beside the search for examples.",
+      "Press Enter to go through the matches. In Spreadsheet Mode, only matches are shown.",
+      "Download your roster as a CSV file from the menu.",
+    ],
+  },
+  {
     version: "2.0.0-beta.73",
     notes: [
       "Paste a team from Pokémon Showdown or a Pokepaste. Choose Add New Pokémon, then Paste a Showdown team.",

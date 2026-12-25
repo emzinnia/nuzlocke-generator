@@ -3,12 +3,14 @@ import { memberPosition } from "./positions.ts";
 import { locations } from "./locations.ts";
 import { displayMember } from "./game-schema.ts";
 import { memberLabel } from "./utils/pokemon.ts";
+import { rosterSearch } from "./roster-search.ts";
 import type { Member, Run } from "./run.ts";
 import type { Client } from "./sync.ts";
 
 export function rosterController(client: () => Client, selectMember: (id: string) => void) {
   const buttons = new Map<string, HTMLButtonElement>();
   const picker = locations(buttons, client);
+  const search = rosterSearch(document.querySelector<HTMLElement>("#picker")!, buttons, selectMember);
   let previous: Run | undefined;
   let selected = 0;
   let selectedId = "";
@@ -77,7 +79,7 @@ export function rosterController(client: () => Client, selectMember: (id: string
   }
 
   return {
-    picker, show,
+    picker, show, search,
     select(id: string) { selectedId = id; },
     reveal(id: string) { buttons.get(id)?.scrollIntoView({ block: "nearest" }); },
     // Open its box and scroll the boxes to it, leaving the rest of the page in place.

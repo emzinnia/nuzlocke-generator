@@ -6,7 +6,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./api-data.ts";
+import { catalog, guide, journal, readSheetSort, roster, search, spreadsheet } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -199,6 +199,8 @@ export function editorApi({
     async writeTeam() {
       return (await import("./showdown.ts")).writeTeam(partyMembers(run().members));
     },
+    search: (query: string) => search(run(), query),
+    csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),
     catalog: () => structuredClone(catalog()),
     roster: () => structuredClone(roster(run())),

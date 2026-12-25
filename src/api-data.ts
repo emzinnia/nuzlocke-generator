@@ -14,6 +14,7 @@ import { nextSpecies } from "./evolutions.ts";
 import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
+import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
 
@@ -69,6 +70,16 @@ export function readSheetSort(input: unknown): SheetSort | null {
   return { by: field, direction };
 }
 
+export function search(run: Run, query: unknown) {
+  if (typeof query !== "string") throw new ApiError("Supply a search.", 422);
+  try {
+    const members = searchRoster(run, query);
+    return { revision: run.revision, total: run.members.length, members };
+  } catch (error) {
+    if (error instanceof QueryError) throw new ApiError(error.message, 422);
+    throw error;
+  }
+}
 export function spreadsheet(run: Run, sort: SheetSort | null) {
   return {
     revision: run.revision,

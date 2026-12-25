@@ -34,6 +34,7 @@
           <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
+          <button id="export-csv">Download as CSV</button>
           <button id="import-run">Import save…</button>
           <input id="save-file" type="file" accept=".nuz,.json,application/json" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
@@ -291,6 +292,16 @@
                 </svg>
                 <span>Spreadsheet Mode</span>
               </button>
+            </div>
+            <div id="roster-search" role="search" aria-label="Your Pokémon">
+              <input type="search" aria-label="Search your Pokémon" placeholder="Search your Pokémon" autocomplete="off" spellcheck="false" />
+              <button type="button" popovertarget="search-help" aria-label="Search help" data-tooltip>?</button>
+              <output></output>
+              <div id="search-help" popover aria-label="Search help">
+                <p>Type a name or species, or look in a field such as type, move, item, ability, nature, box, met or level.</p>
+                <p>Put two together to need both, use | for either, and ! to leave some out. Press Enter to go through the matches.</p>
+                <div></div>
+              </div>
             </div>
             <form id="box-form" aria-label="Box settings" hidden>
               <label>Box<select id="box-target"></select></label>

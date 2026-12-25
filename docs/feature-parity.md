@@ -226,12 +226,12 @@ v2 · [locations.ts](../src/locations.ts), [add-pokemon.ts](../src/add-pokemon.t
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| Q01 | Search the existing roster and see matches in boxes | Missing | Species search adds new Pokémon. The active roster lacks a search field, match count, remembered query and search help. |
-| Q02 | Filter by fields, flags and numerical ranges | Missing | No roster filters for identity, form, gender, types, Tera, moves, held item, ability, nature, characteristic, game, flags, status, notes, level or met level. |
-| Q03 | Combine search terms with logic, grouping and wildcards | Missing | No query parser for conjunctions, alternatives, negation, quotes or patterns. |
+| Q01 | Search the existing roster and see matches in boxes | Full | Matches stay lit in their boxes with a count, and Enter steps through them. The search isn't remembered after a reload. |
+| Q02 | Filter by fields, flags and numerical ranges | Full | Fields cover identity, form, gender, types, Tera, moves, item, ability, nature, game, flags, status, notes, level and met level. v2 has no characteristic field. |
+| Q03 | Combine search terms with logic, grouping and wildcards | Full | Adjacent terms, OR, NOT, parentheses, quotes, ranges and wildcards. Mistakes are explained and leave everyone visible. |
 | Q04 | View a spreadsheet and edit cells across members | Partial | Spreadsheet Mode changes the presentation of the picker. Editing stays in the selected Pokémon panel. |
 | Q05 | Sort the spreadsheet by field in either direction | Full | [Spreadsheet Mode](../README.md#roster) sorts by name, species or level within each group. [Browser tests](../tests/team.browser.mjs) cover 300 catches, offline and live edits, keyboard use, reset, reload and unchanged saves and PNGs. |
-| Q06 | Download the roster as CSV | Missing | No CSV action. |
+| Q06 | Download the roster as CSV | Full | **Menu → Download as CSV**, with a column for each detail in use. |
 
 ### Type matchups and team planning
 
