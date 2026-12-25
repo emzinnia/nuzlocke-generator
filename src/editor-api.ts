@@ -20,6 +20,8 @@ import type { navigation } from "./navigation.ts";
 import type { sidebar } from "./sidebar.ts";
 import type { peoplePanel } from "./people.ts";
 import type { SoulLinks } from "./partner.ts";
+import type { BackupPanel } from "./backup-panel.ts";
+import { keepStorage, storageState } from "./backups.ts";
 
 type Editor = {
   client: Client;
@@ -35,6 +37,7 @@ type Editor = {
   viewport: ReturnType<typeof navigation>;
   people: ReturnType<typeof peoplePanel>;
   links: SoulLinks;
+  backup: BackupPanel;
   // The run as drawn, with partners under their current nicknames.
   shown: () => View["run"];
 };
@@ -104,6 +107,7 @@ export function editorApi({
   viewport,
   people,
   links,
+  backup,
   shown,
 }: Editor) {
   const run = () => current().run;
@@ -186,6 +190,20 @@ export function editorApi({
     },
     importRun: (bytes: Uint8Array, title?: string) => apply(importRun(bytes, title)),
     exportRun: () => encodeSave(run()),
+    // Restore points kept in this browser, newest first.
+    backups: (id?: string) => backup.store.list(id),
+    backup: async (id = run().id) => structuredClone((await backup.store.now(lookup(id))) ?? null),
+    async readBackup(id: string) {
+      const found = await backup.store.read(id);
+      if (!found) throw new ApiError("Unknown backup.", 404);
+      return found.bytes;
+    },
+    async restoreBackup(id: string, title?: string) {
+      const copy = await backup.restore(id, title);
+      return { id: copy, run: structuredClone(lookup(copy).run) };
+    },
+    storage: storageState,
+    keepStorage,
     catalog: () => structuredClone(catalog()),
     roster: () => structuredClone(roster(run())),
     spreadsheet(options?: unknown) {

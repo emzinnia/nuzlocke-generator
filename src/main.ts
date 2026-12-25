@@ -22,6 +22,7 @@ import { hosted, ownerKey } from "./owner-key.ts";
 import { sharePanel } from "./share-panel.ts";
 import { peoplePanel } from "./people.ts";
 import { cursors } from "./cursors.ts";
+import { backupPanel } from "./backup-panel.ts";
 import { isSoulLink, linkedSecret, soulSecret } from "./share-client.ts";
 import { soulLink } from "./partner.ts";
 import { joinPanel } from "./join-panel.ts";
@@ -324,6 +325,13 @@ find("#down").onclick = () => update("level", view.run.members[selected].level -
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display, edits.local);
+// Independent of the editor's own storage, so backups open even when that fails.
+const backup = backupPanel({
+  client: () => client,
+  library: () => library,
+  current: () => view,
+  guest: !!secret,
+});
 function waitingForStorage() {
   status.textContent = "Close older v2 tabs";
   find("#retry").hidden = false;
@@ -331,7 +339,10 @@ function waitingForStorage() {
 // A request queued behind an already blocked upgrade gets no blocked event.
 const startupTimer = window.setTimeout(waitingForStorage, 3000);
 session(
-  library.refresh,
+  (views, connection) => {
+    library.refresh(views, connection);
+    backup.watch(views);
+  },
   edits.record,
   waitingForStorage,
   secret
@@ -356,7 +367,7 @@ session(
     if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown,
+        library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,
       }),
