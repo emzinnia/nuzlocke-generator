@@ -641,6 +641,17 @@ test("checkpoints correct badges and add goals over HTTP", async (t) => {
   assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Brock"]);
 });
 
+test("rules can be reworded and reset over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Rules" });
+  const { classicRules } = await client.catalog();
+  ({ run } = await client.command(run, { action: "rules", rules: { ...classicRules, notes: "No gifts", wording: { faint: "Released on fainting" } } }));
+  assert.equal((await client.get(run.id)).rules.wording.faint, "Released on fainting");
+  await assert.rejects(client.command(run, { action: "rules", rules: { ...classicRules, wording: { nope: "x" } } }));
+  ({ run } = await client.command(run, { action: "rules", rules: classicRules }));
+  assert.deepEqual(run.rules, classicRules);
+});
+
 test("Showdown teams read and write over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Paste", game: "emerald" });

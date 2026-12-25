@@ -1,7 +1,7 @@
 import { bench } from "./bench.ts";
 import { customStats } from "./trainer.ts";
 import type { Run } from "./run.ts";
-import { classicRules, customRules, packages, ruleLabels } from "./rulesets.ts";
+import { classicRules, customRules, packages, ruleLabels, ruleText } from "./rulesets.ts";
 
 // The run in numbers, for the image. Hidden Pokémon aren't counted.
 export function record(run: Run) {
@@ -27,8 +27,8 @@ export function record(run: Run) {
 export function activeRules({ rules = classicRules }: Run) {
   const pack = packages.find((p) => p.name === rules.preset?.name);
   return [
-    ...(Object.keys(ruleLabels) as (keyof typeof ruleLabels)[]).filter((k) => rules.enabled.includes(k)).map((k) => ruleLabels[k]),
-    ...(pack?.clauses.filter((c) => rules.preset!.clauses.includes(c.index)).map((c) => c.text) ?? []),
+    ...(Object.keys(ruleLabels) as (keyof typeof ruleLabels)[]).filter((k) => rules.enabled.includes(k)).map((k) => ruleText(rules, k)),
+    ...(pack?.clauses.filter((c) => rules.preset!.clauses.includes(c.index)).map((c) => ruleText(rules, c.index)) ?? []),
     ...customRules(rules).filter((r) => r.checked).map((r) => r.text.trim()),
   ];
 }
