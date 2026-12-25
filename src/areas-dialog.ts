@@ -56,7 +56,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void) 
         select(id);
       }, member.name);
       pick.ariaLabel = "Go to " + member.name;
-      pick.title = member.name;
+      pick.dataset.tooltip = member.name;
       const icon = new Image();
       icon.src = artFor(member.species, member.details).icon;
       icon.alt = "";

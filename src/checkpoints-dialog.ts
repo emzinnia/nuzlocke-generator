@@ -60,7 +60,7 @@ export function checkpointsDialog(client: () => Client) {
     button.type = "button";
     button.className = "grip";
     button.ariaLabel = "Move " + c.name;
-    button.title = "Drag, or use the arrow keys";
+    button.dataset.tooltip = "Drag, or use the arrow keys";
     button.onkeydown = (e) => {
       const from = checkpointsFor(run).findIndex((other) => other.name === c.name);
       const to = { ArrowUp: from - 1, ArrowDown: from + 1, Home: 0, End: Infinity }[e.key];
@@ -168,7 +168,7 @@ export function checkpointsDialog(client: () => Client) {
     const choice = (name: string) => {
       const pick = document.createElement("button");
       pick.type = "button";
-      pick.ariaLabel = pick.title = title(name);
+      pick.ariaLabel = pick.dataset.tooltip = title(name);
       pick.ariaPressed = String((c.icon ?? defaultIcon) === name);
       pick.append(image(checkpointIcon(name, run.trainer)));
       pick.onclick = () => {
@@ -186,7 +186,8 @@ export function checkpointsDialog(client: () => Client) {
     const add = Object.assign(document.createElement("button"), { type: "button", textContent: "Upload image…", onclick: () => file.click() });
     const own = readPictures(run.trainer).map(({ id }) => {
       const item = document.createElement("span");
-      const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "×", title: "Delete this image" });
+      const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "×" });
+      remove.dataset.tooltip = "Delete this image";
       remove.ariaLabel = "Delete image " + title(id);
       remove.onclick = () => save(writePictures(readPictures(run.trainer).filter((p) => p.id !== id)), "pictures");
       item.append(choice(ownIcon(id)), remove);
@@ -288,7 +289,7 @@ export function checkpointsDialog(client: () => Client) {
       ...all.map((c) => {
         const icon = image(picture(run, c));
         icon.dataset.earned = String(c.earned);
-        icon.alt = icon.title = c.name + (c.earned ? " · Earned" : "");
+        icon.alt = icon.dataset.tooltip = c.name + (c.earned ? " · Earned" : "");
         return icon;
       }),
     );

@@ -81,7 +81,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
       const icon = new Image();
       icon.src = artFor(m.species, m.details).icon;
       icon.alt = m.name;
-      icon.title = m.name;
+      icon.dataset.tooltip = m.name;
       cell.append(icon);
       return cell;
     }), heading("Weak"), heading("Safe"), heading("Best hit back"));
@@ -152,7 +152,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
         const cell = el("td", n === 1 ? "" : text(n));
         // Here a high number is good for the attacker.
         cell.className = n > 1 ? "strong-hit" : n === 0 ? "no-hit" : n < 1 ? "weak-hit" : "";
-        cell.ariaLabel = cell.title = `${attack} on ${types[at]}: ${words(n)}`;
+        cell.ariaLabel = cell.dataset.tooltip = `${attack} on ${types[at]}: ${words(n)}`;
         return cell;
       }));
       return line;
