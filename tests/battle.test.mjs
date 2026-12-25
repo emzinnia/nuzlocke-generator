@@ -1,6 +1,7 @@
 import { battleRules, typeList } from "../src/battle/generations.ts";
 import { games } from "../src/games.ts";
 import { test } from "node:test";
+import { loadEngine } from "../src/battle/engine.ts";
 import assert from "node:assert/strict";
 import {
   combatant,
@@ -90,7 +91,8 @@ test("Gen I damage rolls use Special, both types, STAB, and per-step rounding", 
 
 const mon = (game, species, details = {}) =>
   combatant({ species, level: 50, details }, false, battleRules(game));
-test("every game resolves its own generation, stats, and level-up attacks", () => {
+test("every game resolves its own generation, stats, and level-up attacks", async () => {
+  for (const game of Object.keys(games)) await loadEngine(game);
   for (const [game, { gen }] of Object.entries(games)) {
     const pikachu = mon(game, "Pikachu");
     assert.equal(pikachu.rules.gen, gen, game);

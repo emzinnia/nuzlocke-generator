@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Generations } from "@smogon/calc";
-import { games } from "../src/games.ts";
+import { games, hackOf } from "../src/games.ts";
 
 const read = path => JSON.parse(readFileSync(`data/${path}.json`, "utf8"));
 const types = read("battle/types");
@@ -29,8 +29,12 @@ for (const area of Object.values(read("games/red/encounters"))) {
 
 // Every built-in game has both files.
 const regional = /^(.+) \((Alolan|Galarian|Hisuian|Paldean|Paldean-Blaze|Paldean-Aqua)\)$/;
+const hacks = {};
+for (const game of Object.keys(games)) if (hackOf(game)) hacks[hackOf(game).id] ??= read("hacks/" + hackOf(game).id);
 function checkEntry(game, name, level, max = 100) {
-  assert(Object.hasOwn(species, name.match(regional)?.[1] ?? name), `${game}: unknown species ${name}`);
+  // A hack lists its own Pokémon and forms.
+  const known = hackOf(game) ? hacks[hackOf(game).id].species : species;
+  assert(Object.hasOwn(known, hackOf(game) ? name : (name.match(regional)?.[1] ?? name)), `${game}: unknown species ${name}`);
   assert(Number.isInteger(level) && level >= 1 && level <= max, `${game}: ${name} ${level}`);
 }
 for (const game of Object.keys(games)) {
@@ -38,7 +42,7 @@ for (const game of Object.keys(games)) {
   assert(trainers.length, `${game}: no trainers`);
   for (const [name, fights] of trainers) {
     // A fight that depends on the player's starter is keyed by that starter.
-    if (!Array.isArray(fights)) for (const starter of Object.keys(fights)) checkEntry(game, starter, 5);
+    if (!Array.isArray(fights) && !hackOf(game)) for (const starter of Object.keys(fights)) checkEntry(game, starter, 5);
     const parties = Object.values(fights);
     assert(parties.length, `${game}: ${name} has no parties`);
     for (const party of parties) {
@@ -77,6 +81,9 @@ for (const game of Object.keys(games)) {
   // As in journeys.json, a fight with one party holds it directly.
   gear[game] = Object.fromEntries(Object.entries(sets).map(([name, fight]) => [name, Array.isArray(fight) ? fight[0] : fight]));
 }
+// Each hack's own table is text until a run needs it.
+writeFileSync("data/generated/hacks.json", "{\n" + Object.keys(hacks).map((id) =>
+  JSON.stringify(id) + ":" + JSON.stringify(JSON.stringify(hacks[id]))).join(",\n") + "\n}\n");
 writeFileSync("data/generated/sets.json", "{\n" + Object.keys(gear).map((game) =>
   JSON.stringify(game) + ":" + JSON.stringify(JSON.stringify(gear[game]))).join(",\n") + "\n}\n");
 
@@ -202,7 +209,11 @@ for (const { games: titles, badges, league, steps: listed, forks = [], optional 
       // Tracks run side by side for much of a game. The paths of other forks are listed in turn.
       if (kind !== "tracks") assert(paths.flat().every((n, i, list) => !i || n === list[i - 1] + 1), `${game}: fork at ${order[all[0]]} has gaps`);
     }
+    // Level caps the game sets itself, where they aren't the boss's highest level.
+    const caps = existsSync(`data/games/${game}/caps.json`) ? read(`games/${game}/caps`) : undefined;
+    if (caps) assert.deepEqual(Object.keys(caps), Object.keys(fights), `${game}: caps don't match its trainers`);
     steps[game] = {
+      ...(caps && { caps: Object.fromEntries(Object.entries(caps).filter(([name, cap]) => cap !== peak(name))) }),
       steps: order.map((group) => (group.length > 1 ? group : group[0])),
       badges: earned.map(([[name], badge]) => [name, badge]),
       bosses: bosses.map(([name]) => name),

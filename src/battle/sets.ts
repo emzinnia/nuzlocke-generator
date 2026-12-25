@@ -1,8 +1,24 @@
 import data from "../../data/generated/sets.json" with { type: "json" };
 import type { Game } from "../games.ts";
 
-// What a trainer's Pokémon knows and holds: [moves, ability, held item, battle forme].
-type Row = [moves: string[], ability?: string, item?: string, forme?: string];
+// What a trainer's Pokémon knows and holds. ROM hacks also list its nature, IVs and EVs. A spread
+// is one number for all six stats, or six in the order HP, Atk, Def, Spe, SpA, SpD.
+type Spread = number | string;
+type Row = [
+  moves: string[],
+  ability?: string,
+  item?: string,
+  forme?: string,
+  nature?: string,
+  ivs?: Spread,
+  evs?: Spread,
+];
+const spread = (value: Spread | undefined) =>
+  value === undefined || value === ""
+    ? undefined
+    : typeof value === "number"
+      ? Array<number>(6).fill(value)
+      : value.split("/").map(Number);
 const texts: Partial<Record<Game, string>> = data;
 const parsed = new Map<Game, Record<string, Row[] | Record<string, Row[]>>>();
 
@@ -16,10 +32,13 @@ export function setsAt(game: Game, step: string, choice?: string) {
     : choice && Object.hasOwn(fight, choice)
       ? fight[choice]
       : Object.values(fight)[0];
-  return rows.map(([moves, ability, item, forme]) => ({
+  return rows.map(([moves, ability, item, forme, nature, ivs, evs]) => ({
     moves,
     ability: ability || undefined,
     item: item || undefined,
     forme: forme || undefined,
+    nature: nature || undefined,
+    ivs: spread(ivs),
+    evs: spread(evs),
   }));
 }

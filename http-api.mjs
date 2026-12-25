@@ -172,7 +172,10 @@ export function apiMiddleware(
     const { bytes, data } = await body(req, binary);
     if (resource === "analysis") {
       const { analysis } = await import("./src/api-analysis.ts");
-      return reply(res, analysis(run(), data));
+      const { loadEngine } = await import("./src/battle/engine.ts");
+      const current = run();
+      await loadEngine(current.game);
+      return reply(res, analysis(current, data));
     }
     if (resource === "access") return reply(res, ...(await changeAccess(req, path, bytes, data, can)));
     // The store rechecks the revision when it commits, since a shared database

@@ -1,4 +1,5 @@
 import data from "../data/generated/compatibility.json" with { type: "json" };
+import { hackData } from "./hacks.ts";
 import type { Game } from "./games.ts";
 import { searchKey } from "./utils/pokemon.ts";
 
@@ -45,6 +46,9 @@ export const versionGroups: Record<Game, number> = {
   scarlet: 25,
   violet: 25,
   "legends-za": 30,
+  // Hacks bring their own tables. Anything those leave out follows Scarlet and Violet.
+  "radical-red": 25,
+  "radical-red-hardcore": 25,
 };
 
 const moves: Record<string, string> = data.moves;
@@ -72,6 +76,8 @@ function ownMoves(row: (string | 0)[], column: number) {
 // Every move each Pokémon can have in a game: by level, machine, tutor or egg, including
 // those from its earlier stages. Forms with their own list are named "Vulpix (Alolan)".
 export function gameLearnsets(game: Game) {
+  const hack = hackData(game);
+  if (hack) return hack.learnsets();
   const column = data.groups.indexOf(versionGroups[game]);
   const own = new Map<string, Set<number>>();
   for (const [key, row] of Object.entries(learnsets)) {
@@ -87,7 +93,9 @@ export function gameLearnsets(game: Game) {
   }
   return result;
 }
-export function gameAbilities(gen: number) {
+export function gameAbilities(gen: number, game?: Game) {
+  const hack = game && hackData(game);
+  if (hack) return hack.abilities();
   const result = new Map<string, string[]>();
   for (const [key, history] of Object.entries(abilities)) {
     let list: string[] | undefined;
@@ -97,6 +105,8 @@ export function gameAbilities(gen: number) {
   return result;
 }
 export function gameItems(game: Game) {
+  const hack = hackData(game);
+  if (hack) return hack.items;
   const bit = 2 ** data.groups.indexOf(versionGroups[game]);
   return Object.keys(items).filter((name) => Math.floor(items[name] / bit) % 2 === 1);
 }

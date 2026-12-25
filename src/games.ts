@@ -107,8 +107,30 @@ export const games = {
     sprite: "zygarde",
     color: "#95de59",
   },
+  "radical-red": {
+    name: "Radical Red",
+    gen: 9,
+    region: "Kanto",
+    sprite: "charizard",
+    color: "#d0212f",
+    hack: { base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red" },
+  },
+  "radical-red-hardcore": {
+    name: "Radical Red Hardcore",
+    gen: 9,
+    region: "Kanto",
+    sprite: "charizard",
+    color: "#7d1620",
+    hack: { base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red" },
+  },
 } as const;
 
+// A ROM hack with its own Pokémon, moves and calculator. Modes of one hack share an ID.
+export type Hack = { base: string; version: string; by: string; id: "radical-red" };
+export function hackOf(game: Game): Hack | undefined {
+  const entry = games[game];
+  return "hack" in entry ? entry.hack : undefined;
+}
 export type Game = keyof typeof games;
 export function isGame(id: unknown): id is Game {
   return typeof id === "string" && Object.hasOwn(games, id);

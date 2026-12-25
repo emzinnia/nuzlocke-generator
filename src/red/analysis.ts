@@ -3,6 +3,7 @@ import { scoutControls } from "../battle/scout.ts";
 import { allies, planFor, type Ally } from "../battle/team.ts";
 import { beaten, speed as speedOf, type Plan, type Race } from "../battle/plan.ts";
 import { battleRules, typeList } from "../battle/generations.ts";
+import { hackOf } from "../games.ts";
 import {
   coverage,
   hitRange,
@@ -407,6 +408,7 @@ export function analysisPanel(
     if (party.length) board.append(verdict(plan, party, team, planned.bench), controls);
     board.append(grid);
     if (party.length) board.append(hint);
+    const hack = scout.rules.hack && hackOf(scout.rules.hack);
     const note = el(
       "small",
       (run.game.startsWith("legends-") ||
@@ -414,7 +416,11 @@ export function analysisPanel(
       ["xd", "colosseum"].includes(run.game)
         ? "Standard generation approximation. "
         : "") +
-        "Worst case for you: your lowest damage against their highest, from full HP, without critical hits, boosts, status or weather. Trainers’ IVs are assumed perfect from Gen III. ≈ marks estimated stats.",
+        "Worst case for you: your lowest damage against their highest, from full HP, without critical hits, boosts, status or weather. " +
+            (hack
+              ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap."
+              : "Trainers’ IVs are assumed perfect from Gen III.") +
+            " ≈ marks estimated stats.",
       "assumptions",
     );
     content.classList.toggle("scouting", !party.length);

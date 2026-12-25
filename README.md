@@ -56,7 +56,7 @@ Use the step menu to preview any area or fight. The guide suggests an order and 
 
 ### Battle analysis
 
-Analysis uses the selected game’s generation. For a custom game, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. See [battle rules and data](docs/battle-analysis.md).
+Analysis uses the selected game’s generation. For a custom game, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. ROM hacks such as Radical Red use their own data and calculator. See [battle rules and data](docs/battle-analysis.md) and [ROM hacks](docs/rom-hacks.md).
 
 Pick **Story fight** to scout any trainer from the game’s guide. Pick **Single opponent** to enter a species, level and optional comma-separated moves, or choose a box of one to six Pokémon as an opposing team. Outside Red, Blue and Green, trainers’ moves are level-up estimates. Scouting never changes the save.
 

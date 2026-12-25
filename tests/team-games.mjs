@@ -9,7 +9,7 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await p.locator("#new-run").click();
   const list = p.locator("#game-results");
   const search = p.locator("#game-search");
-  assert.equal(await list.getByRole("button").count(), 41);
+  assert.equal(await list.getByRole("button").count(), 43);
   assert.deepEqual(await list.locator("h3").allTextContents(), [
     "Gen I",
     "Gen II",
@@ -20,17 +20,19 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
     "Gen VII",
     "Gen VIII",
     "Gen IX",
+    "ROM hacks",
   ]);
   await list.locator("img").evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
   await p.locator("#game-sort").selectOption("latest");
   assert.equal(await list.locator("h3").first().innerText(), "Gen IX");
+  assert.equal(await list.locator("h3").last().innerText(), "ROM hacks");
   await search.fill("Johto");
   await p.locator("#generation").selectOption("2");
   assert.deepEqual(await list.locator("button").allTextContents(), ["Gold", "Silver", "Crystal"]);
   await search.fill("Charizard");
   await p.getByRole("button", { name: "Clear filters" }).click();
   await search.fill("Charizard");
-  assert.deepEqual(await list.locator("button").allTextContents(), ["FireRed", "Red"]);
+  assert.deepEqual(await list.locator("button").allTextContents(), ["FireRed", "Red", "Radical Redv4.1", "Radical Red Hardcorev4.1"]);
   await p.locator("#game-sort").selectOption("name");
   assert.equal(await list.locator("button").first().getAttribute("data-game"), "firered");
   await search.fill("Pokémon Fire Red");
@@ -96,14 +98,14 @@ test("custom games start empty, reuse their base and roster, and export their ru
   await p.setViewportSize({ width: 320, height: 720 });
   await openLibrary(p);
   await click("create-run");
-  await p.locator("#game-search").fill("Radical Red");
-  await p.getByRole("button", { name: "Add “Radical Red”" }).waitFor();
+  await p.locator("#game-search").fill("Unbound");
+  await p.getByRole("button", { name: "Add “Unbound”" }).waitFor();
   await p.locator("#game-search").press("Enter");
-  assert.equal(await p.locator("#custom-name").inputValue(), "Radical Red");
+  assert.equal(await p.locator("#custom-name").inputValue(), "Unbound");
   await p.getByLabel("Base game").selectOption("firered");
   await p.getByLabel("Roster generation").selectOption("9");
   await p.locator("#custom-game .primary").click();
-  assert.equal(await p.locator("#run-title").inputValue(), "Radical Red");
+  assert.equal(await p.locator("#run-title").inputValue(), "Unbound");
   assert.ok(await p.locator("#starters").isHidden());
   await click("confirm-run");
   await synced(p);
@@ -123,18 +125,18 @@ test("custom games start empty, reuse their base and roster, and export their ru
   await p.getByRole("searchbox").press("Enter");
   await named(p, "Sprigatito");
   await tab("Met").click();
-  assert.equal(await p.locator('[name=origin]').getAttribute("placeholder"), "Radical Red");
+  assert.equal(await p.locator('[name=origin]').getAttribute("placeholder"), "Unbound");
   await synced(p);
   const verify = async () => {
     await tab("Game").click();
-    assert.equal(await p.locator("#game-version").innerText(), "Radical Red");
+    assert.equal(await p.locator("#game-version").innerText(), "Unbound");
     assert.equal(await dupes.isChecked(), false);
     assert.ok(await p.getByLabel("Use level caps").isChecked());
     assert.ok(await p.getByRole("checkbox", {name:"No gifts"}).isChecked());
     assert.ok(await p.getByRole("checkbox", {name:"One trade"}).isChecked());
   };
   await openLibrary(p);
-  await card(p, "Radical Red").locator(".copy").click();
+  await card(p, "Unbound").locator(".copy").click();
   await titleRun(p, "Second attempt");
   await synced(p);
   await verify();

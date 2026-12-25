@@ -81,7 +81,7 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
   const recorded = moveList(d);
   const moves = recorded.map((name) => moveName(name, rules.gen));
   if (rules.gen !== 1 || rules.group === 2) {
-    if (!moves.length) moves.push(...levelMoves(input.species, level, rules));
+    if (!moves.length) moves.push(...levelMoves(input.species, level, rules, d?.form));
     if (rules.gen !== 1)
       return {
         ...input,
@@ -128,11 +128,16 @@ export function opponentTeam(step: string, starter: string, game: Game = "red") 
   const gear = kanto ? [] : setsAt(game, step, starter);
   return teamAt(journeyFor(game), step, starter).map(({ species, level }, i) => {
     const { form, ...input } = { ...splitForm(species), level };
-    const { moves = [], ability, item, forme } = gear[i] ?? {};
+    const { moves = [], ability, item, forme, nature, ivs, evs } = gear[i] ?? {};
+    const spread = (list: number[] | undefined, column: "IV" | "EV") =>
+      Object.fromEntries((list ?? []).map((n, at) => [modernStats[at] + " " + column, String(n)]));
     const details: Details = {
       ...(form && { form }),
       ...(ability && { ability }),
       ...(item && { item }),
+      ...(nature && { nature }),
+      ...spread(ivs, "IV"),
+      ...spread(evs, "EV"),
       ...Object.fromEntries(moves.map((name, slot) => ["move" + (slot + 1), name])),
     };
     const mon = combatant(
@@ -158,7 +163,7 @@ export function opponentTeam(step: string, starter: string, game: Game = "red") 
   });
 }
 export function coverage(attacker: Combatant, defender: Combatant) {
-  if (attacker.rules.gen !== defender.rules.gen) return;
+  if (attacker.rules.gen !== defender.rules.gen || attacker.rules.engine !== defender.rules.engine) return;
   const attacks = attacker.moves.flatMap((name) => {
     const move = moveInfo(name, attacker.rules);
     const factor =
@@ -174,7 +179,7 @@ export function coverage(attacker: Combatant, defender: Combatant) {
 // truncating after every operation, before rolling 217–255 for damage.
 export function hitRange(attacker: Combatant, defender: Combatant, name: string) {
   if (attacker.rules.gen !== defender.rules.gen) return;
-  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name);
+  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules);
   const move = moveInfo(name, attacker.rules);
   if (!move || move.power <= 1 || multiplier(move.type, defender.types) === undefined) return;
   const physical = move.kind === "Physical";

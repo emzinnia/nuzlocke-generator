@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { loadEngine } from "../src/battle/engine.ts";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { games } from "../src/games.ts";
@@ -15,7 +16,8 @@ import { moveID } from "../src/move-catalog.ts";
 const team = (game, list) =>
   list.map(([species, level, details]) => combatant({ species, level, details }, false, battleRules(game)));
 
-test("opponents use the moves, abilities and items their trainers give them", () => {
+test("opponents use the moves, abilities and items their trainers give them", async () => {
+  for (const game of Object.keys(games)) await loadEngine(game);
   const [, , , manectric] = opponentTeam("Wattson", "Mudkip", "emerald");
   assert.deepEqual(manectric.moves, ["Quick Attack", "Thunder Wave", "Shock Wave", "Howl"]);
   assert.equal(manectric.details.ability, "Static");
@@ -44,7 +46,8 @@ test("opponents use the moves, abilities and items their trainers give them", ()
   assert(known / total > 0.99);
 });
 
-test("recorded sets agree with what each game lets a Pokémon learn", () => {
+test("recorded sets agree with what each game lets a Pokémon learn", async () => {
+  for (const game of Object.keys(games)) await loadEngine(game);
   let legal = 0,
     total = 0;
   for (const game of Object.keys(games)) {

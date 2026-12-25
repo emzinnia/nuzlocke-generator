@@ -554,3 +554,15 @@ test("guided runs work over HTTP for games beyond Red", async (t) => {
   assert(entries.length > 1);
   await post("/runs", { customGame: { name: "Hack", gen: 3 }, guided: true }, 422);
 });
+
+test("ROM hacks run over HTTP like any other game", async (t) => {
+  const { client } = await fixture(t);
+  assert.equal((await client.catalog()).games["radical-red"].hack.version, "4.1");
+  const { run } = await client.create({ game: "radical-red-hardcore", starter: "Sprigatito", strict: true });
+  const guide = await client.guide(run.id);
+  assert.deepEqual([guide.nextBoss, guide.cap], ["Brock", 16]);
+  const { rules, plan, opponents } = await client.analysis(run.id, { step: "Brock" });
+  assert.equal(rules.engine, "radical-red");
+  assert.equal(opponents.length, 6);
+  assert.equal(plan.opponents.length, 6);
+});

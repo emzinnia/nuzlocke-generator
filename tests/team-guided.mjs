@@ -479,3 +479,35 @@ test("parallel stories get a lane each and the map fits a phone", async (t) => {
   const box = await map.boundingBox();
   assert(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
 });
+
+test("Radical Red is chosen as a ROM hack and plays through its own data", async (t) => {
+  const p = await (await fixture(t)).page();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "emerald", guided: true, title: "Hack" }));
+  await p.locator("#game-version").click();
+  const picker = p.locator("#game-picker");
+  assert.equal(await picker.locator("h3").last().innerText(), "ROM hacks");
+  await picker.locator('[data-game="radical-red"]').click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get().game === "radical-red");
+  assert.equal(await p.locator("#stage-info .encounter").count(), 27);
+  await p.getByRole("button", { name: "Choose Sprigatito" }).click();
+  await p.locator("#stop").selectOption("Blue · Route 22");
+  // Which starter Blue has is a choice, and it stays for the next fight.
+  await p.getByLabel("Preview starter").selectOption("Blue’s Charmander");
+  await p.locator("#stage-info .answer").first().waitFor();
+  await p.locator("#stop").selectOption("Blue · Cerulean City");
+  assert.equal(await p.getByLabel("Preview starter").inputValue(), "Blue’s Charmander");
+  await p.locator("#analysis").click();
+  await p.locator("#match-analysis").getByText("Radical Red Showdown").waitFor();
+  await p.locator("#close-analysis").click();
+  // Gifts have no known level, so it's asked for.
+  await p.locator("#stop").selectOption("Route 5");
+  await p.getByLabel("Encounter method").selectOption("Gift");
+  await p.getByRole("button", { name: "Catch Eevee" }).click();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.length), 1);
+  await p.getByLabel("Eevee encounter level").fill("20");
+  await p.getByRole("button", { name: "Catch Eevee" }).click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get().members.some((m) => m.species === "Eevee" && m.level === 20));
+  assert.deepEqual(errors, []);
+});

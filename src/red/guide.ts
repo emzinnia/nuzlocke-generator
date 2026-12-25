@@ -68,7 +68,7 @@ export function journeyGuide(
   let compare: ReturnType<typeof analysisPanel> | undefined;
   toggle.onclick = async () => {
     const id = run.id;
-    const { analysisPanel } = await import("./analysis.ts");
+    const [{ analysisPanel }] = await Promise.all([import("./analysis.ts"), calculator()]);
     if (id !== run.id || run.deleted || panel.open) return;
     compare ??= analysisPanel(panel, (at) => trainerSprite(run.game, at));
     const { steps, fights, bosses } = journey;
@@ -113,6 +113,8 @@ export function journeyGuide(
     copy.textContent = done ? "Copied" : "Copy failed";
     setTimeout(() => (copy.textContent = "Copy log"), 1600);
   };
+  // Its rules differ in some games, and none of it loads until a fight needs it.
+  const calculator = async () => (await import("../battle/engine.ts")).loadEngine(run.game);
   let run: Run;
   let journey: Journey = journeyFor("red");
   let signature = "";
@@ -159,7 +161,7 @@ export function journeyGuide(
   let painted = 0;
   async function addPlan(at: string, choice: string, summary: HTMLElement, rows: HTMLElement[]) {
     const id = painted;
-    const { fightNotes } = await import("./analysis.ts");
+    const [{ fightNotes }] = await Promise.all([import("./analysis.ts"), calculator()]);
     if (id === painted) fightNotes(run, at, choice, summary, rows);
   }
   function paint() {
@@ -171,7 +173,7 @@ export function journeyGuide(
     function starterPicker() {
       const choice = document.createElement("select");
       choice.ariaLabel = "Preview starter";
-      for (const s of choices) choice.add(new Option("With " + s, s));
+      for (const s of choices) choice.add(new Option(/ /.test(s) ? s : "With " + s, s));
       choice.value = current;
       choice.onchange = () => {
         preview = choice.value;
@@ -253,11 +255,22 @@ export function journeyGuide(
         const pick = document.createElement("button");
         pick.ariaLabel = (step === "Starter" ? "Choose " : "Catch ") + species;
         pick.append(sprite(species), text("span", species));
-        const level = document.createElement("select");
+        // Some gifts and trades have no recorded level, so any can be entered.
+        const open = levels.length > 60;
+        const level = document.createElement(open ? "input" : "select");
         level.ariaLabel = species + " encounter level";
-        for (const n of levels) level.add(new Option("Lv. " + n, String(n)));
-        const catchIt = () =>
-          submit({ kind: "catch", step, method, species, level: Number(level.value) });
+        if (level instanceof HTMLSelectElement)
+          for (const n of levels) level.add(new Option("Lv. " + n, String(n)));
+        else {
+          level.type = "number";
+          level.required = true;
+          level.min = String(levels[0]);
+          level.max = String(levels.at(-1));
+          level.placeholder = "Lv.";
+        }
+        const catchIt = () => {
+          if (level.reportValidity()) submit({ kind: "catch", step, method, species, level: Number(level.value) });
+        };
         const already = dupes ? owned.get(familyRoot(splitForm(species).species)) : undefined;
         pick.onclick = catchIt;
         row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
@@ -440,6 +453,7 @@ export function journeyGuide(
     log = run.journal ?? [];
     const key = JSON.stringify([
       run.id,
+      run.game,
       run.strict,
       log,
       // What the dupes clause reads: rules, species and where each one is.
@@ -459,7 +473,7 @@ export function journeyGuide(
     );
     done = completed;
     starter = picked;
-    if (panel.open) compare?.update(run, starter);
+    if (panel.open && !switched) compare?.update(run, starter);
     if (switched) preview = undefined;
     if (switched || recent?.id !== lastEntry) {
       step = suggested;

@@ -196,7 +196,8 @@ export function editorApi({
     journal: () => structuredClone(journal(run())),
     async analysis(input: unknown) {
       const snapshot = run();
-      const { analysis } = await import("./api-analysis.ts");
+      const [{ analysis }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
+      await loadEngine(snapshot.game);
       return structuredClone(analysis(snapshot, input));
     },
     spritePalette(name: string, details: unknown = {}) {

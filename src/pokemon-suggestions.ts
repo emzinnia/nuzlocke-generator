@@ -1,5 +1,6 @@
 import { memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
-import { moveChoices, moveName } from "./move-catalog.ts";
+import { moveName } from "./move-catalog.ts";
+import { movesIn } from "./hacks.ts";
 import { moveList } from "./moves.ts";
 import { dexNumber } from "./dex.ts";
 import names from "../data/core/pokemon.json";
@@ -68,7 +69,7 @@ export function moveSuggestions(run: Run, member?: Member) {
   if (schema) return schemaMoves(schema, member);
   const gen = rosterGen(run);
   return [
-    ...moveChoices(gen, run.game === "legends-za" && gen === 9),
+    ...movesIn(run.game, gen),
     ...run.members.flatMap((m) => moveList(m.details).map((name) => moveName(name, gen))),
   ];
 }

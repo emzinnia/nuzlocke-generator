@@ -68,7 +68,7 @@ test("a missing route after an upgrade keeps the newest offline editor with olde
   await current.reload();
   assert.equal(await current.locator("#menu-button").count(), 1);
   await current.locator("#game-version").click();
-  assert.equal(await current.locator("#game-results button").count(), 41);
+  assert.equal(await current.locator("#game-results button").count(), 43);
   assert.equal(
     await old.evaluate(async () => (await fetch("/assets/old-worker.js")).text()),
     "old asset",

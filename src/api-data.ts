@@ -15,8 +15,7 @@ import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, team
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
-import { moveChoices } from "./move-catalog.ts";
-import { speciesTypes } from "./species-types.ts";
+import { movesIn, typesIn } from "./hacks.ts";
 
 const numbers = new Map(species.map((name, i) => [name, i + 1]));
 export function catalog() {
@@ -55,9 +54,9 @@ export function roster(run: Run) {
     species: (schema?.species ?? species).map((name) => ({
       name,
       number: numbers.get(name)!,
-      types: speciesTypes(name, gen),
+      types: typesIn(run.game, name, gen),
     })),
-    moves: schema ? schemaMoves(schema) : moveChoices(gen, run.game === "legends-za" && gen === 9),
+    moves: schema ? schemaMoves(schema) : movesIn(run.game, gen),
   };
 }
 export function readSheetSort(input: unknown): SheetSort | null {
