@@ -314,3 +314,25 @@ test("boxed Pokémon appear under the team in both image styles, unless hidden",
   assert.notEqual(shown[0], hidden[0]);
   assert.notEqual(shown[1], hidden[1]);
 });
+
+test("the sidebar button hides whatever scrolls under it", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 1280, height: 560 });
+  const edit = p.locator('[aria-label^="Edit box"]').first();
+  await edit.waitFor({ state: "attached" });
+  for (const colorScheme of ["light", "dark"]) {
+    await p.emulateMedia({ colorScheme });
+    const button = await edit.evaluate((pencil) => {
+      const toggle = document.querySelector(".panel-toggle");
+      const middle = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+      document.querySelector("#details").scrollTop += middle(pencil) - middle(toggle);
+      const [a, b] = [toggle, pencil].map((el) => el.getBoundingClientRect());
+      return {
+        covers: a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom,
+        background: getComputedStyle(toggle).backgroundColor,
+      };
+    });
+    assert.ok(button.covers, colorScheme);
+    assert.match(button.background, /^rgb\(/, colorScheme);
+  }
+});
