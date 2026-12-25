@@ -175,12 +175,24 @@ export function coverage(attacker: Combatant, defender: Combatant) {
   return attacks.sort((a, b) => b.factor - a.factor)[0];
 }
 
+// In Gen I these ignore stats and types, even immunities.
+const fixedDamage: Record<string, (level: number) => [number, number]> = {
+  sonicboom: () => [20, 20],
+  dragonrage: () => [40, 40],
+  seismictoss: (level) => [level, level],
+  nightshade: (level) => [level, level],
+  psywave: (level) => [1, Math.max(1, Math.floor(level * 1.5) - 1)],
+};
+
 // One unmodified, non-critical hit. Red applies each type in chart order,
 // truncating after every operation, before rolling 217–255 for damage.
 export function hitRange(attacker: Combatant, defender: Combatant, name: string) {
   if (attacker.rules.gen !== defender.rules.gen) return;
   if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules);
   const move = moveInfo(name, attacker.rules);
+  const fixed = move && fixedDamage[moveID(move.name)]?.(attacker.level);
+  const health = Number(defender.stats[0].value);
+  if (fixed) return health > 0 ? { name, hp: health, min: fixed[0], max: fixed[1] } : undefined;
   if (!move || move.power <= 1 || multiplier(move.type, defender.types) === undefined) return;
   const physical = move.kind === "Physical";
   let attack = Number(attacker.stats[physical ? 1 : 4].value);

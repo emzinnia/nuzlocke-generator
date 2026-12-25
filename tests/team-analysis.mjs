@@ -19,7 +19,7 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   assert.match(await panel.locator(".pair").innerText(), /Bulbasaur[\s\S]*Onix/);
   assert.match(await panel.innerText(), /Bide/);
   assert.match(await panel.innerText(), /estimated/);
-  assert.match(await panel.locator(".verdict").innerText(), /Your party can beat/);
+  assert.match(await panel.locator(".verdict").innerText(), /One-on-one, your party beats/);
   assert.match(await cells.first().getAttribute("aria-label"), /wins in|KO|needs|usually wins/);
   assert.equal(await panel.locator(".stat-track").count(), 10);
   await panel.locator(".fighter img").evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
@@ -166,7 +166,7 @@ test("A small box can be the opposing team outside Red without moving its member
   assert.equal(await p.locator("#slot").inputValue(), "0");
 });
 
-test("The timeline shows a plan for the next fight and follows the party", async (t) => {
+test("Analysis plans the next fight and follows the party, and the timeline just lists it", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {
     const api = window.nuzlocke.v1;
@@ -174,14 +174,36 @@ test("The timeline shows a plan for the next fight and follows the party", async
     api.command({ action: "add", species: "Shroomish", level: 22 });
   });
   await p.locator("#stop").selectOption("Wattson");
-  const answers = p.locator("#stage-info .answer");
-  await answers.nth(3).waitFor();
-  const verdict = p.locator("#stage-info .verdict");
-  assert.match(await verdict.innerText(), /beat \d of 4/);
+  assert.equal(await p.locator("#stage-info .encounter").count(), 4);
+  await p.locator("#analysis").click();
+  const verdict = p.locator("#match-analysis .verdict");
+  assert.match(await verdict.innerText(), /beats \d of 4/);
   await p.evaluate(() => window.nuzlocke.v1.command({ action: "add", species: "Marshtomp", level: 26 }));
-  await answers.filter({ hasText: "Marshtomp" }).nth(3).waitFor();
-  assert.match(await verdict.innerText(), /beat every opponent/);
+  await verdict.getByText("beats every opponent").waitFor();
+  assert.match(await p.locator("#match-analysis .bench button").first().innerText(), /Marshtomp/);
+  assert.equal(await p.locator("#stage-info :is(.verdict, .answer)").count(), 0);
   const plan = await p.evaluate(() => window.nuzlocke.v1.analysis({ step: "Wattson" }));
   assert.equal(plan.plan.covered, 4);
   assert.deepEqual(plan.opponents[3].moves.map((m) => m.name), ["Quick Attack", "Thunder Wave", "Shock Wave", "Howl"]);
+});
+
+test("Analysis notes stay below the fight when the window is short", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() =>
+    window.nuzlocke.v1.create({ game: "radical-red-hardcore", guided: true, title: "Short", starter: "Sprigatito" }),
+  );
+  await p.locator("#stop").selectOption("Brock");
+  await p.locator("#analysis").click();
+  await p.locator("#match-analysis .match-cell").first().waitFor();
+  for (const [width, height] of [[1280, 720], [1280, 600], [1440, 950], [900, 700], [375, 720]]) {
+    await p.setViewportSize({ width, height });
+    const overlap = await p.locator("#match-analysis .assumptions").evaluate((note) => {
+      // A closed section's contents keep a size, though they aren't shown.
+      const shown = [...note.parentElement.querySelectorAll("*")].filter(
+        (el) => el !== note && !note.contains(el) && el.getClientRects().length && !el.closest("details:not([open]) > :not(summary)"),
+      );
+      return Math.max(...shown.map((el) => el.getBoundingClientRect().bottom)) - note.getBoundingClientRect().top;
+    });
+    assert.ok(overlap <= 1, `${width}x${height}: ${overlap}px`);
+  }
 });

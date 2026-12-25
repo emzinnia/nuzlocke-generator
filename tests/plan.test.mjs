@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { games } from "../src/games.ts";
 import { battleRules } from "../src/battle/generations.ts";
 import { fightPlan, race } from "../src/battle/plan.ts";
-import { combatant, moveInfo, opponentTeam } from "../src/red/battle.ts";
+import { combatant, hitRange, moveInfo, opponentTeam } from "../src/red/battle.ts";
 import { journeyFor, variants } from "../src/journey.ts";
 import { analysis } from "../src/api-analysis.ts";
 import { newRun } from "../src/api.ts";
@@ -88,6 +88,30 @@ test("a race assumes the worst rolls and respects speed, immunity and Sturdy", (
   // Splash never wins and has nothing to report.
   const [fish] = team("emerald", [["Magikarp", 5, { move1: "Splash" }]]);
   assert.deepEqual([race(fish, foes[0]).turns, race(fish, foes[0]).move], [null, undefined]);
+});
+
+test("missing damage is never mistaken for taking none", () => {
+  const foes = opponentTeam("Lance", undefined, "red");
+  // Gen I has no Dark type, so nothing Lance does to this Pidgey can be rated by type.
+  const [odd, plain, strong] = team("red", [
+    ["Pidgey", 1, { type1: "Dark", type2: "Electric" }],
+    ["Pidgey", 1],
+    ["Articuno", 60, { type1: "Dark", move1: "Blizzard" }],
+  ]);
+  for (const mine of [odd, plain]) {
+    const plan = fightPlan([mine], foes);
+    assert.equal(plan.covered, 0);
+    assert(plan.races[0].every((r) => r.result === "loses" && r.cost === null));
+  }
+  const maybe = race(strong, foes[4]);
+  assert.deepEqual([maybe.result, maybe.cost], ["unknown", null]);
+  // Dragon Rage always takes 40.
+  assert.deepEqual([hitRange(foes[0], plain, "Dragon Rage").min, hitRange(foes[0], plain, "Dragon Rage").max], [40, 40]);
+  // Chipping away for longer than anyone could isn't a win, even at no risk.
+  const [wall, harmless] = team("emerald", [["Shuckle", 50, { move1: "Tackle" }], ["Steelix", 50, { move1: "Harden" }]]);
+  const slow = race(wall, harmless);
+  assert(slow.turns > 10 && slow.survives === null);
+  assert.equal(slow.result, "loses");
 });
 
 test("a plan names threats and boxed Pokémon that beat them", () => {

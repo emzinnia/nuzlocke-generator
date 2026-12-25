@@ -77,7 +77,7 @@ test("Gen I damage rolls use Special, both types, STAB, and per-step rounding", 
   });
   assert.equal(hitRange(grass, rock, "Thunderbolt").max, 0);
   assert.equal(hitRange(grass, rock, "Leech Seed"), undefined);
-  assert.equal(hitRange(grass, rock, "Seismic Toss"), undefined);
+  assert.equal(hitRange(grass, rock, "Seismic Toss").max, grass.level);
   assert.equal(hitRange(grass, rock, "Bide"), undefined);
   assert.equal(
     strongestHit(combatant({ species: "Custom", level: 4, details: { move1: "Surf" } }), rock),

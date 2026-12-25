@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.66",
+    notes: [
+      "Battle plans no longer count a fight as won when the opponent's damage can't be worked out, or when it would take more than 10 hits.",
+      "Fixed-damage moves such as Dragon Rage and Seismic Toss now count in Gen I.",
+      "Fight hints moved from the timeline into Analysis, so the timeline just shows who you're up against.",
+      "The notes in Battle analysis no longer cover the last moves when your window is short.",
+    ],
+  },
+  {
     version: "2.0.0-beta.65",
     notes: [
       "Radical Red 4.1 is here, in Normal and Hardcore. Find it under ROM hacks when you choose a game.",
