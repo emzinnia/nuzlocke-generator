@@ -23,13 +23,13 @@ Use Node 24 and npm 11. Run `npm run typecheck`, `npm test`, `npm run build` and
 
 ## Shipping
 
-When the user says "ship it" about v2, that is approval to deploy the current work to production now. Do not ask again. Do all of the following:
+Ship every completed unit of change to production as its own release, as soon as it is done. v2 changes quickly and is tested in production, so do not batch units or wait for the user to say "ship it". This is standing approval to push `v2`. Hold a change back only if the user asks to see it first, or if it is unfinished. For each unit:
 
-1. Finish the work: run the checks in Verification and commits, bump the beta if the change is user-facing, and commit everything that belongs to it. If a check fails because of the change, fix it first. Say which failures were already there before the change.
-2. Push `v2` to `origin`. Each push deploys production at v2.nuzlocke-generator.com through the Vercel project `nuzlocke-generator-v2`.
+1. Finish the work: run the checks in Verification and commits, cut a new beta if the change is user-facing, and commit everything that belongs to it. Changes to documentation, tests or tooling ship without a new beta. If a check fails because of the change, fix it before shipping. Failures that were already there do not block a release, but say which they are.
+2. Fetch first. If `origin/v2` has moved, bring its commits in, take the next free beta number and rerun the checks the merge affects. Look at any unpushed commits from other work, since a push ships them too. If one looks unfinished, ask before pushing. Then push `v2` to `origin`. Each push deploys production at v2.nuzlocke-generator.com through the Vercel project `nuzlocke-generator-v2`.
 3. Monitor the deployment until it is Ready or has failed (`vercel ls nuzlocke-generator-v2`, `vercel inspect <url> --wait`). Use command timeouts, so a hung CLI call cannot stall the wait.
 4. Verify the live site. Check that it reports the new beta version, that a fresh browser profile with no runs reaches Synced and saves a run, and that the shipped change works there. Check the runtime logs (`vercel logs`) for new errors. Move any runs the checks create to Trash.
-5. If the build or a live check fails, fix it, verify the fix and ship again under the same approval. If production is broken and a fix is not quick, roll back to the previous deployment (`vercel rollback`) and tell the user.
+5. If the build or a live check fails, fix it, verify the fix and ship again. If production is broken and a fix is not quick, roll back to the previous deployment (`vercel rollback`) and tell the user.
 6. Report what shipped (commits, version, deployment URL), what was verified live and anything still open.
 
-The approval covers only that one shipment. It never covers force pushes, other branches (including `master`), environment variables, domains, or deleting data other than test runs. Ask first for any of those.
+This approval never covers force pushes, other branches (including `master`), environment variables, domains, or deleting data other than test runs. Ask first for any of those.
