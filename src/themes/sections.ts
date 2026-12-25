@@ -1,5 +1,5 @@
-import { awardIcon } from "../red/icons.ts";
-import { awardName, isGuided, journeyFor, progress } from "../journey.ts";
+import { checkpointsFor } from "../checkpoints.ts";
+import { awardIcon, checkpointIcon } from "../red/icons.ts";
 import { activeRules, record } from "../record.ts";
 import type { Run } from "../run.ts";
 import { trainerPortrait } from "../trainer-portraits.ts";
@@ -27,12 +27,10 @@ async function trainer(run: Run, embed: Embed) {
 }
 
 async function badges(run: Run, embed: Embed) {
-  if (!isGuided(run)) return "";
-  const { awards } = progress(journeyFor(run.game), run.journal ?? []);
   const marks = await Promise.all(
-    awards.map(async ({ badge, earned }) => {
-      const name = xml(awardName(badge));
-      const src = await embed(awardIcon(run.game, badge));
+    checkpointsFor(run).map(async ({ badge, earned, icon, name: label }) => {
+      const name = xml(label);
+      const src = await embed(badge ? awardIcon(run.game, badge) : checkpointIcon(icon));
       return `<img class="badge${earned ? "" : " unearned"}" data-badge="${name}" alt="${name}" src="${src}"/>`;
     }),
   );

@@ -227,6 +227,11 @@
             </div>
             <p id="trainer-error" role="alert" hidden></p>
             <label>Trainer notes<textarea id="trainer-notes" rows="5"></textarea></label>
+            <div class="checkpoint-heading">
+              <h3>Checkpoints</h3>
+              <button id="edit-checkpoints" type="button" aria-haspopup="dialog" aria-label="Edit checkpoints">Edit</button>
+            </div>
+            <div id="checkpoint-strip"></div>
             <h3 id="run-stats-title">Run stats</h3>
             <dl id="run-stats" aria-labelledby="run-stats-title"></dl>
             <label>Level cap<input id="trainer-levelCap" inputmode="numeric" placeholder="None" autocomplete="off"></label>
@@ -784,6 +789,20 @@
           <button class="primary" type="submit"></button>
         </div>
       </form>
+    </dialog>
+    <dialog id="checkpoints" aria-labelledby="checkpoints-title">
+      <div class="bar">
+        <h2 id="checkpoints-title">Checkpoints</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>Badges are checked off as you log wins. Change one here, or add goals of your own.</p>
+      <ul tabindex="-1" aria-label="Checkpoints"></ul>
+      <button id="fill-checkpoints" type="button" hidden></button>
+      <form>
+        <input aria-label="New checkpoint" placeholder="Add a checkpoint…" autocomplete="off" />
+        <button>Add</button>
+      </form>
+      <p role="alert"></p>
     </dialog>
     <dialog id="game-save" aria-labelledby="game-save-heading">
       <form>

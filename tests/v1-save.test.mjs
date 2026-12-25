@@ -18,7 +18,8 @@ export const firered = () => ({
     { id: id(5), position: 4, species: "Togepi", status: "Champs", level: 50, gameOfOrigin: "Crystal", met: "Route 2", metLevel: 5 },
     { id: id(6), position: 5, species: "Zubat", status: "Purgatory", customImage: "data:image/png;base64,AAAA", extraData: { friendship: 70, ivs: { hp: 31, attack: 3 }, evs: { speed: 252 } } },
   ],
-  trainer: { name: "Leaf", title: "", badges: [{ name: "Boulder Badge", image: "" }, { name: "Zephyr Badge", image: "" }], notes: "Hi" },
+  trainer: { name: "Leaf", title: "", badges: [{ name: "Boulder Badge", image: "" }, { name: "Zephyr Badge", image: "zephyr-badge" }], notes: "Hi" },
+  checkpoints: [{ name: "Boulder Badge", image: "boulder-badge" }, { name: "Beat Gary", image: "legend-ribbon" }],
   rules: ["Each Pokémon that faints is considered dead and must be released or permaboxed", "All Pokémon must be nicknamed", "No legendaries"],
   customAreas: ["Secret Grove", ""],
   excludedAreas: ["Route 1", "Route 1"],
@@ -51,7 +52,8 @@ test("a v1 run keeps its party, boxes, details, log and progress", () => {
   assert.deepEqual(Object.values(run.journal[0].causes), ["Poison"]);
   assert.equal(guide(run).nextBoss, "Misty");
   assert.deepEqual(run.rules, { enabled: ["faint", "nicknames"], notes: "No legendaries" });
-  assert.equal(run.trainer.notes, "Hi\nOther badges: Zephyr Badge");
+  assert.equal(run.trainer.notes, "Hi");
+  assert.equal(run.trainer.checkpoints, "[ ] Beat Gary | legend-ribbon\n[x] Zephyr Badge | zephyr-badge");
   assert.equal(run.trainer.stats, "Resets: 3");
   assert.equal(run.trainer.areas, "Secret Grove");
   assert.equal(run.trainer.hiddenAreas, "Route 1");

@@ -15,10 +15,12 @@ export const trainerFields = {
   // Encounter areas, one on each line.
   areas: ["Added areas", 2000],
   hiddenAreas: ["Hidden areas", 2000],
+  // One on each line, as "[x] Name | icon".
+  checkpoints: ["Checkpoints", 4000],
 } as const;
 export type TrainerKey = keyof typeof trainerFields;
 export type Trainer = Partial<Record<TrainerKey, string>>;
-export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas"].includes(key);
+export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas", "checkpoints"].includes(key);
 export function customStats(trainer?: Trainer) {
   return (trainer?.stats ?? "").split("\n").flatMap((line) => {
     const [, label, value] = line.match(/^\s*(.*?\S)\s*:\s*(.*\S)\s*$/) ?? [];

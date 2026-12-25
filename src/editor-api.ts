@@ -7,7 +7,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { areas, catalog, guide, journal, readSheetSort, roster, search, spreadsheet } from "./api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, readSheetSort, roster, search, spreadsheet } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -213,6 +213,7 @@ export function editorApi({
     },
     search: (query: string) => search(run(), query),
     areas: (options?: unknown) => areas(run(), options),
+    checkpoints: () => checkpoints(run()),
     stats: () => runStats(run()),
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),

@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.80",
+    notes: [
+      "Track checkpoints of your own. Open Trainer and select Edit beside Checkpoints.",
+      "Mark a badge as earned or not, whatever the timeline says.",
+      "Custom games can have badges too. They all join Badges in the image.",
+    ],
+  },
+  {
     version: "2.0.0-beta.79",
     notes: [
       "Update a run from a newer game save. Import the save with the run open, check what changes, and select Update.",

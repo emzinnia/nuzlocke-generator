@@ -80,6 +80,8 @@ The shield beside **Party** opens **Team types**: how much each type hurts every
 
 **Areas**, beside the Timeline heading, lists every encounter area in your game with what you caught or missed there. Hide places you won’t use, or add your own. It works for custom games too.
 
+**Trainer → Checkpoints** shows your badges. Select **Edit** to correct one or add goals of your own, with an icon. Custom games can start from their base region’s badges.
+
 **Trainer → Run stats** shows average levels, common causes of death and common types. Set a level cap to see who is over it, and add your own stats, one on each line, such as `Wipes: 2`. Your own stats join **Record** in the image.
 
 **Search your Pokémon** finds names, species and details such as `type:water` or `level>=30`. Select **?** beside it for more. Press Enter to go through the matches and Escape to clear. **Menu → Download as CSV** saves the whole roster for a spreadsheet app.

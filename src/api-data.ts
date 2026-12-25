@@ -15,6 +15,7 @@ import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, team
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import { areaCounts, areasFor } from "./areas.ts";
+import { checkpointsFor } from "./checkpoints.ts";
 import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
@@ -71,6 +72,8 @@ export function readSheetSort(input: unknown): SheetSort | null {
   return { by: field, direction };
 }
 
+// Badges and the run's own checkpoints, with which are earned.
+export const checkpoints = (run: Run) => ({ revision: run.revision, checkpoints: checkpointsFor(run) });
 // Encounter areas in route order. Pass gifts: false to leave gifts and trades out of the count.
 export function areas(run: Run, input: unknown = {}) {
   object(input, ["gifts"]);
@@ -104,7 +107,7 @@ export function spreadsheet(run: Run, sort: SheetSort | null) {
 export function guide(run: Run) {
   if (!isGuided(run)) throw new ApiError("Custom games have no guided timeline.", 422);
   const journey = journeyFor(run.game);
-  const { done, starter, next, nextBoss, awards } = progress(journey, run.journal ?? []);
+  const { done, starter, next, nextBoss } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
   const route = routeOf(journey);
   const stops = new Map(route.stops.flatMap((stop) => stop.steps.map((name) => [name, stop])));
@@ -114,7 +117,7 @@ export function guide(run: Run) {
     preview,
     nextBoss,
     cap: nextBoss && levelCap(journey, nextBoss),
-    earned: awards.filter((a) => a.earned).map((a) => a.badge),
+    earned: checkpointsFor(run).flatMap((c) => (c.earned && c.badge ? [c.badge] : [])),
     chapters: route.chapters.map(({ title, badges }) => ({ title, badges })),
     forks: route.forks.map(({ kind, names, paths }) => ({
       kind,
