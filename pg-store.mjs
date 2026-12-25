@@ -35,6 +35,9 @@ const schemaSql = `
     id text PRIMARY KEY, secret text UNIQUE NOT NULL, run text NOT NULL,
     role text NOT NULL CHECK(role IN ('editor','viewer')), label text NOT NULL,
     created bigint NOT NULL, revoked bigint, version bigint NOT NULL);
+  ALTER TABLE shares ADD COLUMN IF NOT EXISTS link boolean;
+  ALTER TABLE shares ADD COLUMN IF NOT EXISTS partner text;
+  ALTER TABLE shares ADD COLUMN IF NOT EXISTS partner_secret text;
   CREATE TABLE IF NOT EXISTS share_requests(
     key text PRIMARY KEY, fingerprint text NOT NULL, reply text NOT NULL);`;
 
@@ -188,14 +191,28 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
       client.release();
     }
   }
-  const publicShare = ({ id, run, role, label, created, revoked }) => ({
+  const publicShare = ({ id, run, role, label, created, revoked, link }) => ({
     id,
     run,
     role,
     label,
     created,
     revoked,
+    ...(link && { link: true }),
   });
+  // Each side of a Soul Link holds the secret that opens its partner.
+  function linkOf(runId) {
+    const side = (id) =>
+      [...shares.values()].find((s) => s.run === id && s.revoked === null && s.link && s.partner);
+    const mine = side(runId);
+    if (!mine || side(mine.partner)?.partner !== runId) return;
+    return {
+      share: mine.id,
+      partner: mine.partner,
+      secret: mine.partner_secret,
+      created: mine.created,
+    };
+  }
 
   return {
     runs,
@@ -226,7 +243,7 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
       const { rows } = await pool.query("SELECT * FROM api_requests WHERE key=$1", [key]);
       return rows[0];
     },
-    invite(runId, role, label, request) {
+    invite(runId, role, label, request, link = false) {
       return serial(() =>
         transaction(async (client) => {
           if (request) {
@@ -247,9 +264,10 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
             label,
             created: Date.now(),
             revoked: null,
+            ...(link && { link }),
           };
           const version = shareVersion + 1;
-          await client.query("INSERT INTO shares VALUES($1,$2,$3,$4,$5,$6,NULL,$7)", [
+          await client.query("INSERT INTO shares VALUES($1,$2,$3,$4,$5,$6,NULL,$7,$8)", [
             share.id,
             digest(secret),
             runId,
@@ -257,6 +275,7 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
             label,
             share.created,
             version,
+            link || null,
           ]);
           if (request)
             await client.query("INSERT INTO share_requests VALUES($1,$2,$3)", [
@@ -281,6 +300,39 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
         .filter((s) => s.run === runId)
         .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id))
         .map(publicShare);
+    },
+    link: linkOf,
+    join(runId, secret) {
+      return serial(() =>
+        transaction(async (client) => {
+          const share = shares.get(bySecret.get(digest(secret)));
+          const run = share && runs.get(share.run);
+          if (!share?.link || share.revoked !== null || !run || run.deleted)
+            return { status: "missing" };
+          if (share.run === runId) return { status: "self" };
+          const mine = linkOf(runId);
+          if (share.partner === runId && mine?.partner === share.run)
+            return { status: "duplicate", link: mine };
+          if (share.partner) return { status: "used" };
+          if (mine || linkOf(share.run)) return { status: "linked" };
+          const reply = randomBytes(24).toString("base64url");
+          const version = shareVersion + 1;
+          const back = await client.query(
+            `INSERT INTO shares VALUES($1,$2,$3,'viewer','Soul Link',$4,NULL,$5,true,$6,$7)
+             RETURNING *`,
+            [randomUUID(), digest(reply), runId, Date.now(), version, share.run, secret],
+          );
+          const claimed = await client.query(
+            "UPDATE shares SET partner=$1, partner_secret=$2, version=$3 WHERE id=$4 RETURNING *",
+            [runId, reply, version + 1, share.id],
+          );
+          return { status: "accepted", rows: [back.rows[0], claimed.rows[0]] };
+        }).then(({ rows, ...result }) => {
+          if (!rows) return result;
+          for (const row of rows) remember(row, false);
+          return { ...result, link: linkOf(runId) };
+        }),
+      );
     },
     revoke(runId, shareId) {
       return serial(() =>

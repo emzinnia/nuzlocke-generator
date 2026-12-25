@@ -2,7 +2,7 @@ import { memberById } from "./positions.ts";
 import type { Trainer, TrainerKey } from "./trainer.ts";
 import { isDead, type Box } from "./box.ts";
 import { maxEntries, validCause, type Entry } from "./red/journey.ts";
-import { isDetail, validDetail, type DetailKey, type Details } from "./profile.ts";
+import { isDetail, validDetail, validLink, type DetailKey, type Details } from "./profile.ts";
 import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game, CustomGame } from "./games.ts";
 import type { Rules } from "./rulesets.ts";
@@ -25,6 +25,8 @@ export type Edit = {
   field: Field;
   value: string | number;
   base: string;
+  // With linkedTo: the partner that name belongs to. Omitted for a typed name.
+  link?: string;
 };
 export type Member = (typeof team)[number] & {
   box?: string;
@@ -78,6 +80,8 @@ export function valid(edit: Edit) {
   )
     return false;
   const v = edit.value;
+  if (edit.link !== undefined && (edit.field !== "linkedTo" || !v || !validLink(edit.link)))
+    return false;
   if (isDetail(edit.field)) return !!edit.runId && validDetail(edit.field, v);
   if (edit.field === "cause") return !!edit.runId && (v === "" || validCause(v));
   if (edit.field === "species") return !!edit.runId && validName(v);
@@ -144,6 +148,11 @@ export function apply(run: Run, edit: Edit) {
     return;
   }
   if (isDetail(edit.field)) {
+    // A name and the partner it points at always change together.
+    if (edit.field === "linkedTo") {
+      if (edit.link) (m.details ??= {}).linkedId = edit.link;
+      else delete m.details?.linkedId;
+    }
     if (edit.value) (m.details ??= {})[edit.field] = String(edit.value);
     else if (m.details) {
       delete m.details[edit.field];

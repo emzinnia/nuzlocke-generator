@@ -7,6 +7,7 @@ import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-da
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
+import { describePairs } from "./src/links.ts";
 import { superuser, visible } from "./access.mjs";
 
 const prefix = "/api/v1";
@@ -60,6 +61,7 @@ export function apiMiddleware(
   revoke = () => {},
   authorize = (_req, isLocal) => (isLocal ? { role: "owner" } : undefined),
   hosted = false,
+  linked = () => {},
 ) {
   async function handle(req, res) {
     // A hosted server may not listen on a port of its own, and never trusts loopback.
@@ -145,7 +147,18 @@ export function apiMiddleware(
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
       if (resource === "guide") return reply(res, guide(run()));
-      if (resource === "access") return reply(res, { shares: db.shares(run().id) });
+      if (resource === "access") {
+        const link = db.link(run().id);
+        return reply(res, { shares: db.shares(runId), ...(link && { link }) });
+      }
+      // The partner's run is readable here because its owner agreed to the link.
+      if (resource === "partner") {
+        const current = run();
+        const link = db.link(runId);
+        const partner = link && db.runs.get(link.partner);
+        if (!partner || partner.deleted) throw new ApiError("This run has no Soul Link.", 404);
+        return reply(res, { run: partner, pairs: describePairs(current, partner) });
+      }
       if (resource === "export") {
         const current = run();
         res.setHeader("Content-Disposition", 'attachment; filename="' + current.id + '.nuz"');
@@ -229,15 +242,38 @@ export function apiMiddleware(
     const current = db.runs.get(/^\/runs\/([^/]+)/.exec(path)[1]);
     if (!current || current.deleted || !can(current.id)) throw new ApiError("Run not found.", 404);
     if (data.action === "revoke") {
+      const link = db.link(current.id);
+      const back = link && db.link(link.partner);
       const share = await db.revoke(current.id, data.share);
       if (!share) throw new ApiError("Share not found.", 404);
       revoke(share.id);
+      // Ending one side of a Soul Link ends both.
+      if (link?.share === share.id) {
+        await db.revoke(link.partner, back.share);
+        revoke(back.share);
+        linked(current.id, link.partner);
+      }
       return [{ status: "revoked", share }];
     }
-    if (data.action !== "invite") throw new ApiError("Action must be invite or revoke.");
-    if (!["editor", "viewer"].includes(data.role))
+    if (data.action === "join") {
+      if (typeof data.secret !== "string" || !/^[\w-]{32}$/.test(data.secret))
+        throw new ApiError("Supply the secret from a Soul Link.");
+      const { status, link } = await db.join(current.id, data.secret);
+      if (status === "missing") throw new ApiError("This Soul Link is no longer available.", 404);
+      if (status === "self") throw new ApiError("Choose a different run than your partner's.", 409);
+      if (status === "used") throw new ApiError("Someone already used this Soul Link.", 409);
+      if (status === "linked") throw new ApiError("One of these runs already has a Soul Link.", 409);
+      if (status === "accepted") linked(current.id, link.partner);
+      return [{ status, link }, status === "accepted" ? 201 : 200];
+    }
+    const soul = data.action === "link";
+    if (!soul && data.action !== "invite")
+      throw new ApiError("Action must be invite, revoke, link or join.");
+    if (soul && db.link(current.id)) throw new ApiError("This run already has a Soul Link.", 409);
+    const role = soul ? "viewer" : data.role;
+    if (!["editor", "viewer"].includes(role))
       throw new ApiError("Role must be editor or viewer.");
-    const label = data.label ?? (data.role === "editor" ? "Editor" : "Viewer");
+    const label = data.label ?? (soul ? "Soul Link" : role === "editor" ? "Editor" : "Viewer");
     if (typeof label !== "string" || !label.trim() || label.trim().length > 40)
       throw new ApiError("Label must be 1 to 40 characters.");
     const key = req.headers["idempotency-key"];
@@ -249,7 +285,7 @@ export function apiMiddleware(
       const fingerprint = createHash("sha256").update(path + "\n").update(bytes).digest("hex");
       request = { key, fingerprint };
     }
-    const { status, share, secret } = await db.invite(current.id, data.role, label.trim(), request);
+    const { status, share, secret } = await db.invite(current.id, role, label.trim(), request, soul);
     if (status === "reused") throw new ApiError("Idempotency key reused with different input.", 409);
     return [{ status, share, secret }, status === "accepted" ? 201 : 200];
   }

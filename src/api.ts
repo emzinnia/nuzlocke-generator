@@ -40,7 +40,7 @@ export const actions = {
   trainer: ["key", "value"],
   box: ["name", "boxId", "style", "assign"],
   add: ["species", "level", "destination"],
-  set: ["member", "field", "value"],
+  set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   evolve: ["member", "species"],
   log: ["entry"],
@@ -233,6 +233,7 @@ export function command(
         field,
         value,
         base: m.versions[field as keyof typeof m.versions] ?? "",
+        ...(input.link !== undefined && { link: input.link }),
       };
       return checked(edit as Change, run);
     }

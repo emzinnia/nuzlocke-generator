@@ -8,6 +8,7 @@ const paths = {
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   analysis: run + "/analysis", command: run + "/commands",
+  partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
 const posts = new Set(["create", "importRun", "controlStream", "analysis", "command", "changeAccess"]);
@@ -62,8 +63,11 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
     guide: (id) => request(path(paths.guide, id)),
+    // A Soul Link partner: { run, pairs }
+    partner: (id) => request(path(paths.partner, id)),
     access: (id) => request(path(paths.access, id)),
-    // { action: "invite", role, label } or { action: "revoke", share }
+    // { action: "invite", role, label }, { action: "revoke", share },
+    // { action: "link" } or { action: "join", secret }
     changeAccess: (id, input, key = crypto.randomUUID()) =>
       request(path(paths.changeAccess, id), input, key),
     roster: (id) => request(path(paths.roster, id)),

@@ -60,6 +60,17 @@ export function openRun(path) {
     CREATE TABLE IF NOT EXISTS share_requests(
       key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, reply TEXT NOT NULL
     ) STRICT;`);
+  // A Soul Link is a pair of view links, one to each run. Each side keeps the
+  // secret that opens its partner, for that run's owner alone.
+  db.exec(`CREATE TABLE IF NOT EXISTS soul_links(
+      share TEXT PRIMARY KEY, partner TEXT, secret TEXT
+    ) STRICT;`);
+  const addLink = db.prepare("INSERT INTO soul_links VALUES(?,?,?)");
+  const claimLink = db.prepare("UPDATE soul_links SET partner=?, secret=? WHERE share=?");
+  const linkById = db.prepare("SELECT partner,secret FROM soul_links WHERE share=?");
+  const linkOf = db.prepare(`SELECT s.id AS share,l.partner,l.secret,s.created
+    FROM shares s JOIN soul_links l ON l.share=s.id
+    WHERE s.run=? AND s.revoked IS NULL AND l.partner IS NOT NULL`);
   const addShare = db.prepare("INSERT INTO shares VALUES(?,?,?,?,?,?,NULL)");
   const listShares = db.prepare(
     "SELECT id,run,role,label,created,revoked FROM shares WHERE run=? ORDER BY created,id",
@@ -152,7 +163,7 @@ export function openRun(path) {
     },
     // Returns the share and its secret once. A retried request with the same
     // key and input returns the original reply.
-    invite(runId, role, label, request) {
+    invite(runId, role, label, request, link = false) {
       if (request) {
         const prior = shareReceipt.get(request.key);
         if (prior)
@@ -161,10 +172,11 @@ export function openRun(path) {
             : { status: "reused" };
       }
       const secret = randomBytes(24).toString("base64url");
-      const share = { id: randomUUID(), run: runId, role, label, created: Date.now(), revoked: null };
+      const share = { id: randomUUID(), run: runId, role, label, created: Date.now(), revoked: null, ...(link && { link }) };
       db.exec("BEGIN IMMEDIATE");
       try {
         addShare.run(share.id, digest(secret), runId, role, label, share.created);
+        if (link) addLink.run(share.id, null, null);
         if (request)
           rememberShare.run(request.key, request.fingerprint, JSON.stringify({ share, secret }));
         db.exec("COMMIT");
@@ -175,13 +187,47 @@ export function openRun(path) {
       return { status: "accepted", share, secret };
     },
     shares(runId) {
-      return listShares.all(runId).map((row) => ({ ...row }));
+      return listShares
+        .all(runId)
+        .map((row) => ({ ...row, ...(linkById.get(row.id) && { link: true }) }));
+    },
+    // The active Soul Link of a run: its partner and the secret that opens it.
+    link(runId) {
+      const mine = linkOf.get(runId);
+      return mine && linkOf.get(mine.partner)?.partner === runId ? { ...mine } : undefined;
+    },
+    // Accept a Soul Link invite on behalf of runId, and give a view link back.
+    join(runId, secret) {
+      const found = shareBySecret.get(digest(secret));
+      const share = found && shareById.get(found.id);
+      const invite = share && linkById.get(share.id);
+      if (!invite || share.revoked !== null || !runs.has(share.run) || runs.get(share.run).deleted)
+        return { status: "missing" };
+      if (share.run === runId) return { status: "self" };
+      const mine = this.link(runId);
+      if (invite.partner === runId && mine?.partner === share.run)
+        return { status: "duplicate", link: mine };
+      if (invite.partner) return { status: "used" };
+      if (mine || this.link(share.run)) return { status: "linked" };
+      const reply = randomBytes(24).toString("base64url");
+      const id = randomUUID();
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        addShare.run(id, digest(reply), runId, "viewer", "Soul Link", Date.now());
+        addLink.run(id, share.run, secret);
+        claimLink.run(runId, reply, share.id);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      return { status: "accepted", link: this.link(runId) };
     },
     revoke(runId, shareId) {
       const share = shareById.get(shareId);
       if (!share || share.run !== runId) return;
       revokeShare.run(Date.now(), shareId);
-      return { ...shareById.get(shareId) };
+      return { ...shareById.get(shareId), ...(linkById.get(shareId) && { link: true }) };
     },
     // Resolve a presented secret to an active share for a run that still exists.
     grant(secret) {
@@ -453,6 +499,15 @@ export function attach(
     expelShare(shareId);
     relay?.share();
   };
+  // Tell a run's owners that its Soul Link began or ended, so they look it up.
+  const notifyLink = (runId) => {
+    for (const [peer, a] of peers)
+      if (a.role === "owner" && can(a, runId)) send(peer, { link: { run: runId } });
+  };
+  const linked = (...runIds) => {
+    runIds.forEach(notifyLink);
+    relay?.share();
+  };
   // A local write is published here, then announced to other instances.
   const committed = (edit, previous) => {
     publish(edit, previous);
@@ -472,7 +527,10 @@ export function attach(
   };
   function connectRelay() {
     run.listen("edit", publish);
-    run.listen("share", (row) => row.revoked !== null && expelShare(row.id));
+    run.listen("share", (row) => {
+      if (row.revoked !== null) expelShare(row.id);
+      if (row.link) notifyLink(row.run);
+    });
     relay.on("edit", refreshSoon);
     relay.on("share", refreshSoon);
     relay.on("presence", () => presence(false));
@@ -685,7 +743,7 @@ export function attach(
   let api;
   const handler = () =>
     (api ??= open().then(
-      () => apiMiddleware(http, run, committed, streams, revoke, authorize, hosted),
+      () => apiMiddleware(http, run, committed, streams, revoke, authorize, hosted, linked),
       (error) => {
         api = undefined;
         throw error;
