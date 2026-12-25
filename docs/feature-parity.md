@@ -6,7 +6,7 @@
 
 **35 of 136 capabilities are complete (26%).** Another 47 have partial support and 54 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
 
-**Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save or publishing a full run sheet still needs 1.26.0. v2 cannot read that JSON, and its image leaves out storage, fallen Pokémon, champions, trainer portraits, badges, rules and run statistics.
+**Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save can import it, and take a run back. The image can add the trainer, badges, boxes, the fallen, a record and rules. Production’s templates and uploaded images still need 1.26.0.
 
 ## Where to start
 
@@ -106,8 +106,8 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | D01 | Export one run and import it as an independent copy | Full | Portable `.nuz` files support a new title and leave the existing library intact. Format compatibility is tracked separately. |
-| D02 | Open production JSON from a file or pasted text | Partial | **Import save…** reads `nuzlocke.json` with every run in it. See [v1 saves](v1-saves.md). Text can’t be pasted yet. |
-| D03 | Preview and download a compatible JSON save with style settings | Missing | No legacy writer or JSON preview. Local styles stay out of `.nuz` files and shared data. |
+| D02 | Open production JSON from a file or pasted text | Full | **Import save…** reads `nuzlocke.json` with every run in it, and **Paste a v1 save…** takes its text. See [v1 saves](v1-saves.md). |
+| D03 | Preview and download a compatible JSON save with style settings | Partial | **Export for v1…** shows, copies and downloads one run. Only the background and accent colors go along from the style. |
 | D04 | Send a self-contained editable run to another user | Partial | A `.nuz` snapshot works between v2 installations. It omits styling. A local run link shares future edits and requires the same server. |
 | D05 | Detect native saves and choose a parser manually | Full | **Import save…** finds the game, and **Game** overrides it. |
 | D06 | Import Gen I game saves | Full | Red, Blue and Yellow. Green counts as unsupported, as in v1. |

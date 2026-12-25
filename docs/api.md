@@ -103,6 +103,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
+| GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |

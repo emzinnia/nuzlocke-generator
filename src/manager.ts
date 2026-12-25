@@ -131,7 +131,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = get("#export-run").disabled = get("#export-csv").disabled = run.deleted;
+    get("#save-run").disabled = get("#export-run").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();
@@ -391,6 +391,16 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
+  get("#export-v1").onclick = async () => {
+    dismissMenu();
+    const current = views?.get(active)?.run;
+    if (!current || current.deleted) return;
+    (await import("./v1-text.ts")).exportV1(current);
+  };
+  get("#paste-v1").onclick = async () => {
+    dismissMenu();
+    (await import("./v1-text.ts")).pasteV1(host());
+  };
   get("#export-run").onclick = () => {
     dismissMenu();
     const current = views?.get(active);
@@ -411,27 +421,27 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     dismissMenu();
     file.click();
   };
+  const host = (): Host => ({
+    add: (change) => client().change(change),
+    open: choose,
+    current: () => views.get(active)?.run,
+    update: (change) => client().change(change),
+    folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
+  });
   file.onchange = async () => {
     const source = file.files?.[0];
     file.value = "";
     if (!source) return;
     try {
-      const host: Host = {
-        add: (change) => client().change(change),
-        open: choose,
-        current: () => views.get(active)?.run,
-        update: (change) => client().change(change),
-        folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
-      };
       if (/\.json$/i.test(source.name)) {
         const { importV1 } = await import("./v1-import.ts");
-        importV1(await source.text(), host);
+        importV1(await source.text(), host());
         return;
       }
       if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
         if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
         const { importGame } = await import("./game-save-dialog.ts");
-        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, host);
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, host());
         return;
       }
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");

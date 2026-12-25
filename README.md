@@ -84,7 +84,7 @@ The shield beside **Party** opens **Team types**: how much each type hurts every
 
 **Trainer → Run stats** shows average levels, common causes of death and common types. Set a level cap to see who is over it, and add your own stats, one on each line, such as `Wipes: 2`. Your own stats join **Record** in the image.
 
-**Search your Pokémon** finds names, species and details such as `type:water` or `level>=30`. Select **?** beside it for more. Press Enter to go through the matches and Escape to clear. **Menu → Download as CSV** saves the whole roster for a spreadsheet app.
+**Search your Pokémon** finds names, species and details such as `type:water` or `level>=30`. Select **?** beside it for more. Press Enter to go through the matches and Escape to clear. **Menu → Download as CSV** saves the whole roster for a spreadsheet app. **Menu → Export for v1…** writes a save the original generator can open.
 
 Select the grid button beside **Add box** to open **Spreadsheet Mode**. Select **Name**, **Species** or **Level** to sort the party and each box separately. Select the same column again to reverse it. The curved arrow restores the original order. You can also focus a column and press Enter or Space.
 

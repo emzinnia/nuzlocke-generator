@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.83",
+    notes: [
+      "Take a run back to the original generator with Menu, Export for v1. You see what stays behind first.",
+      "Paste a v1 save as text with Menu, Paste a v1 save.",
+    ],
+  },
+  {
     version: "2.0.0-beta.82",
     notes: [
       "Show every box in the image, with names and levels. Turn on Boxes in Style.",

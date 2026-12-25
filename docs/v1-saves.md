@@ -1,6 +1,6 @@
 # Saves from the original generator
 
-In the original generator, open **Data → Export** and download `nuzlocke.json`. Here, open **Menu → Import save…** and choose it. You'll see every run in the file and what changes in each. Pick the ones you want. Each becomes a run of its own, and nothing you already have is touched.
+In the original generator, select **Export Data** and download `nuzlocke.json`. Here, open **Menu → Import save…** and choose it. You'll see every run in the file and what changes in each. Pick the ones you want. Each becomes a run of its own, and nothing you already have is touched.
 
 `src/v1-save.ts` does the conversion. The file is only read, in your browser.
 
@@ -18,6 +18,17 @@ In the original generator, open **Data → Export** and download `nuzlocke.json`
 | Run statistics | **Trainer → Your stats** |
 
 These have no place here yet, and the import lists them when a run has any: uploaded images, custom type colors, templates and CSS. Custom images on the web keep their address in **Custom fields**.
+
+You can also copy the text there and use **Menu → Paste a v1 save…** here.
+
+## Going back
+
+**Menu → Export for v1…** writes the open run as `nuzlocke.json`, to download or copy. In the original generator, select **Import Data**. It opens as a new run. `src/v1-write.ts` does the conversion, and the dialog lists what stays behind in your run:
+
+- The log. Met places, causes of death, their order and the badges you earned go along.
+- Unchecked rules, and the image style apart from its background and accent colors.
+- Links to a partner in another run.
+- ROM hacks become a custom game based on theirs.
 
 ## Damaged files
 

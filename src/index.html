@@ -35,7 +35,9 @@
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
           <button id="export-csv">Download as CSV</button>
+          <button id="export-v1" aria-haspopup="dialog">Export for v1…</button>
           <button id="import-run">Import save…</button>
+          <button id="paste-v1" aria-haspopup="dialog">Paste a v1 save…</button>
           <input id="save-file" type="file" accept=".nuz,.json,application/json,.sav,.dsv,.srm,.sa1" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
@@ -789,6 +791,22 @@
         <label hidden>Folder <select id="v1-folder"></select></label>
         <div class="form-actions">
           <button type="button">Cancel</button>
+          <button class="primary" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="v1-text" aria-labelledby="v1-text-title">
+      <form>
+        <div class="bar">
+          <h2 id="v1-text-title"></h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <p></p>
+        <ul></ul>
+        <textarea rows="9" spellcheck="false" autocomplete="off" aria-label="Save as text"></textarea>
+        <p role="alert"></p>
+        <div class="form-actions">
+          <button type="button">Copy</button>
           <button class="primary" type="submit"></button>
         </div>
       </form>
