@@ -272,6 +272,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
           run.rules,
           visibleParty(members),
           run.journal,
+          theme.sections?.some((name) => name === "boxes" || name === "fallen") && [run.boxes, run.members],
           duo && [duo.mine, duo.name, duo.run.title, duo.run.game, duo.run.customGame, duo.run.members, duo.run.journal, duo.run.boxes],
           // A link set on any Pokémon can pair two in the image.
           duo && run.members.map((m) => [m.id, m.details?.linkedId]),

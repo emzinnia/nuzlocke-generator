@@ -56,3 +56,47 @@ test("trainer, badges, record and rules join the image, undo, sync and leave Cla
   assert.equal(await box("Rules").isChecked(), false);
   assert.equal(await hash(), plain);
 });
+
+test("boxes and the fallen are drawn in full, and follow edits to anyone in them", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const hash = () => p.evaluate(async () => {
+    const bytes = await crypto.subtle.digest("SHA-256", await (await window.nuzlocke.v1.png()).arrayBuffer());
+    return Array.from(new Uint8Array(bytes)).join();
+  });
+  // Two in the first box and one lost, whose cause needs escaping.
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ title: "Storage" });
+    const add = (species, destination) => api.command({ action: "add", species, level: 9, destination }).id;
+    add("Pikachu");
+    add("Rattata", "0");
+    const lost = add("Zubat", "0");
+    api.command({ action: "box", name: "Dead", assign: lost });
+    api.command({ action: "set", member: lost, field: "cause", value: "A <b> & more" });
+  });
+  const set = (species, field, value) => p.evaluate(([species, field, value]) => {
+    const api = window.nuzlocke.v1;
+    api.command({ action: "set", member: api.get().members.find((m) => m.species === species).id, field, value });
+  }, [species, field, value]);
+  const plain = await hash();
+  await p.locator("#style-tab").click();
+  const box = (name) => p.locator("#image-sections").getByLabel(name);
+  await box("Boxes").check();
+  await p.locator("canvas[data-design]").waitFor();
+  const boxes = await hash();
+  assert.notEqual(boxes, plain);
+  // A level only shows in the image while the boxes do.
+  await set("Rattata", "level", 16);
+  const leveled = await hash();
+  assert.notEqual(leveled, boxes);
+  await box("Fallen").check();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().current.sections), ["boxes", "fallen"]);
+  const both = await hash();
+  assert.notEqual(both, leveled);
+  await set("Zubat", "cause", "Something else");
+  assert.notEqual(await hash(), both);
+  await box("Boxes").uncheck();
+  await box("Fallen").uncheck();
+  assert.equal(await hash(), plain);
+});

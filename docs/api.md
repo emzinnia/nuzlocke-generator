@@ -349,13 +349,13 @@ if (ask) await mine.command(current, { action: "set", member: ask.member, field:
 
 **Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
 
-<a id="image-sections"></a>**Image sections.** The style's `sections` lists the parts of the run to draw around the team: `trainer`, `badges`, `record` and `rules`, in any order. Older styles have none, and `[]` removes them.
+<a id="image-sections"></a>**Image sections.** The style's `sections` lists the parts of the run to draw around the team: `trainer`, `badges`, `boxes`, `fallen`, `record` and `rules`, in any order. Older styles have none, and `[]` removes them.
 
 ```js
 await api.command(run, { action: "style", style: { sections: ["trainer", "badges", "rules"] } });
 ```
 
-Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.record` or `.rules`.
+Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. Boxes draws each box that has Pokémon, in box order. Fallen lists the lost in the order the log records them, with the place and cause. Either one replaces its part of the strip under the team. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.boxes`, `.box[data-box]`, `.fallen`, `.stored-pokemon`, `.record` or `.rules`.
 
 **Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
 
