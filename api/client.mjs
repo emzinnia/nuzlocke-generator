@@ -7,7 +7,7 @@ const paths = {
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  writeTeam: run + "/showdown", readTeam: run + "/showdown", analysis: run + "/analysis", command: run + "/commands",
+  search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
@@ -49,6 +49,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       const body = await response.json().catch(() => ({}));
       throw new NuzlockeError(response.status, body.error ?? response.statusText, key);
     }
+    if (response.headers.get("content-type")?.startsWith("text/csv")) return response.text();
     return response.headers.get("content-type")?.startsWith("application/octet-stream")
       ? new Uint8Array(await response.arrayBuffer())
       : response.json();
@@ -78,6 +79,9 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     stream: (id, preview = false) => request(path(paths.stream, id) + (preview ? "?preview=1" : "")),
     controlStream: (id, input, key = crypto.randomUUID()) =>
       request(path(paths.controlStream, id), input, key),
+    // IDs of the Pokémon matching a search such as "type:water level>=20".
+    search: (id, query) => request(path(paths.search, id) + "?q=" + encodeURIComponent(query)),
+    csv: (id) => request(path(paths.csv, id)),
     // A team in Pokémon Showdown's text format. Reading one adds nothing.
     readTeam: (id, text) => request(path(paths.readTeam, id), { text }),
     writeTeam: async (id) => (await request(path(paths.writeTeam, id))).text,

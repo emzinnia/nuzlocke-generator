@@ -129,7 +129,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = get("#export-run").disabled = run.deleted;
+    get("#save-run").disabled = get("#export-run").disabled = get("#export-csv").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();
@@ -376,6 +376,19 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     get("#file-error p").textContent = message;
     fileError.showModal();
   }
+  get("#export-csv").onclick = async () => {
+    dismissMenu();
+    const current = views?.get(active)?.run;
+    if (!current || current.deleted) return;
+    const { rosterCsv } = await import("./csv.ts");
+    // The mark at the start tells Excel the accents are UTF-8.
+    const url = URL.createObjectURL(new Blob(["\ufeff" + rosterCsv(current)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = current.title.replace(/[\\/:*?"<>|]/g, "-") + ".csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
   get("#export-run").onclick = () => {
     dismissMenu();
     const current = views?.get(active);

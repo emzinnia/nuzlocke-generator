@@ -76,6 +76,8 @@ Run edits and their reversals sync through the same offline queue. Undo skips ch
 
 Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
 
+**Search your Pokémon** finds names, species and details such as `type:water` or `level>=30`. Select **?** beside it for more. Press Enter to go through the matches and Escape to clear. **Menu → Download as CSV** saves the whole roster for a spreadsheet app.
+
 Select the grid button beside **Add box** to open **Spreadsheet Mode**. Select **Name**, **Species** or **Level** to sort the party and each box separately. Select the same column again to reverse it. The curved arrow restores the original order. You can also focus a column and press Enter or Space.
 
 Ties keep their party slot or box order. Rows follow edits, including offline changes and updates from other editors. The sort lasts until you reset it or reload the tab. Switch to **Box Mode** to see the original order at any time. Sorting leaves party slots, undo history, saves and the result image unchanged.

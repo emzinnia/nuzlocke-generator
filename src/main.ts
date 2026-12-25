@@ -247,6 +247,7 @@ function display(next: View) {
     find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
   picker.show(view.run, member, locationsChanged);
+  roster.search(view.run);
   links.paint(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");
