@@ -69,6 +69,9 @@ test("your own checkpoints drag between badges, move by keyboard and stay put fo
   const names = () => p.evaluate(() => window.nuzlocke.v1.checkpoints().checkpoints.map((c) => c.name));
   const at = async (name) => (await names()).indexOf(name);
   assert.equal(await dialog.getByRole("button", { name: /^Move / }).count(), 10);
+  await dialog.getByRole("button", { name: "Move Rival", exact: true }).hover();
+  await p.getByRole("tooltip").getByText("Drag, or use the arrow keys").waitFor();
+  assert.equal(await p.locator("[title]").count(), 0);
 
   const drag = async (name, onto, drop = true) => {
     const grip = dialog.getByRole("button", { name: "Move " + name, exact: true });
@@ -82,7 +85,7 @@ test("your own checkpoints drag between badges, move by keyboard and stay put fo
   };
   await drag("Rival", "Heat Badge");
   assert.equal(await at("Rival"), 3);
-  assert.equal(await p.locator("#checkpoint-strip img").nth(3).getAttribute("title"), "Rival");
+  assert.equal(await p.locator("#checkpoint-strip img").nth(3).getAttribute("alt"), "Rival");
   // Escape puts it back and leaves the list open.
   await drag("Rival", "Stone Badge", false);
   assert.equal(await dialog.locator(".dragging").count(), 1);
@@ -147,5 +150,5 @@ test("a checkpoint takes an uploaded image, which reaches other tabs and comes b
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().trainer.pictures), undefined);
   await dialog.getByRole("button", { name: "Close" }).click();
   await p.locator("#undo").click();
-  await p.locator(`#checkpoint-strip img[title^=Rival][src="${src}"]`).waitFor();
+  await p.locator(`#checkpoint-strip img[alt^=Rival][src="${src}"]`).waitFor();
 });

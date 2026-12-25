@@ -317,7 +317,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
             fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
             <path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM12 3v18M4 11h16"/>
           </svg>`;
-          types.title = "Team types";
+          types.dataset.tooltip = "Team types";
           types.setAttribute("aria-label", "Team types");
           types.setAttribute("aria-haspopup", "dialog");
           summary.append(types);
