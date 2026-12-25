@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.55",
+    notes: [
+      "A Pokémon's two types now share one Types field, split down the middle in each type's color and icon. Single-type Pokémon show a small + for adding a second.",
+    ],
+  },
+  {
     version: "2.0.0-beta.54",
     notes: [
       "New dupes subclause: \"Count Champs' lines as dupes\" bans the whole line of any Champ from an earlier game. Without it, Champs no longer count as dupes.",
