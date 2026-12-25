@@ -3,7 +3,7 @@ import { games } from "../games.ts";
 import charm from "../assets/icons/key-item/shiny-charm.png";
 import { mascots } from "../mascots.ts";
 import { species } from "../pokemon-suggestions.ts";
-import { fieldSprite } from "../profile-sprites.ts";
+import { typeSymbol } from "../profile-sprites.ts";
 import type { Run } from "../run.ts";
 import type { Details } from "../profile.ts";
 import { partyMembers } from "../utils/pokemon.ts";
@@ -28,7 +28,7 @@ const markup = `
       </div>
       <div class="palette-shades"></div>
     </div>
-    <div class="palette-grid" hidden></div>
+    <div class="palette-grid types-grid" hidden></div>
     <div class="palette-grid games" hidden></div>
   </div>
   <div class="palette-plane" role="group" aria-label="Saturation and brightness">
@@ -183,7 +183,7 @@ export function colorPicker(panel: HTMLElement, current: () => Run) {
     else void showSprite(party[slot] ?? party[0], party[slot] ? slot : 0);
   }
   for (const [name, color] of Object.entries(typeColors))
-    pages[1].append(button(name, fieldSprite("teraType", name), color));
+    pages[1].append(button(name, typeSymbol(name), color));
   for (const game of Object.values(games))
     pages[2].append(button(game.name, mascots[game.sprite], game.color));
   function tab(index: number) {

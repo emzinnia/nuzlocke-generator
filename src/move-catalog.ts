@@ -61,6 +61,9 @@ export function moveType(raw: string, gen: number, za = false) {
   for (const [start, value] of move.types) if (!type || gen >= start) type = value;
   return type;
 }
+export const shadowMoves = [...moves.values()]
+  .filter(({ types }) => [...types.values()].includes("Shadow"))
+  .map(({ name }) => name);
 type Option = { value: string; alias?: string; hint?: string };
 const options = new Map<number, Option[]>();
 export function moveChoices(gen: number, za = false) {

@@ -1,4 +1,4 @@
-import { schemaFor, redMoves } from "./game-schema.ts";
+import { memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
 import { moveChoices, moveName } from "./move-catalog.ts";
 import { moveList } from "./moves.ts";
 import { dexNumber } from "./dex.ts";
@@ -64,7 +64,8 @@ const catalog = {
   checkpoints: ["First catch", "Evolution", "Hall of Fame", ...badgeNames],
 };
 export function moveSuggestions(run: Run, member?: Member) {
-  if (schemaFor(run)) return redMoves(member?.species);
+  const schema = schemaFor(run);
+  if (schema) return schemaMoves(schema, member);
   const gen = rosterGen(run);
   return [
     ...moveChoices(gen, run.game === "legends-za" && gen === 9),
@@ -102,9 +103,12 @@ function choices(key: Field, run: Run, current: Member, partner?: Run): Suggesti
       }));
     if (key === "badges") return awards(run);
     if (key === "checkpoints") return (run.journal ?? []).map((e) => e.opponent || e.step);
-    if (key === "HP IV") return [];
-    if (key.endsWith(" IV")) return [String(schema.maxDV), "0"];
-    if (key.endsWith(" EV")) return ["0", String(schema.maxStatExperience)];
+    if (key === "ability") return memberAbilities(schema, current);
+    if (key === "nature") return natures;
+    if (key === "item")
+      return (schema.items ?? []).map((value) => ({ value, icon: fieldSprite(key, value) || undefined }));
+    if (key.endsWith(" IV")) return [String(schema.maxIV), "0"];
+    if (key.endsWith(" EV")) return ["0", String(schema.maxEV)];
     if (key.endsWith(" Stat")) return [];
     if (key === "metLevel") return current.level <= schema.maxLevel ? [String(current.level)] : [];
   }

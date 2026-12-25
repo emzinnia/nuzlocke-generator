@@ -52,7 +52,7 @@ function evolutionMenu(evolve: (species: string) => void) {
   );
 
   return (run: Run, member?: Member) => {
-    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, run.strict]);
+    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, run.game, run.strict]);
     if (previous === key) return;
     previous = key;
     dismiss();
