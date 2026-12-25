@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { createClient, NuzlockeError } from "../api/client.mjs";
 import assert from "node:assert/strict";
@@ -587,6 +589,19 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   assert.equal(run.members[0].species, "Pidgey");
   await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
   await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});
+
+test("a save from the games converts over HTTP and imports", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/ruby.sav.gz", import.meta.url)));
+  const found = await client.readGameSave(bytes, { game: "sapphire", boxes: { 1: "Dead" } });
+  assert.deepEqual([found.game, found.party, found.boxed, found.trainer.name, found.boxes.length], ["sapphire", 6, 27, "Noky", 2]);
+  const { run } = await client.importRun(found.file);
+  assert.equal(run.members.filter((m) => m.box === run.boxes.find((b) => b.name === "Dead").id).length, found.boxes[0].count);
+  assert.equal((await client.readGameSave(bytes, { fileName: "ruby.sav" })).game, "ruby");
+  for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
+    await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));
+  await assert.rejects(client.readGameSave(new Uint8Array(9)), (e) => e.status === 422);
 });
 
 test("Showdown teams read and write over HTTP", async (t) => {

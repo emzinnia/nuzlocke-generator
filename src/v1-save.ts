@@ -215,7 +215,8 @@ function readBadges(state: Fields, choice: GameChoice) {
   return { wins, others: [...earned] };
 }
 
-function convert(state: Fields): Converted {
+// Game saves come through here too, once their parser has put them in v1’s shape.
+export function convert(state: Fields, badgeNote = "Badge from your v1 save"): Converted {
   const notes: string[] = [];
   const choice = readGame(state, notes);
   const list = Array.isArray(state.pokemon) ? state.pokemon : [];
@@ -319,7 +320,7 @@ function convert(state: Fields): Converted {
   const steps = new Map(journey?.steps.map((step, i) => [step, i]));
   const log: Entry[] = [
     ...caught.values(),
-    ...wins.map((step): Entry => ({ id: crypto.randomUUID(), step, kind: "win", deaths: [], note: "Badge from your v1 save" })),
+    ...wins.map((step): Entry => ({ id: crypto.randomUUID(), step, kind: "win", deaths: [], note: badgeNote })),
   ].sort((a, b) => steps.get(a.step)! - steps.get(b.step)!);
   const entries = [...deaths.sort((a, b) => a.at - b.at).map((d) => d.entry), ...log].slice(0, maxEntries);
 

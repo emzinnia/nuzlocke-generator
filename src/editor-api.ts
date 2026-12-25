@@ -1,6 +1,6 @@
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
-import { ApiError, command, convertV1, importRun, newRun, object } from "./api.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -191,6 +191,11 @@ export function editorApi({
     async readV1(text: string) {
       if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
       return convertV1(text, (await import("./v1-save.ts")).readV1);
+    },
+    // A save from Red to White 2. Import its `file` with importRun. Nothing is created here.
+    readGameSave: async (bytes: Uint8Array, options: object = {}) => {
+      if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+      return convertGame(bytes, options, () => import("./game-save.ts"));
     },
     // Sets from Showdown text, each ready to pass to an add command. Nothing is added here.
     async readTeam(text: string) {

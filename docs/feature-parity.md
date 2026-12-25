@@ -106,18 +106,18 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | D01 | Export one run and import it as an independent copy | Full | Portable `.nuz` files support a new title and leave the existing library intact. Format compatibility is tracked separately. |
-| D02 | Open production JSON from a file or pasted text | Missing | No reader for `nuzlocke.json` or Share Run JSON. Preserve the active run and ignore embedded save catalogs. |
+| D02 | Open production JSON from a file or pasted text | Partial | **Import save…** reads `nuzlocke.json` with every run in it. See [v1 saves](v1-saves.md). Text can’t be pasted yet. |
 | D03 | Preview and download a compatible JSON save with style settings | Missing | No legacy writer or JSON preview. Local styles stay out of `.nuz` files and shared data. |
 | D04 | Send a self-contained editable run to another user | Partial | A `.nuz` snapshot works between v2 installations. It omits styling. A local run link shares future edits and requires the same server. |
-| D05 | Detect native saves and choose a parser manually | Missing | No game save picker or format override. The following five rows track format support separately. |
-| D06 | Import Gen I game saves | Missing | Cover RBY and explicit Red, Blue and Yellow choices. |
-| D07 | Import Gen II game saves | Missing | Cover Gold/Silver and Crystal. |
-| D08 | Import Gen III game saves | Missing | Cover Ruby/Sapphire, FireRed/LeafGreen and Emerald. |
-| D09 | Import Gen IV game saves | Missing | Cover Diamond/Pearl, Platinum and HeartGold/SoulSilver. |
-| D10 | Import Gen V game saves | Missing | Cover Black/White and Black 2/White 2. |
+| D05 | Detect native saves and choose a parser manually | Full | **Import save…** finds the game, and **Game** overrides it. |
+| D06 | Import Gen I game saves | Full | Red, Blue and Yellow. Green counts as unsupported, as in v1. |
+| D07 | Import Gen II game saves | Full | Gold, Silver and Crystal. |
+| D08 | Import Gen III game saves | Full | Ruby, Sapphire, Emerald, FireRed and LeafGreen. |
+| D09 | Import Gen IV game saves | Full | Diamond, Pearl, Platinum, HeartGold and SoulSilver. |
+| D10 | Import Gen V game saves | Full | Black, White, Black 2 and White 2. |
 | D11 | Merge a new save dump by identity or replace the roster | Missing | Preserve manual edits on matched Pokémon and avoid duplicating the starter on repeat imports. |
-| D12 | Assign party and PC boxes to statuses before import | Missing | No drag-and-drop mapping for incoming boxes. |
-| D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Missing | No parser-to-run mapping. Retain the source game's badge set and imported detail fields. |
+| D12 | Assign party and PC boxes to statuses before import | Full | A menu for each PC box, or one for all: Boxed, Dead, Champs, its own box or left out. |
+| D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Full | Badges are logged as the wins that award them. See [game saves](game-saves.md). |
 | D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Full | Paste, preview and add, using the run's own generation. A full party spills into the first box. The party also copies back out as Showdown text. |
 
 ### Game and rules

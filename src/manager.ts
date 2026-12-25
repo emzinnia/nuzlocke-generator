@@ -1,4 +1,6 @@
 import "./v1-import.css";
+import "./game-save.css";
+import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
@@ -414,13 +416,20 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     file.value = "";
     if (!source) return;
     try {
+      const host: Host = {
+        add: (change) => client().change(change),
+        open: choose,
+        folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
+      };
       if (/\.json$/i.test(source.name)) {
         const { importV1 } = await import("./v1-import.ts");
-        importV1(await source.text(), {
-          add: (change) => client().change(change),
-          open: choose,
-          folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
-        });
+        importV1(await source.text(), host);
+        return;
+      }
+      if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
+        if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
+        const { importGame } = await import("./game-save-dialog.ts");
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, host);
         return;
       }
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");

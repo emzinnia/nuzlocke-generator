@@ -1,7 +1,7 @@
 import type { Create } from "./library.ts";
 import { readV1, type Converted } from "./v1-save.ts";
 
-type Host = {
+export type Host = {
   add: (change: Create) => unknown;
   open: (id: string) => void;
   folder: { any: () => boolean; select: (el: HTMLSelectElement) => void; move: (id: string, folder: string) => void };
