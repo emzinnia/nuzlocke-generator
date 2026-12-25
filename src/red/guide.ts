@@ -3,19 +3,23 @@ import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
 import { artFor } from "../appearance.ts";
 import {
-  badges,
+  awardAt,
+  awardName,
   completes,
+  defaultVariant,
+  isGuided,
+  journeyFor,
+  levelCap,
+  maxCause,
   nextStep,
   progress,
-  levelCap as cap,
-  encounters,
-  maxCause,
-  starters,
-  steps,
+  splitForm,
   teamAt,
-  trainers,
+  variants,
   type Entry,
-} from "./journey.ts";
+  type Journey,
+} from "../journey.ts";
+import { games, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
@@ -23,27 +27,34 @@ import { isChamps } from "../box.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
-import boulder from "../img/checkpoints/boulder-badge.png";
-import cascade from "../img/checkpoints/cascade-badge.png";
-import thunder from "../img/checkpoints/thunder-badge.png";
-import rainbow from "../img/checkpoints/rainbow-badge.png";
-import soul from "../img/checkpoints/soul-badge.png";
-import marsh from "../img/checkpoints/marsh-badge.png";
-import volcano from "../img/checkpoints/volcano-badge.png";
-import earth from "../img/checkpoints/earth-badge.png";
 
-const icons = [boulder, cascade, thunder, rainbow, soul, marsh, volcano, earth];
+const awards = import.meta.glob<string>(
+  ["../img/checkpoints/*-badge.png", "../img/checkpoints/*-z.png", "../img/checkpoints/paldea/*.png"],
+  { eager: true, import: "default" },
+);
+function awardIcon(game: Game, badge: string) {
+  let name = badge.toLowerCase().replace(" ", "-");
+  // The archive's file names differ here.
+  if (name === "fightinium-z") name = "fightium-z";
+  const { region } = games[game];
+  if (region === "Galar" && name === "fairy") name = "galar-fairy";
+  if (region === "Paldea") name = "paldea/" + name;
+  return awards[`../img/checkpoints/${name}${badge.endsWith(" Z") ? "" : "-badge"}.png`];
+}
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-function sprite(species: string, details?: Details) {
+function sprite(name: string, details?: Details) {
+  const { species, form } = splitForm(name);
   const image = new Image();
-  image.src = artFor(species, details).icon;
+  image.src = artFor(species, form ? { form, ...details } : details).icon;
   image.alt = "";
   return image;
 }
 const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
 const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);
 
-function trainerSprite(step: string) {
+// Portraits come from Red, so only games with the same trainers show them.
+function trainerSprite(game: Game, step: string) {
+  if (games[game].gen !== 1 || game === "yellow") return;
   const [name] = step.split(" · ");
   let key = name.toLowerCase().replaceAll(" ", "");
   if (name === "Rival") key = earlyRival.has(step) ? "rival1" : "rival2";
@@ -60,15 +71,13 @@ function text(tag: string, value: string) {
   el.textContent = value;
   return el;
 }
-const leaderBadges: Record<string, string> = badges;
-
 function summary(e: Entry, run: Run) {
   if (e.kind === "catch")
     return e.species + " · Lv. " + e.level + (e.step === "Starter" ? "" : " · " + e.method);
   if (e.kind === "miss") return "Missed encounter";
   if (e.kind === "skip") return "Skipped";
   if (e.kind === "note") return e.note!;
-  const badge = e.kind === "win" && !e.opponent && leaderBadges[e.step];
+  const badge = e.kind === "win" && !e.opponent && awardAt(journeyFor(run.game), e.step);
   const fallen = e.deaths
     ?.map((id) => {
       const name = run.members.find((m) => m.id === id)?.name;
@@ -79,7 +88,7 @@ function summary(e: Entry, run: Run) {
   if (e.kind === "death") return fallen!;
   return [
     (e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
-    badge && badge + " Badge",
+    badge && awardName(badge),
     fallen,
     e.note,
   ]
@@ -87,7 +96,7 @@ function summary(e: Entry, run: Run) {
     .join("\n");
 }
 
-export function redGuide(client: () => Client, select: (id: string) => void) {
+export function journeyGuide(client: () => Client, select: (id: string) => void) {
   const root = get("guide");
   const stop = get<HTMLSelectElement>("stop");
   const info = get("stage-info");
@@ -104,13 +113,15 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     const id = run.id;
     const { analysisPanel } = await import("./analysis.ts");
     if (id !== run.id || run.deleted || panel.open) return;
-    compare ??= analysisPanel(panel, trainerSprite);
-    const upcoming = steps.slice(steps.indexOf(step)).find((s) => trainers[s] && !done.has(s));
-    compare.show(run, trainers[step] ? step : (upcoming ?? "Champion"), starter, preview);
+    compare ??= analysisPanel(panel, (at) => trainerSprite(run.game, at));
+    const { steps, fights, bosses } = journey;
+    const upcoming = steps.slice(steps.indexOf(step)).find((s) => fights[s] && !done.has(s));
+    compare.show(run, fights[step] ? step : (upcoming ?? bosses.at(-1)!), starter, preview);
   };
   let run: Run;
+  let journey: Journey = journeyFor("red");
   let signature = "";
-  let step = steps[0];
+  let step = "Starter";
   let method = "";
   let log: Entry[] = [];
   let done = new Set<string>();
@@ -125,6 +136,13 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     paint();
   }
   stop.onchange = () => jump(stop.value);
+  // Prefer the run's starter, then the previewed choice, among the parties a fight can have.
+  function party(at: string) {
+    const options = variants(journey, at);
+    const fixed = starter && options.includes(starter) ? starter : undefined;
+    const choice = fixed ?? options.find((name) => name === preview) ?? defaultVariant(journey, at);
+    return { options: fixed ? [] : options, choice: choice ?? "", team: teamAt(journey, at, choice) };
+  }
   function submit(entry: Omit<Entry, "id">) {
     const id = crypto.randomUUID();
     const event = { ...entry, id };
@@ -144,12 +162,13 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
   function paint() {
     info.replaceChildren();
     const complete = done.has(step);
-    const boss = !!trainers[step];
+    const boss = !!journey.fights[step];
+    const { options: choices, choice: current, team } = party(step);
     function starterPicker() {
       const choice = document.createElement("select");
       choice.ariaLabel = "Preview starter";
-      for (const s of starters) choice.add(new Option("With " + s, s));
-      choice.value = preview ?? "Bulbasaur";
+      for (const s of choices) choice.add(new Option("With " + s, s));
+      choice.value = current;
       choice.onchange = () => {
         preview = choice.value;
         paint();
@@ -163,24 +182,22 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     if (complete) {
       info.append(text("p", summary(log.find((e) => e.step === step && completes(e))!, run)));
       const next = text("button", "Continue");
-      next.onclick = () => jump(nextStep(log, step));
+      next.onclick = () => jump(nextStep(journey, log, step));
       info.append(next);
     }
     if (boss) {
-      if (!starter && trainers[step].length > 1) {
-        info.append(starterPicker());
-      }
-      const team = teamAt(step, starter ?? preview ?? "Bulbasaur");
-      const badge = leaderBadges[step];
+      if (choices.length) info.append(starterPicker());
+      const badge = awardAt(journey, step);
       const matchup = document.createElement("div");
       matchup.className = "matchup";
       const details = document.createElement("div");
       const title = text("strong", step.split(" · ")[0]);
       title.prepend(text("em", "VS "));
       details.append(title);
-      if (badge) details.append(text("small", badge + " Badge"));
+      if (badge) details.append(text("small", awardName(badge)));
       details.append(text("small", "Top level " + Math.max(...team.map((m) => m.level))));
-      matchup.append(trainerSprite(step), details);
+      const face = trainerSprite(run.game, step);
+      matchup.append(...(face ? [face] : []), details);
       info.append(matchup);
       for (const m of team) {
         const row = document.createElement("div");
@@ -189,7 +206,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
         info.append(row);
       }
     } else if (!complete) {
-      const options = encounters[step];
+      const options = journey.encounters[step];
       const methods = Object.keys(options);
       if (!methods.includes(method)) method = methods[0];
       if (methods.length > 1) {
@@ -228,13 +245,13 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
         for (const n of levels) level.add(new Option("Lv. " + n, String(n)));
         const catchIt = () =>
           submit({ kind: "catch", step, method, species, level: Number(level.value) });
-        const already = dupes ? owned.get(familyRoot(species)) : undefined;
+        const already = dupes ? owned.get(familyRoot(splitForm(species).species)) : undefined;
         pick.onclick = catchIt;
         row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
         grid.append(row);
         if (already) {
           row.classList.add("dupe");
-          pick.ariaDescription = "Already caught" + (already === species ? "" : ": " + already);
+          pick.ariaDescription = "Already caught" + (already === splitForm(species).species ? "" : ": " + already);
           pick.onclick = () => {
             grid.querySelector(".dupe-warning")?.remove();
             const warning = document.createElement("div");
@@ -243,7 +260,7 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
             const message = text("span", "You've already caught this Pokémon!");
             const detail = text(
               "small",
-              already === species ? "Dupes clause is on." : "Dupes clause: you have " + already + ".",
+              already === splitForm(species).species ? "Dupes clause is on." : "Dupes clause: you have " + already + ".",
             );
             const anyway = text("button", "Catch anyway");
             anyway.onclick = catchIt;
@@ -266,17 +283,18 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     form.reset();
     get("event-error").textContent = "";
     const at = step;
-    const opponentName = trainers[at] && !done.has(at) ? at : "";
+    const opponentName = journey.fights[at] && !done.has(at) ? at : "";
     const featured = !!opponentName;
     get("versus").hidden = !featured;
     get("opponent-field").hidden = featured;
     opponent.required = !featured;
     const [name, place] = opponentName.split(" · ");
     get("versus-name").textContent = name;
-    const badge = leaderBadges[opponentName];
-    get("versus-badge").textContent = badge ? badge + " Badge" : (place ?? "");
-    get("versus-portrait").replaceChildren(...(featured ? [trainerSprite(at)] : []));
-    const enemies = featured ? teamAt(at, starter ?? preview ?? "Bulbasaur") : [];
+    const badge = awardAt(journey, opponentName);
+    get("versus-badge").textContent = badge ? awardName(badge) : (place ?? "");
+    const face = featured ? trainerSprite(run.game, at) : undefined;
+    get("versus-portrait").replaceChildren(...(face ? [face] : []));
+    const enemies = featured ? party(at).team : [];
     get("versus-team").replaceChildren(
       ...enemies.map((m) => {
         const item = document.createElement("div");
@@ -294,15 +312,15 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     const describe = () => (save.textContent = won() ? "Save win" : "Save loss");
     get("outcome").onchange = describe;
 
-    const party = partyMembers(run.members);
+    const roster = partyMembers(run.members);
     const list = get("fallen");
     const causes = get("causes");
     const count = get("death-count");
     list.replaceChildren();
     causes.replaceChildren();
-    list.dataset.size = String(party.length);
-    list.closest("fieldset")!.hidden = !party.length;
-    const rows = party.map((m) => {
+    list.dataset.size = String(roster.length);
+    list.closest("fieldset")!.hidden = !roster.length;
+    const rows = roster.map((m) => {
       const { details } = displayMember(run, m);
       const label = document.createElement("label");
       const box = document.createElement("input");
@@ -382,7 +400,8 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     const previousCustom = run?.customGame?.name;
     const previousRevision = run?.revision;
     run = next;
-    root.hidden = run.game !== "red" || !!run.customGame || run.deleted;
+    root.hidden = !isGuided(run) || run.deleted;
+    if (switched) journey = journeyFor(run.game);
     if (panel.open && (switched || run.deleted || run.customGame?.name !== previousCustom))
       panel.close();
     toggle.hidden = run.deleted;
@@ -409,7 +428,10 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
     ]);
     if (!namesChanged && signature === key) return;
     signature = key;
-    const { done: completed, starter: picked, recent, next: suggested, nextBoss } = progress(log);
+    const { done: completed, starter: picked, recent, next: suggested, nextBoss, awards } = progress(
+      journey,
+      log,
+    );
     done = completed;
     starter = picked;
     if (panel.open) compare?.update(run, starter);
@@ -419,30 +441,32 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       method = "";
     }
     lastEntry = recent?.id;
-    stop.replaceChildren(...steps.map((s) => new Option((done.has(s) ? "✓ " : "") + s, s)));
+    stop.replaceChildren(...journey.steps.map((s) => new Option((done.has(s) ? "✓ " : "") + s, s)));
     stop.value = step;
     const strip = get("badges");
     strip.replaceChildren();
-    Object.entries(badges).forEach(([name, badge], i) => {
+    strip.ariaLabel = games[run.game].region + " badges";
+    strip.hidden = !awards.length;
+    for (const { step: name, badge, earned } of awards) {
       const button = document.createElement("button");
-      const earned = done.has(name);
       button.dataset.earned = String(earned);
       button.ariaLabel =
-        name + " · " + badge + " Badge" + (earned ? " · Earned" : " · Lv. " + cap(name));
+        name + " · " + awardName(badge) + (earned ? " · Earned" : " · Lv. " + levelCap(journey, name));
       button.dataset.tooltip = "";
       const image = new Image();
-      image.src = icons[i];
+      image.src = awardIcon(run.game, badge);
       image.alt = "";
       button.append(image);
       button.onclick = () => jump(name);
       strip.append(button);
-    });
+    }
     const nextCap = get("next-cap");
     nextCap.textContent = nextBoss
-      ? "Next cap · " + nextBoss + " Lv. " + cap(nextBoss)
+      ? "Next cap · " + nextBoss + " Lv. " + levelCap(journey, nextBoss)
       : "Hall of Fame";
     paint();
     const history = get("journey-log");
+    history.ariaLabel = games[run.game].name + " journey";
     history.replaceChildren();
     for (const e of log.slice().reverse()) {
       const item = document.createElement("div");
@@ -450,12 +474,16 @@ export function redGuide(client: () => Client, select: (id: string) => void) {
       const title = text("button", e.step);
       title.onclick = () => {
         if (e.kind === "death") return select(e.deaths![0]);
+        if (!journey.known.has(e.step)) return;
         jump(e.step);
         stop.scrollIntoView({ block: "center" });
         stop.focus({ preventScroll: true });
       };
-      if ((e.kind === "win" || e.kind === "loss") && !e.opponent)
-        item.append(trainerSprite(e.step));
+      const face =
+        (e.kind === "win" || e.kind === "loss") && !e.opponent && journey.fights[e.step]
+          ? trainerSprite(run.game, e.step)
+          : undefined;
+      if (face) item.append(face);
       item.append(title, text("div", summary(e, run)));
       history.append(item);
     }

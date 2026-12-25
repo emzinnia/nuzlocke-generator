@@ -13,7 +13,8 @@ import {
   opponentTeam,
   type Combatant,
 } from "./battle.ts";
-import { starters, steps, trainers } from "./journey.ts";
+import { defaultVariant, isGuided, journeyFor, variants } from "../journey.ts";
+import type { Game } from "../games.ts";
 import type { Run } from "../run.ts";
 import { artFor } from "../appearance.ts";
 import "./analysis.css";
@@ -256,20 +257,36 @@ function options(party: Ally[], foe: Combatant, choose: (id: string) => void) {
 }
 export function analysisPanel(
   dialog: HTMLDialogElement,
-  trainerSprite: (step: string) => HTMLImageElement,
+  trainerSprite: (step: string) => HTMLImageElement | undefined,
 ) {
   const opponent = dialog.querySelector<HTMLSelectElement>("#analysis-opponent")!;
   const starter = dialog.querySelector<HTMLSelectElement>("#analysis-starter")!;
   const content = dialog.querySelector<HTMLElement>(".analysis-content")!;
   const portrait = dialog.querySelector<HTMLElement>(".trainer-face")!;
-  for (const step of steps.filter((s) => trainers[s])) opponent.add(new Option(step, step));
-  for (const name of starters) starter.add(new Option("With " + name, name));
   let selected = "",
     target = 0,
     incoming = false;
   let party: Ally[] = [];
   let fixedStarter: string | undefined;
   let run: Run;
+  let listed: Game | undefined;
+  function listFights() {
+    if (listed === run.game) return;
+    listed = run.game;
+    const { steps, fights } = journeyFor(run.game);
+    opponent.replaceChildren(...steps.filter((s) => fights[s]).map((s) => new Option(s, s)));
+  }
+  // Offer the parties this fight can have, keeping the current choice where it still applies.
+  function listVariants(step: string) {
+    const options = variants(journeyFor(run.game), step);
+    const previous = starter.value;
+    starter.replaceChildren(...options.map((name) => new Option("With " + name, name)));
+    if (options.length)
+      starter.value = options.includes(previous)
+        ? previous
+        : defaultVariant(journeyFor(run.game), step)!;
+    return options;
+  }
   const scout = scoutControls(dialog, () => {
     target = 0;
     if (dialog.open) render();
@@ -289,15 +306,21 @@ export function analysisPanel(
 
   function render() {
     const step = opponent.value;
-    const guided = run.game === "red" && !run.customGame;
-    opponent.hidden = portrait.hidden = !guided;
-    starter.hidden = !guided || !!fixedStarter || trainers[step].length === 1;
-    if (guided) portrait.replaceChildren(trainerSprite(step));
+    const guided = isGuided(run) && scout.story;
+    const choices = guided ? listVariants(step) : [];
+    const known = !!fixedStarter && choices.includes(fixedStarter);
+    const face = guided ? trainerSprite(step) : undefined;
+    opponent.hidden = !guided;
+    portrait.hidden = !face;
+    starter.hidden = !choices.length || known;
+    portrait.replaceChildren(...(face ? [face] : []));
     party = partyMembers(run.members).map((m) => ({
       ...combatant(displayMember(run, m), false, scout.rules),
       id: m.id,
     }));
-    const team = guided ? opponentTeam(step, fixedStarter ?? starter.value) : scout.team();
+    const team = guided
+      ? opponentTeam(step, known ? fixedStarter! : starter.value, run.game)
+      : scout.team();
     if (target >= team.length) target = 0;
     if (!party.some((m) => m.id === selected)) selected = party[0]?.id ?? "";
     const board = el("div", "", "coverage-board");
@@ -405,13 +428,21 @@ export function analysisPanel(
   }
   function update(next: Run, knownStarter?: string) {
     run = next;
+    if (isGuided(run)) listFights();
     scout.update(run, !dialog.open);
     fixedStarter = knownStarter;
     render();
   }
   function show(next: Run, step: string, knownStarter?: string, preview?: string) {
-    opponent.value = step;
-    starter.value = knownStarter ?? preview ?? starters[0];
+    run = next;
+    if (isGuided(run)) {
+      listFights();
+      opponent.value = step;
+      const options = listVariants(step);
+      starter.value = options.find((name) => name === preview) ??
+        defaultVariant(journeyFor(run.game), step) ??
+        "";
+    }
     target = 0;
     incoming = false;
     selected = "";

@@ -141,7 +141,7 @@ v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rules
 
 Production · [TrainerInfoEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/TrainerInfoEditor.tsx), [BadgeInput.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/BadgeInput.tsx), [CheckpointsEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/TrainerEditor/CheckpointsEditor.tsx), [listOfTrainers.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/listOfTrainers.ts)
 
-v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.ts), [journey.ts](../src/red/journey.ts)
+v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.ts), [journey.ts](../src/journey.ts)
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
@@ -149,8 +149,8 @@ v2 · [trainer.ts](../src/trainer.ts), [trainer-panel.ts](../src/trainer-panel.t
 | T02 | Record play time and money | Full | Both live under Game alongside total time and Exp. Share. |
 | T03 | Use an external trainer portrait | Full | URL entry and preview are available. Shared or imported external images require a load action. |
 | T04 | Use built-in trainer portraits | Partial | Ten of eleven production keywords are available. Sun is missing. |
-| T05 | Track the game's badges or other checkpoints | Partial | Guided Red awards the eight Gym badges. Other games have no equivalent progression set. |
-| T06 | Check and uncheck individual trainer milestones independently | Missing | Red progress depends on fight outcomes. No standalone checklist for correcting an award. |
+| T05 | Track the game's badges or other checkpoints | Partial | Every built-in game awards its badges or Z-Crystals from guided fights. Custom games have no equivalent progression set. |
+| T06 | Check and uncheck individual trainer milestones independently | Missing | Progress depends on fight outcomes. No standalone checklist for correcting an award. |
 | T07 | Create, rename and remove custom checkpoints | Missing | No reusable per-run checkpoint definitions. |
 | T08 | Select checkpoint art from the badge library, URL or device | Missing | No checkpoint image picker. |
 | T09 | Award checkpoints to a particular Pokémon | Partial | Badges and milestones are suggested text. They do not reference shared checkpoint definitions. |
@@ -207,15 +207,15 @@ v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), 
 
 Production · [PokemonLocationChecklist.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/PokemonEditor/PokemonLocationChecklist.tsx), [listOfLocations.ts](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/utils/data/listOfLocations.ts)
 
-v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/red/journey.ts), [pokemon-suggestions.ts](../src/pokemon-suggestions.ts)
+v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/journey.ts), [pokemon-suggestions.ts](../src/pokemon-suggestions.ts)
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| L01 | See occupied and unused areas for the selected game | Partial | Red tracks guided catches and misses. Other games offer location suggestions without a checklist derived from the roster. |
-| L02 | Keep a failed capture visible without showing a Pokémon in the result | Partial | Red supports missed encounters. Hidden members elsewhere do not populate an area checklist. |
+| L01 | See occupied and unused areas for the selected game | Partial | Guides for built-in games track catches and misses. Manual additions and custom games are not matched to areas. |
+| L02 | Keep a failed capture visible without showing a Pokémon in the result | Partial | Guided games support missed encounters. Hidden members elsewhere do not populate an area checklist. |
 | L03 | Filter locations by game and exclude gifts | Missing | No independent game or gift filter for the checklist. |
-| L04 | Switch between map order and alphabetical order | Missing | Red follows its guide order. |
-| L05 | Hide areas and edit the exclusion list | Missing | Skipping a Red step leaves the encounter open. |
+| L04 | Switch between map order and alphabetical order | Missing | Each game follows its guide order. |
+| L05 | Hide areas and edit the exclusion list | Missing | Skipping a step leaves the encounter open. |
 | L06 | Add custom encounter areas to the checklist | Missing | A custom met location remains a field on the member. It does not add a trackable area. |
 
 ### Roster search and bulk editing
@@ -245,7 +245,7 @@ v2 · [analysis.ts](../src/red/analysis.ts), [generations.ts](../src/battle/gene
 | A02 | Count party weaknesses, resistances and immunities by type | Partial | Defensive multipliers are available per combatant. No team-wide counts or heat map. |
 | A03 | Include or exclude ability effects | Partial | Battle estimates can use recorded abilities. There is no switch for comparing team coverage with and without them. |
 | A04 | Browse a complete attacking-type versus defending-type chart | Partial | Analysis exposes individual defenses and attacker matchups. No standalone full matrix. |
-| A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Missing | A box can be the opponent outside Red. There is no provisional party or swap confirmation. |
+| A05 | Preview swaps from storage, compare coverage changes and confirm the proposed team | Missing | A box can be the opponent. There is no provisional party or swap confirmation. |
 
 ### Images and uploads
 
@@ -309,13 +309,13 @@ v2 · [panel.ts](../src/themes/panel.ts), [theme.ts](../src/themes/theme.ts), [p
 
 Production · [StatsEditor.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Editors/StatsEditor/StatsEditor.tsx), [Stats.tsx](https://github.com/emzinnia/nuzlocke-generator/blob/8f3a5fdd3c47aa674b9bb78c9785df73e3730d55/src/components/Features/Result/Stats.tsx)
 
-v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/red/journey.ts), [index.html](../src/index.html)
+v2 · [theme.ts](../src/themes/theme.ts), [journey.ts](../src/journey.ts), [index.html](../src/index.html)
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | N01 | Toggle run statistics on the image | Missing | Card stats describe a single Pokémon. No run summary is rendered. |
 | N02 | Calculate average levels overall and per status | Missing | No aggregate across visible members or boxes. |
-| N03 | Set a level cap and identify over-level Pokémon | Partial | Red provides fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
+| N03 | Set a level cap and identify over-level Pokémon | Partial | Guides provide fight caps and rules include a cap option. No arbitrary numeric run cap with an over-cap summary. |
 | N04 | Rank common causes of death | Missing | Causes are stored individually. |
 | N05 | Rank common Pokémon types | Missing | Matchup calculations do not count the run's types. |
 | N06 | Count shinies caught | Missing | Only per-member flags are present. |
@@ -345,7 +345,7 @@ v2 · [index.html](../src/index.html), [sidebar.ts](../src/sidebar.ts), [navigat
 
 - [Shared editing and recovery](../README.md#try-the-shared-team) include presence, offline queues, conflict review and server restart recovery on a trusted local server.
 - [Strict mode](../README.md#strict-mode-for-pokémon-red) filters new Pokémon edits in standard Red. Other games, ROM hacks and custom rosters retain free editing.
-- [Guided Red](../README.md#guided-red-run) adds starter selection, encounter methods, rival branches, fight logs, deaths and a journal. [Battle estimates](battle-analysis.md) compare both sides across generations.
+- [Guided timelines](../README.md#guided-timeline) add starter selection, encounter methods, rival branches, fight logs, deaths and a journal. [Battle estimates](battle-analysis.md) compare both sides across generations.
 - [Portable binary saves](save-format.md), the [HTTP and editor APIs](api.md), reusable local themes, custom roster generations and resizable sidebars have their own requirements. They do not cancel gaps above.
 
 ## Keeping the comparison current

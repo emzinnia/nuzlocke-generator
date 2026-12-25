@@ -1,6 +1,6 @@
 import { typeColors } from "./utils/type-color.ts";
 import { schemaFor, gameSchemas, redMoves } from "./game-schema.ts";
-import { games, rosterGen } from "./games.ts";
+import { games, rosterGen, type Game } from "./games.ts";
 import { ruleLabels, classicRules, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
 import { trainerFields, portraits } from "./trainer.ts";
@@ -9,16 +9,7 @@ import { layouts, streamDefaults } from "./stream.ts";
 import { styles, wallpapers } from "./box.ts";
 import { presets, fieldGroups } from "./themes/theme.ts";
 import { nextSpecies } from "./evolutions.ts";
-import {
-  badges,
-  encounters,
-  starters,
-  steps,
-  levelCap,
-  progress,
-  trainers,
-  teamAt,
-} from "./red/journey.ts";
+import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
@@ -29,7 +20,10 @@ export function catalog() {
   const { number: _, ...details } = labels;
   return {
     games,
-    starters: { red: starters, other: team.map((m) => m.species) },
+    starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
+    gameStarters: Object.fromEntries(
+      (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),
+    ),
     strictGames: Object.keys(gameSchemas),
     trainerFields,
     portraits,
@@ -86,25 +80,31 @@ export function spreadsheet(run: Run, sort: SheetSort | null) {
 }
 
 export function guide(run: Run) {
-  if (run.game !== "red" || run.customGame)
-    throw new ApiError("The guided timeline requires Red.", 422);
-  const { done, starter, next, nextBoss } = progress(run.journal ?? []);
-  const preview = starter ?? starters[0];
+  if (!isGuided(run)) throw new ApiError("Custom games have no guided timeline.", 422);
+  const journey = journeyFor(run.game);
+  const { done, starter, next, nextBoss, awards } = progress(journey, run.journal ?? []);
+  const preview = starter ?? journey.starters[0];
   return {
     next,
     starter,
     preview,
     nextBoss,
-    cap: nextBoss && levelCap(nextBoss),
-    earned: Object.entries(badges)
-      .filter(([name]) => done.has(name))
-      .map(([, badge]) => badge),
-    steps: steps.map((step) => ({
-      step,
-      complete: done.has(step),
-      badge: badges[step as keyof typeof badges],
-      encounters: encounters[step],
-      opponents: trainers[step] ? teamAt(step, preview) : undefined,
-    })),
+    cap: nextBoss && levelCap(journey, nextBoss),
+    earned: awards.filter((a) => a.earned).map((a) => a.badge),
+    steps: journey.steps.map((step) => {
+      const group = journey.groupOf.get(step)!;
+      const options = variants(journey, step);
+      return {
+        step,
+        complete: done.has(step),
+        badge: awardAt(journey, step),
+        ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
+        encounters: journey.encounters[step],
+        opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
+        ...(options.length && {
+          variants: Object.fromEntries(options.map((key) => [key, teamAt(journey, step, key)])),
+        }),
+      };
+    }),
   };
 }

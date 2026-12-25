@@ -336,3 +336,87 @@ test("Champs count as dupes only under their subclause", async (t) => {
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().rules.enabled.filter((k) => k.startsWith("dupe"))), []);
   assert.equal(await weedle.getAttribute("aria-description"), null);
 });
+
+test("other games guide their own encounters, badges and fights offline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await openLibrary(p);
+  await p.locator("#create-run").click();
+  await p.locator('#game-results [data-game="soulsilver"]').click();
+  assert.deepEqual(
+    await p.locator("#starters button").evaluateAll((all) => all.map((b) => b.ariaLabel)),
+    ["Chikorita", "Cyndaquil", "Totodile"],
+  );
+  await p.locator('#starters [aria-label="Cyndaquil"]').click();
+  await titleRun(p, "Johto");
+  await named(p, "Cyndaquil");
+  await synced(p);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const badges = p.locator("#badges button");
+  assert.equal(await badges.count(), 16);
+  assert.equal(await p.locator("#badges").getAttribute("aria-label"), "Johto badges");
+  assert.match(await p.locator("#next-cap").innerText(), /Falkner Lv\. 13/);
+  await p.waitForFunction(() => [...document.querySelectorAll("#badges img")].every((i) => i.complete && i.naturalWidth));
+  await p.locator("#stop").selectOption("Route 29");
+  await p.getByRole("button", { name: "Catch Sentret", exact: true }).first().click();
+  await named(p, "Sentret");
+  // The rival answers this run's starter, so there is nothing to choose.
+  await p.locator("#stop").selectOption("Silver · Cherrygrove City");
+  assert.match(await p.locator("#stage-info").innerText(), /Totodile/);
+  assert.equal(await p.getByLabel("Preview starter").count(), 0);
+  assert.equal(await p.locator("#stage-info .trainer-sprite").count(), 0);
+  await badges.first().click();
+  assert.equal(await p.locator("#stop").inputValue(), "Falkner");
+  await p.locator("#fight").click();
+  assert.match(await p.locator("#versus").innerText(), /Falkner\s*Zephyr Badge/);
+  await p.locator("#event-dialog [type=submit]").click();
+  assert.match(await p.locator("#journey-log").innerText(), /Falkner[\s\S]*Zephyr Badge/);
+  assert.match(await p.locator("#next-cap").innerText(), /Bugsy/);
+  await p.locator("#analysis").click();
+  const modal = p.locator("#match-analysis");
+  await modal.waitFor();
+  await modal.getByLabel("Analysis opponent").selectOption("Whitney");
+  assert.equal(await modal.locator(".foe").last().getAttribute("aria-label"), "Miltank · Lv. 19");
+  await modal.getByLabel("Opponent team").selectOption("");
+  assert.ok(await modal.locator("#scout-fields").isVisible());
+  assert.ok(await modal.getByLabel("Analysis opponent").isHidden());
+});
+
+test("every game's timeline opens with its awards drawn and no sideways scroll", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { games } = await import("../src/games.ts");
+  const { journeyFor } = await import("../src/journey.ts");
+  await p.setViewportSize({ width: 375, height: 740 });
+  for (const game of Object.keys(games)) {
+    const { badges, steps } = journeyFor(game);
+    const { run } = await p.evaluate(
+      (game) => window.nuzlocke.v1.create({ game, guided: true, title: game }),
+      game,
+    );
+    await p.waitForFunction((id) => window.nuzlocke.v1.get().id === id, run.id);
+    await p.waitForFunction((n) => document.querySelectorAll("#stop option").length === n, steps.length);
+    const strip = await p.locator("#badges").evaluate(async (el) => {
+      const images = [...el.querySelectorAll("img")];
+      await Promise.all(images.map((i) => i.decode()));
+      return { count: images.length, wide: el.scrollWidth > el.clientWidth };
+    });
+    assert.equal(strip.count, Object.keys(badges).length, game);
+    assert.ok(!strip.wide, game);
+    const text = await p.locator("#stage-info").innerText();
+    for (const name of journeyFor(game).starters) assert.ok(text.includes(name), game + " " + name);
+  }
+});
+
+test("a regional catch keeps its form and artwork", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "moon", guided: true, starter: "Litten", title: "Alola" }));
+  await named(p, "Litten");
+  await p.locator("#stop").selectOption("Route 1");
+  await p.getByRole("button", { name: "Catch Rattata (Alolan)", exact: true }).first().click();
+  await named(p, "Rattata");
+  const run = await p.evaluate(() => window.nuzlocke.v1.get());
+  assert.deepEqual(run.members[1].details, { form: "Alolan" });
+});

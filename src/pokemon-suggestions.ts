@@ -12,7 +12,7 @@ import balls from "../data/core/pokeballs.json";
 import locations from "../data/core/locations.json";
 import { badgeNames, fieldSprite } from "./profile-sprites.ts";
 import { games, gameName, rosterGen } from "./games.ts";
-import { badges } from "./red/journey.ts";
+import { awardName, journeyFor } from "./journey.ts";
 import { artFor } from "./appearance.ts";
 import { autocomplete, type Suggestion } from "./ui/autocomplete.ts";
 import { tagField } from "./ui/tag-field.ts";
@@ -87,6 +87,7 @@ function recentDates() {
   });
 }
 
+const awards = (run: Run) => [...new Set(Object.values(journeyFor(run.game).badges).map(awardName))];
 function choices(key: Field, run: Run, current: Member): Suggestion[] {
   const schema = schemaFor(run);
   if (schema) {
@@ -98,7 +99,7 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
         value,
         icon: fieldSprite(key, value) || undefined,
       }));
-    if (key === "badges") return Object.values(badges).map((b) => b + " Badge");
+    if (key === "badges") return awards(run);
     if (key === "checkpoints") return (run.journal ?? []).map((e) => e.opponent || e.step);
     if (key === "HP IV") return [];
     if (key.endsWith(" IV")) return [String(schema.maxDV), "0"];
@@ -137,8 +138,7 @@ function choices(key: Field, run: Run, current: Member): Suggestion[] {
   if (key === "met") preferred.push(...areas.filter((a) => a.hint === region));
   if (key === "origin") preferred.push(gameName(run));
   if (key === "status") preferred.push(...run.boxes.map((b) => b.name));
-  if (key === "badges" && region === "Kanto")
-    preferred.push(...Object.values(badges).map((b) => b + " Badge"));
+  if (key === "badges") preferred.push(...awards(run));
   if (key === "checkpoints") preferred.push(...journal.map((e) => e.opponent || e.step));
   if (key === "metDate") preferred.push(...recentDates());
   if (key === "metLevel") preferred.push(String(current.level));

@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.56",
+    notes: [
+      "The guided timeline now covers every game, not just Red. Pick from each area's own encounters, preview Gym Leaders, rivals and bosses, earn that game's badges, and see the next level cap.",
+      "Colosseum and XD join in, with every Shadow Pokémon listed where you can snag it.",
+      "New Nuzlockes offer the game's own starters.",
+      "Battle analysis can scout any fight in your game's guide, and now uses the right types for regional forms.",
+    ],
+  },
+  {
     version: "2.0.0-beta.55",
     notes: [
       "A Pokémon's two types now share one Types field, split down the middle in each type's color and icon. Single-type Pokémon show a small + for adding a second.",
