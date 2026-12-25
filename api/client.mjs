@@ -7,11 +7,11 @@ const paths = {
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", analysis: run + "/analysis", command: run + "/commands",
+  search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "readV1", "controlStream", "analysis", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "readV1", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -85,6 +85,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     // A team in Pokémon Showdown's text format. Reading one adds nothing.
     readTeam: (id, text) => request(path(paths.readTeam, id), { text }),
     writeTeam: async (id) => (await request(path(paths.writeTeam, id))).text,
+    // Type matchups for the party, or for { party: [member IDs], abilities }.
+    types: (id, input = {}) => request(path(paths.types, id), input),
     analysis: (id, input) => request(path(paths.analysis, id), input),
     importRun: (bytes, key = crypto.randomUUID()) => request(paths.importRun, bytes, key),
     // Text of a nuzlocke.json from the original generator. Pass each run's file to importRun.

@@ -158,6 +158,19 @@ showdownDialog({
   },
 });
 
+let teamTypes: ReturnType<typeof import("./team-types-dialog.ts").teamTypesDialog> | undefined;
+find("#picker").addEventListener("click", async (event) => {
+  if (!(event.target as Element).closest("#team-types")) return;
+  event.preventDefault();
+  // The type charts and move data load the first time someone opens this.
+  const [{ teamTypesDialog }, { loadEngine }] = await Promise.all([import("./team-types-dialog.ts"), import("./battle/engine.ts")]);
+  await loadEngine(view.run.game);
+  const dialog = find<HTMLDialogElement>("#team-types-dialog");
+  if (dialog.open || view.run.deleted) return;
+  teamTypes ??= teamTypesDialog(dialog, () => client);
+  teamTypes.open(view.run);
+});
+
 function selectMember(id: string) {
   editor.roster();
   roster.select(id);
@@ -248,6 +261,7 @@ function display(next: View) {
   }
   picker.show(view.run, member, locationsChanged);
   roster.search(view.run);
+  teamTypes?.show(view.run);
   links.paint(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");

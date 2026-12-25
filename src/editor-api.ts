@@ -210,6 +210,12 @@ export function editorApi({
     },
     guide: () => structuredClone(guide(run())),
     journal: () => structuredClone(journal(run())),
+    async types(input: unknown = {}) {
+      const snapshot = run();
+      const [{ types }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
+      await loadEngine(snapshot.game);
+      return types(snapshot, input);
+    },
     async analysis(input: unknown) {
       const snapshot = run();
       const [{ analysis }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);

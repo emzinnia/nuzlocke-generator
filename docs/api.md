@@ -82,6 +82,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
+| POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
@@ -99,6 +100,15 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="types"></a>**Team types.** Send `{}` for the party, or `{"party": [member IDs]}` to try up to six others. `abilities` (default true) counts recorded abilities such as Levitate. Returns `gen`, `members` and one row per attacking type: `factors` in member order (`null` when unknown), counts of `weak`, `resist` and `immune`, and `best`, the team's strongest hit on that type as `{member, move, factor}`. Members without recorded moves use likely level-up moves and have `estimatedMoves: true`. To save a swap, send `set` commands for `slot`.
+
+```js
+const { rows } = await api.types(run.id, { party: ids });
+rows.filter((r) => r.weak > r.resist + r.immune).map((r) => r.type);
+```
+
+The browser API has `await types(options)`.
 
 <a id="search"></a>**Search.** Words match the start of any word in a name or species. `field:value` looks in one field:
 

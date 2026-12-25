@@ -485,6 +485,24 @@
       </div>
       <div class="analysis-content"></div>
     </dialog>
+    <dialog id="team-types-dialog" aria-labelledby="team-types-title">
+      <div class="bar">
+        <h2 id="team-types-title">Team types</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <h3>Team</h3>
+      <div class="team-row" role="group" aria-label="Team"></div>
+      <h3>In your boxes</h3>
+      <div class="team-row" role="group" aria-label="In your boxes"></div>
+      <p id="types-summary" aria-live="polite"></p>
+      <div id="types-table"><table aria-label="Damage from each type"></table></div>
+      <p id="types-note"></p>
+      <div class="form-actions">
+        <label><input type="checkbox" checked /> Count abilities</label>
+        <button type="button">Reset</button>
+        <button type="button" class="primary"></button>
+      </div>
+    </dialog>
     <dialog id="route-map" aria-labelledby="map-title">
       <div class="bar">
         <h2 id="map-title">Route map</h2>

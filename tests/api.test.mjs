@@ -612,3 +612,15 @@ test("search and CSV read over HTTP", async (t) => {
   await assert.rejects(client.search(run.id, "typ:water"), (e) => e.status === 422 && /Try type/.test(e.message));
   assert.match(await client.csv(run.id), /\r\n[^,]+,Mudkip,Mudkip,5,Water/);
 });
+
+test("team types read over HTTP without changing the run", async (t) => {
+  const { client } = await fixture(t);
+  const before = await client.get("red");
+  const { rows, members } = await client.types("red");
+  assert.equal(rows.length, 15);
+  assert.equal(members.length, before.members.filter((m) => m.slot).length);
+  const [one] = before.members;
+  assert.deepEqual((await client.types("red", { party: [one.id], abilities: false })).members.map((m) => m.id), [one.id]);
+  await assert.rejects(client.types("red", { party: ["nope"] }), (e) => e.status === 404);
+  assert.equal((await client.get("red")).revision, before.revision);
+});
