@@ -289,7 +289,8 @@
   height: 100%;
   object-fit: cover;
 }
-#trainer-notes {
+#trainer-notes,
+#trainer-stats {
   display: block;
   margin-top: 5px;
   width: 100%;
@@ -347,4 +348,35 @@
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
+}
+#run-stats-title {
+  margin: 18px 0 8px;
+  font-size: 13px;
+}
+#run-stats {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+#run-stats dt {
+  color: var(--muted);
+}
+#run-stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#run-stats dd:only-child {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+#trainer-panel label:has(#trainer-levelCap) {
+  display: block;
+  margin-bottom: 14px;
+}
+#trainer-panel label > small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
 }

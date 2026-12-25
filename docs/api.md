@@ -77,6 +77,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
@@ -100,6 +101,16 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="stats"></a>**Run stats.** `stats` returns `average` and `levels` (per party and box), `cap` with the living Pokémon `over` it, `causes` and `types` as `{name, count}` from most to least common, `shiny`, and `custom` as `{label, value}`. Pokémon hidden from the image count only toward `causes`. Set the cap and custom stats through `trainer`:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "levelCap", value: "50" }));
+({ run } = await api.command(run, { action: "trainer", key: "stats", value: "Wipes: 2\nFavorite: Pip" }));
+const { over, causes } = await api.stats(run.id);
+```
+
+The browser API has `stats()`.
 
 <a id="types"></a>**Team types.** Send `{}` for the party, or `{"party": [member IDs]}` to try up to six others. `abilities` (default true) counts recorded abilities such as Levitate. Returns `gen`, `members` and one row per attacking type: `factors` in member order (`null` when unknown), counts of `weak`, `resist` and `immune`, and `best`, the team's strongest hit on that type as `{member, move, factor}`. Members without recorded moves use likely level-up moves and have `estimatedMoves: true`. To save a swap, send `set` commands for `slot`.
 

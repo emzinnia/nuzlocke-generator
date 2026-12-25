@@ -1,3 +1,4 @@
+import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { ApiError, command, convertV1, importRun, newRun, object } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
@@ -200,6 +201,7 @@ export function editorApi({
       return (await import("./showdown.ts")).writeTeam(partyMembers(run().members));
     },
     search: (query: string) => search(run(), query),
+    stats: () => runStats(run()),
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),
     catalog: () => structuredClone(catalog()),

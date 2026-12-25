@@ -5,6 +5,7 @@ import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
 import { catalog, guide, journal, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
+import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
@@ -147,6 +148,7 @@ export function apiMiddleware(
           throw new ApiError("Repeated spreadsheet parameter.");
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
+      if (resource === "stats") return reply(res, runStats(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));
       if (resource === "csv") {
         const { rosterCsv } = await import("./src/csv.ts");

@@ -1,5 +1,5 @@
 import { autocomplete } from "./ui/autocomplete.ts";
-import { trainerFields, validTrainerField, type TrainerKey } from "./trainer.ts";
+import { multilineTrainer, trainerFields, validTrainerField, type TrainerKey } from "./trainer.ts";
 import { portraitChoices as choices, trainerPortrait } from "./trainer-portraits.ts";
 import type { Run } from "./run.ts";
 import type { Client } from "./sync.ts";
@@ -68,7 +68,7 @@ export function trainerPanel(client: () => Client) {
         draft = undefined;
         input.value = current();
         error.hidden = true;
-      } else if (e.key !== "Enter" || key === "notes") return;
+      } else if (e.key !== "Enter" || multilineTrainer(key)) return;
       e.preventDefault();
       input.blur();
     };
@@ -82,6 +82,8 @@ export function trainerPanel(client: () => Client) {
           error.textContent =
             key === "image"
               ? "Choose a portrait or enter an HTTP or HTTPS image URL."
+              : key === "levelCap"
+              ? "Use a level cap from 1 to 255."
               : "Remove special control characters.";
           error.hidden = false;
           input.value = current();

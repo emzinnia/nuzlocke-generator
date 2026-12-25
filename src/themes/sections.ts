@@ -47,7 +47,7 @@ function rules(run: Run) {
     : "";
 }
 const numbers = (run: Run) =>
-  `<div class="record">${record(run).map(([label, n]) => `<div><b>${n}</b> <span>${label}</span></div>`).join("")}</div>`;
+  `<div class="record">${record(run).map(([label, n]) => `<div><b>${xml(String(n))}</b> <span>${xml(label)}</span></div>`).join("")}</div>`;
 
 // Trainer and badges share a line above the team. Record and rules go below it.
 export async function sectionMarkup(run: Run, chosen: readonly Section[], embed: Embed) {

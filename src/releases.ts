@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.76",
+    notes: [
+      "See your run in numbers: average levels, common causes of death and common types. Find Run stats in the Trainer tab.",
+      "Set a level cap to see who's over it.",
+      "Add your own stats, such as Wipes: 2. They join Record in the image, and they come over from v1 saves.",
+    ],
+  },
+  {
     version: "2.0.0-beta.75",
     notes: [
       "See how your whole team handles every type. Select the shield beside Party.",

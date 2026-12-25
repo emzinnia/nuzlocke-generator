@@ -49,7 +49,8 @@ test("a v1 run keeps its party, boxes, details, log and progress", () => {
   assert.deepEqual(Object.values(run.journal[0].causes), ["Poison"]);
   assert.equal(guide(run).nextBoss, "Misty");
   assert.deepEqual(run.rules, { enabled: ["faint", "nicknames"], notes: "No legendaries" });
-  assert.equal(run.trainer.notes, "Hi\nOther badges: Zephyr Badge\nResets: 3");
+  assert.equal(run.trainer.notes, "Hi\nOther badges: Zephyr Badge");
+  assert.equal(run.trainer.stats, "Resets: 3");
   assert(notes.some((n) => /no level/.test(n)) && notes.some((n) => /Uploaded images/.test(n)));
 });
 
