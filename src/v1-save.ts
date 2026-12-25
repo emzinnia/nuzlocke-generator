@@ -1,6 +1,6 @@
 import { maxMove, maxType, readMoveTypes, readTypes, writeMoveTypes, writeTypes } from "./custom-types.ts";
 import { styles, validStyle, wallpapers, type Box, type BoxStyle } from "./box.ts";
-import { maxCheckpoint, writeCheckpoints, type Line } from "./checkpoints.ts";
+import { maxCheckpoint, tidyPlaces, writeCheckpoints, type Line } from "./checkpoints.ts";
 import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
 import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
@@ -228,16 +228,19 @@ function readRules(state: Fields, notes: string[]): Rules | undefined {
 }
 
 // v1's own checkpoints, and badges with no fight here that awards them.
-function readOwn(state: Fields, others: string[], known: Set<string>, warn: () => void) {
+function readOwn(state: Fields, others: string[], known: Map<string, string>, warn: () => void) {
   const lines: Line[] = [];
-  const taken = new Set(known);
+  const taken = new Set<string>();
   const listed = Array.isArray(state.checkpoints) ? state.checkpoints : [];
   const given = isFields(state.trainer) && Array.isArray(state.trainer.badges) ? state.trainer.badges : [];
   const earned = new Set(others.map(searchKey));
   for (const from of [...listed, ...given]) {
     const name = clean(nameOf(from), maxCheckpoint).replaceAll("|", " ").trim();
     const key = searchKey(name);
-    if (!key || taken.has(key)) continue;
+    // This game's own badges only mark where the others go.
+    const badge = known.get(key);
+    if (badge && listed.includes(from) && !lines.some((l) => l.name === badge)) lines.push({ name: badge, earned: false, place: true });
+    if (!key || badge || taken.has(key)) continue;
     taken.add(key);
     const image = isFields(from) && typeof from.image === "string" ? from.image : "";
     // Its built-in pictures have the same names here.
@@ -245,7 +248,7 @@ function readOwn(state: Fields, others: string[], known: Set<string>, warn: () =
     if (/^(https?|data):/i.test(image)) warn();
     lines.push({ name, earned: earned.has(key), ...(icon && { icon }) });
   }
-  return lines;
+  return tidyPlaces(lines, [...new Set(known.values())]);
 }
 // Badges come from won fights here, so each earned badge logs the win that awards it.
 function readBadges(state: Fields, choice: GameChoice) {
@@ -401,8 +404,8 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
     if (text) trainer[to] = text;
   }
   let pictures = false;
-  const badges = journey ? Object.values(journey.badges).flatMap((badge) => [badge, awardName(badge)]) : [];
-  const own = readOwn(state, others, new Set(badges.map(searchKey)), () => (pictures = true));
+  const badges = journey ? Object.values(journey.badges).flatMap((badge) => [badge, awardName(badge)].map((name) => [searchKey(name), awardName(badge)] as const)) : [];
+  const own = readOwn(state, others, new Map(badges), () => (pictures = true));
   if (own.length) {
     const kept = own.length;
     while (writeCheckpoints(own).length > trainerFields.checkpoints[1]) own.pop();

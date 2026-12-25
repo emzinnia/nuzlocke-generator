@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkpointsFor, readCheckpoints, withCheckpoint, writeCheckpoints } from "../src/checkpoints.ts";
+import { checkpointsFor, moveCheckpoint, readCheckpoints, withCheckpoint, writeCheckpoints } from "../src/checkpoints.ts";
 import { journalText } from "../src/journal.ts";
 import { createRun } from "../src/library.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
@@ -51,4 +51,41 @@ test("own checkpoints are added, renamed, given icons and removed in place", () 
 test("custom games have only their own", () => {
   const run = make("[x] Boulder Badge | boulder-badge", { customGame: { name: "Hack", gen: 3 } });
   assert.deepEqual(checkpointsFor(run), [{ name: "Boulder Badge", earned: true, icon: "boulder-badge", custom: true, corrected: false }]);
+});
+test("own checkpoints move among the badges, which keep their order and follow the timeline", () => {
+  let run = make("[ ] Rival | legend-ribbon\n[x] Goal");
+  const move = (name, to) => (run = { ...run, trainer: { checkpoints: moveCheckpoint(run, name, to) } });
+  const names = () => checkpointsFor(run).map((c) => c.name.replace(" Badge", ""));
+  move("Rival", 2);
+  assert.deepEqual(names(), ["Boulder", "Cascade", "Rival", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth", "Goal"]);
+  assert.deepEqual(checkpointsFor(run)[2], { name: "Rival", earned: false, icon: "legend-ribbon", custom: true, corrected: false });
+  assert.deepEqual(earned(run), ["Boulder Badge", "Goal"]);
+  assert(!checkpointsFor(run).some((c) => c.corrected));
+  // A win logged later still earns its badge, and a correction keeps the order.
+  assert.deepEqual(earned({ ...run, journal: [...run.journal, { id: crypto.randomUUID(), step: "Misty", kind: "win", deaths: [] }] }), ["Boulder Badge", "Cascade Badge", "Goal"]);
+  const before = names();
+  run = set(run, "Soul Badge", { earned: true });
+  run = set(run, "Boulder Badge", { earned: false });
+  assert.deepEqual([names(), earned(run)], [before, ["Soul Badge", "Goal"]]);
+  run = set(run, "Soul Badge", { earned: false });
+  run = set(run, "Boulder Badge", { earned: true });
+  assert.deepEqual(decodeSave(encodeSave(run)).trainer, run.trainer);
+  move("Goal", 0);
+  assert.equal(names()[0], "Goal");
+  // Badges can't be moved.
+  move("Earth Badge", 0);
+  assert.equal(names()[0], "Goal");
+  // Back after the badges, only the run's own are written.
+  move("Goal", Infinity);
+  move("Rival", 99);
+  assert.equal(run.trainer.checkpoints, "[x] Goal\n[ ] Rival | legend-ribbon");
+});
+test("correcting every badge leaves the run's own after them, and another game ignores the places", () => {
+  let run = make("[ ] Goal");
+  for (const { name, earned } of checkpointsFor(run).slice(0, 8)) run = set(run, name, { earned: !earned });
+  assert.equal(checkpointsFor(run).at(-1).name, "Goal");
+  run = { ...run, trainer: { checkpoints: moveCheckpoint(make("[ ] Goal"), "Goal", 3) } };
+  const other = checkpointsFor({ ...run, game: "emerald", journal: [] });
+  assert.deepEqual([other.length, other.at(-1).name], [9, "Goal"]);
+  assert.deepEqual(checkpointsFor({ ...run, customGame: { name: "Hack", gen: 3 } }).map((c) => c.name), ["Goal"]);
 });

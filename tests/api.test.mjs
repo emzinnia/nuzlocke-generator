@@ -637,6 +637,11 @@ test("checkpoints correct badges and add goals over HTTP", async (t) => {
   const { checkpoints } = await client.checkpoints(run.id);
   assert.deepEqual(checkpoints[0], { name: "Boulder Badge", step: "Brock", badge: "Boulder", earned: true, custom: false, corrected: true });
   assert.deepEqual(checkpoints[8], { name: "No items", earned: false, icon: "legend-ribbon", custom: true, corrected: false });
+  // Naming every badge puts the run's own among them.
+  const lines = checkpoints.slice(0, 8).map((c) => "[-] " + c.name);
+  ({ run } = await client.command(run, { action: "trainer", key: "checkpoints", value: ["[x] Boulder Badge", "[ ] No items", ...lines.slice(1)].join("\n") }));
+  const moved = (await client.checkpoints(run.id)).checkpoints;
+  assert.deepEqual([moved[1].name, moved[0].corrected, moved[2].corrected, moved.length], ["No items", true, false, 9]);
   const guide = await client.guide(run.id);
   assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Brock"]);
 });
