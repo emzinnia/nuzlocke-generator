@@ -77,6 +77,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/areas | [Encounter areas](#areas) in route order, with what the run did in each. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
@@ -101,6 +102,17 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
+
+Add or hide areas through `trainer`, one name on each line. Each command replaces the whole list:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "areas", value: "Secret Grove" }));
+({ run } = await api.command(run, { action: "trainer", key: "hiddenAreas", value: "Route 1\nRoute 2" }));
+```
+
+The browser API has `areas(options)`.
 
 <a id="stats"></a>**Run stats.** `stats` returns `average` and `levels` (per party and box), `cap` with the living Pokémon `over` it, `causes` and `types` as `{name, count}` from most to least common, `shiny`, and `custom` as `{label, value}`. Pokémon hidden from the image count only toward `causes`. Set the cap and custom stats through `trainer`:
 

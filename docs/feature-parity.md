@@ -211,12 +211,12 @@ v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/journey.ts), [pokemon
 
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
-| L01 | See occupied and unused areas for the selected game | Partial | Guides for built-in games track catches and misses. Manual additions and custom games are not matched to areas. |
-| L02 | Keep a failed capture visible without showing a Pokémon in the result | Partial | Guided games support missed encounters. Hidden members elsewhere do not populate an area checklist. |
-| L03 | Filter locations by game and exclude gifts | Missing | No independent game or gift filter for the checklist. |
-| L04 | Switch between map order and alphabetical order | Missing | Each game follows its guide order. |
-| L05 | Hide areas and edit the exclusion list | Missing | Skipping a step leaves the encounter open. |
-| L06 | Add custom encounter areas to the checklist | Missing | A custom met location remains a field on the member. It does not add a trackable area. |
+| L01 | See occupied and unused areas for the selected game | Full | **Areas** lists every area for built-in and custom games. Catches in the timeline and Met at both count. |
+| L02 | Keep a failed capture visible without showing a Pokémon in the result | Full | Missed encounters, and Pokémon hidden from the image, show as missed. |
+| L03 | Filter locations by game and exclude gifts | Partial | **Ignore gifts** leaves gifts and trades out. The list always follows the run's own game, and Pokémon from another game don't count. |
+| L04 | Switch between map order and alphabetical order | Full | Route order or A to Z. |
+| L05 | Hide areas and edit the exclusion list | Full | Hide or show any area. Hidden ones leave the counts. |
+| L06 | Add custom encounter areas to the checklist | Full | Add areas by name. A Pokémon whose Met at matches fills one in. |
 
 ### Roster search and bulk editing
 

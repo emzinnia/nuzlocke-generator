@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.77",
+    notes: [
+      "See every encounter area and which ones you've used. Select Areas beside the Timeline heading.",
+      "Hide areas you won't use, add your own, and choose whether gifts count.",
+      "Areas you added or hid in v1 come over when you import a save.",
+    ],
+  },
+  {
     version: "2.0.0-beta.76",
     notes: [
       "See your run in numbers: average levels, common causes of death and common types. Find Run stats in the Trainer tab.",

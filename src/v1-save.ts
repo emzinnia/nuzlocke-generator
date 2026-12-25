@@ -343,6 +343,15 @@ function convert(state: Fields): Converted {
   const options = isFields(state.style) && isFields(state.style.statsOptions) ? state.style.statsOptions : {};
   const cap = clean(options.levelCapValue, 3);
   if (options.levelCap && cap && validTrainerField("levelCap", cap)) trainer.levelCap = cap;
+  for (const [from, to] of [["customAreas", "areas"], ["excludedAreas", "hiddenAreas"]] as const) {
+    const areas = (Array.isArray(state[from]) ? (state[from] as unknown[]) : []).map((name) => clean(name, 80)).filter(Boolean);
+    let text = [...new Set(areas)].join("\n");
+    if (text.length > trainerFields[to][1]) {
+      text = text.slice(0, trainerFields[to][1]).replace(/\n[^\n]*$/, "");
+      notes.push("Some added or hidden areas didn’t fit.");
+    }
+    if (text) trainer[to] = text;
+  }
   // Badges from other games have no field of their own yet.
   if (others.length) {
     const text = [trainer.notes, "Other badges: " + others.join(", ")].filter(Boolean).join("\n");
@@ -354,7 +363,6 @@ function convert(state: Fields): Converted {
 
   const count = (key: string) => (Array.isArray(state[key]) ? (state[key] as unknown[]).length : 0);
   if (count("customTypes")) notes.push("Custom type colors aren’t supported yet. The types themselves are kept.");
-  if (count("customAreas") || count("excludedAreas")) notes.push("Added and hidden areas aren’t supported yet.");
   if (isFields(state.style)) notes.push("The image starts in v2’s Classic style. v1 templates and CSS don’t carry over.");
 
   const title = clean(given.title, 64) || gameTitle(choice.game, choice.customGame).slice(0, 64);

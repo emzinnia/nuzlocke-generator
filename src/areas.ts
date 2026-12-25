@@ -1,0 +1,72 @@
+import { gameName } from "./games.ts";
+import { journeyFor } from "./journey.ts";
+import type { Member, Run } from "./run.ts";
+import { searchKey } from "./utils/pokemon.ts";
+
+// Every place with an encounter, and what this run did there.
+export type Area = {
+  name: string;
+  // Added by the player rather than listed in the game's guide.
+  custom: boolean;
+  hidden: boolean;
+  // The only encounters here are gifts or trades.
+  gift: boolean;
+  state: "caught" | "missed" | "open";
+  members: string[];
+};
+export const maxArea = 80;
+const gifts = new Set(["Gift", "Trade", "Egg", "Fossil"]);
+const lines = (text?: string) => (text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+const isGift = (run: Run, m: Member) => {
+  const caught = run.journal?.find((e) => e.id === m.id && e.kind === "catch");
+  return !!m.details?.gift || gifts.has(m.details?.method ?? "") || gifts.has(caught?.method ?? "");
+};
+
+// Catches count through the timeline or a Pokémon's Met at field. With gifts set aside, a gift leaves its area open.
+export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
+  const { steps, encounters } = journeyFor(run.game);
+  const listed = steps.filter((step) => step !== "Starter" && Object.hasOwn(encounters, step));
+  const hidden = new Set(lines(run.trainer?.hiddenAreas).map(searchKey));
+  const names = new Map<string, { name: string; custom: boolean }>();
+  for (const name of listed) names.set(searchKey(name), { name, custom: false });
+  for (const name of lines(run.trainer?.areas))
+    if (!names.has(searchKey(name))) names.set(searchKey(name), { name, custom: true });
+
+  const home = searchKey(gameName(run));
+  const found = new Map<string, Member[]>();
+  const steps_ = new Map((run.journal ?? []).filter((e) => e.kind === "catch").map((e) => [e.id, e.step]));
+  for (const m of run.members) {
+    // Pokémon carried over from another game leave this one's areas alone.
+    if (m.details?.origin && searchKey(m.details.origin) !== home) continue;
+    if (!withGifts && isGift(run, m)) continue;
+    const place = m.details?.met || steps_.get(m.id);
+    if (!place) continue;
+    const key = searchKey(place);
+    found.set(key, [...(found.get(key) ?? []), m]);
+  }
+  const missed = new Set((run.journal ?? []).filter((e) => e.kind === "miss").map((e) => searchKey(e.step)));
+  return [...names].map(([key, { name, custom }]) => {
+    const all = found.get(key) ?? [];
+    // One hidden from the image stands for an encounter that got away.
+    const kept = all.filter((m) => !m.details?.hidden);
+    const methods = custom ? [] : Object.keys(encounters[name]);
+    return {
+      name,
+      custom,
+      hidden: hidden.has(key),
+      gift: methods.length > 0 && methods.every((method) => gifts.has(method)),
+      state: kept.length ? "caught" : all.length || missed.has(key) ? "missed" : "open",
+      members: (kept.length ? kept : all).map((m) => m.id),
+    };
+  });
+}
+export function areaCounts(areas: Area[]) {
+  const shown = areas.filter((a) => !a.hidden);
+  const count = (state: Area["state"]) => shown.filter((a) => a.state === state).length;
+  return { total: shown.length, caught: count("caught"), missed: count("missed"), open: count("open") };
+}
+// The text to store after hiding, showing, adding or removing one area.
+export function withArea(run: Run, key: "areas" | "hiddenAreas", name: string, on: boolean) {
+  const rest = lines(run.trainer?.[key]).filter((line) => searchKey(line) !== searchKey(name));
+  return (on ? [...rest, name.trim()] : rest).join("\n");
+}
