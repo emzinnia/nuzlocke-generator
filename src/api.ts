@@ -1,12 +1,12 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
-import { validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
+import { createRun, validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
 import { games, isGame, gameTitle, validCustomGame, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
-import { decodeSave, type Save } from "./save.ts";
+import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
 
@@ -102,6 +102,20 @@ export function importRun(bytes: Uint8Array, title?: string) {
     throw new ApiError("Invalid or unsupported .nuz file.", 422);
   }
   return checked(fromSave(save, title));
+}
+// Each run in a nuzlocke.json from the original generator, as a .nuz file ready to import.
+// The caller supplies the reader, so nothing loads it until there's such a file.
+export function convertV1(text: string, read: typeof import("./v1-save.ts").readV1) {
+  let found: ReturnType<typeof read>;
+  try {
+    found = read(text);
+  } catch (error) {
+    throw new ApiError((error as Error).message, 422);
+  }
+  return {
+    runs: found.runs.map(({ change, ...run }) => ({ ...run, file: encodeSave(createRun(change)) })),
+    skipped: found.skipped,
+  };
 }
 export function newRun(input: unknown) {
   object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);

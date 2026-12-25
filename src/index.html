@@ -35,7 +35,7 @@
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
           <button id="import-run">Import save…</button>
-          <input id="save-file" type="file" accept=".nuz" hidden />
+          <input id="save-file" type="file" accept=".nuz,.json,application/json" hidden />
           <button id="open-stream" aria-haspopup="dialog" aria-controls="stream" disabled>Stream</button>
           <button id="open-settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
           <button id="open-credits" aria-haspopup="dialog" aria-controls="credits">Credits</button>
@@ -668,6 +668,20 @@
         <div class="form-actions">
           <button type="button">Cancel</button>
           <button class="primary" type="submit">Use game</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="v1-import" aria-labelledby="v1-heading">
+      <form>
+        <div class="bar">
+          <h2 id="v1-heading">Import from the original generator</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <ul id="v1-runs"></ul>
+        <label hidden>Folder <select id="v1-folder"></select></label>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button class="primary" type="submit"></button>
         </div>
       </form>
     </dialog>

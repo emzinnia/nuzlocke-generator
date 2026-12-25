@@ -106,7 +106,7 @@ Drag a Pokémon onto Party or any named box, including empty ones. Press Escape 
 
 Edits save automatically. **Save** in the menu or ⌘S / Ctrl+S commits the focused field and waits for the local write. Each tab remembers its open run. All runs, including those in Trash, share the same local server. Each has a separate offline queue.
 
-Use **Export save…** to download a portable `.nuz` snapshot of the active team, guided journal and recent edits. **Import save…** opens a title prompt and creates an independent run after validation. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
+Use **Export save…** to download a portable `.nuz` snapshot of the active team, guided journal and recent edits. **Import save…** opens a title prompt and creates an independent run after validation. It also reads `nuzlocke.json` from the [original generator](docs/v1-saves.md), with every run in it. Imported saves are shared with everyone on this server. A run supports up to 8,192 Pokémon. See the [file specification and measured tradeoffs](docs/save-format.md) for format versioning and larger synthetic rosters.
 
 ## Try the shared team
 

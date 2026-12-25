@@ -1,3 +1,4 @@
+import "./v1-import.css";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
@@ -400,6 +401,15 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     file.value = "";
     if (!source) return;
     try {
+      if (/\.json$/i.test(source.name)) {
+        const { importV1 } = await import("./v1-import.ts");
+        importV1(await source.text(), {
+          add: (change) => client().change(change),
+          open: choose,
+          folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
+        });
+        return;
+      }
       if (source.size > maxBytes) throw Error("The file exceeds the 4 MiB limit.");
       const save = decodeSave(new Uint8Array(await source.arrayBuffer()));
       const game = save.game ?? "red";

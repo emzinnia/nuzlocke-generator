@@ -566,3 +566,16 @@ test("ROM hacks run over HTTP like any other game", async (t) => {
   assert.equal(opponents.length, 6);
   assert.equal(plan.opponents.length, 6);
 });
+
+test("a v1 backup converts over HTTP and imports run by run", async (t) => {
+  const { client, request } = await fixture(t);
+  const state = { game: { name: "FireRed" }, pokemon: [{ species: "Pidgey", status: "Team", level: 4 }], nuzlockes: { currentId: "", saves: [{ id: "x", data: "{" }] } };
+  const before = (await client.list()).length;
+  const { runs, skipped } = await client.readV1(JSON.stringify(state));
+  assert.deepEqual([runs.length, skipped.length, runs[0].game, runs[0].party], [1, 1, "FireRed", 1]);
+  assert.equal((await client.list()).length, before);
+  const { run } = await client.importRun(runs[0].file);
+  assert.equal(run.members[0].species, "Pidgey");
+  await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
+  await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});

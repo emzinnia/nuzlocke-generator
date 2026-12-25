@@ -3,7 +3,7 @@ const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
   info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog",
-  list: runs, create: runs, importRun: "/import", get: run,
+  list: runs, create: runs, importRun: "/import", readV1: "/import/v1", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
@@ -11,7 +11,7 @@ const paths = {
   partner: run + "/partner",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "controlStream", "analysis", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "readV1", "controlStream", "analysis", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -80,6 +80,12 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.controlStream, id), input, key),
     analysis: (id, input) => request(path(paths.analysis, id), input),
     importRun: (bytes, key = crypto.randomUUID()) => request(paths.importRun, bytes, key),
+    // Text of a nuzlocke.json from the original generator. Pass each run's file to importRun.
+    readV1: async (text) => {
+      const found = await request(paths.readV1, new TextEncoder().encode(text));
+      const bytes = (file) => Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
+      return { ...found, runs: found.runs.map((r) => ({ ...r, file: bytes(r.file) })) };
+    },
     exportRun: (id) => request(path(paths.exportRun, id)),
   };
 }
