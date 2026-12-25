@@ -1,6 +1,6 @@
 export const releases = [
   {
-    version: "2.0.0-beta.90",
+    version: "2.0.0-beta.92",
     notes: [
       "Use your own image for a checkpoint. Select its icon in Trainer → Checkpoints, then Upload image. Images are stored with the run, so they reach your other devices.",
       "The built-in icons are now grouped into ribbons, badges and Z-Crystals.",
@@ -8,27 +8,27 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.89",
+    version: "2.0.0-beta.91",
     notes: [
       "Put your own checkpoints in any order, including between badges. Drag them by the handle in Trainer → Checkpoints, or use the arrow keys on it.",
       "The order shows in the result image, and v1 saves keep theirs.",
     ],
   },
   {
-    version: "2.0.0-beta.88",
+    version: "2.0.0-beta.90",
     notes: [
       "See how every type does against every other. Open Team types and select Full chart.",
       "It opens on your game’s rules, and you can switch to another generation’s.",
     ],
   },
   {
-    version: "2.0.0-beta.87",
+    version: "2.0.0-beta.89",
     notes: [
       "Evolve follows a Pokémon’s regional form. A Galarian Meowth becomes Perrserker, and an Alolan one becomes Persian.",
     ],
   },
   {
-    version: "2.0.0-beta.86",
+    version: "2.0.0-beta.88",
     notes: [
       "Pick a size for the image, such as square, wide or tall, or enter your own. It’s under Style.",
       "Put the trainer and badges beside the team, move the rules, and give the header its own color.",
@@ -36,7 +36,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.85",
+    version: "2.0.0-beta.87",
     notes: [
       "Add types of your own with a color, or recolor the game’s. Open Game and select Types and moves.",
       "Give a move the type it has in your game. New moves join the suggestions.",
@@ -44,35 +44,35 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.84",
+    version: "2.0.0-beta.86",
     notes: [
       "Use the keyboard for almost everything. J and K step through your Pokémon, U and D move one between boxes, and ? lists the rest.",
       "Change any shortcut, or turn it off, in Menu, Keyboard shortcuts.",
     ],
   },
   {
-    version: "2.0.0-beta.83",
+    version: "2.0.0-beta.85",
     notes: [
       "Take a run back to the original generator with Menu, Export for v1. You see what stays behind first.",
       "Paste a v1 save as text with Menu, Paste a v1 save.",
     ],
   },
   {
-    version: "2.0.0-beta.82",
+    version: "2.0.0-beta.84",
     notes: [
       "Show every box in the image, with names and levels. Turn on Boxes in Style.",
       "Turn on Fallen to list the Pokémon you lost, in order, with where and how.",
     ],
   },
   {
-    version: "2.0.0-beta.81",
+    version: "2.0.0-beta.83",
     notes: [
       "Put any built-in rule in your own words. Point at a rule in Game and select the pencil.",
       "Reset all rules takes you back to Classic Nuzlocke in one step. Undo brings yours back.",
     ],
   },
   {
-    version: "2.0.0-beta.80",
+    version: "2.0.0-beta.82",
     notes: [
       "Track checkpoints of your own. Open Trainer and select Edit beside Checkpoints.",
       "Mark a badge as earned or not, whatever the timeline says.",
@@ -80,7 +80,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.79",
+    version: "2.0.0-beta.81",
     notes: [
       "Update a run from a newer game save. Import the save with the run open, check what changes, and select Update.",
       "Levels, evolutions, moves, items, party and badges follow the save. Your nicknames, notes and fallen Pokémon stay as they are.",
@@ -88,7 +88,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.78",
+    version: "2.0.0-beta.80",
     notes: [
       "Import a save from the games themselves, Red to White 2. Open Menu, select Import save, and choose your .sav file.",
       "Choose where each PC box goes: Boxed, Dead, Champs, a box of its own, or left out.",
@@ -96,7 +96,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.77",
+    version: "2.0.0-beta.79",
     notes: [
       "See every encounter area and which ones you've used. Select Areas beside the Timeline heading.",
       "Hide areas you won't use, add your own, and choose whether gifts count.",
@@ -104,7 +104,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.76",
+    version: "2.0.0-beta.78",
     notes: [
       "See your run in numbers: average levels, common causes of death and common types. Find Run stats in the Trainer tab.",
       "Set a level cap to see who's over it.",
@@ -112,7 +112,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.75",
+    version: "2.0.0-beta.77",
     notes: [
       "See how your whole team handles every type. Select the shield beside Party.",
       "Try a swap from your boxes and see what gets better or worse before you use it.",
@@ -120,7 +120,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.74",
+    version: "2.0.0-beta.76",
     notes: [
       "Search your Pokémon by name, species or details such as type:water or level>=30. Select ? beside the search for examples.",
       "Press Enter to go through the matches. In Spreadsheet Mode, only matches are shown.",
@@ -128,7 +128,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.73",
+    version: "2.0.0-beta.75",
     notes: [
       "Paste a team from Pokémon Showdown or a Pokepaste. Choose Add New Pokémon, then Paste a Showdown team.",
       "You'll see each Pokémon before adding it. In strict mode, anything your game doesn't have is left out and listed.",
@@ -136,7 +136,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.72",
+    version: "2.0.0-beta.74",
     notes: [
       "Copy or delete a Pokémon with the new buttons beside its Dex number. Undo brings a deleted one back exactly where it was.",
       "Deleting a Pokémon you caught in the timeline opens that area again.",
@@ -145,7 +145,7 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.71",
+    version: "2.0.0-beta.73",
     notes: [
       "Your image can now show the whole run. In Style, under Around the team, turn on Trainer, Badges, Record or Rules.",
       "Badges you've earned are in color, and the rest are faded.",
@@ -154,12 +154,28 @@ export const releases = [
     ],
   },
   {
-    version: "2.0.0-beta.70",
+    version: "2.0.0-beta.72",
     notes: [
       "Bring your runs over from the original generator. Choose Import save and pick your nuzlocke.json.",
       "Every run in the file is listed, with what will change in each, so you can import only the ones you want.",
       "Your party, boxes, details, causes of death, rules and badges come along, and the timeline picks up where you were.",
       "A damaged run is skipped and named, and the rest still import.",
+    ],
+  },
+  {
+    version: "2.0.0-beta.71",
+    notes: [
+      "Your Nuzlockes now back themselves up as you play. Open Backups in the menu to see each restore point and its team.",
+      "Restoring opens a copy, so nothing you have now is overwritten. You can also download any backup as a file.",
+      "You'll get a warning when your device is almost out of space, or if a backup couldn't be saved.",
+      "One damaged Nuzlocke no longer stops the others from opening.",
+    ],
+  },
+  {
+    version: "2.0.0-beta.70",
+    notes: [
+      "You can resize the left sidebar again. Drag its edge, or use the arrow keys on it.",
+      "The trainer's title is back in the Trainer tab, next to their name.",
     ],
   },
   {
