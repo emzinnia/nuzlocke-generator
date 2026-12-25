@@ -3,7 +3,12 @@ import type { Game } from "./games.ts";
 import { validName, isLevel } from "./utils/pokemon.ts";
 
 type Party = [species: string, level: number][];
+// Branches in the route. "any" paths can be done in any order, "either" paths both lead on, and
+// "tracks" are stories that run side by side. Paths hold positions in the list of steps.
+export type Fork = { kind: "any" | "either" | "tracks"; names?: string[]; paths: number[][] };
 type Source = {
+  forks: Fork[];
+  optional: number[];
   steps: (string | string[])[];
   badges: [string, string][];
   bosses: string[];
@@ -50,6 +55,9 @@ function load(source: Source) {
     // The badge, crystal or other award for each fight, in the order it's usually earned.
     badges: Object.fromEntries(source.badges) as Record<string, string>,
     bosses: source.bosses,
+    forks: source.forks,
+    // Places the story never requires.
+    optional: new Set(source.optional),
     starters: Object.keys(encounters.Starter.Starter),
   };
 }
@@ -224,7 +232,7 @@ export function validJournal(entries: Entry[], members: Set<string>) {
 // The Striaton leader fought in Black and White has the edge on the player's starter.
 const striaton: Record<string, string> = { Snivy: "Chili", Tepig: "Cress", Oshawott: "Cilan" };
 // Pick the alternative that fits this run so far, such as the rival already met.
-function choose(group: string[], log: Entry[], starter?: string) {
+export function choose(group: string[], log: Entry[], starter?: string) {
   if (group.length === 1) return group[0];
   const met = log.filter((e) => !e.opponent && (e.kind === "win" || e.kind === "loss"));
   const hard = met.some((e) => e.step.includes("Challenge Mode"));

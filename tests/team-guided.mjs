@@ -121,6 +121,7 @@ test("guided Red handles mobile onboarding, misses, optional battles and notes",
   const journal = await p.locator("#journey-log").innerText();
   assert.match(journal, /Lost · Youngster/);
   assert.match(journal, /Picked up a Potion/);
+  await p.getByRole("button", { name: "Log", exact: true }).click();
   await p.locator("#journey-log").getByText("Route 1", { exact: true }).click();
   assert.match(await p.locator("#stage-info").innerText(), /Missed encounter/);
   assert.equal(await p.locator("#stage-info .choices").count(), 0);
@@ -155,6 +156,7 @@ test("individual death causes sync from the fight and can be corrected in detail
   await a.locator("#event-dialog [type=submit]").click();
   await a.getByText("Offline · saved here").waitFor();
   await a.reload();
+  for (const page of [a, b]) await page.getByRole("button", { name: "Log", exact: true }).click();
   await a.locator("#journey-log").getByText(/Pip — Bide/).waitFor();
   assert.doesNotMatch(await a.locator("#journey-log").innerText(), /Ignore|Watt/);
   await a.locator("#picker [data-member=pidgey]").click();
@@ -237,6 +239,7 @@ test("Red shows the matching VS sprite for every battle offline and in the journ
   await p.getByRole("radio", { name: "Won", exact: true }).check();
   await p.locator("#event-dialog [type=submit]").click();
   assert.equal(await p.locator("#journey-log .trainer-sprite").getAttribute("src"), brock);
+  await p.getByRole("button", { name: "Log", exact: true }).click();
   await p.locator("#journey-log button").first().click();
   assert.equal(await portrait.getAttribute("src"), brock);
   await p.locator("#fight").click();
@@ -419,4 +422,60 @@ test("a regional catch keeps its form and artwork", async (t) => {
   await named(p, "Rattata");
   const run = await p.evaluate(() => window.nuzlocke.v1.get());
   assert.deepEqual(run.members[1].details, { form: "Alolan" });
+});
+
+test("the route draws forks and side trips with the run on them", async (t) => {
+  const p = await (await fixture(t)).page();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "red", guided: true, starter: "Squirtle", title: "Kanto" });
+    api.command({ action: "log", entry: { step: "Route 1", kind: "catch", species: "Pidgey", method: "Grass", level: 3 } });
+    api.command({ action: "log", entry: { step: "Route 22", kind: "skip" } });
+  });
+  const route = p.locator("#route");
+  const row = (name) => route.getByRole("button", { name });
+  await row("Route 1 · Caught Pidgey").waitFor();
+  await row("Route 22 · Skipped · Optional").waitFor();
+  assert.equal(await route.locator("details[open]").count(), 1);
+  assert.equal(await route.locator("[aria-current=step]").count(), 1);
+  // A chapter opens on demand, and any stop can be chosen from it.
+  await route.locator("summary", { hasText: "Koga and Sabrina" }).click();
+  assert.deepEqual(await route.locator(".fork-label").allInnerTexts(), ["Either way", "Any order"]);
+  await row("Route 16").click();
+  assert.equal(await p.locator("#stop").inputValue(), "Route 16");
+  await p.getByRole("button", { name: "Full map" }).click();
+  const map = p.getByRole("dialog", { name: "Red route" });
+  assert.equal(await map.locator(".chapter").count(), 9);
+  assert.match(await map.locator("#map-summary").innerText(), /2 catches · 0 wins · 0 deaths/);
+  await map.getByRole("button", { name: /^Brock · / }).click();
+  assert.equal(await map.count(), 0);
+  assert.equal(await p.locator("#stop").inputValue(), "Brock");
+  // Notes attach to the step on screen, and the choice of view survives a reload.
+  await p.getByRole("button", { name: "Log", exact: true }).click();
+  await p.getByLabel("Add a note to this step").fill("Grind to 12 first");
+  await p.keyboard.press("Enter");
+  await p.locator("#journey-log").getByText("Grind to 12 first").waitFor();
+  assert.equal(await p.getByLabel("Add a note to this step").inputValue(), "");
+  const { markdown, entries } = await p.evaluate(() => window.nuzlocke.v1.journal());
+  assert.match(markdown, /## Brock\n\n- Grind to 12 first/);
+  assert.equal(entries.at(-1).step, "Brock");
+  await p.waitForFunction(() => document.body.innerText.includes("Synced"));
+  await p.reload();
+  await p.locator("#journey-log").getByText("Grind to 12 first").waitFor();
+  assert.equal(await route.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test("parallel stories get a lane each and the map fits a phone", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 390, height: 780 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "scarlet", guided: true, title: "Paldea" }));
+  await p.locator("#open-map").evaluate((button) => button.click());
+  const map = p.locator("#route-map");
+  await map.locator(".chapter").first().waitFor();
+  assert.deepEqual(await map.locator(".fork-label span").allInnerTexts(), ["Victory Road", "Path of Legends", "Starfall Street"]);
+  const box = await map.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
 });

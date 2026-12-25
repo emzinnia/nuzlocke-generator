@@ -136,7 +136,7 @@ const ranges = (levels) => {
   }
   return out.map(([a, b]) => (a === b ? a : a + "-" + b)).join();
 };
-for (const { games: titles, badges, league, steps: listed } of read("journeys")) {
+for (const { games: titles, badges, league, steps: listed, forks = [], optional = [] } of read("journeys")) {
   const used = new Set();
   for (const game of titles) {
     assert(!steps[game], `${game}: listed twice`);
@@ -177,10 +177,37 @@ for (const { games: titles, badges, league, steps: listed } of read("journeys"))
     const bosses = [...earned.map(([group]) => group), ...league.flatMap((text) => (find(text) ? [find(text)] : []))];
     bosses.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     assert(bosses.length, `${game}: no bosses`);
+    // "A > B" is every step from A to B. The result is positions in this game's own order.
+    const expand = (ref) => {
+      const [from, to] = ref.split(" > ").map((name) => listed.findIndex((text) => text === name || text.split(" | ").includes(name)));
+      assert(from >= 0 && (to === undefined || to >= from), `${titles}: unknown step in ${ref}`);
+      return listed.slice(from, (to ?? from) + 1).flatMap((text) => {
+        const fits = text.endsWith("(*)") ? (name) => name.startsWith(text.slice(0, -2)) : (name) => text.split(" | ").includes(name);
+        return order.flatMap((group, i) => (group.some(fits) ? [i] : []));
+      });
+    };
+    const branches = forks.flatMap(({ kind, names, paths }) => {
+      assert(["any", "either", "tracks"].includes(kind) && (!names || names.length === paths.length), `${game}: fork`);
+      const found = paths.map((path) => path.flatMap(expand)).filter((path) => path.length);
+      return found.length > 1 ? [{ kind, names, paths: found }] : [];
+    });
+    const covered = new Set();
+    for (const { kind, paths } of branches) {
+      const all = paths.flat().sort((a, b) => a - b);
+      for (let i = all[0]; i <= all.at(-1); i++) {
+        assert(!covered.has(i), `${game}: overlapping forks at ${order[i]}`);
+        covered.add(i);
+      }
+      assert.equal(new Set(all).size, all.length, `${game}: a step is on two paths`);
+      // Tracks run side by side for much of a game. The paths of other forks are listed in turn.
+      if (kind !== "tracks") assert(paths.flat().every((n, i, list) => !i || n === list[i - 1] + 1), `${game}: fork at ${order[all[0]]} has gaps`);
+    }
     steps[game] = {
       steps: order.map((group) => (group.length > 1 ? group : group[0])),
       badges: earned.map(([[name], badge]) => [name, badge]),
       bosses: bosses.map(([name]) => name),
+      forks: branches,
+      optional: optional.flatMap(expand),
       areas: Object.fromEntries(Object.entries(areas).map(([area, methods]) => [area,
         // The guide opens on the first method, so ordinary encounters lead.
         Object.fromEntries(Object.entries(methods).sort(([a], [b]) => common.includes(b) - common.includes(a)).map(([method, found]) => [method,

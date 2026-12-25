@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { actions, streamActions, ApiError, command, importRun, newRun } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
+import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./src/api-data.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
@@ -147,6 +147,7 @@ export function apiMiddleware(
         return reply(res, spreadsheet(run(), readSheetSort(options)));
       }
       if (resource === "guide") return reply(res, guide(run()));
+      if (resource === "journal") return reply(res, journal(run()));
       if (resource === "access") {
         const link = db.link(run().id);
         return reply(res, { shares: db.shares(runId), ...(link && { link }) });

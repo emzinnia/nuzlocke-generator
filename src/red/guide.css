@@ -145,10 +145,10 @@
   white-space: normal;
 }
 #stage-info .answer:is([data-result="safe"], [data-result="wins"]) {
-  color: light-dark(#186640, #8adeaf) ;
+  color: light-dark(#186640, #8adeaf);
 }
 #stage-info .answer[data-result="loses"] {
-  color: light-dark(#9d3829, #ffab9c) ;
+  color: light-dark(#9d3829, #ffab9c);
 }
 .choices {
   max-height: 260px;

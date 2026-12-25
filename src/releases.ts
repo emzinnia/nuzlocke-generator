@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.64",
+    notes: [
+      "The timeline now draws your route. Follow it chapter by chapter, with your catches, badges and losses along the way.",
+      "Forks and side trips branch off, so you can see what can wait, what can be skipped and what works in any order.",
+      "Open the full map to see the whole game at once. Select any stop to go there.",
+      "Jot a note on any step, or copy the whole log to share your run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.63",
     notes: [
       "The timeline now plans each big fight. See how many opponents your party can beat, who handles each one, and who can knock you out in one hit.",
