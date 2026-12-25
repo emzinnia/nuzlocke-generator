@@ -7,7 +7,7 @@ const paths = {
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  areas: run + "/areas", checkpoints: run + "/checkpoints", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
+  areas: run + "/areas", checkpoints: run + "/checkpoints", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner", readSaveUpdate: run + "/save",
   access: run + "/access", changeAccess: run + "/access",
 };
@@ -90,6 +90,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     // Average levels, causes of death, types and the run's own stats.
     stats: (id) => request(path(paths.stats, id)),
     csv: (id) => request(path(paths.csv, id)),
+    // { text, notes }: nuzlocke.json for the original generator, and what it can't hold.
+    writeV1: (id) => request(path(paths.writeV1, id)),
     // A team in Pokémon Showdown's text format. Reading one adds nothing.
     readTeam: (id, text) => request(path(paths.readTeam, id), { text }),
     writeTeam: async (id) => (await request(path(paths.writeTeam, id))).text,

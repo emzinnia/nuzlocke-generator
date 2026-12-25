@@ -192,6 +192,10 @@ export function editorApi({
       if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
       return convertV1(text, (await import("./v1-save.ts")).readV1);
     },
+    // The open run as nuzlocke.json text for the original generator, with notes on what stays behind.
+    async writeV1() {
+      return (await import("./v1-write.ts")).writeV1(run());
+    },
     // A save from Red to White 2. Import its `file` with importRun. Nothing is created here.
     readGameSave: async (bytes: Uint8Array, options: object = {}) => {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");

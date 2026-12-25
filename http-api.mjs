@@ -162,6 +162,10 @@ export function apiMiddleware(
         res.setHeader("Content-Disposition", 'attachment; filename="' + current.id + '.csv"');
         return reply(res, rosterCsv(current), 200, "text/csv; charset=utf-8");
       }
+      if (resource === "v1") {
+        const { writeV1 } = await import("./src/v1-write.ts");
+        return reply(res, writeV1(run()));
+      }
       if (resource === "showdown") {
         const { writeTeam } = await import("./src/showdown.ts");
         return reply(res, { text: writeTeam(partyMembers(run().members)) });

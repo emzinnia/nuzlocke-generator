@@ -63,3 +63,38 @@
 #v1-import [hidden] {
   display: none;
 }
+#v1-text {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  overflow: auto;
+}
+#v1-text p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+#v1-text ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#v1-text ul:empty,
+#v1-text [role="alert"]:empty,
+#v1-text [hidden] {
+  display: none;
+}
+#v1-text textarea {
+  width: 100%;
+  font: 12px/1.45 ui-monospace, Menlo, monospace;
+  resize: vertical;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#v1-text [role="alert"] {
+  margin: 8px 0 0;
+  color: light-dark(#9d3829, #ffab9c);
+}

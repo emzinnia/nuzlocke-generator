@@ -652,6 +652,18 @@ test("rules can be reworded and reset over HTTP", async (t) => {
   assert.deepEqual(run.rules, classicRules);
 });
 
+test("a run goes to v1's format and back over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Back", game: "crystal", trainer: { name: "Kris" } });
+  ({ run } = await client.command(run, { action: "add", species: "Totodile", level: 9, name: "Snap" }));
+  const { text, notes } = await client.writeV1(run.id);
+  assert(Array.isArray(notes) && notes.length);
+  const { runs, skipped } = await client.readV1(text);
+  assert.deepEqual([skipped, runs.length, runs[0].game], [[], 1, "Crystal"]);
+  const back = (await client.importRun(runs[0].file)).run;
+  assert.deepEqual([back.title, back.game, back.trainer.name, back.members[0].name], ["Back", "crystal", "Kris", "Snap"]);
+});
+
 test("Showdown teams read and write over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Paste", game: "emerald" });

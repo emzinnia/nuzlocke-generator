@@ -1,3 +1,4 @@
+import { games, type Game } from "./games.ts";
 import { awardName, isGuided, journeyFor, progress } from "./journey.ts";
 import type { Run } from "./run.ts";
 import type { Trainer } from "./trainer.ts";
@@ -18,6 +19,16 @@ export const maxCheckpoint = 60;
 export const defaultIcon = "champion-ribbon";
 const iconName = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9_-]+)?$/i;
 
+// The name of a badge's picture. The original generator uses the same ones.
+export function awardArt(game: Game, badge: string) {
+  let name = badge.toLowerCase().replace(" ", "-");
+  // The archive's file names differ here.
+  if (name === "fightinium-z") name = "fightium-z";
+  const { region } = games[game];
+  if (region === "Galar" && name === "fairy") name = "galar-fairy";
+  if (region === "Paldea") name = "paldea/" + name;
+  return name + (badge.endsWith(" Z") ? "" : "-badge");
+}
 export function readCheckpoints(trainer?: Trainer): Line[] {
   const seen = new Set<string>();
   return (trainer?.checkpoints ?? "").split("\n").flatMap((line) => {
