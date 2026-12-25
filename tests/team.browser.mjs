@@ -37,3 +37,4 @@ import "./team-v1-text.mjs";
 import "./team-shortcuts.mjs";
 import "./team-types-own.mjs";
 import "./team-image-layout.mjs";
+import "./team-new-from-save.mjs";
