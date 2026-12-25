@@ -1,3 +1,4 @@
+import "./team-types.css";
 import { showdownDialog } from "./showdown-dialog.ts";
 import { rosterGroups } from "./spreadsheet.ts";
 import { find } from "./editor-dom.ts";
