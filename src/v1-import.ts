@@ -1,9 +1,13 @@
-import type { Create } from "./library.ts";
+import type { Change, Create } from "./library.ts";
+import type { Run } from "./run.ts";
 import { readV1, type Converted } from "./v1-save.ts";
 
 export type Host = {
   add: (change: Create) => unknown;
   open: (id: string) => void;
+  // The open run, which a newer save can update.
+  current: () => Run | undefined;
+  update: (change: Change) => boolean;
   folder: { any: () => boolean; select: (el: HTMLSelectElement) => void; move: (id: string, folder: string) => void };
 };
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = "") => {

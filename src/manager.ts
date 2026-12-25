@@ -419,6 +419,8 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       const host: Host = {
         add: (change) => client().change(change),
         open: choose,
+        current: () => views.get(active)?.run,
+        update: (change) => client().change(change),
         folder: { select: (el) => panel.choices(el, library.open ? panel.current()?.id : undefined), any: () => folders.all.length > 0, move: (id, to) => folders.move(id, to, true) },
       };
       if (/\.json$/i.test(source.name)) {

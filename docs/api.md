@@ -32,6 +32,15 @@ const { run } = await api.importRun(file);
 
 `game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a `file`, and `boxes` as `{number, count, names}`. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
+To update a run from a newer save, read what changes and send the command it gives:
+
+```js
+const { changed, added, missing, command } = await api.readSaveUpdate(run.id, bytes, { boxes: { 1: "Dead" } });
+if (command) ({ run } = await api.command(run, command));
+```
+
+`changed` lists `{id, name, changes}`, and `added` and `missing` are names. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
+
 <a id="v1-saves"></a>**Saves from the original generator.** One backup can hold many runs, so read it first and import the ones you want:
 
 ```js
@@ -83,6 +92,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
+| POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
@@ -365,6 +375,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| update | Any of `members`, `added`, `boxes`, `entries` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 to 6 or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
 | remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
 | order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |
@@ -435,6 +446,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
+| `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |

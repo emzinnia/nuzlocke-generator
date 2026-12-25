@@ -115,7 +115,7 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | D08 | Import Gen III game saves | Full | Ruby, Sapphire, Emerald, FireRed and LeafGreen. |
 | D09 | Import Gen IV game saves | Full | Diamond, Pearl, Platinum, HeartGold and SoulSilver. |
 | D10 | Import Gen V game saves | Full | Black, White, Black 2 and White 2. |
-| D11 | Merge a new save dump by identity or replace the roster | Missing | Preserve manual edits on matched Pokémon and avoid duplicating the starter on repeat imports. |
+| D11 | Merge a new save dump by identity or replace the roster | Full | **Changes to** the open run matches Pokémon, keeps manual edits and undoes in one step. Importing as a new run replaces nothing. See [game saves](game-saves.md#updating-a-run). |
 | D12 | Assign party and PC boxes to statuses before import | Full | A menu for each PC box, or one for all: Boxed, Dead, Champs, its own box or left out. |
 | D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Full | Badges are logged as the wins that award them. See [game saves](game-saves.md). |
 | D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Full | Paste, preview and add, using the run's own generation. A full party spills into the first box. The party also copies back out as Showdown text. |

@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.79",
+    notes: [
+      "Update a run from a newer game save. Import the save with the run open, check what changes, and select Update.",
+      "Levels, evolutions, moves, items, party and badges follow the save. Your nicknames, notes and fallen Pokémon stay as they are.",
+      "One undo takes the whole update back.",
+    ],
+  },
+  {
     version: "2.0.0-beta.78",
     notes: [
       "Import a save from the games themselves, Red to White 2. Open Menu, select Import save, and choose your .sav file.",

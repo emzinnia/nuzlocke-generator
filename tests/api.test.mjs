@@ -124,6 +124,8 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   await send("order", { boxId: spare, before: boxId });
   await send("remove", { boxId: spare });
   assert.deepEqual(run.boxes.map((b) => b.name), ["Box 1", "Champs"]);
+  await send("update", { trainer: [{ key: "money", value: "500" }] });
+  assert.equal(run.trainer.money, "500");
   const scan = await post(path + "/analysis", { step: "Brock" });
   assert.equal(scan.matchups.length, 6);
   assert.ok(scan.matchups[0].deal[0].damage.max > 0);
@@ -602,6 +604,29 @@ test("a save from the games converts over HTTP and imports", async (t) => {
   for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
     await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));
   await assert.rejects(client.readGameSave(new Uint8Array(9)), (e) => e.status === 422);
+});
+
+test("a newer save updates a run over HTTP as one command", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/ruby.sav.gz", import.meta.url)));
+  let { run } = await client.importRun((await client.readGameSave(bytes)).file);
+  assert.equal((await client.readSaveUpdate(run.id, bytes)).command, undefined);
+  const [first, second] = run.members;
+  ({ run } = await client.command(run, { action: "set", member: first.id, field: "level", value: 9 }));
+  ({ run } = await client.command(run, { action: "remove", member: second.id }));
+  const { changed, added, missing, command } = await client.readSaveUpdate(run.id, bytes);
+  assert.deepEqual([changed[0].changes, added, missing], [["Lv. 9 → 60"], [second.name], []]);
+  ({ run } = await client.command(run, command));
+  assert.equal(run.members.find((m) => m.id === first.id).level, 60);
+  assert.equal(run.members.filter((m) => m.slot).length, 6);
+  assert.equal(run.members.find((m) => m.name === second.name).slot, second.slot);
+  // A plain batch works too, and anything unknown is refused.
+  ({ run } = await client.command(run, { action: "update", members: [{ id: first.id, values: { level: 61, notes: "Hi" } }] }));
+  assert.deepEqual([run.members[0].level, run.members[0].details.notes], [61, "Hi"]);
+  for (const bad of [{}, { members: [{ id: crypto.randomUUID(), values: { level: 2 } }] }, { members: [{ id: first.id }] }, { members: 3 }, { members: [{ id: first.id, values: { level: 2 }, base: "" }] }, { trainer: [{ key: "x", value: "1" }] }])
+    await assert.rejects(client.command(run, { action: "update", ...bad }), (e) => e.status >= 400 && e.status < 500, JSON.stringify(bad));
+  const other = await client.create({ title: "Other", game: "red" });
+  await assert.rejects(client.readSaveUpdate(other.run.id, bytes), (e) => e.status === 422);
 });
 
 test("Showdown teams read and write over HTTP", async (t) => {

@@ -8,6 +8,7 @@ import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
+import { valuesBase } from "./update.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
 
@@ -44,6 +45,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
+  update: ["boxes", "members", "added", "entries", "trainer"],
   remove: ["member", "boxId"],
   order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
@@ -141,6 +143,24 @@ export async function convertGame(bytes: Uint8Array, input: unknown, load: () =>
   }
   const { change, game: name, ...run } = save.read(boxes as Record<number, Place>);
   return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: save.boxes, file: encodeSave(createRun(change)) };
+}
+// What a newer save changes in a run that's already here, and the command that does it.
+export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>, plan: typeof import("./save-update.ts").planUpdate) {
+  if (run.customGame) throw new ApiError("A custom game can’t be updated from a save.", 422);
+  const { game } = (input ?? {}) as { game?: unknown };
+  const found = await convertGame(bytes, { ...(input as object), game: game ?? run.game }, load);
+  if (found.game !== run.game) throw new ApiError("This save is from another game than the run.", 422);
+  const save = decodeSave(found.file);
+  const { parts, ...summary } = plan(run, fromSave(save) as Create);
+  const { members, trainer, ...rest } = parts ?? {};
+  // Bases come from the run when the command is sent.
+  const command = parts && {
+    action: "update" as const,
+    ...rest,
+    ...(members && { members: members.map(({ id, values }) => ({ id, values })) }),
+    ...(trainer && { trainer: trainer.map(({ key, value }) => ({ key, value })) }),
+  };
+  return { ...summary, ...(command && { command }) };
 }
 export function newRun(input: unknown) {
   object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);
@@ -289,6 +309,23 @@ export function command(
         ...(input.link !== undefined && { link: input.link }),
       };
       return checked(edit as Change, run);
+    }
+    case "update": {
+      const list = (value: unknown) => {
+        if (value === undefined) return [];
+        if (!Array.isArray(value) || !value.every((x) => x && typeof x === "object")) throw new ApiError("Send each part of an update as a list.", 422);
+        return value as Record<string, unknown>[];
+      };
+      const members = list(input.members).map(({ id: key, values, ...rest }) => {
+        object(rest, []);
+        if (!values || typeof values !== "object") throw new ApiError("Supply each Pokémon's values.", 422);
+        return { id: member(key).id, values, base: valuesBase(run, key as string, values) };
+      });
+      const trainer = list(input.trainer).map(({ key, value, ...rest }) => {
+        object(rest, []);
+        return { key, value, base: run.trainerVersions?.[key as TrainerKey] ?? "" };
+      });
+      return submit({ ...(input.members !== undefined && { members }), ...(input.trainer !== undefined && { trainer }) });
     }
     case "duplicate":
       if (run.members.length >= maxRoster) throw new ApiError("Roster full.", 409);
