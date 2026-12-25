@@ -113,6 +113,15 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   await send("box", { name: "Champs", boxId, style: { background: "sky", inheritFrom: "Champs" } });
   const { id: other } = await send("add", { species: "Eevee", destination: boxId });
   await send("set", { member: other, field: "slot", value: "party" });
+  const { id: twin } = await send("duplicate", { member: other });
+  await send("order", { member: twin, before: member });
+  assert.deepEqual([run.members.find((m) => m.id === twin).slot, run.members[0].slot], [1, 2]);
+  await send("remove", { member: twin });
+  await post(path + "/commands", { revision: run.revision, action: "remove", member: twin }, 404);
+  const { id: spare } = await send("box", { name: "Spare" });
+  await send("order", { boxId: spare, before: boxId });
+  await send("remove", { boxId: spare });
+  assert.deepEqual(run.boxes.map((b) => b.name), ["Box 1", "Champs"]);
   const scan = await post(path + "/analysis", { step: "Brock" });
   assert.equal(scan.matchups.length, 6);
   assert.ok(scan.matchups[0].deal[0].damage.max > 0);

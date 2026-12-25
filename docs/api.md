@@ -292,6 +292,9 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
+| remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
+| order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |
 | reverse | `ref` is an accepted edit ID in this run. Undo consumes the reference. Reverse the returned edit ID to redo. Overlapping changes can block a reversal. |
 
 Example for a guided catch after reading the run and the guide.

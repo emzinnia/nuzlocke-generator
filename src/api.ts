@@ -42,6 +42,9 @@ export const actions = {
   add: ["species", "level", "destination"],
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
+  duplicate: ["member"],
+  remove: ["member", "boxId"],
+  order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
   log: ["entry"],
   reverse: ["ref"],
@@ -264,6 +267,21 @@ export function command(
         ...(input.link !== undefined && { link: input.link }),
       };
       return checked(edit as Change, run);
+    }
+    case "duplicate":
+      if (run.members.length >= maxRoster) throw new ApiError("Roster full.", 409);
+      return submit({ member: member(input.member).id });
+    case "remove":
+    case "order": {
+      if ((input.member === undefined) === (input.boxId === undefined))
+        throw new ApiError("Give a member or a boxId.");
+      const before = kind === "order" && { before: input.before ?? null };
+      if (input.member !== undefined)
+        return submit({ ...before, base: member(input.member).versions.slot });
+      const box = run.boxes.find((b) => b.id === input.boxId);
+      if (!box) throw new ApiError("Unknown box.", 404);
+      if (box.id === "0") throw new ApiError("The first box stays first.", 422);
+      return submit({ ...before, base: box.version });
     }
     case "moves": {
       const m = member(input.member);

@@ -298,6 +298,12 @@
               <label>Background<select id="box-background"></select></label>
               <label>Inherit from<select id="box-style"></select></label>
               <label hidden>Image URL<input id="box-url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off" /></label>
+              <div id="box-actions" hidden>
+                <button type="button" id="box-up">Move up</button>
+                <button type="button" id="box-down">Move down</button>
+                <button type="button" id="delete-box">Delete box</button>
+                <small role="status"></small>
+              </div>
               <div class="form-actions">
                 <button type="button">Cancel</button>
                 <button type="submit" class="primary">Create box</button>
@@ -323,6 +329,13 @@
                 <img id="member-icon" alt="" />
                 <div><h3 id="species"></h3><div id="member-types"></div></div>
                 <span id="member-dex" aria-label="National Dex number"></span>
+                <button type="button" id="copy-member" aria-label="Copy Pokémon" data-tooltip>
+                  <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 4V3H5a2 2 0 0 0-2 2v8h1"/></svg>
+                </button>
+                <button type="button" id="delete-member" aria-label="Delete Pokémon" data-tooltip>
+                  <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8.5 8.5v5m3-5v5"/></svg>
+                  <span hidden>Delete</span>
+                </button>
               </div>
               <div class="member-basics">
                 <div class="profile-row">

@@ -404,8 +404,16 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
         return "stale";
           if (edit.action !== "create") {
             if (!current) return "invalid";
-            if (!edit.action && !memberById(current, edit.member))
-              return known.some((r) => r.id === edit.member) ? "conflict" : "invalid";
+            if (!edit.action && !memberById(current, edit.member)) {
+              // An edit to a Pokémon someone deleted needs review. One to an unknown ID is a mistake.
+              if (known.some((r) => r.id === edit.member)) return "conflict";
+              const { rows } = await client.query(
+                `SELECT 1 FROM edits WHERE run=$1 AND body::json->>'action'='remove'
+                 AND body::json->>'member'=$2 LIMIT 1`,
+                [current.id, edit.member],
+              );
+              return rows.length ? "conflict" : "invalid";
+            }
             if (edit.action === "reverse") {
               const { rows } = await client.query(
                 "SELECT patch FROM reversals WHERE id=$1 AND run=$2",

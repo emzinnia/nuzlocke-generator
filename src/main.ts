@@ -1,3 +1,4 @@
+import { rosterGroups } from "./spreadsheet.ts";
 import { find } from "./editor-dom.ts";
 import { rosterController } from "./roster-controller.ts";
 import { editorDialogs } from "./editor-dialogs.ts";
@@ -10,7 +11,7 @@ import { journeyGuide } from "./red/guide.ts";
 import "./ui/tooltip.ts";
 import { pokemonSuggestions } from "./pokemon-suggestions.ts";
 import { pokemonDetails } from "./pokemon-details.ts";
-import { maxLevel, maxName } from "./utils/pokemon.ts";
+import { maxLevel, maxName, maxRoster } from "./utils/pokemon.ts";
 import { sidebar } from "./sidebar.ts";
 import { addPokemon } from "./add-pokemon.ts";
 import { themeSettings } from "./ui/theme.ts";
@@ -227,6 +228,8 @@ function display(next: View) {
       else if (document.activeElement !== input && input.value !== value) input.value = value;
     }
 
+    find<HTMLButtonElement>("#copy-member").disabled = view.run.members.length >= maxRoster;
+    if (member.id !== previous?.members[oldSelection]?.id) askRemoval(false);
     find<HTMLButtonElement>("#down").disabled = member.level <= 1;
     find<HTMLButtonElement>("#up").disabled = member.level >= Number(level.max);
   }
@@ -321,6 +324,31 @@ for (const [key, input] of fields) {
 find("#member-form").onsubmit = (e) => e.preventDefault();
 find("#up").onclick = () => update("level", view.run.members[selected].level + 1);
 find("#down").onclick = () => update("level", view.run.members[selected].level - 1);
+const remove = find<HTMLButtonElement>("#delete-member");
+function askRemoval(asking: boolean) {
+  remove.querySelector("svg")!.toggleAttribute("hidden", asking);
+  remove.querySelector("span")!.hidden = !asking;
+  remove.classList.toggle("asking", asking);
+  remove.ariaLabel = asking ? "Confirm delete" : "Delete Pokémon";
+}
+remove.onblur = () => askRemoval(false);
+remove.onclick = () => {
+  if (!remove.classList.contains("asking")) return askRemoval(true);
+  askRemoval(false);
+  const { id, versions } = view.run.members[selected];
+  // Stay in the same place, on the next one along.
+  const group = rosterGroups(view.run).find((g) => g.members.some((m) => m.id === id))!.members;
+  const at = group.findIndex((m) => m.id === id);
+  const next = group[at + 1] ?? group[at - 1];
+  if (next) roster.select(next.id);
+  client.change({ action: "remove", id: crypto.randomUUID(), runId: view.run.id, member: id, base: versions.slot });
+};
+find("#copy-member").onclick = () => {
+  const id = crypto.randomUUID();
+  if (!client.change({ action: "duplicate", id, runId: view.run.id, member: view.run.members[selected].id })) return;
+  selectMember(id);
+  roster.reveal(id);
+};
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
 const library = manager(() => client, display, edits.local);

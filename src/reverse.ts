@@ -16,6 +16,8 @@ type Part = {
   section?: "details" | "versions" | "trainer" | "trainerVersions";
   from: unknown;
   to: unknown;
+  // Where a restored row goes back.
+  at?: number;
 };
 export type Patch = { parts: Part[]; activity?: Run["activity"][number]; remove?: boolean };
 export type Reverse = { action: "reverse"; id: string; runId: string; ref: string; patch: Patch };
@@ -38,10 +40,19 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       if (!equal(a, b)) parts.push({ ...path, key, from: a, to: b });
     }
   }
-  function row(table: Table, id: string) {
+  function row(table: Table, id: string, keep = false) {
     const from = after[table]?.find((x) => x.id === id) ?? null;
     const to = before![table]?.find((x) => x.id === id) ?? null;
-    if (!equal(from, to)) parts.push({ table, id, from, to });
+    const list = (to ? before : after)![table];
+    const at = keep && !(from && to) ? { at: list!.findIndex((x) => x.id === id) } : {};
+    if (!equal(from, to)) parts.push({ table, id, from, to, ...at });
+  }
+  // A position is the row that follows. Rows elsewhere in the list can change freely.
+  function position(table: "members" | "boxes", id: string) {
+    const next = (run: Run) => run[table][run[table].findIndex((x) => x.id === id) + 1]?.id ?? null;
+    const from = next(after),
+      to = next(before!);
+    if (from !== to) parts.push({ table, id, key: "next", from, to });
   }
   function member(id: string) {
     const a = memberById(after, id),
@@ -58,7 +69,22 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       });
     }
   }
-  if ("member" in edit) {
+  if ("action" in edit && edit.action === "duplicate") row("members", edit.id, true);
+  else if ("action" in edit && edit.action === "remove") {
+    if ("member" in edit) {
+      row("members", edit.member, true);
+      const kept = new Map(after.journal?.map((e) => [e.id, e]));
+      for (const e of before.journal ?? []) if (kept.get(e.id) !== e) row("journal", e.id, true);
+    } else {
+      row("boxes", edit.boxId, true);
+      for (const m of before.members) if (m.box === edit.boxId) member(m.id);
+    }
+  } else if ("action" in edit && edit.action === "order") {
+    if ("boxId" in edit) position("boxes", edit.boxId);
+    else if (memberById(before, edit.member)?.slot) {
+      for (const m of before.members) if (m.slot) member(m.id);
+    } else position("members", edit.member);
+  } else if ("member" in edit) {
     member(edit.member);
     if ("field" in edit && edit.field === "cause") {
       const entry = after.journal?.findLast((e) => e.deaths?.includes(edit.member));
@@ -114,8 +140,19 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
         if (!equal(list[index], from)) return;
         const copy = [...list];
         if (to === null) copy.splice(index, 1);
-        else if (index < 0) copy.push(structuredClone(to) as (typeof copy)[number]);
+        else if (index < 0) copy.splice(part.at ?? copy.length, 0, structuredClone(to) as (typeof copy)[number]);
         else copy[index] = structuredClone(to) as (typeof copy)[number];
+        Object.assign(next, { [table]: copy });
+        structural = true;
+        continue;
+      }
+      if (key === "next") {
+        if (index < 0 || (list[index + 1]?.id ?? null) !== from) return;
+        const copy = [...list];
+        const [moved] = copy.splice(index, 1);
+        const place = to === null ? copy.length : copy.findIndex((x) => x.id === to);
+        if (place < 0) return;
+        copy.splice(place, 0, moved);
         Object.assign(next, { [table]: copy });
         structural = true;
         continue;

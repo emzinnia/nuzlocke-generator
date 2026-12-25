@@ -290,3 +290,21 @@ test("custom games and rules sync independently and replay after restart", t => 
   assert.equal(db.state.customGame, undefined);
   assert.deepEqual(db.state.rules, rules);
 });
+
+test("a late edit to a deleted Pokémon conflicts, even after a restart, while unknown IDs stay invalid", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "nuz-remove-"));
+  const path = join(dir, "db");
+  let run = openRun(path);
+  t.after(() => {
+    run.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const remove = { action: "remove", id: crypto.randomUUID(), runId: "red", member: "pikachu", base: "" };
+  assert.equal(run.submit(remove), "accepted");
+  assert.equal(run.submit(edit("level", 9, "pikachu")), "conflict");
+  assert.equal(run.submit(edit("level", 9, crypto.randomUUID())), "invalid");
+  run.close();
+  run = openRun(path);
+  assert.equal(run.state.members.length, 5);
+  assert.equal(run.submit(edit("level", 9, "pikachu")), "conflict");
+});
