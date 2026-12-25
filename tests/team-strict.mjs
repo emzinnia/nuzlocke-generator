@@ -64,10 +64,10 @@ test("Red strict mode filters the editor offline, syncs, and preserves hidden va
   await b.getByRole("button", { name: "Edit Fly", exact: true }).waitFor();
   await a.click("#add-pokemon");
   const popup = a.locator("#pokemon-dialog");
-  await popup.getByRole("searchbox").fill("Seedot");
+  await popup.getByRole("searchbox", { name: "Search Pokémon" }).fill("Seedot");
   await popup.getByText("No Pokémon found").waitFor();
   assert.ok(await a.locator("#custom-species").isHidden());
-  await popup.getByRole("searchbox").fill("Eevee");
+  await popup.getByRole("searchbox", { name: "Search Pokémon" }).fill("Eevee");
   await popup.getByRole("button", { name: "Eevee" }).click();
   await a.click("#evolve");
   assert.equal(await a.locator("#evolutions button").count(), 3);

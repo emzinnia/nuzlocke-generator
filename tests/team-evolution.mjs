@@ -19,7 +19,7 @@ test("evolve updates the portrait, box sprite, branch and custom choices across 
   await named(p, "Pip");
   await level(p, 3);
   await p.locator("#add-pokemon").click();
-  await p.getByRole("searchbox").fill("Eevee");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Eevee");
   await choose("Eevee");
   assert.equal(await p.locator("#member-types").innerText(), "Normal");
   assert.equal(await p.locator('#profile [name=type2]').evaluate(el => el.placeholder), "");

@@ -121,8 +121,8 @@ test("custom games start empty, reuse their base and roster, and export their ru
   await p.locator("#new-rule").fill("No gifts\nOne trade");
   await tab("Pokémon").click();
   await click("add-pokemon");
-  await p.getByRole("searchbox").fill("Sprigatito");
-  await p.getByRole("searchbox").press("Enter");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Sprigatito");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).press("Enter");
   await named(p, "Sprigatito");
   await tab("Met").click();
   assert.equal(await p.locator('[name=origin]').getAttribute("placeholder"), "Unbound");
@@ -161,7 +161,7 @@ test("custom games start empty, reuse their base and roster, and export their ru
   await tab("Pokémon").click();
   await named(p, "Sprigatito");
   await click("add-pokemon");
-  await p.getByRole("searchbox").fill("Sprigatito");
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Sprigatito");
   assert.equal(await p.locator("#pokemon-results button").count(), 0);
   await p.getByLabel("Include Pokémon after Gen III").check();
   await p.locator("#pokemon-results button").waitFor();
