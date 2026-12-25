@@ -191,6 +191,8 @@ The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](h
 
 The 60 × 60 Tera icons include two custom composites. Shadow combines facets from Dark, Ghost and Dragon around a violet eye. Stellar uses Electric, Grass, Ice, Water, Dragon and Psychic around a four-point sparkle. Both are bundled for offline use.
 
+The 60 × 60 type icons in `src/assets/icons/types` are the small Scarlet and Violet icons from [PokeAPI/sprites at d7b009d](https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/types/generation-ix/scarlet-violet/small), copied unchanged and renamed by type. Image contents are copyright The Pokémon Company. The Shadow icon was drawn for this project.
+
 The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 1,025 base species in `data/core/pokemon.json` and matching form and shiny icons. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
 `reference/` holds credits, image records, game tables and save fixtures from commit `38026eff`. The tables preserve the old project's values, including any gaps or defaults. The Gen 3 item IDs use [Bulbapedia's GBA item index](https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_(GBA)). The editor reads the species and evolution lists and uses the reference tables for optional suggestions.

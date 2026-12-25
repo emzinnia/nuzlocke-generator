@@ -275,6 +275,15 @@ test("Types share one field that follows defaults, custom values and an empty se
   };
   assert.equal(await first.getAttribute("placeholder"), "Normal");
   assert.equal(await second.getAttribute("placeholder"), "Flying");
+  await second.click();
+  // Every listed type has its own icon, including Shadow and Stellar.
+  const icons = await p.locator(".completions:popover-open [role=option]").evaluateAll((rows) =>
+    rows.map((row) => [row.ariaLabel, row.querySelector("img")?.src]).filter(([name]) => name !== "None"),
+  );
+  assert.ok(icons.some(([name]) => name === "Stellar"));
+  assert.ok(icons.every(([, src]) => src));
+  assert.equal(new Set(icons.map(([, src]) => src)).size, icons.length);
+  await second.press("Escape");
   await pick(first, "Dark");
   await pick(second, "Electric");
   assert.equal(await color(first), "#695649");
