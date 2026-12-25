@@ -53,6 +53,9 @@ export const fonts = {
   Rounded: "'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif",
 };
 export const layouts = ["Grid", "Rows", "Soul Link"] as const;
+// Parts of the run drawn around the team. Soul Link leaves them out.
+export const sections = ["trainer", "badges", "record", "rules"] as const;
+export type Section = (typeof sections)[number];
 export type Theme = {
   design: string;
   background: string;
@@ -69,6 +72,8 @@ export type Theme = {
   fields: CardField[];
   detail: string;
   css: string;
+  // Styles saved before beta.71 have none.
+  sections?: Section[];
 };
 
 export const classic: Theme = {
@@ -86,6 +91,7 @@ export const classic: Theme = {
   fields: ["nickname", "level", "mvp"],
   detail: "",
   css: "",
+  sections: [],
 };
 export const presets: Theme[] = [classic];
 
@@ -160,14 +166,18 @@ export function isTheme(input: unknown): input is Theme {
     typeof t.detail === "string" &&
     t.detail.length <= 160 &&
     typeof t.css === "string" &&
-    t.css.length <= 16000
+    t.css.length <= 16000 &&
+    (t.sections === undefined ||
+      (Array.isArray(t.sections) &&
+        t.sections.every((name) => sections.includes(name)) &&
+        new Set(t.sections).size === t.sections.length))
   );
 }
 
 // Beta.24 stored one detail line. Treat simple field tokens as selections
 // and keep composed text as an independent custom line.
 export function readTheme(input: unknown): Theme | undefined {
-  if (isTheme(input)) return input;
+  if (isTheme(input)) return { ...classic, ...input };
   if (!input || typeof input !== "object" || "fields" in input) return;
   const { level, dex, ...old } = input as Record<string, unknown>;
   if (typeof level !== "boolean" || typeof dex !== "boolean") return;
@@ -180,7 +190,7 @@ export function readTheme(input: unknown): Theme | undefined {
     fields.push(field);
     old.detail = "";
   }
-  const t = { ...old, fields };
+  const t = { ...classic, ...old, fields };
   return isTheme(t) ? t : undefined;
 }
 

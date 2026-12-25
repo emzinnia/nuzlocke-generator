@@ -1,16 +1,8 @@
 import { autocomplete } from "./ui/autocomplete.ts";
-import { trainerFields, portraits, validTrainerField, type TrainerKey } from "./trainer.ts";
+import { trainerFields, validTrainerField, type TrainerKey } from "./trainer.ts";
+import { portraitChoices as choices, trainerPortrait } from "./trainer-portraits.ts";
 import type { Run } from "./run.ts";
 import type { Client } from "./sync.ts";
-
-const images = import.meta.glob<string>(
-  "./img/{brendan,dawn,ethan,leaf,lyra,may,moon,nate,red,rosa}.jpg",
-  { eager: true, import: "default" },
-);
-const choices = portraits.map((value) => ({
-  value,
-  icon: images["./img/" + value.toLowerCase() + ".jpg"],
-}));
 
 export function trainerPanel(client: () => Client) {
   const portrait = document.querySelector<HTMLButtonElement>("#trainer-portrait")!;
@@ -25,9 +17,8 @@ export function trainerPanel(client: () => Client) {
   let run: Run;
   let approved = "";
   function preview(value: string) {
-    const local = choices.find((c) => c.value.toLowerCase() === value.toLowerCase());
     // Shared and imported URLs should not contact a third party on their own.
-    const src = local?.icon || (value === approved ? value : "");
+    const src = trainerPortrait(value) || (value === approved ? value : "");
     const remote = !!value && !src;
     portrait.querySelector("span")!.hidden = !remote;
     portrait.querySelector("svg")!.style.display = remote ? "none" : "";

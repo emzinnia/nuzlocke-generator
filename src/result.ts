@@ -191,7 +191,7 @@ async function benchStrip(
   }
 }
 
-const original = (theme: Theme) => JSON.stringify(theme) === JSON.stringify(classic);
+const original = (theme: Theme) => JSON.stringify({ ...classic, ...theme }) === JSON.stringify(classic);
 async function themedPng(run: Run, theme: Theme, duo?: Duo) {
   const { canvas } = await themedPortrait(run, theme, duo);
   return new Promise<Blob>((resolve, reject) =>
@@ -269,6 +269,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
           run.game,
           run.customGame,
           run.trainer,
+          run.rules,
           visibleParty(members),
           run.journal,
           duo && [duo.mine, duo.name, duo.run.title, duo.run.game, duo.run.customGame, duo.run.members, duo.run.journal, duo.run.boxes],

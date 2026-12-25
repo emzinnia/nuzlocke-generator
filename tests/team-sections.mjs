@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fixture, synced } from "./browser-fixture.mjs";
+
+test("trainer, badges, record and rules join the image, undo, sync and leave Classic untouched", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  const size = (page, theme) => page.evaluate(async (theme) => {
+    const { width, height } = await createImageBitmap(await window.nuzlocke.v1.png(theme));
+    return [width, height];
+  }, theme);
+  const hash = (theme) => p.evaluate(async (theme) => {
+    const bytes = await crypto.subtle.digest("SHA-256", await (await window.nuzlocke.v1.png(theme)).arrayBuffer());
+    return Array.from(new Uint8Array(bytes)).join();
+  }, theme);
+  const plain = await hash();
+  await p.locator("#style-tab").click();
+  const box = (name) => p.locator("#image-sections").getByLabel(name);
+  await box("Rules").check();
+  await box("Trainer").check();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().current.sections), ["trainer", "rules"]);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().style?.sections?.length === 2);
+  const some = await hash();
+  assert.notEqual(some, plain);
+  const [width, height] = await size(p);
+  assert.equal(width, 1440);
+  assert(height >= 1080, String(height));
+  await p.locator("header #undo").click();
+  assert.equal(await box("Trainer").isChecked(), false);
+  assert.equal(await box("Rules").isChecked(), true);
+  await p.locator("header #redo").click();
+  assert.equal(await box("Trainer").isChecked(), true);
+
+  // The image is opaque to its last row, with no sliver from a fractional height.
+  assert.equal(await p.evaluate(async () => {
+    const image = await createImageBitmap(await window.nuzlocke.v1.png());
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    return ctx.getImageData(5, image.height - 1, 1, 1).data[3];
+  }), 255);
+  // Changing the rules redraws them, and a long list makes the image taller instead of cutting it off.
+  const image = p.locator("#portrait canvas, canvas[data-design]").first();
+  await p.evaluate(() => window.nuzlocke.v1.command({
+    action: "rules",
+    rules: { enabled: ["faint"], notes: Array.from({ length: 30 }, (_, i) => `Custom rule ${i} with enough words to wrap <b>&`).join("\n") },
+  }));
+  await p.waitForFunction((h) => document.querySelector("canvas[data-design]").height > h + 300, height);
+  assert.equal(await image.getAttribute("role"), "img");
+
+  // Soul Link draws two teams, so these don't apply there.
+  await p.evaluate(() => window.nuzlocke.v1.setTheme({ ...window.nuzlocke.v1.themes().current, layout: "Soul Link" }));
+  assert.equal(await p.locator("#image-sections").isVisible(), false);
+  await p.locator("#reset-style").click();
+  assert.equal(await box("Rules").isChecked(), false);
+  assert.equal(await hash(), plain);
+});

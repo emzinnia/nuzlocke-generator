@@ -254,6 +254,14 @@ if (ask) await mine.command(current, { action: "set", member: ask.member, field:
 
 **Losses.** A pair's `status` is `alive`, `match-loss` (the partner died and this Pokémon hasn't), `partner-to-match` (the reverse) or `lost`. Nothing dies automatically. To match a loss, set `slot` to a Dead box, then set `cause`. If there's no Dead box, use `box` with `assign`. Status compares the two runs as they are now, so undoing a death clears it.
 
+<a id="image-sections"></a>**Image sections.** The style's `sections` lists the parts of the run to draw around the team: `trainer`, `badges`, `record` and `rules`, in any order. Older styles have none, and `[]` removes them.
+
+```js
+await api.command(run, { action: "style", style: { sections: ["trainer", "badges", "rules"] } });
+```
+
+Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges needs a guided game. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.record` or `.rules`.
+
 **Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
 
 ```js
@@ -276,7 +284,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. |
-| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail` and `css`. Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
+| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css` and [`sections`](#image-sections). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
 | add | `species`, optional numeric `level` and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |

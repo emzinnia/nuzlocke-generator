@@ -449,3 +449,108 @@
 .rows .numbers b {
   font-size: 20px;
 }
+
+/* Optional parts of the run around the team. The image grows to fit them. */
+.result.sections {
+  height: auto;
+  min-height: 1080px;
+}
+.sections:not(.expanded) .party {
+  flex: 1 0 auto;
+  grid-auto-rows: 390px;
+  grid-template-rows: none;
+}
+.sections:not(.expanded).rows .party {
+  grid-auto-rows: 250px;
+}
+.about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+}
+.trainer {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 100%;
+}
+.trainer-portrait {
+  width: 108px;
+  height: 108px;
+  flex: none;
+  object-fit: cover;
+  object-position: top;
+  border-radius: var(--radius);
+}
+.trainer-name {
+  font-size: 40px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.trainer-title {
+  font-size: 28px;
+  font-weight: normal;
+  opacity: 0.75;
+}
+.trainer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  margin-top: 8px;
+  font-size: 25px;
+}
+.trainer-facts span,
+.record span {
+  opacity: 0.7;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  /* Eight to a line, so Johto's and Kanto's badges stack. */
+  max-width: 578px;
+}
+.badge {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+.badge.unearned {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 48px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.record b {
+  font-size: 34px;
+}
+.rules {
+  padding-top: 26px;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  font-size: 25px;
+  line-height: 1.35;
+}
+.rules-title {
+  font-size: 28px;
+  font-weight: bold;
+}
+.rules ul {
+  columns: 2;
+  column-gap: 48px;
+  margin: 12px 0 0;
+  padding: 0 0 0 26px;
+}
+.rules li {
+  break-inside: avoid;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
