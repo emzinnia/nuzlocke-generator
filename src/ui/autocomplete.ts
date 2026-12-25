@@ -23,6 +23,7 @@ export function autocomplete(
   list.className = "completions";
   list.ariaLabel = (name || input.labels?.[0]?.textContent || input.name) + " suggestions";
   list.id = "completions-" + sequence++;
+  list.dataset.field = input.name;
   list.popover = "manual";
   input.autocomplete = "off";
   if (input instanceof HTMLInputElement) input.role = "combobox";
