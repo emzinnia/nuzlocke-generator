@@ -25,3 +25,4 @@ import "./team-share.mjs";
 import "./team-v1-import.mjs";
 import "./team-sections.mjs";
 import "./team-roster-actions.mjs";
+import "./team-showdown.mjs";

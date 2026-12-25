@@ -118,7 +118,7 @@ v2 · [save-format.md](../docs/save-format.md), [save.ts](../src/save.ts), [mana
 | D11 | Merge a new save dump by identity or replace the roster | Missing | Preserve manual edits on matched Pokémon and avoid duplicating the starter on repeat imports. |
 | D12 | Assign party and PC boxes to statuses before import | Missing | No drag-and-drop mapping for incoming boxes. |
 | D13 | Restore game, trainer, badges and extra Pokémon data from a game save | Missing | No parser-to-run mapping. Retain the source game's badge set and imported detail fields. |
-| D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Missing | No set parser or preview. Production sends overflow past six to storage. |
+| D14 | Paste a Showdown team, pick Gen I–IX, preview and import | Full | Paste, preview and add, using the run's own generation. A full party spills into the first box. The party also copies back out as Showdown text. |
 
 ### Game and rules
 

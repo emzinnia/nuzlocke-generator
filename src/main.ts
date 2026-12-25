@@ -1,3 +1,4 @@
+import { showdownDialog } from "./showdown-dialog.ts";
 import { rosterGroups } from "./spreadsheet.ts";
 import { find } from "./editor-dom.ts";
 import { rosterController } from "./roster-controller.ts";
@@ -144,6 +145,18 @@ const showAdd = addPokemon(
     return true;
   },
 );
+
+showdownDialog({
+  run: () => view.run,
+  add: ({ species, name, level, details }, destination) => {
+    const id = crypto.randomUUID();
+    return client.change({ action: "add", id, runId: view.run.id, species, name, level, details, destination }) ? id : undefined;
+  },
+  select: (id) => {
+    selectMember(id);
+    roster.reveal(id);
+  },
+});
 
 function selectMember(id: string) {
   editor.roster();

@@ -15,7 +15,7 @@ import {
   type Entry,
 } from "./journey.ts";
 import { moveBase, validMoves, type MoveValues } from "./moves.ts";
-import { validDetails } from "./profile.ts";
+import { validDetails, type Details } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
 import { maxRoster, validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, validCustomGame, type Game, type CustomGame } from "./games.ts";
@@ -68,6 +68,8 @@ export type Change =
       species: string;
       destination: string;
       level?: number;
+      name?: string;
+      details?: Details;
     }
   | {
       action: "box";
@@ -218,6 +220,8 @@ export function validChange(change: Change) {
       isUUID(change.id) &&
       validName(change.species) &&
       (change.level === undefined || isLevel(change.level)) &&
+      (change.name === undefined || validName(change.name)) &&
+      (change.details === undefined || (validDetails(change.details) && !change.details.linkedId)) &&
       (change.destination === "party" || change.destination === "0" || isUUID(change.destination))
     );
   }
@@ -464,10 +468,11 @@ function applyChange(run: Run, change: Exclude<Change, Reverse>) {
     run.members.push({
       id,
       species,
-      name: species,
+      name: change.name ?? species,
       level: change.level ?? 1,
       slot,
       ...(box !== "0" ? { box } : {}),
+      ...(change.details && Object.keys(change.details).length && { details: { ...change.details } }),
       versions: { name: "", level: "", slot: "", species: "" },
     });
     record(run, id, species + " → " + place(run, slot || box));

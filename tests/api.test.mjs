@@ -588,3 +588,15 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
   await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
 });
+
+test("Showdown teams read and write over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Paste", game: "emerald" });
+  const { pokemon, skipped } = await client.readTeam(run.id, "Mud (Marshtomp) @ Oran Berry\nLevel: 18\n- Mud Shot\n\nNobody");
+  assert.equal(skipped.length, 1);
+  const [{ notes, ...set }] = pokemon;
+  ({ run } = await client.command(run, { action: "add", ...set }));
+  assert.equal(run.members.at(-1).details.item, "Oran Berry");
+  assert.match(await client.writeTeam(run.id), /Mud \(Marshtomp\) @ Oran Berry\nLevel: 18\n- Mud Shot/);
+  await assert.rejects(client.readTeam(run.id, 4), (e) => e.status === 422);
+});
