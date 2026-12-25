@@ -106,7 +106,16 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await a.locator("#style-options [name=layout]").selectOption("Soul Link");
   await a.locator('#stage canvas[aria-label*="Theirs: Puddle Lv. 5, Cookie"]').waitFor();
   assert.deepEqual(await corners(a), [0, 255, 0, 255]);
+  // Clicking the partner's side opens the Pokémon linked to the one there.
   await a.locator("#editor-tabs").getByText("Pokémon", { exact: true }).click();
+  await mon(a, "Fern").click();
+  const image = await a.locator("#stage canvas").boundingBox();
+  const pip = a.locator("#picker [aria-pressed=true][data-label=Pip]");
+  for (let y = 0.2; y < 0.9 && !(await pip.count()); y += 0.05) {
+    await a.mouse.click(image.x + image.width * 0.7, image.y + image.height * y);
+    await a.waitForTimeout(60);
+  }
+  assert.equal(await pip.count(), 1);
 
   // Losing Pip asks the other player, whose run changes only when they agree.
   await a.locator("#stop").selectOption("Brock");

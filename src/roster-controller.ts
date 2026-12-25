@@ -80,5 +80,15 @@ export function rosterController(client: () => Client, selectMember: (id: string
     picker, show,
     select(id: string) { selectedId = id; },
     reveal(id: string) { buttons.get(id)?.scrollIntoView({ block: "nearest" }); },
+    // Open its box and scroll the boxes to it, leaving the rest of the page in place.
+    showInBoxes(id: string) {
+      const button = buttons.get(id);
+      const list = button?.closest("#picker");
+      if (!button || !list) return;
+      button.closest("details")!.open = true;
+      const [row, area] = [button.getBoundingClientRect(), list.getBoundingClientRect()];
+      if (row.top < area.top) list.scrollTop -= area.top - row.top;
+      else if (row.bottom > area.bottom) list.scrollTop += row.bottom - area.bottom;
+    },
   };
 }

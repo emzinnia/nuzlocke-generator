@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.69",
+    notes: [
+      "Click or tap a Pokémon in the result to open it in the editor, including Champs, boxed and fallen ones.",
+      "The editor opens its box and scrolls to it if it's out of sight. Dragging still moves the image.",
+      "In a Soul Link layout, clicking your partner's Pokémon opens the one linked to it.",
+    ],
+  },
+  {
     version: "2.0.0-beta.68",
     notes: [
       "In a Soul Link, first catches from the same area now link by themselves. Clear or change Linked to if you'd rather pair them another way.",
