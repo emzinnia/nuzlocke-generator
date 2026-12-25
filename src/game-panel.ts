@@ -8,7 +8,10 @@ import {
   ruleLabels,
   packages,
   applyPackage,
+  maxWording,
   packageFor,
+  ruleText,
+  withWording,
   type Rules,
 } from "./rulesets.ts";
 import type { Run } from "./run.ts";
@@ -81,7 +84,7 @@ export function gamePanel(client: () => Client) {
     const lines = [
       ...pack.enabled
         .filter((key) => !schemaFor(run)?.hiddenRules.includes(key))
-        .map((key) => ruleLabels[key]),
+        .map((key) => run.rules?.wording?.[key] ?? ruleLabels[key]),
       ...pack.clauses.map((c) => c.text),
     ];
     preview.querySelector("ul")!.replaceChildren(
@@ -105,10 +108,74 @@ export function gamePanel(client: () => Client) {
     picker.focus({ preventScroll: true });
   };
 
+  // A checkbox with the rule's text, which the pencil lets you reword.
+  function ruleRow(key: keyof typeof ruleLabels | number) {
+    const row = document.createElement("div");
+    row.className = "rule";
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    const text = document.createElement("span");
+    text.id = "rule-text-" + key;
+    label.append(input, text);
+    const reword = document.createElement("button");
+    reword.type = "button";
+    reword.ariaLabel = "Reword rule";
+    reword.setAttribute("aria-describedby", text.id);
+    reword.dataset.tooltip = "";
+    reword.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 13 .6-2.9L11 2.7l2.3 2.3-7.4 7.4z"/></svg>';
+    reword.onclick = () => {
+      const source = run;
+      const before = source.rules ?? classicRules;
+      const field = document.createElement("textarea");
+      field.rows = 1;
+      field.maxLength = maxWording;
+      field.value = ruleText(before, key);
+      field.ariaLabel = "Wording";
+      field.placeholder = "Leave blank for the usual wording";
+      const old = field.value;
+      row.dataset.editing = "";
+      label.after(field);
+      field.focus();
+      field.select();
+      let closed = false;
+      const close = (save: boolean, refocus: boolean) => {
+        if (closed) return;
+        closed = true;
+        field.remove();
+        delete row.dataset.editing;
+        if (refocus) reword.focus();
+        if (save && field.value !== old && run.id === source.id) {
+          // Someone else's edit while typing makes this a conflict to settle, not a lost change.
+          change(source, withWording(before, key, field.value));
+        }
+      };
+      field.onkeydown = (event) => {
+        if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+        event.preventDefault();
+        close(event.key === "Enter", true);
+      };
+      field.onblur = () => close(true, false);
+    };
+    row.append(label, reword);
+    const show = (current: Rules) => {
+      text.textContent = ruleText(current, key);
+    };
+    return { row, input, show };
+  }
+  let clauses: ReturnType<typeof ruleRow>[] = [];
+  const reset = document.getElementById("reset-rules")!;
+  reset.onclick = () => {
+    change(run, structuredClone(classicRules));
+    picker.focus({ preventScroll: true });
+  };
+
   function showPackage(current: Rules) {
     const pack = packageFor(current);
     const checked = current.preset?.clauses ?? [];
     const changed =
+      !!current.wording ||
       current.enabled.length !== pack.enabled.length ||
       current.enabled.some((key) => !pack.enabled.includes(key)) ||
       checked.length !== pack.defaults.length ||
@@ -118,32 +185,26 @@ export function gamePanel(client: () => Client) {
     picker.value = changed ? "" : pack.name;
     preview.hidden = true;
     active.hidden = false;
+    reset.hidden = pack === packages[0] && !changed && !current.notes;
     if (extras.dataset.name !== pack.name) {
       extras.dataset.name = pack.name;
-      extras.replaceChildren(
-        ...pack.clauses.map(({ text, index }) => {
-          const label = document.createElement("label");
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.value = String(index);
-          input.onchange = () => {
-            const clauses = [...extras.querySelectorAll<HTMLInputElement>("input:checked")].map(
-              (e) => Number(e.value),
-            );
-            change(run, { ...run.rules!, preset: { name: pack.name, clauses } });
-          };
-          label.append(input, text);
-          return label;
-        }),
-      );
+      clauses = pack.clauses.map(({ index }) => {
+        const clause = ruleRow(index);
+        clause.input.value = String(index);
+        clause.input.onchange = () => {
+          const chosen = [...extras.querySelectorAll<HTMLInputElement>("input:checked")].map((e) => Number(e.value));
+          change(run, { ...run.rules!, preset: { name: pack.name, clauses: chosen } });
+        };
+        return clause;
+      });
+      extras.replaceChildren(...clauses.map((c) => c.row));
     }
+    for (const clause of clauses) clause.show(current);
     for (const input of extras.querySelectorAll("input"))
       input.checked = checked.includes(Number(input.value));
   }
   const options = (Object.keys(ruleLabels) as (keyof typeof ruleLabels)[]).map((key) => {
-    const label = document.createElement("label");
-    const input = document.createElement("input");
-    input.type = "checkbox";
+    const { row, input, show } = ruleRow(key);
     input.onchange = () => {
       const dupes = options.find((o) => o.key === "dupes")!.input.checked;
       // The Champs subclause only applies while the dupes clause is on.
@@ -152,10 +213,9 @@ export function gamePanel(client: () => Client) {
         .map((o) => o.key);
       change(run, { ...(run.rules ?? classicRules), enabled });
     };
-    label.append(input, ruleLabels[key]);
-    if (key === "dupeChamps") label.className = "subclause";
-    rules.append(label);
-    return { key, input, label };
+    if (key === "dupeChamps") row.classList.add("subclause");
+    rules.append(row);
+    return { key, input, row, show };
   });
   function change(source: Run, value: Rules) {
     if (
@@ -187,7 +247,8 @@ export function gamePanel(client: () => Client) {
     const expLabel = document.getElementById("exp-share-label")!;
     if (updated) expLabel.textContent = schema?.expShareLabel ?? "Exp. Share";
     for (const option of options) {
-      option.label.hidden =
+      option.show(current);
+      option.row.hidden =
         !!schema?.hiddenRules.includes(option.key) ||
         (option.key === "dupeChamps" && !current.enabled.includes("dupes"));
       option.input.checked = current.enabled.includes(option.key);

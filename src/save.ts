@@ -184,10 +184,10 @@ function readIds(bytes: Uint8Array, start: number, count: number) {
 // Readers up to version 12 check every journal entry against Red, and up to 13 only allow strict mode there.
 const beyondRed = (save: Save) => !!save.journal?.some((e) => !validEntry(e, "red"));
 const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
-// Readers up to version 14 refuse a trainer with these.
-const withStats = (save: Save) => !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints"] as const).some((key) => save.trainer![key]);
+// Readers up to version 14 refuse a trainer with these, and reworded rules.
+const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints"] as const).some((key) => save.trainer![key]);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
-  if (withStats(save)) return 15;
+  if (newest(save)) return 15;
   if (strictElsewhere(save)) return 14;
   if (beyondRed(save)) return 13;
   if (save.strict) return 12;
@@ -324,7 +324,7 @@ export function decodeSave(bytes: Uint8Array): Save {
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 15) === withStats(save));
+  requireValid((version === 15) === newest(save));
   requireValid(version === 15 || (version === 14) === strictElsewhere(save));
   requireValid(version >= 14 || (version === 13) === beyondRed(save));
   return save;

@@ -3,7 +3,7 @@ import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
 import { schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
 import { games, rosterGen, type Game } from "./games.ts";
-import { ruleLabels, classicRules, packages } from "./rulesets.ts";
+import { ruleLabels, classicRules, maxWording, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
 import { trainerFields, portraits } from "./trainer.ts";
 import { team, type Run } from "./run.ts";
@@ -38,6 +38,7 @@ export function catalog() {
     wallpapers,
     ruleLabels,
     classicRules,
+    maxWording,
     packages,
     presets,
     fieldGroups,

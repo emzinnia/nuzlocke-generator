@@ -134,8 +134,8 @@ v2 · [games.ts](../src/games.ts), [game-panel.ts](../src/game-panel.ts), [rules
 | G04 | Apply a version's visual defaults when switching games | Partial | The game selector and theme variable reflect the version color. The result background remains a separate style choice. |
 | G05 | Preview and apply a packaged ruleset | Full | All 13 names match. Shared clauses use toggles and Classic enables duplicate skipping by default. |
 | G06 | Add, edit and remove custom rules | Full | Each line is a separate editable checklist entry. |
-| G07 | Rewrite or delete any individual preset rule | Partial | Standard and package clauses can be toggled. Editing their wording requires a custom replacement. |
-| G08 | Reset the entire rules list to defaults | Partial | Reapplying Classic keeps custom entries. No single action clears those too. |
+| G07 | Rewrite or delete any individual preset rule | Full | Reword any standard or package clause in place. Uncheck one to leave it out of the run and its image. |
+| G08 | Reset the entire rules list to defaults | Full | **Reset all rules** returns to Classic Nuzlocke and clears custom entries and wording. |
 
 ### Trainer and checkpoints
 

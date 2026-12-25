@@ -34,7 +34,7 @@ A new custom run starts empty. **Add New Pokémon** defaults to species through 
 
 Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package updates the standard rules and keeps your custom checklist. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
 
-Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
+Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Point at a built-in rule and select the pencil to put it in your own words, or leave it blank for the usual wording. **Reset all rules** returns to Classic Nuzlocke and clears your own rules. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
 ### Strict mode
 

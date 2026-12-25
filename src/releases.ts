@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.81",
+    notes: [
+      "Put any built-in rule in your own words. Point at a rule in Game and select the pencil.",
+      "Reset all rules takes you back to Classic Nuzlocke in one step. Undo brings yours back.",
+    ],
+  },
+  {
     version: "2.0.0-beta.80",
     notes: [
       "Track checkpoints of your own. Open Trainer and select Edit beside Checkpoints.",
