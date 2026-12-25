@@ -11,7 +11,7 @@ import egg from "./assets/icons/pokemon/egg.png";
 const sprites = new Map<string, string>();
 const images = import.meta.glob<string>(
   [
-    "./assets/icons/{hold-item,pokeball,tera}/*.png",
+    "./assets/icons/{hold-item,pokeball,tera,type-symbols}/*.png",
     "./assets/icons/types/*.{png,svg}",
     "./img/checkpoints/*-badge.png",
   ],
@@ -43,3 +43,5 @@ export function fieldSprite(key: Field, value: string) {
   const folder = folders.get(key);
   if (folder && value) return sprites.get(folder + "/" + searchKey(value));
 }
+// White symbols for use on a swatch of the type's own color.
+export const typeSymbol = (type: string) => sprites.get("type-symbols/" + searchKey(type));

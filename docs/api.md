@@ -258,7 +258,7 @@ Example for a guided catch after reading the run and the guide.
 
 ## Strict mode
 
-Read `GET /catalog` → `strictGames` for supported standard games. Currently this is `["red"]`. Pass `strict: true` on create or in a game command. The run and run list include `strict: true` when active. Set it to false or omit it in a game command to turn it off. Custom games cannot enable it. Switching preserves existing member data. An unsupported game, a non-boolean value or a restricted edit returns 422. Stale revisions return 409.
+Read `GET /catalog` → `strictGames` for supported standard games. This is every built-in game. Pass `strict: true` on create or in a game command. The run and run list include `strict: true` when active. Set it to false or omit it in a game command to turn it off. Custom games cannot enable it. Switching preserves existing member data. An unsupported game, a non-boolean value or a restricted edit returns 422. Stale revisions return 409.
 
 ```js
 import { createClient } from "./api/client.mjs";
@@ -272,9 +272,17 @@ const edited = await api.command(run, {
 await api.command(edited.run, { action: "game", game: "red", strict: false });
 ```
 
-The browser equivalents are `window.nuzlocke.v1.create(input)`, `command(input)` and `roster()`. The active roster includes a `schema` with species names, compatible `learnsets` and `evolutions` keyed by species, editable detail keys in `fields`, `balls`, `methods`, `locations`, `maxMoves`, `maxLevel`, `maxDV` and `maxStatExperience`. The Game panel uses `expShareLabel` and `hiddenRules` for version-specific labels and checklist visibility. The global catalog remains complete. Roster move suggestions include level-up moves at any level and compatible machines, including previous stages. Use `moves` to replace the whole list or remove earlier custom entries.
+The browser equivalents are `window.nuzlocke.v1.create(input)`, `command(input)` and `roster()`. The active roster includes a `schema` with species names, compatible `learnsets` and `evolutions` keyed by species, editable detail keys in `fields`, `balls`, `methods`, `locations`, `maxMoves`, `maxLevel`, `maxDV` and `maxStatExperience`. The Game panel uses `expShareLabel` and `hiddenRules` for version-specific labels and checklist visibility. The global catalog remains complete. Other keys are additive and vary by game:
 
-Red uses the existing keys for compatibility. `SpA` stores Special, `IV` stores DVs (0–15) and `EV` stores stat experience (0–65535). Each is a string, e.g. `"SpA IV": "13"`. The derived HP DV uses the low bits of Attack, Defense, Speed and Special in that order. Leave `HP IV` and `SpD` unwritten. Raw snapshots preserve earlier values even for hidden fields. Disable strict mode to edit them.
+- `game` and `gen` identify the schema. `ivLabel` and `evLabel` name what the game stores in `IV` and `EV` fields. `maxIV` and `maxEV` are their limits, and `maxTotalEV` is present where a total applies. `maxDV` and `maxStatExperience` are only present in Gens I–II.
+- `learnsets` has an entry for every species, plus one such as `Vulpix (Alolan)` for each form with its own moves. The member’s `form` picks the entry, or `gender` for species such as Meowstic. A species only found in a regional form lists that form’s moves. `Hidden Power` also accepts typed names such as `Hidden Power Fire`.
+- `abilities` is keyed the same way. A form without an entry has its species’ abilities. `items` lists known held items. A value outside the editor’s item catalog is accepted, and an item known only from other games is rejected.
+
+The response is large in later games, up to about 700 KB of JSON for `schema`, so fetch it once per game.
+
+Roster move suggestions include level-up moves at any level, machines, tutors, egg moves and in-game gifts, including previous stages. Use `moves` to replace the whole list or remove earlier custom entries.
+
+Red uses the existing keys for compatibility. `SpA` stores Special, `IV` stores DVs (0–15) and `EV` stores stat experience (0–65535). Each is a string, e.g. `"SpA IV": "13"`. The derived HP DV uses the low bits of Attack, Defense, Speed and Special in that order. Leave `HP IV` and `SpD` unwritten. Gen II works the same way except that `SpD Stat` is its own value. Its `SpD IV` and `SpD EV` follow `SpA`. Raw snapshots preserve earlier values even for hidden fields. Disable strict mode to edit them.
 
 ## Browser API
 

@@ -1,5 +1,5 @@
 import { typeColors } from "./utils/type-color.ts";
-import { schemaFor, gameSchemas, redMoves } from "./game-schema.ts";
+import { schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
 import { games, rosterGen, type Game } from "./games.ts";
 import { ruleLabels, classicRules, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
@@ -16,6 +16,7 @@ import species from "../data/core/pokemon.json" with { type: "json" };
 import { moveChoices } from "./move-catalog.ts";
 import { speciesTypes } from "./species-types.ts";
 
+const numbers = new Map(species.map((name, i) => [name, i + 1]));
 export function catalog() {
   const { number: _, ...details } = labels;
   return {
@@ -24,7 +25,7 @@ export function catalog() {
     gameStarters: Object.fromEntries(
       (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),
     ),
-    strictGames: Object.keys(gameSchemas),
+    strictGames,
     trainerFields,
     portraits,
     details,
@@ -49,12 +50,12 @@ export function roster(run: Run) {
   return {
     gen,
     ...(schema && { schema }),
-    species: (schema?.species ?? species).map((name, i) => ({
+    species: (schema?.species ?? species).map((name) => ({
       name,
-      number: i + 1,
+      number: numbers.get(name)!,
       types: speciesTypes(name, gen),
     })),
-    moves: schema ? redMoves() : moveChoices(gen, run.game === "legends-za" && gen === 9),
+    moves: schema ? schemaMoves(schema) : moveChoices(gen, run.game === "legends-za" && gen === 9),
   };
 }
 export function readSheetSort(input: unknown): SheetSort | null {

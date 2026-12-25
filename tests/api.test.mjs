@@ -352,10 +352,10 @@ test("OBS permissions, versions, stable holds, link reset and trash", { skip: !!
 
 test("Red strict mode shares its schema, rejects incompatible edits and survives restart and export", async (t) => {
   const { get, post, request, restart } = await fixture(t);
-  assert.deepEqual((await get("/catalog")).strictGames, ["red"]);
+  const { strictGames, games } = await get("/catalog");
+  assert.deepEqual(strictGames, Object.keys(games));
   const hack = { game: "red", customGame: { name: "Radical Red", gen: 9 } };
-  for (const input of [hack, { game: "emerald" }, { game: "blue" }])
-    await post("/runs", { ...input, strict: true }, 422);
+  await post("/runs", { ...hack, strict: true }, 422);
   let { run } = await post("/runs", { game: "red", strict: true, starter: "Bulbasaur" }, 201);
   const path = "/runs/" + run.id;
   const member = run.members[0].id;
@@ -445,6 +445,54 @@ test("Red strict mode shares its schema, rejects incompatible edits and survives
   await set("ability", "Chlorophyll", 422);
   await send({ action: "game", game: "red", strict: false });
   assert.equal(run.members[0].details.ability, "Overgrow");
+});
+
+test("strict mode follows each game's own Pokémon, moves and fields over HTTP", async (t) => {
+  const { get, post, request, restart } = await fixture(t);
+  let { run } = await post("/runs", { game: "sword", strict: true, guided: true, starter: "Grookey" }, 201);
+  const path = "/runs/" + run.id;
+  const send = async (command, code = 200) => {
+    const result = await post(path + "/commands", { revision: run.revision, ...command }, code);
+    if (code === 200) run = result.run;
+    return result;
+  };
+  const { schema, species, moves } = await get(path + "/roster");
+  assert.equal(schema.game, "sword");
+  assert.equal(species.find((s) => s.name === "Grookey").number, 810);
+  assert.ok(!species.some((s) => s.name === "Weedle"));
+  assert.ok(moves.some((m) => m.value === "Drum Beating") && !moves.some((m) => m.value === "Pursuit"));
+  await send({ action: "add", species: "Weedle" }, 422);
+  await send({ action: "add", species: "Meowth" });
+  const member = run.members[1].id;
+  const set = (field, value, code) => send({ action: "set", member, field, value }, code);
+  // Icy Wind is Kantonian Meowth's, Metal Claw is Galarian Meowth's.
+  await send({ action: "moves", member, moves: ["Metal Claw"] }, 422);
+  await send({ action: "moves", member, moves: ["Icy Wind"] });
+  await set("form", "Galarian", 422);
+  await send({ action: "moves", member, moves: [] });
+  await set("form", "Hisuian", 422);
+  await set("form", "Galarian");
+  await send({ action: "moves", member, moves: ["Metal Claw"] });
+  await set("ability", "Technician", 422);
+  await set("ability", "Tough Claws");
+  await set("item", "Safety Goggles");
+  await set("item", "Venusaurite", 422);
+  await set("ball", "Beast Ball");
+  await set("Atk IV", "32", 422);
+  await set("Atk EV", "253", 422);
+  await set("Atk EV", "252");
+  await set("Spe EV", "252");
+  await set("HP EV", "7", 422);
+  await set("HP EV", "6");
+  await set("teraType", "Fire", 422);
+  await restart();
+  const bytes = new Uint8Array(await (await request(path + "/export")).arrayBuffer());
+  assert.equal(bytes[4], 14);
+  const imported = await post("/import", bytes, 201);
+  assert.equal(imported.run.strict, true);
+  assert.equal(imported.run.game, "sword");
+  await send({ action: "game", game: "violet", strict: true });
+  await set("teraType", "Fire");
 });
 
 test("style commands patch the run's shared style, validate each setting and undo", async (t) => {

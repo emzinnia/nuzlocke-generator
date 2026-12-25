@@ -2,7 +2,7 @@ import { find } from "./editor-dom.ts";
 import { rosterController } from "./roster-controller.ts";
 import { editorDialogs } from "./editor-dialogs.ts";
 import { showConflict } from "./conflict-panel.ts";
-import { hpDV, schemaFor, strictIssue } from "./game-schema.ts";
+import { derived, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
@@ -186,8 +186,9 @@ function display(next: View) {
     const partner = links.of(view.run, member);
     profile.show(view.run, member, partner);
     for (const [key, input] of fields) {
-      const value = schema && key === "HP IV"
-        ? hpDV(member.details ?? {})
+      const worked = schema && derived(schema, key, member.details);
+      const value = worked !== undefined
+        ? worked
         : key === "linkedTo" && partner
         ? partner.name
         : String(fieldValue(view.run, member, key));

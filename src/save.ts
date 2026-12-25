@@ -1,6 +1,6 @@
 import { validTrainer, type Trainer } from "./trainer.ts";
 import { validStyle, type Box } from "./box.ts";
-import { validCustomGame, type CustomGame } from "./games.ts";
+import { isGame, validCustomGame, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { maxName, maxLevel } from "./utils/pokemon.ts";
@@ -26,7 +26,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 13;
+export const schema = 14;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -84,7 +84,7 @@ function checkFields(
   );
   if (save.boxes !== undefined) requireValid(save.game !== undefined && validBoxes(save.boxes));
   if (save.strict !== undefined)
-    requireValid(save.strict === true && save.game === "red" && !save.customGame && save.boxes);
+    requireValid(save.strict === true && isGame(save.game) && !save.customGame && save.boxes);
   if (save.customGame !== undefined) requireValid(save.boxes && validCustomGame(save.customGame));
   if (save.trainer !== undefined) requireValid(save.boxes && validTrainer(save.trainer));
   if (save.rules !== undefined) requireValid(save.boxes && validRules(save.rules));
@@ -181,9 +181,11 @@ function readIds(bytes: Uint8Array, start: number, count: number) {
 // One UTF-8 conversion for the entire text column. Validation reserves NUL as
 // a delimiter. Numeric records are fixed width regardless of nickname length.
 // Pick the oldest lossless layout; the header and JSON tail must agree.
-// Readers up to version 12 check every journal entry against Red.
+// Readers up to version 12 check every journal entry against Red, and up to 13 only allow strict mode there.
 const beyondRed = (save: Save) => !!save.journal?.some((e) => !validEntry(e, "red"));
+const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (strictElsewhere(save)) return 14;
   if (beyondRed(save)) return 13;
   if (save.strict) return 12;
   if (save.trainer) return 11;
@@ -319,7 +321,8 @@ export function decodeSave(bytes: Uint8Array): Save {
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 13) === beyondRed(save));
+  requireValid((version === 14) === strictElsewhere(save));
+  requireValid(version === 14 || (version === 13) === beyondRed(save));
   return save;
 }
 
@@ -343,7 +346,7 @@ function decodeTail(save: Save, version: number, json: string) {
       save.members[index].details = data;
     }
     requireValid(
-      version === 12
+      version === 12 || version === 14
         ? extra.strict === true
         : extra.strict === undefined || (version === 13 && extra.strict === true),
     );

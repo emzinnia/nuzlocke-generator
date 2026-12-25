@@ -13,52 +13,11 @@ import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import charts from "../../data/generated/matchups.json" with { type: "json" };
 import data from "../../data/generated/learnsets.json" with { type: "json" };
+import { versionGroups } from "../compatibility.ts";
 
 export type Gen = (typeof games)[Game]["gen"];
-// PokeAPI version groups. Use standard generation mechanics for spin-offs.
-const groups: Record<Game, number> = {
-  red: 1,
-  blue: 1,
-  green: 1,
-  yellow: 2,
-  gold: 3,
-  silver: 3,
-  crystal: 4,
-  ruby: 5,
-  sapphire: 5,
-  emerald: 6,
-  firered: 7,
-  leafgreen: 7,
-  diamond: 8,
-  pearl: 8,
-  platinum: 9,
-  heartgold: 10,
-  soulsilver: 10,
-  black: 11,
-  white: 11,
-  colosseum: 12,
-  xd: 13,
-  "black-2": 14,
-  "white-2": 14,
-  x: 15,
-  y: 15,
-  "omega-ruby": 16,
-  "alpha-sapphire": 16,
-  sun: 17,
-  moon: 17,
-  "ultra-sun": 18,
-  "ultra-moon": 18,
-  "lets-go-pikachu": 19,
-  "lets-go-eevee": 19,
-  sword: 20,
-  shield: 20,
-  "brilliant-diamond": 23,
-  "shining-pearl": 23,
-  "legends-arceus": 24,
-  scarlet: 25,
-  violet: 25,
-  "legends-za": 25,
-};
+// Use standard generation mechanics for spin-offs. Z-A estimates come from Scarlet and Violet.
+const groups: Record<Game, number> = { ...versionGroups, "legends-za": 25 };
 const defaults = [0, 1, 3, 5, 8, 11, 15, 17, 20, 25];
 export function battleRules(game: Game, gen: Gen = games[game].gen) {
   return {

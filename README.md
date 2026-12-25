@@ -36,13 +36,13 @@ Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applyi
 
 Type in **Add a rule** and press Enter or paste several lines. Each nonblank line starts checked. Edit a rule in place, press Escape to cancel an edit, or use × to remove it. Rules are for reference and do not enforce gameplay restrictions. Rules sync with collaborators and travel with copies and .nuz files.
 
-### Strict mode for Pokémon Red
+### Strict mode
 
-Choose standard **Red** and check **Game → Strict mode**. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
+Check **Game → Strict mode** in any built-in game to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
 
-Pick any of the original 151 species, including trades. **Battle** suggests up to four distinct moves from the species’ level-up list, compatible TMs and HMs, and earlier evolutions. **Stats** uses one Special stat, DVs and stat experience. HP DV follows the other four DVs. **Met** offers Red locations, encounter methods and balls.
+Pick any species in the game’s data, including those you can only get by trading. **Battle** suggests up to four distinct moves from level-up lists, TMs, HMs, tutors, eggs and earlier evolutions, plus moves only in-game gifts and Shadow Pokémon know. Regional and other forms use their own lists, so set the **Form** first. Abilities follow the species and generation. **Stats** uses the game’s own limits: DVs and stat experience in Gens I–II, AVs in Let’s Go, effort levels in Legends: Arceus, and IVs and EVs (up to 510 in total) elsewhere. In Gens I–II, HP DV follows the other four. **Met** offers the game’s locations, encounter methods and balls. Fields a game lacks are hidden, such as held items in Let’s Go.
 
-Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Event-only and cross-generation moves are outside this first pass.
+Strict mode guides new edits. It preserves earlier entries, including hidden fields, so turning it off restores your customizations. It checks move compatibility across all levels. It does not simulate progression, check combinations of moves or enforce Nuzlocke rules. Moves from events or brought over from another generation aren’t offered. Neither are a few rules, such as gender ratios. Any Shadow Pokémon in XD can be given any Shadow move.
 
 ### Guided timeline
 
@@ -191,7 +191,7 @@ The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](h
 
 The 60 × 60 Tera icons include two custom composites. Shadow combines facets from Dark, Ghost and Dragon around a violet eye. Stellar uses Electric, Grass, Ice, Water, Dragon and Psychic around a four-point sparkle. Both are bundled for offline use.
 
-The 60 × 60 type icons in `src/assets/icons/types` are the small Scarlet and Violet icons from [PokeAPI/sprites at d7b009d](https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/types/generation-ix/scarlet-violet/small), copied unchanged and renamed by type. Image contents are copyright The Pokémon Company. The Shadow icon was drawn for this project.
+The 60 × 60 type icons in `src/assets/icons/types` are the small Scarlet and Violet icons from [PokeAPI/sprites at d7b009d](https://github.com/PokeAPI/sprites/tree/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/types/generation-ix/scarlet-violet/small), copied unchanged and renamed by type. Image contents are copyright The Pokémon Company. The Shadow icon was drawn for this project. `node tools/type-symbols.mjs` cuts the white symbols in `src/assets/icons/type-symbols` from them for the color picker.
 
 The [roster artwork plugin](src/roster-assets.js) bundles local sprites for the 1,025 base species in `data/core/pokemon.json` and matching form and shiny icons. The editor loads larger portraits on demand and the offline worker caches those images. The preview and PNG use the sprite when a portrait is missing or unavailable offline.
 
