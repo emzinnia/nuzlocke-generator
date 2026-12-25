@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.68",
+    notes: [
+      "In a Soul Link, first catches from the same area now link by themselves. Clear or change Linked to if you'd rather pair them another way.",
+      "The timeline now reminds you of the linked rules: box a catch if your partner missed that area, and move pairs in and out of the party together. Nothing changes until you choose to, and you can ignore any reminder.",
+      "Turn on the shared types rule in the Soul Link ruleset to see primary types used twice across both teams, and which type to avoid before you catch.",
+    ],
+  },
+  {
     version: "2.0.0-beta.66",
     notes: [
       "Battle plans no longer count a fight as won when the opponent's damage can't be worked out, or when it would take more than 10 hits.",

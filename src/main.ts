@@ -122,7 +122,7 @@ const showGuide = journeyGuide(() => client, selectMember, (member) => {
   const partner = links.of(view.run, member);
   if (!other || !partner || fallen(other.run, partner)) return;
   return { ...partner, owner: other.name };
-});
+}, (step) => links.area(view.run, step));
 const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],
@@ -234,7 +234,12 @@ function update(field: Field, value: string | number, base?: string) {
   const message = find("#strict-error");
   message.hidden = !issue;
   message.textContent = issue ?? "";
-  const same = fieldValue(view.run, member, field) === value && (!link || member.details?.linkedId === link);
+  // Clearing a link made by area has nothing to erase, but still records the choice.
+  const unlink = field === "linkedTo" && !value && !!links.of(view.run, member);
+  const same =
+    !unlink &&
+    fieldValue(view.run, member, field) === value &&
+    (!link || member.details?.linkedId === link);
   if (!issue && valid(edit) && !same && !occupied(view.run, edit))
     client.change(edit);
   else display(view);
