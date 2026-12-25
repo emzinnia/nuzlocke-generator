@@ -1,5 +1,6 @@
 import { areasDialog } from "./areas-dialog.ts";
 import { checkpointsDialog } from "./checkpoints-dialog.ts";
+import { typesDialog } from "./types-dialog.ts";
 import "./team-types.css";
 import { showdownDialog } from "./showdown-dialog.ts";
 import { rosterGroups } from "./spreadsheet.ts";
@@ -165,6 +166,7 @@ showdownDialog({
 
 const showAreas = areasDialog(() => client, selectMember);
 const showCheckpoints = checkpointsDialog(() => client);
+const showTypes = typesDialog(() => client);
 let teamTypes: ReturnType<typeof import("./team-types-dialog.ts").teamTypesDialog> | undefined;
 find("#picker").addEventListener("click", async (event) => {
   if (!(event.target as Element).closest("#team-types")) return;
@@ -271,6 +273,7 @@ function display(next: View) {
   teamTypes?.show(view.run);
   showAreas(view.run);
   showCheckpoints(view.run);
+  showTypes(view.run);
   links.paint(view.run, member);
   const entries = view.run.activity.map((change) => change.text);
   if (entries.length < 12) entries.push("Run started");

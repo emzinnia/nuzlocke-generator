@@ -17,10 +17,14 @@ export const trainerFields = {
   hiddenAreas: ["Hidden areas", 2000],
   // One on each line, as "[x] Name | icon".
   checkpoints: ["Checkpoints", 4000],
+  // One on each line, as "Name #rrggbb".
+  types: ["Custom types", 2000],
+  // One on each line, as "Move | Type".
+  moveTypes: ["Move types", 6000],
 } as const;
 export type TrainerKey = keyof typeof trainerFields;
 export type Trainer = Partial<Record<TrainerKey, string>>;
-export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas", "checkpoints"].includes(key);
+export const multilineTrainer = (key: string) => ["notes", "stats", "areas", "hiddenAreas", "checkpoints", "types", "moveTypes"].includes(key);
 export function customStats(trainer?: Trainer) {
   return (trainer?.stats ?? "").split("\n").flatMap((line) => {
     const [, label, value] = line.match(/^\s*(.*?\S)\s*:\s*(.*\S)\s*$/) ?? [];

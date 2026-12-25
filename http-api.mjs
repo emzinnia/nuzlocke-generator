@@ -4,7 +4,7 @@ import { actions, streamActions, ApiError, command, convertGame, convertV1, impo
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { areas, catalog, checkpoints, guide, journal, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
@@ -153,6 +153,7 @@ export function apiMiddleware(
         if (gifts !== null && gifts !== "true" && gifts !== "false") throw new ApiError("Gifts is true or false.", 422);
         return reply(res, areas(run(), { gifts: gifts !== "false" }));
       }
+      if (resource === "custom-types") return reply(res, ownTypes(run()));
       if (resource === "checkpoints") return reply(res, checkpoints(run()));
       if (resource === "stats") return reply(res, runStats(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));

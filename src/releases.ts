@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.85",
+    notes: [
+      "Add types of your own with a color, or recolor the game’s. Open Game and select Types and moves.",
+      "Give a move the type it has in your game. New moves join the suggestions.",
+      "Custom types and moves come along from v1 saves, and go back.",
+    ],
+  },
+  {
     version: "2.0.0-beta.84",
     notes: [
       "Use the keyboard for almost everything. J and K step through your Pokémon, U and D move one between boxes, and ? lists the rest.",

@@ -185,7 +185,7 @@ function readIds(bytes: Uint8Array, start: number, count: number) {
 const beyondRed = (save: Save) => !!save.journal?.some((e) => !validEntry(e, "red"));
 const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
 // Readers up to version 14 refuse a trainer with these, and reworded rules.
-const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints"] as const).some((key) => save.trainer![key]);
+const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints", "types", "moveTypes"] as const).some((key) => save.trainer![key]);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
   if (newest(save)) return 15;
   if (strictElsewhere(save)) return 14;

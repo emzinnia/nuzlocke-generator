@@ -1,3 +1,4 @@
+import { maxMove, maxType, readMoveTypes, readTypes, writeMoveTypes, writeTypes } from "./custom-types.ts";
 import { styles, validStyle, wallpapers, type Box, type BoxStyle } from "./box.ts";
 import { maxCheckpoint, writeCheckpoints, type Line } from "./checkpoints.ts";
 import { dexNumber } from "./dex.ts";
@@ -28,6 +29,31 @@ function parse(text: string) {
   return value;
 }
 // Text as v2 stores it: one line unless it may have several, within its limit.
+// v1's custom types and moves, as the lines a run keeps them in.
+function readOwnTypes(state: Record<string, unknown>, trainer: Trainer, notes: string[]) {
+  const rows = (key: string) => (Array.isArray(state[key]) ? (state[key] as unknown[]) : []).filter(isFields);
+  const word = (value: unknown, max: number) => clean(value, max).replaceAll("|", " ");
+  const given = {
+    types: rows("customTypes").map((t) => {
+      const [, short] = clean(t.color, 9).match(/^#([\da-f]{3})$/i) ?? [];
+      return `${word(t.type, maxType)} ${short ? "#" + short.replace(/./g, "$&$&") : clean(t.color, 9)}`;
+    }),
+    moveTypes: rows("customMoveMap").map((m) => `${word(m.move, maxMove)} | ${word(m.type, maxType)}`),
+  };
+  let dropped = false;
+  for (const key of ["types", "moveTypes"] as const) {
+    const text = given[key].join("\n");
+    const lines = (key === "types" ? writeTypes(readTypes({ types: text })) : writeMoveTypes(readMoveTypes({ moveTypes: text }))).split("\n").filter(Boolean);
+    dropped ||= lines.length < given[key].length;
+    while (lines.join("\n").length > trainerFields[key][1]) {
+      lines.pop();
+      dropped = true;
+    }
+    if (lines.length) trainer[key] = lines.join("\n");
+  }
+  if (dropped) notes.push("Some custom types or moves were repeated, unreadable or didn’t fit, so they were left out.");
+}
+
 function clean(value: unknown, max: number, lines = false) {
   if (typeof value !== "string" && typeof value !== "number") return "";
   const text = String(value)
@@ -385,8 +411,7 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
   }
   if (pictures) notes.push("Checkpoint pictures from the web or your device aren’t supported, so those have a ribbon.");
 
-  const count = (key: string) => (Array.isArray(state[key]) ? (state[key] as unknown[]).length : 0);
-  if (count("customTypes")) notes.push("Custom type colors aren’t supported yet. The types themselves are kept.");
+  readOwnTypes(state, trainer, notes);
   if (isFields(state.style)) notes.push("The image starts in v2’s Classic style. v1 templates and CSS don’t carry over.");
 
   const title = clean(given.title, 64) || gameTitle(choice.game, choice.customGame).slice(0, 64);

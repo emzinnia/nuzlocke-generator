@@ -34,7 +34,7 @@ test("a full run survives the trip to v1 and back", () => {
       { id: crypto.randomUUID(), step: "Misty", kind: "loss", deaths: [first.id], causes: { [first.id]: "Starmie" } },
     ],
   }, {
-    trainer: { name: "Leaf", id: "00123", money: "₽12", time: "3:04", title: "Ace", notes: "Hi", levelCap: "24", stats: "Wipes: 2", areas: "My house", hiddenAreas: "Route 4", checkpoints: "[x] Marsh Badge\n[x] No items | legend-ribbon\n[ ] Later" },
+    trainer: { name: "Leaf", id: "00123", money: "₽12", time: "3:04", title: "Ace", notes: "Hi", levelCap: "24", stats: "Wipes: 2", areas: "My house", hiddenAreas: "Route 4", checkpoints: "[x] Marsh Badge\n[x] No items | legend-ribbon\n[ ] Later", types: "Cosmic #8b6fd1\nFire #ff0000", moveTypes: "Star Fall | Cosmic\nCut | Grass" },
     rules: { enabled: ["first", "faint", "caps"], notes: "No gifts\nOff", unchecked: [1], wording: { caps: "Stay under the cap" } },
   });
   const { run: got, party, boxed } = back(run);

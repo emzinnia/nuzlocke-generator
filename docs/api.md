@@ -100,6 +100,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
 | GET /runs/:id/areas | [Encounter areas](#areas) in route order, with what the run did in each. |
+| GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
@@ -148,6 +149,15 @@ const value = "[x] Boulder Badge\n[ ] Beat it with no items | legend-ribbon";
 ```
 
 An icon is the name of a file in `src/img/checkpoints`, without its ending. Corrections change `earned` in the guide and which badges the image fades. They don't change the next fight or its cap, which follow the timeline.
+
+<a id="custom-types"></a>**Types and moves.** `customTypes` returns `types` as `{name, color}` and `moves` as `{name, type}`. Naming one from the game changes it for this run. Set each list through `trainer`, one on each line:
+
+```js
+({ run } = await api.command(run, { action: "trainer", key: "types", value: "Cosmic #8b6fd1" }));
+({ run } = await api.command(run, { action: "trainer", key: "moveTypes", value: "Star Fall | Cosmic" }));
+```
+
+They color the editor and join its suggestions. Analysis and team types still use the game’s own data.
 
 <a id="stats"></a>**Run stats.** `stats` returns `average` and `levels` (per party and box), `cap` with the living Pokémon `over` it, `causes` and `types` as `{name, count}` from most to least common, `shiny`, and `custom` as `{label, value}`. Pokémon hidden from the image count only toward `causes`. Set the cap and custom stats through `trainer`:
 

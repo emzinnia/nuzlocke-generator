@@ -17,7 +17,7 @@ In the original generator, select **Export Data** and download `nuzlocke.json`. 
 | Trainer | Name, ID, title, notes, money, times and portrait |
 | Run statistics | **Trainer → Your stats** |
 
-These have no place here yet, and the import lists them when a run has any: uploaded images, custom type colors, templates and CSS. Custom images on the web keep their address in **Custom fields**.
+These have no place here yet, and the import lists them when a run has any: uploaded images, templates and CSS. Custom images on the web keep their address in **Custom fields**.
 
 You can also copy the text there and use **Menu → Paste a v1 save…** here.
 

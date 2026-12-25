@@ -1,3 +1,4 @@
+import { readMoveTypes, readTypes } from "./custom-types.ts";
 import { isChamps, isDead, type Box } from "./box.ts";
 import { awardArt, checkpointsFor, defaultIcon } from "./checkpoints.ts";
 import { gameName, games, hackOf, rosterGen } from "./games.ts";
@@ -145,8 +146,8 @@ export function writeV1(run: Run) {
     stats: customStats(run.trainer).map(({ label, value }, i) => ({ id: String(i + 1), key: label, value })),
     customAreas: lines(areas),
     excludedAreas: lines(hiddenAreas),
-    customTypes: [],
-    customMoveMap: [],
+    customTypes: readTypes(run.trainer).map(({ name, color }, i) => ({ id: String(i + 1), type: name, color })),
+    customMoveMap: readMoveTypes(run.trainer).map(({ name, type }, i) => ({ id: String(i + 1), move: name, type })),
     history: [],
     style: {
       ...(run.style && { bgColor: run.style.background, accentColor: run.style.accent }),

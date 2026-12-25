@@ -35,3 +35,4 @@ import "./team-checkpoints.mjs";
 import "./team-rules.mjs";
 import "./team-v1-text.mjs";
 import "./team-shortcuts.mjs";
+import "./team-types-own.mjs";
