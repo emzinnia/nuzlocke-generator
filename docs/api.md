@@ -355,7 +355,7 @@ if (ask) await mine.command(current, { action: "set", member: ask.member, field:
 await api.command(run, { action: "style", style: { sections: ["trainer", "badges", "rules"] } });
 ```
 
-Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges needs a guided game. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.record` or `.rules`.
+Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.record` or `.rules`.
 
 **Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
 
