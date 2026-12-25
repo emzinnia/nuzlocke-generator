@@ -49,8 +49,8 @@ export function trainerPanel(client: () => Client) {
     error.hidden = false;
   };
 
-  // Areas and checkpoints have dialogs of their own.
-  const typed = (Object.keys(trainerFields) as TrainerKey[]).filter((key) => key !== "areas" && key !== "hiddenAreas" && key !== "checkpoints");
+  // Areas, checkpoints and types have dialogs of their own.
+  const typed = (Object.keys(trainerFields) as TrainerKey[]).filter((key) => key !== "areas" && key !== "hiddenAreas" && key !== "checkpoints" && key !== "types" && key !== "moveTypes");
   const update = typed.map((key) => {
     const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       "#trainer-" + key,

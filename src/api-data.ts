@@ -16,6 +16,7 @@ import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import { areaCounts, areasFor } from "./areas.ts";
 import { checkpointsFor } from "./checkpoints.ts";
+import { customTypes } from "./custom-types.ts";
 import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
@@ -73,6 +74,8 @@ export function readSheetSort(input: unknown): SheetSort | null {
   return { by: field, direction };
 }
 
+// The run's own types with their colors, and the moves it gives a type.
+export const ownTypes = (run: Run) => ({ revision: run.revision, ...customTypes(run) });
 // Badges and the run's own checkpoints, with which are earned.
 export const checkpoints = (run: Run) => ({ revision: run.revision, checkpoints: checkpointsFor(run) });
 // Encounter areas in route order. Pass gifts: false to leave gifts and trades out of the count.

@@ -7,7 +7,7 @@ const paths = {
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  areas: run + "/areas", checkpoints: run + "/checkpoints", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
+  areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner", readSaveUpdate: run + "/save",
   access: run + "/access", changeAccess: run + "/access",
 };
@@ -87,6 +87,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     areas: (id, { gifts = true } = {}) => request(path(paths.areas, id) + "?gifts=" + gifts),
     // Badges and the run's own checkpoints.
     checkpoints: (id) => request(path(paths.checkpoints, id)),
+    // The run's own types with their colors, and the moves it gives a type.
+    customTypes: (id) => request(path(paths.customTypes, id)),
     // Average levels, causes of death, types and the run's own stats.
     stats: (id) => request(path(paths.stats, id)),
     csv: (id) => request(path(paths.csv, id)),

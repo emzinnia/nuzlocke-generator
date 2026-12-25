@@ -20,7 +20,14 @@ export const typeColors = {
   Shadow: "#523879",
   Stellar: "#379caa",
 };
-const palette = new Map(Object.entries(typeColors));
+const keyed = (colors: Record<string, string>) => new Map(Object.entries(colors).map(([type, color]) => [type.toLowerCase(), color]));
+let palette = keyed(typeColors);
+// The open run can add types or change their colors.
+export function usePalette(colors: Record<string, string>) {
+  palette = keyed(colors);
+  for (const node of document.querySelectorAll<HTMLElement>("[data-tint]")) tint(node, node.dataset.tint);
+}
 export function tint(node: HTMLElement, type?: string) {
-  node.style.setProperty("--type", palette.get(type ?? "") ?? "#888888");
+  node.style.setProperty("--type", palette.get((type ?? "").toLowerCase()) ?? "#888888");
+  node.dataset.tint = type ?? "";
 }

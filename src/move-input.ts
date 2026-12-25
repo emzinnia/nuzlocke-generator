@@ -3,7 +3,7 @@ import { rosterGen } from "./games.ts";
 import { autocomplete } from "./ui/autocomplete.ts";
 import { moveList, moveBase, movePatch, splitMoves, validMoves } from "./moves.ts";
 import { moveID, moveName } from "./move-catalog.ts";
-import { moveTypeIn } from "./hacks.ts";
+import { moveTypeFor } from "./custom-types.ts";
 import { moveSuggestions } from "./pokemon-suggestions.ts";
 import { tint } from "./utils/type-color.ts";
 import type { Run, Member } from "./run.ts";
@@ -158,7 +158,7 @@ export function moveInput(client: () => Client) {
     chip.className = "move-chip";
     const gen = rosterGen(run);
     const name = moveName(raw, gen);
-    const type = moveTypeIn(run.game, raw, gen);
+    const type = moveTypeFor(run, raw);
     tint(chip, type);
     const edit = document.createElement("button");
     edit.type = "button";
@@ -203,9 +203,11 @@ export function moveInput(client: () => Client) {
       run?.strict !== next.strict || (next.strict && member?.species !== current.species);
     const changedGame =
       schemaChanged || run?.game !== next.game || run?.customGame?.gen !== next.customGame?.gen;
+    const retyped = run?.trainer?.moveTypes !== next.trainer?.moveTypes;
     run = next;
     member = current;
     if (switched || schemaChanged) reset();
+    if (retyped) previous = [];
     if (changedGame) {
       previous = [];
       if (document.activeElement === input) suggestions.refresh();

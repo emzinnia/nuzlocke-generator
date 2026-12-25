@@ -1,0 +1,90 @@
+#edit-types {
+  margin-top: 8px;
+}
+#custom-types {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: var(--pad);
+  overflow: auto;
+  font-size: 13px;
+}
+#custom-types > p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#custom-types h3 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+}
+#custom-types ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#custom-types li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 3px 2px;
+  border-bottom: 1px solid var(--line);
+}
+#custom-types li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#custom-types li small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#custom-types li button {
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+#custom-types [type="color"] {
+  flex: none;
+  width: 36px;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 3px;
+  cursor: pointer;
+}
+#custom-types select {
+  flex: none;
+  width: 122px;
+  margin: 0;
+}
+#custom-types form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+#custom-types form > input:not([type]) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+#custom-types [role="alert"] {
+  margin: 10px 0 0;
+  color: light-dark(#9d3829, #ffab9c);
+}
+#custom-types [role="alert"]:empty {
+  display: none;
+}
+@media (max-width: 460px) {
+  #custom-types form {
+    flex-wrap: wrap;
+  }
+  #custom-types form > input:not([type]) {
+    flex-basis: 100%;
+  }
+  #custom-types form select {
+    flex: 1;
+  }
+}

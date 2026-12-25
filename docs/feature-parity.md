@@ -194,8 +194,8 @@ v2 · [add-pokemon.ts](../src/add-pokemon.ts), [profile.ts](../src/profile.ts), 
 | P10 | Record a characteristic | Partial | Custom fields can retain the text. No dedicated characteristic field or suggestions. |
 | P11 | Record held item, capture ball and Wonder Trade counterpart | Full | Item, Ball and Traded for are editable. Artwork is tracked separately. |
 | P12 | Edit the four move slots and use move suggestions | Full | Reorderable tags retain the first four slots and support extra moves. Names and types follow the selected generation. |
-| P13 | Search the move catalog and add, retype or remove custom moves | Partial | Custom names work on members. No shared editable move-to-type catalog. |
-| P14 | Define custom types with colors and reuse them | Partial | Free text works on a member. No custom type registry, color controls or shared move mappings. |
+| P13 | Search the move catalog and add, retype or remove custom moves | Full | **Game → Types and moves** adds, retypes and removes moves for a run. They join the move suggestions and color the chips. |
+| P14 | Define custom types with colors and reuse them | Full | **Game → Types and moves** adds types with colors, or recolors the game’s. They color the editor and join the type suggestions. The image names types without coloring them. |
 | P15 | Mark shiny, egg, alpha, gift, MVP and hidden | Full | All six flags are stored. Hidden members stay in the roster and are omitted from the portrait. |
 | P16 | Mark a static encounter separately | Partial | Static is available as a method. It cannot coexist as a separate flag with another method. |
 | P17 | Record a cause of death and preserve death order | Partial | Fight deaths and Dead boxes support causes. Production also permits direct entry on other statuses and orders deaths for display. |

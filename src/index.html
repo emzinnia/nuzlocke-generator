@@ -265,6 +265,7 @@
               <label>Money<input id="trainer-money" placeholder="₽" autocomplete="off"></label>
               <label><span id="exp-share-label">Exp. Share</span><input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
+            <button id="edit-types" type="button" aria-haspopup="dialog" aria-controls="custom-types">Types and moves…</button>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>
             <div id="ruleset-preview" hidden>
@@ -795,6 +796,28 @@
           <button class="primary" type="submit"></button>
         </div>
       </form>
+    </dialog>
+    <dialog id="custom-types" aria-labelledby="custom-types-title">
+      <div class="bar">
+        <h2 id="custom-types-title">Types and moves</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>Add types and moves of your own, or change the ones in the game. This changes colors and suggestions here. Fight analysis still uses the game’s own data.</p>
+      <h3>Types</h3>
+      <ul aria-label="Types"></ul>
+      <form>
+        <input aria-label="New type" placeholder="Add a type…" autocomplete="off" />
+        <input type="color" aria-label="Color of the new type" value="#8b6fd1" />
+        <button>Add type</button>
+      </form>
+      <h3>Moves</h3>
+      <ul aria-label="Moves with a type of your own"></ul>
+      <form>
+        <input aria-label="New move" placeholder="Add a move…" autocomplete="off" />
+        <select aria-label="Type of the new move"></select>
+        <button>Add move</button>
+      </form>
+      <p role="alert"></p>
     </dialog>
     <dialog id="shortcuts" aria-labelledby="shortcuts-title">
       <div class="bar">

@@ -641,6 +641,14 @@ test("checkpoints correct badges and add goals over HTTP", async (t) => {
   assert.deepEqual([guide.earned, guide.nextBoss], [["Boulder"], "Brock"]);
 });
 
+test("a run's own types and moves are read and set over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ title: "Types", game: "firered" });
+  ({ run } = await client.command(run, { action: "trainer", key: "types", value: "Cosmic #8b6fd1" }));
+  ({ run } = await client.command(run, { action: "trainer", key: "moveTypes", value: "Star Fall | Cosmic" }));
+  assert.deepEqual(await client.customTypes(run.id), { revision: run.revision, types: [{ name: "Cosmic", color: "#8b6fd1" }], moves: [{ name: "Star Fall", type: "Cosmic" }] });
+});
+
 test("rules can be reworded and reset over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Rules" });
