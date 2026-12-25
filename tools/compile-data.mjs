@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Generations } from "@smogon/calc";
+import { games } from "../src/games.ts";
 
 const read = path => JSON.parse(readFileSync(`data/${path}.json`, "utf8"));
 const types = read("battle/types");
@@ -22,6 +23,41 @@ for (const area of Object.values(read("games/red/encounters"))) {
   for (const method of Object.values(area)) {
     for (const [name, levels] of Object.entries(method)) {
       for (const level of levels) checkMember(name, level);
+    }
+  }
+}
+
+// Orre has no wild tables here. Every other built-in game has both files.
+const regional = /^(.+) \((Alolan|Galarian|Hisuian|Paldean|Paldean-Blaze|Paldean-Aqua)\)$/;
+function checkEntry(game, name, level, max = 100) {
+  assert(Object.hasOwn(species, name.match(regional)?.[1] ?? name), `${game}: unknown species ${name}`);
+  assert(Number.isInteger(level) && level >= 1 && level <= max, `${game}: ${name} ${level}`);
+}
+for (const [game, { region }] of Object.entries(games)) {
+  if (region === "Orre") continue;
+  const trainers = Object.entries(read(`games/${game}/trainers`));
+  assert(trainers.length, `${game}: no trainers`);
+  for (const [name, fights] of trainers) {
+    // A fight that depends on the player's starter is keyed by that starter.
+    if (!Array.isArray(fights)) for (const starter of Object.keys(fights)) checkEntry(game, starter, 5);
+    const parties = Object.values(fights);
+    assert(parties.length, `${game}: ${name} has no parties`);
+    for (const party of parties) {
+      assert(party.length >= 1 && party.length <= 6, `${game}: ${name} has ${party.length} members`);
+      // Mega Dimension's Hyperspace fights go past level 100.
+      for (const [name, level] of party) checkEntry(game, name, level, game === "legends-za" ? 200 : 100);
+    }
+  }
+  const areas = read(`games/${game}/encounters`);
+  assert(areas.Starter, `${game}: no starter`);
+  for (const [area, methods] of Object.entries(areas)) {
+    assert(Object.keys(methods).length, `${game}: ${area} is empty`);
+    for (const [method, found] of Object.entries(methods)) {
+      assert(Object.keys(found).length, `${game}: ${area} ${method} is empty`);
+      for (const [name, levels] of Object.entries(found)) {
+        assert(levels.length && levels.every((v, i) => !i || v > levels[i - 1]), `${game}: ${area} ${name} levels`);
+        for (const level of levels) checkEntry(game, name, level);
+      }
     }
   }
 }
