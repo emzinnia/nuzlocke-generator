@@ -275,9 +275,9 @@ v2 · [result.ts](../src/result.ts), [portrait.ts](../src/themes/portrait.ts), [
 | R04 | Place the trainer section horizontally or vertically and size it manually or automatically | Missing | No trainer layout controls. |
 | R05 | Render earned and unearned badges with custom checkpoint art | Partial | Badges in Style draws badges and your own checkpoints, unearned ones faded. No art from the web or a device. |
 | R06 | Display rules above, below or inside the trainer section | Partial | Rules in Style lists the active rules below the team. No other position. |
-| R07 | Show Boxed and custom storage sections in box order | Missing | Only visible active party members are passed to the renderer. |
-| R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Missing | Dead storage is absent from the image. |
-| R09 | Show champions with their own sprite and layout options | Missing | Champs styling affects the roster only. |
+| R07 | Show Boxed and custom storage sections in box order | Partial | Boxed Pokémon appear in a strip below the team, up to 18, with a count of the rest. Named boxes aren’t drawn as separate sections. |
+| R08 | Show fallen Pokémon with causes, chronological sorting and optional grayscale | Partial | Fallen Pokémon appear in the strip in grayscale. No causes, sorting or color option. |
+| R09 | Show champions with their own sprite and layout options | Partial | Champs have their own group in the strip. No separate sprite or layout options. |
 | R10 | Control density for each storage role and set boxed members per row | Missing | No independent compact Boxed, Dead or Champs layouts or row counts. |
 | R11 | Show linked partners with a configurable label | Partial | A custom line can show a stored name. No linked partner lookup or dedicated label setting. |
 | R12 | Show game of origin as a badge or background separately on team and storage | Partial | Origin is a selectable text field. No independent badge and color treatments by section. |
