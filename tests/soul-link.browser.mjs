@@ -99,7 +99,7 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await b.locator("#name").fill("Cookie");
   await b.locator("#name").press("Enter");
   await a.waitForFunction(() => document.querySelector("#profile [name=linkedTo]").value === "Cookie");
-  assert.equal(await a.evaluate(() => nuzlocke.v1.partner().pairs.length), 1);
+  assert.equal(await a.evaluate(() => nuzlocke.v1.partner().pairs.length), 2);
 
   // One image holds both teams, half black and half white, and follows the partner.
   await a.locator("#style-tab").click();
@@ -129,7 +129,7 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await ask.waitFor({ state: "detached" });
   await mon(b, "Cookie").click();
   assert.equal(await b.locator("#cause").inputValue(), "Linked to Pip");
-  await a.waitForFunction(() => nuzlocke.v1.partner().pairs[0].status === "lost");
+  await a.waitForFunction(() => nuzlocke.v1.partner().pairs.some((p) => p.status === "lost"));
 
   // The partner's last known party is still there offline, after a reload.
   await b.evaluate(() => navigator.serviceWorker.ready.then(() => true));
@@ -141,7 +141,7 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   await b.context().setOffline(false);
   await synced(b);
 
-  // Unlinking on one side ends it on both, and the typed name stays.
+  // Unlinking on one side ends it on both.
   await a.locator("#share-button").click();
   await a.locator("#share-list li").filter({ hasText: "Soul Link with Theirs" }).getByRole("button").click();
   await a.locator("#share-link").waitFor();
@@ -152,7 +152,7 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
   // The page draws this one on the GPU, so only the export can be read back.
   assert.deepEqual((await corners(a)).slice(0, 2), [255, 255]);
   await mon(a, "Pip").click();
-  assert.equal(await linked(a).inputValue(), "Biscuit");
+  assert.equal(await linked(a).inputValue(), "", "a link made by area leaves nothing behind");
   assert.deepEqual(errors, []);
 });
 
@@ -181,4 +181,88 @@ test("a partner without a Nuzlocke starts one with the same game and rules", asy
   await c.goto(url);
   await c.locator("#join-new").click();
   await c.locator("#join-error").getByText("Someone already used this Soul Link.").waitFor();
+});
+
+test("the linked rules pair catches, warn, and suggest without acting", async (t) => {
+  const f = await fixture(t);
+  const [a, b] = await Promise.all([f.page(), f.page()]);
+  const errors = [];
+  for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
+  await start(a, "Mine", ["Bulbasaur", "Fern"], [["Route 1", "Pidgey", "Pip"], ["Route 22", "Spearow", "Kite"]]);
+  await start(b, "Theirs", ["Squirtle", "Puddle"], []);
+  const { secret } = await a.evaluate(() => nuzlocke.v1.linkInvite());
+  await b.evaluate((secret) => nuzlocke.v1.linkJoin(secret), secret);
+  for (const p of [a, b]) await p.locator("#partner-party").waitFor();
+  await b.evaluate(() => {
+    const { packages } = nuzlocke.v1.catalog();
+    nuzlocke.v1.command({ action: "package", name: packages.find((p) => p.name === "Soul Link").name });
+  });
+  // Tick the optional type rule where the ruleset already lists it.
+  await b.locator("#editor-tabs").getByText("Game", { exact: true }).click();
+  await b.locator("#package-clauses label").filter({ hasText: "same primary type" }).locator("input").check();
+  await synced(b);
+  await b.locator("#editor-tabs").getByText("Pokémon", { exact: true }).click();
+
+  // The guide says what the partner has here, and the catch links itself.
+  await b.locator("#stop").selectOption("Route 1");
+  await b.locator("#stage-info .linked-note").getByText("Mine has Pip from here. Your catch will be linked to it, so avoid Normal types.").waitFor();
+  await b.getByRole("button", { name: "Catch Rattata", exact: true }).click();
+  await synced(b);
+  await b.getByRole("tab", { name: "Run", exact: true }).click();
+  await b.waitForFunction(() => document.querySelector("#profile [name=linkedTo]").value === "Pip");
+  await a.waitForFunction(() => nuzlocke.v1.partner().pairs.length === 2);
+  const types = b.locator('#link-asks [data-kind="types"]');
+  await types.getByText("Normal: Rattata and Mine’s Pip, Kite").waitFor();
+  await types.getByRole("button", { name: "Ignore: Shared primary types" }).click();
+  await types.waitFor({ state: "detached" });
+  await b.reload();
+  await synced(b);
+  await b.locator("#partner-party").waitFor();
+  assert.equal(await types.count(), 0, "ignoring survives a reload");
+
+  // Missing an area asks the partner to box theirs.
+  await b.locator("#stop").selectOption("Route 22");
+  await b.getByRole("button", { name: "Missed encounter" }).click();
+  const missed = a.locator('#link-asks [data-kind="missed"]');
+  await missed.getByText("Theirs missed Route 22").waitFor();
+  await missed.getByRole("button", { name: "Box Kite" }).click();
+  await missed.waitFor({ state: "detached" });
+  assert.equal(await a.evaluate(() => nuzlocke.v1.get().members.find((m) => m.name === "Kite").slot), 0);
+
+  // Boxing one of a pair asks the other side, which can also be done by API.
+  await a.evaluate(() => {
+    const { id } = nuzlocke.v1.get().members.find((m) => m.name === "Pip");
+    nuzlocke.v1.command({ action: "set", member: id, field: "slot", value: 0 });
+  });
+  await a.locator('#link-asks [data-kind="together"]').getByRole("button", { name: "Add Pip" }).waitFor();
+  const together = b.locator('#link-asks [data-kind="together"]');
+  await together.getByText("Pip is boxed").waitFor();
+  assert.equal(await b.evaluate(() => nuzlocke.v1.get().members.find((m) => m.species === "Rattata").slot), 2);
+  await b.evaluate(() => {
+    const prompt = nuzlocke.v1.partner().prompts.find((p) => p.kind === "box");
+    nuzlocke.v1.resolvePrompt(prompt.id);
+  });
+  for (const p of [a, b]) await p.locator('#link-asks [data-kind="together"]').waitFor({ state: "detached" });
+  await assert.rejects(b.evaluate(() => nuzlocke.v1.resolvePrompt("box:gone")), /prompt is gone/);
+
+  // Clearing the field unlinks the pair for both, and undo links it again.
+  await b.locator("#picker [data-member][data-species=Rattata]").click();
+  await b.getByRole("tab", { name: "Run", exact: true }).click();
+  await linked(b).fill("");
+  await linked(b).press("Tab");
+  await a.waitForFunction(() => nuzlocke.v1.partner().pairs.length === 1);
+  assert.equal(await linked(b).inputValue(), "");
+  await b.locator("header #undo").click();
+  await a.waitForFunction(() => nuzlocke.v1.partner().pairs.length === 2);
+
+  // A partner picked by hand replaces the automatic one and is saved with the run.
+  await linked(b).fill("Kite");
+  await linked(b).press("Tab");
+  await a.waitForFunction(() => {
+    const v1 = nuzlocke.v1, other = v1.partner();
+    const kite = v1.get().members.find((m) => m.name === "Kite");
+    const rattata = other.run.members.find((m) => m.species === "Rattata");
+    return rattata.details?.linkedTo === "Kite" && other.pairs.some((p) => p.member === kite.id && p.partner === rattata.id);
+  });
+  assert.deepEqual(errors, []);
 });

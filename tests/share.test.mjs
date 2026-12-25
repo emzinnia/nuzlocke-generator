@@ -544,6 +544,7 @@ test("a Soul Link swaps view links between two owners", async (t) => {
   await b.command(await b.get(theirs.id), { action: "rename", title: "Renamed" });
   assert.equal((await watching.next((m) => m.status === "accepted")).delta.edit.title, "Renamed");
   assert.equal((await a.partner(mine.id)).run.title, "Renamed");
+  assert.deepEqual((await a.partner(mine.id)).prompts, []);
   assert.equal(outsider.inbox.filter((m) => m.link).length, 0);
 
   await restart();

@@ -29,6 +29,7 @@ import { isChamps } from "../box.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
+import type { SoulLinks } from "../partner.ts";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
@@ -53,6 +54,8 @@ export function journeyGuide(
   select: (id: string) => void,
   // The living Soul Link partner of a Pokémon, and whose it is.
   linked: (member: Run["members"][number]) => { name: string; owner: string; species: string; details?: Details } | undefined,
+  // What that partner has in an area, for one still open here.
+  area: (step: string) => ReturnType<SoulLinks["area"]>,
 ) {
   const root = get("guide");
   const stop = get<HTMLSelectElement>("stop");
@@ -204,6 +207,20 @@ export function journeyGuide(
         info.append(row);
       }
     } else if (!complete) {
+      const beside = area(step);
+      if (beside) {
+        const note = text("p", "");
+        note.className = "linked-note";
+        if ("partner" in beside && beside.partner) {
+          const { partner, avoid, owner } = beside;
+          note.append(
+            sprite(partner.species, partner.details),
+            `${owner} has ${partner.name} from here. Your catch will be linked to it` +
+              (avoid ? `, so avoid ${avoid} types.` : "."),
+          );
+        } else note.textContent = `${beside.owner} missed this area, so a catch here can’t join your party.`;
+        info.append(note);
+      }
       const options = journey.encounters[step];
       const methods = Object.keys(options);
       if (!methods.includes(method)) method = methods[0];
@@ -439,6 +456,7 @@ export function journeyGuide(
       run.game,
       run.strict,
       log,
+      area(step),
       // What the dupes clause reads: rules, species and where each one is.
       run.rules?.enabled,
       run.members.map((m) => [m.species, m.slot, m.box]),

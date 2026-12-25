@@ -5,7 +5,7 @@ import { inverse, reversed } from "../src/reverse.ts";
 import { command, importRun } from "../src/api.ts";
 import { encodeSave } from "../src/save.ts";
 import {
-  candidates, describePairs, duoFallen, duoRows, duoSwapped, linkTo, losses, partnerOf, partyBeside, withPartnerNames,
+  areaNote, candidates, describePairs, describePrompts, duoFallen, duoRows, duoSwapped, linkTo, losses, pairs, partnerOf, partyBeside, prompts, withPartnerNames,
 } from "../src/links.ts";
 
 const id = () => crypto.randomUUID();
@@ -32,7 +32,7 @@ const bury = (r, i, name = "Dead") =>
   changedRun(r, command(r, { action: "box", name, assign: r.members[i].id }));
 
 const mine = () => run(["Route 1", "Pidgey", "Pip"], ["Route 22", "Spearow", "Kite"]);
-const theirs = () => run(["Route 22", "Nidoran♂", "Spike"], ["Route 1", "Rattata", "Biscuit"]);
+const theirs = () => run(["Viridian Forest", "Caterpie", "Spike"], ["Route 1", "Rattata", "Biscuit"]);
 
 test("one edit links a name and its Pokémon, and one undo removes both", () => {
   const a = mine(), b = theirs();
@@ -140,4 +140,76 @@ test("Black takes the black side, and the layout is a valid shared style", () =>
   const styled = (layout) => command(mine(), { action: "style", style: { layout } });
   assert.ok(validChange(styled("Soul Link")));
   assert.throws(() => styled("Versus"));
+});
+
+const set = (r, i, field, value) =>
+  changedRun(r, command(r, { action: "set", member: r.members[i].id, field, value }));
+const log = (r, entry) => {
+  const e = { id: id(), ...entry };
+  return changedRun(r, { action: "log", id: e.id, runId: r.id, entry: e });
+};
+const soul = (r, clauses) => ({
+  ...r, rules: { enabled: [], notes: "", preset: { name: "Soul Link", clauses } },
+});
+const asks = (a, b) => prompts(a, b).map((p) => [p.kind, p.member?.name ?? p.type]);
+
+test("catches from the same area link by themselves until a player says otherwise", () => {
+  const a = mine(), b = theirs();
+  assert.equal(partnerOf(a, a.members[0], b).name, "Biscuit");
+  assert.equal(partnerOf(b, b.members[1], a).name, "Pip");
+  assert.equal(partnerOf(a, a.members[1], b), undefined);
+  assert.equal(a.members[0].details, undefined, "nothing is written to either run");
+  // Later catches in the same area don't take over the pair.
+  const extra = log(b, { kind: "catch", step: "Route 1", species: "Pidgey", level: 3, method: "Grass" });
+  assert.equal(partnerOf(a, a.members[0], extra).name, "Biscuit");
+  // Clearing the link on either side holds, and undoing that brings it back.
+  const edit = command(b, { action: "set", member: b.members[1].id, field: "linkedTo", value: "" });
+  const cleared = changedRun(b, edit);
+  for (const [x, y] of [[a, cleared], [cleared, a]]) assert.deepEqual(pairs(x, y), []);
+  assert.equal(pairs(a, reversed(cleared, inverse(b, cleared, edit))).length, 1);
+  // A typed name or a different choice also wins.
+  assert.deepEqual(pairs(set(a, 0, "linkedTo", "Someone"), b), []);
+  const [chosen] = link(a, 1, b, 1);
+  assert.deepEqual(pairs(chosen, b).map((p) => [p.member.name, p.partner.name]), [["Kite", "Biscuit"]]);
+  assert.deepEqual(pairs(b, chosen).map((p) => [p.member.name, p.partner.name]), [["Biscuit", "Kite"]]);
+});
+
+test("a missed encounter asks the partner to box theirs", () => {
+  const a = mine();
+  const b = log(theirs(), { kind: "miss", step: "Route 22" });
+  assert.deepEqual(asks(a, b), [["missed", "Kite"]]);
+  assert.deepEqual(asks(b, a), []);
+  assert.deepEqual(asks(set(a, 1, "slot", 0), b), [], "boxed is enough");
+  assert.deepEqual(asks(link(a, 1, b, 0)[0], b), [], "a pair made by hand counts");
+  assert.deepEqual(asks(soul(a, [1, 3, 4]), b), [], "the ruleset's checkbox turns it off");
+  assert.deepEqual(areaNote(run(), b, "Route 22"), { missed: true });
+});
+
+test("pairs are asked to move together, from both sides", () => {
+  const a = mine(), b = theirs();
+  const boxed = set(b, 1, "slot", 0);
+  assert.deepEqual(asks(a, boxed), [["box", "Pip"]]);
+  assert.deepEqual(asks(boxed, a), [["party", "Biscuit"]]);
+  assert.deepEqual(asks(set(a, 0, "slot", 0), boxed), []);
+  assert.deepEqual(asks(soul(a, [2, 3]), boxed), []);
+  // A death is its own prompt.
+  assert.deepEqual(asks(a, bury(b, 1)), [["loss", "Pip"]]);
+  assert.deepEqual(describePrompts(a, boxed), [
+    { id: `box:${a.members[0].id}:${b.members[1].id}`, kind: "box", member: a.members[0].id, partner: b.members[1].id },
+  ]);
+});
+
+test("the optional type rule finds repeats across both parties and inside a pair", () => {
+  const a = soul(mine(), [2, 3, 4, 5]), b = theirs();
+  const [normal] = prompts(a, b);
+  assert.equal(normal.type, "Normal");
+  assert.deepEqual([normal.members, normal.partners].map((l) => l.map((m) => m.name)), [["Pip", "Kite"], ["Biscuit"]]);
+  assert.deepEqual(asks(mine(), b), [], "off unless chosen");
+  // Boxed together, the pair still can't be used, so it stays listed.
+  const boxed = set(set(a, 0, "slot", 0), 1, "slot", 0);
+  assert.deepEqual(prompts(boxed, set(b, 1, "slot", 0)).map((p) => p.members.map((m) => m.name)), [["Pip"]]);
+  // A corrected type is respected, and a catch is steered away beforehand.
+  assert.deepEqual(asks(set(set(a, 0, "type1", "Flying"), 1, "type1", "Dark"), b), []);
+  assert.equal(areaNote(soul(run(), [5]), b, "Route 1").avoid, "Normal");
+  assert.equal(areaNote(run(), b, "Route 1").avoid, undefined);
 });
