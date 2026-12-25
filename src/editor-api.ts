@@ -33,6 +33,7 @@ type Editor = {
   style: ReturnType<typeof stylePanel>;
   edits: ReturnType<typeof editHistory>;
   appearance: ReturnType<typeof themeSettings>;
+  shortcuts: ReturnType<typeof import("./shortcuts.ts").shortcuts>;
   panels: Record<"details" | "timeline", ReturnType<typeof sidebar>>;
   viewport: ReturnType<typeof navigation>;
   people: ReturnType<typeof peoplePanel>;
@@ -102,6 +103,7 @@ export function editorApi({
   style,
   edits,
   appearance,
+  shortcuts,
   panels,
   viewport,
   people,
@@ -288,6 +290,12 @@ export function editorApi({
     identity(next?: unknown) {
       if (next !== undefined && !people.set(next)) throw new ApiError("Invalid identity.", 422);
       return people.identity;
+    },
+    // Keyboard shortcuts on this device. Pass { next: "X", search: "" } to change or turn off some
+    // and put the rest back, or {} to reset them all.
+    shortcuts(keys?: unknown) {
+      if (keys !== undefined) shortcuts.set(keys);
+      return shortcuts.list();
     },
     appearance(mode?: string) {
       if (mode !== undefined) {

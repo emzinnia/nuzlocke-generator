@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.84",
+    notes: [
+      "Use the keyboard for almost everything. J and K step through your Pokémon, U and D move one between boxes, and ? lists the rest.",
+      "Change any shortcut, or turn it off, in Menu, Keyboard shortcuts.",
+    ],
+  },
+  {
     version: "2.0.0-beta.83",
     notes: [
       "Take a run back to the original generator with Menu, Export for v1. You see what stays behind first.",
