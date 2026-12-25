@@ -1,0 +1,276 @@
+#timeline-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 8px;
+}
+#timeline-tabs > div {
+  display: flex;
+  gap: 2px;
+}
+#timeline-tabs button {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#timeline-tabs [aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+#timeline-tabs > button {
+  color: var(--accent);
+  padding: 0 4px;
+}
+#quick-note {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+#quick-note input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  font-size: 12px;
+}
+#quick-note button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+#route summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 6px;
+}
+#route summary::-webkit-details-marker {
+  display: none;
+}
+#route summary:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+#route summary small,
+.chapter-head small {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+#route [data-complete="true"] summary small::before {
+  content: "✓ ";
+  color: var(--success);
+}
+.route-row {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.route-row svg {
+  flex: none;
+  overflow: visible;
+}
+.route-row path {
+  fill: none;
+  stroke: var(--marker);
+  stroke-width: 2;
+}
+[data-tracks="true"] [data-lane="1"] {
+  --lane: light-dark(#2f6fb3, #7db7f2);
+}
+[data-tracks="true"] [data-lane="2"] {
+  --lane: light-dark(#a35a14, #f0b274);
+}
+[data-tracks="true"] [data-lane="3"] {
+  --lane: light-dark(#8146a8, #cf9cf0);
+}
+.route-row path[data-passed="true"] {
+  stroke: var(--lane, var(--success));
+}
+.route-row rect {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+[data-tracks="true"] rect:not([data-lane="0"]) {
+  stroke: var(--lane);
+}
+.route-row rect[data-state="done"] {
+  fill: var(--success);
+  stroke: var(--success);
+}
+.route-row rect[data-state="skipped"] {
+  fill: var(--marker);
+  stroke: var(--marker);
+}
+.optional rect[data-state="open"] {
+  stroke-dasharray: 2 2;
+}
+.current rect {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.route-row button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route-row.goal button {
+  font-weight: 600;
+}
+.route-row:is([data-state="done"], [data-state="skipped"], .optional) button {
+  color: var(--muted);
+}
+.route-row.current {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.route-row.current button {
+  color: var(--text);
+}
+.route-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  flex: none;
+}
+.route-mark small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.route-mark .deaths {
+  color: var(--danger);
+  font-weight: 600;
+}
+/* Box sprites have wide empty margins, so show them at full size and crop. */
+.route-mark img {
+  width: 36px;
+  height: 30px;
+  object-fit: none;
+  object-position: 50% 100%;
+  image-rendering: pixelated;
+}
+.route-mark .badge {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.route-mark .badge[data-earned="false"] {
+  filter: grayscale(1);
+  opacity: 0.56;
+}
+.fork-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-left: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.fork-label span {
+  flex-basis: 100%;
+  color: var(--lane);
+  font-weight: 600;
+}
+#route-map {
+  width: min(1240px, 100% - 40px);
+  max-width: none;
+  height: min(820px, 100dvh - 40px);
+  max-height: none;
+  overflow: hidden;
+}
+#route-map[open] {
+  display: flex;
+  flex-direction: column;
+}
+#route-map .bar {
+  margin: 0;
+}
+#route-map .bar h2 {
+  margin-right: 0;
+}
+#map-summary {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 auto 0 12px;
+}
+.map-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  overflow-x: auto;
+  padding: var(--pad);
+  scrollbar-width: thin;
+}
+.chapter {
+  flex: 0 0 290px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.chapter[data-active="true"] {
+  border-color: var(--accent);
+}
+.chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.chapter h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.chapter .trainer-sprite {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+}
+.chapter .route-rows {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 8px;
+}
+@media (max-width: 600px) {
+  #route-map {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .map-scroll {
+    padding: 10px;
+    scroll-snap-type: x proximity;
+  }
+  .chapter {
+    flex-basis: min(300px, 86vw);
+    scroll-snap-align: center;
+  }
+}

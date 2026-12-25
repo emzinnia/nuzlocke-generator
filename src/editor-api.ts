@@ -5,7 +5,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { catalog, guide, readSheetSort, roster, spreadsheet } from "./api-data.ts";
+import { catalog, guide, journal, readSheetSort, roster, spreadsheet } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -193,6 +193,7 @@ export function editorApi({
       return spreadsheet(run(), picker.sheet.sort);
     },
     guide: () => structuredClone(guide(run())),
+    journal: () => structuredClone(journal(run())),
     async analysis(input: unknown) {
       const snapshot = run();
       const { analysis } = await import("./api-analysis.ts");

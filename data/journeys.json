@@ -1,5 +1,5 @@
 [
-  {"games": ["red", "blue", "green"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Champion"], "steps": [
+  {"games": ["red", "blue", "green"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Champion"], "forks": [{"kind": "any", "paths": [["Route 24 > Route 25"], ["Misty"]]}, {"kind": "either", "paths": [["Route 12 > Route 15"], ["Route 16 > Route 18"]]}, {"kind": "any", "paths": [["Safari Zone > Koga"], ["Fighting Dojo > Sabrina"]]}], "optional": ["Route 22", "Rival · Route 22", "Diglett’s Cave", "Route 11", "Fighting Dojo", "Power Plant", "Seafoam Islands"], "steps": [
     "Starter",
     "Rival · Lab",
     "Route 1",
@@ -69,7 +69,7 @@
     "Viridian City",
     "Cerulean City"
   ]},
-  {"games": ["yellow"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Blue · Indigo Plateau"], "steps": [
+  {"games": ["yellow"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Blue · Indigo Plateau"], "forks": [{"kind": "any", "paths": [["Route 24 > Route 25"], ["Misty"]]}, {"kind": "either", "paths": [["Route 12 > Route 15"], ["Route 16 > Route 18"]]}, {"kind": "any", "paths": [["Safari Zone > Koga"], ["Fighting Dojo > Sabrina"]]}], "optional": ["Route 22", "Blue · Route 22", "Diglett’s Cave", "Route 11", "Fighting Dojo", "Power Plant", "Seafoam Islands"], "steps": [
     "Starter",
     "Blue · Professor Oak’s Laboratory",
     "Pallet Town",
@@ -144,7 +144,7 @@
     "Blue · Indigo Plateau",
     "Cerulean Cave"
   ]},
-  {"games": ["firered", "leafgreen"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Blue"], "steps": [
+  {"games": ["firered", "leafgreen"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Blue"], "forks": [{"kind": "any", "paths": [["Route 24 > Route 25"], ["Misty"]]}, {"kind": "either", "paths": [["Route 12 > Route 15"], ["Route 16 > Route 18"]]}, {"kind": "any", "paths": [["Safari Zone > Koga"], ["Saffron City > Sabrina"]]}], "optional": ["Route 22", "Blue · Route 22", "Diglett’s Cave", "Route 11", "Power Plant", "Seafoam Islands"], "steps": [
     "Starter",
     "Blue · Professor Oak’s Laboratory",
     "Pallet Town",
@@ -242,7 +242,7 @@
     "Archer",
     "Cerulean Cave"
   ]},
-  {"games": ["gold", "silver", "crystal"], "badges": {"Falkner": "Zephyr", "Bugsy": "Hive", "Whitney": "Plain", "Morty": "Fog", "Chuck": "Storm", "Jasmine": "Mineral", "Pryce": "Glacier", "Clair": "Rising", "Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Janine": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Blue": "Earth"}, "league": ["Will", "Koga", "Bruno", "Karen", "Lance", "Red"], "steps": [
+  {"games": ["gold", "silver", "crystal"], "badges": {"Falkner": "Zephyr", "Bugsy": "Hive", "Whitney": "Plain", "Morty": "Fog", "Chuck": "Storm", "Jasmine": "Mineral", "Pryce": "Glacier", "Clair": "Rising", "Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Janine": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Blue": "Earth"}, "league": ["Will", "Koga", "Bruno", "Karen", "Lance", "Red"], "forks": [{"kind": "any", "paths": [["Route 38 > Jasmine"], ["Route 42 > Pryce"]]}, {"kind": "any", "paths": [["Vermilion City > Lt. Surge"], ["Route 6 > Sabrina"], ["Route 5 > Erika"], ["Route 16 > Janine"]]}], "optional": ["Route 46", "Dark Cave", "Ruins of Alph", "National Park", "Whirl Islands", "Mt. Mortar", "Route 45"], "steps": [
     "Starter",
     "New Bark Town",
     "Route 29",
@@ -365,7 +365,7 @@
     "Mt. Silver",
     "Red"
   ]},
-  {"games": ["heartgold", "soulsilver"], "badges": {"Falkner": "Zephyr", "Bugsy": "Hive", "Whitney": "Plain", "Morty": "Fog", "Chuck": "Storm", "Jasmine": "Mineral", "Pryce": "Glacier", "Clair": "Rising", "Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Janine": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Blue": "Earth"}, "league": ["Will", "Koga", "Bruno", "Karen", "Lance", "Red"], "steps": [
+  {"games": ["heartgold", "soulsilver"], "badges": {"Falkner": "Zephyr", "Bugsy": "Hive", "Whitney": "Plain", "Morty": "Fog", "Chuck": "Storm", "Jasmine": "Mineral", "Pryce": "Glacier", "Clair": "Rising", "Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Janine": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Blue": "Earth"}, "league": ["Will", "Koga", "Bruno", "Karen", "Lance", "Red"], "forks": [{"kind": "any", "paths": [["Route 38 > Jasmine"], ["Route 42 > Pryce"]]}, {"kind": "any", "paths": [["Vermilion City > Lt. Surge"], ["Route 6 > Sabrina"], ["Route 5 > Erika"], ["Route 16 > Janine"]]}], "optional": ["Route 46", "Dark Cave", "Ruins of Alph", "National Park", "Whirl Islands", "Mt. Mortar", "Route 45", "Route 47 > Safari Zone"], "steps": [
     "Starter",
     "New Bark Town",
     "Route 29",
@@ -498,7 +498,7 @@
     "Mt. Silver",
     "Red"
   ]},
-  {"games": ["ruby", "sapphire"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Wallace": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Steven Stone"], "steps": [
+  {"games": ["ruby", "sapphire"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Wallace": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Steven Stone"], "forks": [{"kind": "any", "paths": [["Granite Cave"], ["Brawly"]]}], "optional": ["Route 115", "Route 105 > Route 107", "New Mauville", "Route 108", "Abandoned Ship", "Safari Zone", "Route 123", "Shoal Cave", "Route 129 > Route 131", "Pacifidlog Town", "Route 132 > Route 134", "Island Cave", "Desert Ruins", "Ancient Tomb", "Sky Pillar"], "steps": [
     "Starter",
     "Route 101",
     "Route 103",
@@ -597,7 +597,7 @@
     "Drake",
     "Steven Stone"
   ]},
-  {"games": ["emerald"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Juan": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Wallace"], "steps": [
+  {"games": ["emerald"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Juan": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Wallace"], "forks": [{"kind": "any", "paths": [["Granite Cave"], ["Brawly"]]}], "optional": ["Route 115", "Route 105 > Route 107", "New Mauville", "Route 108", "Abandoned Ship", "Safari Zone", "Route 123", "Shoal Cave", "Route 129 > Route 131", "Pacifidlog Town", "Route 132 > Route 134", "Island Cave", "Desert Ruins", "Ancient Tomb", "Mirage Tower"], "steps": [
     "Starter",
     "Littleroot Town",
     "Route 101",
@@ -697,7 +697,7 @@
     "Drake",
     "Wallace"
   ]},
-  {"games": ["omega-ruby", "alpha-sapphire"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Wallace": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Steven Stone"], "steps": [
+  {"games": ["omega-ruby", "alpha-sapphire"], "badges": {"Roxanne": "Stone", "Brawly": "Knuckle", "Wattson": "Dynamo", "Flannery": "Heat", "Norman": "Balance", "Winona": "Feather", "Tate and Liza": "Mind", "Wallace": "Rain"}, "league": ["Sidney", "Phoebe", "Glacia", "Drake", "Steven Stone"], "forks": [{"kind": "any", "paths": [["Granite Cave"], ["Brawly"]]}], "optional": ["Route 115", "New Mauville", "Route 108", "Sea Mauville", "Scorched Slab", "Safari Zone", "Route 123", "Shoal Cave", "Route 129 > Route 131", "Route 132 > Route 134", "Pacifidlog Town"], "steps": [
     "Starter",
     "Route 101",
     "Route 103",
@@ -808,7 +808,7 @@
     "Sky Pillar",
     "Zinnia · Sky Pillar"
   ]},
-  {"games": ["diamond", "pearl"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Maylene": "Cobble", "Crasher Wake": "Fen", "Fantina": "Relic", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "steps": [
+  {"games": ["diamond", "pearl"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Maylene": "Cobble", "Crasher Wake": "Fen", "Fantina": "Relic", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "forks": [{"kind": "any", "paths": [["Route 215 > Maylene"], ["Route 214 > Barry · Pastoria City"]]}], "optional": ["Ravaged Path", "Old Chateau", "Route 211", "Wayward Cave", "Lost Tower", "Solaceon Ruins", "Maniac Tunnel", "Ruin Maniac Cave", "Great Marsh", "Trophy Garden", "Fuego Ironworks", "Route 219 > Route 221"], "steps": [
     "Starter",
     "Twinleaf Town",
     "Route 201",
@@ -906,7 +906,7 @@
     "Turnback Cave",
     "Snowpoint Temple"
   ]},
-  {"games": ["platinum"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Fantina": "Relic", "Maylene": "Cobble", "Crasher Wake": "Fen", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "steps": [
+  {"games": ["platinum"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Fantina": "Relic", "Maylene": "Cobble", "Crasher Wake": "Fen", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "forks": [{"kind": "any", "paths": [["Route 215 > Maylene"], ["Route 214 > Barry · Pastoria City"]]}], "optional": ["Ravaged Path", "Old Chateau", "Route 211", "Wayward Cave", "Lost Tower", "Solaceon Ruins", "Maniac Tunnel", "Ruin Maniac Cave", "Great Marsh", "Trophy Garden", "Fuego Ironworks", "Route 219 > Route 221"], "steps": [
     "Starter",
     "Twinleaf Town",
     "Barry · Route 201",
@@ -1009,7 +1009,7 @@
     "Turnback Cave",
     "Snowpoint Temple"
   ]},
-  {"games": ["brilliant-diamond", "shining-pearl"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Maylene": "Cobble", "Crasher Wake": "Fen", "Fantina": "Relic", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "steps": [
+  {"games": ["brilliant-diamond", "shining-pearl"], "badges": {"Roark": "Coal", "Gardenia": "Forest", "Maylene": "Cobble", "Crasher Wake": "Fen", "Fantina": "Relic", "Byron": "Mine", "Candice": "Icicle", "Volkner": "Beacon"}, "league": ["Aaron", "Bertha", "Flint", "Lucian", "Cynthia"], "forks": [{"kind": "any", "paths": [["Route 215 > Maylene"], ["Route 214 > Barry · Pastoria City"]]}], "optional": ["Ravaged Path", "Old Chateau", "Route 211", "Lost Tower", "Solaceon Ruins", "Maniac Tunnel", "Great Marsh", "Trophy Garden", "Fuego Ironworks", "Route 219 > Route 221", "Grand Underground (*)"], "steps": [
     "Starter",
     "Twinleaf Town",
     "Route 201",
@@ -1105,7 +1105,7 @@
     "Turnback Cave",
     "Snowpoint Temple"
   ]},
-  {"games": ["black", "white"], "badges": {"Cilan | Chili | Cress": "Trio", "Lenora": "Basic", "Burgh": "Insect", "Elesa": "Bolt", "Clay": "Quake", "Skyla": "Jet", "Brycen": "Freeze", "Drayden": "Legend", "Iris": "Legend"}, "league": ["Shauntal", "Marshal", "Grimsley", "Caitlin", "N · N’s Castle", "Ghetsis"], "steps": [
+  {"games": ["black", "white"], "badges": {"Cilan | Chili | Cress": "Trio", "Lenora": "Basic", "Burgh": "Insect", "Elesa": "Bolt", "Clay": "Quake", "Skyla": "Jet", "Brycen": "Freeze", "Drayden": "Legend", "Iris": "Legend"}, "league": ["Shauntal", "Marshal", "Grimsley", "Caitlin", "N · N’s Castle", "Ghetsis"], "optional": ["Route 16", "Lostlorn Forest", "Mistralton Cave", "Moor of Icirrus", "Challenger’s Cave"], "steps": [
     "Starter",
     "Bianca · Nuvema Town",
     "Cheren · Nuvema Town",
@@ -1190,7 +1190,7 @@
     "Cynthia",
     "Alder"
   ]},
-  {"games": ["black-2", "white-2"], "badges": {"Cheren": "Basic", "Roxie": "Toxic", "Burgh": "Insect", "Elesa": "Bolt", "Clay": "Quake", "Skyla": "Jet", "Drayden": "Legend", "Marlon": "Wave"}, "league": ["Ghetsis", "Shauntal", "Marshal", "Grimsley", "Caitlin", "Iris"], "steps": [
+  {"games": ["black-2", "white-2"], "badges": {"Cheren": "Basic", "Roxie": "Toxic", "Burgh": "Insect", "Elesa": "Bolt", "Clay": "Quake", "Skyla": "Jet", "Drayden": "Legend", "Marlon": "Wave"}, "league": ["Ghetsis", "Shauntal", "Marshal", "Grimsley", "Caitlin", "Iris"], "optional": ["Relic Passage", "Desert Resort", "Relic Castle", "Route 16", "Lostlorn Forest", "Mistralton Cave", "Celestial Tower", "Strange House", "Abundant Shrine"], "steps": [
     "Starter",
     "Aspertia City",
     "Hugh · Aspertia City",
@@ -1281,7 +1281,7 @@
     "Moor of Icirrus",
     "Route 8"
   ]},
-  {"games": ["x", "y"], "badges": {"Viola": "Bug", "Grant": "Cliff", "Korrina · Shalour Gym": "Rumble", "Ramos": "Plant", "Clemont": "Voltage", "Valerie": "Fairy", "Olympia": "Psychic", "Wulfric": "Iceberg"}, "league": ["Lysandre · Team Flare Secret HQ 2", "Malva", "Siebold", "Wikstrom", "Drasna", "Diantha"], "steps": [
+  {"games": ["x", "y"], "badges": {"Viola": "Bug", "Grant": "Cliff", "Korrina · Shalour Gym": "Rumble", "Ramos": "Plant", "Clemont": "Voltage", "Valerie": "Fairy", "Olympia": "Psychic", "Wulfric": "Iceberg"}, "league": ["Lysandre · Team Flare Secret HQ 2", "Malva", "Siebold", "Wikstrom", "Drasna", "Diantha"], "optional": ["Route 22", "Azure Bay", "Lost Hotel", "Terminus Cave"], "steps": [
     "Starter",
     "Shauna · Aquacorde Town",
     "Route 2",
@@ -1364,7 +1364,7 @@
     "Diantha",
     "AZ"
   ]},
-  {"games": ["sun", "moon"], "badges": {"Totem Gumshoos": "Normalium Z", "Totem Raticate": "Normalium Z", "Hala · Iki Town": "Fightinium Z", "Totem Wishiwashi": "Waterium Z", "Totem Salazzle": "Firium Z", "Totem Lurantis": "Grassium Z", "Olivia · Ruins of Life": "Rockium Z", "Totem Vikavolt": "Electrium Z", "Totem Mimikyu": "Ghostium Z", "Nanu · Malie City": "Darkinium Z", "Hapu · Vast Poni Canyon": "Groundium Z", "Totem Kommo-o": "Dragonium Z"}, "league": ["Lusamine · Ultra Deep Sea", "Hala", "Olivia", "Acerola", "Kahili", "Kukui"], "steps": [
+  {"games": ["sun", "moon"], "badges": {"Totem Gumshoos": "Normalium Z", "Totem Raticate": "Normalium Z", "Hala · Iki Town": "Fightinium Z", "Totem Wishiwashi": "Waterium Z", "Totem Salazzle": "Firium Z", "Totem Lurantis": "Grassium Z", "Olivia · Ruins of Life": "Rockium Z", "Totem Vikavolt": "Electrium Z", "Totem Mimikyu": "Ghostium Z", "Nanu · Malie City": "Darkinium Z", "Hapu · Vast Poni Canyon": "Groundium Z", "Totem Kommo-o": "Dragonium Z"}, "league": ["Lusamine · Ultra Deep Sea", "Hala", "Olivia", "Acerola", "Kahili", "Kukui"], "optional": ["Hau’oli Cemetery", "Berry Fields", "Melemele Sea", "Kala’e Bay", "Ten Carat Hill", "Memorial Hill", "Hano Beach", "Blush Mountain", "Lake of the Sunne", "Lake of the Moone"], "steps": [
     "Starter",
     "Hau · Iki Town",
     "Route 1",
@@ -1470,7 +1470,7 @@
     "Poni Meadow",
     "Resolution Cave"
   ]},
-  {"games": ["ultra-sun", "ultra-moon"], "badges": {"Totem Gumshoos": "Normalium Z", "Totem Raticate": "Normalium Z", "Hala · Iki Town": "Fightinium Z", "Totem Araquanid": "Waterium Z", "Totem Marowak": "Firium Z", "Totem Lurantis": "Grassium Z", "Olivia · Ruins of Life": "Rockium Z", "Totem Togedemaru": "Electrium Z", "Totem Mimikyu": "Ghostium Z", "Nanu": "Darkinium Z", "Nanu · Malie City": "Darkinium Z", "Totem Kommo-o": "Dragonium Z", "Totem Ribombee": "Fairium Z", "Hapu · Exeggutor Island": "Groundium Z"}, "league": ["Ultra Necrozma", "Molayne", "Olivia", "Acerola", "Kahili", "Hau"], "steps": [
+  {"games": ["ultra-sun", "ultra-moon"], "badges": {"Totem Gumshoos": "Normalium Z", "Totem Raticate": "Normalium Z", "Hala · Iki Town": "Fightinium Z", "Totem Araquanid": "Waterium Z", "Totem Marowak": "Firium Z", "Totem Lurantis": "Grassium Z", "Olivia · Ruins of Life": "Rockium Z", "Totem Togedemaru": "Electrium Z", "Totem Mimikyu": "Ghostium Z", "Nanu": "Darkinium Z", "Nanu · Malie City": "Darkinium Z", "Totem Kommo-o": "Dragonium Z", "Totem Ribombee": "Fairium Z", "Hapu · Exeggutor Island": "Groundium Z"}, "league": ["Ultra Necrozma", "Molayne", "Olivia", "Acerola", "Kahili", "Hau"], "optional": ["Hau’oli Cemetery", "Berry Fields", "Melemele Sea", "Kala’e Bay", "Ten Carat Hill", "Memorial Hill", "Hano Beach", "Blush Mountain", "Lake of the Sunne", "Lake of the Moone", "Sandy Cave", "Dividing Peak Tunnel"], "steps": [
     "Starter",
     "Route 1",
     "Hau · Route 1",
@@ -1588,7 +1588,7 @@
     "Poni Gauntlet",
     "Resolution Cave"
   ]},
-  {"games": ["lets-go-pikachu", "lets-go-eevee"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Trace"], "steps": [
+  {"games": ["lets-go-pikachu", "lets-go-eevee"], "badges": {"Brock": "Boulder", "Misty": "Cascade", "Lt. Surge": "Thunder", "Erika": "Rainbow", "Koga": "Soul", "Sabrina": "Marsh", "Blaine": "Volcano", "Giovanni": "Earth"}, "league": ["Lorelei", "Bruno", "Agatha", "Lance", "Trace"], "forks": [{"kind": "any", "paths": [["Route 24 > Route 25"], ["Misty"]]}, {"kind": "either", "paths": [["Route 12 > Route 15"], ["Route 16 > Route 18"]]}], "optional": ["Route 22", "Trace · Route 22", "Diglett’s Cave", "Route 11", "Power Plant", "Seafoam Islands"], "steps": [
     "Starter",
     "Trace · Professor Oak’s Laboratory",
     "Route 1",
@@ -1661,7 +1661,7 @@
     "Green",
     "Red"
   ]},
-  {"games": ["sword", "shield"], "badges": {"Milo": "Grass", "Nessa": "Water", "Kabu": "Fire", "Bea": "Fighting", "Allister": "Ghost", "Opal": "Fairy", "Gordie": "Rock", "Melony": "Ice", "Piers": "Dark", "Raihan": "Dragon"}, "league": ["Oleana", "Rose", "Leon"], "steps": [
+  {"games": ["sword", "shield"], "badges": {"Milo": "Grass", "Nessa": "Water", "Kabu": "Fire", "Bea": "Fighting", "Allister": "Ghost", "Opal": "Fairy", "Gordie": "Rock", "Melony": "Ice", "Piers": "Dark", "Raihan": "Dragon"}, "league": ["Oleana", "Rose", "Leon"], "optional": ["Dappled Grove > Giant’s Seat", "Stony Wilderness > Giant’s Cap", "Lake of Outrage"], "steps": [
     "Starter",
     "Hop · Postwick",
     "Postwick",
@@ -1853,7 +1853,7 @@
     "Temple of Sinnoh",
     "Volo · Temple of Sinnoh"
   ]},
-  {"games": ["scarlet", "violet"], "badges": {"Katy": "Bug", "Brassius": "Grass", "Iono": "Electric", "Kofu": "Water", "Larry": "Normal", "Ryme": "Ghost", "Tulip": "Psychic", "Grusha": "Ice"}, "league": ["Titan Klawf", "Titan Bombirdier", "Giacomo", "Mela", "Titan Orthworm", "Atticus", "Titan Great Tusk", "Titan Iron Treads", "Ortega", "Eri", "Titan Dondozo", "Rika", "Poppy", "Larry · Pokémon League", "Hassel", "Geeta", "Penny", "Sada · Zero Lab", "Turo · Zero Lab"], "steps": [
+  {"games": ["scarlet", "violet"], "badges": {"Katy": "Bug", "Brassius": "Grass", "Iono": "Electric", "Kofu": "Water", "Larry": "Normal", "Ryme": "Ghost", "Tulip": "Psychic", "Grusha": "Ice"}, "league": ["Titan Klawf", "Titan Bombirdier", "Giacomo", "Mela", "Titan Orthworm", "Atticus", "Titan Great Tusk", "Titan Iron Treads", "Ortega", "Eri", "Titan Dondozo", "Rika", "Poppy", "Larry · Pokémon League", "Hassel", "Geeta", "Penny", "Sada · Zero Lab", "Turo · Zero Lab"], "forks": [{"kind": "tracks", "names": ["Victory Road", "Path of Legends", "Starfall Street"], "paths": [["Katy", "Brassius", "Iono", "Kofu", "Larry", "Ryme", "Tulip", "Grusha"], ["Titan Klawf", "Titan Bombirdier", "Titan Orthworm", "Titan Great Tusk", "Titan Iron Treads", "Titan Dondozo", "Titan Tatsugiri"], ["Giacomo", "Mela", "Atticus", "Ortega", "Eri"]]}], "steps": [
     "Starter",
     "Nemona · Cabo Poco",
     "Poco Path",
@@ -1935,7 +1935,7 @@
     "Loyalty Plaza",
     "Reveler’s Road"
   ]},
-  {"games": ["legends-za"], "badges": {}, "league": ["Zach · South Boulevard", "Yvon", "Rintaro", "Vinnie", "Canari · Racine Construction 2", "Ivor · Justice Dojo", "Corbeau · Rust Syndicate Office", "Jacinthe", "Grisham", "Lysandre", "Rogue Zygarde"], "steps": [
+  {"games": ["legends-za"], "badges": {}, "league": ["Zach · South Boulevard", "Yvon", "Rintaro", "Vinnie", "Canari · Racine Construction 2", "Ivor · Justice Dojo", "Corbeau · Rust Syndicate Office", "Jacinthe", "Grisham", "Lysandre", "Rogue Zygarde"], "forks": [{"kind": "any", "paths": [["Rogue Slowbro"], ["Rogue Camerupt"], ["Rogue Victreebel"]]}, {"kind": "any", "paths": [["Rogue Beedrill"], ["Rogue Hawlucha"], ["Rogue Banette"]]}, {"kind": "any", "paths": [["Rogue Mawile"], ["Rogue Barbaracle"], ["Rogue Ampharos"]]}, {"kind": "any", "paths": [["Rogue Froslass"], ["Rogue Altaria"], ["Rogue Venusaur"]]}, {"kind": "any", "paths": [["Rogue Dragonite"], ["Rogue Tyranitar"], ["Rogue Starmie"]]}], "steps": [
     "Starter",
     "Urbain · Hotel Z | Taunie · Hotel Z",
     "Wild Zone 1",
@@ -2048,7 +2048,7 @@
     "Gonzap · Snagem Hideout",
     "Deep Colosseum"
   ]},
-  {"games": ["xd"], "badges": {}, "league": ["Lovrina · Cipher Lab", "Miror B. · Outskirt Stand", "Snattle · Phenac Stadium", "Gonzap", "Gorigan · Cipher Key Lair", "Lovrina · Citadark Isle", "Snattle · Citadark Isle", "Gorigan · Citadark Isle", "Ardos", "Eldes", "Greevil · Citadark Isle", "Greevil · Citadark Isle 2"], "steps": [
+  {"games": ["xd"], "badges": {}, "league": ["Lovrina · Cipher Lab", "Miror B. · Outskirt Stand", "Snattle · Phenac Stadium", "Gonzap", "Gorigan · Cipher Key Lair", "Lovrina · Citadark Isle", "Snattle · Citadark Isle", "Gorigan · Citadark Isle", "Ardos", "Eldes", "Greevil · Citadark Isle", "Greevil · Citadark Isle 2"], "forks": [{"kind": "any", "paths": [["Cave Poké Spot"], ["Rock Poké Spot"], ["Oasis Poké Spot"]]}], "steps": [
     "Starter",
     "Pokémon HQ Lab",
     "Naps · Pokémon HQ Lab",

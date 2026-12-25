@@ -1,7 +1,6 @@
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
-import { artFor } from "../appearance.ts";
 import {
   awardAt,
   awardName,
@@ -19,6 +18,9 @@ import {
   type Entry,
   type Journey,
 } from "../journey.ts";
+import { journalText, summary } from "../journal.ts";
+import { awardIcon, sprite, text } from "./icons.ts";
+import { routeView } from "./route.ts";
 import { games, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
@@ -28,27 +30,7 @@ import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
 
-const awards = import.meta.glob<string>(
-  ["../img/checkpoints/*-badge.png", "../img/checkpoints/*-z.png", "../img/checkpoints/paldea/*.png"],
-  { eager: true, import: "default" },
-);
-function awardIcon(game: Game, badge: string) {
-  let name = badge.toLowerCase().replace(" ", "-");
-  // The archive's file names differ here.
-  if (name === "fightinium-z") name = "fightium-z";
-  const { region } = games[game];
-  if (region === "Galar" && name === "fairy") name = "galar-fairy";
-  if (region === "Paldea") name = "paldea/" + name;
-  return awards[`../img/checkpoints/${name}${badge.endsWith(" Z") ? "" : "-badge"}.png`];
-}
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-function sprite(name: string, details?: Details) {
-  const { species, form } = splitForm(name);
-  const image = new Image();
-  image.src = artFor(species, form ? { form, ...details } : details).icon;
-  image.alt = "";
-  return image;
-}
 const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
 const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);
 
@@ -64,36 +46,6 @@ function trainerSprite(game: Game, step: string) {
   image.className = "trainer-sprite";
   image.alt = "";
   return image;
-}
-
-function text(tag: string, value: string) {
-  const el = document.createElement(tag);
-  el.textContent = value;
-  return el;
-}
-function summary(e: Entry, run: Run) {
-  if (e.kind === "catch")
-    return e.species + " · Lv. " + e.level + (e.step === "Starter" ? "" : " · " + e.method);
-  if (e.kind === "miss") return "Missed encounter";
-  if (e.kind === "skip") return "Skipped";
-  if (e.kind === "note") return e.note!;
-  const badge = e.kind === "win" && !e.opponent && awardAt(journeyFor(run.game), e.step);
-  const fallen = e.deaths
-    ?.map((id) => {
-      const name = run.members.find((m) => m.id === id)?.name;
-      const cause = e.causes?.[id];
-      return "Died · " + name + (cause ? " — " + cause : "");
-    })
-    .join("\n");
-  if (e.kind === "death") return fallen!;
-  return [
-    (e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
-    badge && awardName(badge),
-    fallen,
-    e.note,
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 export function journeyGuide(
@@ -123,6 +75,44 @@ export function journeyGuide(
     const upcoming = steps.slice(steps.indexOf(step)).find((s) => fights[s] && !done.has(s));
     compare.show(run, fights[step] ? step : (upcoming ?? bosses.at(-1)!), starter, preview);
   };
+  const route = routeView(jump, trainerSprite);
+  // The route or the log, remembered on this device.
+  const viewKey = "nuzlocke:timeline-view";
+  function show(view: "route" | "log") {
+    for (const key of ["route", "log"]) get("show-" + key).ariaPressed = String(key === view);
+    get("route").hidden = get("open-map").hidden = view !== "route";
+    get("log-view").hidden = get("copy-log").hidden = view !== "log";
+  }
+  for (const view of ["route", "log"] as const)
+    get("show-" + view).onclick = () => {
+      show(view);
+      try {
+        localStorage.setItem(viewKey, view);
+      } catch {
+        // Private windows may refuse storage. The choice still lasts until reload.
+      }
+    };
+  try {
+    show(localStorage.getItem(viewKey) === "log" ? "log" : "route");
+  } catch {
+    show("route");
+  }
+  const quick = get<HTMLFormElement>("quick-note");
+  quick.onsubmit = (event) => {
+    event.preventDefault();
+    const field = quick.querySelector("input")!;
+    const note = field.value.trim();
+    if (note && submit({ kind: "note", step, note })) field.value = "";
+  };
+  const copy = get<HTMLButtonElement>("copy-log");
+  copy.onclick = async () => {
+    const done = await navigator.clipboard.writeText(journalText(run)).then(
+      () => true,
+      () => false,
+    );
+    copy.textContent = done ? "Copied" : "Copy failed";
+    setTimeout(() => (copy.textContent = "Copy log"), 1600);
+  };
   let run: Run;
   let journey: Journey = journeyFor("red");
   let signature = "";
@@ -138,6 +128,7 @@ export function journeyGuide(
     step = next;
     method = "";
     stop.value = step;
+    route.move(step);
     paint();
   }
   stop.onchange = () => jump(stop.value);
@@ -442,6 +433,7 @@ export function journeyGuide(
     if (panel.open && root.hidden && next.revision !== previousRevision) compare?.update(run);
     if (dialog.open && (switched || root.hidden)) dialog.close();
     if (root.hidden) {
+      route.close();
       signature = "";
       return;
     }
@@ -497,6 +489,7 @@ export function journeyGuide(
     nextCap.textContent = nextBoss
       ? "Next cap · " + nextBoss + " Lv. " + levelCap(journey, nextBoss)
       : "Hall of Fame";
+    route.show(run, step);
     paint();
     const history = get("journey-log");
     history.ariaLabel = games[run.game].name + " journey";

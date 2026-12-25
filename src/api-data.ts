@@ -1,3 +1,5 @@
+import { journalText } from "./journal.ts";
+import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
 import { schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
 import { games, rosterGen, type Game } from "./games.ts";
@@ -85,6 +87,8 @@ export function guide(run: Run) {
   const journey = journeyFor(run.game);
   const { done, starter, next, nextBoss, awards } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
+  const route = routeOf(journey);
+  const stops = new Map(route.stops.flatMap((stop) => stop.steps.map((name) => [name, stop])));
   return {
     next,
     starter,
@@ -92,13 +96,23 @@ export function guide(run: Run) {
     nextBoss,
     cap: nextBoss && levelCap(journey, nextBoss),
     earned: awards.filter((a) => a.earned).map((a) => a.badge),
+    chapters: route.chapters.map(({ title, badges }) => ({ title, badges })),
+    forks: route.forks.map(({ kind, names, paths }) => ({
+      kind,
+      ...(names && { names }),
+      paths: paths.map((path) => path.map((i) => route.stops[i].steps[0])),
+    })),
     steps: journey.steps.map((step) => {
+      const { chapter, optional, fork, path } = stops.get(step)!;
       const group = journey.groupOf.get(step)!;
       const options = variants(journey, step);
       return {
         step,
         complete: done.has(step),
         badge: awardAt(journey, step),
+        chapter,
+        optional,
+        ...(fork !== undefined && { fork, ...(path !== undefined && { path }) }),
         ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
         encounters: journey.encounters[step],
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
@@ -109,3 +123,5 @@ export function guide(run: Run) {
     }),
   };
 }
+
+export const journal = (run: Run) => ({ markdown: journalText(run), entries: run.journal ?? [] });

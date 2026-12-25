@@ -66,12 +66,23 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
+| GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 | GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
 
 Send JSON objects with `Content-Type: application/json` except for binary imports. The request limit is 4 MiB. Reads show committed data. Gameplay writes go through the same SQLite log as the editor, update connected clients immediately, and return `{status,id,revision,run}`. The top-level ID identifies the edit. Create, copy and import return 201. Other successful edits return 200. Use `run.id` for the destination run. Link to it with `/#run=<id>`.
+
+<a id="route"></a>**Route.** The guide is also a graph. Every step has a `chapter` (an index into `chapters`) and `optional`. A step on a branch adds `fork` (an index into `forks`) and `path` (which of its paths). Fork kinds are `any` (all paths, in any order), `either` (each path leads on) and `tracks` (stories that run side by side, with `names`). A step between tracks has a `fork` and no `path`.
+
+```js
+const { chapters, forks, steps } = await api.guide(run.id);
+chapters[0]; // { title: "Brock", badges: ["Boulder"] }
+forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
+steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
+const { markdown } = await api.journal(run.id);
+```
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky` or `loses`, assuming the worst rolls for your party. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 
@@ -310,7 +321,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
 | `sync()`, `subscribe(listener)` | Read status, connected count, `people`, confirmed server snapshot, pending conflict and `canKeep`. Each person has `id`, `name`, `role` (`owner`, `editor` or `viewer`), `icon` and `shiny` once they chose a Pokémon, `self` on your own connection and, for owners, the guest's `run` and `share`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
-| `catalog()`, `roster()`, `guide()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
+| `catalog()`, `roster()`, `guide()`, `journal()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
 | `spreadsheet(options?)` | Read or set the local [spreadsheet order](#spreadsheet-order) and return grouped rows. |
 | `folders()` | Read a detached array of `{id, name, runs}`. Each `runs` array contains run IDs, including members currently in Trash. |
 | `createFolder(name, runId?)` | Return the new folder ID. Optionally move a run into it in the same edit. |

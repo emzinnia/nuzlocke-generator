@@ -411,7 +411,22 @@
               <button id="analysis" aria-haspopup="dialog" aria-controls="match-analysis">Analysis</button>
               <button id="skip">Skip</button>
             </div>
-            <div id="journey-log" aria-label="Journey" role="list"></div>
+            <div id="timeline-tabs">
+              <div role="group" aria-label="Timeline view">
+                <button id="show-route" aria-pressed="true">Route</button>
+                <button id="show-log" aria-pressed="false">Log</button>
+              </div>
+              <button id="open-map" aria-haspopup="dialog" aria-controls="route-map">Full map</button>
+              <button id="copy-log" hidden>Copy log</button>
+            </div>
+            <div id="route"></div>
+            <div id="log-view" hidden>
+              <form id="quick-note">
+                <input aria-label="Add a note to this step" placeholder="Add a note…" maxlength="240" autocomplete="off" />
+                <button>Add</button>
+              </form>
+              <div id="journey-log" aria-label="Journey" role="list"></div>
+            </div>
           </div>
           <ol></ol>
         </section>
@@ -438,6 +453,14 @@
         <label>Moves<input id="scout-moves" name="Opponent moves" maxlength="180" placeholder="Use level-up moves" /></label>
       </div>
       <div class="analysis-content"></div>
+    </dialog>
+    <dialog id="route-map" aria-labelledby="map-title">
+      <div class="bar">
+        <h2 id="map-title">Route map</h2>
+        <span id="map-summary"></span>
+        <button class="close" id="close-map" aria-label="Close route map" autofocus></button>
+      </div>
+      <div class="map-scroll" tabindex="0" role="region" aria-label="Route by chapter"></div>
     </dialog>
     <dialog id="event-dialog" aria-labelledby="event-title">
       <form>
