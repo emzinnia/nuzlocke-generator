@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.56",
+    notes: [
+      "Soul Link: copy a Soul Link from Share and send it to your partner. They link a Nuzlocke they have or start a new one, and you each see the other's party live, right below your own.",
+      "Linked to now suggests your partner's Pokémon, with the one from the same area first. Set it on either side and you both see the pair.",
+      "When a linked Pokémon dies, your partner is asked to move theirs to Dead. Nothing changes until they choose to.",
+    ],
+  },
+  {
     version: "2.0.0-beta.55",
     notes: [
       "A Pokémon's two types now share one Types field, split down the middle in each type's color and icon. Single-type Pokémon show a small + for adding a second.",

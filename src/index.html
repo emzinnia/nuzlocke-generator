@@ -400,6 +400,7 @@
         </button>
         <section id="timeline" aria-label="Run timeline">
           <h2>Timeline</h2>
+          <div id="link-asks" aria-live="polite"></div>
           <div id="guide" hidden>
             <div id="badges" role="group" aria-label="Kanto badges"></div>
             <div id="next-cap"></div>
@@ -698,6 +699,14 @@
         <button id="share-view" data-role="viewer">Copy view link</button>
         <input id="share-view-url" readonly aria-label="View link" hidden />
       </div>
+      <div class="share-option">
+        <div>
+          <h3>Soul Link</h3>
+          <p id="share-link-text">Your partner links their own Nuzlocke. You watch each other live, notes included.</p>
+        </div>
+        <button id="share-link">Copy Soul Link</button>
+        <input id="share-link-url" readonly aria-label="Soul Link" hidden />
+      </div>
       <div class="share-option" id="share-local" hidden>
         <div>
           <h3>On this computer</h3>
@@ -708,6 +717,35 @@
       <p id="share-error" role="alert" hidden></p>
       <h3 id="share-people"></h3>
       <ul id="share-list" aria-labelledby="share-people"></ul>
+    </dialog>
+    <dialog id="join" aria-labelledby="join-heading">
+      <div class="bar">
+        <div><h2 id="join-heading">Soul Link</h2><div id="join-title"></div></div>
+        <button class="close" id="join-close" aria-label="Close Soul Link"></button>
+      </div>
+      <div class="share-option" id="join-existing">
+        <div>
+          <h3>Use a Nuzlocke you have</h3>
+          <p>You and your partner will see each other's runs live, notes included.</p>
+        </div>
+        <button id="join-use" class="primary">Link</button>
+        <select id="join-run" aria-label="Nuzlocke to link"></select>
+      </div>
+      <div class="share-option">
+        <div>
+          <h3>Start a new one</h3>
+          <p>Same game and rules as your partner's.</p>
+        </div>
+        <button id="join-new">New Nuzlocke</button>
+      </div>
+      <div class="share-option">
+        <div>
+          <h3>Just watch</h3>
+          <p>Follow this Nuzlocke without linking yours.</p>
+        </div>
+        <button id="join-watch">Watch</button>
+      </div>
+      <p id="join-error" role="alert" hidden></p>
     </dialog>
     <dialog id="stream" aria-labelledby="stream-heading">
       <div class="bar">

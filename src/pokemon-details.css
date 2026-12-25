@@ -327,6 +327,17 @@
 .sprite-field img:not([hidden]) + input {
   padding-inline-start: 29px;
 }
+/* Icons sit at the bottom of a wide frame. Show that part at full size. */
+.linked-field img {
+  width: 32px;
+  height: 26px;
+  bottom: calc((var(--control-height) - 26px) / 2);
+  object-fit: none;
+  object-position: 50% 100%;
+}
+.linked-field img:not([hidden]) + input {
+  padding-inline-start: 38px;
+}
 #profile [role="tab"][aria-selected="true"] {
   color: var(--text);
   border-color: var(--accent);

@@ -1,0 +1,109 @@
+/* A Soul Link partner's party, drawn like a box you can look at but not change. */
+#picker [data-location] + #partner-party,
+#partner-party + [data-location] {
+  margin-top: 8px;
+}
+#partner-party small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#picker #partner-party .slots {
+  min-height: 50px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#picker #partner-party button {
+  cursor: pointer;
+}
+#picker #partner-party .linked {
+  background: light-dark(#44854740, #ffffff1a);
+  box-shadow: inset 0 0 0 1px light-dark(#2a4d2e55, #ffffff40);
+}
+#partner-party .lost img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+@container roster (min-width: 420px) {
+  #picker:not(.sheet) #partner-party {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+}
+#picker.sheet #partner-party button {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 0;
+}
+
+/* Losses waiting to be matched, above the rest of the timeline. */
+#link-asks:not(:empty) {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+#link-asks article {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--popup-radius);
+}
+#link-asks div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#link-asks strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#link-asks :is(p, button) {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#link-asks p {
+  color: var(--muted);
+}
+#link-asks button {
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+#link-asks img,
+.linked-note img {
+  flex: none;
+  width: 34px;
+  height: 28px;
+  object-fit: none;
+  object-position: 50% 100%;
+  image-rendering: pixelated;
+}
+#link-asks img {
+  filter: grayscale(1);
+}
+.linked-note:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Opening a Soul Link: pick which run to link. */
+#join {
+  width: min(480px, 100% - 24px);
+  padding: var(--pad);
+  font-size: 14px;
+}
+#join-title {
+  color: var(--muted);
+  font-size: 12px;
+}
+#join-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+#join .share-option select {
+  grid-column: 1 / -1;
+}
