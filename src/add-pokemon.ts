@@ -52,11 +52,11 @@ function evolutionMenu(evolve: (species: string) => void) {
   );
 
   return (run: Run, member?: Member) => {
-    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, run.game, run.strict]);
+    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, member?.details?.form, run.game, run.strict]);
     if (previous === key) return;
     previous = key;
     dismiss();
-    const options = member ? availableEvolutions(run, member.species) : [];
+    const options = member ? availableEvolutions(run, member) : [];
     const branch = options.length > 1;
     button.hidden = !options.length;
     button.popoverTargetElement = branch ? menu : null;
