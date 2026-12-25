@@ -10,7 +10,7 @@ import {
 import { battleRules, typeList, type Gen } from "./battle/generations.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
-import { progress, starters, trainers } from "./red/journey.ts";
+import { defaultVariant, isGuided, journeyFor, progress, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
 import { games } from "./games.ts";
@@ -23,19 +23,26 @@ export function analysis(run: Run, input: unknown) {
   const rules = battleRules(run.game, gen as Gen);
   let targets: Combatant[];
   if (step !== undefined) {
-    const starter = progress(run.journal ?? []).starter ?? input.starter ?? starters[0];
+    const journey = journeyFor(run.game);
+    const { starters, fights } = journey;
+    const options = typeof step === "string" ? variants(journey, step) : [];
+    const picked = progress(journey, run.journal ?? []).starter;
+    // The run's own starter decides the party where it can. Some fights turn on another choice.
+    const starter =
+      (picked && (!options.length || options.includes(picked)) ? picked : input.starter) ??
+      defaultVariant(journey, String(step)) ??
+      starters[0];
     if (
       opponents !== undefined ||
-      run.game !== "red" ||
-      run.customGame ||
-      gen !== 1 ||
+      !isGuided(run) ||
+      gen !== games[run.game].gen ||
       typeof step !== "string" ||
-      !Object.hasOwn(trainers, step) ||
+      !Object.hasOwn(fights, step) ||
       typeof starter !== "string" ||
-      !starters.includes(starter)
+      !(starters.includes(starter) || options.includes(starter))
     )
-      throw new ApiError("Expected a Red matchup or a custom opponent team.", 422);
-    targets = opponentTeam(step, starter);
+      throw new ApiError("Expected a fight from this run’s game or a custom opponent team.", 422);
+    targets = opponentTeam(step, starter, run.game);
   } else {
     if (
       !Array.isArray(opponents) ||

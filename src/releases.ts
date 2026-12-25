@@ -1,10 +1,19 @@
 export const releases = [
   {
-    version: "2.0.0-beta.56",
+    version: "2.0.0-beta.57",
     notes: [
       "Soul Link: copy a Soul Link from Share and send it to your partner. They link a Nuzlocke they have or start a new one, and you each see the other's party live, right below your own.",
       "Linked to now suggests your partner's Pokémon, with the one from the same area first. Set it on either side and you both see the pair.",
       "When a linked Pokémon dies, your partner is asked to move theirs to Dead. Nothing changes until they choose to.",
+    ],
+  },
+  {
+    version: "2.0.0-beta.56",
+    notes: [
+      "The guided timeline now covers every game, not just Red. Pick from each area's own encounters, preview Gym Leaders, rivals and bosses, earn that game's badges, and see the next level cap.",
+      "Colosseum and XD join in, with every Shadow Pokémon listed where you can snag it.",
+      "New Nuzlockes offer the game's own starters.",
+      "Battle analysis can scout any fight in your game's guide, and now uses the right types for regional forms.",
     ],
   },
   {

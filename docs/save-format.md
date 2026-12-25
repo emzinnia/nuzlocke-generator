@@ -1,6 +1,6 @@
 # Portable Nuzlocke files
 
-The beta writes **NZLK schema 12** for strict Red runs, **schema 11** for trainer data, **schema 10** for styled boxes, **schema 9** for unchecked custom rules, **schema 8** for ruleset packages, **schema 7** for custom games or edited rules without packages, **schema 6** for member details, longer nicknames or levels above 100, **schema 5** for runs with death causes, **schema 4** for other guided runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+The beta writes **NZLK schema 13** for guided runs beyond Red, **schema 12** for strict Red runs, **schema 11** for trainer data, **schema 10** for styled boxes, **schema 9** for unchecked custom rules, **schema 8** for ruleset packages, **schema 7** for custom games or edited rules without packages, **schema 6** for member details, longer nicknames or levels above 100, **schema 5** for runs with death causes, **schema 4** for other guided Red runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
 
 The snapshot contains a title, a game version, named boxes, members in roster order, up to 12 recent edits and an optional guided journal. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
 
@@ -120,3 +120,9 @@ The JSON extension requires a nonempty `trainer` object. Each value is a trimmed
 ## Schema 12 • Strict mode
 
 The JSON extension requires `strict: true`, game ID `red` and no custom game. Trainer, rules and box styles remain optional. The member layout is unchanged. Earlier free-form values survive round trips even when the strict editor hides them. Turning strict mode off restores the oldest applicable encoding. Schemas 1–11 open with strict mode off.
+
+## Schema 13 • Guided journeys for every game
+
+The payload matches schema 12, except that `strict` is optional. It is used when the journal holds at least one entry that Red’s guide could not produce, such as a catch on Route 29. Readers before schema 13 check entries against Red alone and would reject the file as damaged, so the new number makes them report an unsupported version instead. Journals that fit Red keep their earlier schema.
+
+A saved entry is checked for its shape: known kinds and fields, a step of up to 100 characters, a valid species, level and method, and member IDs from the roster. Whether it fits its game is only checked when the entry is logged. Corrections to the encounter tables therefore never make an existing file unreadable.

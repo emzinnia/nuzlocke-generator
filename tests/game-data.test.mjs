@@ -5,10 +5,10 @@ import { games } from "../src/games.ts";
 
 const read = (game, file) => JSON.parse(readFileSync(new URL(`../data/games/${game}/${file}.json`, import.meta.url), "utf8"));
 
-test("every game outside Orre has encounters and trainers", () => {
-  for (const [game, { region }] of Object.entries(games))
+test("every game has encounters and trainers", () => {
+  for (const game of Object.keys(games))
     for (const file of ["encounters", "trainers"])
-      assert.equal(existsSync(new URL(`../data/games/${game}/${file}.json`, import.meta.url)), region !== "Orre", `${game} ${file}`);
+      assert(existsSync(new URL(`../data/games/${game}/${file}.json`, import.meta.url)), `${game} ${file}`);
 });
 
 test("first Gym parties match each game", () => {
@@ -38,4 +38,17 @@ test("version exclusives stay in their own games", () => {
     assert(a.has(mine) && !b.has(mine), `${first}: ${mine}`);
     assert(b.has(theirs) && !a.has(theirs), `${second}: ${theirs}`);
   }
+});
+
+test("Orre lists Shadow Pokémon with the places that offer them", () => {
+  const colosseum = read("colosseum", "encounters");
+  assert.deepEqual(colosseum.Starter, { Starter: { Espeon: [25] } });
+  assert.deepEqual(colosseum["Second starter"], { Gift: { Umbreon: [26] } });
+  assert.deepEqual(colosseum["Mt. Battle"].Shadow, { Entei: [40] });
+  const xd = read("xd", "encounters");
+  assert.deepEqual(xd.Starter, { Starter: { Eevee: [10] } });
+  assert.deepEqual(Object.keys(xd["Rock Poké Spot"]["Poké Spot"]), ["Sandshrew", "Gligar", "Trapinch"]);
+  const shadows = (list) => new Set(Object.values(list).flatMap((area) => Object.keys(area.Shadow ?? {}))).size;
+  assert.deepEqual([shadows(colosseum), shadows(xd)], [48, 83]);
+  assert.deepEqual(read("colosseum", "trainers").Evice[0].at(-1), ["Tyranitar", 55]);
 });

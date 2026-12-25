@@ -27,14 +27,13 @@ for (const area of Object.values(read("games/red/encounters"))) {
   }
 }
 
-// Orre has no wild tables here. Every other built-in game has both files.
+// Every built-in game has both files.
 const regional = /^(.+) \((Alolan|Galarian|Hisuian|Paldean|Paldean-Blaze|Paldean-Aqua)\)$/;
 function checkEntry(game, name, level, max = 100) {
   assert(Object.hasOwn(species, name.match(regional)?.[1] ?? name), `${game}: unknown species ${name}`);
   assert(Number.isInteger(level) && level >= 1 && level <= max, `${game}: ${name} ${level}`);
 }
-for (const [game, { region }] of Object.entries(games)) {
-  if (region === "Orre") continue;
+for (const game of Object.keys(games)) {
   const trainers = Object.entries(read(`games/${game}/trainers`));
   assert(trainers.length, `${game}: no trainers`);
   for (const [name, fights] of trainers) {
@@ -102,3 +101,82 @@ for (let gen = 1; gen <= 9; gen++) {
   }
 }
 writeFileSync("data/generated/matchups.json", JSON.stringify(charts) + "\n");
+
+// A suggested order for each game. Steps joined by " | " are alternatives: one player only
+// meets one of them. A name ending in "(*)" stands for every area it begins.
+// A listed step can be missing from one version of a pair, but not from all of them.
+const steps = {};
+const rivals = [["May", "Brendan"], ["Calem", "Serena"], ["Akari", "Rei"], ["Urbain", "Taunie"]];
+const common = ["Grass", "Walk", "Overworld", "Shadow"];
+const ranges = (levels) => {
+  const out = [];
+  for (const n of levels) {
+    const last = out.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else out.push([n, n]);
+  }
+  return out.map(([a, b]) => (a === b ? a : a + "-" + b)).join();
+};
+for (const { games: titles, badges, league, steps: listed } of read("journeys")) {
+  const used = new Set();
+  for (const game of titles) {
+    assert(!steps[game], `${game}: listed twice`);
+    const areas = read(`games/${game}/encounters`);
+    const fights = read(`games/${game}/trainers`);
+    const has = (name) => Object.hasOwn(areas, name) || Object.hasOwn(fights, name);
+    for (const name of Object.keys(areas)) assert(!Object.hasOwn(fights, name), `${game}: ${name} is a place and a fight`);
+    const peak = (name) => Math.max(...Object.values(fights[name]).flat().map(([, level]) => level));
+    const present = (text) => text.split(" | ").filter((name) => has(name) && used.add(name));
+    const order = listed.flatMap((text) => {
+      if (!text.endsWith("(*)")) return [present(text)];
+      const found = Object.keys(areas).filter((name) => name.startsWith(text.slice(0, -2)));
+      if (found.length) used.add(text);
+      return found.map((name) => [name]);
+    }).filter((group) => group.length);
+    const placed = new Set(order.flat());
+    assert.equal(placed.size, order.flat().length, `${game}: repeated step`);
+    // Later fights follow the story by level. A Challenge Mode fight replaces its normal one.
+    const extra = Object.keys(fights).filter((name) => !placed.has(name)).sort((a, b) => peak(a) - peak(b));
+    for (const name of extra) {
+      if (placed.has(name)) continue;
+      placed.add(name);
+      const normal = order.find((group) => name.startsWith(group[0] + " · Challenge Mode"));
+      const pair = rivals.find(([first]) => name.startsWith(first + " · "));
+      const other = pair && name.replace(pair[0], pair[1]);
+      if (normal) normal.push(name);
+      else order.push(other && extra.includes(other) ? [name, other] : [name]);
+      if (other && extra.includes(other)) placed.add(other);
+    }
+    for (const name of Object.keys(areas)) if (!placed.has(name)) order.push([name]);
+    const find = (text) => {
+      const names = text.split(" | ").filter(has);
+      const group = order.find((g) => names.some((name) => g.includes(name)));
+      if (group) assert(group.every((name) => fights[name]), `${game}: ${text} is not a fight`);
+      return group;
+    };
+    const earned = Object.entries(badges).flatMap(([text, badge]) => (find(text) ? [[find(text), badge]] : []));
+    const bosses = [...earned.map(([group]) => group), ...league.flatMap((text) => (find(text) ? [find(text)] : []))];
+    bosses.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    assert(bosses.length, `${game}: no bosses`);
+    steps[game] = {
+      steps: order.map((group) => (group.length > 1 ? group : group[0])),
+      badges: earned.map(([[name], badge]) => [name, badge]),
+      bosses: bosses.map(([name]) => name),
+      areas: Object.fromEntries(Object.entries(areas).map(([area, methods]) => [area,
+        // The guide opens on the first method, so ordinary encounters lead.
+        Object.fromEntries(Object.entries(methods).sort(([a], [b]) => common.includes(b) - common.includes(a)).map(([method, found]) => [method,
+          Object.fromEntries(Object.entries(found).map(([name, levels]) => [name, ranges(levels)]))]))])),
+      // Red's parties are listed in the order of the starters they answer.
+      fights: Object.fromEntries(Object.entries(fights).map(([name, parties]) => [name,
+        !Array.isArray(parties) ? parties : parties.length === 1 ? parties[0]
+          : Object.fromEntries(["Charmander", "Squirtle", "Bulbasaur"].map((starter, i) => [starter, parties[i]]))])),
+    };
+  }
+  for (const text of listed) assert(text.endsWith("(*)") ? used.has(text) : text.split(" | ").every((name) => used.has(name)), `${titles}: unknown step ${text}`);
+  for (const text of [...Object.keys(badges), ...league])
+    assert(text.split(" | ").every((name) => used.has(name)), `${titles}: unknown boss ${text}`);
+}
+assert.deepEqual(Object.keys(steps).sort(), Object.keys(games).sort(), "Every game needs a journey");
+// Each game is kept as text, so opening the editor parses only the one it shows.
+const lines = Object.keys(games).map((game) => JSON.stringify(game) + ":" + JSON.stringify(JSON.stringify(steps[game])));
+writeFileSync("data/generated/journeys.json", "{\n" + lines.join(",\n") + "\n}\n");

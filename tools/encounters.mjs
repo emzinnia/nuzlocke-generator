@@ -1,5 +1,5 @@
 // Rebuild wild encounters with node tools/encounters.mjs [download directory].
-// Red through Shield use PokeAPI. Later games use PKHeX's extracted tables, with
+// Red through Shield use PokeAPI. Later games, Colosseum and XD use PKHeX's extracted tables, with
 // Bulbapedia separating the swarm and Poké Radar slots that PKHeX merges into grass.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -406,6 +406,30 @@ for (const line of (await text("Legality/Encounters/Data/Gen9/Encounters9a.cs"))
   add("legends-za", kind === "Trade" ? "In-game trade" : lumiose(field(line, "Location")), /\(restoration_/.test(line) ? "Fossil" : kind, named(number, form), level);
 }
 
+// Orre's trainers carry its Shadow Pokémon. XD adds wild Pokémon at three Poké Spots.
+// Each comment names the holder and place: "// Bayleef: Cipher Peon Verde @ Phenac City".
+const orre = { "Shadow PKMN Lab": "Shadow Pokémon Lab", "Tower Colosseum": "Realgam Tower", "Phenac Stadium": "Phenac City", "Poké Spots": "Outskirt Stand" };
+for (const [game, file] of [["colosseum", "Colo"], ["xd", "XD"]]) {
+  for (const line of await lines(`Gen3/Encounters3${file}.cs`)) {
+    if (/Japanese games only/.test(line)) continue; // e-Reader cards
+    const place = line.match(/@ (.*?)\s*(?: --|\(|$)/)?.[1];
+    const area = orre[place] ?? place;
+    const level = field(line, "Level");
+    if (level) add(game, area, "Shadow", named(field(line, "Species")), level);
+    else if (/TrainerName|Duking|Hordel/.test(line)) {
+      const [, number, traded] = line.match(/new\((\d+), (\d+)/).map(Number);
+      add(game, game === "xd" ? area : "Pyrite Town", "Trade", named(number), traded);
+    } else if (game === "xd" && /Rock|Oasis|Cave/.test(line)) {
+      const [, ...slots] = line.match(/new\(([\d, ]+)\)/)[1].split(",").map(Number);
+      for (let i = 0; i < 6; i += 2) add(game, line.match(/Rock|Oasis|Cave/)[0] + " Poké Spot", "Poké Spot", named(slots[i]), 10, slots[i + 1]);
+    } else {
+      const [, number, given] = line.match(/new\((\d+), (\d+)/).map(Number);
+      // Colosseum starts with both of its Pokémon, so each has its own entry.
+      add(game, game === "xd" && field(line, "Location") ? "Mt. Battle" : number === 197 ? "Second starter" : "Starter", "Gift", named(number), given);
+    }
+  }
+}
+
 // Starters lead each table, as in Red.
 const starters = {
   "blue green firered leafgreen": "Bulbasaur Charmander Squirtle",
@@ -421,6 +445,8 @@ const starters = {
   "legends-arceus": "Rowlet Cyndaquil Oshawott",
   "scarlet violet": "Sprigatito Fuecoco Quaxly",
   "legends-za": "Chikorita Tepig Totodile",
+  colosseum: "Espeon",
+  xd: "Eevee",
 };
 for (const [keys, list] of Object.entries(starters)) {
   for (const game of keys.split(" ")) {

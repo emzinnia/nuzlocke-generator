@@ -4,7 +4,7 @@ import { validCustomGame, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { maxName, maxLevel } from "./utils/pokemon.ts";
-import { validJournal, type Entry } from "./red/journey.ts";
+import { validEntry, validJournal, type Entry } from "./journey.ts";
 // Portable snapshots contain gameplay data, never sync IDs, receipts or pending changes.
 export type Save = {
   title: string;
@@ -26,7 +26,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 12;
+export const schema = 13;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -181,7 +181,10 @@ function readIds(bytes: Uint8Array, start: number, count: number) {
 // One UTF-8 conversion for the entire text column. Validation reserves NUL as
 // a delimiter. Numeric records are fixed width regardless of nickname length.
 // Pick the oldest lossless layout; the header and JSON tail must agree.
+// Readers up to version 12 check every journal entry against Red.
+const beyondRed = (save: Save) => !!save.journal?.some((e) => !validEntry(e, "red"));
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (beyondRed(save)) return 13;
   if (save.strict) return 12;
   if (save.trainer) return 11;
   if (styled) return 10;
@@ -315,7 +318,9 @@ export function decodeSave(bytes: Uint8Array): Save {
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
-  return checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
+  checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
+  requireValid((version === 13) === beyondRed(save));
+  return save;
 }
 
 function decodeTail(save: Save, version: number, json: string) {
@@ -337,8 +342,12 @@ function decodeTail(save: Save, version: number, json: string) {
       );
       save.members[index].details = data;
     }
-    requireValid(version === 12 ? extra.strict === true : extra.strict === undefined);
-    if (version === 12) save.strict = true;
+    requireValid(
+      version === 12
+        ? extra.strict === true
+        : extra.strict === undefined || (version === 13 && extra.strict === true),
+    );
+    if (extra.strict) save.strict = true;
     if (version < 12) requireValid((version === 11) === (extra.trainer !== undefined));
     if (extra.trainer !== undefined) save.trainer = extra.trainer;
     if (version < 11) requireValid((version === 10) === (extra.boxStyles !== undefined));

@@ -158,7 +158,14 @@ export function laterPokemon(input: Input, rules: Rules) {
   const d = input.details;
   const gen = Generations.get(rules.gen);
   const key = searchKey(input.species);
-  const form = d?.form && gen.species.get(toID(key + searchKey(d.form)));
+  // The calculator names regional forms after the place: Marowak-Alola, Tauros-Paldea-Combat.
+  const region = d?.form
+    ?.replace(/^(Alola|Hisuia|Paldea)n\b/, (_, place) => place.replace("Hisuia", "Hisui"))
+    .replace(/^Galarian\b/, "Galar");
+  const form =
+    region &&
+    (gen.species.get(toID(key + searchKey(region))) ??
+      gen.species.get(toID(key + searchKey(region) + "combat")));
   const entry = form || gen.species.get(toID(key));
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];

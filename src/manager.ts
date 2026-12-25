@@ -2,13 +2,13 @@ import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
 import { fromSave, newRun } from "./api.ts";
-import { starters as redStarters } from "./red/journey.ts";
+import { journeyFor } from "./journey.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
-import { team, type Run } from "./run.ts";
+import { type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
 import { createRun, validTitle, validChange } from "./library.ts";
 import type { Client, View } from "./sync.ts";
@@ -220,18 +220,15 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   function starterChoices(game: Game) {
     const selectedId = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
     starters.replaceChildren();
-    const choices =
-      game === "red"
-        ? redStarters.map((species) => ({ id: species.toLowerCase(), species }))
-        : team;
-    for (const member of choices) {
+    for (const species of journeyFor(game).starters) {
+      const id = species.toLowerCase();
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.tooltip = "";
-      button.ariaLabel = member.species;
-      button.value = member.id;
-      button.ariaPressed = String(selectedId === member.id);
-      button.append(sprite(member.species));
+      button.ariaLabel = species;
+      button.value = id;
+      button.ariaPressed = String(selectedId === id);
+      button.append(sprite(species));
       button.onclick = () => {
         const selected = button.ariaPressed !== "true";
         for (const option of starters.children)
@@ -306,7 +303,13 @@ export function manager(client: () => Client, display: (view: View) => void, rec
         const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
         const change = run
           ? fromSave(run, name)
-          : newRun({ title: name, game, customGame, starter: starter?.ariaLabel });
+          : newRun({
+              title: name,
+              game,
+              customGame,
+              starter: starter?.ariaLabel,
+              guided: customGame ? undefined : true,
+            });
         if (!client().change(change)) return;
         form.close();
         choose(change.id);

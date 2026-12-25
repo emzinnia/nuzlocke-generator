@@ -25,7 +25,9 @@ Volo|Kamado|Beni|Adaman|Irida|Mai|Akari (game)|Rei (game)|Melli|Clover
 Katy|Brassius|Iono|Kofu|Larry|Ryme|Tulip|Grusha|Rika|Poppy|Hassel|Geeta|Nemona|Arven|Penny|Titan Pokémon
 Giacomo|Mela|Atticus|Ortega|Eri|Clavell|Professor Sada|Professor Turo|Carmine|Kieran|Lacey|Crispin|Amarys|Drayton
 Canari|Corbeau|Ivor|Jacinthe|Lebanne|Grisham|Griselle|Urbain|Taunie|Lida|Naveen|Vinnie|Zach|Philippe|Gwynn|Yvon|Rintaro|Emma|Rogue Mega Evolution
-Verdant Cavern|Brooklet Hill|Wela Volcano Park|Lush Jungle|Hokulani Observatory|Vast Poni Canyon|Seafolk Village`.split(
+Verdant Cavern|Brooklet Hill|Wela Volcano Park|Lush Jungle|Hokulani Observatory|Vast Poni Canyon|Seafolk Village|Thrifty Megamart (Abandoned Site)
+Miror B.|Dakim|Venus|Ein|Nascour|Evice|Gonzap|Trudly|Folly|Reath|Ferma|Cail|Willie|Justy
+Lovrina|Snattle|Gorigan|Greevil|Ardos|Eldes|Chobin|Naps|Zook|Wakin|Hexagon Brothers`.split(
   /[|\n]/,
 );
 const titles = {
@@ -80,12 +82,14 @@ const titles = {
   Sc: "scarlet",
   V: "violet",
   ZA: "legends-za",
+  Colo: "colosseum",
+  XD: "xd",
 };
 // Battle facilities, side games, allies and demos aren't fights in a run.
 const facility =
   /World Tournament|Battle (Tree|Maison|Chateau|Tower|Agency|Royal|Subway|Frontier|Institute)|Gym Leader Castle|Challenge Cup|Battleground|Pokéstar|League Club Room/i;
 const aside =
-  /(?<!and Multi Battle )partner|with (the )?player|tutorial|Unused|Demo Version|tournament|Max Raid|Gathered!|Challenge the Champion Lance|Legendary Pokémon|Mystery Doors|Class$|Tier$|Reward match|League Club Room/i;
+  /(Orre|Deep|Pyrite|Realgam) Colosseum|Poké Spot|After (?:others are )?snagg|(Demo|Cutscene) battle|(?<!and Multi Battle )partner|with (the )?player|tutorial|Unused|Demo Version|tournament|Max Raid|Gathered!|Challenge the Champion Lance|Legendary Pokémon|Mystery Doors|Class$|Tier$|Reward match|League Club Room/i;
 
 async function download() {
   const out = {};
@@ -132,7 +136,7 @@ function levels(value = "") {
 }
 function member(mon) {
   // Dex numbers survive the page's spelling. Other forms use the base species.
-  const name = species[Number.parseInt(mon.ndex) - 1];
+  const name = species[Number.parseInt(mon.ndex) - 1] ?? species.find((s) => s === plain(mon.pokemon));
   if (!name) return;
   const text = [mon.ndex, mon.form, mon.pokemon, mon.formname].join(" ");
   const region = text.match(/Alola|Galar|Hisui|Paldea/)?.[0];
@@ -168,7 +172,7 @@ const full = new Set(
 const games = {};
 const skipped = [];
 // These pages describe places, so their trainers are already on their own pages.
-const places = /Titan Pokémon|Rogue Mega|Cavern|Hill|Park|Jungle|Observatory|Canyon|Village/;
+const places = /Titan Pokémon|Rogue Mega|Cavern|Hill|Park|Jungle|Observatory|Canyon|Village|Megamart/;
 for (const title of pages) {
   const { text } = source[title] ?? {};
   if (!text) throw Error("Missing page: " + title);
@@ -194,7 +198,7 @@ for (const title of pages) {
       if (aside.test(stage) || /Mega Dimension/.test(stage)) continue;
       for (const game of (version ?? versions).split(" ")) {
         (games[game] ??= []).push({
-          who: party.double ? plain(party.name) + " & " + plain(party.name2) : own,
+          who: party.double ? plain(party.name) + " & " + plain(party.name2) : own === "Hexagon Brothers" ? plain(party.name) : own,
           leader:
             /Leader|Elite|Champion|League/i.test(plain(party.class) + " " + location) ||
             / Gym$/.test(location),

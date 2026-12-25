@@ -1,0 +1,274 @@
+import data from "../data/generated/journeys.json" with { type: "json" };
+import type { Game } from "./games.ts";
+import { validName, isLevel } from "./utils/pokemon.ts";
+
+type Party = [species: string, level: number][];
+type Source = {
+  steps: (string | string[])[];
+  badges: [string, string][];
+  bosses: string[];
+  areas: Record<string, Record<string, Record<string, string | number>>>;
+  fights: Record<string, Party | Record<string, Party>>;
+};
+// Every game's table is JSON text until it's needed.
+const texts: Record<Game, string> = data;
+const sources = new Map<Game, Source>();
+function sourceFor(game: Game) {
+  let source = sources.get(game);
+  if (!source) sources.set(game, (source = JSON.parse(texts[game]) as Source));
+  return source;
+}
+
+function levels(text: string | number) {
+  return String(text)
+    .split(",")
+    .flatMap((part) => {
+      const [low, high = low] = part.split("-").map(Number);
+      return Array.from({ length: high - low + 1 }, (_, i) => low + i);
+    });
+}
+function load(source: Source) {
+  const encounters: Record<string, Record<string, Record<string, number[]>>> = {};
+  for (const [area, methods] of Object.entries(source.areas)) {
+    encounters[area] = {};
+    for (const [method, found] of Object.entries(methods))
+      encounters[area][method] = Object.fromEntries(
+        Object.entries(found).map(([species, text]) => [species, levels(text)]),
+      );
+  }
+  // Steps in a group replace each other, such as May and Brendan. Finishing one passes the rest.
+  const groups = source.steps.map((step) => (typeof step === "string" ? [step] : step));
+  const groupOf = new Map(groups.flatMap((group) => group.map((step) => [step, group])));
+  const steps = groups.flat();
+  return {
+    encounters,
+    fights: source.fights,
+    groups,
+    groupOf,
+    steps,
+    known: new Set(steps),
+    // The badge, crystal or other award for each fight, in the order it's usually earned.
+    badges: Object.fromEntries(source.badges) as Record<string, string>,
+    bosses: source.bosses,
+    starters: Object.keys(encounters.Starter.Starter),
+  };
+}
+export type Journey = ReturnType<typeof load>;
+const loaded = new Map<Game, Journey>();
+export function journeyFor(game: Game) {
+  let journey = loaded.get(game);
+  if (!journey) loaded.set(game, (journey = load(sourceFor(game))));
+  return journey;
+}
+// Custom games may change anything, so they have no walkthrough.
+export const isGuided = (run: { customGame?: unknown }) => !run.customGame;
+export const awardName = (badge: string) => (badge.endsWith(" Z") ? badge : badge + " Badge");
+
+// Some fights change with the player's starter or another choice. These are its options.
+export function variants({ fights }: Journey, step: string) {
+  const fight = Object.hasOwn(fights, step) ? fights[step] : undefined;
+  return fight && !Array.isArray(fight) ? Object.keys(fight) : [];
+}
+// Before a choice is known, show the party that answers the first starter.
+export function defaultVariant(journey: Journey, step: string): string | undefined {
+  const options = variants(journey, step);
+  return options.find((name) => name === journey.starters[0]) ?? options[0];
+}
+export function teamAt({ fights }: Journey, step: string, choice?: string) {
+  if (!Object.hasOwn(fights, step)) return [];
+  const fight = fights[step];
+  const party = Array.isArray(fight)
+    ? fight
+    : choice && Object.hasOwn(fight, choice)
+      ? fight[choice]
+      : Object.values(fight)[0];
+  return party.map(([species, level]) => ({ species, level }));
+}
+export function levelCap({ fights }: Journey, step: string) {
+  const fight = fights[step];
+  const parties = Array.isArray(fight) ? [fight] : Object.values(fight);
+  return Math.max(...parties.flat().map(([, level]) => level));
+}
+
+// Encounter tables name regional forms as "Vulpix (Alolan)". The roster keeps the form apart.
+export function splitForm(name: string) {
+  const [, species, form] = name.match(/^(.+) \((Alolan|Galarian|Hisuian|Paldean(?:-Blaze|-Aqua)?)\)$/) ?? [];
+  return species ? { species, form } : { species: name };
+}
+
+export type Entry = {
+  id: string;
+  step: string;
+  kind: "catch" | "miss" | "skip" | "win" | "loss" | "note" | "death";
+  species?: string;
+  method?: string;
+  level?: number;
+  opponent?: string;
+  deaths?: string[];
+  causes?: Record<string, string>;
+  note?: string;
+};
+export const maxEntries = 2048;
+const keys = new Set([
+  "id",
+  "step",
+  "kind",
+  "species",
+  "method",
+  "level",
+  "opponent",
+  "deaths",
+  "causes",
+  "note",
+]);
+const uuid = (s: string) =>
+  typeof s === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s);
+const clean = (s: unknown, max: number) =>
+  typeof s === "string" && !!s.trim() && s.length <= max && !/[\x00-\x1f]/.test(s);
+export const maxCause = 120;
+export const validCause = (value: unknown) =>
+  typeof value === "string" && value === value.trim() && clean(value, maxCause);
+
+// The shape of an entry, whatever its game. Saved journals are only held to this,
+// so correcting an encounter table never makes an existing run unreadable.
+export function validShape(e: Entry) {
+  if (
+    !e ||
+    !uuid(e.id) ||
+    !clean(e.step, 100) ||
+    (e.kind === "death" && e.step !== "Dead") ||
+    (e.note !== undefined && !clean(e.note, 240)) ||
+    Object.keys(e).some((k) => !keys.has(k))
+  )
+    return false;
+  if (e.kind === "win" || e.kind === "loss" || e.kind === "death") {
+    if (!Array.isArray(e.deaths)) return false;
+    if (
+      e.causes !== undefined &&
+      (!e.causes ||
+        typeof e.causes !== "object" ||
+        Array.isArray(e.causes) ||
+        !Object.entries(e.causes).every(
+          ([id, value]) => e.deaths!.includes(id) && validCause(value),
+        ))
+    )
+      return false;
+    return (
+      e.species === undefined &&
+      e.method === undefined &&
+      e.level === undefined &&
+      (e.kind === "death"
+        ? e.deaths.length === 1 && e.opponent === undefined && e.note === undefined
+        : e.opponent === undefined || clean(e.opponent, 60)) &&
+      e.deaths.length <= 6 &&
+      new Set(e.deaths).size === e.deaths.length &&
+      e.deaths.every((id) => clean(id, 64))
+    );
+  }
+  if (e.deaths !== undefined || e.causes !== undefined || e.opponent !== undefined) return false;
+  if (e.kind === "catch") return validName(e.species) && clean(e.method, 60) && isLevel(e.level);
+  if (e.species !== undefined || e.method !== undefined || e.level !== undefined) return false;
+  if (e.kind === "note") return !!e.note;
+  return e.step !== "Starter" && (e.kind === "skip" || e.kind === "miss");
+}
+// Whether an entry can happen in this game.
+export function validEntry(e: Entry, game: Game): boolean {
+  if (!validShape(e)) return false;
+  if (e.kind === "death") return true;
+  const { known, fights, encounters } = journeyFor(game);
+  if (!known.has(e.step)) return false;
+  if (e.kind === "win" || e.kind === "loss")
+    return e.opponent !== undefined || Object.hasOwn(fights, e.step);
+  if (e.kind === "miss") return Object.hasOwn(encounters, e.step);
+  if (e.kind !== "catch") return true;
+  if (!Object.hasOwn(encounters, e.step)) return false;
+  const methods = encounters[e.step];
+  return (
+    Object.hasOwn(methods, e.method!) &&
+    Object.hasOwn(methods[e.method!], e.species!) &&
+    methods[e.method!][e.species!].includes(e.level!)
+  );
+}
+// Before a change reaches its run, it only has to fit some game.
+export const validSomewhere = (e: Entry) =>
+  validShape(e) &&
+  (Object.keys(texts) as Game[]).some((game) => {
+    const { areas, fights } = sourceFor(game);
+    return (Object.hasOwn(areas, e.step) || Object.hasOwn(fights, e.step)) && validEntry(e, game);
+  });
+
+export function completes(e: Entry) {
+  return e.kind === "catch" || e.kind === "miss" || (e.kind === "win" && !e.opponent);
+}
+export function validJournal(entries: Entry[], members: Set<string>) {
+  if (!Array.isArray(entries) || entries.length > maxEntries) return false;
+  const ids = new Set<string>(),
+    done = new Set<string>();
+  for (const e of entries) {
+    if (
+      !validShape(e) ||
+      ids.has(e.id) ||
+      (e.kind === "catch" && !members.has(e.id)) ||
+      e.deaths?.some((id) => !members.has(id))
+    )
+      return false;
+    if (completes(e)) {
+      if (done.has(e.step)) return false;
+      done.add(e.step);
+    }
+    ids.add(e.id);
+  }
+  return true;
+}
+
+// The Striaton leader fought in Black and White has the edge on the player's starter.
+const striaton: Record<string, string> = { Snivy: "Chili", Tepig: "Cress", Oshawott: "Cilan" };
+// Pick the alternative that fits this run so far, such as the rival already met.
+function choose(group: string[], log: Entry[], starter?: string) {
+  if (group.length === 1) return group[0];
+  const met = log.filter((e) => !e.opponent && (e.kind === "win" || e.kind === "loss"));
+  const hard = met.some((e) => e.step.includes("Challenge Mode"));
+  const options = group.filter((step) => step.includes("Challenge Mode") === hard);
+  const names = new Set(met.map((e) => e.step.split(" · ")[0]));
+  return (
+    options.find((step) => step === striaton[starter ?? ""]) ??
+    options.find((step) => names.has(step.split(" · ")[0])) ??
+    options[0] ??
+    group[0]
+  );
+}
+const starterOf = (log: Entry[]) =>
+  log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
+export function progress(journey: Journey, log: Entry[]) {
+  const done = new Set(log.filter(completes).map((e) => e.step));
+  // Entries from a game the run used before stay in the log without setting its place.
+  const recent = log.findLast(
+    (e) => !e.opponent && e.kind !== "note" && e.kind !== "death" && journey.known.has(e.step),
+  );
+  const next = !recent
+    ? "Starter"
+    : recent.kind === "loss"
+      ? recent.step
+      : nextStep(journey, log, recent.step);
+  const starter = starterOf(log);
+  const beaten = (step: string) => journey.groupOf.get(step)!.some((s) => done.has(s));
+  const boss = journey.bosses.find((step) => !beaten(step));
+  const nextBoss = boss && choose(journey.groupOf.get(boss)!, log, starter);
+  const awards = Object.entries(journey.badges).map(([step, badge]) => ({
+    step: choose(journey.groupOf.get(step)!, log, starter),
+    badge,
+    earned: beaten(step),
+  }));
+  return { done, recent, next, starter, nextBoss, awards };
+}
+export function nextStep(journey: Journey, log: Entry[], after: string) {
+  const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
+  const open = (group: string[]) => !group.some((step) => passed.has(step));
+  const at = journey.groups.indexOf(journey.groupOf.get(after)!);
+  const group = journey.groups.slice(at + 1).find(open) ?? journey.groups.find(open);
+  return group ? choose(group, log, starterOf(log)) : after;
+}
+// The award for winning any fight that replaces the listed one.
+export function awardAt(journey: Journey, step: string): string | undefined {
+  return journey.groupOf.get(step)?.map((s) => journey.badges[s]).find(Boolean);
+}
