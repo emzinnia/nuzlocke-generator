@@ -139,6 +139,113 @@ test("drag, wheel and focused keys move the image without moving the toolbar", a
   await p.keyboard.press("Escape");
   assert.deepEqual(await p.locator("ol li").allTextContents(), ["Run started"]);
 });
+const current = (p, id) => p.locator(`#picker [data-member="${id}"][aria-pressed="true"]`).waitFor();
+// Click a point given in image pixels.
+async function clickImage(p, x, y, method = "click") {
+  const at = await p.locator("#stage canvas").evaluate((c, [x, y]) => {
+    const r = c.getBoundingClientRect();
+    return [r.x + (x * r.width) / c.width, r.y + (y * r.height) / c.height];
+  }, [x, y]);
+  await p.mouse[method](...at);
+  return at;
+}
+
+test("clicking a Pokémon in any style opens it in the editor", async (t) => {
+  const p = await (await fixture(t)).page();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.setViewportSize({ width: 1280, height: 800 });
+  const party = await p.evaluate(() => nuzlocke.v1.get().members.filter((m) => m.slot).map((m) => [m.slot, m.id]));
+  assert.ok(party.length > 3);
+  // A boxed Pokémon joins the strip under the team.
+  const boxed = await p.evaluate(() => nuzlocke.v1.command({ action: "add", species: "Snorlax", destination: "0" }).id);
+  const style = (theme) => p.evaluate((theme) => nuzlocke.v1.setTheme({ ...nuzlocke.v1.themes().presets[0], ...theme }), theme);
+  const drawn = (w, h) => p.waitForFunction(([w, h]) => {
+    const c = document.querySelector("#stage canvas");
+    return c.width === w && c.height >= h;
+  }, [w, h]);
+
+  // Classic: known positions. The Style tab gives way to the Pokémon tab.
+  await p.waitForTimeout(400);
+  await p.locator("#style-tab").click();
+  for (const [slot, id] of party) {
+    await clickImage(p, 280 + 440 * ((slot - 1) % 3), slot > 3 ? 600 : 170);
+    await current(p, id);
+  }
+  assert.equal(await p.locator("#roster-tab").getAttribute("aria-selected"), "true");
+  await clickImage(p, 5, 5);
+  await current(p, party.at(-1)[1]);
+
+  const ring = () => p.locator("#viewport").evaluate((el) => getComputedStyle(el).outlineStyle);
+  assert.equal(await ring(), "none", "no focus ring after a click");
+  await p.keyboard.press("0");
+  assert.notEqual(await ring(), "none", "the keyboard brings it back");
+
+  // A drag from one Pokémon to another only pans.
+  const [x, y] = await clickImage(p, 280, 170, "move");
+  await p.locator("#viewport.over-pokemon").waitFor();
+  await p.mouse.down();
+  await p.mouse.move(x + 60, y + 40, { steps: 4 });
+  await p.mouse.up();
+  await current(p, party.at(-1)[1]);
+  await p.locator("#zoom-reset").click();
+
+  // Custom CSS decides where cards go, and stays out of the editor.
+  await style({ background: "#ee3322", css: `
+    header { display:none }
+    .party { direction: rtl }
+    .result { background-image: url(https://example.invalid/x.png) }` });
+  const requests = [];
+  const outside = (r) => r.url().includes("example.invalid");
+  p.on("requestfailed", (r) => outside(r) && r.failure().errorText === "csp" && requests.pop());
+  p.on("request", (r) => outside(r) && requests.push(r.url()));
+  await p.waitForTimeout(400);
+  await drawn(1440, 1080);
+  await clickImage(p, 1200, 200);
+  await current(p, party.find(([slot]) => slot === 1)[1]);
+  await clickImage(p, 240, 200);
+  await current(p, party.find(([slot]) => slot === 3)[1]);
+  assert.ok(await p.locator("header").isVisible());
+  assert.deepEqual(requests, [], "blocked before reaching the network");
+  assert.equal(await p.locator("iframe").count(), 0);
+
+  // The strip's sprite opens a folded box in a sidebar that was hidden.
+  await style({});
+  await p.waitForTimeout(400);
+  await p.locator("#picker details:has([data-member='" + boxed + "']) summary h2").click();
+  await p.evaluate(() => nuzlocke.v1.panel("details", { collapsed: true }));
+  await p.waitForTimeout(200);
+  const strip = await p.evaluate(() => document.querySelector("#stage canvas").width / 2);
+  await clickImage(p, strip + 30, 985);
+  await current(p, boxed);
+  assert.ok(await p.locator(`#picker [data-member="${boxed}"]`).isVisible());
+  assert.deepEqual(errors, []);
+});
+
+test("clicking through the team keeps your place, and a phone scrolls to the editor", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 1280, height: 600 });
+  await p.waitForTimeout(300);
+  const party = await p.evaluate(() => nuzlocke.v1.get().members.filter((m) => m.slot).map((m) => m.id));
+  const top = () => p.locator("#details").evaluate((el) => el.scrollTop);
+  await p.locator("#details").evaluate((el) => (el.scrollTop = 300));
+  const before = await top();
+  assert.ok(before > 100);
+  await clickImage(p, 720, 170);
+  await current(p, party[1]);
+  assert.equal(await top(), before);
+
+  await p.setViewportSize({ width: 390, height: 700 });
+  await p.waitForTimeout(300);
+  assert.ok((await p.locator("#member-form").boundingBox()).y > 600);
+  await clickImage(p, 1160, 170);
+  await current(p, party[2]);
+  await p.waitForFunction(() => {
+    const r = document.querySelector(".member-heading").getBoundingClientRect();
+    return r.top >= 0 && r.bottom < innerHeight;
+  });
+});
+
 test("touch drag and pinch keep working after lifting a finger", async (t) => {
   const p = await (await fixture(t)).page();
   await p.setViewportSize({ width: 390, height: 844 });

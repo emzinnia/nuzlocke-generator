@@ -48,7 +48,7 @@ export async function duoMarkup(
       ...data.sections.flat().map((s) => s.value),
       data.line,
     ].filter(Boolean);
-    return `<div class="pokemon" data-side="${side}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-level="${m.level}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} ${fallen(owner, m) ? 'data-fallen="true"' : ""}>
+    return `<div class="pokemon" data-member="${xml(m.id)}" data-side="${side}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-level="${m.level}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} ${fallen(owner, m) ? 'data-fallen="true"' : ""}>
       <div class="art"><img class="sprite ${kind}" src="${xml(src)}"/></div>
       <div class="info">${name ? `<div class="name">${xml(name)}</div>` : ""}${t.fields.includes("level") ? `<div class="level">Lv. ${m.level}</div>` : ""}${facts.length ? `<div class="detail">${xml(facts.join(" · "))}</div>` : ""}</div></div>`;
   }
@@ -65,7 +65,7 @@ export async function duoMarkup(
       const more = list.length - icons.length;
       return (
         icons
-          .map((i) => `<img class="bench-sprite" alt="${xml(i.member.name)}" src="${xml(i.src)}" style="width:${i.width}px;height:${i.height}px"/>`)
+          .map((i) => `<img class="bench-sprite" data-member="${xml(i.member.id)}" alt="${xml(i.member.name)}" src="${xml(i.src)}" style="width:${i.width}px;height:${i.height}px"/>`)
           .join("") +
         (more > 0 ? `<span>+${more}</span>` : "") +
         (list.length ? `<span class="bench-label">Fallen</span>` : "")

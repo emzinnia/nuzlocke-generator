@@ -7,6 +7,7 @@ import { benchGroups } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
 import { cardData, fonts, type Theme, type CardField } from "./theme.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
+import { measureRegions } from "./regions.ts";
 import styles from "./portrait.css?raw";
 import duoStyles from "./soul-link.css?raw";
 
@@ -95,7 +96,7 @@ async function card(run: Run, m: Member, t: Theme) {
           `<div class="detail${text.length > 20 ? " long" : ""}" data-field="${key}">${xml(text)}</div>`,
       )
       .join("");
-  const markup = `<div class="pokemon" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}">
+  const markup = `<div class="pokemon" data-member="${xml(m.id)}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}">
   ${show("dex") && dex ? `<span class="dex">${dex}</span>` : ""}
   <div class="art"><img class="sprite ${kind}" src="${src}"/></div>
   ${info ? `<div class="info">${info}</div>` : ""}${extra}</div>`;
@@ -139,7 +140,7 @@ async function resultImage(run: Run, t: Theme) {
       return `<div class="bench-group" data-group="${name.toLowerCase()}"><span class="bench-label">${name}</span>${icons
         .map(
           ({ member, src, width, height }) =>
-            `<img class="bench-sprite" alt="${xml(member.name)}" src="${xml(src)}" style="width:${width}px;height:${height}px"/>`,
+            `<img class="bench-sprite" data-member="${xml(member.id)}" alt="${xml(member.name)}" src="${xml(src)}" style="width:${width}px;height:${height}px"/>`,
         )
         .join("")}${more ? `<span class="bench-more">+${more}</span>` : ""}</div>`;
     }),
@@ -164,20 +165,21 @@ async function resultImage(run: Run, t: Theme) {
 async function svgImage(content: string, preset: string, css: string, height: number) {
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(1, 10000 / height);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(1440 * scale)}" height="${Math.ceil(height * scale)}" viewBox="0 0 1440 ${height}">
+  const [w, h] = [Math.ceil(1440 * scale), Math.ceil(height * scale)];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1440 ${height}">
     <style>${xml(preset)}</style><style>${xml(css)}</style>
     <foreignObject width="1440" height="${height}">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
-  return image;
+  return { image, regions: () => measureRegions(svg, w, h) };
 }
 
 export async function themedPortrait(run: Run, t: Theme, duo?: Duo) {
-  const image = await (duo ? duoImage(run, t, duo) : resultImage(run, t));
+  const { image, regions } = await (duo ? duoImage(run, t, duo) : resultImage(run, t));
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   canvas.getContext("2d")!.drawImage(image, 0, 0);
-  return canvas;
+  return { canvas, regions };
 }

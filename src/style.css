@@ -346,6 +346,12 @@ h3 {
   cursor: grab;
   outline-offset: -3px;
 }
+#viewport.pointed {
+  outline: none;
+}
+#viewport.over-pokemon:not(.dragging) {
+  cursor: pointer;
+}
 #viewport.dragging {
   cursor: grabbing;
 }
