@@ -218,6 +218,12 @@ export function editorApi({
     partner: () => structuredClone(links.describe(run()) ?? null),
     linkInvite: () => links.invite(),
     linkJoin: (secret: string) => links.join(secret),
+    resolvePrompt(id: string, decision: "accept" | "ignore" = "accept") {
+      if (decision !== "accept" && decision !== "ignore") throw new ApiError("Unknown decision.");
+      const done = decision === "accept" ? links.answer(id) : links.ignore(run(), id);
+      if (!done) throw new ApiError("This prompt is gone or can't be resolved this way.", 409);
+      return structuredClone(run());
+    },
     matchLoss(member: string) {
       if (!links.match(member)) throw new ApiError("No loss to match for this Pokémon.", 409);
       return structuredClone(run());

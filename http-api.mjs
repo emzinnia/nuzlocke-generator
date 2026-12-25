@@ -7,7 +7,7 @@ import { catalog, guide, readSheetSort, roster, spreadsheet } from "./src/api-da
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
-import { describePairs } from "./src/links.ts";
+import { describePairs, describePrompts } from "./src/links.ts";
 import { superuser, visible } from "./access.mjs";
 
 const prefix = "/api/v1";
@@ -157,7 +157,7 @@ export function apiMiddleware(
         const link = db.link(runId);
         const partner = link && db.runs.get(link.partner);
         if (!partner || partner.deleted) throw new ApiError("This run has no Soul Link.", 404);
-        return reply(res, { run: partner, pairs: describePairs(current, partner) });
+        return reply(res, { run: partner, pairs: describePairs(current, partner), prompts: describePrompts(current, partner) });
       }
       if (resource === "export") {
         const current = run();

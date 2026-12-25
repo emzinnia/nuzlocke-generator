@@ -71,6 +71,12 @@ export function applyPackage(pack: Ruleset, { notes, unchecked }: Rules = classi
   if (pack !== packages[0]) rules.preset = { name: pack.name, clauses: [...pack.defaults] };
   return rules;
 }
+// Which Soul Link rules a run plays by. The Soul Link ruleset's own checkboxes
+// decide. Under any other ruleset, a linked run follows the usual three.
+export function soulRules(rules: Rules = classicRules) {
+  const on = new Set(rules.preset?.name === "Soul Link" ? rules.preset.clauses : [2, 3, 4]);
+  return { missed: on.has(2), losses: on.has(3), together: on.has(4), types: on.has(5) };
+}
 export function packageFor(rules: Rules) {
   return packages.find((p) => p.name === rules.preset?.name) ?? packages[0];
 }

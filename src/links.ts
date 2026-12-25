@@ -1,10 +1,13 @@
 // Soul Link compares two runs. Nothing here writes to either one, so a pair is
 // always up to date: undo a death and its prompt goes away on both sides.
 import { bench } from "./bench.ts";
-import { isDead } from "./box.ts";
+import { isChamps, isDead } from "./box.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
 import { memberById } from "./positions.ts";
 import { maxBoxes } from "./save.ts";
+import { rosterGen } from "./games.ts";
+import { soulRules } from "./rulesets.ts";
+import { speciesTypes } from "./species-types.ts";
 
 // "<run>/<Pokémon>" in the linkedId detail points at one Pokémon in another run.
 export const linkTo = (run: Run, member: Member) => run.id + "/" + member.id;
@@ -20,14 +23,56 @@ export function areaOf(run: Run, member: Member) {
   );
 }
 
-// Either player can set a link and both see it. Your own choice wins if they differ.
+// Who is linked to whom, by ID, from one run's side. Either player can set a
+// link and both see it. Your own choice wins if they differ. Beyond that, the
+// first catch from an area links to the partner's first catch there by itself.
+const cache = new WeakMap<Run, WeakMap<Run, Map<string, string>>>();
+function pairing(run: Run, other: Run) {
+  let known = cache.get(run);
+  if (!known) cache.set(run, (known = new WeakMap()));
+  let map = known.get(other);
+  if (map) return map;
+  known.set(other, (map = new Map()));
+  const theirs = chosen(other, run);
+  for (const [id, partner] of chosen(run, other)) map.set(id, partner);
+  for (const [partner, id] of theirs) if (!map.has(id)) map.set(id, partner);
+  const taken = new Set([...map.values(), ...theirs.keys()]);
+  const areas = firstCatches(other);
+  for (const [area, member] of firstCatches(run)) {
+    const partner = areas.get(area);
+    if (!partner || map.has(member.id) || taken.has(partner.id)) continue;
+    if (untouched(member) && untouched(partner)) map.set(member.id, partner.id);
+  }
+  return map;
+}
+// Links a player set on their own Pokémon, to ones that still exist.
+function chosen(run: Run, other: Run) {
+  const links = new Map<string, string>();
+  for (const m of run.members) {
+    const [runId, id] = m.details?.linkedId?.split("/") ?? [];
+    if (runId === other.id && memberById(other, id)) links.set(m.id, id);
+  }
+  return links;
+}
+// Setting or clearing "Linked to" even once leaves the choice to the players.
+const untouched = (m: Member) =>
+  !m.versions.linkedTo && !m.details?.linkedTo && !m.details?.linkedId;
+function firstCatches(run: Run) {
+  const steps = new Map(
+    run.journal?.flatMap((e) => (e.kind === "catch" ? [[e.id, e.step] as const] : [])),
+  );
+  // Champs were caught in an earlier game.
+  const champs = new Set(run.boxes.filter(isChamps).map((b) => b.id));
+  const areas = new Map<string, Member>();
+  for (const m of run.members) {
+    const area = m.details?.met || steps.get(m.id);
+    if (area && !areas.has(area) && (m.slot || !champs.has(m.box ?? "0"))) areas.set(area, m);
+  }
+  return areas;
+}
 export function partnerOf(run: Run, member: Member, other?: Run): Member | undefined {
-  if (!other) return;
-  const [runId, id] = member.details?.linkedId?.split("/") ?? [];
-  const chosen = runId === other.id ? memberById(other, id) : undefined;
-  if (chosen) return chosen;
-  const mine = linkTo(run, member);
-  return other.members.find((m) => m.details?.linkedId === mine);
+  const id = other && pairing(run, other).get(member.id);
+  return id ? memberById(other, id) : undefined;
 }
 export type Pair = { member: Member; partner: Member };
 export function pairs(run: Run, other?: Run): Pair[] {
@@ -132,6 +177,101 @@ export const duoSwapped = (run: Run, other: Run) =>
   !run.customGame && !other.customGame && run.game.startsWith("white") && other.game.startsWith("black");
 // Whether a matched loss can be moved out: it needs a Dead box, or room for one.
 export const canBury = (run: Run) => run.boxes.some(isDead) || run.boxes.length < maxBoxes;
+
+const stored = (run: Run, m: Member) =>
+  !m.slot && run.boxes.some((b) => b.id === (m.box ?? "0") && !isDead(b) && !isChamps(b));
+export function primaryType(run: Run, m: Member) {
+  return m.details?.type1 || speciesTypes(m.species, rosterGen(run), m.details?.form)[0];
+}
+// Areas where this player lost their encounter and has no other catch.
+function missedAreas(run: Run) {
+  const areas = firstCatches(run);
+  return new Set(
+    run.journal?.flatMap((e) => (e.kind === "miss" && !areas.has(e.step) ? [e.step] : [])),
+  );
+}
+
+// What the linked rules ask of this player right now, worked out from both runs.
+export type Prompt = { id: string } & (
+  | { kind: "loss"; member: Member; partner: Member; step?: string }
+  | { kind: "missed"; member: Member; step: string }
+  | { kind: "box" | "party"; member: Member; partner: Member }
+  | { kind: "types"; type: string; members: Member[]; partners: Member[] }
+);
+export function prompts(run: Run, other?: Run): Prompt[] {
+  if (!other || run.deleted) return [];
+  const rules = soulRules(run.rules);
+  const list: Prompt[] = [];
+  if (rules.losses)
+    for (const loss of losses(run, other))
+      list.push({ id: `loss:${loss.member.id}:${loss.partner.id}`, kind: "loss", ...loss });
+  const links = pairs(run, other);
+  if (rules.missed) {
+    const linked = new Set(links.map((p) => p.member.id));
+    const catches = firstCatches(run);
+    for (const step of missedAreas(other)) {
+      const member = catches.get(step);
+      if (member?.slot && !linked.has(member.id))
+        list.push({ id: `missed:${member.id}:${step}`, kind: "missed", member, step });
+    }
+  }
+  if (rules.together)
+    for (const { member, partner } of links) {
+      const kind =
+        member.slot && stored(other, partner)
+          ? "box"
+          : partner.slot && stored(run, member)
+            ? "party"
+            : undefined;
+      if (kind) list.push({ id: `${kind}:${member.id}:${partner.id}`, kind, member, partner });
+    }
+  if (rules.types) list.push(...sharedTypes(run, other, links));
+  return list;
+}
+// Primary types used more than once across both parties, or within a living pair.
+function sharedTypes(run: Run, other: Run, links: Pair[]) {
+  const types = new Map<string, { mine: Set<Member>; theirs: Set<Member> }>();
+  const add = (side: "mine" | "theirs", owner: Run, m: Member) => {
+    const type = primaryType(owner, m);
+    if (!type) return;
+    if (!types.has(type)) types.set(type, { mine: new Set(), theirs: new Set() });
+    types.get(type)![side].add(m);
+  };
+  for (const m of run.members) if (m.slot) add("mine", run, m);
+  for (const m of other.members) if (m.slot) add("theirs", other, m);
+  for (const { member, partner } of links) {
+    if (fallen(run, member) || fallen(other, partner)) continue;
+    const type = primaryType(run, member);
+    if (!type || type !== primaryType(other, partner)) continue;
+    add("mine", run, member);
+    add("theirs", other, partner);
+  }
+  return [...types].flatMap(([type, { mine, theirs }]) => {
+    if (mine.size + theirs.size < 2) return [];
+    const [members, partners] = [[...mine], [...theirs]];
+    const ids = [...members, ...partners].map((m) => m.id).sort().join(",");
+    return [{ id: `types:${type}:${ids}`, kind: "types" as const, type, members, partners }];
+  });
+}
+// The same prompts for the API, with IDs in place of whole Pokémon.
+export function describePrompts(run: Run, other?: Run) {
+  const id = (m: Member) => m.id;
+  return prompts(run, other).map((p) =>
+    p.kind === "types"
+      ? { ...p, members: p.members.map(id), partners: p.partners.map(id) }
+      : { ...p, member: p.member.id, ...("partner" in p && { partner: p.partner.id }) },
+  );
+}
+// What an area holds for this player before they catch anything there.
+export function areaNote(run: Run, other: Run, step: string) {
+  const rules = soulRules(run.rules);
+  const partner = firstCatches(other).get(step);
+  if (partner) {
+    if (!untouched(partner) || pairs(run, other).some((p) => p.partner.id === partner.id)) return;
+    return { partner, avoid: rules.types ? primaryType(other, partner) : undefined };
+  }
+  return rules.missed && missedAreas(other).has(step) ? { missed: true as const } : undefined;
+}
 
 // What the API reports about a link.
 export function describePairs(run: Run, other?: Run) {
