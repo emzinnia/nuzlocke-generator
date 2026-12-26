@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 
+const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
+
 test("Battle analysis compares both teams in a modal without changing the timeline", async (t) => {
   const f = await fixture(t);
   const p = await f.page();
@@ -17,28 +19,29 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   assert.equal(await cells.count(), 12);
   await cells.nth(3).click();
   assert.match(await panel.locator(".pair").innerText(), /Bulbasaur[\s\S]*Onix/);
-  assert.match(await panel.innerText(), /Bide/);
-  assert.match(await panel.innerText(), /estimated/);
-  assert.match(await panel.locator(".verdict").innerText(), /One-on-one, your party beats/);
-  assert.match(await cells.first().getAttribute("aria-label"), /wins in|KO|needs|usually wins/);
-  assert.equal(await panel.locator(".stat-track").count(), 10);
+  assert.ok((await attacks(panel.locator(".corner").last())).includes("Bide"));
+  assert.match(await panel.innerText(), /estimated from species/);
+  assert.equal(await panel.locator(".verdict").count(), 0);
+  assert.match(await cells.first().getAttribute("aria-label"), /deals .*% with .* takes .*% from/);
+  assert.equal(await panel.locator(".stat-table tr:visible").count(), 12);
   await panel.locator(".fighter img").evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
-  assert.equal(await panel.locator('.fighter img[src^="/portraits/"]').count(), 2);
-  const butterfree = await p.evaluate(
-    () => window.nuzlocke.v1.get().members.find((m) => m.species === "Butterfree").id,
-  );
-  await panel.locator(`.bench button[data-id="${butterfree}"]`).click();
+  assert.equal(await panel.locator(".fighter > .sprite").count(), 2);
+  await panel.getByRole("button", { name: /Butterfree/ }).first().click();
   assert.match(await panel.locator(".pair").innerText(), /Butterfree/);
-  assert.match(await panel.locator(".move-impact").first().innerText(), /22–27%/);
+  const first = panel.locator(".corner").first();
+  const impact = first.locator(".move-impact").first();
+  const before = await impact.innerText();
+  await panel.getByRole("button", { name: "Critical hits" }).click();
+  assert.match(await impact.innerText(), /was /);
+  await panel.getByRole("button", { name: "Reset" }).click();
+  assert.equal(await impact.innerText(), before);
   await panel.locator("summary").click();
   assert.match(await panel.locator("details").innerText(), /4×/);
-  await panel.getByText("Your attacks").click();
+  const dealt = await cells.first().innerText();
   await other.getByRole("tab", { name: "Battle" }).click();
   await other.locator("#move-input").fill("Surf");
   await other.locator("#move-input").press("Enter");
-  await cells.first().filter({hasText:"4×"}).waitFor();
-  await panel.getByText("Their attacks").click();
-  assert.equal(await cells.first().innerText(),"1×");
+  await p.waitForFunction((was) => document.querySelector(".match-cell").innerText !== was, dealt);
   await other.locator("#slot").selectOption("0");
   await cells.nth(10).waitFor({state:"detached"});
   assert.equal(await cells.count(),10);
@@ -77,9 +80,9 @@ test("Analysis can scout an opponent offline with an empty party", async (t) => 
   await p.locator("#analysis").click();
   const panel = p.locator("#match-analysis");
   await panel.locator(".foe").last().click();
-  await panel.locator(".fighter img.pixel").waitFor();
+  await panel.locator(".fighter > .sprite").waitFor();
   assert.match(await panel.innerText(), /Empty party/);
-  assert.match(await panel.innerText(), /Bide/);
+  assert.ok((await attacks(panel.locator(".corner").last())).includes("Bide"));
   assert.equal(await panel.locator(".match-cell").count(), 0);
   await p.mouse.click(1,1);
   assert.ok(await panel.isHidden());
@@ -91,7 +94,7 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   const launch = p.locator("#analysis");
   const generation = modal.locator("#analysis-generation");
   const opponent = modal.locator("#scout-species");
-  const moves = modal.locator("#scout-moves");
+  const moves = modal.getByLabel("Their move 1");
   const foe = modal.locator(".move-list").last();
   async function game(id) {
     await p.locator("#game-version").click();
@@ -105,7 +108,7 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   await p.getByText("Offline", { exact: true }).waitFor();
   await game("firered");
   assert.equal(await generation.innerText(), "Gen III");
-  assert.equal(await modal.locator(".stat-track").count(), 12);
+  assert.equal(await modal.locator(".stat-table tr:visible").count(), 14);
   await opponent.fill("Gyarad");
   await modal.getByRole("option", { name: "Gyarados", exact: true }).click();
   await moves.fill("Bite");
@@ -132,8 +135,10 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   await opponent.press("Enter");
   await moves.fill("Moonblast");
   await moves.press("Enter");
-  assert.match(await foe.innerText(), /unavailable/);
+  assert.match(await foe.innerText(), /Not in this generation/);
   await gen.selectOption("9");
+  await moves.fill("Moonblast");
+  await moves.press("Enter");
   assert.match(await foe.innerText(), /Special · 95 BP/);
   assert.match(await modal.locator(".pair").innerText(), /Fairy/);
   await p.setViewportSize({ width: 320, height: 740 });
@@ -146,7 +151,7 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   await game("red");
   assert.equal(await generation.innerText(), "Gen I");
   assert.ok(await opponent.isHidden());
-  assert.equal(await modal.locator(".stat-track").count(), 10);
+  assert.equal(await modal.locator(".stat-table tr:visible").count(), 12);
 });
 
 test("A small box can be the opposing team outside Red without moving its members", async (t) => {
@@ -166,7 +171,7 @@ test("A small box can be the opposing team outside Red without moving its member
   assert.equal(await p.locator("#slot").inputValue(), "0");
 });
 
-test("Analysis plans the next fight and follows the party, and the timeline just lists it", async (t) => {
+test("Analysis follows the party and leaves the conclusions to the player", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {
     const api = window.nuzlocke.v1;
@@ -176,11 +181,12 @@ test("Analysis plans the next fight and follows the party, and the timeline just
   await p.locator("#stop").selectOption("Wattson");
   assert.equal(await p.locator("#stage-info .encounter").count(), 4);
   await p.locator("#analysis").click();
-  const verdict = p.locator("#match-analysis .verdict");
-  assert.match(await verdict.innerText(), /beats \d of 4/);
+  const allies = p.locator("#match-analysis .ally");
+  await allies.first().waitFor();
+  assert.equal(await allies.count(), 1);
   await p.evaluate(() => window.nuzlocke.v1.command({ action: "add", species: "Marshtomp", level: 26 }));
-  await verdict.getByText("beats every opponent").waitFor();
-  assert.match(await p.locator("#match-analysis .bench button").first().innerText(), /Marshtomp/);
+  await allies.nth(1).waitFor();
+  assert.equal(await p.locator("#match-analysis").getByText(/beats|One-on-one/).count(), 0);
   assert.equal(await p.locator("#stage-info :is(.verdict, .answer)").count(), 0);
   const plan = await p.evaluate(() => window.nuzlocke.v1.analysis({ step: "Wattson" }));
   assert.equal(plan.plan.covered, 4);
@@ -206,4 +212,67 @@ test("Analysis notes stay below the fight when the window is short", async (t) =
     });
     assert.ok(overlap <= 1, `${width}x${height}: ${overlap}px`);
   }
+});
+
+test("Analysis tries items, hazards and stages without changing the run", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum" });
+    api.command({ action: "add", species: "Garchomp", level: 61, details: { move1: "Dragon Claw" } });
+  });
+  const saved = () => p.evaluate(() => JSON.stringify([window.nuzlocke.v1.get().members, window.nuzlocke.v1.get().journal]));
+  await synced(p);
+  const before = await saved();
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.locator(".foe").nth(2).click();
+  const [mine, theirs] = [panel.locator("[data-side=party]"), panel.locator("[data-side=opponents]")];
+  const impact = mine.locator(".move-impact").first();
+  const strength = async () => parseFloat(await impact.locator("strong").innerText());
+  const plain = await strength();
+  assert.match(await theirs.locator(".iv-source").innerText(), /IVs from the game/);
+  assert.equal(await theirs.getByLabel("HP IV").inputValue(), "30");
+  const item = mine.getByLabel("Held item");
+  await item.fill("Choice Ba");
+  await panel.getByRole("option", { name: "Choice Band" }).click();
+  await panel.locator(".fighter .extras img").first().waitFor();
+  const banded = await strength();
+  assert.ok(banded > plain * 1.4);
+  assert.match(await impact.innerText(), /was /);
+  await mine.getByLabel("Atk stage").selectOption("1");
+  assert.ok((await strength()) > banded * 1.4);
+  await theirs.getByRole("button", { name: "Stealth Rock" }).click();
+  assert.match(await mine.locator(".move-facts").first().innerText(), /after Stealth Rock/);
+  // The keyboard stays on the switch it pressed.
+  assert.equal(await p.evaluate(() => document.activeElement.textContent), "Stealth Rock");
+  await panel.getByRole("button", { name: "Trick Room" }).click();
+  assert.match(await panel.locator(".turn-order").innerText(), /Togekiss moves first/);
+  await panel.getByRole("button", { name: "Reset" }).click();
+  assert.equal(await strength(), plain);
+  assert.equal(await item.inputValue(), "");
+  assert.equal(await saved(), before);
+});
+
+test("Double battles start as doubles, and any fight can be one", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Emerald" });
+    api.command({ action: "add", species: "Swampert", level: 42, details: { move1: "Surf" } });
+  });
+  await p.locator("#stop").selectOption("Tate and Liza");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const double = panel.getByRole("button", { name: "Double battle" });
+  const hit = async () => parseFloat(await panel.locator(".move-impact strong").first().innerText());
+  assert.equal(await double.getAttribute("aria-pressed"), "true");
+  assert.ok(await panel.locator(".reset").isDisabled());
+  const spread = await hit();
+  assert.equal(await panel.locator(".was").count(), 0);
+  await double.click();
+  assert.ok((await hit()) > spread * 1.8);
+  await panel.getByLabel("Analysis opponent").selectOption("Winona");
+  assert.equal(await double.getAttribute("aria-pressed"), "false");
 });

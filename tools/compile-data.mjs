@@ -80,6 +80,22 @@ for (const game of Object.keys(games)) {
     }
   // As in journeys.json, a fight with one party holds it directly.
   gear[game] = Object.fromEntries(Object.entries(sets).map(([name, fight]) => [name, Array.isArray(fight) ? fight[0] : fight]));
+  // IVs from the games' own data, where it's known. They take the same place a hack's do.
+  if (!existsSync(`data/games/${game}/ivs.json`)) continue;
+  const ivs = read(`games/${game}/ivs`);
+  for (const [name, fight] of Object.entries(ivs))
+    for (const [key, row] of Object.entries(fight)) {
+      if (!row) continue;
+      const party = sets[name]?.[key];
+      assert.equal(row.length, party?.length, `${game}: ${name} ${key} IVs`);
+      row.forEach((iv, i) => {
+        if (iv === null) return;
+        const each = typeof iv === "number" ? [iv] : iv.split("/").map(Number);
+        assert((each.length === 1 || each.length === 6) && each.every((n) => Number.isInteger(n) && n >= 0 && n <= 31), `${game}: ${name} IV ${iv}`);
+        const [moves, ability = "", item = "", forme = "", nature = ""] = party[i];
+        party[i] = [moves, ability, item, forme, nature, iv];
+      });
+    }
 }
 // Each hack's own table is text until a run needs it.
 writeFileSync("data/generated/hacks.json", "{\n" + Object.keys(hacks).map((id) =>

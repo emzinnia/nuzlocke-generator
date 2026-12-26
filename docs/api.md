@@ -111,7 +111,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
-| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Estimates follow the same limitations as the editor. |
+| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight. Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
@@ -205,6 +205,27 @@ const text = await api.writeTeam(run.id);
 ```
 
 Over HTTP, `GET` returns `{text}` and `POST` takes `{text}`. The browser API has `await readTeam(text)` and `await writeTeam()` for the open run.
+
+<a id="conditions"></a>**Battle conditions.** `conditions` asks “what if” without changing the run. Party changes go by member ID and opponents’ by their place in the team, from `"0"`.
+
+```js
+const { matchups } = await api.analysis(run.id, {
+  step: "Cynthia",
+  conditions: {
+    field: { weather: "Sand", crit: false, opponents: { stealthRock: true, spikes: 1 }, party: { reflect: true } },
+    party: { [member.id]: { boosts: { Atk: 1 }, details: { item: "Choice Band" } } },
+    opponents: { 2: { hp: 60, status: "par" } },
+  },
+});
+matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chance: 1, text: "guaranteed 2HKO after Stealth Rock…" } }
+```
+
+- **field** takes `weather` (`Sun`, `Rain`, `Sand`, `Hail`, `Snow`, `Harsh Sunshine`, `Heavy Rain`, `Strong Winds`), `terrain` (`Electric`, `Grassy`, `Misty`, `Psychic`), `gravity`, `trickRoom`, `crit` and `double`. A guided fight that’s a double battle in the game is `double` unless you say otherwise. Its `party` and `opponents` sides take `stealthRock`, `spikes` (0–3), `reflect`, `lightScreen`, `auroraVeil`, `tailwind` and `helpingHand`.
+- **A Pokémon** takes `hp` (percent), `status` (`brn`, `psn`, `tox`, `par`, `slp`, `frz`), `boosts` (−6 to 6 for `Atk`, `Def`, `SpA`, `SpD`, `Spe`), `tera`, `level`, `moves` and `details`. An empty detail removes it.
+- Anything the generation doesn’t have returns 422.
+- `ko` is null when a KO takes more than nine hits or can’t be worked out. `chance` is left out when it’s only possible.
+- `double` in the response says which rules it used.
+- `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 

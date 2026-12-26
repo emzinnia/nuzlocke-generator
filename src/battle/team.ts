@@ -1,18 +1,19 @@
 import { displayMember } from "../game-schema.ts";
 import { isDead } from "../box.ts";
-import { combatant, type Combatant } from "../red/battle.ts";
+import { combatant, standing, type Combatant } from "../red/battle.ts";
 import { boxedMembers, partyMembers } from "../utils/pokemon.ts";
 import type { Member, Run } from "../run.ts";
 import type { Rules } from "./generations.ts";
 import { fightPlan } from "./plan.ts";
+import { tweaked, type FieldState, type Tweak } from "./conditions.ts";
 
 export type Ally = Combatant & { id: string };
-export const ally = (run: Run, m: Member, rules: Rules): Ally => ({
-  ...combatant(displayMember(run, m), false, rules),
+export const ally = (run: Run, m: Member, rules: Rules, tweak?: Tweak): Ally => ({
+  ...standing(combatant(tweaked(displayMember(run, m), tweak), false, rules), tweak),
   id: m.id,
 });
-export const allies = (run: Run, rules: Rules) =>
-  partyMembers(run.members).map((m) => ally(run, m, rules));
+export const allies = (run: Run, rules: Rules, tweaks: Record<string, Tweak> = {}) =>
+  partyMembers(run.members).map((m) => ally(run, m, rules, tweaks[m.id]));
 
 // Living Pokémon in boxes, trained up to the party's highest level. Ones with recorded stats
 // stay as they are, because those stats belong to their current level.
@@ -27,7 +28,7 @@ export function benched(run: Run, party: Combatant[], rules: Rules) {
       return ally(run, { ...m, level: fixed ? m.level : Math.max(m.level, top) }, rules);
     });
 }
-export function planFor(run: Run, party: Combatant[], foes: Combatant[], rules: Rules) {
+export function planFor(run: Run, party: Combatant[], foes: Combatant[], rules: Rules, field?: FieldState) {
   const bench = benched(run, party, rules);
-  return { bench, plan: fightPlan(party, foes, bench) };
+  return { bench, plan: fightPlan(party, foes, bench, field) };
 }

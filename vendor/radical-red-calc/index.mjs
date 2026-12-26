@@ -36347,4 +36347,4 @@ var Generation = class {
 	}
 };
 
-export { Generations, Move, Pokemon, calculate, toID };
+export { Field, Generations, Move, Pokemon, calculate, toID };

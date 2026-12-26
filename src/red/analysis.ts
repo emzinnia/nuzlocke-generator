@@ -1,22 +1,21 @@
 import { tint } from "../utils/type-color.ts";
 import { scoutControls } from "../battle/scout.ts";
-import { allies, planFor, type Ally } from "../battle/team.ts";
-import { beaten, order, speed as speedOf, type Plan, type Race } from "../battle/plan.ts";
-import { typeList } from "../battle/generations.ts";
-import { hackOf } from "../games.ts";
-import {
-  coverage,
-  hitRange,
-  strongestHit,
-  moveInfo,
-  multiplier,
-  opponentTeam,
-  type Combatant,
-} from "./battle.ts";
+import { allies, type Ally } from "../battle/team.ts";
+import { lead, speed } from "../battle/plan.ts";
+import { boostFactor, facing, fieldOptions, isStatus, statuses, type BoostStat, type FieldState, type Side, type Tweak } from "../battle/conditions.ts";
+import { isDouble } from "../battle/doubles.ts";
+import { modernStats, typeList } from "../battle/generations.ts";
+import { engineFor } from "../battle/engine.ts";
+import { games, hackOf, type Game } from "../games.ts";
+import { hitRange, koChance, moveInfo, multiplier, opponentTeam, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
 import { defaultVariant, isGuided, journeyFor, variants } from "../journey.ts";
-import type { Game } from "../games.ts";
+import { moveChoices, moveID } from "../move-catalog.ts";
+import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
+import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
+import type { DetailKey } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { artFor } from "../appearance.ts";
+import natures from "../../data/core/natures.json" with { type: "json" };
 import "./analysis.css";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, label = "", className = "") {
@@ -28,22 +27,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, label = "", className
 // "Gardevoir-Mega" reads as "Mega Gardevoir".
 const formeName = (m: Combatant) =>
   m.forme ? m.forme.replace(/^(.+)-(Mega|Primal|Ultra)(?:-([XY]))?$/, (_, name, kind, end) => [kind, name, end].filter(Boolean).join(" ")) : m.species;
+const called = (m: Combatant) => m.name || formeName(m);
 const title = (m: Combatant) =>
   [m.name !== m.species ? m.name : null, formeName(m), "Lv. " + m.level].filter(Boolean).join(" · ");
-const times = (n: number) => (n === 1 ? "one hit" : n + " hits");
-// What happens at worst when these two meet, in a sentence.
-export function describeRace(race: Race, mine: string, foe: string) {
-  if (beaten(race))
-    return `${mine} wins in ${times(race.turns!)} with ${race.move}, losing ${race.cost ? "at most " + race.cost + "%" : "no health"}.`;
-  if (race.result === "unknown") return `Some of ${foe}’s damage to ${mine} can’t be worked out.`;
-  if (race.survives === 1) return `${foe} can KO ${mine} in one hit with ${race.answer}.`;
-  if (race.result === "risky") return `${mine} usually wins with ${race.move}, but not with bad rolls.`;
-  return race.move
-    ? race.turns === null
-      ? `${mine} can’t hurt ${foe}.`
-      : `${mine} needs ${times(race.turns)}` + (race.survives === null ? ", too long to count on." : ` and can fall in ${times(race.survives)}.`)
-    : `${mine} has no rated attack.`;
-}
 const factorText = (n?: number) => (n === undefined ? "—" : n + "×");
 
 function tag(type: string) {
@@ -51,135 +37,30 @@ function tag(type: string) {
   tint(node, type);
   return node;
 }
-function icon(mon: Combatant, large = false) {
+function icon(mon: Combatant) {
   const image = new Image();
   image.alt = "";
-  const art = artFor(mon.species, mon.details);
-  function fallback() {
-    image.onerror = null;
-    image.className = "pixel";
-    image.src = art.icon;
-  }
-  if (large && art.illustration) {
-    image.onerror = fallback;
-    image.src = art.illustration;
-  } else fallback();
+  image.className = "sprite";
+  image.src = artFor(mon.species, mon.details).icon;
   return image;
-}
-function identity(mon?: Combatant) {
-  const side = el("div", "", "fighter");
-  if (!mon) {
-    tint(side);
-    const message = el("div");
-    message.append(el("strong", "Empty party"), el("small", "Add a Pokémon to compare."));
-    side.append(message);
-    return side;
-  }
-  tint(side, mon.types[0]);
-  const label = el("div");
-  const pills = el("div", "", "typing");
-  pills.append(...mon.types.map(tag));
-  label.append(
-    el(
-      "small",
-      (mon.name && mon.name !== mon.species ? mon.species + " · " : "") + "Lv. " + mon.level,
-    ),
-    el("strong", mon.name && mon.name !== mon.species ? mon.name : formeName(mon)),
-    pills,
-  );
-  const extras = [mon.details?.ability, mon.details?.item].filter(Boolean);
-  if (extras.length) label.append(el("small", extras.join(" · "), "extras"));
-  side.append(label, icon(mon, true));
-  return side;
-}
-function speed(a: Combatant, b: Combatant) {
-  const delta = (speedOf(a) ?? NaN) - (speedOf(b) ?? NaN);
-  if (!Number.isFinite(delta)) return "Unknown";
-  return delta === 0 ? "Tie" : delta > 0 ? "Faster" : "Slower";
-}
-function statBars(left: Combatant | undefined, right: Combatant) {
-  const stats = el("div", "", "duel-stats");
-  for (const [i, key] of right.statNames.entries()) {
-    const line = el("div");
-    const a = left?.stats[i],
-      b = right.stats[i];
-    const max = Math.max(1, Number(a?.value) || 0, Number(b.value) || 0);
-    function bar(stat?: typeof b) {
-      const track = el("div", "", "stat-track");
-      const fill = el("div");
-      fill.style.width = Math.max(0, ((Number(stat?.value) || 0) / max) * 100) + "%";
-      track.append(fill);
-      return track;
-    }
-    function number(stat?: typeof b) {
-      return el(
-        "span",
-        stat ? (stat.estimate ? "≈" : "") + stat.value : "—",
-        Number(stat?.value) === max ? "higher" : "",
-      );
-    }
-    line.append(number(a), bar(a), el("small", key), bar(b), number(b));
-    stats.append(line);
-  }
-  return stats;
 }
 type Hit = ReturnType<typeof hitRange>;
 function range(hit: Hit) {
   if (!hit) return "—";
-  if (hit.min >= hit.hp) return "100%";
-  const low = Math.floor((hit.min * 100) / hit.hp),
-    high = Math.min(100, Math.floor((hit.max * 100) / hit.hp));
-  if (low === 0 && hit.min > 0) return high <= 1 ? "<1%" : "<1–" + high + "%";
+  const low = Math.floor((hit.min * 1000) / hit.hp) / 10,
+    high = Math.floor((hit.max * 1000) / hit.hp) / 10;
   return (low === high ? String(low) : low + "–" + high) + "%";
 }
-function moves(mon: Combatant, other?: Combatant) {
-  const list = el("div", "", "move-list");
-  const heading = el("h4", mon.species + " moves");
-  if (mon.estimatedMoves) heading.append(el("small", "estimated"));
-  list.append(heading);
-  if (!mon.moves.length) list.append(el("small", "No moves recorded"));
-  for (const name of mon.moves) {
-    const move = moveInfo(name, mon.rules);
-    const row = el("div", "", "move-row");
-    const label = el("div");
-    const top = el("div", name, "move-name");
-    label.append(top);
-    row.append(label);
-    if (move) {
-      const damaging = move.power > 1;
-      const stab = damaging && mon.types.includes(move.type);
-      const factor =
-        damaging && other ? multiplier(move.type, other.types, mon.rules.gen) : undefined;
-      top.prepend(tag(move.type));
-      const details = [
-        move.kind,
-        damaging ? move.power + " BP" : null,
-        move.accuracy ? move.accuracy + "%" : null,
-        move.pp ? move.pp + " PP" : null,
-        stab ? "STAB" : null,
-      ];
-      label.append(el("small", details.filter(Boolean).join(" · ")));
-      if (factor !== undefined && other) {
-        const hit = hitRange(mon, other, name);
-        const result = el("div", "", "move-impact");
-        result.append(el("strong", range(hit)), el("small", factorText(factor)));
-        if (hit) {
-          result.dataset.tooltip =
-            hit.min + "–" + hit.max + " HP per hit · " + other.species + " has " + hit.hp + " HP";
-          result.tabIndex = 0;
-        }
-        result.dataset.advantage = String(factor > 1 || (!!hit && hit.max >= hit.hp));
-        row.append(result);
-      }
-    } else label.append(el("small", "Move unavailable in this generation"));
-    list.append(row);
-  }
-  return list;
-}
+// Whole numbers, for the small cells of the grid.
+const brief = (hit: Hit) => {
+  if (!hit) return "—";
+  const [low, high] = [hit.min, hit.max].map((n) => Math.min(999, Math.floor((n * 100) / hit.hp)));
+  return low === high ? String(low) : low + "–" + high;
+};
 function defenses(mon: Combatant) {
   const side = el("div");
   const types = typeList(mon.rules.gen);
-  side.append(el("h4", mon.species));
+  side.append(el("h4", formeName(mon)));
   if (!mon.types.length || !mon.types.every((t) => types.includes(t))) {
     side.append(el("small", "Unknown typing"));
     return side;
@@ -193,123 +74,46 @@ function defenses(mon: Combatant) {
   }
   return side;
 }
-function outlook(left: Combatant, right: Combatant) {
-  const line = el("div", "", "outlook");
-  const diff = (speedOf(left) ?? NaN) - (speedOf(right) ?? NaN);
-  if (Number.isFinite(diff))
-    line.append(
-      el(
-        "strong",
-        diff === 0
-          ? "Speed tie"
-          : (diff > 0 ? left.name || left.species : right.species) +
-              " is faster by " +
-              Math.abs(diff) +
-              ".",
-      ),
-    );
-  const incoming = strongestHit(right, left);
-  const outgoing = strongestHit(left, right);
-  const ohko = right.moves.find((name) => moveInfo(name, right.rules)?.kind === "OHKO");
-  if (incoming && incoming.max >= incoming.hp)
-    line.append(
-      el(
-        "span",
-        incoming.name + " can KO " + (left.name || left.species) + " from full HP.",
-        "risk",
-      ),
-    );
-  else if (right.moves.includes("Bide"))
-    line.append(el("span", "Bide can return double the damage taken.", "risk"));
-  else if (ohko) line.append(el("span", "Watch for " + ohko + ", a one-hit KO move.", "risk"));
-  else if (outgoing && outgoing.max >= outgoing.hp)
-    line.append(el("span", outgoing.name + " can KO " + right.species + " from full HP.", "edge"));
-  else if (incoming)
-    line.append(el("span", incoming.name + " can take " + range(incoming) + " of your HP."));
-  return line;
-}
-function duel(left: Combatant | undefined, right: Combatant, open: boolean) {
-  const pair = el("div", "", "pair");
-  pair.append(identity(left), el("b", "VS"), identity(right));
-  const profiles = el("div", "", "profiles");
-  if (left) profiles.append(moves(left, right));
-  profiles.append(moves(right, left));
-  const defense = el("details");
-  defense.open = open;
-  const sides = el("div", "", "profiles");
-  if (left) sides.append(defenses(left));
-  sides.append(defenses(right));
-  defense.append(el("summary", "Defensive type matchups"), sides);
-  return [pair, ...(left ? [outlook(left, right)] : []), statBars(left, right), profiles, defense];
-}
-function options(party: Ally[], foe: Combatant, races: Race[], choose: (id: string) => void) {
-  const block = el("div", "", "bench");
-  block.append(el("h3", "Against " + foe.species));
-  const head = el("div", "", "switch-row");
-  head.append(...["Strongest hit", "Deal", "Take", "Speed"].map((t) => el("small", t)));
-  block.append(head);
-  const rows = party.map((mon, i) => ({
-    mon,
-    race: races[i],
-    out: strongestHit(mon, foe),
-    incoming: strongestHit(foe, mon),
-  }));
-  // Safest first.
-  rows.sort(
-    (a, b) =>
-      order.indexOf(a.race.result) - order.indexOf(b.race.result) ||
-      (a.race.cost ?? 0) - (b.race.cost ?? 0) ||
-      (b.out?.max ?? -1) - (a.out?.max ?? -1),
-  );
-  for (const { mon, race, out, incoming } of rows) {
-    const row = el("button", "", "switch-row");
-    row.dataset.id = mon.id;
-    const label = el("span", mon.name || mon.species);
-    label.append(el("small", out?.name ?? "No rated hit"));
-    const dealt = el("span", range(out));
-    const taken = el("span", range(incoming));
-    if (out && out.max >= out.hp) dealt.className = "edge";
-    if (incoming && incoming.max >= incoming.hp) taken.className = "risk";
-    row.append(label, dealt, taken, el("span", speed(mon, foe)));
-    row.dataset.result = race.result;
-    row.dataset.tooltip = describeRace(race, mon.name || mon.species, foe.species);
-    row.onclick = () => choose(mon.id);
-    block.append(row);
+
+const sideNames = {
+  stealthRock: ["Stealth Rock", "Rock"],
+  spikes: ["Spikes", "Ground"],
+  reflect: ["Reflect", "Fighting"],
+  lightScreen: ["Light Screen", "Electric"],
+  auroraVeil: ["Aurora Veil", "Ice"],
+  tailwind: ["Tailwind", "Flying"],
+  helpingHand: ["Helping Hand", "Normal"],
+} as const;
+const weathers: Record<string, string> = { Sun: "Fire", Rain: "Water", Sand: "Rock", Hail: "Ice", Snow: "Ice" };
+const terrains: Record<string, string> = { Electric: "Electric", Grassy: "Grass", Misty: "Fairy", Psychic: "Psychic" };
+// A switch for one condition, marked with the type it goes with.
+function chip(label: string, type: string, on: boolean, toggle: () => void) {
+  const button = el("button", "", "condition");
+  button.type = "button";
+  button.ariaPressed = String(on);
+  tint(button, type);
+  const mark = el("i");
+  const symbol = typeSymbol(type);
+  if (symbol) {
+    const image = new Image();
+    image.alt = "";
+    image.src = symbol;
+    mark.append(image);
   }
-  return block;
+  button.append(mark, label);
+  button.onclick = toggle;
+  return button;
 }
-const names = (list: string[]) =>
-  list.length < 3 ? list.join(" and ") : list.slice(0, -1).join(", ") + " and " + list.at(-1);
-const called = (m: Combatant) => m.name || m.species;
-// How ready the party is, who to watch, and who could come off the bench.
-function verdict(plan: Plan, party: Combatant[], foes: Combatant[], bench: Combatant[]) {
-  const box = el("div", "", "verdict");
-  if (!party.length) return box;
-  const all = plan.covered === foes.length;
-  const head = el("strong", all ? "One-on-one, your party beats every opponent" : `One-on-one, your party beats ${plan.covered} of ${foes.length}`);
-  box.dataset.ready = String(all);
-  box.append(head);
-  const deadly = plan.opponents.filter((o) => o.oneShots.length).sort((a, b) => b.oneShots.length - a.oneShots.length);
-  const [fatal] = deadly;
-  const others = deadly.length < 2 ? "" : deadly.length === 2 ? " Another opponent has a one-hit KO too." : ` ${deadly.length - 1} others have one-hit KOs too.`;
-  if (fatal)
-    box.append(
-      el(
-        "p",
-        fatal.oneShots.length === party.length && party.length > 1
-          ? `Their ${formeName(foes[fatal.opponent])} can KO anyone in your party in one hit.${others}`
-          : `Their ${formeName(foes[fatal.opponent])} can KO ${names(fatal.oneShots.map((i) => called(party[i])))} in one hit.${others}`,
-        "risk",
-      ),
-    );
-  for (const { bench: index, covers } of plan.bench.slice(0, 2)) {
-    const mon = bench[index];
-    box.append(
-      el("p", `${called(mon)} from your boxes beats ${names(covers.map((c) => foes[c.opponent].species))} at Lv. ${mon.level}.`, "edge"),
-    );
+type Who = "party" | "opponents";
+// Drops what no longer says anything, so an untouched fight has nothing to reset.
+function tidy<T extends object>(value: T): T {
+  for (const key of Object.keys(value) as (keyof T)[]) {
+    const v = value[key] as unknown;
+    if (v === undefined || v === false || v === 0 || (v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) delete value[key];
   }
-  return box;
+  return value;
 }
+
 export function analysisPanel(
   dialog: HTMLDialogElement,
   trainerSprite: (step: string) => HTMLImageElement | undefined,
@@ -319,13 +123,17 @@ export function analysisPanel(
   const content = dialog.querySelector<HTMLElement>(".analysis-content")!;
   const portrait = dialog.querySelector<HTMLElement>(".trainer-face")!;
   let selected = "",
-    target = 0,
-    view: "result" | "deal" | "take" = "result";
-  let party: Ally[] = [];
-  let plan: Plan;
+    target = 0;
+  let party: Ally[] = [],
+    foes: Combatant[] = [];
+  // The same teams as recorded, to show what a condition changed.
+  let basis: Record<Who, Combatant[]> = { party: [], opponents: [] };
+  let field: FieldState = {};
+  let tweaks: Record<Who, Record<string, Tweak>> = { party: {}, opponents: {} };
   let fixedStarter: string | undefined;
   let run: Run;
   let listed: Game | undefined;
+
   function listFights() {
     if (listed === run.game) return;
     listed = run.game;
@@ -343,8 +151,28 @@ export function analysisPanel(
         : defaultVariant(journeyFor(run.game), step)!;
     return options;
   }
-  const scout = scoutControls(dialog, () => {
+  // A new opponent starts from a clear field. What was tried on the party stays.
+  const usual = (): FieldState => (isGuided(run) && scout.story && isDouble(run.game, opponent.value) ? { double: true } : {});
+  function newFight() {
     target = 0;
+    field = usual();
+    tweaks.opponents = {};
+  }
+  // Another opponent is a new fight, and other rules may lack what was being tried. Another level
+  // changes neither.
+  let facingNow = "",
+    rulesNow = "";
+  function settle() {
+    const next = [run.id, scout.opponent, scout.story && opponent.value].join(),
+      rules = [run.id, scout.rules.engine, scout.rules.gen].join();
+    if (rules !== rulesNow) tweaks.party = {};
+    if (next !== facingNow || rules !== rulesNow) newFight();
+    facingNow = next;
+    rulesNow = rules;
+  }
+  const scout = scoutControls(dialog, () => {
+    if (!run) return;
+    settle();
     if (dialog.open) render();
   });
   dialog.querySelector<HTMLButtonElement>("#close-analysis")!.onclick = () => dialog.close();
@@ -355,10 +183,464 @@ export function analysisPanel(
       dialog.close();
   });
   opponent.onchange = starter.onchange = () => {
-    target = 0;
+    newFight();
     render();
     content.scrollTop = 0;
   };
+
+  const index = () => party.findIndex((m) => m.id === selected);
+  const mon = (who: Who): Combatant | undefined => (who === "party" ? party[index()] : foes[target]);
+  const recorded = (who: Who) => basis[who][who === "party" ? index() : target];
+  const key = (who: Who) => (who === "party" ? selected : String(target));
+  function change(who: Who, next: (tweak: Tweak) => Tweak) {
+    tweaks[who][key(who)] = tidy(next(structuredClone(tweaks[who][key(who)] ?? {})));
+    tidy(tweaks[who]);
+    render();
+  }
+  function setDetail(who: Who, name: DetailKey, value: string) {
+    const was = recorded(who)?.details?.[name] ?? "";
+    change(who, (t) => {
+      const details = { ...t.details };
+      if (value === was) delete details[name];
+      else details[name] = value;
+      return { ...t, details };
+    });
+  }
+
+  // The controls stay in place while the fight changes around them, so typing is never cut off.
+  const strip = el("div", "", "teams");
+  const mine = el("div", "", "team"),
+    theirs = el("div", "", "team");
+  mine.role = theirs.role = "group";
+  mine.ariaLabel = "Your party";
+  theirs.ariaLabel = "Opponents";
+  strip.append(mine, theirs);
+  const pair = el("div", "", "pair");
+  const order = el("p", "", "turn-order");
+  const conditions = el("div", "", "conditions");
+  conditions.role = "group";
+  conditions.ariaLabel = "Field";
+  const corners = el("div", "", "corners");
+  const board = el("section", "", "board");
+  const defense = el("details", "", "type-defense");
+  const defenseSides = el("div", "", "corners");
+  defense.append(el("summary", "Type matchups"), defenseSides);
+  const note = el("small", "", "assumptions");
+  content.append(strip, pair, order, conditions, corners, board, defense, note);
+
+  function corner(who: Who) {
+    const box = el("section", "", "corner");
+    box.dataset.side = who;
+    const moves = el("div", "", "move-list");
+    const heading = el("h4");
+    moves.append(heading);
+    const rows = Array.from({ length: 4 }, (_, i) => {
+      const row = el("div", "", "move-row");
+      const type = el("span", "", "move-type");
+      const input = el("input");
+      input.name = "move";
+      input.maxLength = 60;
+      input.placeholder = "Add a move";
+      input.ariaLabel = (who === "party" ? "Your move " : "Their move ") + (i + 1);
+      const info = el("small", "", "move-facts");
+      const impact = el("div", "", "move-impact");
+      const track = el("div", "", "damage-track");
+      row.append(type, input, impact, info, track);
+      moves.append(row);
+      const commit = () => {
+        const now = mon(who)?.moves ?? [];
+        const value = input.value.trim();
+        if (!mon(who) || value === (now[i] ?? "")) return;
+        const list = [...now];
+        if (value) list[Math.min(i, list.length)] = value;
+        else list.splice(i, 1);
+        const original = recorded(who)?.moves ?? [];
+        change(who, (t) => ({ ...t, moves: list.join() === original.join() ? undefined : list }));
+      };
+      input.onblur = commit;
+      input.onkeydown = (e) => {
+        if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) input.blur();
+      };
+      return { row, type, input, info, impact, track };
+    });
+
+    const setup = el("div", "", "setup");
+    const labeled = (text: string, control: HTMLElement, className = "") => {
+      const label = el("label", text, className);
+      label.append(control);
+      setup.append(label);
+      return label;
+    };
+    const health = el("input");
+    health.type = "range";
+    health.min = "1";
+    health.max = "100";
+    const healthLabel = labeled("HP", health, "health");
+    const healthText = el("output");
+    healthLabel.append(healthText);
+    health.oninput = () => change(who, (t) => ({ ...t, hp: health.valueAsNumber === 100 ? undefined : health.valueAsNumber }));
+    const text = (name: "item" | "ability", label: string) => {
+      const input = el("input");
+      input.name = name;
+      input.maxLength = 60;
+      input.placeholder = "None";
+      const image = new Image();
+      image.alt = "";
+      image.className = "sprite";
+      const holder = labeled(label, input, "with-icon");
+      holder.append(image);
+      input.onblur = () => {
+        const value = input.value.trim();
+        if (mon(who) && value !== (mon(who)!.details?.[name] ?? "")) setDetail(who, name, value);
+      };
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) input.blur();
+      });
+      return { holder, input, image };
+    };
+    const item = text("item", "Held item"),
+      ability = text("ability", "Ability");
+    const select = (label: string, options: [string, string][], pick: (value: string) => void) => {
+      const control = el("select");
+      control.append(...options.map(([value, name]) => new Option(name, value)));
+      control.onchange = () => pick(control.value);
+      return { holder: labeled(label, control), control };
+    };
+    const nature = select("Nature", [["", "Neutral"], ...natures.filter((n) => n !== "None").map((n): [string, string] => [n, n])], (value) => setDetail(who, "nature", value));
+    const status = select("Status", [["", "Healthy"], ...Object.entries(statuses)], (value) => change(who, (t) => ({ ...t, status: isStatus(value) ? value : undefined })));
+    const tera = select("Tera", [["", "Not active"], ...typeList(9).map((n): [string, string] => [n, n]), ["Stellar", "Stellar"]], (value) => change(who, (t) => ({ ...t, tera: value || undefined })));
+
+    const stats = el("table", "", "stat-table");
+    const head = el("tr");
+    head.append(...["Stat", "", "Stage", "IV", "EV"].map((name) => el("th", name)));
+    const statRows = modernStats.map((name) => {
+      const line = el("tr");
+      const label = el("th", name);
+      label.scope = "row";
+      const value = el("td", "", "stat-value");
+      const stage = el("select");
+      stage.ariaLabel = name + " stage";
+      for (let n = 6; n >= -6; n--) stage.add(new Option(n > 0 ? "+" + n : n ? "−" + -n : "0", String(n)));
+      stage.onchange = () => change(who, (t) => ({ ...t, boosts: tidy({ ...t.boosts, [name]: Number(stage.value) }) }));
+      const number = (kind: "IV" | "EV", max: number) => {
+        const input = el("input");
+        input.type = "number";
+        input.min = "0";
+        input.max = String(max);
+        input.ariaLabel = `${name} ${kind}`;
+        input.onchange = () => {
+          const typed = input.value === "" ? "" : String(Math.max(0, Math.min(max, Math.round(input.valueAsNumber || 0))));
+          setDetail(who, `${name} ${kind}`, typed || (recorded(who)?.details?.[`${name} ${kind}`] ?? ""));
+        };
+        return input;
+      };
+      const iv = number("IV", 31),
+        ev = number("EV", 252);
+      const cells = [stage, iv, ev].map((control, i) => {
+        const cell = el("td");
+        // HP has no stages.
+        if (i || name !== "HP") cell.append(control);
+        return cell;
+      });
+      line.append(label, value, ...cells);
+      return { name, line, label, value, stage, iv, ev };
+    });
+    stats.append(head, ...statRows.map((r) => r.line));
+    const source = el("small", "", "iv-source");
+    const sideChips = el("div", "", "side-conditions");
+    sideChips.role = "group";
+    sideChips.ariaLabel = who === "party" ? "Your side" : "Their side";
+    box.append(sideChips, moves, setup, stats, source);
+
+    let ready = false;
+    // Suggestion lists belong to the dialog, so they wait until the controls are in it.
+    function connect() {
+      if (ready) return;
+      ready = true;
+      const gen = () => engineFor(scout.rules.engine).Generations.get(scout.rules.gen);
+      for (const { input } of rows)
+        autocomplete(
+          input,
+          () => {
+            const known = new Set(Array.from(gen().moves, (m) => String(m.id)));
+            return scout.rules.engine === "standard"
+              ? moveChoices(scout.rules.gen, scout.rules.za).filter((m) => scout.rules.gen === 1 || known.has(moveID(m.value)))
+              : Array.from(gen().moves, (m) => ({ value: String(m.name), hint: String(m.type) }));
+          },
+          false,
+          undefined,
+          "Move",
+        );
+      autocomplete(item.input, () => Array.from(gen().items, (i): Suggestion => ({ value: String(i.name), icon: fieldSprite("item", String(i.name)) })), false, undefined, "Item");
+      autocomplete(ability.input, () => Array.from(gen().abilities, (a) => String(a.name)), false, undefined, "Ability");
+    }
+    // A control someone is typing in keeps what they typed.
+    const set = (control: HTMLInputElement | HTMLSelectElement, value: string) => {
+      if (document.activeElement !== control || control instanceof HTMLSelectElement) control.value = value;
+    };
+    function paint() {
+      const self = mon(who);
+      const other = mon(who === "party" ? "opponents" : "party");
+      box.hidden = !self;
+      if (!self) return;
+      connect();
+      const { rules } = self;
+      const can = fieldOptions(rules);
+      const tweak = tweaks[who][key(who)] ?? {};
+      const at = facing(field, who);
+      const before = recorded(who);
+      const otherBefore = recorded(who === "party" ? "opponents" : "party");
+      heading.replaceChildren(called(self) + " attacks");
+      if (self.estimatedMoves) heading.append(el("small", "Level-up moves"));
+      for (const [i, { row, type, input, info, impact, track }] of rows.entries()) {
+        const name = self.moves[i];
+        // One empty slot is enough to add to.
+        row.hidden = i > self.moves.length;
+        set(input, name ?? "");
+        const move = name ? moveInfo(name, rules) : undefined;
+        type.replaceChildren(...(move ? [tag(move.type)] : []));
+        const damaging = !!move && move.kind !== "Status";
+        const factor = damaging && other && move.power > 1 ? multiplier(move.type, other.types, rules.gen) : undefined;
+        info.textContent = !name
+          ? ""
+          : move
+            ? [move.kind, move.power > 1 ? move.power + " BP" : null, move.accuracy && move.accuracy < 100 ? move.accuracy + "% accurate" : null, factor !== undefined && factor !== 1 ? factorText(factor) : null].filter(Boolean).join(" · ")
+            : "Not in this generation";
+        const hit = name && other ? hitRange(self, other, name, at) : undefined;
+        const ko = hit && other ? koChance(self, other, name, at) : undefined;
+        const old = hit && before && otherBefore && before.moves.includes(name) ? hitRange(before, otherBefore, name, facing(usual(), who)) : undefined;
+        impact.replaceChildren();
+        track.replaceChildren();
+        track.hidden = !hit;
+        delete impact.dataset.tooltip;
+        if (hit) {
+          impact.append(el("strong", range(hit)));
+          if (old && range(old) !== range(hit)) impact.append(el("small", "was " + range(old), "was"));
+          info.append(el("b", ko ? ko.text.replace(/ damage$/, "") : hit.max ? "10+ hits" : "No damage"));
+          impact.dataset.tooltip = `${hit.min}–${hit.max} of ${hit.hp} HP`;
+          impact.tabIndex = 0;
+          tint(track, move?.type);
+          const left = other!.standing?.hp ?? 100;
+          const share = (n: number) => Math.min(left, (n * 100) / hit.hp);
+          // The defender's health: what surely goes, what may, and what's left.
+          const sure = el("i", "", "sure"),
+            maybe = el("i", "", "maybe"),
+            rest = el("i", "", "rest");
+          sure.style.width = share(hit.min) + "%";
+          maybe.style.width = share(hit.max) - share(hit.min) + "%";
+          rest.style.width = left - share(hit.max) + "%";
+          track.append(rest, maybe, sure);
+        } else if (damaging && other) impact.append(el("small", "Not rated"));
+      }
+
+      set(health, String(tweak.hp ?? 100));
+      const full = Number(self.stats[0].value) || 0;
+      healthText.textContent = `${Math.max(1, Math.round((full * (tweak.hp ?? 100)) / 100))}/${full}`;
+      health.style.setProperty("--fill", (tweak.hp ?? 100) + "%");
+      healthLabel.dataset.changed = String(tweak.hp !== undefined);
+      for (const [name, { holder, input, image }, on] of [["item", item, can.items], ["ability", ability, can.abilities]] as const) {
+        holder.hidden = !on;
+        const value = self.details?.[name] ?? "";
+        set(input, value);
+        const src = fieldSprite(name, value);
+        image.hidden = !src;
+        if (src) image.src = src;
+        holder.dataset.changed = String(tweak.details?.[name] !== undefined);
+      }
+      nature.holder.hidden = !can.abilities;
+      nature.control.value = self.details?.nature ?? "";
+      nature.holder.dataset.changed = String(tweak.details?.nature !== undefined);
+      status.control.value = tweak.status ?? "";
+      status.holder.dataset.changed = String(!!tweak.status);
+      tera.holder.hidden = !can.tera || rules.za;
+      tera.control.value = tweak.tera ?? "";
+      tera.holder.dataset.changed = String(!!tweak.tera);
+
+      const trained = rules.gen > 1;
+      stats.dataset.trained = String(trained);
+      for (const [i, { name, line, label, value, stage, iv, ev }] of statRows.entries()) {
+        const stat = self.stats[i];
+        line.hidden = !stat;
+        if (!stat) continue;
+        label.textContent = self.statNames[i];
+        const n = tweak.boosts?.[name as BoostStat] ?? 0;
+        value.replaceChildren((stat.estimate ? "≈" : "") + stat.value);
+        const now = name === "Spe" ? speed(self, field, field[who]) : Math.floor(Number(stat.value) * boostFactor(n));
+        if (name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value)) value.append(el("b", " → " + now));
+        stage.value = String(n);
+        stage.dataset.changed = String(!!n);
+        for (const [control, kind] of [[iv, "IV"], [ev, "EV"]] as const) {
+          const used = self.model?.[kind === "IV" ? "ivs" : "evs"][modelKeys[name]];
+          set(control, stat.estimate ? String(used ?? "") : "");
+          control.placeholder = "—";
+          control.dataset.changed = String(tweak.details?.[`${name} ${kind}`] !== undefined);
+        }
+      }
+      const hack = rules.hack && hackOf(rules.hack);
+      const read = self.stats.some((s) => !s.estimate);
+      source.textContent =
+        rules.gen === 1
+          ? who === "opponents" && scout.story ? "Stats from the game." : read ? "Uses the stats you recorded." : "Stats estimated from species and level."
+          : who === "opponents" && scout.story
+            ? !unlistedIVs(before ?? self) || rules.gen === 2
+              ? hack ? "IVs and EVs from " + games[rules.hack!].name + "." : "IVs from the game." + (rules.gen > 2 && !self.details?.nature ? " Natures aren’t known." : "")
+              : (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others."
+            : read ? "Uses the stats you recorded where there are any." : "IVs you haven’t recorded count as average.";
+
+      const mySide: Side = field[who] ?? {};
+      const update = (next: Side) => {
+        field = tidy({ ...field, [who]: tidy({ ...mySide, ...next }) });
+        render();
+      };
+      const chips = can.side.filter((name) => name !== "helpingHand" || field.double).map((name) => chip(sideNames[name][0], sideNames[name][1], !!mySide[name], () => update({ [name]: !mySide[name] })));
+      if (can.spikes) {
+        const layers = mySide.spikes ?? 0;
+        chips.splice(can.side.includes("stealthRock") ? 1 : 0, 0, chip("Spikes" + (layers > 1 ? " ×" + layers : ""), "Ground", !!layers, () => update({ spikes: (layers + 1) % (can.spikes + 1) })));
+      }
+      keepFocus(sideChips, [el("small", who === "party" ? "Your side" : "Their side"), ...chips]);
+    }
+    corners.append(box);
+    return paint;
+  }
+  // Chips are redrawn after each press. Leave the keyboard where it was.
+  function keepFocus(parent: HTMLElement, children: HTMLElement[]) {
+    const at = [...parent.children].indexOf(document.activeElement!);
+    parent.replaceChildren(...children);
+    if (at >= 0) (parent.children[at] as HTMLElement | undefined)?.focus({ preventScroll: true });
+  }
+  const paintCorners = [corner("party"), corner("opponents")];
+
+  function fighter(self?: Combatant) {
+    const side = el("div", "", "fighter");
+    tint(side, self?.types[0]);
+    const label = el("div");
+    side.append(label);
+    if (!self) {
+      label.append(el("strong", "Empty party"), el("small", "Add a Pokémon to compare."));
+      return side;
+    }
+    const pills = el("div", "", "typing");
+    pills.append(...self.types.map(tag));
+    const nick = !!self.name && self.name !== self.species;
+    label.append(el("small", (nick ? formeName(self) + " · " : "") + "Lv. " + self.level), el("strong", called(self)), pills);
+    const { ability, item } = self.details ?? {};
+    if (ability || item) {
+      const extras = el("div", "", "extras");
+      if (item) {
+        const src = fieldSprite("item", item);
+        const held = el("span", item);
+        if (src) {
+          const image = new Image();
+          image.alt = "";
+          image.className = "sprite";
+          image.src = src;
+          held.prepend(image);
+        }
+        extras.append(held);
+      }
+      if (ability) extras.append(el("span", ability));
+      label.append(extras);
+    }
+    side.append(icon(self));
+    if (self.standing?.status) side.dataset.status = self.standing.status;
+    return side;
+  }
+  function paintTeams() {
+    const pick = (self: Combatant, on: boolean, choose: () => void, className: string) => {
+      const button = el("button", "", className);
+      button.type = "button";
+      button.ariaLabel = title(self);
+      button.dataset.tooltip = "";
+      button.ariaPressed = String(on);
+      button.append(icon(self));
+      button.onclick = () => {
+        choose();
+        render();
+      };
+      return button;
+    };
+    keepFocus(mine, party.map((m) => pick(m, m.id === selected, () => (selected = m.id), "ally")));
+    keepFocus(theirs, foes.map((m, i) => pick(m, i === target, () => (target = i), "foe")));
+  }
+  function paintField() {
+    const can = fieldOptions(scout.rules);
+    const flip = (next: Partial<FieldState>) => () => {
+      field = tidy({ ...field, ...next });
+      render();
+    };
+    const chips = [
+      ...(can.double ? [chip("Double battle", "Fighting", !!field.double, flip({ double: !field.double }))] : []),
+      ...can.weather.filter((w) => weathers[w]).map((w) => chip(w, weathers[w], field.weather === w, flip({ weather: field.weather === w ? undefined : w }))),
+      ...can.terrain.map((t) => chip(t + " Terrain", terrains[t], field.terrain === t, flip({ terrain: field.terrain === t ? undefined : t }))),
+      ...(can.gravity ? [chip("Gravity", "Psychic", !!field.gravity, flip({ gravity: !field.gravity }))] : []),
+      ...(can.trickRoom ? [chip("Trick Room", "Ghost", !!field.trickRoom, flip({ trickRoom: !field.trickRoom }))] : []),
+      chip("Critical hits", "Normal", !!field.crit, flip({ crit: !field.crit })),
+    ];
+    const reset = el("button", "Reset", "reset");
+    reset.type = "button";
+    reset.disabled = JSON.stringify(field) === JSON.stringify(usual()) && !Object.keys(tweaks.party).length && !Object.keys(tweaks.opponents).length;
+    reset.onclick = () => {
+      field = usual();
+      tweaks = { party: {}, opponents: {} };
+      render();
+    };
+    keepFocus(conditions, [...chips, reset]);
+  }
+  function paintBoard() {
+    board.hidden = !party.length;
+    if (!party.length) return;
+    const grid = el("div", "", "team-grid");
+    grid.style.setProperty("--count", String(foes.length));
+    grid.append(el("small", ""));
+    for (const foe of foes) {
+      const head = el("div", "", "head");
+      head.append(icon(foe), el("span", formeName(foe)));
+      grid.append(head);
+    }
+    for (const ally of party) {
+      const head = el("div", "", "head row");
+      head.append(icon(ally), el("span", called(ally)));
+      grid.append(head);
+      foes.forEach((foe, j) => {
+        const out = strongestHit(ally, foe, facing(field, "party")),
+          back = strongestHit(foe, ally, facing(field, "opponents"));
+        const cell = el("button", "", "match-cell");
+        cell.type = "button";
+        const part = (hit: Hit, className: string) => {
+          const node = el("span", brief(hit), className);
+          node.style.setProperty("--share", String(Math.min(1, hit ? hit.max / hit.hp : 0)));
+          return node;
+        };
+        cell.append(part(out, "deal"), part(back, "take"));
+        cell.ariaPressed = String(ally.id === selected && j === target);
+        cell.ariaLabel = `${title(ally)} vs. ${title(foe)} · deals ${out ? range(out) + " with " + out.name : "nothing rated"} · takes ${back ? range(back) + " from " + back.name : "nothing rated"}`;
+        cell.dataset.tooltip = "";
+        cell.onclick = () => {
+          selected = ally.id;
+          target = j;
+          render();
+        };
+        grid.append(cell);
+      });
+    }
+    const held = [...board.querySelectorAll(".match-cell")].indexOf(document.activeElement!);
+    const legend = el("small", "", "legend");
+    legend.append("Strongest hit, % of HP. ", el("b", "Dealt", "deal"), " / ", el("b", "taken", "take"));
+    const top = el("div", "", "board-head");
+    top.append(el("h3", "Every matchup"), legend);
+    board.replaceChildren(top, grid);
+    if (held >= 0) board.querySelectorAll<HTMLElement>(".match-cell")[held]?.focus({ preventScroll: true });
+  }
+  function paintOrder() {
+    const a = mon("party"),
+      b = mon("opponents");
+    const ahead = a && b ? lead(a, b, field) : undefined;
+    order.hidden = ahead === undefined;
+    if (ahead === undefined) return;
+    const [x, y] = [speed(a!, field, field.party), speed(b!, field, field.opponents)];
+    const [first, fast, slow] = ahead >= 0 ? [a!, x, y] : [b!, y, x];
+    order.replaceChildren(el("strong", ahead === 0 ? "Speed tie" : called(first) + " moves first"), ` ${fast} Speed ${ahead === 0 ? "each" : "to " + slow}`);
+  }
 
   function render() {
     const step = opponent.value;
@@ -370,144 +652,34 @@ export function analysisPanel(
     portrait.hidden = !face;
     starter.hidden = !choices.length || known;
     portrait.replaceChildren(...(face ? [face] : []));
-    party = allies(run, scout.rules);
-    const team = guided
-      ? opponentTeam(step, known ? fixedStarter! : starter.value, run.game)
-      : scout.team();
-    const planned = planFor(run, party, team, scout.rules);
-    plan = planned.plan;
-    if (target >= team.length) target = 0;
+    const enemy = (changes?: Record<string, Tweak>) =>
+      guided ? opponentTeam(step, known ? fixedStarter! : starter.value, run.game, changes) : scout.team(changes);
+    party = allies(run, scout.rules, tweaks.party);
+    foes = enemy(tweaks.opponents);
+    basis = { party: allies(run, scout.rules), opponents: enemy() };
+    if (target >= foes.length) target = 0;
     if (!party.some((m) => m.id === selected)) selected = party[0]?.id ?? "";
-    const board = el("div", "", "coverage-board");
-    const controls = el("div", "", "coverage-mode");
-    const grid = el("div", "", "team-grid");
-    grid.style.setProperty("--count", String(team.length));
-    const detail = el("div", "", "duel");
-    const hint = el("small");
-    if (party.length) board.append(verdict(plan, party, team, planned.bench), controls);
-    board.append(grid);
-    if (party.length) board.append(hint);
-    const hack = scout.rules.hack && hackOf(scout.rules.hack);
-    const note = el(
-      "small",
-      (run.game.startsWith("legends-") ||
-      run.game.startsWith("lets-go-") ||
-      ["xd", "colosseum"].includes(run.game)
-        ? "Standard generation approximation. "
-        : "") +
-        "Worst case for you: your lowest damage against their highest, from full HP, without critical hits, boosts, status or weather. " +
-            (hack
-              ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap."
-              : "Trainers’ IVs are assumed perfect from Gen III.") +
-            " ≈ marks estimated stats.",
-      "assumptions",
-    );
     content.classList.toggle("scouting", !party.length);
-    content.replaceChildren(board, detail);
-    if (party.length) content.append(note);
-    const cells: HTMLButtonElement[] = [];
-    const sprites: HTMLButtonElement[] = [];
-    let active = -1;
-    function compare() {
-      const index = party.findIndex((m) => m.id === selected);
-      for (const [i, cell] of cells.entries())
-        cell.ariaPressed = String(i === index * team.length + target);
-      for (const [i, sprite] of sprites.entries())
-        sprite.ariaPressed = String(i === target || (i === team.length + index && index >= 0));
-      const open = detail.querySelector("details")?.open ?? false;
-      detail.replaceChildren(...duel(party[index], team[target], open));
-      if (active !== target && party.length) {
-        active = target;
-        content.querySelector(".bench")?.remove();
-        content.insertBefore(
-          options(party, team[target], plan.races.map((row) => row[target]), (id) => {
-            selected = id;
-            compare();
-          }),
-          note,
-        );
-      }
-      for (const button of content.querySelectorAll<HTMLButtonElement>(".bench button"))
-        button.ariaPressed = String(button.dataset.id === selected);
-    }
-    function pick(mon: Combatant, choose: () => void, ally = false) {
-      const button = el("button", "", ally ? "ally" : "foe");
-      button.ariaLabel = title(mon);
-      button.dataset.tooltip = "";
-      button.onclick = () => {
-        choose();
-        compare();
-      };
-      button.append(icon(mon));
-      if (ally || team.length < 4) button.append(el("span", mon.name || mon.species));
-      sprites.push(button);
-      grid.append(button);
-    }
-    function draw() {
-      cells.length = sprites.length = 0;
-      const incoming = view === "take";
-      grid.dataset.incoming = String(incoming);
-      hint.textContent =
-        view === "result"
-          ? "Hits to win at worst · ~ depends on rolls · ✕ KO’d in one hit" +
-              (plan.races.some((row) => row.some((r) => r.result === "unknown")) ? " · ? can’t be worked out" : "")
-          : "Highest type multiplier per pair. Select a matchup.";
-      grid.replaceChildren(el("small", party.length ? "Your party" : "Opponent"));
-      team.forEach((m, j) => pick(m, () => (target = j)));
-      for (const [i, a] of party.entries()) {
-        pick(a, () => (selected = a.id), true);
-        team.forEach((b, j) => {
-          const from = incoming ? b : a,
-            to = incoming ? a : b;
-          const cell = el("button", "", "match-cell");
-          if (view === "result") {
-            const race = plan.races[i][j];
-            cell.textContent = beaten(race) ? String(race.turns) : race.result === "risky" ? "~" : race.result === "unknown" ? "?" : race.survives === 1 ? "✕" : "–";
-            cell.dataset.result = race.survives === 1 && !beaten(race) ? "fatal" : race.result;
-            cell.ariaLabel = title(a) + " vs. " + title(b) + " · " + describeRace(race, a.name || a.species, b.species);
-          } else {
-            const best = coverage(from, to);
-            cell.textContent = factorText(best?.factor);
-            cell.dataset.factor = String(best?.factor);
-            cell.ariaLabel =
-              title(from) +
-              " vs. " +
-              title(to) +
-              " · " +
-              (best ? best.name + " " + factorText(best.factor) : "No rated attack");
-          }
-          cell.dataset.tooltip = "";
-          cell.onclick = () => {
-            selected = a.id;
-            target = j;
-            compare();
-          };
-          cells.push(cell);
-          grid.append(cell);
-        });
-      }
-      compare();
-    }
-    for (const [key, label] of [
-      ["result", "Matchups"],
-      ["deal", "Your attacks"],
-      ["take", "Their attacks"],
-    ] as const) {
-      const button = el("button", label);
-      button.ariaPressed = String(view === key);
-      button.onclick = () => {
-        view = key;
-        for (const child of controls.children) child.ariaPressed = String(child === button);
-        draw();
-      };
-      controls.append(button);
-    }
-    draw();
+    paintTeams();
+    const a = mon("party"),
+      b = mon("opponents")!;
+    pair.replaceChildren(fighter(a), el("b", "VS"), fighter(b));
+    paintOrder();
+    paintField();
+    for (const paint of paintCorners) paint();
+    paintBoard();
+    defenseSides.replaceChildren(...(a ? [defenses(a)] : []), defenses(b));
+    const hack = scout.rules.hack && hackOf(scout.rules.hack);
+    note.textContent =
+      (run.game.startsWith("legends-") || run.game.startsWith("lets-go-") || ["xd", "colosseum"].includes(run.game) ? "Standard generation approximation. " : "") +
+      (hack ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap. " : "") +
+      "≈ marks estimated stats. Nothing you try here changes your Nuzlocke.";
   }
   function update(next: Run, knownStarter?: string) {
     run = next;
     if (isGuided(run)) listFights();
     scout.update(run, !dialog.open);
+    settle();
     fixedStarter = knownStarter;
     render();
   }
@@ -521,8 +693,6 @@ export function analysisPanel(
         defaultVariant(journeyFor(run.game), step) ??
         "";
     }
-    target = 0;
-    view = "result";
     selected = "";
     update(next, knownStarter);
     dialog.showModal();
@@ -530,3 +700,4 @@ export function analysisPanel(
   }
   return { show, update };
 }
+const modelKeys = { HP: "hp", Atk: "atk", Def: "def", Spe: "spe", SpA: "spa", SpD: "spd" } as const;
