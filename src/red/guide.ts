@@ -27,6 +27,7 @@ import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
 import { isChamps } from "../box.ts";
+import { wonGame } from "../next-game.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
 import type { Client } from "../sync.ts";
@@ -509,6 +510,8 @@ export function journeyGuide(
     nextCap.textContent = nextBoss
       ? "Next cap · " + nextBoss + " Lv. " + levelCap(journey, nextBoss)
       : "Hall of Fame";
+    get("game-won").hidden = !wonGame(run);
+    get("game-won").querySelector("strong")!.textContent = "You beat " + games[run.game].name + "!";
     route.show(run, step);
     paint();
     const history = get("journey-log");

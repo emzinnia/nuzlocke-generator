@@ -42,6 +42,21 @@
   color: var(--accent);
   margin: 6px 0 16px;
 }
+#game-won:not([hidden]) {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--selected-line);
+  border-radius: 10px;
+  background: var(--selected);
+}
+#game-won p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#game-won button {
+  width: 100%;
+}
 #guide select {
   width: 100%;
   height: 32px;

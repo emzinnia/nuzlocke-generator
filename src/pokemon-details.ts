@@ -6,7 +6,7 @@ import { dexNumber } from "./dex.ts";
 import { typesIn } from "./hacks.ts";
 import { fieldSprite } from "./profile-sprites.ts";
 import { tint } from "./utils/type-color.ts";
-import { gameName, games, rosterGen } from "./games.ts";
+import { gameName, rosterGen, starterTown } from "./games.ts";
 import {
   flags,
   labels,
@@ -22,11 +22,6 @@ import type { Run, Member } from "./run.ts";
 import { artFor } from "./appearance.ts";
 
 // Only named where every starter in the region is met in the same place.
-function starterTown({ game }: Run) {
-  const { gen, region } = games[game];
-  if (region === "Kanto" && gen <= 3) return "Pallet Town";
-  return region === "Johto" ? "New Bark Town" : undefined;
-}
 type Key = DetailKey | "species" | "cause" | "types";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 // Decorative 24px line icons inherit the active tab's theme color.

@@ -74,3 +74,11 @@ export function validTrainer(data: Trainer) {
     entries.length > 0 && entries.every(([key, value]) => value && validTrainerField(key, value))
   );
 }
+
+// What stays with the player from one game to the next. IDs, money and progress don't.
+export function trainerIdentity(trainer: Trainer = {}): Trainer | undefined {
+  const kept = (["name", "title", "image", "types", "moveTypes"] as const).flatMap((key) =>
+    trainer[key] ? [[key, trainer[key]]] : [],
+  );
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
