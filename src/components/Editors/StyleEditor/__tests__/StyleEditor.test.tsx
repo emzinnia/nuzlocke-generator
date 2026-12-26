@@ -48,6 +48,56 @@ const createProps = (): StyleEditorProps => ({
 });
 
 describe("<StyleEditor />", () => {
+    it("keeps each color label and background toggle tied to its own setting", () => {
+        const props = createProps();
+        render(<StyleEditorBase {...props} />);
+        for (const [label, name] of [
+            ["Background color", "bgColor"],
+            ["Accent color", "accentColor"],
+            ["Header color", "topHeaderColor"],
+        ]) {
+            fireEvent.change(screen.getByLabelText(label), { target: { value: "#adcdef" } });
+            expect(props.editStyle).toHaveBeenLastCalledWith({ [name]: "#adcdef" });
+        }
+        fireEvent.click(screen.getByLabelText("Tile Background"));
+        expect(props.editStyle).toHaveBeenLastCalledWith({ tileBackground: !props.style.tileBackground });
+        fireEvent.click(screen.getByLabelText("Display Game Origin"));
+        expect(props.editStyle).toHaveBeenLastCalledWith({
+            displayGameOriginForBoxedAndDead: !props.style.displayGameOriginForBoxedAndDead,
+        });
+    });
+
+    it("selects Horizontal for both new runs and the old misspelled setting", () => {
+        const props = createProps();
+        expect(props.style.trainerSectionOrientation).toBe("horizontal");
+        const legacy = { ...props.style, trainerSectionOrientation: "horizonal" };
+        render(<StyleEditorBase {...props} style={legacy as StyleEditorProps["style"]} />);
+        const horizontal = screen.getAllByLabelText("Horizontal")[0] as HTMLInputElement;
+        expect(horizontal.checked).toBe(true);
+    });
+
+    it("allows explicit trainer dimensions in the vertical layout", () => {
+        const props = createProps();
+        props.style.trainerSectionOrientation = "vertical";
+        render(<StyleEditorBase {...props} />);
+        expect((screen.getByLabelText("Auto Size") as HTMLInputElement).disabled).toBe(true);
+        const width = screen.getByLabelText("Trainer width") as HTMLInputElement;
+        expect(width.disabled).toBe(false);
+        fireEvent.change(width, { target: { value: "30%" } });
+        expect(props.editStyle).toHaveBeenCalledWith({ trainerWidth: "30%" });
+    });
+
+    it("keeps the team image warning and theme-specific dimensions", () => {
+        const props = createProps();
+        props.style.teamImages = "shuffle";
+        props.game.name = "Sword";
+        render(<StyleEditorBase {...props} />);
+        expect(screen.getByText(/Shuffle images are not supported/)).toBeDefined();
+        fireEvent.change(screen.getByLabelText("Template"), { target: { value: "Hexagons" } });
+        expect(props.editStyle).toHaveBeenCalledWith({ template: "Hexagons" });
+        expect(props.editStyle).toHaveBeenCalledWith(expect.objectContaining({ resultWidth: 1320 }));
+    });
+
     it("renders a separate Minimal Champs Layout toggle", () => {
         const props = createProps();
 

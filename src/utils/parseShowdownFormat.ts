@@ -45,9 +45,7 @@ function parseShowdownEntry(
 
     if (!species) return null;
 
-    // Convert Forme enum value to key name for matchSpeciesToTypes
-    const formeKey = forme ? (Object.keys(Forme).find(key => Forme[key as keyof typeof Forme] === forme) as keyof typeof Forme) : undefined;
-    const types = matchSpeciesToTypes(species as Species, formeKey, generation);
+    const types = matchSpeciesToTypes(species as Species, forme, generation);
 
     const pokemon: Pokemon = {
         id: uuid(),

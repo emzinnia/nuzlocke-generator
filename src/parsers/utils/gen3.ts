@@ -1,3 +1,4 @@
+import type { Game } from "utils/data/listOfGames";
 import { Species } from "utils/data/listOfPokemon";
 
 // Gen 3 held item ID -> display name.
@@ -618,6 +619,12 @@ export const GEN_3_LOCATIONS: Record<number, string> = {
     0xfd: "Gift Egg",
     0xfe: "In-game Trade",
     0xff: "Fateful Encounter",
+};
+
+export const getGen3LocationName = (id: number, gameOfOrigin?: Game) => {
+    // Emerald reused Ruby and Sapphire's Battle Tower ID, even after a trade.
+    if (id === 0x3a && gameOfOrigin === "Emerald") return "Battle Frontier";
+    return GEN_3_LOCATIONS[id];
 };
 
 // Gen 3 Pokémon ability mapping by species ID (1: Bulbasaur, etc.)

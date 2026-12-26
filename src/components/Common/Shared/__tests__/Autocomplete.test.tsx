@@ -20,6 +20,18 @@ describe("<Autcomplete />", () => {
         expect(screen).toBeDefined();
     });
 
+    it("commits pending text once when leaving the field", () => {
+        vi.useFakeTimers();
+        const onChange = vi.fn();
+        render(<Autocomplete value="" items={["Cyndaquil"]} onChange={onChange} />);
+        const input = screen.getByTestId("autocomplete");
+        fireEvent.change(input, { target: { value: "Cyndaquil" } });
+        fireEvent.blur(input);
+        expect(onChange).toHaveBeenCalledWith({ target: { value: "Cyndaquil" } });
+        vi.advanceTimersByTime(300);
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
     describe("keyboard navigation", () => {
         const scrollIntoViewMock = vi.fn();
 

@@ -86,12 +86,7 @@ export function EditorControls({ editorDarkMode, minimized }) {
     return (
         <div
             className={editorStyles.historyControls}
-            style={{
-                width: minimized ? "0%" : "33%",
-                background: editorDarkMode ? "#222" : "#fff",
-                display: minimized ? "none" : "block",
-                position: "relative",
-            }}
+            hidden={minimized}
         >
             <ButtonGroup fill className={editorStyles.buttonGroup}>
                 <Button
@@ -101,6 +96,7 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     icon="history"
                     active={isHistoryPanelOpen}
                     title="View History"
+                    aria-label="History"
                     data-testid="history-timeline-button"
                 >
                     <HotkeyIndicator
@@ -115,7 +111,7 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     fill
                     icon="undo"
                     title="Undo"
-                    style={{ fontSize: "0.6875rem" }}
+                    aria-label="Undo"
                 >
                     <HotkeyIndicator hotkey="Z" />
                 </Button>
@@ -126,7 +122,7 @@ export function EditorControls({ editorDarkMode, minimized }) {
                     fill
                     icon="redo"
                     title="Redo"
-                    style={{ fontSize: "0.6875rem" }}
+                    aria-label="Redo"
                 >
                     <HotkeyIndicator hotkey="Y" />
                 </Button>

@@ -1,6 +1,27 @@
 import * as React from "react";
-import { render, screen } from "utils/testUtils";
-import { PokemonTextInput, PokemonMoveInput } from "../CurrentPokemonInput";
+import { act, fireEvent, render, screen } from "utils/testUtils";
+import { editGame, selectPokemon } from "actions";
+import { store } from "store";
+import { CurrentPokemonInput, PokemonTextInput, PokemonMoveInput } from "../CurrentPokemonInput";
+
+it("commits the current Pokémon draft before switching focus", () => {
+    const member = store.getState().pokemon[0];
+    store.dispatch(selectPokemon(member.id));
+    render(
+        <CurrentPokemonInput
+            key="nickname"
+            type="text"
+            inputName="nickname"
+            labelName="Nickname"
+            placeholder="Fluffy"
+            value=""
+        />,
+    );
+    const input = screen.getByPlaceholderText("Fluffy");
+    fireEvent.input(input, { target: { value: "Ember" } });
+    fireEvent.blur(input);
+    expect(store.getState().pokemon[0].nickname).toBe("Ember");
+});
 
 describe("<PokemonTextInput />", () => {
     it("renders text suggestions when items are provided", () => {
@@ -28,6 +49,31 @@ describe("<PokemonTextInput />", () => {
 });
 
 describe("<PokemonMoveInput />", () => {
+    it("recolors existing moves when the game's generation changes", () => {
+        const original = store.getState().game;
+        const member = store.getState().pokemon[0];
+        store.dispatch(selectPokemon(member.id));
+        store.dispatch(editGame({ name: "Crystal" }));
+        const { unmount } = render(
+            <CurrentPokemonInput
+                key="moves"
+                type="moves"
+                inputName="moves"
+                labelName="Moves"
+                value={["Charm"]}
+            />,
+        );
+        try {
+            const slot = screen.getByLabelText("Move 1") as HTMLInputElement;
+            expect(slot.style.backgroundColor).toBe("rgb(225, 227, 211)");
+            act(() => { store.dispatch(editGame({ name: "X" })); });
+            expect(slot.style.backgroundColor).toBe("rgb(240, 199, 229)");
+        } finally {
+            unmount();
+            store.dispatch(editGame(original));
+        }
+    });
+
     it("attaches standard and custom move suggestions to the move input", () => {
         const { container } = render(
             <PokemonMoveInput

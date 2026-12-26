@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { Badge, Pokemon } from "models";
 import { matchSpeciesToTypes } from "utils/formatters/matchSpeciesToTypes";
+import { Generation } from "utils/getters/getGameGeneration";
 import { Forme } from "utils/Forme";
 import { Types } from "utils/Types";
 import { Game as GameName } from "utils";
@@ -754,13 +755,13 @@ const decodePokemon = (buffer: Buffer, context: PokemonContext): Pokemon | null 
     const moves = moveIds.map((id) => MOVES_ARRAY?.[id]).filter(Boolean);
     const pokeball = BALL_MAP[ballId] || `Ball #${ballId}`;
     const ability = getGen4AbilityName(abilityId);
+    const forme = getGen4Forme(speciesName, formId);
     const types = speciesName
-        ? (Array.from(new Set(matchSpeciesToTypes(speciesName))) as [Types, Types])
+        ? (Array.from(new Set(matchSpeciesToTypes(speciesName, forme, Generation.Gen4))) as [Types, Types])
         : undefined;
     const shiny = shinyCheck(pid, otId);
     const gender = getGen4Gender(genderValue);
     const nature = getGen4Nature(pid);
-    const forme = getGen4Forme(speciesName, formId);
     const gameOfOrigin = getOriginGameName(originGame);
 
     const basePid = pid.toString(16);

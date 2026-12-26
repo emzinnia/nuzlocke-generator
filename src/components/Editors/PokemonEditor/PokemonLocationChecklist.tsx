@@ -1,6 +1,12 @@
 import * as React from "react";
 import { Game, Pokemon, Boxes } from "models";
-import { Game as GameName, getEncounterMap, listOfGames } from "utils";
+import {
+    Game as GameName,
+    getEncounterMap,
+    listOfGames,
+    normalizeEncounterArea,
+    uniqueEncounterAreas,
+} from "utils";
 import { State } from "state";
 import { PokemonIcon } from "components/Pokemon/PokemonIcon/PokemonIcon";
 import {
@@ -31,9 +37,6 @@ export const sortEncounterAreas = (
     return areas;
 };
 
-const normalizeEncounterArea = (area?: string) =>
-    area?.trim().toLocaleLowerCase() ?? "";
-
 const pokemonMatchesChecklistGame = (
     poke: Pokemon,
     currentGame: GameName,
@@ -59,7 +62,7 @@ const EncounterMap = ({
 }) => {
     return encounterMap.map((area) => {
         if (area === "") return null;
-        const found = locationLookup?.get(area.trim().toLocaleLowerCase());
+        const found = locationLookup?.get(normalizeEncounterArea(area));
         return (
             <div
                 key={area.toString()}
@@ -77,7 +80,7 @@ const EncounterMap = ({
                     excludeGifts={excludeGifts}
                     poke={found}
                 />
-                <div style={{ marginLeft: "4px" }}>{area}</div>
+                <div style={{ marginLeft: "4px", overflowWrap: "anywhere" }}>{area}</div>
                 {displayHideArea && (
                     <div
                         role="menuitem"
@@ -198,9 +201,10 @@ export const PokemonLocationChecklist = ({
     }, [pokemon, currentGame, game.name, excludeGifts]);
     const encounterMap = React.useMemo(
         () =>
-            getEncounterMap(game.name)
-                .concat(customAreas)
-                .filter((area) => !excludedAreas.includes(area)),
+            uniqueEncounterAreas(
+                [...getEncounterMap(game.name), ...customAreas],
+                excludedAreas,
+            ),
         [game.name, excludedAreas, customAreas],
     );
     const sortedEncounterMap = React.useMemo(
@@ -266,7 +270,8 @@ export const PokemonLocationChecklist = ({
                 <div
                     style={{
                         height: "1rem",
-                        width: "25rem",
+                        width: "100%",
+                        display: "flex",
                         background: style?.editorDarkMode ? "#333" : "#eee",
                         borderRadius: ".25rem",
                         border: "1px solid #ccc",
@@ -293,7 +298,7 @@ export const PokemonLocationChecklist = ({
 
     return (
         <div>
-            <div className={"flex items-center justify-between"}>
+            <div className="checklist-filters">
                 <label
                     className={cx(Classes.CONTROL, Classes.CHECKBOX)}
                     style={{ margin: ".25rem 0" }}
@@ -307,13 +312,12 @@ export const PokemonLocationChecklist = ({
                     <span className={Classes.LABEL}>Exclude Gifts</span>
                 </label>
                 <label
-                    className={cx(Classes.CONTROL)}
-                    style={{ margin: ".25rem 0" }}
+                    className="editor-field"
                 >
-                    <span className={Classes.LABEL}>Filter by Game</span>
+                    <span>Filter by Game</span>
                     <HTMLSelect
                         value={currentGame}
-                        style={{ marginLeft: "0.25rem" }}
+                        fill
                         onChange={(e) =>
                             setCurrentGame(e?.target.value as GameName)
                         }
@@ -324,13 +328,12 @@ export const PokemonLocationChecklist = ({
                     </HTMLSelect>
                 </label>
                 <label
-                    className={cx(Classes.CONTROL)}
-                    style={{ margin: ".25rem 0" }}
+                    className="editor-field"
                 >
-                    <span className={Classes.LABEL}>Sort</span>
+                    <span>Sort</span>
                     <HTMLSelect
                         value={sortMode}
-                        style={{ marginLeft: "0.25rem" }}
+                        fill
                         onChange={(e) =>
                             setSortMode(
                                 e?.target.value as LocationChecklistSort,
@@ -342,7 +345,7 @@ export const PokemonLocationChecklist = ({
                     </HTMLSelect>
                 </label>
             </div>
-            <div className="flex" style={{ justifyContent: "center" }}>
+            <div className="checklist-progress">
                 {buildTotals(totals)}
             </div>
             <EncounterMap
@@ -355,21 +358,25 @@ export const PokemonLocationChecklist = ({
                 displayHideArea={true}
                 onClickHideArea={hideArea}
             />
-            <div style={{ padding: "0.25rem" }}>
-                <div>Excluded Areas</div>
-                <TextArea
-                    fill
-                    name="excludedAreas"
-                    onChange={updateExcludedAreasFromText}
-                    value={excludedAreas.join("\n")}
-                />
-                <div>Custom Areas</div>
-                <TextArea
-                    fill
-                    name="customAreas"
-                    onChange={updateCustomAreasFromText}
-                    value={customAreas.join("\n")}
-                />
+            <div className="pokemon-fields checklist-areas">
+                <label className="editor-field">
+                    <span>Excluded Areas</span>
+                    <TextArea
+                        fill
+                        name="excludedAreas"
+                        onChange={updateExcludedAreasFromText}
+                        value={excludedAreas.join("\n")}
+                    />
+                </label>
+                <label className="editor-field">
+                    <span>Custom Areas</span>
+                    <TextArea
+                        fill
+                        name="customAreas"
+                        onChange={updateCustomAreasFromText}
+                        value={customAreas.join("\n")}
+                    />
+                </label>
             </div>
             <Callout
                 intent={Intent.WARNING}

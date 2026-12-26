@@ -7,19 +7,20 @@ import {
     getAdditionalFormes,
     getGameGeneration,
     getListOfTypes,
+    getLocationSuggestions,
     getNextPokemonPosition,
     listOfAbilities,
     listOfItems,
-    listOfLocations,
     listOfNatures,
     listOfPokeballs,
     listOfPokemon,
-    matchSpeciesToTypes,
+    normalizeFormeKey,
     Species,
     getAssetUrl,
 } from "utils";
 import { Pokemon, Editor } from "models";
 import { CurrentPokemonInput } from "./CurrentPokemonInput";
+import { resolvePokemonTypeEdit } from "utils/syncPokemonTypes";
 import { DeletePokemonButton } from "components/Pokemon/DeletePokemonButton/DeletePokemonButton";
 import { Autocomplete, ErrorBoundary } from "components/Common/Shared";
 import { selectPokemon, editPokemon } from "actions";
@@ -30,7 +31,6 @@ import * as Styles from "./styles";
 import { v4 as uuid } from "uuid";
 import {
     Classes,
-    Icon,
     Popover,
     Position,
     PopoverInteractionKind,
@@ -73,10 +73,12 @@ export const CopyPokemonButton: React.FunctionComponent<
                 >{`Copy Pok${accentedE}mon`}</div>
             }
         >
-            <Icon
+            <Button
+                minimal
+                intent={Intent.PRIMARY}
+                aria-label="Copy Pokémon"
                 title="Copy Pokémon"
                 icon="duplicate"
-                className={cx(Styles.copyButton)}
                 onClick={onClick}
             />
         </Popover>
@@ -109,29 +111,13 @@ export interface EvolutionOption {
     forme?: keyof typeof Forme;
 }
 
-const getFormeKey = (
-    forme?: Pokemon["forme"] | keyof typeof Forme,
-): keyof typeof Forme | undefined => {
-    if (!forme) {
-        return undefined;
-    }
-
-    if (forme in Forme) {
-        return forme as keyof typeof Forme;
-    }
-
-    return Object.entries(Forme).find(([, value]) => value === forme)?.[0] as
-        | keyof typeof Forme
-        | undefined;
-};
-
 export const getEvolutionOptions = (
     currentPokemon?: Pick<Pokemon, "species"> & {
         forme?: Pokemon["forme"] | keyof typeof Forme;
     },
 ): EvolutionOption[] => {
     const species = currentPokemon?.species as Species | undefined;
-    const forme = getFormeKey(currentPokemon?.forme);
+    const forme = normalizeFormeKey(currentPokemon?.forme);
 
     if (!species) {
         return [];
@@ -293,18 +279,17 @@ export class CurrentPokemonEditBase extends React.Component<
         );
     }
 
-    private evolvePokemon =
-        (species: Species, nextForme?: keyof typeof Forme) => (_e) => {
-        const pokemon = this.getCurrentPokemon();
-        const forme = nextForme || getFormeKey(pokemon?.forme) || "Normal";
-        const edit = {
-            species,
-            ...(nextForme ? { forme: nextForme } : {}),
-            types: matchSpeciesToTypes(species, forme as keyof typeof Forme),
-        };
-
-        this.props.editPokemon(edit, this.state.selectedId);
+    private setSpecies = (species: Species, nextForme?: keyof typeof Forme) => {
+        const edit = nextForme ? { species, forme: nextForme } : { species };
+        const generation = getGameGeneration(this.props.game.name);
+        this.props.editPokemon(
+            resolvePokemonTypeEdit(this.getCurrentPokemon(), edit, generation),
+            this.state.selectedId,
+        );
     };
+
+    private evolvePokemon =
+        (species: Species, nextForme?: keyof typeof Forme) => () => this.setSpecies(species, nextForme);
 
     // levelUp true = +1, false = -1
     private levelPokemon = (levelUp?: boolean) => () => {
@@ -351,26 +336,25 @@ export class CurrentPokemonEditBase extends React.Component<
                     pokemon={currentPokemon}
                     key={this.state.selectedId + "forme"}
                 />
+                <div className="editor-field current-pokemon-checkpoints">
+                    <label htmlFor="pokemon-checkpoints">Checkpoints</label>
+                    <CheckpointsInputList
+                        checkpointsObtained={currentPokemon.checkpoints ?? []}
+                        onChange={(checkpoints) => editPokemon({ checkpoints }, currentPokemon.id)}
+                        buttonId="pokemon-checkpoints"
+                        buttonText="Award Checkpoints"
+                    />
+                </div>
                 <CurrentPokemonInput
                     labelName="Types"
                     inputName="types"
                     value={currentPokemon.types}
+                    pokemon={currentPokemon}
                     type="double-select"
                     options={this.getTypes()}
                     key={this.state.selectedId + "types"}
                 />
-                <span
-                    className={
-                        'current-pokemon-input-wrapper current-pokemon-checklist current-pokemon-checkpoints'
-                    }>
-                    <label htmlFor="checkpointsInputList">Checkpoints</label>
-                    <CheckpointsInputList
-                        checkpointsObtained={currentPokemon.checkpoints ?? []}
-                        onChange={(checkpoints) => editPokemon({ checkpoints }, currentPokemon.id)}
-                        buttonText="Award Checkpoints"
-                    />
-                </span>
-                <CurrentPokemonLayoutItem checkboxes>
+                <CurrentPokemonLayoutItem className="pokemon-flags">
                     <CurrentPokemonInput
                         labelName="Shiny"
                         inputName="shiny"
@@ -421,6 +405,84 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "alpha"}
                     />
                 </CurrentPokemonLayoutItem>
+                <Autocomplete
+                    items={listOfItems}
+                    name="item"
+                    label="Item"
+                    placeholder="Item"
+                    value={currentPokemon.item || ""}
+                    onChange={(e) => {
+                        const edit = {
+                            item: e.target.value,
+                        };
+                        editPokemon(edit, this.state.selectedId);
+                        selectPokemon(this.state.selectedId);
+                    }}
+                    key={this.state.selectedId + "item"}
+                />
+                <CurrentPokemonInput
+                    labelName="Poké Ball"
+                    inputName="pokeball"
+                    value={normalizePokeballName(currentPokemon.pokeball)}
+                    type="select"
+                    options={[
+                        "None",
+                        ...listOfPokeballs.map(formatPokeballOption),
+                    ]}
+                    key={this.state.selectedId + "ball"}
+                />
+                <CurrentPokemonInput
+                    labelName="Game of Origin"
+                    inputName="gameOfOrigin"
+                    value={currentPokemon.gameOfOrigin}
+                    type="select"
+                    options={listOfGames}
+                    key={this.state.selectedId + "goo"}
+                />
+                <CurrentPokemonInput
+                    labelName="Tera Type"
+                    inputName="teraType"
+                    value={currentPokemon.teraType}
+                    type="select"
+                    options={this.getTypes(false)}
+                    key={this.state.selectedId + "teraType"}
+                />
+                <CurrentPokemonInput
+                    labelName="Cause of Death"
+                    inputName="causeOfDeath"
+                    value={currentPokemon.causeOfDeath}
+                    type="text"
+                    key={this.state.selectedId + "cod"}
+                />
+                <CurrentPokemonInput
+                    labelName="Wonder Traded"
+                    inputName="wonderTradedFor"
+                    value={currentPokemon.wonderTradedFor}
+                    type="text"
+                    key={this.state.selectedId + "wt"}
+                />
+                <CurrentPokemonInput
+                    labelName="Position"
+                    inputName="position"
+                    value={currentPokemon.position}
+                    type="number"
+                    key={this.state.selectedId + "position"}
+                />
+                <CurrentPokemonInput
+                    labelName="Link To..."
+                    inputName="linkedTo"
+                    value={currentPokemon?.linkedTo}
+                    type="select"
+                    options={[
+                        {
+                            key: "None",
+                            value: null,
+                        },
+                        ...pokemonForLink,
+                    ]}
+                    usesKeyValue={true}
+                    key={this.state.selectedId + "linked"}
+                />
                 {feature.imageUploads ? (
                     <Autocomplete
                         items={imageNames}
@@ -488,28 +550,6 @@ export class CurrentPokemonEditBase extends React.Component<
                     key={this.state.selectedId + "customIcon"}
                 />
                 <CurrentPokemonInput
-                    labelName="Cause of Death"
-                    inputName="causeOfDeath"
-                    value={currentPokemon.causeOfDeath}
-                    type="text"
-                    key={this.state.selectedId + "cod"}
-                />
-                <Autocomplete
-                    items={listOfItems}
-                    name="item"
-                    label="Item"
-                    placeholder="Item"
-                    value={currentPokemon.item || ""}
-                    onChange={(e) => {
-                        const edit = {
-                            item: e.target.value,
-                        };
-                        editPokemon(edit, this.state.selectedId);
-                        selectPokemon(this.state.selectedId);
-                    }}
-                    key={this.state.selectedId + "item"}
-                />
-                <CurrentPokemonInput
                     labelName="Custom Item Image"
                     inputName="customItemImage"
                     placeholder="http://.."
@@ -529,7 +569,7 @@ export class CurrentPokemonEditBase extends React.Component<
                     key={this.state.selectedId + "customItemImage"}
                 />
                 <CurrentPokemonInput
-                    labelName="Custom Item Image Scale (%)"
+                    labelName="Item Image Scale (%)"
                     inputName="customItemImageScale"
                     placeholder="100"
                     value={currentPokemon.customItemImageScale ?? 100}
@@ -539,66 +579,6 @@ export class CurrentPokemonEditBase extends React.Component<
                     step="5"
                     key={this.state.selectedId + "customItemImageScale"}
                 />
-                <CurrentPokemonInput
-                    labelName="Poké Ball"
-                    inputName="pokeball"
-                    value={normalizePokeballName(currentPokemon.pokeball)}
-                    type="select"
-                    options={[
-                        "None",
-                        ...listOfPokeballs.map(formatPokeballOption),
-                    ]}
-                    key={this.state.selectedId + "ball"}
-                />
-                <CurrentPokemonLayoutItem>
-                    <CurrentPokemonInput
-                        labelName="Wonder Traded"
-                        inputName="wonderTradedFor"
-                        value={currentPokemon.wonderTradedFor}
-                        type="text"
-                        key={this.state.selectedId + "wt"}
-                    />
-                    <CurrentPokemonInput
-                        labelName="Position"
-                        inputName="position"
-                        value={currentPokemon.position}
-                        type="number"
-                        key={this.state.selectedId + "position"}
-                    />
-                    <CurrentPokemonInput
-                        labelName="Game of Origin"
-                        inputName="gameOfOrigin"
-                        value={currentPokemon.gameOfOrigin}
-                        type="select"
-                        options={listOfGames}
-                        key={this.state.selectedId + "goo"}
-                    />
-                    <CurrentPokemonInput
-                        labelName="Tera Type"
-                        inputName="teraType"
-                        value={currentPokemon.teraType}
-                        type="select"
-                        options={this.getTypes(false)}
-                        key={this.state.selectedId + "teraType"}
-                    />
-                </CurrentPokemonLayoutItem>
-                <CurrentPokemonLayoutItem>
-                    <CurrentPokemonInput
-                        labelName="Link To..."
-                        inputName="linkedTo"
-                        value={currentPokemon?.linkedTo}
-                        type="select"
-                        options={[
-                            {
-                                key: "None",
-                                value: null,
-                            },
-                            ...pokemonForLink,
-                        ]}
-                        usesKeyValue={true}
-                        key={this.state.selectedId + "linked"}
-                    />
-                </CurrentPokemonLayoutItem>
                 <CurrentPokemonLayoutItem>
                     <CurrentPokemonInput
                         labelName="Notes"
@@ -614,21 +594,18 @@ export class CurrentPokemonEditBase extends React.Component<
                         type="textArea"
                         key={this.state.selectedId + "extraNotes"}
                     />
-                    {/* <PokemonNotes /> */}
                 </CurrentPokemonLayoutItem>
-                <CurrentPokemonLayoutItem fullWidth>
-                    {currentPokemon.extraData && (
-                        <CurrentPokemonInput
-                            labelName="Extra Data"
-                            inputName="extraData"
-                            type="textArea"
-                            disabled
-                            className="full-width"
-                            value={JSON.stringify(currentPokemon.extraData)}
-                            key={this.state.selectedId + "extradata"}
-                        />
-                    )}
-                </CurrentPokemonLayoutItem>
+                {currentPokemon.extraData && (
+                    <CurrentPokemonInput
+                        labelName="Extra Data"
+                        inputName="extraData"
+                        type="textArea"
+                        disabled
+                        className="full-width"
+                        value={JSON.stringify(currentPokemon.extraData)}
+                        key={this.state.selectedId + "extradata"}
+                    />
+                )}
             </div>
         );
     }
@@ -651,7 +628,7 @@ export class CurrentPokemonEditBase extends React.Component<
 
         return (
             <div className="current-pokemon">
-                <span className="current-pokemon-header">
+                <div className="current-pokemon-header">
                     <PokemonIconPlain
                         className="current-pokemon-image"
                         id={currentPokemon.id}
@@ -677,7 +654,7 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "status"}
                     />
 
-                    <div className={cx(Styles.iconBar)}>
+                    <div className="pokemon-actions">
                         <Tooltip content="Level Up/Down">
                             <ButtonGroup>
                                 <Button
@@ -699,18 +676,9 @@ export class CurrentPokemonEditBase extends React.Component<
                         <CopyPokemonButton onClick={this.copyPokemon} />
                         <DeletePokemonButton id={this.state.selectedId} />
                     </div>
-                </span>
+                </div>
                 <CurrentPokemonLayoutItem>
                     <ErrorBoundary>
-                        {/*<CurrentPokemonInput
-                            inputName="species"
-                            labelName="Species"
-                            disabled={currentPokemon.egg}
-                            placeholder="Missing No."
-                            value={currentPokemon.species}
-                            type='autocomplete'
-                            items={(listOfPokemon as unknown) as string[]}
-                        />*/}
                         <Autocomplete
                             items={listOfPokemon as unknown as string[]}
                             name="species"
@@ -720,28 +688,7 @@ export class CurrentPokemonEditBase extends React.Component<
                             placeholder="Missing No."
                             value={currentPokemon.species}
                             onChange={(e) => {
-                                const edit = {
-                                    species: e.target.value,
-                                };
-                                this.props.editPokemon(
-                                    edit,
-                                    this.state.selectedId,
-                                );
-                                this.props.editPokemon(
-                                    {
-                                        types: matchSpeciesToTypes(
-                                            e.target.value as Species,
-                                            // @TODO: tighten type
-                                            currentPokemon.forme as Parameters<
-                                                typeof matchSpeciesToTypes
-                                            >[1],
-                                            getGameGeneration(
-                                                this.props.game.name as Game,
-                                            ),
-                                        ),
-                                    },
-                                    this.state.selectedId,
-                                );
+                                this.setSpecies(e.target.value as Species);
                                 this.props.selectPokemon(this.state.selectedId);
                             }}
                             key={this.state.selectedId + "species"}
@@ -756,7 +703,7 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "nickname"}
                     />
                 </CurrentPokemonLayoutItem>
-                <CurrentPokemonLayoutItem>
+                <CurrentPokemonLayoutItem className="pokemon-catch">
                     <CurrentPokemonInput
                         labelName="Level"
                         inputName="level"
@@ -766,7 +713,7 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "level"}
                     />
                     <Autocomplete
-                        items={[...listOfLocations, ...customAreas]}
+                        items={getLocationSuggestions(customAreas)}
                         name="met"
                         label="Met Location"
                         placeholder="Pallet Town"
@@ -836,24 +783,27 @@ export class CurrentPokemonEditBase extends React.Component<
                         key={this.state.selectedId + "ability"}
                     />
                 </CurrentPokemonLayoutItem>
-                <CurrentPokemonLayoutItem className={Styles.moveInputWrapper}>
+                <div className="pokemon-move-editor">
+                    <div className="pokemon-moves-header">
+                        <strong>Moves</strong>
+                        <Button
+                            intent={Intent.PRIMARY}
+                            icon="edit"
+                            onClick={this.toggleDialog}
+                            minimal
+                            small
+                        >
+                            Edit Moves
+                        </Button>
+                    </div>
                     <CurrentPokemonInput
                         labelName="Moves"
                         inputName="moves"
-                        placeholder=""
                         value={currentPokemon.moves}
                         type="moves"
                         key={this.state.selectedId + "moves"}
                     />
-                    <Button
-                        className={Styles.moveEditButton}
-                        intent={Intent.PRIMARY}
-                        onClick={this.toggleDialog}
-                        minimal
-                    >
-                        Edit Moves
-                    </Button>
-                </CurrentPokemonLayoutItem>
+                </div>
                 <MoveEditor
                     isOpen={this.state.isMoveEditorOpen}
                     toggleDialog={this.toggleDialog}
@@ -861,17 +811,13 @@ export class CurrentPokemonEditBase extends React.Component<
                 {this.state.expandedView
                     ? this.moreInputs(currentPokemon)
                     : null}
-                <br />
                 <Button
                     onClick={this.expandView}
+                    aria-expanded={this.state.expandedView}
                     data-expandedview={this.state.expandedView.toString()}
                     intent={Intent.PRIMARY}
                     className={cx(Classes.FILL, "current-pokemon-more")}
-                    icon={
-                        this.state.expandedView
-                            ? "symbol-triangle-up"
-                            : "symbol-triangle-down"
-                    }
+                    icon={this.state.expandedView ? "caret-up" : "caret-down"}
                 >
                     {this.state.expandedView ? "Less" : "More"}
                 </Button>

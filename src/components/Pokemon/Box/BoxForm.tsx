@@ -11,7 +11,6 @@ import {
 import { State } from "state";
 import { connect } from "store/reactZustand";
 import { addBox, AddBoxArgs } from "actions";
-import { Autocomplete } from "components";
 import { wallpapers } from "./Box";
 import { showToast } from "components/Common/Shared/appToaster";
 
@@ -72,72 +71,38 @@ export class BoxFormBase extends React.Component<BoxFormProps, BoxFormState> {
     };
 
     public render() {
-        const { boxes } = this.props;
         const { isBoxFormOpen } = this.state;
-
-        const inputStyle = {
-            margin: "0 auto",
-            marginTop: "0.25rem",
-            display: "flex",
-            alignItems: "baseline",
-        };
-
-        const labelStyle = {
-            marginLeft: "1rem",
-            marginRight: ".5rem",
-            width: "8rem",
-            display: "flex",
-            alignItems: "center",
-        };
 
         return (
             <>
                 <Button
                     onClick={this.toggleBoxForm}
-                    icon={"plus"}
-                    className={Classes.SMALL}
-                    style={{
-                        margin: ".25rem",
-                        height: "2rem",
-                        width: "2rem",
-                        float: "right",
-                        marginTop: "-.75rem",
-                        borderRadius: "50%",
-                        transition: "200ms",
-                        transform: isBoxFormOpen ? "rotate(135deg)" : undefined,
-                    }}
+                    icon={isBoxFormOpen ? "cross" : "plus"}
+                    title={isBoxFormOpen ? "Close Add Box" : "Add Box"}
+                    aria-label="Add Box"
+                    aria-expanded={isBoxFormOpen}
+                    className="add-box"
                     intent={Intent.SUCCESS}
                 />
-                <div style={{ clear: "both" }} />
                 {isBoxFormOpen && (
-                    <div
-                        style={{
-                            border: this.props.style.editorDarkMode
-                                ? "1px solid #333"
-                                : "1px solid #ddd",
-                            borderRadius: ".25rem",
-                            boxShadow: "rgba(0, 0, 0, 0.33)",
-                            margin: ".25rem",
-                            marginTop: "-1rem",
-                            padding: "0.5rem",
-                        }}
-                    >
-                        <div style={inputStyle}>
-                            <label style={labelStyle} className={Classes.LABEL}>
+                    <div className="box-form">
+                        <div className="editor-field">
+                            <label htmlFor="new-box-name">
                                 Name
                             </label>
                             <input
                                 required
                                 className={Classes.INPUT}
-                                autoComplete="false"
+                                autoComplete="off"
                                 onInput={this.editFormInput}
                                 value={this.state.newBox.name}
+                                id="new-box-name"
                                 name="name"
                                 placeholder="Box Name"
                             />
                         </div>
-                        <div style={inputStyle}>
-                            <label style={labelStyle} className={Classes.LABEL}>
+                        <div className="editor-field">
+                            <label htmlFor="new-box-background">
                                 Background{" "}
                                 <Popover
                                     minimal
@@ -165,18 +130,20 @@ export class BoxFormBase extends React.Component<BoxFormProps, BoxFormState> {
                                 className={Classes.INPUT}
                                 onInput={this.editFormInput}
                                 value={this.state.newBox.background}
+                                id="new-box-background"
                                 name="background"
                                 placeholder="Box Background"
                             />
                         </div>
 
-                        <div style={inputStyle}>
-                            <label style={labelStyle} className={Classes.LABEL}>
+                        <div className="editor-field">
+                            <label htmlFor="new-box-inheritFrom">
                                 Inherit From...
                             </label>
                             <HTMLSelect
                                 onChange={this.editFormInput}
                                 value={this.state.newBox.inheritFrom}
+                                id="new-box-inheritFrom"
                                 name="inheritFrom"
                             >
                                 {["Team", "Boxed", "Dead", "Champs"].map(
@@ -188,22 +155,15 @@ export class BoxFormBase extends React.Component<BoxFormProps, BoxFormState> {
                                 )}
                             </HTMLSelect>
                         </div>
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "center",
-                            }}
-                        >
+                        <div className="box-form-actions">
                             <Button
                                 onClick={this.toggleBoxForm}
                                 intent={Intent.DANGER}
-                                style={{ margin: "0 .5rem" }}
                                 minimal
                             >
                                 Cancel
                             </Button>
                             <Button
-                                style={{ margin: "0 .5rem" }}
                                 onClick={this.confirmNewBox}
                                 intent={Intent.SUCCESS}
                                 disabled={!this.state.newBox.name}

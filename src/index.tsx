@@ -15,6 +15,7 @@ import "normalize.css/normalize.css";
 import { isLocal } from "utils";
 import { ErrorBoundary } from "components";
 import { AppToasterHost } from "components/Common/Shared/appToaster";
+import { RUN_LINK_PREFIX } from "utils/runLink";
 
 (window as unknown as Window & { global: Window }).global = window;
 
@@ -48,7 +49,43 @@ async function getRollbar() {
     Rollbar.init(rollbarConfig as unknown as Parameters<typeof Rollbar.init>[0]);
 }
 
-getRollbar().then((res) => res);
+const App = React.lazy(() =>
+    import("components/Layout/App").then((res) => ({ default: res.App })),
+);
+const SharedRun = React.lazy(() => import("components/Features/SharedRun"));
+
+const getRunHash = () =>
+    window.location.hash.startsWith(RUN_LINK_PREFIX) ? window.location.hash : "";
+
+function AppRoute() {
+    const [hash, setHash] = React.useState(getRunHash);
+    React.useEffect(() => {
+        const onChange = () => {
+            const next = getRunHash();
+            // Commit a pending field edit before the editor unmounts.
+            if (next && document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+            }
+            setHash(next);
+        };
+        window.addEventListener("hashchange", onChange);
+        return () => window.removeEventListener("hashchange", onChange);
+    }, []);
+
+    if (hash) {
+        const close = () => {
+            const { pathname, search } = window.location;
+            window.history.replaceState(window.history.state, "", pathname + search);
+            setHash("");
+        };
+        return <SharedRun key={hash} hash={hash} onClose={close} />;
+    }
+    return <><App /><Analytics /></>;
+}
+
+if (!getRunHash()) {
+    getRollbar().catch((err) => console.error("Failed to init Rollbar:", err));
+}
 
 void injectGlobal`
     *,
@@ -100,10 +137,6 @@ async function createRender() {
     const { HTML5Backend } = await import("react-dnd-html5-backend");
     const { store } = await import("./store");
 
-    const App = React.lazy(() =>
-        import("components/Layout/App").then((res) => ({ default: res.App })),
-    );
-
     const ReduxProvider = Provider;
 
     if (!mountNode) {
@@ -118,11 +151,10 @@ async function createRender() {
             <DndProvider backend={HTML5Backend}>
                 <ErrorBoundary>
                     <React.Suspense fallback={"Loading App..."}>
-                        <App />
+                        <AppRoute />
                     </React.Suspense>
                 </ErrorBoundary>
             </DndProvider>
-            <Analytics />
         </ReduxProvider>,
     );
 }
@@ -131,4 +163,3 @@ createRender().catch((err) => {
     console.error("Failed to create render:", err);
     document.body.innerHTML = `<div style="color: red; padding: 20px;"><h1>Failed to start app</h1><pre>${err.message}\n${err.stack}</pre></div>`;
 });
-getRollbar().catch((err) => console.error("Failed to init Rollbar:", err));

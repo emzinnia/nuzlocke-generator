@@ -7,6 +7,37 @@ export const PERSIST_KEY = "persist:root";
 
 const PERSIST_BLACKLIST = new Set(["router", "editorHistory"]);
 
+// Slices that follow the runs. Selection, open dialogs, panel sizes and theme
+// belong to each tab.
+const RUN_DATA = [
+    "box",
+    "checkpoints",
+    "customAreas",
+    "customMoveMap",
+    "customTypes",
+    "excludedAreas",
+    "game",
+    "hotkeys",
+    "nuzlockes",
+    "pokemon",
+    "rules",
+    "stats",
+    "style",
+    "trainer",
+] as const satisfies ReadonlyArray<keyof State>;
+
+export const pickRunData = (state: Partial<State>): Partial<State> => {
+    const picked: Record<string, unknown> = {};
+    for (const key of RUN_DATA) {
+        if (state[key] !== undefined) picked[key] = state[key];
+    }
+    if (state.style) picked.style = { ...state.style, editorDarkMode: undefined };
+    return picked as Partial<State>;
+};
+
+export const hasPersistedChange = (previous: State, next: State) =>
+    Object.keys(next).some((key) => !PERSIST_BLACKLIST.has(key) && previous[key] !== next[key]);
+
 type PersistedState = Partial<State> & Record<string, unknown>;
 type PersistedEnvelope = Record<string, unknown>;
 

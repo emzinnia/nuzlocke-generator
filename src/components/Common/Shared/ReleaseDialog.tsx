@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import * as React from "react";
-import { Dialog, Classes, Button, DialogProps } from "@blueprintjs/core";
+import { Dialog, Classes, Button } from "@blueprintjs/core";
 import { css, cx } from "emotion";
 import * as styles from "components/Features/Result/styles";
 import {
@@ -11,6 +11,7 @@ import {
 } from "utils";
 import ReactMarkdown from "react-markdown";
 import useSwr from "swr";
+import { ReleaseSnow } from "./ReleaseSnow";
 
 const pokemonIcon = (name: string) =>
     getAssetUrl(`icons/pokemon/regular/${name}.png`);
@@ -42,9 +43,12 @@ const darkrai = pokemonIcon("darkrai");
 const keldeo = pokemonIcon("keldeo");
 const tatsugiri = pokemonIcon("tatsugiri");
 const dondozo = pokemonIcon("dondozo");
+const delibird = pokemonIcon("delibird");
 
 export const getMascot = (v) => {
     switch (v) {
+        case "1.27":
+            return delibird;
         case "1.26":
             return dondozo;
         case "1.25":
@@ -110,7 +114,9 @@ const mascot = css`
 const fetcher = (...args) => fetch(...args).then((res) => res.json());
 
 export interface ReleaseDialogProps {
-    onClose: (e?: React.SyntheticEvent) => void;
+    isOpen: boolean;
+    autoOpenVersion?: string;
+    onClose: (release?: string) => void;
     style: Styles;
 }
 
@@ -121,15 +127,13 @@ export interface ReleaseNote {
     timestamp: string;
 }
 
-export function ReleaseDialog(props: DialogProps & ReleaseDialogProps) {
+export function ReleaseDialog(props: ReleaseDialogProps) {
     const [seePrevious, setSeePrevious] = React.useState(false);
     const { data, error } = useSwr("/release/latest", fetcher);
     const { data: allNotesData, error: allNotesError } = useSwr(
         "/release/all",
         fetcher,
     );
-
-    React.useEffect(() => console.log(data), [data]);
 
     // @TODO: figure out these states
     if (error || allNotesError) return null;
@@ -142,14 +146,22 @@ export function ReleaseDialog(props: DialogProps & ReleaseDialogProps) {
 
     const version = note.version;
     const patchlessVersion = getPatchlessVersion(version);
+    // The app and its GitHub release can be published at different times.
+    const autoOpen = !!patchlessVersion && patchlessVersion === props.autoOpenVersion;
 
     return (
         <Dialog
-            isOpen={props.isOpen}
-            onClose={props.onClose}
+            isOpen={props.isOpen || autoOpen}
+            onClose={() => props.onClose(patchlessVersion)}
             icon="document"
             title={`Release Notes ${version}`}
             className={`release-dialog ${props.style.editorDarkMode ? Classes.DARK : ""}`}
+            // Snow lives in the backdrop so it falls behind the notes and clears on close.
+            backdropProps={
+                patchlessVersion === "1.27"
+                    ? { children: <ReleaseSnow /> }
+                    : undefined
+            }
         >
             <div className={Classes.DIALOG_BODY}>
                 <div className="release-notes-wrapper">

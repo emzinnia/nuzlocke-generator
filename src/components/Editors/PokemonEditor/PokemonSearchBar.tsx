@@ -8,19 +8,17 @@ import type { Pokemon } from "models";
 
 const styles = {
     container: css`
-        margin-left: auto;
-        width: 100%;
-        padding-left: 2rem;
-        padding-right: 1rem;
+        min-width: 0;
         display: flex;
         align-items: center;
     `,
     inputWrapper: css`
         position: relative;
         flex: 1;
+        min-width: 0;
     `,
     input: css`
-        margin: 0.25rem;
+        min-width: 0;
         width: 100%;
         padding-right: 2rem;
     `,
@@ -108,6 +106,7 @@ export const PokemonSearchBar: React.FC<PokemonSearchBarProps> = ({
             <div className={styles.inputWrapper}>
                 <input
                     type="search"
+                    aria-label="Search Pokémon"
                     placeholder={placeholder}
                     className={`${Classes.INPUT} ${styles.input}`}
                     data-testid="pokemon-search"

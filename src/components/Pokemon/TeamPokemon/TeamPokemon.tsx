@@ -104,16 +104,9 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
         const isCompactTheme =
             style.template === TemplateName.Compact ||
             style.template === TemplateName.CompactWithIcons;
-        const getTypeOrNone = () => {
-            if (pokemon) {
-                if (pokemon.types) {
-                    if (pokemon.types.length) {
-                        return pokemon?.types[1];
-                    }
-                }
-            }
-            return "None";
-        };
+        const typeBackground = isCompactTheme || pokemonBackground.source === "type";
+        const primary = pokemon.egg ? Types.Normal : pokemon.types?.[0] ?? Types.Normal;
+        const secondary = pokemon.egg ? Types.Normal : pokemon.types?.[1] ?? primary;
         const stat = (stat, statName) => (
             <div
                 className={`pokemon-stat-${statName}`}
@@ -140,22 +133,11 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                             : pokemonBackground.source === "type"
                               ? undefined
                               : pokemonBackground.background,
-                        // backgroundImage: isCardsTheme ? undefined : `linear-gradient(to right, #2d2d2d 1px, transparent 1px), linear-gradient(to bottom, #2d2d2d 1px, transparent 1px)`,
-                        backgroundImage: isCompactTheme || pokemonBackground.source === "type"
-                            ? getBackgroundGradient(
-                                  pokemon.types != null && !pokemon.egg
-                                      ? pokemon?.types[1]
-                                      : "Normal",
-                                  pokemon.types != null && !pokemon.egg
-                                      ? pokemon?.types[0]
-                                      : "Normal",
-                                  customTypes,
-                              )
+                        backgroundImage: typeBackground
+                            ? getBackgroundGradient(secondary, primary, customTypes)
                             : undefined,
                         color: isCompactTheme
-                            ? getContrastColor(
-                                  typeToColor(getTypeOrNone(), customTypes),
-                              )
+                            ? getContrastColor(typeToColor(secondary, customTypes))
                             : pokemonBackground.color,
                     }}
                 >
@@ -287,7 +269,8 @@ export class TeamPokemonInfo extends React.PureComponent<TeamPokemonInfoProps> {
                     </div>
                     {style.showPokemonMoves && !pokemon.egg ? (
                         <Moves
-                            generation={this.props.generation}
+                            generation={effectiveGeneration}
+                            backgroundTypes={typeBackground ? [primary, secondary] : undefined}
                             moves={pokemon.moves}
                             movesPosition={style.movesPosition}
                         />

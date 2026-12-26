@@ -4,7 +4,7 @@ import { connect } from "store/reactZustand";
 import { State } from "state";
 import { Checkbox, Switch, Button, Intent, Classes } from "@blueprintjs/core";
 import { editStyle, addStat, deleteStat, editStat } from "actions";
-import { cx } from "emotion";
+import "./statsEditor.css";
 import { ErrorBoundary } from "components";
 
 export interface StatsEditorProps {
@@ -40,9 +40,7 @@ export class StatsEditorBase extends React.Component<StatsEditorProps> {
         });
     };
 
-    private onStatsOptionValueChange = (
-        e: React.ChangeEvent<HTMLInputElement>,
-    ) => {
+    private onStatsOptionValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const stats = this.props.style?.statsOptions;
         this.props.editStyle({
             statsOptions: {
@@ -69,161 +67,128 @@ export class StatsEditorBase extends React.Component<StatsEditorProps> {
         };
 
     public render() {
-        const { style, editStyle } = this.props;
+        const { style } = this.props;
         const { addStat, deleteStat } = this.props;
         const stats = style?.statsOptions;
         const customStats = [...(this.props.stats ?? [])].sort(sortById);
 
         return (
             <BaseEditor icon="chart" name="Stats">
-                <ErrorBoundary>
-                    <div>
-                        <Checkbox
-                            checked={style.displayStats}
-                            name="displayStats"
-                            label="Display Stats"
-                            onChange={this.onDisplayStatsChange}
-                        />
-                    </div>
-                    <ul
-                        style={{
-                            listStyleType: "none",
-                            padding: 0,
-                            marginLeft: "1rem",
-                            opacity: style.displayStats ? 1 : 0.3,
-                        }}
-                    >
-                        <li>
-                            <Switch
-                                checked={stats?.averageLevel}
-                                name="averageLevel"
-                                label="Average Level"
-                                onChange={this.onStatsOptionChange}
-                            />
-                        </li>
-
-                        <li>
-                            {/* @NOTE: introduced in 1.7.1 */}
-                            <Switch
-                                checked={stats?.averageLevelDetailed}
-                                name="averageLevelDetailed"
-                                label="Average Level (Detailed)"
-                                onChange={this.onStatsOptionChange}
-                            />
-                        </li>
-
-                        <li
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                            }}
-                        >
-                            <Switch
-                                checked={stats?.levelCap}
-                                name="levelCap"
-                                label="Level Cap"
-                                onChange={this.onStatsOptionChange}
-                            />
-                            <input
-                                aria-label="Level Cap Value"
-                                className={cx(Classes.INPUT, "small-input")}
-                                disabled={!stats?.levelCap}
-                                min="1"
-                                name="levelCapValue"
-                                onChange={this.onStatsOptionValueChange}
-                                placeholder="cap"
-                                style={{
-                                    marginBottom: "10px",
-                                    marginLeft: "8px",
-                                    opacity: stats?.levelCap ? 1 : 0.3,
-                                    width: "5rem",
-                                }}
-                                type="number"
-                                value={stats?.levelCapValue ?? ""}
-                            />
-                        </li>
-
-                        <li>
-                            <Switch
-                                checked={stats?.mostCommonKillers}
-                                name="mostCommonKillers"
-                                label="Most Common Killers"
-                                onChange={this.onStatsOptionChange}
-                            />
-                        </li>
-
-                        <li>
-                            <Switch
-                                checked={stats?.mostCommonTypes}
-                                name="mostCommonTypes"
-                                label="Most Common Types"
-                                onChange={this.onStatsOptionChange}
-                            />
-                        </li>
-
-                        <li>
-                            <Switch
-                                checked={stats?.shiniesCaught}
-                                name="shiniesCaught"
-                                label="Shinies Caught"
-                                onChange={this.onStatsOptionChange}
-                            />
-                        </li>
-
-                        {customStats.map((stat) => (
-                            <li
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                }}
-                                className={Classes.INPUT_GROUP}
-                                key={stat.id}
-                            >
-                                <input
-                                    onChange={this.onChange(stat, "key")}
-                                    style={{ margin: "4px" }}
-                                    className={Classes.INPUT}
-                                    type="text"
-                                    aria-label="custom stat label"
-                                    placeholder="custom label"
-                                    value={stat.key ?? ""}
-                                />
-                                <input
-                                    onChange={this.onChange(stat, "value")}
-                                    style={{ margin: "4px" }}
-                                    className={Classes.INPUT}
-                                    type="text"
-                                    aria-label="custom stat value"
-                                    placeholder="custom value"
-                                    value={stat.value ?? ""}
-                                />
-                                <Button
-                                    icon="trash"
-                                    intent={Intent.DANGER}
-                                    style={{ margin: "6px", fontSize: "80%" }}
-                                    className={cx(
-                                        Classes.MINIMAL,
-                                        Classes.BUTTON,
-                                    )}
-                                    onClick={() =>
-                                        stat?.id && deleteStat(stat?.id)
-                                    }
+                <Checkbox
+                    checked={style.displayStats}
+                    name="displayStats"
+                    label="Display Stats"
+                    onChange={this.onDisplayStatsChange}
+                />
+                {style.displayStats && (
+                    <ErrorBoundary>
+                        <ul className="stat-options">
+                            <li>
+                                <Switch
+                                    checked={stats?.averageLevel}
+                                    name="averageLevel"
+                                    label="Average Level"
+                                    onChange={this.onStatsOptionChange}
                                 />
                             </li>
-                        ))}
 
-                        <li>
-                            <Button
-                                icon="plus"
-                                style={{ margin: "4px", fontSize: "80%" }}
-                                onClick={() => addStat({ key: "", value: "" })}
-                                intent={Intent.SUCCESS}
-                            >
-                                Add Custom Stat
-                            </Button>
-                        </li>
-                    </ul>
-                </ErrorBoundary>
+                            <li>
+                                <Switch
+                                    checked={stats?.averageLevelDetailed}
+                                    name="averageLevelDetailed"
+                                    label="Average Level (Detailed)"
+                                    onChange={this.onStatsOptionChange}
+                                />
+                            </li>
+
+                            <li className="level-cap-option">
+                                <Switch
+                                    checked={stats?.levelCap}
+                                    name="levelCap"
+                                    label="Level Cap"
+                                    onChange={this.onStatsOptionChange}
+                                />
+                                <input
+                                    aria-label="Level Cap Value"
+                                    className={Classes.INPUT}
+                                    disabled={!stats?.levelCap}
+                                    min="1"
+                                    name="levelCapValue"
+                                    onChange={this.onStatsOptionValueChange}
+                                    placeholder="cap"
+                                    type="number"
+                                    value={stats?.levelCapValue ?? ""}
+                                />
+                            </li>
+
+                            <li>
+                                <Switch
+                                    checked={stats?.mostCommonKillers}
+                                    name="mostCommonKillers"
+                                    label="Most Common Killers"
+                                    onChange={this.onStatsOptionChange}
+                                />
+                            </li>
+
+                            <li>
+                                <Switch
+                                    checked={stats?.mostCommonTypes}
+                                    name="mostCommonTypes"
+                                    label="Most Common Types"
+                                    onChange={this.onStatsOptionChange}
+                                />
+                            </li>
+
+                            <li>
+                                <Switch
+                                    checked={stats?.shiniesCaught}
+                                    name="shiniesCaught"
+                                    label="Shinies Caught"
+                                    onChange={this.onStatsOptionChange}
+                                />
+                            </li>
+
+                            {customStats.map((stat) => (
+                                <li className="custom-stat" key={stat.id}>
+                                    <input
+                                        onChange={this.onChange(stat, "key")}
+                                        className={Classes.INPUT}
+                                        type="text"
+                                        aria-label="custom stat label"
+                                        placeholder="custom label"
+                                        value={stat.key ?? ""}
+                                    />
+                                    <input
+                                        onChange={this.onChange(stat, "value")}
+                                        className={Classes.INPUT}
+                                        type="text"
+                                        aria-label="custom stat value"
+                                        placeholder="custom value"
+                                        value={stat.value ?? ""}
+                                    />
+                                    <Button
+                                        icon="trash"
+                                        intent={Intent.DANGER}
+                                        aria-label="Remove custom stat"
+                                        minimal
+                                        onClick={() => stat?.id && deleteStat(stat?.id)}
+                                    />
+                                </li>
+                            ))}
+
+                            <li className="add-custom-stat">
+                                <Button
+                                    icon="plus"
+                                    fill
+                                    onClick={() => addStat({ key: "", value: "" })}
+                                    intent={Intent.SUCCESS}
+                                >
+                                    Add Custom Stat
+                                </Button>
+                            </li>
+                        </ul>
+                    </ErrorBoundary>
+                )}
             </BaseEditor>
         );
     }

@@ -46,12 +46,18 @@ import { Select } from "@blueprintjs/select";
 import { getResultImageDownloadOptions } from "./downloadImage";
 import { downloadImageDataUrl } from "utils/downloadImage";
 
+const SharedResult = React.lazy(() => import("./SharedResult"));
+const SharedTeamMember = React.lazy(() =>
+    import("./SharedResult").then(({ SharedTeamMember }) => ({ default: SharedTeamMember })),
+);
+
 async function load() {
     const resource = await import("@emmaramirez/dom-to-image");
     return resource.domToImage;
 }
 
 interface ResultProps {
+    preview?: boolean;
     pokemon: Pokemon[];
     game: State["game"];
     trainer: Trainer;
@@ -170,10 +176,17 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
         };
     }
 
+    private renderTeamMember(pokemon: Pokemon) {
+        const { style } = this.props;
+        return style.sharedLayout && style.customTeamHTML ? (
+            <SharedTeamMember key={pokemon.id} pokemon={pokemon} />
+        ) : (
+            <TeamPokemon key={pokemon.id} pokemon={pokemon} />
+        );
+    }
+
     private renderTeamPokemon(teamPokemon: Pokemon[]) {
-        return [...teamPokemon].sort(sortPokes).map((poke) => {
-            return <TeamPokemon key={poke.id} pokemon={poke} />;
-        });
+        return [...teamPokemon].sort(sortPokes).map((poke) => this.renderTeamMember(poke));
     }
 
     private getDeathSortValue(poke: Pokemon) {
@@ -365,7 +378,7 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                                 />
                             );
                         if (box?.name === "Team" || box?.inheritFrom === "Team")
-                            return <TeamPokemon key={poke.id} pokemon={poke} />;
+                            return this.renderTeamMember(poke);
                         return null;
                     })}
                 </div>
@@ -488,32 +501,35 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
         const enableChampImage = feature.emmaMode;
         const enableBackSpriteMontage = feature.emmaMode;
         const EMMA_MODE = feature.emmaMode;
+        const Surface = style.sharedLayout ? SharedResult : "div";
 
         return (
             <div
-                onWheel={this.onZoom}
-                onMouseMove={this.onPan}
-                onDoubleClick={this.resetPan}
+                onWheel={this.props.preview ? undefined : this.onZoom}
+                onMouseMove={this.props.preview ? undefined : this.onPan}
+                onDoubleClick={this.props.preview ? undefined : this.resetPan}
                 className="hide-scrollbars"
                 style={{ width: "100%", overflowY: "scroll" }}
             >
-                <TypeMatchupDialog />
+                {!this.props.preview && <TypeMatchupDialog />}
                 {isMobile() && editor.showResultInMobile && (
                     <div className={Classes.OVERLAY_BACKDROP}></div>
                 )}
                 <ErrorBoundary>
-                    <TopBar
-                        isDownloading={this.state.isDownloading}
-                        onClickDownload={() => this.toImage()}
-                    >
-                        <TopBarItems
-                            editorDarkMode={this.props.style.editorDarkMode}
-                            setZoomLevel={(zoomLevel) =>
-                                this.setState({ zoomLevel })
-                            }
-                            currentZoomLevel={this.state.zoomLevel}
-                        />
-                    </TopBar>
+                    {!this.props.preview && (
+                        <TopBar
+                            isDownloading={this.state.isDownloading}
+                            onClickDownload={() => this.toImage()}
+                        >
+                            <TopBarItems
+                                editorDarkMode={this.props.style.editorDarkMode}
+                                setZoomLevel={(zoomLevel) =>
+                                    this.setState({ zoomLevel })
+                                }
+                                currentZoomLevel={this.state.zoomLevel}
+                            />
+                        </TopBar>
+                    )}
                     <style>
                         {`
                             .result {
@@ -523,7 +539,7 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                             }
                         `}
                     </style>
-                    <style>{style.customCSS}</style>
+                    {!style.sharedLayout && <style>{style.customCSS}</style>}
                     {isMobile() && editor.showResultInMobile && (
                         <Button
                             className={Styles.result_download}
@@ -536,7 +552,7 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                             Download
                         </Button>
                     )}
-                    <div
+                    <Surface
                         ref={this.resultRef}
                         className={`result ng-container ${
                             (style.template &&
@@ -696,7 +712,7 @@ export class ResultBase extends React.PureComponent<ResultProps, ResultState> {
                                 pokemon={teamPokemon}
                             />
                         )}
-                    </div>
+                    </Surface>
                 </ErrorBoundary>
             </div>
         );

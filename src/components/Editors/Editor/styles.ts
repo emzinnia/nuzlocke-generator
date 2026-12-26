@@ -4,21 +4,19 @@ export const editorStyles = {
     base: css`
         min-width: 30rem;
         max-width: 40rem;
-        min-height: 100vh;
-        padding: 0.25rem;
+        min-height: 0;
         position: relative;
     `,
     historyControls: css`
         left: 0;
         position: sticky;
-        top: -0.25rem;
+        top: 0;
         z-index: 12;
-        min-width: 100%;
-        max-width: 100%;
+        background: var(--editor-bg);
     `,
     buttonGroup: css`
         width: 100%;
-        padding: 0.25rem;
+        padding-block: 0.25rem;
     `,
     edit: css`
         display: flex;

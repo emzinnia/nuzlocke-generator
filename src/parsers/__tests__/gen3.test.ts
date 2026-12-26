@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { parseGen3Save } from "../gen3";
+import { getGen3LocationName } from "../utils/gen3";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "node:path";
@@ -9,6 +10,53 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 describe("Gen 3 Save Parser", () => {
+    it("keeps the Battle Tower location for Ruby and Sapphire", () => {
+        expect(getGen3LocationName(0x3a, "Ruby")).toBe("Battle Tower");
+        expect(getGen3LocationName(0x3a, "Sapphire")).toBe("Battle Tower");
+    });
+
+    it.each([
+        ["emerald.sav", "Emerald"],
+        ["firered.sav", "FRLG"],
+    ] as const)("recognizes Emerald's Battle Frontier in %s", async (file, selectedGame) => {
+        const { pokemon } = await parseGen3Save(readFileSync(join(__dirname, "..", file)), {
+            boxMappings: [],
+            selectedGame,
+        });
+
+        expect(pokemon.find((p) => p.species === "Sudowoodo")).toMatchObject({
+            gameOfOrigin: "Emerald",
+            met: "Battle Frontier",
+        });
+    });
+
+    it("keeps the game of each encounter, including trades in a FireRed save", async () => {
+        const { pokemon } = await parseGen3Save(
+            readFileSync(join(__dirname, "../firered.sav")),
+            { boxMappings: [], selectedGame: "FRLG" },
+        );
+
+        for (const [species, met, origin] of [
+            ["Skarmory", "Sevault Canyon", "FireRed"],
+            ["Venusaur", "Pallet Town", "LeafGreen"],
+            ["Mew", "Faraway Island", "Emerald"],
+            ["Treecko", "Route 101", "Ruby"],
+            ["Mudkip", "Route 101", "Sapphire"],
+        ]) {
+            const caught = pokemon.find(
+                (p) => p.species === species && p.met === met,
+            );
+            expect(caught, species).toMatchObject({
+                gameOfOrigin: origin,
+                extraData: { originGame: origin },
+            });
+        }
+
+        const gameCube = pokemon.find((p) => p.species === "Sneasel");
+        expect(gameCube?.extraData).toMatchObject({ originGame: "Colosseum/XD" });
+        expect(gameCube?.gameOfOrigin).toBeUndefined();
+    });
+
     describe("Emerald Save File", () => {
         let saveData: Buffer;
 

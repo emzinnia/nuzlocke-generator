@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { Pokemon } from "models";
 import { matchSpeciesToTypes } from "utils/formatters/matchSpeciesToTypes";
+import { Generation } from "utils/getters/getGameGeneration";
 import { Forme } from "utils/Forme";
 import { Types } from "utils/Types";
 import { listOfPokemon, Species } from "utils/data/listOfPokemon";
@@ -1007,7 +1008,8 @@ const decodePokemon = (buffer: Buffer, context: PokemonContext): Pokemon | null 
     const id = currentCount > 0 ? `${basePid}-${currentCount}` : basePid;
     const displayNickname = ivs.isNicknamed && nickname ? nickname : speciesName;
     const moves = moveIds.map((id) => MOVES_ARRAY?.[id]).filter(Boolean);
-    const types = Array.from(new Set(matchSpeciesToTypes(speciesName))) as [Types, Types];
+    const tuple = matchSpeciesToTypes(speciesName, forme, Generation.Gen5);
+    const types = Array.from(new Set(tuple)) as [Types, Types];
     const metLocationName = getGen5LocationName(metLocation, context.game, originGameId);
     const eggLocationName = getGen5LocationName(eggLocation, context.game, originGameId);
 

@@ -5,10 +5,14 @@ import { createBrowserHistory } from "history";
 import { useStore } from "zustand";
 import { appReducers } from "../reducers";
 import { State } from "state";
+import { replaceState } from "../actions";
 import { historyMiddleware } from "../middleware/historyMiddleware";
 import { setEditorDarkModePreference } from "utils";
 import {
+    PERSIST_KEY,
     getBrowserStorage,
+    hasPersistedChange,
+    pickRunData,
     purgePersistedState,
     readPersistedState,
     writePersistedState,
@@ -87,7 +91,16 @@ export const createNuzlockeStore = ({
     });
     const persistor = createPersistor({ storage, store });
 
-    const unsubscribePersistence = store.subscribe(() => {
+    let lastPersisted: State | undefined;
+    let adopting = false;
+    const unsubscribeStore = store.subscribe(() => {
+        const state = store.getState();
+        const changed = !lastPersisted || hasPersistedChange(lastPersisted, state);
+        lastPersisted = state;
+        // Undo bookkeeping isn't stored. Writing for it, or for data just read
+        // from storage, could overwrite a newer edit from another tab.
+        if (adopting || !changed) return;
+
         // Auto-persist must catch Storage failures (e.g. QuotaExceededError).
         // Without this, `void flush()` becomes an unhandled rejection and
         // later reloads silently restore the last successful snapshot.
@@ -95,6 +108,29 @@ export const createNuzlockeStore = ({
             reportPersistFailure(error);
         });
     });
+
+    // Every tab writes the whole library, so a tab left open would overwrite
+    // runs saved in another one (e.g. a copy saved from a shared link).
+    const adoptOtherTab = (event: StorageEvent) => {
+        if (event.key !== PERSIST_KEY || event.storageArea !== storage) return;
+        // Events can arrive late. Read what is stored now.
+        const stored = readPersistedState(storage);
+        if (!stored) return;
+        const incoming = pickRunData(stored);
+        if (JSON.stringify(incoming) === JSON.stringify(pickRunData(store.getState()))) return;
+        adopting = true;
+        try {
+            store.dispatch(replaceState(incoming) as unknown as AnyAction);
+        } finally {
+            adopting = false;
+        }
+    };
+    if (typeof window !== "undefined") window.addEventListener("storage", adoptOtherTab);
+
+    const unsubscribePersistence = () => {
+        unsubscribeStore();
+        if (typeof window !== "undefined") window.removeEventListener("storage", adoptOtherTab);
+    };
 
     store.dispatch({ type: REHYDRATE_ACTION } as AnyAction);
 

@@ -143,60 +143,44 @@ export class PokemonEditorBase extends React.Component<
 
         return (
             <>
-                <BaseEditor
-                    className="pokemon-editor"
-                    icon="circle"
-                    name="Pokémon"
-                >
-                    <div
-                        data-testid="pokemon-editor"
-                        className="button-row"
-                        style={{ display: "flex", alignItems: "flex-start" }}
-                    >
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: "0.5rem",
+                <BaseEditor className="pokemon-editor" icon="circle" name="Pokémon">
+                    <div data-testid="pokemon-editor" className="pokemon-tools">
+                        <AddPokemonButton
+                            pokemon={{
+                                ...generateEmptyPokemon(team),
+                                gameOfOrigin: game.name || "None",
                             }}
-                        >
-                            <AddPokemonButton
-                                pokemon={{
-                                    ...generateEmptyPokemon(team),
-                                    gameOfOrigin: this.props.game.name || "None",
-                                }}
-                            />
-                            <ButtonGroup className={Classes.MINIMAL}>
-                                <Button
-                                    icon="layout-group-by"
-                                    intent={Intent.PRIMARY}
-                                    onClick={() => this.props.toggleDialog("typeMatchups")}
-                                >
-                                    Type Matchups{" "}
-                                    <HotkeyIndicator
-                                        hotkey="t"
-                                        showModifier={false}
-                                        style={{ marginLeft: "0.35rem" }}
-                                    />
-                                </Button>
-                                <Button
-                                    icon={"heat-grid"}
-                                    intent={Intent.PRIMARY}
-                                    onClick={this.openMassEditor}
-                                >
-                                    Mass Editor{" "}
-                                    <HotkeyIndicator
-                                        hotkey="m"
-                                        showModifier={false}
-                                        style={{ marginLeft: "0.35rem" }}
-                                    />
-                                </Button>
-                            </ButtonGroup>
-                        </div>
+                        />
                         <PokemonSearchBar
                             value={this.state.searchTerm}
                             onChange={this.handleSearchChange}
                         />
+                        <ButtonGroup className={Classes.MINIMAL}>
+                            <Button
+                                icon="layout-group-by"
+                                intent={Intent.PRIMARY}
+                                onClick={() => this.props.toggleDialog("typeMatchups")}
+                            >
+                                Type Matchups{" "}
+                                <HotkeyIndicator
+                                    hotkey="t"
+                                    showModifier={false}
+                                    style={{ marginLeft: "0.35rem" }}
+                                />
+                            </Button>
+                            <Button
+                                icon={"heat-grid"}
+                                intent={Intent.PRIMARY}
+                                onClick={this.openMassEditor}
+                            >
+                                Mass Editor{" "}
+                                <HotkeyIndicator
+                                    hotkey="m"
+                                    showModifier={false}
+                                    style={{ marginLeft: "0.35rem" }}
+                                />
+                            </Button>
+                        </ButtonGroup>
                     </div>
                     {this.renderBoxesWithSearch(boxes, team)}
                     <BoxForm boxes={boxes} />

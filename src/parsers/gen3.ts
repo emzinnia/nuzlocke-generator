@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { Pokemon } from "models";
 import { matchSpeciesToTypes } from "utils/formatters/matchSpeciesToTypes";
+import { Generation } from "utils/getters/getGameGeneration";
 import { Forme } from "utils/Forme";
 import { Types } from "utils/Types";
 import { Game as GameName } from "utils";
@@ -13,7 +14,7 @@ import { parseGen3Time } from "./utils/parseGen3Time";
 import {
     GEN3_SPECIES_MAP,
     ABILITY_MAP,
-    GEN_3_LOCATIONS,
+    getGen3LocationName,
     GEN_3_HELD_ITEM_MAP,
 } from "./utils/gen3";
 
@@ -112,13 +113,15 @@ const FRLG_OFFSETS = {
     SECURITY_KEY: 0x0af8,
 };
 
-const ORIGIN_GAME_MAP: Record<number, string> = {
-    0: "Ruby",
+// Version IDs stored in each Pokémon's origin info, including traded Pokémon.
+// https://github.com/pret/pokeemerald/blob/master/include/constants/global.h
+const ORIGIN_GAME_MAP: Partial<Record<number, GameName | "Colosseum/XD">> = {
     1: "Sapphire",
-    2: "Emerald",
-    3: "FireRed",
-    4: "LeafGreen",
-    5: "Colosseum/XD",
+    2: "Ruby",
+    3: "Emerald",
+    4: "FireRed",
+    5: "LeafGreen",
+    15: "Colosseum/XD",
 };
 
 const BALL_MAP: Record<number, string> = {
@@ -210,7 +213,7 @@ const TYPES_BY_SPECIES = new Map<Species, Types[]>();
 const getTypesForSpecies = (species: Species): Types[] => {
     const cached = TYPES_BY_SPECIES.get(species);
     if (cached) return cached;
-    const tuple = matchSpeciesToTypes(species);
+    const tuple = matchSpeciesToTypes(species, undefined, Generation.Gen3);
     const unique = Array.from(new Set(tuple)) as Types[];
     TYPES_BY_SPECIES.set(species, unique);
     return unique;
@@ -660,19 +663,6 @@ export const parseGen3Money = (
     return (rawMoney ^ securityKey) >>> 0;
 };
 
-const getGameFromOrigin = (value: number) =>
-    ORIGIN_GAME_MAP[value] || undefined;
-
-const getGameOfOrigin = (value: number): GameName | undefined => {
-    const game = getGameFromOrigin(value);
-    if (game === "Ruby") return "Ruby";
-    if (game === "Sapphire") return "Sapphire";
-    if (game === "Emerald") return "Emerald";
-    if (game === "FireRed") return "FireRed";
-    if (game === "LeafGreen") return "LeafGreen";
-    return undefined;
-};
-
 const getBoxStatus = (boxIndex: number, options: ParserOptions) => {
     const mapping = options.boxMappings?.find(
         (entry) => entry.key === boxIndex + 1,
@@ -838,7 +828,9 @@ const decodePokemon = (
 
     const ivs = parseIvs(ivData);
     const metLevelRaw = originInfo & 0x7f;
-    const originGame = (originInfo >> 7) & 0xf;
+    const originGame = ORIGIN_GAME_MAP[(originInfo >> 7) & 0xf];
+    // The two GameCube titles share an ID. Keep that label in the import metadata.
+    const gameOfOrigin = originGame === "Colosseum/XD" ? undefined : originGame;
     const ballId = (originInfo >> 11) & 0xf;
     const otGender = (originInfo >> 15) & 0x1 ? "F" : "M";
 
@@ -863,7 +855,6 @@ const decodePokemon = (
     const shiny = shinyCheck(personality, otId);
     const forme =
         speciesName === "Unown" ? determineUnownForme(personality) : undefined;
-    const gameOfOrigin = getGameOfOrigin(originGame);
 
     if (DEBUG) {
         log(
@@ -898,10 +889,9 @@ const decodePokemon = (
         ? (getTypesForSpecies(speciesName) as [Types, Types])
         : undefined;
 
-    // Look up location name from GEN_3_LOCATIONS map
     const met =
         metLocation && metLocation !== 0xff
-            ? GEN_3_LOCATIONS[metLocation]
+            ? getGen3LocationName(metLocation, gameOfOrigin)
             : undefined;
 
     // Generate unique ID based on PID, with deduplication if needed
@@ -945,7 +935,7 @@ const decodePokemon = (
             ivs,
             ribbons,
             otGender,
-            originGame: getGameFromOrigin(originGame),
+            originGame,
             box:
                 context.boxIndex !== undefined
                     ? context.boxIndex + 1
