@@ -69,3 +69,41 @@ test("reading the previous release before publication does not dismiss Delibird"
     await button.click();
     await expect(dialog.locator("h3")).toHaveText(delibird.version);
 });
+
+test("snow falls behind the Delibird notes and clears when clicking outside", async ({ page }) => {
+    let latest = delibird;
+    await page.route("**/release/latest", route =>
+        route.fulfill({ json: { payload: { notes: [latest] } } }),
+    );
+    await page.route("**/release/all", route =>
+        route.fulfill({ json: { payload: { notes: [] } } }),
+    );
+    await page.goto("/");
+    const dialog = page.locator(".release-dialog");
+    const flakes = page.locator(".release-snowflake");
+    await expect(dialog).toBeVisible();
+    await expect(flakes).toHaveCount(40);
+    const top = () => flakes.first().evaluate(el => el.getBoundingClientRect().top);
+    const before = await top();
+    await expect.poll(top).not.toBe(before);
+
+    await page.mouse.click(20, 400);
+    await expect(dialog).toHaveCount(0);
+    await expect(flakes).toHaveCount(0);
+
+    latest = dondozo;
+    await page.reload();
+    await page.getByTestId("release-dialog-button").click();
+    await expect(dialog.locator("h3")).toHaveText(dondozo.version);
+    await expect(flakes).toHaveCount(0);
+});
+
+test("reduced motion hides the release snow", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/release/*", route =>
+        route.fulfill({ json: { payload: { notes: [delibird] } } }),
+    );
+    await page.goto("/");
+    await expect(page.locator(".release-dialog")).toBeVisible();
+    await expect(page.getByTestId("release-snow")).toBeHidden();
+});

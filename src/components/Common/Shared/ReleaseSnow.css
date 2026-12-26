@@ -1,0 +1,35 @@
+.release-snow {
+    inset: 0;
+    overflow: hidden;
+    position: absolute;
+}
+.release-snowflake {
+    animation: release-snow-fall linear infinite;
+    fill: #fff;
+    position: absolute;
+    shape-rendering: crispEdges;
+    top: 0;
+    will-change: transform;
+}
+@keyframes release-snow-fall {
+    from {
+        transform: translate3d(0, -3rem, 0);
+    }
+    25% {
+        transform: translate3d(1rem, 25vh, 0);
+    }
+    50% {
+        transform: translate3d(0, 50vh, 0);
+    }
+    75% {
+        transform: translate3d(-1rem, 75vh, 0);
+    }
+    to {
+        transform: translate3d(0, 100vh, 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .release-snow {
+        display: none;
+    }
+}
