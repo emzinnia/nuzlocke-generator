@@ -1,8 +1,8 @@
 #match-analysis {
   --good: light-dark(#186640, #8adeaf);
   --bad: light-dark(#9d3829, #ffab9c);
-  --control-height: 32px;
-  width: min(1110px, 100% - 40px);
+  --control-height: 30px;
+  width: min(1040px, 100% - 40px);
   max-width: none;
   max-height: calc(100dvh - 40px);
   overflow: hidden;
@@ -22,15 +22,20 @@
 #match-analysis h3 {
   font-size: 15px;
   letter-spacing: -0.25px;
+  margin: 0;
 }
 #match-analysis h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
   font-size: 14px;
-  margin: 0 0 5px;
+  margin: 0 0 6px;
 }
 #match-analysis small {
   color: var(--muted);
   font-size: 11px;
-  display: block;
+  font-weight: 400;
 }
 .analysis-toolbar,
 .battle-select {
@@ -59,225 +64,55 @@
   font-weight: 600;
 }
 .analysis-content {
-  display: grid;
-  grid-template-columns: minmax(336px, 36%) minmax(0, 1fr);
-  grid-template-rows: auto minmax(min-content, 1fr) auto;
-  grid-template-areas: "board duel" "bench duel" "note note";
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 20px 22px 14px;
-  gap: 16px 24px;
+  padding: 14px 22px;
 }
-.coverage-board {
-  grid-area: board;
-  min-width: 0;
-  container-type: inline-size;
+.analysis-content > * {
+  flex: none;
 }
-/* How the fight looks for the party. */
-.verdict {
-  --good: light-dark(#186640, #8adeaf);
-  --bad: light-dark(#9d3829, #ffab9c);
-  font-size: 12px;
-  line-height: 1.4;
-}
-.verdict:not(:empty) {
-  margin: 8px 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--bad) 7%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--bad) 25%, var(--line));
-}
-.verdict[data-ready="true"]:not(:empty) {
-  background: color-mix(in srgb, var(--good) 8%, var(--surface));
-  border-color: color-mix(in srgb, var(--good) 25%, var(--line));
-}
-.verdict strong {
-  font-weight: 600;
-}
-.verdict p {
-  margin: 3px 0 0;
-}
-.verdict .risk {
-  color: var(--bad);
-}
-.verdict .edge {
-  color: var(--good);
-}
-.coverage-board .verdict {
-  margin: 0 0 12px;
-}
-.coverage-mode {
+
+/* Who's fighting */
+.teams {
   display: flex;
-  gap: 2px;
-  background: var(--subtle);
-  padding: 3px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 16px;
 }
-.coverage-mode button {
-  flex: 1;
-  background: transparent;
-  border: 0;
-  color: var(--muted);
-  font-size: 12px;
-  height: 26px;
-}
-.coverage-mode button[aria-pressed="true"] {
-  font-weight: 600;
-  background: var(--surface);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 2px 4px var(--shadow);
-  color: var(--text);
-}
-.team-grid {
-  margin: 8px 0;
-  display: grid;
-  align-items: center;
+.team {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  grid-template-columns: minmax(88px, 28%) repeat(var(--count), minmax(0, 1fr));
-  --hit: var(--good);
-  --resist: var(--bad);
 }
-.team-grid[data-incoming="true"] {
-  --hit: var(--bad);
-  --resist: var(--good);
+.team:last-child {
+  justify-content: end;
 }
-.team-grid button {
+.team button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 38px;
   padding: 0;
-  height: 35px;
-  border: 0;
-  font-size: 12px;
+  border: 1px solid transparent;
   background: var(--subtle);
-  font-weight: 600;
 }
-.team-grid button:hover,
-.team-grid .match-cell[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--text);
+.team button:hover {
+  border-color: var(--line);
 }
+.team button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--selected-line);
+}
+.team img,
 .team-grid img {
-  width: 34px;
-  height: 30px;
+  width: 48px;
+  height: 40px;
+  margin: -8px 0 -2px;
   object-fit: contain;
   image-rendering: pixelated;
-  max-width: 100%;
-}
-.team-grid :is(.ally, .foe) {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap;
-  justify-content: center;
-  height: auto;
-  background: transparent;
-  font-weight: 500;
-}
-.team-grid .ally {
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-  height: 35px;
-}
-.team-grid .foe {
-  min-height: 35px;
-}
-.team-grid button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-}
-.team-grid :is(.ally, .foe)[aria-pressed="true"] {
-  background: var(--selected);
-  font-weight: 700;
-}
-.team-grid [data-factor="2"],
-.team-grid [data-factor="4"] {
-  color: var(--hit);
-  background: color-mix(in srgb, var(--hit) 13%, var(--surface));
-}
-.team-grid [data-factor="4"] {
-  background: color-mix(in srgb, var(--hit) 22%, var(--surface));
-}
-.team-grid [data-factor="0.5"],
-.team-grid [data-factor="0.25"],
-.team-grid [data-factor="0"] {
-  color: var(--resist);
-  background: color-mix(in srgb, var(--resist) 9%, var(--surface));
-}
-.team-grid [data-factor="0"] {
-  background: color-mix(in srgb, var(--resist) 18%, var(--surface));
-}
-.team-grid [data-result="safe"],
-.team-grid [data-result="wins"] {
-  color: var(--good);
-  background: color-mix(in srgb, var(--good) 13%, var(--surface));
-}
-.team-grid [data-result="safe"] {
-  background: color-mix(in srgb, var(--good) 24%, var(--surface));
-}
-.team-grid [data-result="fatal"] {
-  color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 18%, var(--surface));
-}
-.team-grid [data-result="unknown"],
-.team-grid [data-result="loses"] {
-  color: var(--muted);
-}
-.fighter .extras {
-  margin-top: 6px;
-}
-.bench {
-  grid-area: bench;
-  min-width: 0;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.switch-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 23% 23% 17%;
-  width: 100%;
-  gap: 2px;
-  border: 0;
-  text-align: right;
-  align-items: center;
-  font-size: 12px;
-  padding: 3px 6px;
-  min-height: 22px;
-  height: auto;
-}
-.switch-row > :first-child {
-  text-align: left;
-  font-weight: 600;
-}
-.switch-row :is(span, small) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.switch-row span small {
-  font-weight: 400;
-}
-.switch-row[aria-pressed="true"] {
-  background: var(--selected);
-}
-.switch-row .edge {
-  color: var(--good);
-  font-weight: 600;
-}
-.switch-row .risk {
-  color: var(--bad);
-  font-weight: 600;
-}
-.assumptions {
-  grid-area: note;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.duel {
-  grid-area: duel;
-  min-width: 0;
-  container-type: inline-size;
 }
 .pair {
   position: relative;
@@ -292,14 +127,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 22px 12px 18px;
+  padding: 10px 34px 10px 18px;
 }
 .fighter:last-child {
   flex-direction: row-reverse;
   text-align: right;
-  padding-inline: 22px 18px;
+  padding-inline: 34px 18px;
 }
 .fighter::before {
   content: "";
@@ -322,25 +157,52 @@
   text-shadow: 0 0 4px var(--surface);
 }
 .fighter strong {
-  font-size: clamp(16px, 3.5cqi, 23px);
+  font-size: 21px;
   letter-spacing: -0.6px;
   line-height: 1.2;
   display: block;
-  margin: 4px 0 9px;
+  margin: 2px 0 6px;
 }
-.fighter img {
-  width: 47%;
-  height: clamp(102px, 21cqi, 138px);
-  object-fit: contain;
-  filter: drop-shadow(0 5px 4px #0003);
+/* Three times their size, with the empty space above most sprites cropped. */
+.fighter > img {
+  flex: none;
+  width: 204px;
+  height: 168px;
+  margin: -48px -30px -4px;
 }
-.fighter:first-child img {
+.fighter:first-child > img {
   transform: scaleX(-1);
 }
-.fighter img.pixel {
+/* A white edge, like a sticker. */
+.sprite {
+  --edge: 1px;
+  image-rendering: pixelated;
+  filter: drop-shadow(var(--edge) 0 #fff) drop-shadow(calc(-1 * var(--edge)) 0 #fff) drop-shadow(0 var(--edge) #fff)
+    drop-shadow(0 calc(-1 * var(--edge)) #fff) drop-shadow(0 1px 1px #0005);
+}
+.fighter > .sprite {
+  --edge: 3px;
+}
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 7px;
+  font-size: 12px;
+}
+.extras span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.extras img {
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  object-fit: contain;
   image-rendering: pixelated;
 }
-.pair b {
+.pair > b {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -358,14 +220,13 @@
   z-index: 1;
 }
 .typing,
-.move-name,
 .defenses {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
 }
-.fighter:last-child .typing {
+.fighter:last-child :is(.typing, .extras) {
   justify-content: end;
 }
 .type-tag {
@@ -378,98 +239,380 @@
   background: color-mix(in srgb, var(--type) 17%, var(--surface));
   text-shadow: none;
 }
-.duel-stats {
-  margin: 14px 0 16px;
-  padding-inline: 6px;
-}
-.duel-stats > div {
-  display: grid;
-  grid-template-columns: 38px 1fr 44px 1fr 38px;
-  align-items: center;
+.turn-order {
+  margin: -4px 0;
   text-align: center;
-  height: 21px;
   font-size: 12px;
+  color: var(--muted);
 }
-.duel-stats span:first-child {
-  text-align: left;
+.turn-order strong {
+  color: var(--text);
 }
-.duel-stats span:last-child {
-  text-align: right;
-}
-.higher {
-  font-weight: 700;
-}
-.stat-track {
-  background: var(--hover);
-  border-radius: 6px;
-  height: 6px;
-  overflow: hidden;
-}
-.stat-track div {
-  height: 100%;
-  border-radius: inherit;
-  background: light-dark(#448b70, #6ddab3);
-  margin-left: auto;
-}
-.stat-track:nth-last-child(2) div {
-  background: light-dark(#b57639, #efa967);
-  margin-left: 0;
-}
-.profiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-.profiles > :only-child {
-  grid-column: 1/-1;
-}
-.move-list h4 {
+
+/* What's in play */
+.conditions,
+.side-conditions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-.move-list h4 small {
-  font-weight: 400;
-}
-.move-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  border-top: 1px solid var(--line);
-  padding: 7px 0;
-  overflow-wrap: anywhere;
-}
-.move-name {
-  font-weight: 600;
-  margin-bottom: 3px;
   gap: 6px;
 }
-.move-impact {
-  text-align: right;
-  flex: none;
+.conditions {
+  justify-content: center;
 }
-.move-impact[data-advantage="true"] {
-  color: var(--good);
+.side-conditions {
+  gap: 4px;
 }
-.move-list:nth-child(2) .move-impact[data-advantage="true"] {
-  color: var(--bad);
+.side-conditions .condition {
+  height: 26px;
+  padding-right: 8px;
+  gap: 4px;
+  font-size: 11px;
 }
-.move-impact strong {
+.side-conditions .condition i {
+  width: 18px;
+  height: 18px;
+}
+.side-conditions > small {
+  margin-right: 2px;
+}
+.condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.condition i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--type) 45%, var(--subtle));
+}
+.condition img {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+.condition:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--type) 60%, var(--line));
+}
+.condition[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--type);
+  background: color-mix(in srgb, var(--type) 18%, var(--surface));
+}
+.condition[aria-pressed="true"] i {
+  background: var(--type);
+}
+.conditions .reset {
+  height: 28px;
   font-size: 12px;
 }
-.duel details {
-  margin-top: 10px;
+.conditions .reset:disabled {
+  visibility: hidden;
+}
+
+/* Each side's attacks and setup */
+.corners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+}
+.corners > :only-child,
+.scouting .corner[hidden] + .corner {
+  grid-column: 1/-1;
+}
+/* Both sides share their rows, so the same controls sit level whatever the number of moves. */
+.corner {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: 10px;
+  min-width: 0;
+  align-items: start;
+}
+#match-analysis :is(.corner, .board) {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+#match-analysis .corner {
+  padding-top: 0;
+}
+.move-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.move-type .type-tag {
+  display: block;
+  text-align: center;
+}
+#match-analysis .move-row input {
+  height: 26px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+#match-analysis .move-row input:is(:hover, :focus) {
+  border-color: var(--border);
+  background: var(--surface);
+}
+.move-impact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-align: right;
+}
+.move-impact strong {
+  font-size: 14px;
+}
+.move-facts {
+  grid-column: 2/-1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.move-facts:empty {
+  display: none;
+}
+.move-facts b {
+  color: var(--text);
+  font-weight: 500;
+  text-align: right;
+}
+/* The defender's health bar after the hit. */
+.damage-track {
+  grid-column: 2/-1;
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.damage-track .rest {
+  background: light-dark(#5aa884, #5dbf97);
+}
+.damage-track .maybe {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--type) 0 2px,
+    color-mix(in srgb, var(--type) 35%, var(--surface)) 2px 4px
+  );
+}
+.damage-track .sure {
+  background: var(--type);
+}
+.setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.setup label {
+  position: relative;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+#match-analysis .setup :is(input:not([type="range"]), select) {
+  display: block;
+  width: 100%;
+  height: var(--control-height);
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 13px;
+}
+.setup [data-changed="true"],
+.stat-table [data-changed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+#match-analysis :is(.setup [data-changed="true"] > :is(input, select), .stat-table [data-changed="true"]) {
+  border-color: var(--selected-line);
+  background-color: var(--selected);
+}
+.setup .health {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.health input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  height: 8px;
+  margin: 6px 0;
+  appearance: none;
+  border-radius: 4px;
+  background: linear-gradient(to right, light-dark(#5aa884, #5dbf97) var(--fill), var(--hover) var(--fill));
+}
+.health input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid light-dark(#3d8465, #5dbf97);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.health output {
+  min-width: 56px;
+  color: var(--text);
+  font-size: 12px;
+  text-align: right;
+}
+.with-icon:has(img:not([hidden])) input {
+  padding-left: 34px;
+}
+.with-icon img {
+  position: absolute;
+  left: 5px;
+  bottom: 2px;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.stat-table th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+}
+.stat-table tr:first-child th:nth-child(n + 3) {
+  text-align: center;
+}
+.stat-table td {
+  padding: 1px 0 1px 6px;
+}
+.stat-value {
+  width: 40%;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stat-value b {
+  color: var(--muted);
+}
+#match-analysis .stat-table :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 44px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+  text-align: center;
+  text-align-last: center;
+  appearance: textfield;
+}
+.stat-table[data-trained="false"] :is(th, td):nth-child(n + 4) {
+  display: none;
+}
+.iv-source {
+  margin-top: -4px;
+}
+
+/* The rest of both teams */
+.board {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.team-grid {
+  display: grid;
+  grid-template-columns: minmax(44px, 120px) repeat(var(--count), minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.team-grid .head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  font-size: 11px;
+}
+.team-grid .head span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-grid .row {
+  flex-direction: row;
+  gap: 4px;
+}
+.match-cell {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--subtle);
+  font-size: 12px;
+}
+.match-cell span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.match-cell .deal {
+  background: color-mix(in srgb, var(--good) calc(var(--share) * 30%), transparent);
+}
+.match-cell .take {
+  background: color-mix(in srgb, var(--bad) calc(var(--share) * 30%), transparent);
+}
+.match-cell:is(:hover, [aria-pressed="true"]) {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.legend .deal {
+  color: var(--good);
+}
+.legend .take {
+  color: var(--bad);
+}
+.type-defense {
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
-.duel summary {
+.type-defense summary {
   cursor: pointer;
   font-weight: 600;
 }
-.duel details .profiles {
-  margin-top: 12px;
+.type-defense .corners {
+  margin-top: 10px;
 }
 .defenses {
   margin-top: 5px;
@@ -478,54 +621,44 @@
   width: 38px;
   font-size: 12px;
 }
-@container (max-width:495px) {
-  .fighter,
-  .fighter:last-child {
-    flex-direction: column-reverse;
-    padding: 8px 9px;
-    text-align: center;
-    justify-content: center;
-  }
-  .fighter img {
-    height: 94px;
-    width: 90%;
-  }
-  .fighter .typing,
-  .fighter:last-child .typing {
-    justify-content: center;
-  }
-  .fighter strong {
-    margin: 2px 0 6px;
-  }
-  .profiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.assumptions {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
 }
-@container (max-width:321px) {
-  .team-grid {
-    grid-template-columns: 36px repeat(var(--count), minmax(0, 1fr));
-    gap: 2px;
-  }
-  .team-grid .ally span {
-    display: none;
-  }
-  .team-grid .match-cell {
-    font-size: 10px;
-  }
+
+#analysis-generation {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--subtle);
 }
-@media (max-width: 920px) {
-  .analysis-content {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "board" "duel" "bench" "note";
-    grid-template-rows: auto;
-    gap: 16px;
-  }
+#scout-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 10px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--line);
+}
+#scout-fields input {
+  font-size: 13px;
+}
+#match-analysis .battle-select:not(:has(> :not([hidden]))) {
+  display: none;
+}
+#match-analysis .analysis-toolbar:not(:has(.battle-select > :not([hidden]))) #close-analysis {
+  margin-left: auto;
+}
+#opponent-source {
+  max-width: 190px;
+}
+
+@media (max-width: 650px) {
   #match-analysis {
-    width: min(660px, 100% - 22px);
+    width: calc(100% - 22px);
     max-height: calc(100dvh - 22px);
   }
-}
-@media (max-width: 650px) {
   .analysis-toolbar {
     flex-wrap: wrap;
     gap: 6px;
@@ -543,6 +676,16 @@
   #close-analysis {
     margin-left: auto;
   }
+  #opponent-source {
+    max-width: none;
+  }
+  #battle-gen {
+    font-size: 12px;
+    max-width: 95px;
+  }
+  #scout-fields {
+    padding: 8px 12px;
+  }
   .analysis-content {
     padding: 12px;
   }
@@ -550,95 +693,60 @@
     width: 32px;
     height: 32px;
   }
-  .switch-row {
-    font-size: 11px;
+  .teams {
+    gap: 10px;
   }
-}
-
-.outlook {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 12px;
-  text-align: center;
-  padding-top: 10px;
-  overflow-wrap: anywhere;
-}
-.outlook .risk {
-  color: var(--bad);
-}
-.outlook .edge {
-  color: var(--good);
-}
-.duel-stats span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-#match-analysis:has(.scouting) {
-  width: min(710px, 100% - 22px);
-}
-.analysis-content.scouting {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto;
-  grid-template-areas: "board" "duel";
-  padding-bottom: 20px;
-}
-.scouting .fighter:first-child {
-  justify-content: center;
-}
-.scouting .fighter:first-child strong {
-  font-size: 16px;
-}
-.scouting .fighter:first-child small {
-  max-width: 15ch;
-}
-
-#analysis-generation {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-  padding: 3px 7px;
-  border-radius: 5px;
-  background: var(--subtle);
-}
-#scout-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 2fr);
-  gap: 10px;
-  padding: 10px 22px;
-  border-bottom: 1px solid var(--line);
-}
-#scout-fields input {
-  font-size: 13px;
-}
-#match-analysis .battle-select:not(:has(> :not([hidden]))) {
-  display: none;
-}
-#match-analysis .analysis-toolbar:not(:has(.battle-select > :not([hidden]))) #close-analysis {
-  margin-left: auto;
-}
-#opponent-source {
-  max-width: 190px;
-}
-@media (max-width: 650px) {
-  #scout-fields {
-    grid-template-columns: minmax(0, 1fr) 68px;
+  .team button {
+    width: 38px;
+    height: 34px;
+  }
+  .corners {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 28px;
+  }
+  .corner {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+  .fighter,
+  .fighter:last-child {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
     padding: 8px 12px;
-    gap: 5px 10px;
+    text-align: center;
   }
-  #scout-fields label:last-child {
-    grid-column: 1/-1;
+  .fighter > img {
+    width: 136px;
+    height: 112px;
+    margin: -24px 0 0;
   }
-  #opponent-source {
-    max-width: none;
+  .fighter > .sprite {
+    --edge: 2px;
   }
-  #battle-gen {
-    font-size: 12px;
-    max-width: 95px;
+  .fighter strong {
+    font-size: 17px;
+  }
+  .fighter :is(.typing, .extras),
+  .fighter:last-child :is(.typing, .extras) {
+    justify-content: center;
+  }
+  .conditions {
+    justify-content: start;
+  }
+  .team-grid {
+    grid-template-columns: 36px repeat(var(--count), minmax(0, 1fr));
+    gap: 2px;
+  }
+  .team-grid .head span {
+    display: none;
+  }
+  .team-grid img {
+    max-width: 100%;
+  }
+  .match-cell {
+    grid-template-columns: minmax(0, 1fr);
+    height: 38px;
+    font-size: 10px;
   }
 }
 @media (max-height: 520px) {

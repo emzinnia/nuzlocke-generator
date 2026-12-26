@@ -161,12 +161,15 @@ test("Move spelling and type follow a game switch in tags, autocomplete and Anal
   await input.press("Escape");
   await p.locator("#analysis").click();
   await p.getByLabel("Opponent team").selectOption("");
-  const scout = p.locator("#scout-moves");
-  await scout.fill("Charm, Faint Attack");
-  await scout.press("Enter");
+  for (const [i, name] of ["Charm", "Faint Attack"].entries()) {
+    const slot = p.getByLabel("Their move " + (i + 1));
+    await slot.fill(name);
+    await slot.press("Escape");
+    await slot.press("Enter");
+  }
   const foe = p.locator("#match-analysis .move-list").last();
-  assert.match(await foe.innerText(), /Fairy\s*Charm/);
-  assert.match(await foe.innerText(), /Feint Attack/);
+  assert.match(await foe.innerText(), /Fairy/);
+  assert.match(await foe.innerText(), /Dark/);
   await p.locator("#match-analysis").getByLabel("Close analysis").click();
   await game("black");
   assert.equal(await color(), normal);

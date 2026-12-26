@@ -2,6 +2,7 @@ import { moveID, moveName, moveType } from "../move-catalog.ts";
 import { games, hackOf, type Game } from "../games.ts";
 import { hackData } from "../hacks.ts";
 import { Generations, toID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
+import type { Chance, Side, Situation } from "./conditions.ts";
 import { engineFor, type Calculator, type EngineName } from "./engine.ts";
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
@@ -115,7 +116,7 @@ function recorder({ Pokemon }: Calculator) {
       const copy = super.clone();
       Object.assign(copy.rawStats, this.rawStats);
       Object.assign(copy.stats, this.stats);
-      copy.originalCurHP = this.rawStats.hp;
+      copy.originalCurHP = this.originalCurHP;
       copy.ability = this.ability;
       return copy;
     }
@@ -141,8 +142,8 @@ export function megaForme(species: string, item: string | undefined, rules: Rule
   const stone = item && Generations.get(rules.gen).items.get(toID(item))?.megaStone;
   return stone ? Object.entries(stone).find(([base]) => toID(base) === toID(species))?.[1] : undefined;
 }
-// Trainers' IVs aren't listed, so assume the best ones. A real hit may be a little weaker.
-const trainerIV = 31;
+// Trainers from Gen V on, and in the remakes since, have IVs that no open source lists.
+export const unlistedIV = 31;
 export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const d = input.details;
   const gen = engineFor(rules.engine).Generations.get(rules.gen);
@@ -168,7 +169,7 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
     for (const [i, name] of modernStats.entries()) {
       const iv = numeric(d?.[(name + " IV") as keyof Details], 31);
       // Gen II uses DVs. Store them in the calculator's IV representation.
-      ivs[keys[i]] = iv ?? (rules.gen === 2 ? (i === 1 ? 18 : 16) : trainer ? trainerIV : 15);
+      ivs[keys[i]] = iv ?? (rules.gen === 2 ? (i === 1 ? 18 : 16) : trainer ? unlistedIV : 15);
       evs[keys[i]] = numeric(d?.[(name + " EV") as keyof Details], 252) ?? 0;
     }
     if (rules.gen === 2) {
@@ -198,7 +199,10 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
     if (raw) {
       const n = numeric(raw, 999);
       if (!n) model = undefined;
-      else if (model) model.stats[key] = model.rawStats[key] = n;
+      else if (model) {
+        model.stats[key] = model.rawStats[key] = n;
+        if (key === "hp") model.originalCurHP = n;
+      }
       return { value: raw, estimate: false };
     }
     return model
@@ -208,16 +212,29 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   return { model, types, stats };
 }
 
+type Weather = NonNullable<ConstructorParameters<Calculator["Field"]>[0]>["weather"];
+type Terrain = NonNullable<ConstructorParameters<Calculator["Field"]>[0]>["terrain"];
+const sideFor = (side: Side = {}) => ({
+  isSR: side.stealthRock,
+  spikes: side.spikes,
+  isReflect: side.reflect,
+  isLightScreen: side.lightScreen,
+  isAuroraVeil: side.auroraVeil,
+  isTailwind: side.tailwind,
+  isHelpingHand: side.helpingHand,
+});
+
 // Moves whose power is random are rated at their usual one.
 const usualPower: Record<string, number> = { Magnitude: 70, Present: 40 };
-export function laterHit(
+function laterResult(
   attacker: Pokemon | undefined,
   defender: Pokemon | undefined,
   name: string,
   rules: Rules,
+  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs }: Situation,
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
-  const { Move, calculate } = engineFor(rules.engine);
+  const { Move, Field, calculate } = engineFor(rules.engine);
   const gen = attacker.gen;
   const data = calcMove(rules, moveID(name));
   if (!data || data.category === "Status" || data.isZ || data.isMax) return;
@@ -226,12 +243,31 @@ export function laterHit(
     ability: attacker.ability,
     item: attacker.item,
     species: attacker.name,
+    isCrit: crit,
     overrides: usualPower[data.name] ? { basePower: usualPower[data.name] } : data,
   });
-  const result = calculate(gen, attacker, defender, move);
+  const field = new Field({
+    gameType: double ? "Doubles" : "Singles",
+    weather: weather as Weather,
+    terrain: terrain as Terrain,
+    isGravity: gravity,
+    attackerSide: sideFor(mine),
+    defenderSide: sideFor(theirs),
+  });
+  const result = calculate(gen, attacker, defender, move, field);
   const [min, max] = result.range();
   if (!Number.isFinite(min) || !Number.isFinite(max)) return;
   // Zero is only a real answer for a move with a set power, such as an immunity.
   if (!max && data.basePower <= 1) return;
-  return { name, hp: defender.rawStats.hp, min, max };
+  return { result, hit: { name, hp: defender.rawStats.hp, min, max } };
+}
+type Mon = Pokemon | undefined;
+export const laterHit = (attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}) =>
+  laterResult(attacker, defender, name, rules, at)?.hit;
+// How many hits it takes and how likely that is, with hazards, items and weather counted in.
+export function laterChance(attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}): Chance | undefined {
+  const found = laterResult(attacker, defender, name, rules, at);
+  if (!found?.hit.max) return;
+  const { chance, n, text } = found.result.kochance(false);
+  return n ? { n, ...(chance !== undefined && { chance }), text } : undefined;
 }

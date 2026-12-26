@@ -2,16 +2,30 @@
 
 The selected game determines the battle generation and version group. A generation override uses the corresponding generation’s first main-series pair for estimated moves. Missing moves come from level-up tables for the current species, without assuming TMs or earlier evolutions. Recorded moves take precedence.
 
-Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. Their IVs aren't recorded, so from Gen III they count as 31. That can overstate them slightly.
+Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. Their IVs come from `data/games/*/ivs.json` in Gens II–IV, taken from the [pret](https://github.com/pret) disassemblies by `node tools/trainer-ivs.mjs <cache folder>`. A few of Platinum's trainers have IVs the game rolls at random. Nothing open lists the later games' or the Orre games', so those count as 31, the most they could be. Analysis says when it's doing that. Trainers' natures aren't recorded either and count as neutral.
+
+## Trying conditions
+
+Analysis is a calculator. [`src/battle/conditions.ts`](../src/battle/conditions.ts) describes everything a run doesn't record: the field, each side of it, and changes to one Pokémon. It's plain data, shared by the editor and the API, and is never saved to the run.
+
+| Part | What it holds |
+| --- | --- |
+| Field | Weather, terrain, Gravity, Trick Room, critical hits and double battles |
+| Side | Stealth Rock, Spikes, Reflect, Light Screen, Aurora Veil, Tailwind and Helping Hand |
+| Pokémon | HP, status, stat stages, Tera, level, moves, held item, ability, nature, IVs and EVs |
+
+Only what a generation has is offered. Changing a nature, an IV, an EV or a level estimates all of that Pokémon's stats, because recorded ones belong to the old values. A damage range is one hit. The chance to KO also counts hazards, items, status and weather between hits. Changes to the opponents and the field last until you pick another fight, and changes to your party until you open another Nuzlocke.
 
 - Gen I uses the Red mechanics in src/red/battle.ts, including one Special stat. Yellow uses its own level-up moves.
 - ROM hacks can bring [their own calculator](rom-hacks.md). It loads the first time a run needs it.
 - Gens II–IX use [Smogon's damage calculator](https://github.com/smogon/damage-calc/tree/master/calc) with standard singles rules. Recorded stats override computed values. Missing stats use 9 Attack DV and 8 other DVs for Gen II, or 15 IVs from Gen III, with zero EVs unless supplied. Gen II uses one Special DV and training value. Enter IVs on the 0–31 scale. A recorded ability, held item or nature is used when supported. No ability is assumed.
-- Damage is for one use of a move from full health. A move that hits 2–5 times counts as three hits, and Magnitude as its usual 70 power. The preview doesn't simulate battle history, weather, field effects, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated. The coverage grid shows type interactions separately from ability and item effects.
+- Damage is for one use of a move. A move that hits 2–5 times counts as three hits, and Magnitude as its usual 70 power. The preview doesn't simulate battle history, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated.
+
+Double battles weaken screens and moves that hit both foes, by half in Gen III and a quarter after. The fights in [`src/battle/doubles.ts`](../src/battle/doubles.ts) start that way. Analysis still compares one Pokémon on each side at a time, so it doesn't add up two attackers or work out abilities and moves a partner brings.
 
 ## The plan
 
-`src/battle/plan.ts` races each party member against each opponent. Both start at full health and use their strongest hit. The player gets the lowest damage roll and the opponent the highest, and a Speed tie counts as slower.
+The API also returns a plan. The editor leaves the conclusions to the player. `src/battle/plan.ts` races each party member against each opponent. Both start from the health they have and use their strongest hit. The player gets the lowest damage roll and the opponent the highest, and a Speed tie counts as slower.
 
 | Result | Meaning |
 | --- | --- |
@@ -21,7 +35,7 @@ Trainers use the moves, abilities and held items they have in the game, from `da
 | `unknown` | Might win, but some of the opponent's damage can't be worked out, such as against a type the game doesn't have |
 | `loses` | Doesn't win within 10 hits, or has no rated attack |
 
-Sturdy and Focus Sash survive one hit. Choice Scarf and Iron Ball change Speed. Critical hits, status, stat changes, weather, accuracy, priority, switching and healing aren't modeled, so treat a safe result as advice.
+Sturdy and Focus Sash survive one hit. Items, paralysis, stat stages, Tailwind, Trick Room and weather abilities change who goes first. Hazards, damage between turns, accuracy, priority, switching and healing aren't modeled, so treat a safe result as advice.
 
 Opponents nobody beats are threats. The plan then checks living Pokémon in boxes and suggests up to three that beat a threat, trained to the party's highest level. One with recorded stats stays at its own level.
 

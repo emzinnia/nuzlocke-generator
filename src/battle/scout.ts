@@ -1,11 +1,11 @@
-import { moveChoices, moveID } from "../move-catalog.ts";
-import { Generations, toID } from "@smogon/calc";
+import { Generations } from "@smogon/calc";
+import { tweaked, type Tweak } from "./conditions.ts";
 import { battleRules, type Gen } from "./generations.ts";
 import { games, genName, generations } from "../games.ts";
 import { autocomplete } from "../ui/autocomplete.ts";
 import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokemon.ts";
 import { artFor } from "../appearance.ts";
-import { combatant } from "../red/battle.ts";
+import { combatant, standing } from "../red/battle.ts";
 import type { Run } from "../run.ts";
 import { isGuided } from "../journey.ts";
 import names from "../../data/core/pokemon.json" with { type: "json" };
@@ -18,7 +18,6 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   const fields = dialog.querySelector<HTMLElement>("#scout-fields")!;
   const species = dialog.querySelector<HTMLInputElement>("#scout-species")!;
   const level = dialog.querySelector<HTMLInputElement>("#scout-level")!;
-  const moves = dialog.querySelector<HTMLInputElement>("#scout-moves")!;
   const boxTeams = new Map<string, Run["members"]>();
   const catalog = new Map(names.map((n) => [searchKey(n), n]));
   let run: Run;
@@ -48,15 +47,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
       return { value, icon: artFor(value).icon };
     }),
   );
-  autocomplete(
-    moves,
-    () =>
-      moveChoices(rules.gen, rules.za).filter((m) =>
-        Generations.get(rules.gen).moves.get(toID(moveID(m.value))),
-      ),
-    true,
-  );
-  for (const field of [species, level, moves]) {
+  for (const field of [species, level]) {
     field.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) field.blur();
     });
@@ -80,7 +71,6 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
         key = nextKey;
         species.value = "Pikachu";
         level.value = String(partyMembers(run.members)[0]?.level ?? 5);
-        moves.value = "";
         source.value = "";
       }
       generation.hidden = !run.customGame;
@@ -111,25 +101,19 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
     source.value = boxTeams.has(previous) || (guided && previous === story) ? previous : "";
     fields.hidden = !!source.value;
   }
-  function team() {
+  function team(tweaks: Record<string, Tweak> = {}) {
     const box = boxTeams.get(source.value);
     fields.hidden = !!box;
-    if (box) return box.map((m) => combatant(m, false, rules));
-    return [
-      combatant(
-        {
-          species: species.value,
-          level: Number(level.value),
-          details: { extraMoves: moves.value },
-        },
-        false,
-        rules,
-      ),
-    ];
+    const list: Pick<Run["members"][number], "species" | "level" | "details">[] = box ?? [{ species: species.value, level: Number(level.value) }];
+    return list.map((m, i) => standing(combatant(tweaked(m, tweaks[i]), false, rules), tweaks[i]));
   }
   return {
     update,
     team,
+    // Who is being fought, apart from a level.
+    get opponent() {
+      return source.value || species.value;
+    },
     get story() {
       return source.value === story;
     },

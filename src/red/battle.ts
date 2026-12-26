@@ -7,12 +7,14 @@ import {
   megaForme,
   levelMoves,
   laterHit,
+  laterChance,
   typeFactor,
   modernStats,
   type Rules,
   type Gen,
 } from "../battle/generations.ts";
 import { setsAt } from "../battle/sets.ts";
+import { boostFactor, tweaked, type Chance, type Situation, type Standing, type Tweak } from "../battle/conditions.ts";
 import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
@@ -120,8 +122,24 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
     estimatedMoves: !trainer && !recorded.length && moves.length > 0,
   };
 }
-export type Combatant = ReturnType<typeof combatant>;
-export function opponentTeam(step: string, starter: string, game: Game = "red") {
+export type Combatant = ReturnType<typeof combatant> & { standing?: Standing };
+// Give a Pokémon its health, status and stat changes for the damage that follows.
+export function standing(mon: Combatant, { hp, status, boosts, tera }: Standing = {}): Combatant {
+  if (hp === undefined && !status && !boosts && !tera) return mon;
+  const { model } = mon;
+  if (model) {
+    if (hp !== undefined) model.originalCurHP = Math.max(1, Math.round((model.rawStats.hp * hp) / 100));
+    if (status) model.status = status;
+    if (status === "tox") model.toxicCounter = 1;
+    if (tera) model.teraType = tera as typeof model.teraType;
+    for (const [stat, stage] of Object.entries(boosts ?? {})) model.boosts[stat.toLowerCase() as "atk"] = stage;
+  }
+  // Stellar changes attacks alone.
+  return { ...mon, ...(tera && tera !== "Stellar" && { types: [tera] }), standing: { hp, status, boosts, tera } };
+}
+// Whether the opponent's IVs are a stand-in, because nothing lists the real ones.
+export const unlistedIVs = (mon: Combatant) => mon.rules.gen >= 3 && !mon.details?.["HP IV"];
+export function opponentTeam(step: string, starter: string, game: Game = "red", tweaks: Record<string, Tweak> = {}) {
   // Blue and Green share Red's trainers, whose moves follow their levels apart from one each.
   const kanto = game === "red" || game === "blue" || game === "green";
   const rules = battleRules(game);
@@ -140,16 +158,15 @@ export function opponentTeam(step: string, starter: string, game: Game = "red") 
       ...spread(evs, "EV"),
       ...Object.fromEntries(moves.map((name, slot) => ["move" + (slot + 1), name])),
     };
+    const tweak = tweaks[i];
+    const entry = tweaked({ ...input, ...(Object.keys(details).length && { details }) }, tweak);
+    const held = entry.details?.item;
     const mon = combatant(
-      {
-        ...input,
-        ...(Object.keys(details).length && { details }),
-        forme: forme ?? (rules.gen > 5 ? megaForme(input.species, item, rules) : undefined),
-      },
+      { ...entry, forme: (held === item ? forme : undefined) ?? (rules.gen > 5 ? megaForme(input.species, held, rules) : undefined) },
       true,
       rules,
     );
-    if (!kanto) return mon;
+    if (!kanto || tweak?.moves) return standing(mon, tweak);
     const special =
       step === "Champion"
         ? i === 0
@@ -159,7 +176,7 @@ export function opponentTeam(step: string, starter: string, game: Game = "red") 
           ? specialMoves[step][1]
           : undefined;
     if (special) mon.moves[2] = special;
-    return mon;
+    return standing(mon, tweak);
   });
 }
 export function coverage(attacker: Combatant, defender: Combatant) {
@@ -184,11 +201,11 @@ const fixedDamage: Record<string, (level: number) => [number, number]> = {
   psywave: (level) => [1, Math.max(1, Math.floor(level * 1.5) - 1)],
 };
 
-// One unmodified, non-critical hit. Red applies each type in chart order,
+// One hit. Red applies each type in chart order,
 // truncating after every operation, before rolling 217–255 for damage.
-export function hitRange(attacker: Combatant, defender: Combatant, name: string) {
+export function hitRange(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
   if (attacker.rules.gen !== defender.rules.gen) return;
-  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules);
+  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules, at);
   const move = moveInfo(name, attacker.rules);
   const fixed = move && fixedDamage[moveID(move.name)]?.(attacker.level);
   const health = Number(defender.stats[0].value);
@@ -199,6 +216,14 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string)
   let defense = Number(defender.stats[physical ? 2 : 4].value);
   const hp = Number(defender.stats[0].value);
   if (![attack, defense, hp].every((n) => Number.isInteger(n) && n > 0 && n <= 999)) return;
+  // A critical hit doubles the level and ignores stat changes, burns and screens.
+  if (!at.crit) {
+    const changed = (n: number, stage?: number) => Math.min(999, Math.max(1, Math.floor(n * boostFactor(stage))));
+    attack = changed(attack, attacker.standing?.boosts?.[physical ? "Atk" : "SpA"]);
+    defense = changed(defense, defender.standing?.boosts?.[physical ? "Def" : "SpA"]);
+    if (physical && attacker.standing?.status === "brn") attack = Math.max(1, Math.floor(attack / 2));
+    if (physical ? at.defender?.reflect : at.defender?.lightScreen) defense *= 2;
+  }
   if (attack > 255 || defense > 255) {
     attack = Math.max(1, Math.floor(attack / 4));
     defense = Math.floor(defense / 4);
@@ -206,7 +231,7 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string)
   }
   if (move.name === "Explosion" || moveID(move.name) === "selfdestruct")
     defense = Math.max(1, Math.floor(defense / 2));
-  const level = Math.floor((2 * attacker.level) / 5) + 2;
+  const level = Math.floor((2 * attacker.level * (at.crit ? 2 : 1)) / 5) + 2;
   let max = Math.min(997, Math.floor((level * move.power * attack) / defense / 50)) + 2;
   if (attacker.types.includes(move.type)) max += Math.floor(max / 2);
   for (const [type, factor] of Object.entries(chart[move.type])) {
@@ -215,10 +240,36 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string)
   return { name, hp, min: max < 2 ? max : Math.floor((max * 217) / 255), max };
 }
 
-export function strongestHit(attacker: Combatant, defender: Combatant) {
+// Hits to knock the defender out from the health it has, and how likely that many are to do it.
+export function koChance(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}): Chance | undefined {
+  if (attacker.rules.gen !== defender.rules.gen) return;
+  if (attacker.rules.gen !== 1) return laterChance(attacker.model, defender.model, name, attacker.rules, at);
+  const hit = hitRange(attacker, defender, name, at);
+  if (!hit?.max) return;
+  const health = currentHP(defender, hit.hp);
+  const n = Math.ceil(health / hit.max);
+  if (n > 9) return;
+  const label = n === 1 ? "OHKO" : n + "HKO";
+  if (hit.min * n >= health) return { n, chance: 1, text: "guaranteed " + label };
+  if (n > 4) return { n, text: "possible " + label };
+  // Every roll from 217 to 255 is as likely as any other.
+  const rolls = hit.min === Math.floor((hit.max * 217) / 255) ? Array.from({ length: 39 }, (_, i) => Math.floor((hit.max * (217 + i)) / 255)) : Array.from({ length: hit.max - hit.min + 1 }, (_, i) => hit.min + i);
+  let totals = new Map([[0, 1]]);
+  for (let i = 0; i < n; i++) {
+    const next = new Map<number, number>();
+    for (const [sum, odds] of totals)
+      for (const roll of rolls) next.set(Math.min(health, sum + roll), (next.get(Math.min(health, sum + roll)) ?? 0) + odds / rolls.length);
+    totals = next;
+  }
+  const chance = totals.get(health) ?? 0;
+  return { n, chance, text: Math.max(0.1, Math.min(99.9, Math.round(chance * 1000) / 10)) + "% chance to " + label };
+}
+export const currentHP = (mon: Combatant, max: number) => Math.max(1, Math.round((max * (mon.standing?.hp ?? 100)) / 100));
+
+export function strongestHit(attacker: Combatant, defender: Combatant, at: Situation = {}) {
   let best: ReturnType<typeof hitRange>;
   for (const name of attacker.moves) {
-    const hit = hitRange(attacker, defender, name);
+    const hit = hitRange(attacker, defender, name, at);
     if (hit && (!best || hit.max > best.max)) best = hit;
   }
   return best;

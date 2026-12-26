@@ -1,5 +1,16 @@
 export const releases = [
   {
+    version: "2.0.0-beta.97",
+    notes: [
+      "Battle analysis is now a damage calculator. Set weather, terrain, hazards, screens, Trick Room and critical hits, and see every number change.",
+      "Try a different item, ability, nature, move, status, HP, stat stage, IV or EV on either Pokémon. Nothing you try changes your Nuzlocke.",
+      "Tate & Liza and other double battles use double battle rules, and you can switch any fight to one.",
+      "Each move shows its damage on the other Pokémon's health bar, its chance to KO, and what it did before your changes.",
+      "Trainers in Gens II to IV have their real IVs instead of perfect ones. For later games, analysis says when it's guessing.",
+      "Sprites with a white outline replace the artwork, and the written verdict is gone. How to win is up to you.",
+    ],
+  },
+  {
     version: "2.0.0-beta.96",
     notes: [
       "The Pokémon tab shows one scrollbar instead of two side by side. Your boxes fade at the edge when there's more to scroll to.",

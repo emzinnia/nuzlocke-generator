@@ -12,6 +12,7 @@ mkdirSync(out, { recursive: true });
 // module can't.
 const entry = `
 export { calculate, Pokemon, Move } from ${JSON.stringify(from + "/adaptable.ts")};
+export { Field } from ${JSON.stringify(from + "/field.ts")};
 export { Generations } from ${JSON.stringify(from + "/data/index.ts")};
 export { toID } from ${JSON.stringify(from + "/util.ts")};
 `;
