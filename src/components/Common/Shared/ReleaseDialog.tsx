@@ -11,6 +11,7 @@ import {
 } from "utils";
 import ReactMarkdown from "react-markdown";
 import useSwr from "swr";
+import { ReleaseSnow } from "./ReleaseSnow";
 
 const pokemonIcon = (name: string) =>
     getAssetUrl(`icons/pokemon/regular/${name}.png`);
@@ -155,6 +156,12 @@ export function ReleaseDialog(props: ReleaseDialogProps) {
             icon="document"
             title={`Release Notes ${version}`}
             className={`release-dialog ${props.style.editorDarkMode ? Classes.DARK : ""}`}
+            // Snow lives in the backdrop so it falls behind the notes and clears on close.
+            backdropProps={
+                patchlessVersion === "1.27"
+                    ? { children: <ReleaseSnow /> }
+                    : undefined
+            }
         >
             <div className={Classes.DIALOG_BODY}>
                 <div className="release-notes-wrapper">
