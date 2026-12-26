@@ -18,6 +18,16 @@ export function bench(run: Run) {
   return groups;
 }
 
+// What to call a group: the player's own name for its box. A plain word covers several boxes.
+const plainNames = { champs: "Champs", boxed: "Boxed", fallen: "Dead" };
+export function groupName(run: Run, kind: keyof ReturnType<typeof bench>, members = bench(run)[kind]) {
+  const role = run.boxes.filter((b) => (kind === "fallen" ? isDead(b) : kind === "champs" ? isChamps(b) : true));
+  const used = new Set(members.map((m) => m.box ?? "0"));
+  const named = role.filter((b) => used.has(b.id));
+  const from = named.length ? named : kind === "fallen" ? role : [];
+  return from.length === 1 ? from[0].name : plainNames[kind];
+}
+
 // Every box with someone in it, in box order. The fallen have a list of their own.
 export function storedBoxes(run: Run) {
   const { champs, boxed } = bench(run);
@@ -46,14 +56,15 @@ export function benchGroups(run: Run, { boxes = false, fallen: listed = false } 
   const { champs, boxed, fallen } = bench(run);
   const groups = (
     [
-      ["Champs", boxes ? [] : champs, false],
-      ["Boxed", boxes ? [] : boxed, false],
-      ["Fallen", listed ? [] : fallen, true],
+      ["champs", boxes ? [] : champs, false],
+      ["boxed", boxes ? [] : boxed, false],
+      ["fallen", listed ? [] : fallen, true],
     ] as const
   ).filter(([, list]) => list.length);
   const limit = [18, 18, 10, 6][groups.length];
-  return groups.map(([name, list, gray]) => ({
-    name,
+  return groups.map(([kind, list, gray]) => ({
+    kind,
+    name: groupName(run, kind, list),
     gray,
     members: list.slice(0, limit),
     more: Math.max(0, list.length - limit),

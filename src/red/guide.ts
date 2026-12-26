@@ -8,6 +8,7 @@ import {
   completes,
   defaultVariant,
   isGuided,
+  isCarriedDeath,
   journeyFor,
   levelCap,
   maxCause,
@@ -26,7 +27,7 @@ import { games, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
-import { isChamps } from "../box.ts";
+import { carriedOver } from "../areas.ts";
 import { wonGame } from "../next-game.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
@@ -243,12 +244,13 @@ export function journeyGuide(
       // With the dupes clause, a family already in the run is grayed out. It
       // can still be caught after a warning, for house rules or past mistakes.
       const dupes = step !== "Starter" && (run.rules ?? classicRules).enabled.includes("dupes");
-      // Champs come from earlier games and count only under the Champs subclause.
+      // Champs come from earlier games and count only under the Champs subclause. So do the
+      // fallen brought along from those games.
       const rules = (run.rules ?? classicRules).enabled;
-      const champs = new Set(rules.includes("dupeChamps") ? [] : run.boxes.filter(isChamps).map((b) => b.id));
+      const carried = carriedOver(run);
       const owned = new Map(
         run.members
-          .filter((m) => m.slot || !champs.has(m.box ?? "0"))
+          .filter((m) => rules.includes("dupeChamps") || !carried(m))
           .map((m) => [familyRoot(m.species), m.species]),
       );
       for (const [species, levels] of Object.entries(options[method])) {
@@ -517,7 +519,7 @@ export function journeyGuide(
     const history = get("journey-log");
     history.ariaLabel = games[run.game].name + " journey";
     history.replaceChildren();
-    for (const e of log.slice().reverse()) {
+    for (const e of log.filter((e) => !isCarriedDeath(e)).reverse()) {
       const item = document.createElement("div");
       item.role = "listitem";
       const title = text("button", e.step);

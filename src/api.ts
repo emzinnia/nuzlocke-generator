@@ -3,10 +3,10 @@ import { createRun, validChange, conflicts, maxRoster, type Change, type Create 
 import { moveBase, movePatch } from "./moves.ts";
 import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
-import { asChamp, survivors } from "./next-game.ts";
+import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.ts";
 import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
-import { journeyFor, splitForm, type Entry } from "./journey.ts";
+import { journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
@@ -217,21 +217,26 @@ export function newRun(input: unknown) {
 }
 
 // The next game of a Generationlocke, as a run of its own. The chosen survivors move to its
-// Champs box and the rules come along. The finished run stays as it was.
+// Champs box, any chosen fallen to its Dead box, and the rules come along. The finished run stays as it was.
 export function nextRun(run: Run, input: unknown) {
   object(input, actions.next);
   const { members, ...options } = input;
   if (options.game === undefined) throw new ApiError("Choose the next game.", 422);
-  const { champs, team: party, boxed } = survivors(run);
-  const able = [...champs, ...party, ...boxed];
+  const { champs, team: party, boxed, fallen, remembers } = travelers(run);
+  const living = [...champs, ...party, ...boxed];
+  const able = [...living, ...fallen];
   if (
     members !== undefined &&
     (!Array.isArray(members) ||
       new Set(members).size !== members.length ||
       !members.every((id) => able.some((m) => m.id === id)))
   )
-    throw new ApiError("Choose living Pokémon from this run, each once.", 422);
-  const chosen = members ? able.filter((m) => members.includes(m.id)) : [...champs, ...party];
+    throw new ApiError("Choose Pokémon from this run, each once.", 422);
+  const chosen = new Set(
+    members ?? [...champs, ...party, ...(remembers ? fallen : [])].map((m) => m.id),
+  );
+  const winners = living.filter((m) => chosen.has(m.id));
+  const lost = fallen.filter((m) => chosen.has(m.id));
   const trainer = trainerIdentity(run.trainer);
   const change = newRun({
     // Strict mode carries over unless set, and isn't available in a custom game.
@@ -241,13 +246,16 @@ export function nextRun(run: Run, input: unknown) {
     ...(run.rules && { rules: structuredClone(run.rules) }),
     ...(trainer && { trainer }),
   });
-  const id = crypto.randomUUID();
   const copy = change.copy!;
-  copy.boxes = [
-    { id: "0", name: "Box 1" },
-    { id, name: "Champs", style: { background: "stars", inheritFrom: "Champs" } },
-  ];
-  copy.members.push(...chosen.map((m) => asChamp(run, m, id)));
+  const homes = nextBoxes(run);
+  copy.boxes = homes.boxes(lost.length > 0);
+  copy.members.push(...winners.map((m) => carried(run, m, homes.champ(m))));
+  if (lost.length) {
+    copy.members.push(...lost.map((m) => asFallen(run, m, homes.lost(m))));
+    const log = copy.journal ?? [];
+    // Half the log stays free for the new game.
+    copy.journal = [...deathsOf(run, lost, maxEntries / 2), ...log];
+  }
   return checked(change);
 }
 

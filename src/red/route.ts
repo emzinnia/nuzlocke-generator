@@ -1,7 +1,7 @@
 import "./route.css";
 import { displayMember } from "../game-schema.ts";
 import { games, type Game } from "../games.ts";
-import { awardAt, awardName, journeyFor, levelCap, topLevel, type Journey } from "../journey.ts";
+import { awardAt, awardName, isCarriedDeath, journeyFor, levelCap, topLevel, type Journey } from "../journey.ts";
 import { routeOf, travelled, type Chapter, type Route, type Travelled } from "../route.ts";
 import type { Run } from "../run.ts";
 import { awardIcon, sprite, text } from "./icons.ts";
@@ -236,7 +236,7 @@ export function routeView(jump: (step: string) => void, portrait: (game: Game, s
     document.getElementById("map-summary")!.textContent = [
       count(log.filter((e) => e.kind === "catch").length, "catch", "catches"),
       count(log.filter((e) => e.kind === "win").length, "win", "wins"),
-      count(new Set(log.flatMap((e) => e.deaths ?? [])).size, "death", "deaths"),
+      count(new Set(log.flatMap((e) => (isCarriedDeath(e) ? [] : (e.deaths ?? [])))).size, "death", "deaths"),
     ].join(" · ");
     scroll.replaceChildren(
       ...route.chapters.map((chapter, i) => {

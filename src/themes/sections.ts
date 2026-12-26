@@ -1,4 +1,4 @@
-import { lostMembers, storedBoxes } from "../bench.ts";
+import { groupName, lostMembers, storedBoxes } from "../bench.ts";
 import { benchIcons, type BenchIcon } from "../bench-icons.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { awardIcon, checkpointIcon } from "../red/icons.ts";
@@ -65,7 +65,7 @@ async function fallen(run: Run) {
   const rows = lost.map(({ step, cause }, i) =>
     stored(icons[i], [`Lv. ${icons[i].member.level}`, step, cause].filter(Boolean).map((text) => `<span>${xml(text!)}</span>`).join("")),
   );
-  return `<div class="fallen"><div class="section-title">Fallen <span>${lost.length}</span></div><div class="stored">${rows.join("")}</div></div>`;
+  return `<div class="fallen"><div class="section-title">${xml(groupName(run, "fallen"))} <span>${lost.length}</span></div><div class="stored">${rows.join("")}</div></div>`;
 }
 const stored = ({ member, src, width, height }: BenchIcon, facts: string) =>
   `<div class="stored-pokemon" data-member="${xml(member.id)}" data-species="${xml(member.species)}"><i><img class="bench-sprite" alt="" src="${xml(src)}" style="width:${width}px;height:${height}px"/></i><div><b>${xml(member.name || member.species)}</b>${facts}</div></div>`;

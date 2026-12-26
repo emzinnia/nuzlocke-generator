@@ -90,7 +90,7 @@ test("boxes and the fallen are drawn in full, and follow edits to anyone in them
   await set("Rattata", "level", 16);
   const leveled = await hash();
   assert.notEqual(leveled, boxes);
-  await box("Fallen").check();
+  await box("Dead").check();
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().current.sections), ["boxes", "fallen"]);
   const both = await hash();
   assert.notEqual(both, leveled);
@@ -107,5 +107,5 @@ test("boxes and the fallen are drawn in full, and follow edits to anyone in them
   await box("Boxes").check();
   assert.equal(await hash(), crowded);
   await box("Boxes").uncheck();
-  await box("Fallen").uncheck();
+  await box("Dead").uncheck();
 });

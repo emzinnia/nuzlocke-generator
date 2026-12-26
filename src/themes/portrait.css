@@ -164,6 +164,10 @@
   padding-bottom: 8px;
 }
 .bench-label {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-right: 4px;
 }
 .bench-sprite {

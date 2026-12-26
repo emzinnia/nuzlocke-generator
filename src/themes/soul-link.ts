@@ -1,4 +1,5 @@
 import { artFor } from "../appearance.ts";
+import { groupName } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
 import { gameName } from "../games.ts";
 import { duoFallen, duoRows, duoSwapped, fallen } from "../links.ts";
@@ -60,7 +61,7 @@ export async function duoMarkup(
     }),
   );
   const strips = await Promise.all(
-    lost.map(async (list) => {
+    lost.map(async (list, i) => {
       const icons = await benchIcons(list.slice(0, fallenLimit), true);
       const more = list.length - icons.length;
       return (
@@ -68,7 +69,7 @@ export async function duoMarkup(
           .map((i) => `<img class="bench-sprite" data-member="${xml(i.member.id)}" alt="${xml(i.member.name)}" src="${xml(i.src)}" style="width:${i.width}px;height:${i.height}px"/>`)
           .join("") +
         (more > 0 ? `<span>+${more}</span>` : "") +
-        (list.length ? `<span class="bench-label">Fallen</span>` : "")
+        (list.length ? `<span class="bench-label">${xml(groupName(i ? other : run, "fallen"))}</span>` : "")
       );
     }),
   );

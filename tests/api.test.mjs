@@ -615,9 +615,22 @@ test("the next game of a Generationlocke takes the living team along as Champs",
   });
   assert.deepEqual(hack.members.map((m) => m.details), [{ origin: "Emerald", notes: "Old friend" }]);
   assert.deepEqual([hack.title, hack.strict], ["Leg 2", undefined]);
+  // The fallen come only when asked, and from then on by default.
+  const cause = "Rock Throw";
+  await send({ action: "set", member: fallen, field: "cause", value: cause });
+  const { run: memorial } = await client.command(run, { action: "next", game: "black", starter: "Snivy", members: [starter, fallen] });
+  const lost = memorial.members.find((m) => m.id === fallen);
+  assert.equal(memorial.boxes.find((b) => b.id === lost.box).name, "Dead");
+  assert.deepEqual(lost.details, { origin: "HeartGold", extra: "Died at: Falkner, HeartGold" });
+  assert.deepEqual(memorial.journal.find((e) => e.kind === "death"), { id: fallen, step: "Dead", kind: "death", deaths: [fallen], causes: { [fallen]: cause } });
+  assert.equal((await client.guide(memorial.id)).nextBoss, "Chili");
+  const { run: later } = await client.command(memorial, { action: "next", game: "x", strict: false });
+  assert.deepEqual(later.members.map((m) => m.species), ["Cyndaquil", "Snivy", "Geodude"]);
+  assert.deepEqual(later.members.at(-1).details, lost.details);
+  assert.equal(later.journal[0].causes[fallen], cause);
   const path = "/runs/" + run.id + "/commands";
   const { revision } = run;
-  for (const input of [{}, { game: "black", members: [fallen] }, { game: "black", members: [boxed, boxed] }, { game: "black", members: "all" }, { game: "nope" }])
+  for (const input of [{}, { game: "black", members: ["nobody"] }, { game: "black", members: [boxed, boxed] }, { game: "black", members: "all" }, { game: "nope" }])
     await post(path, { revision, action: "next", ...input }, 422);
   await post(path, { revision, action: "next", game: "black", guided: true }, 400);
 });
