@@ -104,6 +104,34 @@
   overflow: auto;
   scrollbar-width: thin;
 }
+/* The panel around the boxes has a scrollbar of its own, so theirs would sit right beside it.
+   Edges fade instead wherever there is more to scroll to. */
+#details #picker {
+  scrollbar-width: none;
+}
+@property --above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes more-boxes {
+  from { --above: 0px; --below: 28px; }
+  10% { --above: 28px; }
+  90% { --below: 28px; }
+  to { --above: 28px; --below: 0px; }
+}
+@supports (animation-timeline: scroll()) {
+  #details #picker {
+    mask-image: linear-gradient(transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
+    animation: more-boxes linear both;
+    animation-timeline: scroll(self);
+  }
+}
 #picker [data-location] + [data-location] {
   margin-top: 8px;
 }

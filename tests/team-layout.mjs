@@ -11,6 +11,8 @@ test("boxes divider adjusts the picker height", async (t) => {
   assert.equal(await p.locator("#picker").evaluate(el => el.offsetHeight), 196);
   await handle.dblclick();
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.boxesHeight()), null);
+  // The panel around the boxes has a scrollbar already.
+  assert.equal(await p.locator("#picker").evaluate(el => getComputedStyle(el).scrollbarWidth), "none");
 });
 
 test("sidebar dividers resize independently, cancel, reset and remember the layout", async (t) => {
