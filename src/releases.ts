@@ -1,5 +1,18 @@
 export const releases = [
   {
+    version: "2.0.0-beta.98",
+    notes: [
+      "Stat stages sit above each Pokémon's attacks. Click +2 Atk on Swords Dance to use it, and see what Brick Break does next.",
+      "Analysis uses the whole width of a big screen, with each side in its own column.",
+      "Weather, hazards and screens fold away under Field conditions. Anything you switch on stays in sight.",
+      "Double battles in analysis show two Pokémon on each side. Click the smaller one to look at it, or pick someone else from the team to swap them in.",
+      "This turn lists all four in the order they move. Choose each one's move and target, and see the combined damage and chance to faint.",
+      "Surf, Earthquake and other spread moves hit everyone they should, partners included.",
+      "Partners' abilities count, such as Lightning Rod, Storm Drain and Friend Guard.",
+      "Found a wrong number? A link at the bottom of analysis starts a bug report with the matchup filled in.",
+    ],
+  },
+  {
     version: "2.0.0-beta.97",
     notes: [
       "Battle analysis is now a damage calculator. Set weather, terrain, hazards, screens, Trick Room and critical hits, and see every number change.",

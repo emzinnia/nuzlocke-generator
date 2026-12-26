@@ -21,7 +21,13 @@ Only what a generation has is offered. Changing a nature, an IV, an EV or a leve
 - Gens II–IX use [Smogon's damage calculator](https://github.com/smogon/damage-calc/tree/master/calc) with standard singles rules. Recorded stats override computed values. Missing stats use 9 Attack DV and 8 other DVs for Gen II, or 15 IVs from Gen III, with zero EVs unless supplied. Gen II uses one Special DV and training value. Enter IVs on the 0–31 scale. A recorded ability, held item or nature is used when supported. No ability is assumed.
 - Damage is for one use of a move. A move that hits 2–5 times counts as three hits, and Magnitude as its usual 70 power. The preview doesn't simulate battle history, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated.
 
-Double battles weaken screens and moves that hit both foes, by half in Gen III and a quarter after. The fights in [`src/battle/doubles.ts`](../src/battle/doubles.ts) start that way. Analysis still compares one Pokémon on each side at a time, so it doesn't add up two attackers or work out abilities and moves a partner brings.
+Moves that always change stats, listed in [`src/battle/stages.ts`](../src/battle/stages.ts), can be used from the move list to apply their stages. Contrary, Simple, Clear Body, White Smoke and Full Metal Body count. A chance to change a stat isn't applied.
+
+Double battles weaken screens and moves that hit both foes, by half in Gen III and a quarter after. The fights in [`src/battle/doubles.ts`](../src/battle/doubles.ts) start that way.
+
+[`src/battle/turn.ts`](../src/battle/turn.ts) plays one turn with two out on each side. Each Pokémon uses the move and target it's given, or its strongest move against the first target. Priority goes first, then Speed. The chance to faint combines every pair of damage rolls. A Pokémon that's certain to faint before its move doesn't make it. A partner's Lightning Rod, Storm Drain, Friend Guard, Battery, Power Spot, Steely Spirit, Flower Gift, auras and Ruin abilities count.
+
+A turn assumes every move lands, and leaves out hazards, damage at the end of the turn, Protect, Follow Me, Wide Guard and berries used up between hits. Use stat stages for Intimidate. A move aimed at a foe that has already fainted isn't turned on the other one, and spread moves keep their reduced damage.
 
 ## The plan
 

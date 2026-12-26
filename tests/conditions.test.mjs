@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { loadEngine } from "../src/battle/engine.ts";
 import { battleRules } from "../src/battle/generations.ts";
 import { fieldOptions, tweaked } from "../src/battle/conditions.ts";
+import { staged, stagesOf } from "../src/battle/stages.ts";
 import { isDouble } from "../src/battle/doubles.ts";
 import { lead } from "../src/battle/plan.ts";
 import { combatant, hitRange, koChance, opponentTeam, standing, unlistedIVs } from "../src/red/battle.ts";
@@ -111,4 +112,20 @@ test("double battles weaken spread moves and screens, and the game's own doubles
   const run = createRun(newRun({ game: "emerald", guided: true }));
   assert.equal(analysis(run, { step: "Tate and Liza" }).double, true);
   assert.equal(analysis(run, { step: "Tate and Liza", conditions: { field: { double: false } } }).double, false);
+});
+
+test("moves change the stages their generation says", async () => {
+  await Promise.all(["red", "platinum", "scarlet"].map(loadEngine));
+  const of = (game, move, user = {}, foe = {}) => stagesOf(move, mon(game, "Gyarados", {}, user), mon(game, "Snorlax", {}, foe));
+  assert.deepEqual(of("platinum", "Swords Dance"), { self: { Atk: 2 } });
+  assert.deepEqual(of("red", "Amnesia"), { self: { SpA: 2 } });
+  assert.deepEqual(of("platinum", "Growth"), { self: { SpA: 1 } });
+  assert.deepEqual(of("scarlet", "Growth"), { self: { Atk: 1, SpA: 1 } });
+  assert.deepEqual(of("scarlet", "Shell Smash"), { self: { Atk: 2, SpA: 2, Spe: 2, Def: -1, SpD: -1 } });
+  assert.deepEqual(of("scarlet", "Overheat", { ability: "Contrary" }), { self: { SpA: 2 } });
+  assert.deepEqual(of("platinum", "Screech"), { foe: { Def: -2 } });
+  assert.deepEqual(of("platinum", "Screech", {}, { ability: "Clear Body" }), {});
+  assert.deepEqual(of("platinum", "Rapid Spin"), {});
+  assert.deepEqual(of("platinum", "Waterfall"), {});
+  assert.deepEqual(staged({ Atk: 5 }, { Atk: 2, Def: -1 }), { Atk: 6, Def: -1 });
 });

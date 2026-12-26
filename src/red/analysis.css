@@ -2,7 +2,7 @@
   --good: light-dark(#186640, #8adeaf);
   --bad: light-dark(#9d3829, #ffab9c);
   --control-height: 30px;
-  width: min(1040px, 100% - 40px);
+  width: min(1560px, 100% - 40px);
   max-width: none;
   max-height: calc(100dvh - 40px);
   overflow: hidden;
@@ -74,6 +74,26 @@
 }
 .analysis-content > * {
   flex: none;
+}
+
+/* In one column, the attacks come before the rest of both teams. */
+.middle {
+  display: contents;
+}
+.middle > * {
+  flex: none;
+}
+.board {
+  order: 1;
+}
+.type-defense {
+  order: 2;
+}
+.assumptions {
+  order: 3;
+}
+.disclaimer {
+  order: 4;
 }
 
 /* Who's fighting */
@@ -250,20 +270,49 @@
 }
 
 /* What's in play */
-.conditions,
-.side-conditions {
+.field-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 6px;
 }
+#match-analysis .fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  font-size: 12px;
+}
+.fold::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.fold[aria-expanded="true"]::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+.field-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--subtle);
+}
 .conditions {
-  justify-content: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
 }
-.side-conditions {
-  gap: 4px;
+.conditions > small {
+  width: 58px;
 }
-.side-conditions .condition {
+.condition {
   height: 26px;
   padding-right: 8px;
   gap: 4px;
@@ -321,7 +370,7 @@
   font-size: 12px;
 }
 .conditions .reset:disabled {
-  visibility: hidden;
+  display: none;
 }
 
 /* Each side's attacks and setup */
@@ -352,7 +401,7 @@
 }
 .move-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(90px, 1fr) minmax(0, max-content);
   align-items: center;
   gap: 2px 8px;
   padding: 6px 0;
@@ -377,6 +426,8 @@
 }
 .move-impact {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
   align-items: baseline;
   gap: 6px;
   text-align: right;
@@ -387,8 +438,10 @@
 .move-facts {
   grid-column: 2/-1;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
 }
 .move-facts:empty {
   display: none;
@@ -530,11 +583,164 @@
   text-align-last: center;
   appearance: textfield;
 }
-.stat-table[data-trained="false"] :is(th, td):nth-child(n + 4) {
+.stat-table[data-trained="false"] :is(th, td):nth-child(n + 3) {
   display: none;
 }
 .iv-source {
   margin-top: -4px;
+}
+
+/* Two on each side */
+.team button[data-out="true"] {
+  border-color: var(--selected-line);
+}
+#match-analysis .partner {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 72px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  opacity: 0.85;
+}
+#match-analysis .partner:hover {
+  opacity: 1;
+}
+.partner img {
+  width: 136px;
+  height: 112px;
+  margin: -46px -26px 0;
+}
+.partner .sprite {
+  --edge: 2px;
+}
+.fighter:first-child .partner img {
+  transform: scaleX(-1);
+}
+.fighter:has(.partner) > div {
+  flex: 1;
+}
+.fighter > .partner {
+  order: 1;
+}
+.fighter:has(.partner) > img {
+  order: 2;
+}
+#match-analysis .turn {
+  container-type: inline-size;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.turn-moves {
+  margin: 6px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.turn-moves li {
+  display: grid;
+  grid-template-columns: 48px minmax(80px, 130px) minmax(110px, 170px) 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 0 5px 8px;
+  border-left: 3px solid var(--good);
+}
+.turn-moves li + li {
+  margin-top: 4px;
+}
+.turn-moves li[data-side="opponents"] {
+  border-color: var(--bad);
+}
+:is(.turn-moves li, .toll) > img {
+  width: 48px;
+  height: 40px;
+  margin: -8px 0 0;
+}
+.turn-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 600;
+}
+.turn-name small {
+  display: block;
+}
+#match-analysis .turn-moves select {
+  width: 100%;
+  height: 28px;
+  font-size: 12px;
+}
+.aim {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.aim button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: var(--subtle);
+}
+.aim button[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
+.aim button[aria-pressed="false"] img {
+  opacity: 0.55;
+}
+.aim img {
+  width: 48px;
+  height: 40px;
+  margin: -8px 0 -2px;
+}
+#match-analysis .turn-result {
+  color: var(--text);
+  font-size: 12px;
+}
+.turn-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 28px;
+}
+.turn-totals > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.toll {
+  --type: light-dark(#c8574a, #e07a6c);
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
+  padding: 8px 10px 8px 4px;
+  border-radius: 8px;
+  background: var(--subtle);
+}
+.toll > img {
+  grid-row: span 3;
+}
+.toll > :not(img) {
+  grid-column: 2;
+}
+.toll-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.toll-head b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.toll:is([data-risk="some"], [data-risk="sure"]) b {
+  color: var(--bad);
 }
 
 /* The rest of both teams */
@@ -621,6 +827,66 @@
   width: 38px;
   font-size: 12px;
 }
+.stages {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: center;
+}
+.stepper output {
+  min-width: 22px;
+  padding-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.stepper b {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+}
+.stepper[data-changed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
+#match-analysis .stepper button {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+}
+#match-analysis .stepper button:hover:not(:disabled) {
+  background: var(--hover);
+}
+#match-analysis .use {
+  flex: none;
+  height: 22px;
+  margin: -2px 0;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.disclaimer {
+  margin-top: -8px;
+}
+.disclaimer a {
+  color: inherit;
+  text-decoration: underline;
+}
 .assumptions {
   border-top: 1px solid var(--line);
   padding-top: 10px;
@@ -652,6 +918,57 @@
 }
 #opponent-source {
   max-width: 190px;
+}
+
+/* With room for it, each side keeps its own column and the fight goes between them. */
+@media (min-width: 1240px) {
+  .analysis-content:not(.scouting) {
+    display: grid;
+    grid-template-columns: minmax(310px, 1fr) minmax(480px, 1.55fr) minmax(310px, 1fr);
+    grid-template-rows: repeat(5, max-content);
+    gap: 14px 28px;
+  }
+  .analysis-content:not(.scouting) > :is(.teams, .pair, .assumptions, .disclaimer) {
+    grid-column: 1/-1;
+  }
+  .analysis-content:not(.scouting) > .middle {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+  }
+  .analysis-content:not(.scouting) > .corners {
+    display: contents;
+  }
+  .analysis-content:not(.scouting) .corner {
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-rows: none;
+    align-content: start;
+  }
+  .analysis-content:not(.scouting) .corner[data-side="opponents"] {
+    grid-column: 3;
+  }
+  .fighter {
+    padding-inline: 24px 60px;
+  }
+  .fighter:last-child {
+    padding-inline: 60px 24px;
+  }
+}
+/* Two lines for each move and target when there isn't room for one. */
+@container (max-width: 700px) {
+  .turn-moves .turn-result {
+    grid-column: 2/-1;
+  }
+  .turn-moves li {
+    grid-template-columns: 48px minmax(80px, 1fr) minmax(110px, 170px) 108px;
+  }
+  .turn-totals > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 650px) {
@@ -730,8 +1047,45 @@
   .fighter:last-child :is(.typing, .extras) {
     justify-content: center;
   }
-  .conditions {
+  .field-bar {
     justify-content: start;
+  }
+  .fighter:has(.partner) > div {
+    flex: none;
+  }
+  .fighter > .partner {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: 44px;
+    height: 40px;
+  }
+  .fighter:last-child > .partner {
+    left: auto;
+    right: 6px;
+  }
+  .partner img {
+    width: 68px;
+    height: 56px;
+    margin: -22px -12px 0;
+  }
+  .partner .sprite {
+    --edge: 1px;
+  }
+  .turn-moves li {
+    grid-template-columns: 48px minmax(0, 1fr) 108px;
+  }
+  .turn-name {
+    grid-column: 2/-1;
+  }
+  .turn-moves select {
+    grid-column: 1/3;
+  }
+  .turn-result {
+    grid-column: 1/-1;
+  }
+  .turn-totals {
+    grid-template-columns: minmax(0, 1fr);
   }
   .team-grid {
     grid-template-columns: 36px repeat(var(--count), minmax(0, 1fr));
