@@ -304,3 +304,35 @@ test("selects the link for manual copying when clipboard access is blocked", asy
         ),
     ).toBe(true);
 });
+
+for (const existing of [true, false]) {
+    test(`saving a copy without a save slot ${existing ? "keeps the existing run" : "adds no blank run"}`, async ({ page }) => {
+        const shared = {
+            game: { name: "Crystal", customName: "" },
+            trainer: { name: "Sender" },
+            pokemon: [{ id: "shared", species: "Cyndaquil", status: "Team" }],
+            style: {},
+        };
+        if (existing) {
+            // Runs from before multiple saves have no slot until the editor opens.
+            await page.addInitScript(() => {
+                if (localStorage.getItem("persist:root")) return;
+                localStorage.setItem("persist:root", JSON.stringify({
+                    game: JSON.stringify({ name: "Red", customName: "" }),
+                    trainer: JSON.stringify({ name: "Recipient" }),
+                    pokemon: JSON.stringify([{ id: "mine", species: "Pikachu", status: "Team" }]),
+                }));
+            });
+        }
+        const encoded = deflateSync(Buffer.from(JSON.stringify(shared))).toString("base64url");
+        await page.goto(`/#run=1.${encoded}`);
+        await page.getByRole("button", { name: "Save a Copy" }).click();
+        await expect(page.getByPlaceholder("Trainer Name")).toHaveValue("Sender");
+        await page.reload();
+        await expect(page.getByPlaceholder("Trainer Name")).toHaveValue("Sender");
+        const { entries } = await savedRuns(page);
+        expect(entries.map(({ trainer }) => trainer)).toEqual(
+            existing ? ["Recipient", "Sender"] : ["Sender"],
+        );
+    });
+}

@@ -1,11 +1,13 @@
 import * as React from "react";
 import { Button, Classes, Intent, Spinner } from "@blueprintjs/core";
 import { newNuzlocke, replaceState, updateNuzlocke } from "actions";
+import type { State } from "state";
 import { createDefaultState } from "store";
 import { Provider, useStore } from "store/reactZustand";
 import { createReduxCompatibleZustandStore } from "store/zustandReduxStore";
 import { serializeNuzlockeSaveData } from "utils/nuzlockeJson";
 import { readRunLink } from "utils/runLink";
+import { getRunSnapshot } from "utils/runSnapshot";
 import { listOfTrainers } from "utils/data/listOfTrainers";
 import { Result } from "./Result/Result";
 import "./sharedRun.css";
@@ -43,6 +45,9 @@ function RunPreview({ run }: { run: Run }) {
         </Provider>
     );
 }
+
+const hasRunContent = (state: State) =>
+    JSON.stringify(getRunSnapshot(state)) !== JSON.stringify(getRunSnapshot(createDefaultState()));
 
 interface SharedRunProps {
     hash: string;
@@ -82,6 +87,9 @@ export default function SharedRun({ hash, onClose }: SharedRunProps) {
             dispatch(
                 updateNuzlocke(current.nuzlockes.currentId, serializeNuzlockeSaveData(current)),
             );
+        } else if (hasRunContent(current)) {
+            // The editor normally creates this slot, but a link can open before it ever mounts.
+            dispatch(newNuzlocke(serializeNuzlockeSaveData(current), { isCopy: false }));
         }
         dispatch(replaceState(run));
         dispatch(newNuzlocke(serializeNuzlockeSaveData(getState()), { isCopy: true }));
