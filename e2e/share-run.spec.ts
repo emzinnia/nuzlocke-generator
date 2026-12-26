@@ -336,3 +336,33 @@ for (const existing of [true, false]) {
         );
     });
 }
+
+test("saving a copy in a second tab keeps edits made in the first", async ({ context }) => {
+    const editor = await context.newPage();
+    await editor.goto("/");
+    const name = editor.getByPlaceholder("Trainer Name");
+    await name.fill("Before");
+    await expect.poll(async () => (await savedRuns(editor)).trainer).toBe("Before");
+
+    const shared = {
+        game: { name: "Crystal", customName: "" },
+        trainer: { name: "Sender" },
+        pokemon: [{ id: "shared", species: "Cyndaquil", status: "Team" }],
+        style: {},
+    };
+    const link = await context.newPage();
+    const encoded = deflateSync(Buffer.from(JSON.stringify(shared))).toString("base64url");
+    await link.goto(`/#run=1.${encoded}`);
+    await link.getByRole("button", { name: "Save a Copy" }).waitFor();
+
+    await name.fill("Latest");
+    await expect.poll(async () => (await savedRuns(editor)).trainer).toBe("Latest");
+    await link.getByRole("button", { name: "Save a Copy" }).click();
+
+    // The open editor follows the library instead of overwriting it.
+    await expect(name).toHaveValue("Sender");
+    await name.fill("Renamed copy");
+    await expect.poll(async () => (await savedRuns(editor)).trainer).toBe("Renamed copy");
+    const { entries } = await savedRuns(editor);
+    expect(entries.map(({ trainer }) => trainer)).toEqual(["Latest", "Sender"]);
+});
