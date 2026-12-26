@@ -766,19 +766,48 @@ main[hidden],
   padding: 0;
   margin-bottom: 6px;
 }
+#champs-choices {
+  display: grid;
+  gap: 8px;
+  max-height: min(260px, 34dvh);
+  overflow: auto;
+}
+#champs-choices small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#champs-choices [role="group"] > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+#champs-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 #starters {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 4px;
 }
+#champs-choices button,
 #starters button {
   height: 46px;
   padding: 0;
 }
+#champs-choices [aria-pressed="true"],
 #starters [aria-pressed="true"] {
   border-color: var(--selected-line);
   background: var(--selected);
 }
+#champs-choices [aria-pressed="false"] img {
+  opacity: 0.45;
+}
+#champs-choices img,
 #starters img {
   width: 100%;
   max-width: 48px;

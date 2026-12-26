@@ -4,8 +4,9 @@ import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
-import { fromSave, newRun } from "./api.ts";
+import { fromSave, newRun, nextRun } from "./api.ts";
 import { journeyFor } from "./journey.ts";
+import { survivors } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
@@ -131,7 +132,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = get("#export-run").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
+    get("#save-run").disabled = get("#next-game").disabled = get("#export-run").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();
@@ -240,43 +241,86 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       starters.append(button);
     }
   }
+  // Who goes on as a Champ: past Champs and the winning team, unless changed here.
+  const champs = get("#champs-choices");
+  function champChoices(run: Run) {
+    const { champs: past, team, boxed } = survivors(run);
+    const groups = [
+      ["Earlier Champs", past, true],
+      ["Team", team, true],
+      ["Boxed", boxed, false],
+    ] as const;
+    champs.replaceChildren();
+    for (const [name, members, on] of groups) {
+      if (!members.length) continue;
+      const group = document.createElement("div");
+      group.role = "group";
+      group.ariaLabel = name;
+      const heading = document.createElement("small");
+      heading.textContent = name;
+      const list = document.createElement("div");
+      for (const member of members) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.value = member.id;
+        button.ariaLabel = memberLabel(member);
+        button.dataset.tooltip = "";
+        button.ariaPressed = String(on);
+        button.append(sprite(member.species, member.details));
+        button.onclick = () => (button.ariaPressed = String(button.ariaPressed !== "true"));
+        list.append(button);
+      }
+      group.append(heading, list);
+      champs.append(group);
+    }
+    get("#champs-note").textContent =
+      (champs.childElementCount ? "" : "No living Pokémon to bring. ") +
+      "“" + run.title + "” stays as it is, and the new Nuzlocke keeps its rules.";
+  }
   function edit(
-    mode: "new" | "rename" | "copy" | "delete" | "import",
+    mode: "new" | "next" | "rename" | "copy" | "delete" | "import",
     run?: Run,
     choice: GameChoice = run ?? { game: "red" },
   ) {
     if (!views) return;
     const deleting = mode === "delete";
-    const verb = { new: "New", rename: "Rename", copy: "Copy", delete: "Delete", import: "Import" }[
+    const next = mode === "next";
+    const starting = mode === "new" || next;
+    const verb = { new: "New", next: "Next", rename: "Rename", copy: "Copy", delete: "Delete", import: "Import" }[
       mode
     ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
-    chosen.hidden = mode !== "new";
+    chosen.hidden = !starting;
+    get("#champs-field").hidden = !next;
+    if (next) champChoices(run!);
     const updateGame = () => {
       showGame(chosen, choice);
-      get("#run-form fieldset").hidden = !!choice.customGame;
+      get("#starter-field").hidden = !!choice.customGame;
       if (!choice.customGame) starterChoices(choice.game);
       else starters.replaceChildren();
     };
-    if (mode === "new") {
+    if (starting) {
       updateGame();
       chosen.onclick = () =>
-        pickGame(choice, (next) => {
+        pickGame(choice, (picked) => {
           if (!title.value.trim() || title.value === gameTitle(choice.game, choice.customGame))
-            title.value = gameTitle(next.game, next.customGame);
-          choice = next;
+            title.value = gameTitle(picked.game, picked.customGame);
+          choice = picked;
           updateGame();
         });
     }
-    const creating = mode === "new" || mode === "copy" || mode === "import";
+    const creating = starting || mode === "copy" || mode === "import";
     runFolder.parentElement!.hidden = !creating || !folders.all.length;
-    panel.choices(runFolder, library.open ? panel.current()?.id : undefined);
+    panel.choices(
+      runFolder,
+      next ? folders.containing(run!.id)?.id : library.open ? panel.current()?.id : undefined,
+    );
     title.disabled = deleting;
     get("#run-form label").hidden = deleting;
     title.value =
       mode === "copy"
         ? "Copy of " + run!.title.slice(0, 56)
-        : (run?.title ?? gameTitle(choice.game, choice.customGame));
+        : ((next ? undefined : run?.title) ?? gameTitle(choice.game, choice.customGame));
     if (
       mode === "import" &&
       [...views.values()].some((v) => !v.run.deleted && v.run.title === title.value)
@@ -284,14 +328,14 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       title.value = title.value.slice(0, 53) + " (imported)";
     title.setCustomValidity("");
     title.oninput = () => title.setCustomValidity("");
-    if (mode !== "new") get("#run-form fieldset").hidden = true;
+    if (!starting) get("#starter-field").hidden = true;
     for (const option of starters.children) option.ariaPressed = "false";
     get("#delete-message").hidden = !deleting;
     get("#delete-message").textContent = deleting
       ? "Move “" + run!.title + "” to Trash for everyone? You can restore it later."
       : "";
     const submit = get("#confirm-run");
-    submit.textContent = mode === "new" ? "Create" : mode === "rename" ? "Save" : verb;
+    submit.textContent = starting ? "Create" : mode === "rename" ? "Save" : verb;
     submit.classList.toggle("danger", deleting);
     get("#run-form form").onsubmit = (e) => {
       e.preventDefault();
@@ -304,7 +348,18 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       if (creating) {
         const { game, customGame } = choice;
         const starter = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]");
-        const change = run
+        const change = next
+          ? nextRun(run!, {
+              title: name,
+              game,
+              customGame,
+              ...(starter && { starter: starter.ariaLabel }),
+              members: Array.from(
+                champs.querySelectorAll<HTMLButtonElement>("[aria-pressed=true]"),
+                (b) => b.value,
+              ),
+            })
+          : run
           ? fromSave(run, name)
           : newRun({
               title: name,
@@ -370,6 +425,17 @@ export function manager(client: () => Client, display: (view: View) => void, rec
         dismissMenu();
         pickGame(undefined, (game) => edit("new", undefined, game), (source) => openSave(source, true));
       };
+  function startNext() {
+    const run = views?.get(active)?.run;
+    if (!run || run.deleted) return;
+    dismissMenu();
+    // Use the run as it stands once a game is picked, not when the picker opened.
+    pickGame(undefined, (game) => {
+      const latest = views.get(run.id)?.run;
+      if (latest && !latest.deleted) edit("next", latest, game);
+    });
+  }
+  get("#next-game").onclick = get("#next-game-tab").onclick = get("#next-game-won").onclick = startNext;
   get("#cancel-run").onclick = () => form.close();
 
   const file = get<HTMLInputElement>("#save-file");

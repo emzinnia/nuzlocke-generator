@@ -99,7 +99,7 @@
 }
 
 /* A guest only ever has one run, and no owner tools. */
-body[data-guest] :is(#browse, #new-run, #import-run, #open-backups, #open-stream, #share-button, #stream-badge) {
+body[data-guest] :is(#browse, #new-run, #next-game, #next-game-tab, #next-game-won, #import-run, #open-backups, #open-stream, #share-button, #stream-badge) {
   display: none;
 }
 body[data-guest] #switch {

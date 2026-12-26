@@ -3,6 +3,8 @@ import { createRun, validChange, conflicts, maxRoster, type Change, type Create 
 import { moveBase, movePatch } from "./moves.ts";
 import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
+import { asChamp, survivors } from "./next-game.ts";
+import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { journeyFor, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, strictIssue } from "./game-schema.ts";
@@ -33,6 +35,7 @@ export const streamActions = [
 export const actions = {
   rename: ["title"],
   copy: ["title"],
+  next: ["title", "game", "customGame", "strict", "starter", "members"],
   delete: [],
   restore: [],
   game: ["game", "customGame", "strict"],
@@ -213,6 +216,41 @@ export function newRun(input: unknown) {
   return checked(change);
 }
 
+// The next game of a Generationlocke, as a run of its own. The chosen survivors move to its
+// Champs box and the rules come along. The finished run stays as it was.
+export function nextRun(run: Run, input: unknown) {
+  object(input, actions.next);
+  const { members, ...options } = input;
+  if (options.game === undefined) throw new ApiError("Choose the next game.", 422);
+  const { champs, team: party, boxed } = survivors(run);
+  const able = [...champs, ...party, ...boxed];
+  if (
+    members !== undefined &&
+    (!Array.isArray(members) ||
+      new Set(members).size !== members.length ||
+      !members.every((id) => able.some((m) => m.id === id)))
+  )
+    throw new ApiError("Choose living Pokémon from this run, each once.", 422);
+  const chosen = members ? able.filter((m) => members.includes(m.id)) : [...champs, ...party];
+  const trainer = trainerIdentity(run.trainer);
+  const change = newRun({
+    // Strict mode carries over unless set, and isn't available in a custom game.
+    ...(run.strict && !options.customGame && { strict: true }),
+    ...options,
+    ...(options.customGame === undefined && { guided: true }),
+    ...(run.rules && { rules: structuredClone(run.rules) }),
+    ...(trainer && { trainer }),
+  });
+  const id = crypto.randomUUID();
+  const copy = change.copy!;
+  copy.boxes = [
+    { id: "0", name: "Box 1" },
+    { id, name: "Champs", style: { background: "stars", inheritFrom: "Champs" } },
+  ];
+  copy.members.push(...chosen.map((m) => asChamp(run, m, id)));
+  return checked(change);
+}
+
 export function command(
   run: Run,
   input: unknown,
@@ -238,6 +276,10 @@ export function command(
       return checked(
         fromSave(run, input.title === undefined ? run.title : (input.title as string)),
       );
+    case "next": {
+      const { action: _, ...options } = input;
+      return nextRun(run, options);
+    }
     case "rename":
       return submit({ base: run.titleVersion });
     case "game":

@@ -175,3 +175,10 @@ export function describeGame(choice: GameChoice) {
 export function gameTitle(id: Game, custom?: CustomGame) {
   return custom?.name ?? "Pokémon " + games[id].name;
 }
+
+// Where the first Pokémon is met, in the regions whose starting town the editor fills in.
+export function starterTown({ game }: GameChoice) {
+  const { gen, region } = games[game];
+  if (region === "Kanto" && gen <= 3) return "Pallet Town";
+  return region === "Johto" ? "New Bark Town" : undefined;
+}

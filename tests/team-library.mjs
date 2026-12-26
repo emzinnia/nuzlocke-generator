@@ -249,3 +249,62 @@ test("a portable file restores an independent run and rejects damaged input", as
   await card(p, "Pokémon Red").locator(".open-run").click();
   await named(p, "Original");
 });
+
+test("Start next game carries the winning team to a new Nuzlocke as Champs, offline too", async (t) => {
+  const p = await (await fixture(t)).page();
+  const api = (fn, arg) => p.evaluate(fn, arg);
+  const ids = await api(() => {
+    const api = window.nuzlocke.v1;
+    const { run } = api.create({ title: "Johto", game: "heartgold", guided: true, starter: "Cyndaquil" });
+    api.moveRun(run.id, api.createFolder("Generationlocke"));
+    api.command({ action: "set", member: run.members[0].id, field: "name", value: "Ember" });
+    const boxed = api.command({ action: "add", species: "Mareep", destination: "0" }).id;
+    return { run: run.id, starter: run.members[0].id, boxed };
+  });
+  const won = p.locator("#game-won");
+  assert.ok(await won.isHidden());
+  await api(() => window.nuzlocke.v1.command({ action: "log", entry: { kind: "win", step: "Lance", deaths: [] } }));
+  await won.getByText("You beat HeartGold!").waitFor();
+  await synced(p);
+  await api(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const before = await api(() => window.nuzlocke.v1.get());
+  await won.getByRole("button", { name: "Start next game…" }).click();
+  await p.locator('#game-results [data-game="black"]').click();
+  const form = p.getByRole("dialog", { name: "Next Nuzlocke" });
+  assert.equal(await form.locator("#run-title").inputValue(), "Pokémon Black");
+  assert.equal(await form.locator("#run-folder option:checked").innerText(), "Generationlocke");
+  const team = form.getByRole("group", { name: "Team" }).getByRole("button");
+  assert.equal(await team.getAttribute("aria-pressed"), "true");
+  const spare = form.getByRole("group", { name: "Boxed" }).getByRole("button");
+  assert.equal(await spare.getAttribute("aria-pressed"), "false");
+  await spare.click();
+  await form.locator("#starters").getByRole("button", { name: "Oshawott" }).click();
+  for (const width of [1280, 320]) {
+    await p.setViewportSize({ width, height: 700 });
+    assert.ok(await form.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await titleRun(p, "Unova");
+  await named(p, "Oshawott");
+  const next = await api(() => window.nuzlocke.v1.get());
+  const hall = next.boxes.find((b) => b.name === "Champs").id;
+  assert.deepEqual(next.members.filter((m) => m.box === hall).map((m) => [m.id, m.name]), [
+    [ids.starter, "Ember"], [ids.boxed, "Mareep"],
+  ]);
+  assert.equal(await p.locator("#game-version").innerText(), "Black");
+  assert.ok(await won.isHidden());
+  assert.deepEqual(await api((id) => window.nuzlocke.v1.get(id), ids.run), before);
+  assert.deepEqual(await api(() => window.nuzlocke.v1.folders()[0].runs), [ids.run, next.id]);
+  await p.context().setOffline(false);
+  await synced(p);
+  // The other two ways in, and an ordinary new Nuzlocke has no Champs to choose.
+  for (const open of [["#menu-button", "#next-game"], ["#game-tab", "#next-game-tab"]]) {
+    for (const selector of open) await p.locator(selector).click();
+    await p.locator("#close-games").click();
+  }
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  await p.locator('#game-results [data-game="x"]').click();
+  assert.ok(await p.locator("#champs-field").isHidden());
+});

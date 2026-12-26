@@ -32,6 +32,7 @@
         <div id="menu" popover>
           <button id="browse" aria-haspopup="dialog" autofocus>Nuzlockes</button>
           <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
+          <button id="next-game" aria-haspopup="dialog">Start next game…</button>
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-run" disabled>Export save…</button>
           <button id="export-csv">Download as CSV</button>
@@ -283,6 +284,7 @@
               <label><span id="exp-share-label">Exp. Share</span><input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
             <button id="edit-types" type="button" aria-haspopup="dialog" aria-controls="custom-types">Types and moves…</button>
+            <button id="next-game-tab" type="button" aria-haspopup="dialog">Start next game…</button>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>
             <div id="ruleset-preview" hidden>
@@ -471,6 +473,10 @@
           <div id="guide" hidden>
             <div id="badges" role="group" aria-label="Badges"></div>
             <div id="next-cap"></div>
+            <div id="game-won" hidden>
+              <p><strong></strong> Playing a Generationlocke? Take your team to the next game as Champs.</p>
+              <button id="next-game-won" aria-haspopup="dialog">Start next game…</button>
+            </div>
             <select id="stop" aria-label="Journey step"></select>
             <div id="stage-info"></div>
             <div id="log-actions">
@@ -694,7 +700,12 @@
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
         <label hidden>Folder<select id="run-folder"></select></label>
-        <fieldset>
+        <fieldset id="champs-field" hidden>
+          <legend>Champs</legend>
+          <div id="champs-choices"></div>
+          <p id="champs-note"></p>
+        </fieldset>
+        <fieldset id="starter-field">
           <legend>First Pokémon (optional)</legend>
           <div id="starters"></div>
         </fieldset>

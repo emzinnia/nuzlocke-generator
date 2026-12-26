@@ -401,6 +401,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | --- | --- |
 | rename | `title`, 1–64 characters |
 | copy | Optional `title`. Creates a new snapshot with fresh sync versions. |
+| next | `game` and optional `customGame`, `title`, `starter`, `strict` and `members`. Starts the next game of a Generationlocke as a new run and returns it (201), leaving this one unchanged. `members` lists the living Pokémon to carry over; without it, the party and any earlier Champs go. They keep their IDs, levels and details, wait in a box named Champs and record this game as their `origin`. Rules carry over, as do strict mode (unless `strict` is sent), the trainer's `name`, `title` and `image`, and custom types. The new run is guided unless it's a custom game. |
 | delete / restore | Move to or from Trash. Deletion is reversible. |
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
@@ -418,6 +419,13 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
 | order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |
 | reverse | `ref` is an accepted edit ID in this run. Undo consumes the reference. Reverse the returned edit ID to redo. Overlapping changes can block a reversal. |
+
+To start the next game of a Generationlocke, send `next` to the finished run. `members` is optional.
+
+```js
+const { run: black } = await api.command(heartgold, { action: "next", game: "black", starter: "Snivy" });
+black.members.filter((m) => m.box); // the HeartGold team, in Champs
+```
 
 Example for a guided catch after reading the run and the guide.
 

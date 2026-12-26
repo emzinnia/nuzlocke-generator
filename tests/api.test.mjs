@@ -91,9 +91,9 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
     const result = await post(
       path + "/commands",
       { revision: run.revision, action, ...input },
-      action === "copy" ? 201 : 200,
+      ["copy", "next"].includes(action) ? 201 : 200,
     );
-    if (action !== "copy") run = result.run;
+    if (!["copy", "next"].includes(action)) run = result.run;
     return result;
   };
   const member = run.members[0].id;
@@ -149,6 +149,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   assert.equal(decodeSave(bytes).journal.at(-1).causes[other], "Critical hit");
   const imported = await post("/import", bytes, 201);
   assert.deepEqual(imported.run.members, copied.run.members);
+  await send("next", { game: "black" });
   await send("delete");
   const restore = await send("restore");
   const undo = await send("reverse", { ref: restore.id });
@@ -156,7 +157,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   await send("reverse", { ref: undo.id });
   assert.equal(run.deleted, false);
   assert.deepEqual(await get(path), run);
-  assert.equal((await get("/runs")).length, 4);
+  assert.equal((await get("/runs")).length, 5);
   assert.deepEqual([...used].sort(), Object.keys(root.actions).sort());
 });
 
@@ -566,6 +567,59 @@ test("guided runs work over HTTP for games beyond Red", async (t) => {
   assert.match(markdown, /^# .+\n\nYellow · 1 badge/);
   assert(entries.length > 1);
   await post("/runs", { customGame: { name: "Hack", gen: 3 }, guided: true }, 422);
+});
+
+test("the next game of a Generationlocke takes the living team along as Champs", async (t) => {
+  const { client, post } = await fixture(t);
+  let { run } = await client.create({
+    title: "Johto", game: "heartgold", guided: true, starter: "Cyndaquil", trainer: { name: "Lyra", id: "00129", money: "500" },
+  });
+  const send = async (input) => {
+    const result = await client.command(run, input);
+    run = result.run;
+    return result.id;
+  };
+  const starter = run.members[0].id;
+  await send({ action: "package", name: "Generationlocke" });
+  const kept = await send({ action: "log", entry: { kind: "catch", step: "Route 29", method: "Walk", species: "Pidgey", level: 2 } });
+  const boxed = await send({ action: "add", species: "Mareep", destination: "0", details: { origin: "Emerald", notes: "Old friend" } });
+  const fallen = await send({ action: "add", species: "Geodude" });
+  await send({ action: "log", entry: { kind: "win", step: "Falkner", deaths: [fallen] } });
+  await send({ action: "game", game: "heartgold", strict: true });
+  const before = structuredClone(run);
+  const { run: black } = await client.command(run, { action: "next", game: "black", starter: "Snivy" });
+  assert.deepEqual(await client.get(run.id), before);
+  assert.deepEqual([black.title, black.game, black.strict], ["Pokémon Black", "black", true]);
+  assert.deepEqual(black.rules, before.rules);
+  assert.deepEqual(black.trainer, { name: "Lyra" });
+  const hall = black.boxes.find((b) => b.name === "Champs");
+  assert.equal(hall.style.inheritFrom, "Champs");
+  assert.deepEqual(black.members.map((m) => [m.species, m.slot, m.box]), [
+    ["Snivy", 1, undefined], ["Cyndaquil", 0, hall.id], ["Pidgey", 0, hall.id],
+  ]);
+  assert.deepEqual(black.members.find((m) => m.id === kept).details, {
+    origin: "HeartGold", met: "Route 29", metLevel: "2", method: "Walk",
+  });
+  assert.equal(black.members.find((m) => m.id === starter).details.met, "New Bark Town");
+  assert.equal((await client.guide(black.id)).nextBoss, "Chili");
+  assert.ok((await client.areas(black.id)).areas.filter((a) => a.name !== "Starter").every((a) => a.state === "open"));
+
+  // A third game brings the first game's Champs too, and a list picks exactly who goes.
+  const { run: third } = await client.command(black, { action: "next", game: "x", strict: false });
+  assert.deepEqual(third.members.map((m) => [m.species, m.details.origin]), [
+    ["Cyndaquil", "HeartGold"], ["Pidgey", "HeartGold"], ["Snivy", "Black"],
+  ]);
+  assert.equal(third.strict, undefined);
+  const { run: hack } = await client.command(run, {
+    action: "next", game: "firered", customGame: { name: "Hack", gen: 9 }, title: "Leg 2", members: [boxed],
+  });
+  assert.deepEqual(hack.members.map((m) => m.details), [{ origin: "Emerald", notes: "Old friend" }]);
+  assert.deepEqual([hack.title, hack.strict], ["Leg 2", undefined]);
+  const path = "/runs/" + run.id + "/commands";
+  const { revision } = run;
+  for (const input of [{}, { game: "black", members: [fallen] }, { game: "black", members: [boxed, boxed] }, { game: "black", members: "all" }, { game: "nope" }])
+    await post(path, { revision, action: "next", ...input }, 422);
+  await post(path, { revision, action: "next", game: "black", guided: true }, 400);
 });
 
 test("ROM hacks run over HTTP like any other game", async (t) => {

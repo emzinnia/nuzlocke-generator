@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.94",
+    notes: [
+      "Finished a game in your Generationlocke? Start next game takes your team into a new Nuzlocke as Champs. Find it in the menu, the Game tab, or the timeline once you beat the Champion.",
+      "Choose who goes on: your team and earlier Champs are picked for you, and you can add boxed survivors. Rules, trainer and custom types carry over.",
+      "Your finished Nuzlocke stays exactly as it was.",
+    ],
+  },
+  {
     version: "2.0.0-beta.93",
     notes: [
       "Start a new Nuzlocke from a save. In New Nuzlocke, upload or drop a file from v1 or v2, or a save from the game itself.",
