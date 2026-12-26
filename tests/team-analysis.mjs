@@ -31,6 +31,8 @@ test("Battle analysis compares both teams in a modal without changing the timeli
   const first = panel.locator(".corner").first();
   const impact = first.locator(".move-impact").first();
   const before = await impact.innerText();
+  assert.ok(await panel.locator(".field-panel").isHidden());
+  await panel.getByRole("button", { name: "Field conditions" }).click();
   await panel.getByRole("button", { name: "Critical hits" }).click();
   assert.match(await impact.innerText(), /was /);
   await panel.getByRole("button", { name: "Reset" }).click();
@@ -206,7 +208,7 @@ test("Analysis notes stay below the fight when the window is short", async (t) =
     const overlap = await p.locator("#match-analysis .assumptions").evaluate((note) => {
       // A closed section's contents keep a size, though they aren't shown.
       const shown = [...note.parentElement.querySelectorAll("*")].filter(
-        (el) => el !== note && !note.contains(el) && el.getClientRects().length && !el.closest("details:not([open]) > :not(summary)"),
+        (el) => el !== note && !note.contains(el) && !el.closest(".disclaimer") && el.getClientRects().length && !el.closest("details:not([open]) > :not(summary)"),
       );
       return Math.max(...shown.map((el) => el.getBoundingClientRect().bottom)) - note.getBoundingClientRect().top;
     });
@@ -241,14 +243,21 @@ test("Analysis tries items, hazards and stages without changing the run", async 
   const banded = await strength();
   assert.ok(banded > plain * 1.4);
   assert.match(await impact.innerText(), /was /);
-  await mine.getByLabel("Atk stage").selectOption("1");
+  await mine.getByRole("button", { name: "Raise Atk" }).click();
   assert.ok((await strength()) > banded * 1.4);
-  await theirs.getByRole("button", { name: "Stealth Rock" }).click();
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  await panel.getByRole("group", { name: "Their side", exact: true }).getByRole("button", { name: "Stealth Rock" }).click();
   assert.match(await mine.locator(".move-facts").first().innerText(), /after Stealth Rock/);
   // The keyboard stays on the switch it pressed.
   assert.equal(await p.evaluate(() => document.activeElement.textContent), "Stealth Rock");
   await panel.getByRole("button", { name: "Trick Room" }).click();
   assert.match(await panel.locator(".turn-order").innerText(), /Togekiss moves first/);
+  // Folded away, what's on still shows and can be taken off.
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  const on = panel.locator(".field-bar .condition");
+  assert.deepEqual(await on.allInnerTexts().then((all) => all.map((s) => s.replace(/\s+/g, " ").trim())), ["Trick Room", "Stealth Rock their side"]);
+  await on.first().click();
+  assert.equal(await on.count(), 1);
   await panel.getByRole("button", { name: "Reset" }).click();
   assert.equal(await strength(), plain);
   assert.equal(await item.inputValue(), "");
@@ -268,6 +277,7 @@ test("Double battles start as doubles, and any fight can be one", async (t) => {
   const double = panel.getByRole("button", { name: "Double battle" });
   const hit = async () => parseFloat(await panel.locator(".move-impact strong").first().innerText());
   assert.equal(await double.getAttribute("aria-pressed"), "true");
+  await panel.getByRole("button", { name: "Field conditions" }).click();
   assert.ok(await panel.locator(".reset").isDisabled());
   const spread = await hit();
   assert.equal(await panel.locator(".was").count(), 0);
@@ -275,4 +285,81 @@ test("Double battles start as doubles, and any fight can be one", async (t) => {
   assert.ok((await hit()) > spread * 1.8);
   await panel.getByLabel("Analysis opponent").selectOption("Winona");
   assert.equal(await double.getAttribute("aria-pressed"), "false");
+});
+
+test("A double battle shows two on each side and what their turn adds up to", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Emerald" });
+    for (const [species, move1] of [["Swampert", "Surf"], ["Manectric", "Bite"], ["Crobat", "Bite"]])
+      api.command({ action: "add", species, level: 42, details: { move1 } });
+  });
+  await p.locator("#stop").selectOption("Winona");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const turn = panel.locator(".turn");
+  await panel.locator(".ally").first().waitFor();
+  assert.ok(await turn.isHidden());
+  await panel.getByLabel("Analysis opponent").selectOption("Tate and Liza");
+  assert.equal(await turn.locator("li").count(), 4);
+  assert.equal(await panel.locator(".partner").count(), 2);
+  const claydol = turn.locator(".turn-totals [role=group]").last().locator(".toll").first();
+  const taken = async () => parseFloat((await claydol.locator("small").innerText()).replace("Takes ", ""));
+  const both = await taken();
+  // Aim the second attacker elsewhere, and the first target takes less.
+  const aim = turn.getByRole("button", { name: "Manectric targets Xatu" });
+  await aim.click();
+  assert.ok((await taken()) < both);
+  assert.ok(await turn.getByRole("button", { name: "Manectric targets Xatu" }).evaluate((el) => el === document.activeElement));
+  await turn.getByLabel("Swampert’s move").selectOption("");
+  assert.equal(await claydol.locator("small").innerText(), "Takes no damage");
+  // Looking at a partner keeps both out. Picking someone else swaps out the one in view.
+  await panel.getByRole("button", { name: "Look at Manectric" }).click();
+  assert.match(await panel.locator(".fighter").first().innerText(), /Manectric/);
+  assert.equal(await claydol.locator("small").innerText(), "Takes no damage");
+  await panel.locator(".ally").nth(2).click();
+  assert.equal(await turn.getByLabel("Crobat’s move").count(), 1);
+  assert.equal(await turn.getByLabel("Manectric’s move").count(), 0);
+  await panel.getByRole("button", { name: "Reset" }).click();
+  assert.equal(await turn.getByLabel("Swampert’s move").inputValue(), "Surf");
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+});
+
+test("Setup moves raise stages from the move list, and the disclaimer links to a report", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum" });
+    api.command({ action: "add", species: "Lucario", name: "Secret", level: 60, details: { move1: "Swords Dance", move2: "Brick Break", move3: "Close Combat" } });
+  });
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.locator(".foe").nth(4).click();
+  const mine = panel.locator("[data-side=party]").first();
+  const brick = mine.locator(".move-impact strong").nth(0);
+  const damage = async () => parseFloat(await brick.innerText());
+  const plain = await damage();
+  const dance = mine.getByRole("button", { name: "Use Swords Dance: +2 Atk" });
+  await dance.click();
+  assert.ok(Math.abs((await damage()) / plain - 2) < 0.1);
+  assert.match(await mine.locator(".stages").innerText(), /Atk\s*\+2/);
+  // A second use keeps the keyboard in place and goes to +4.
+  await p.keyboard.press("Enter");
+  assert.ok(Math.abs((await damage()) / plain - 3) < 0.1);
+  await dance.click();
+  assert.ok(await dance.isDisabled());
+  await mine.getByRole("button", { name: "Lower Atk" }).click();
+  assert.match(await mine.locator(".stages").innerText(), /Atk\s*\+5/);
+  await mine.getByRole("button", { name: /Use Close Combat/ }).click();
+  assert.match(await mine.locator(".stages").innerText(), /Def\s*−1[\s\S]*SpD\s*−1/);
+  const link = panel.getByRole("link", { name: "Submit a bug report" });
+  assert.match(await panel.locator(".disclaimer").innerText(), /doesn’t guarantee calculator accuracy/);
+  const url = new URL(await link.getAttribute("href"));
+  assert.equal(url.host + url.pathname, "github.com/emzinnia/nuzlocke-generator/issues/new");
+  const body = url.searchParams.get("body");
+  assert.match(body, /Cynthia[\s\S]*Lucario Lv\. 60/);
+  assert.doesNotMatch(body, /Secret/);
 });

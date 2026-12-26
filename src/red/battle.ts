@@ -8,6 +8,8 @@ import {
   levelMoves,
   laterHit,
   laterChance,
+  laterReach,
+  laterRolls,
   typeFactor,
   modernStats,
   type Rules,
@@ -240,6 +242,30 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string,
   return { name, hp, min: max < 2 ? max : Math.floor((max * 217) / 255), max };
 }
 
+// Gen I: every roll from 217 to 255 is as likely as any other.
+const firstRolls = ({ min, max }: { min: number; max: number }) =>
+  min === Math.floor((max * 217) / 255)
+    ? Array.from({ length: 39 }, (_, i) => Math.floor((max * (217 + i)) / 255))
+    : Array.from({ length: max - min + 1 }, (_, i) => min + i);
+// How likely one use of a move is to do each amount of damage.
+export function damageOdds(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
+  let strikes: number[][] | undefined;
+  if (attacker.rules.gen === 1) {
+    const hit = hitRange(attacker, defender, name, at);
+    strikes = hit && [firstRolls(hit)];
+  } else strikes = laterRolls(attacker.model, defender.model, name, attacker.rules, at);
+  if (!strikes) return;
+  let odds = new Map([[0, 1]]);
+  for (const rolls of strikes) {
+    const next = new Map<number, number>();
+    for (const [sum, p] of odds) for (const roll of rolls) next.set(sum + roll, (next.get(sum + roll) ?? 0) + p / rolls.length);
+    odds = next;
+  }
+  return { odds, once: strikes.length === 1 };
+}
+export const moveReach = (name: string | null, rules: Rules) =>
+  name && rules.gen > 1 ? laterReach(name, rules) : { reach: "one" as const, priority: 0, type: "" };
+
 // Hits to knock the defender out from the health it has, and how likely that many are to do it.
 export function koChance(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}): Chance | undefined {
   if (attacker.rules.gen !== defender.rules.gen) return;
@@ -252,8 +278,7 @@ export function koChance(attacker: Combatant, defender: Combatant, name: string,
   const label = n === 1 ? "OHKO" : n + "HKO";
   if (hit.min * n >= health) return { n, chance: 1, text: "guaranteed " + label };
   if (n > 4) return { n, text: "possible " + label };
-  // Every roll from 217 to 255 is as likely as any other.
-  const rolls = hit.min === Math.floor((hit.max * 217) / 255) ? Array.from({ length: 39 }, (_, i) => Math.floor((hit.max * (217 + i)) / 255)) : Array.from({ length: hit.max - hit.min + 1 }, (_, i) => hit.min + i);
+  const rolls = firstRolls(hit);
   let totals = new Map([[0, 1]]);
   for (let i = 0; i < n; i++) {
     const next = new Map<number, number>();

@@ -12,7 +12,9 @@ import {
 import { typeChart, battleRules, typeList, type Gen } from "./battle/generations.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, type FieldState, type Tweak } from "./battle/conditions.ts";
+import { stagesOf } from "./battle/stages.ts";
 import { isDouble } from "./battle/doubles.ts";
+import { across, playTurn, type Order, type Who } from "./battle/turn.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, variants } from "./journey.ts";
@@ -90,7 +92,7 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
 }
 
 export function analysis(run: Run, input: unknown) {
-  object(input, ["step", "starter", "opponents", "gen", "party", "conditions"]);
+  object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn"]);
   const { step, opponents, party, gen = games[run.game].gen } = input;
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9)
     throw new ApiError("Expected generation 1–9.");
@@ -170,7 +172,11 @@ export function analysis(run: Run, input: unknown) {
       statNames,
       types: typing,
       estimatedMoves,
-      moves: moves.map((name) => moveInfo(name, rules) ?? { name }),
+      moves: moves.map((name) => {
+        // Against nobody in particular, so the foe's side is what the move does by itself.
+        const stages = stagesOf(name, mon, { ...mon, model: undefined });
+        return { ...(moveInfo(name, rules) ?? { name }), ...(Object.keys(stages).length && { stages }) };
+      }),
       defense: Object.fromEntries(types.map((t) => [t, multiplier(t, typing, rules.gen)])),
     };
   }
@@ -178,12 +184,63 @@ export function analysis(run: Run, input: unknown) {
     const at = facing(field, from);
     return a.moves.map((name) => ({ name, damage: hitRange(a, b, name, at) ?? null, ko: koChance(a, b, name, at) ?? null }));
   }
+  // One turn with two out on each side. Party Pokémon go by member ID and opponents by their place.
+  function turn(asked: unknown) {
+    object(asked, ["party", "opponents"]);
+    if (!field.double) throw new ApiError("Only a double battle has a turn with two on each side. Set conditions.field.double.", 422);
+    const find = (side: Who, id: unknown) => {
+      const at = side === "party" ? team.findIndex((m) => m.id === id) : typeof id === "number" && targets[id] ? id : -1;
+      if (at < 0) throw new ApiError(side === "party" ? "Unknown party member." : "Unknown opponent.", 404);
+      return at;
+    };
+    const lineup = (side: Who) => {
+      const list = asked[side];
+      const count = side === "party" ? team.length : targets.length;
+      if (list === undefined) return Array.from({ length: Math.min(2, count) }, (_, at) => ({ at, move: undefined as unknown, target: undefined as unknown }));
+      if (!Array.isArray(list) || !list.length || list.length > 2) throw new ApiError("Send out one or two Pokémon on each side.", 422);
+      const out = list.map((entry: unknown) => {
+        const name = side === "party" ? "member" : "opponent";
+        object(entry, [name, "move", "target"]);
+        const { move, target } = entry;
+        if (move !== undefined && move !== null && !(typeof move === "string" && move && move.length <= 120)) throw new ApiError("Invalid move.", 422);
+        return { at: find(side, entry[name]), move: move as unknown, target: target as unknown };
+      });
+      if (new Set(out.map((o) => o.at)).size !== out.length) throw new ApiError("Send out two different Pokémon.", 422);
+      return out;
+    };
+    const lines = { party: lineup("party"), opponents: lineup("opponents") };
+    const orders = (side: Who) =>
+      lines[side].map(({ move, target }): Order => {
+        if (target === undefined) return { move: move as Order["move"] };
+        const foes = across(side);
+        const slot = lines[foes].findIndex((o) => o.at === find(foes, target));
+        if (slot < 0) throw new ApiError("A target has to be out.", 422);
+        return { move: move as Order["move"], target: slot };
+      });
+    const { steps, tolls } = playTurn(
+      { party: lines.party.map((o) => team[o.at]), opponents: lines.opponents.map((o) => targets[o.at]) },
+      { party: orders("party"), opponents: orders("opponents") },
+      field,
+    );
+    const place = (side: Who, slot: number) => (side === "party" ? { member: lines.party[slot].at } : { opponent: lines.opponents[slot].at });
+    return {
+      moves: steps.map(({ side, slot, target, hits, ...step }) => ({
+        ...place(side, slot),
+        ...step,
+        target: target === null || !lines[across(side)].length ? null : lines[across(side)][target].at,
+        hits: hits.map(({ side, slot, ...hit }) => ({ ...place(side, slot), ...hit })),
+      })),
+      party: tolls.party.map((toll, slot) => ({ ...place("party", slot), ...toll })),
+      opponents: tolls.opponents.map((toll, slot) => ({ ...place("opponents", slot), ...toll })),
+    };
+  }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;
   return {
     rules,
     party: team.map(describe),
     double: !!field.double,
+    ...(input.turn !== undefined && { turn: turn(input.turn) }),
     opponents: targets.map((m) => ({ ...describe(m), ...(step !== undefined && unlistedIVs(m) && { assumedIVs: true }) })),
     matchups: team.flatMap((m, member) =>
       targets.map((o, opponent) => ({

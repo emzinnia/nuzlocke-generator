@@ -2,8 +2,10 @@ import { tint } from "../utils/type-color.ts";
 import { scoutControls } from "../battle/scout.ts";
 import { allies, type Ally } from "../battle/team.ts";
 import { lead, speed } from "../battle/plan.ts";
-import { boostFactor, facing, fieldOptions, isStatus, statuses, type BoostStat, type FieldState, type Side, type Tweak } from "../battle/conditions.ts";
+import { across, playTurn, supported, type Out, type Who } from "../battle/turn.ts";
+import { boostFactor, boostStats, facing, fieldOptions, isStatus, statuses, type BoostStat, type FieldState, type Side, type Tweak } from "../battle/conditions.ts";
 import { isDouble } from "../battle/doubles.ts";
+import { signed, staged, stagesOf, type Stages } from "../battle/stages.ts";
 import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
 import { games, hackOf, type Game } from "../games.ts";
@@ -14,6 +16,7 @@ import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
 import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
 import type { DetailKey } from "../profile.ts";
 import type { Run } from "../run.ts";
+import { releases } from "../releases.ts";
 import { artFor } from "../appearance.ts";
 import natures from "../../data/core/natures.json" with { type: "json" };
 import "./analysis.css";
@@ -45,7 +48,7 @@ function icon(mon: Combatant) {
   return image;
 }
 type Hit = ReturnType<typeof hitRange>;
-function range(hit: Hit) {
+function range(hit?: Pick<NonNullable<Hit>, "hp" | "min" | "max">) {
   if (!hit) return "—";
   const low = Math.floor((hit.min * 1000) / hit.hp) / 10,
     high = Math.floor((hit.max * 1000) / hit.hp) / 10;
@@ -104,7 +107,6 @@ function chip(label: string, type: string, on: boolean, toggle: () => void) {
   button.onclick = toggle;
   return button;
 }
-type Who = "party" | "opponents";
 // Drops what no longer says anything, so an untouched fight has nothing to reset.
 function tidy<T extends object>(value: T): T {
   for (const key of Object.keys(value) as (keyof T)[]) {
@@ -130,6 +132,11 @@ export function analysisPanel(
   let basis: Record<Who, Combatant[]> = { party: [], opponents: [] };
   let field: FieldState = {};
   let tweaks: Record<Who, Record<string, Tweak>> = { party: {}, opponents: {} };
+  // The other one out on each side of a double battle, and what each Pokémon does this turn. Both
+  // go by key, so they stay with a Pokémon as others swap in and out.
+  let partner: Record<Who, string> = { party: "", opponents: "" };
+  type Plan = { move?: string | null; target?: string };
+  let orders: Record<Who, Record<string, Plan>> = { party: {}, opponents: {} };
   let fixedStarter: string | undefined;
   let run: Run;
   let listed: Game | undefined;
@@ -155,8 +162,10 @@ export function analysisPanel(
   const usual = (): FieldState => (isGuided(run) && scout.story && isDouble(run.game, opponent.value) ? { double: true } : {});
   function newFight() {
     target = 0;
+    partner.opponents = "";
     field = usual();
     tweaks.opponents = {};
+    orders = { party: {}, opponents: {} };
   }
   // Another opponent is a new fight, and other rules may lack what was being tried. Another level
   // changes neither.
@@ -192,6 +201,25 @@ export function analysisPanel(
   const mon = (who: Who): Combatant | undefined => (who === "party" ? party[index()] : foes[target]);
   const recorded = (who: Who) => basis[who][who === "party" ? index() : target];
   const key = (who: Who) => (who === "party" ? selected : String(target));
+  const team = (who: Who): Combatant[] => (who === "party" ? party : foes);
+  const keys = (who: Who) => (who === "party" ? party.map((m) => m.id) : foes.map((_, i) => String(i)));
+  // Look at a Pokémon. In a double battle it takes the place of the one in view, unless it's out already.
+  function choose(who: Who, next: string) {
+    if (next === partner[who]) partner[who] = key(who);
+    if (who === "party") selected = next;
+    else target = Number(next);
+  }
+  // Who's out, in the order of their team, so looking at the other one moves nothing.
+  const outKeys = (who: Who) => keys(who).filter((k) => k === key(who) || (field.double && k === partner[who]));
+  const out = (): Out => ({
+    party: outKeys("party").map((k) => party[keys("party").indexOf(k)]),
+    opponents: outKeys("opponents").map((k) => foes[Number(k)]),
+  });
+  // The attack between the two in view, with their partners' help.
+  const attack = (who: Who) => {
+    const slot = (side: Who) => ({ side, slot: outKeys(side).indexOf(key(side)) });
+    return supported(field, out(), slot(who), slot(across(who)));
+  };
   function change(who: Who, next: (tweak: Tweak) => Tweak) {
     tweaks[who][key(who)] = tidy(next(structuredClone(tweaks[who][key(who)] ?? {})));
     tidy(tweaks[who]);
@@ -217,16 +245,50 @@ export function analysisPanel(
   strip.append(mine, theirs);
   const pair = el("div", "", "pair");
   const order = el("p", "", "turn-order");
-  const conditions = el("div", "", "conditions");
-  conditions.role = "group";
-  conditions.ariaLabel = "Field";
+  const conditions = el("div", "", "field");
+  const fold = el("button", "Field conditions", "fold");
+  fold.type = "button";
+  fold.onclick = () => {
+    unfolded = !unfolded;
+    paintField();
+  };
+  const active = el("div", "", "conditions");
+  const fieldPanel = el("div", "", "field-panel");
+  const fieldChips = { all: el("div", "", "conditions"), party: el("div", "", "conditions"), opponents: el("div", "", "conditions") };
+  for (const [name, row] of [["Field", fieldChips.all], ["Your side", fieldChips.party], ["Their side", fieldChips.opponents]] as const) {
+    row.role = "group";
+    row.ariaLabel = name;
+  }
+  fieldPanel.append(...Object.values(fieldChips));
+  const bar = el("div", "", "field-bar");
+  bar.append(fold, active);
+  conditions.append(bar, fieldPanel);
+  const turn = el("section", "", "turn");
   const corners = el("div", "", "corners");
   const board = el("section", "", "board");
   const defense = el("details", "", "type-defense");
   const defenseSides = el("div", "", "corners");
   defense.append(el("summary", "Type matchups"), defenseSides);
   const note = el("small", "", "assumptions");
-  content.append(strip, pair, order, conditions, corners, board, defense, note);
+  const disclaimer = el("small", "", "disclaimer");
+  const report = el("a", "Submit a bug report");
+  report.target = "_blank";
+  report.rel = "noreferrer";
+  disclaimer.append("The Nuzlocke Generator doesn’t guarantee calculator accuracy. Find an issue? ", report, ".");
+  // Starts an issue with the matchup in it. Nicknames stay out, and nothing is sent until they submit.
+  function reportLink() {
+    const side = (who: Who) => {
+      const self = mon(who);
+      if (!self) return "Nobody";
+      const { ability, item, nature } = self.details ?? {};
+      return [`${self.forme ?? self.species} Lv. ${self.level}`, ability, item, nature, self.moves.join(" / "), self.stats.map((s, i) => self.statNames[i] + " " + s.value).join(", "), self.standing && JSON.stringify(self.standing)].filter(Boolean).join(" · ");
+    };
+    const body = `**What I expected**\n\n\n**What the calculator shows**\n\n\n---\nVersion: ${releases[0].version}\nGame: ${games[run.game].name}, Gen ${scout.rules.gen} rules${scout.story && isGuided(run) ? "\nFight: " + opponent.value : ""}\nMine: ${side("party")}\nTheirs: ${side("opponents")}\nField: ${JSON.stringify(field)}`;
+    return "https://github.com/emzinnia/nuzlocke-generator/issues/new?" + new URLSearchParams({ title: "Battle analysis: ", body });
+  }
+  const middle = el("div", "", "middle");
+  middle.append(order, conditions, turn, board, defense);
+  content.append(strip, pair, middle, corners, note, disclaimer);
 
   function corner(who: Who) {
     const box = el("section", "", "corner");
@@ -312,16 +374,12 @@ export function analysisPanel(
 
     const stats = el("table", "", "stat-table");
     const head = el("tr");
-    head.append(...["Stat", "", "Stage", "IV", "EV"].map((name) => el("th", name)));
+    head.append(...["Stat", "", "IV", "EV"].map((name) => el("th", name)));
     const statRows = modernStats.map((name) => {
       const line = el("tr");
       const label = el("th", name);
       label.scope = "row";
       const value = el("td", "", "stat-value");
-      const stage = el("select");
-      stage.ariaLabel = name + " stage";
-      for (let n = 6; n >= -6; n--) stage.add(new Option(n > 0 ? "+" + n : n ? "−" + -n : "0", String(n)));
-      stage.onchange = () => change(who, (t) => ({ ...t, boosts: tidy({ ...t.boosts, [name]: Number(stage.value) }) }));
       const number = (kind: "IV" | "EV", max: number) => {
         const input = el("input");
         input.type = "number";
@@ -336,21 +394,38 @@ export function analysisPanel(
       };
       const iv = number("IV", 31),
         ev = number("EV", 252);
-      const cells = [stage, iv, ev].map((control, i) => {
+      const cells = [iv, ev].map((control) => {
         const cell = el("td");
-        // HP has no stages.
-        if (i || name !== "HP") cell.append(control);
+        cell.append(control);
         return cell;
       });
       line.append(label, value, ...cells);
-      return { name, line, label, value, stage, iv, ev };
+      return { name, line, label, value, iv, ev };
     });
     stats.append(head, ...statRows.map((r) => r.line));
     const source = el("small", "", "iv-source");
-    const sideChips = el("div", "", "side-conditions");
-    sideChips.role = "group";
-    sideChips.ariaLabel = who === "party" ? "Your side" : "Their side";
-    box.append(sideChips, moves, setup, stats, source);
+    // Stat stages sit by the attacks they change.
+    const stages = el("div", "", "stages");
+    stages.role = "group";
+    stages.ariaLabel = (who === "party" ? "Your" : "Their") + " stat stages";
+    const boost = (to: Who, by: Stages) => change(to, (t) => ({ ...t, boosts: tidy(staged(t.boosts, by)) }));
+    const steppers = boostStats.map((name) => {
+      const holder = el("div", "", "stepper");
+      const step = (by: number) => {
+        const button = el("button", by > 0 ? "+" : "−");
+        button.type = "button";
+        button.ariaLabel = (by > 0 ? "Raise " : "Lower ") + name;
+        button.onclick = () => boost(who, { [name]: by });
+        return button;
+      };
+      const down = step(-1),
+        up = step(1);
+      const text = el("output");
+      holder.append(down, text, up);
+      stages.append(holder);
+      return { name, holder, down, up, text };
+    });
+    box.append(stages, moves, setup, stats, source);
 
     let ready = false;
     // Suggestion lists belong to the dialog, so they wait until the controls are in it.
@@ -387,7 +462,7 @@ export function analysisPanel(
       const { rules } = self;
       const can = fieldOptions(rules);
       const tweak = tweaks[who][key(who)] ?? {};
-      const at = facing(field, who);
+      const at = other ? attack(who) : facing(field, who);
       const before = recorded(who);
       const otherBefore = recorded(who === "party" ? "opponents" : "party");
       heading.replaceChildren(called(self) + " attacks");
@@ -404,11 +479,27 @@ export function analysisPanel(
         info.textContent = !name
           ? ""
           : move
-            ? [move.kind, move.power > 1 ? move.power + " BP" : null, move.accuracy && move.accuracy < 100 ? move.accuracy + "% accurate" : null, factor !== undefined && factor !== 1 ? factorText(factor) : null].filter(Boolean).join(" · ")
+            ? [move.kind, move.power > 1 ? move.power + " BP" : null, move.accuracy && move.accuracy < 100 ? move.accuracy + "% acc" : null, factor !== undefined && factor !== 1 ? factorText(factor) : null].filter(Boolean).join(" · ")
             : "Not in this generation";
         const hit = name && other ? hitRange(self, other, name, at) : undefined;
         const ko = hit && other ? koChance(self, other, name, at) : undefined;
         const old = hit && before && otherBefore && before.moves.includes(name) ? hitRange(before, otherBefore, name, facing(usual(), who)) : undefined;
+        // What a move does to stats can be applied, as often as it would be used.
+        const effect = name && move ? stagesOf(name, self, other) : {};
+        for (const [target, by] of [[who, effect.self], [across(who), effect.foe]] as const) {
+          if (!by) continue;
+          const words = Object.entries(by).map(([stat, n]) => signed(n) + " " + (rules.gen === 1 && stat === "SpA" ? "Spc" : stat)).join(" ");
+          const use = el("button", words + (target === who ? "" : " to foe"), "use");
+          use.type = "button";
+          use.ariaLabel = `Use ${name}: ${use.textContent}`;
+          const now = tweaks[target][key(target)]?.boosts;
+          use.disabled = JSON.stringify(tidy(staged(now, by))) === JSON.stringify(tidy({ ...now }));
+          use.onclick = () => {
+            boost(target, by);
+            row.querySelector<HTMLElement>(target === who ? ".use" : ".use:last-of-type")?.focus({ preventScroll: true });
+          };
+          info.append(use);
+        }
         impact.replaceChildren();
         track.replaceChildren();
         track.hidden = !hit;
@@ -433,6 +524,14 @@ export function analysisPanel(
         } else if (damaging && other) impact.append(el("small", "Not rated"));
       }
 
+      for (const { name, holder, down, up, text } of steppers) {
+        const n = tweak.boosts?.[name] ?? 0;
+        holder.hidden = !(can.boosts as readonly string[]).includes(name);
+        text.replaceChildren(rules.gen === 1 && name === "SpA" ? "Spc" : name, el("b", signed(n) || "0"));
+        holder.dataset.changed = String(!!n);
+        down.disabled = n <= -6;
+        up.disabled = n >= 6;
+      }
       set(health, String(tweak.hp ?? 100));
       const full = Number(self.stats[0].value) || 0;
       healthText.textContent = `${Math.max(1, Math.round((full * (tweak.hp ?? 100)) / 100))}/${full}`;
@@ -458,7 +557,7 @@ export function analysisPanel(
 
       const trained = rules.gen > 1;
       stats.dataset.trained = String(trained);
-      for (const [i, { name, line, label, value, stage, iv, ev }] of statRows.entries()) {
+      for (const [i, { name, line, label, value, iv, ev }] of statRows.entries()) {
         const stat = self.stats[i];
         line.hidden = !stat;
         if (!stat) continue;
@@ -467,8 +566,6 @@ export function analysisPanel(
         value.replaceChildren((stat.estimate ? "≈" : "") + stat.value);
         const now = name === "Spe" ? speed(self, field, field[who]) : Math.floor(Number(stat.value) * boostFactor(n));
         if (name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value)) value.append(el("b", " → " + now));
-        stage.value = String(n);
-        stage.dataset.changed = String(!!n);
         for (const [control, kind] of [[iv, "IV"], [ev, "EV"]] as const) {
           const used = self.model?.[kind === "IV" ? "ivs" : "evs"][modelKeys[name]];
           set(control, stat.estimate ? String(used ?? "") : "");
@@ -487,17 +584,6 @@ export function analysisPanel(
               : (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others."
             : read ? "Uses the stats you recorded where there are any." : "IVs you haven’t recorded count as average.";
 
-      const mySide: Side = field[who] ?? {};
-      const update = (next: Side) => {
-        field = tidy({ ...field, [who]: tidy({ ...mySide, ...next }) });
-        render();
-      };
-      const chips = can.side.filter((name) => name !== "helpingHand" || field.double).map((name) => chip(sideNames[name][0], sideNames[name][1], !!mySide[name], () => update({ [name]: !mySide[name] })));
-      if (can.spikes) {
-        const layers = mySide.spikes ?? 0;
-        chips.splice(can.side.includes("stealthRock") ? 1 : 0, 0, chip("Spikes" + (layers > 1 ? " ×" + layers : ""), "Ground", !!layers, () => update({ spikes: (layers + 1) % (can.spikes + 1) })));
-      }
-      keepFocus(sideChips, [el("small", who === "party" ? "Your side" : "Their side"), ...chips]);
     }
     corners.append(box);
     return paint;
@@ -510,7 +596,8 @@ export function analysisPanel(
   }
   const paintCorners = [corner("party"), corner("opponents")];
 
-  function fighter(self?: Combatant) {
+  function fighter(who: Who) {
+    const self = mon(who);
     const side = el("div", "", "fighter");
     tint(side, self?.types[0]);
     const label = el("div");
@@ -542,33 +629,51 @@ export function analysisPanel(
       label.append(extras);
     }
     side.append(icon(self));
+    const beside = team(who)[keys(who).indexOf(partner[who])];
+    if (field.double && beside) {
+      const swap = el("button", "", "partner");
+      swap.type = "button";
+      swap.ariaLabel = "Look at " + called(beside);
+      swap.dataset.tooltip = "";
+      swap.append(icon(beside));
+      swap.onclick = () => {
+        choose(who, partner[who]);
+        render();
+        pair.querySelectorAll<HTMLElement>(".partner")[pair.querySelectorAll(".partner").length > 1 && who === "opponents" ? 1 : 0]?.focus({ preventScroll: true });
+      };
+      side.append(swap);
+    }
     if (self.standing?.status) side.dataset.status = self.standing.status;
     return side;
   }
   function paintTeams() {
-    const pick = (self: Combatant, on: boolean, choose: () => void, className: string) => {
+    const pick = (who: Who, self: Combatant, id: string, className: string) => {
       const button = el("button", "", className);
       button.type = "button";
       button.ariaLabel = title(self);
       button.dataset.tooltip = "";
-      button.ariaPressed = String(on);
+      button.ariaPressed = String(id === key(who));
+      button.dataset.out = String(outKeys(who).includes(id));
       button.append(icon(self));
       button.onclick = () => {
-        choose();
+        choose(who, id);
         render();
       };
       return button;
     };
-    keepFocus(mine, party.map((m) => pick(m, m.id === selected, () => (selected = m.id), "ally")));
-    keepFocus(theirs, foes.map((m, i) => pick(m, i === target, () => (target = i), "foe")));
+    keepFocus(mine, party.map((m) => pick("party", m, m.id, "ally")));
+    keepFocus(theirs, foes.map((m, i) => pick("opponents", m, String(i), "foe")));
   }
+  // The field stays folded until it's wanted. Whatever is on shows either way, since it changes
+  // every number.
+  let unfolded = false;
   function paintField() {
     const can = fieldOptions(scout.rules);
     const flip = (next: Partial<FieldState>) => () => {
       field = tidy({ ...field, ...next });
       render();
     };
-    const chips = [
+    const general = [
       ...(can.double ? [chip("Double battle", "Fighting", !!field.double, flip({ double: !field.double }))] : []),
       ...can.weather.filter((w) => weathers[w]).map((w) => chip(w, weathers[w], field.weather === w, flip({ weather: field.weather === w ? undefined : w }))),
       ...can.terrain.map((t) => chip(t + " Terrain", terrains[t], field.terrain === t, flip({ terrain: field.terrain === t ? undefined : t }))),
@@ -576,15 +681,141 @@ export function analysisPanel(
       ...(can.trickRoom ? [chip("Trick Room", "Ghost", !!field.trickRoom, flip({ trickRoom: !field.trickRoom }))] : []),
       chip("Critical hits", "Normal", !!field.crit, flip({ crit: !field.crit })),
     ];
+    const sided = (who: Who) => {
+      const now: Side = field[who] ?? {};
+      const update = (next: Side) => flip({ [who]: tidy({ ...now, ...next }) });
+      const chips = can.side
+        .filter((name) => name !== "helpingHand" || field.double)
+        .map((name) => chip(sideNames[name][0], sideNames[name][1], !!now[name], update({ [name]: !now[name] })));
+      if (can.spikes) {
+        const layers = now.spikes ?? 0;
+        chips.splice(can.side.includes("stealthRock") ? 1 : 0, 0, chip("Spikes" + (layers > 1 ? " ×" + layers : ""), "Ground", !!layers, update({ spikes: (layers + 1) % (can.spikes + 1) })));
+      }
+      return chips;
+    };
+    const rows: [HTMLElement, string, HTMLElement[]][] = [
+      [fieldChips.all, "Everyone", general],
+      [fieldChips.party, "Your side", sided("party")],
+      [fieldChips.opponents, "Their side", sided("opponents")],
+    ];
+    const on = rows.flatMap(([, label, chips]) =>
+      chips.filter((c) => c.ariaPressed === "true").map((c) => {
+        const copy = c.cloneNode(true) as HTMLButtonElement;
+        if (label !== "Everyone") copy.append(el("small", label.toLowerCase()));
+        copy.onclick = () => {
+          // Spikes take several presses to go. Here one is enough.
+          if (copy.textContent!.startsWith("Spikes")) {
+            const who = label === "Your side" ? "party" : "opponents";
+            flip({ [who]: tidy({ ...field[who], spikes: 0 }) })();
+          } else c.click();
+        };
+        return copy;
+      }),
+    );
+    for (const [row, label, chips] of rows) keepFocus(row, [el("small", label), ...chips]);
+    fieldPanel.hidden = !unfolded;
+    fold.ariaExpanded = String(unfolded);
     const reset = el("button", "Reset", "reset");
     reset.type = "button";
-    reset.disabled = JSON.stringify(field) === JSON.stringify(usual()) && !Object.keys(tweaks.party).length && !Object.keys(tweaks.opponents).length;
+    reset.disabled = JSON.stringify(field) === JSON.stringify(usual()) && ![tweaks, orders].some((o) => Object.keys(o.party).length || Object.keys(o.opponents).length);
     reset.onclick = () => {
       field = usual();
       tweaks = { party: {}, opponents: {} };
+      orders = { party: {}, opponents: {} };
       render();
     };
-    keepFocus(conditions, [...chips, reset]);
+    keepFocus(active, unfolded ? [reset] : [...on, reset]);
+  }
+  // Everyone out, what each one does, and what it adds up to.
+  function paintTurn() {
+    turn.hidden = !field.double || !party.length;
+    if (turn.hidden) return;
+    const sides = out();
+    const ids = { party: outKeys("party"), opponents: outKeys("opponents") };
+    const slotted = (who: Who) =>
+      ids[who].map((k) => {
+        const { move, target: aim } = orders[who][k] ?? {};
+        return { move, target: aim === undefined ? undefined : Math.max(0, ids[across(who)].indexOf(aim)) };
+      });
+    const { steps, tolls } = playTurn(sides, { party: slotted("party"), opponents: slotted("opponents") }, field);
+    const give = (who: Who, k: string, next: Plan) => {
+      orders[who][k] = { ...orders[who][k], ...next };
+      render();
+    };
+    const active = (document.activeElement as HTMLElement | null)?.dataset.control;
+    const list = el("ol", "", "turn-moves");
+    for (const step of steps) {
+      const { side, slot } = step;
+      const self = sides[side][slot],
+        id = ids[side][slot],
+        foes = sides[across(side)];
+      const row = el("li");
+      row.dataset.side = side;
+      const select = el("select");
+      select.ariaLabel = called(self) + "’s move";
+      select.dataset.control = [side, id, "move"].join();
+      select.append(...self.moves.map((name) => new Option(name, name)), new Option("Doesn’t attack", ""));
+      // A move no longer known still shows what the numbers use.
+      if (step.move && !self.moves.includes(step.move)) select.prepend(new Option(step.move, step.move));
+      select.value = step.move ?? "";
+      select.onchange = () => give(side, id, { move: select.value || null });
+      const aim = el("div", "", "aim");
+      if (step.move === null) aim.textContent = "";
+      else if (step.reach !== "one") aim.append(el("small", step.reach === "foes" ? "Hits both foes" : "Hits everyone else"));
+      else
+        for (const [i, foe] of foes.entries()) {
+          const button = el("button");
+          button.type = "button";
+          button.ariaLabel = `${called(self)} targets ${called(foe)}`;
+          button.dataset.tooltip = "";
+          button.dataset.control = [side, id, "at", i].join();
+          button.ariaPressed = String(step.target === i);
+          button.append(icon(foe));
+          button.onclick = () => give(side, id, { target: ids[across(side)][i] });
+          aim.append(button);
+        }
+      const result = el("small", "", "turn-result");
+      if (step.stopped) result.textContent = "Faints before moving";
+      else if (step.move && !step.hits.length) result.textContent = "No damage to rate";
+      else
+        result.textContent = step.hits
+          .map((hit) => `${range(hit)} to ${called(sides[hit.side][hit.slot])}`)
+          .join(", ") + (step.drawn ? " (draws the move in)" : "");
+      const name = el("span", called(self), "turn-name");
+      if (step.speed !== null) name.append(el("small", step.speed + " Speed"));
+      row.append(icon(self), name, select, aim, result);
+      list.append(row);
+    }
+    const totals = el("div", "", "turn-totals");
+    for (const side of ["party", "opponents"] as const) {
+      const group = el("div");
+      group.role = "group";
+      group.ariaLabel = side === "party" ? "Your side after this turn" : "Their side after this turn";
+      for (const [slot, toll] of tolls[side].entries()) {
+        const self = sides[side][slot];
+        const card = el("div", "", "toll");
+        const share = (n: number) => (Math.min(toll.left, n) * 100) / toll.hp;
+        const track = el("div", "", "damage-track");
+        for (const [name, width] of [["rest", share(toll.left) - share(toll.max)], ["maybe", share(toll.max) - share(toll.min)], ["sure", share(toll.min)]] as const) {
+          const part = el("i", "", name);
+          part.style.width = width + "%";
+          track.append(part);
+        }
+        const percent = toll.chance * 100;
+        const odds = percent >= 100 ? "Faints" : percent > 0 ? `${percent < 0.1 ? "<0.1" : Math.min(99.9, Math.round(percent * 10) / 10)}% to faint` : "Survives";
+        const top = el("div", "", "toll-head");
+        top.append(el("strong", called(self)), el("b", odds));
+        card.dataset.risk = percent >= 100 ? "sure" : percent > 0 ? "some" : "none";
+        const takes = el("small", toll.max ? "Takes " + range(toll) : "Takes no damage");
+        card.append(icon(self), top, track, takes);
+        group.append(card);
+      }
+      totals.append(group);
+    }
+    const head = el("div", "", "board-head");
+    head.append(el("h3", "This turn"), el("small", "In order, if every move lands", "legend"));
+    turn.replaceChildren(head, list, totals);
+    if (active) turn.querySelector<HTMLElement>(`[data-control="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
   }
   function paintBoard() {
     board.hidden = !party.length;
@@ -616,8 +847,8 @@ export function analysisPanel(
         cell.ariaLabel = `${title(ally)} vs. ${title(foe)} · deals ${out ? range(out) + " with " + out.name : "nothing rated"} · takes ${back ? range(back) + " from " + back.name : "nothing rated"}`;
         cell.dataset.tooltip = "";
         cell.onclick = () => {
-          selected = ally.id;
-          target = j;
+          choose("party", ally.id);
+          choose("opponents", String(j));
           render();
         };
         grid.append(cell);
@@ -635,7 +866,8 @@ export function analysisPanel(
     const a = mon("party"),
       b = mon("opponents");
     const ahead = a && b ? lead(a, b, field) : undefined;
-    order.hidden = ahead === undefined;
+    // In a double battle, the turn below lists everyone in order.
+    order.hidden = ahead === undefined || !!field.double;
     if (ahead === undefined) return;
     const [x, y] = [speed(a!, field, field.party), speed(b!, field, field.opponents)];
     const [first, fast, slow] = ahead >= 0 ? [a!, x, y] : [b!, y, x];
@@ -659,14 +891,20 @@ export function analysisPanel(
     basis = { party: allies(run, scout.rules), opponents: enemy() };
     if (target >= foes.length) target = 0;
     if (!party.some((m) => m.id === selected)) selected = party[0]?.id ?? "";
+    for (const who of ["party", "opponents"] as const) {
+      const all = keys(who);
+      if (!all.includes(partner[who]) || partner[who] === key(who)) partner[who] = all.find((k) => k !== key(who)) ?? "";
+    }
     content.classList.toggle("scouting", !party.length);
     paintTeams();
     const a = mon("party"),
       b = mon("opponents")!;
-    pair.replaceChildren(fighter(a), el("b", "VS"), fighter(b));
+    pair.replaceChildren(fighter("party"), el("b", "VS"), fighter("opponents"));
     paintOrder();
     paintField();
+    paintTurn();
     for (const paint of paintCorners) paint();
+    report.href = reportLink();
     paintBoard();
     defenseSides.replaceChildren(...(a ? [defenses(a)] : []), defenses(b));
     const hack = scout.rules.hack && hackOf(scout.rules.hack);

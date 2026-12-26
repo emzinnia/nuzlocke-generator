@@ -50,7 +50,7 @@ export function lead(mine: Combatant, foe: Combatant, field: FieldState = {}) {
   return a === undefined || b === undefined ? undefined : field.trickRoom ? b - a : a - b;
 }
 // Sturdy and a Focus Sash always leave a Pokémon at full health standing after one hit.
-function holds({ rules, model, details, standing }: Combatant) {
+export function holds({ rules, model, details, standing }: Combatant) {
   if ((standing?.hp ?? 100) < 100) return false;
   return details?.item === "Focus Sash" || (rules.gen > 4 && model?.ability === "Sturdy");
 }

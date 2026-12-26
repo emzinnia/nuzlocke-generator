@@ -214,7 +214,12 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
 
 type Weather = NonNullable<ConstructorParameters<Calculator["Field"]>[0]>["weather"];
 type Terrain = NonNullable<ConstructorParameters<Calculator["Field"]>[0]>["terrain"];
-const sideFor = (side: Side = {}) => ({
+const sideFor = (side: Side = {}, partner?: string) => ({
+  isFriendGuard: partner === "Friend Guard",
+  isBattery: partner === "Battery",
+  isPowerSpot: partner === "Power Spot",
+  isSteelySpirit: partner === "Steely Spirit",
+  isFlowerGift: partner === "Flower Gift",
   isSR: side.stealthRock,
   spikes: side.spikes,
   isReflect: side.reflect,
@@ -231,7 +236,7 @@ function laterResult(
   defender: Pokemon | undefined,
   name: string,
   rules: Rules,
-  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs }: Situation,
+  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs, abilities }: Situation,
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
   const { Move, Field, calculate } = engineFor(rules.engine);
@@ -251,8 +256,15 @@ function laterResult(
     weather: weather as Weather,
     terrain: terrain as Terrain,
     isGravity: gravity,
-    attackerSide: sideFor(mine),
-    defenderSide: sideFor(theirs),
+    isAuraBreak: abilities?.field.includes("Aura Break"),
+    isFairyAura: abilities?.field.includes("Fairy Aura"),
+    isDarkAura: abilities?.field.includes("Dark Aura"),
+    isBeadsOfRuin: abilities?.field.includes("Beads of Ruin"),
+    isSwordOfRuin: abilities?.field.includes("Sword of Ruin"),
+    isTabletsOfRuin: abilities?.field.includes("Tablets of Ruin"),
+    isVesselOfRuin: abilities?.field.includes("Vessel of Ruin"),
+    attackerSide: sideFor(mine, abilities?.attacker),
+    defenderSide: sideFor(theirs, abilities?.defender),
   });
   const result = calculate(gen, attacker, defender, move, field);
   const [min, max] = result.range();
@@ -264,6 +276,24 @@ function laterResult(
 type Mon = Pokemon | undefined;
 export const laterHit = (attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}) =>
   laterResult(attacker, defender, name, rules, at)?.hit;
+// The rolls of each strike. One list for most moves, or several for a move that strikes repeatedly.
+export function laterRolls(attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}): number[][] | undefined {
+  const damage = laterResult(attacker, defender, name, rules, at)?.result.damage;
+  if (damage === undefined) return;
+  if (typeof damage === "number") return [[damage]];
+  if (Array.isArray(damage[0])) return damage as number[][];
+  // A pair is two strikes of set damage.
+  return damage.length === 2 ? (damage as number[]).map((n) => [n]) : [damage as number[]];
+}
+// What a move hits in a double battle, and its place in the order.
+export function laterReach(name: string, rules: Rules) {
+  const move = calcMove(rules, moveID(name));
+  return {
+    reach: move?.target === "allAdjacent" ? ("all" as const) : move?.target === "allAdjacentFoes" ? ("foes" as const) : ("one" as const),
+    priority: move?.priority ?? 0,
+    type: String(move?.type ?? ""),
+  };
+}
 // How many hits it takes and how likely that is, with hazards, items and weather counted in.
 export function laterChance(attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}): Chance | undefined {
   const found = laterResult(attacker, defender, name, rules, at);
