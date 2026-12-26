@@ -1,0 +1,17 @@
+{
+ "box": "[{\"key\":0,\"name\":\"Team\"},{\"key\":1,\"name\":\"Boxed\"},{\"key\":2,\"name\":\"Dead\"},{\"key\":3,\"name\":\"Champs\"}]",
+ "checkpoints": "[{\"name\":\"Zephyr Badge\",\"image\":\"zephyr-badge\"},{\"name\":\"Hive Badge\",\"image\":\"hive-badge\"},{\"name\":\"Plain Badge\",\"image\":\"plain-badge\"},{\"name\":\"Fog Badge\",\"image\":\"fog-badge\"},{\"name\":\"Storm Badge\",\"image\":\"storm-badge\"},{\"name\":\"Mineral Badge\",\"image\":\"mineral-badge\"},{\"name\":\"Glacier Badge\",\"image\":\"glacier-badge\"},{\"name\":\"Rising Badge\",\"image\":\"rising-badge\"},{\"name\":\"Boulder Badge\",\"image\":\"boulder-badge\"},{\"name\":\"Cascade Badge\",\"image\":\"cascade-badge\"},{\"name\":\"Thunder Badge\",\"image\":\"thunder-badge\"},{\"name\":\"Rainbow Badge\",\"image\":\"rainbow-badge\"},{\"name\":\"Soul Badge\",\"image\":\"soul-badge\"},{\"name\":\"Marsh Badge\",\"image\":\"marsh-badge\"},{\"name\":\"Volcano Badge\",\"image\":\"volcano-badge\"},{\"name\":\"Earth Badge\",\"image\":\"earth-badge\"}]",
+ "confirmation": "true",
+ "customMoveMap": "{}",
+ "game": "{\"name\":\"Red\",\"customName\":\"\"}",
+ "nuzlocke": "{\"saves\":[]}",
+ "pokemon": "[{\"id\":\"a35aadc6-db46-404a-a795-ef2611190d58\",\"position\":0,\"species\":\"\",\"nickname\":\"\",\"status\":\"Team\",\"gender\":\"genderless\",\"met\":\"\",\"nature\":\"None\",\"ability\":\"\",\"types\":[\"Normal\",\"Normal\"],\"egg\":false}]",
+ "editor": "{\"minimized\":false}",
+ "selectedId": "\"\"",
+ "sawRelease": "{}",
+ "trainer": "{\"badges\":[]}",
+ "history": "[]",
+ "rules": "[\"Each PokÃ©mon that faints is considered dead and must be released or permaboxed\",\"You can only catch the first Pokemon you encounter in an area\",\"All PokÃ©mon must be nicknamed\"]",
+ "style": "{\"accentColor\":\"#111111\",\"backgroundImage\":\"\",\"bgColor\":\"#383840\",\"customCSS\":\"\",\"displayBadges\":true,\"displayRules\":false,\"editorDarkMode\":false,\"font\":\"Open Sans\",\"iconsNextToTeamPokemon\":false,\"imageStyle\":\"round\",\"itemStyle\":\"outer glow\",\"pokeballStyle\":\"outer glow\",\"grayScaleDeadPokemon\":false,\"minimalBoxedLayout\":false,\"minimalTeamLayout\":false,\"minimalDeadLayout\":false,\"movesPosition\":\"horizontal\",\"oldMetLocationFormat\":false,\"resultHeight\":\"900\",\"resultWidth\":\"1200\",\"scaleSprites\":false,\"showPokemonMoves\":true,\"spritesMode\":false,\"teamImages\":\"standard\",\"teamPokemonBorder\":true,\"template\":\"Default Dark\",\"tileBackground\":false,\"topHeaderColor\":\"#333333\",\"trainerSectionOrientation\":\"horizonal\",\"useSpritesForChampsPokemon\":false,\"boxedPokemonPerLine\":6,\"displayGameOriginForBoxedAndDead\":false,\"displayBackgroundInsteadOfBadge\":false,\"displayExtraData\":true,\"useAutoHeight\":false,\"usePokemonGBAFont\":false,\"displayItemAsText\":false,\"displayRulesLocation\":\"bottom\",\"trainerWidth\":\"20%\",\"trainerHeight\":\"100%\",\"trainerAuto\":true}",
+ "_persist": "{\"version\":\"1.0.0\",\"rehydrated\":true}"
+}
