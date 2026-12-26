@@ -259,7 +259,11 @@ test("Start next game carries the winning team to a new Nuzlocke as Champs, offl
     api.moveRun(run.id, api.createFolder("Generationlocke"));
     api.command({ action: "set", member: run.members[0].id, field: "name", value: "Ember" });
     const boxed = api.command({ action: "add", species: "Mareep", destination: "0" }).id;
-    return { run: run.id, starter: run.members[0].id, boxed };
+    const [first, second] = ["Geodude", "Oshawott"].map((species) => api.command({ action: "add", species }).id);
+    api.command({ action: "log", entry: { kind: "win", step: "Falkner", deaths: [first, second], causes: { [first]: "Gust" } } });
+    const dead = api.get().boxes.find((b) => b.name === "Dead").id;
+    api.command({ action: "box", boxId: dead, name: "Graveyard", style: { background: "snow", inheritFrom: "Dead" } });
+    return { run: run.id, starter: run.members[0].id, boxed, first, second };
   });
   const won = p.locator("#game-won");
   assert.ok(await won.isHidden());
@@ -275,11 +279,16 @@ test("Start next game carries the winning team to a new Nuzlocke as Champs, offl
   const form = p.getByRole("dialog", { name: "Next Nuzlocke" });
   assert.equal(await form.locator("#run-title").inputValue(), "Pokémon Black");
   assert.equal(await form.locator("#run-folder option:checked").innerText(), "Generationlocke");
-  const team = form.getByRole("group", { name: "Team" }).getByRole("button");
+  const team = form.getByRole("group", { name: "Party" }).getByRole("button");
   assert.equal(await team.getAttribute("aria-pressed"), "true");
-  const spare = form.getByRole("group", { name: "Boxed" }).getByRole("button");
+  const spare = form.getByRole("group", { name: "Box 1" }).getByRole("button");
   assert.equal(await spare.getAttribute("aria-pressed"), "false");
   await spare.click();
+  const lost = form.getByRole("group", { name: "Graveyard" });
+  assert.equal(await lost.locator('[aria-pressed="false"]').count(), 2);
+  await lost.getByRole("button", { name: "Select all: Graveyard" }).click();
+  assert.equal(await lost.locator('[aria-pressed="true"]').count(), 2);
+  await lost.getByRole("button", { name: "Select none: Graveyard" }).waitFor();
   await form.locator("#starters").getByRole("button", { name: "Oshawott" }).click();
   for (const width of [1280, 320]) {
     await p.setViewportSize({ width, height: 700 });
@@ -292,6 +301,13 @@ test("Start next game carries the winning team to a new Nuzlocke as Champs, offl
   assert.deepEqual(next.members.filter((m) => m.box === hall).map((m) => [m.id, m.name]), [
     [ids.starter, "Ember"], [ids.boxed, "Mareep"],
   ]);
+  const grave = next.boxes.find((b) => b.name === "Graveyard" && b.style.background === "snow").id;
+  assert.deepEqual(next.members.filter((m) => m.box === grave).map((m) => [m.id, m.details.extra]), [
+    [ids.first, "Died at: Falkner, HeartGold"], [ids.second, "Died at: Falkner, HeartGold"],
+  ]);
+  // Their deaths aren't part of this game's timeline, and their lines are free to catch.
+  assert.equal(await p.locator("#journey-log").getByText("Died").count(), 0);
+  assert.ok(!(await p.locator("#journey-log").innerText()).includes("Gust"));
   assert.equal(await p.locator("#game-version").innerText(), "Black");
   assert.ok(await won.isHidden());
   assert.deepEqual(await api((id) => window.nuzlocke.v1.get(id), ids.run), before);

@@ -1,6 +1,6 @@
 import { checkpointsFor } from "./checkpoints.ts";
 import { games } from "./games.ts";
-import { awardAt, awardName, isGuided, journeyFor, type Entry } from "./journey.ts";
+import { awardAt, awardName, isCarriedDeath, isGuided, journeyFor, type Entry } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 
@@ -34,7 +34,7 @@ export function summary(e: Entry, run: Run) {
 const plain = (text: string) => text.replace(/[\\`*_[\]<>#|]/g, "\\$&");
 // The whole run as Markdown, oldest first, to paste into a post or keep as a file.
 export function journalText(run: Run) {
-  const log = run.journal ?? [];
+  const log = (run.journal ?? []).filter((e) => !isCarriedDeath(e));
   const title = plain(run.title || "Nuzlocke");
   const facts = [run.customGame?.name ?? games[run.game].name];
   if (isGuided(run)) {

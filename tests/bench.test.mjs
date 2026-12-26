@@ -42,9 +42,9 @@ test("Champs come first, and each group is capped so one line fits", () => {
   };
   const groups = benchGroups(run);
   assert.deepEqual(groups.map((g) => [g.name, g.members.length, g.more, g.gray]), [
-    ["Champs", 6, 2, false],
-    ["Boxed", 3, 0, false],
-    ["Fallen", 1, 0, true],
+    ["Red", 6, 2, false],
+    ["Box 1", 3, 0, false],
+    ["Dead", 1, 0, true],
   ]);
   // A box simply named Champs counts too.
   run.boxes[1] = { id: hall, name: "Champs" };
@@ -66,5 +66,8 @@ test("boxes list who they hold in box order, and the fallen go by when they were
   assert.deepEqual(storedBoxes(run).map((b) => [b.name, b.members.map((m) => m.name)]), [["Gifts", ["Eevee"]], ["Box 1", ["Rattata"]]]);
   assert.deepEqual(lostMembers(run).map((l) => [l.member.name, l.step, l.cause]), [["Spearow", "Route 3", "Crit"], ["Weedle", "Brock", undefined], ["Abra", undefined, "Poison"], ["Zubat", undefined, undefined]]);
   const names = (options) => benchGroups(run, options).map((g) => g.name);
-  assert.deepEqual([names(), names({ boxes: true }), names({ fallen: true }), names({ boxes: true, fallen: true })], [["Boxed", "Fallen"], ["Fallen"], ["Boxed"], []]);
+  assert.deepEqual([names(), names({ boxes: true }), names({ fallen: true }), names({ boxes: true, fallen: true })], [["Boxed", "Dead"], ["Dead"], ["Boxed"], []]);
+  run.boxes.at(-1).name = "Graveyard";
+  run.boxes.at(-1).style = { background: "stars", inheritFrom: "Dead" };
+  assert.deepEqual(names(), ["Boxed", "Graveyard"]);
 });

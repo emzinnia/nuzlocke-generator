@@ -14,9 +14,9 @@ test("the record counts visible Pokémon, deaths and fights", () => {
   ];
   const journal = [{ id: "1", step: "Brock", kind: "win" }, { id: "2", step: "Misty", kind: "loss" }, { id: "3", step: "Misty", kind: "win" }];
   assert.deepEqual(record(run({ members, journal })), [
-    ["Pokémon", 4], ["Fallen", 1], ["Fights won", 2], ["Fights lost", 1], ["Shiny", 1], ["Average party level", 13],
+    ["Pokémon", 4], ["Dead", 1], ["Fights won", 2], ["Fights lost", 1], ["Shiny", 1], ["Average party level", 13],
   ]);
-  assert.deepEqual(record(run()), [["Pokémon", 0], ["Fallen", 0]]);
+  assert.deepEqual(record(run()), [["Pokémon", 0], ["Dead", 0]]);
 });
 
 test("active rules follow the ruleset, its clauses and checked custom rules", () => {

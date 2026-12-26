@@ -210,6 +210,9 @@ export const validSomewhere = (e: Entry) =>
     return (Object.hasOwn(areas, e.step) || Object.hasOwn(fights, e.step)) && validEntry(e, game);
   });
 
+// A death brought along from an earlier game of a Generationlocke. It keeps the cause, but isn't
+// part of this game's timeline or its count of deaths.
+export const isCarriedDeath = (e: Entry) => e.kind === "death" && e.id === e.deaths?.[0];
 export function completes(e: Entry) {
   return e.kind === "catch" || e.kind === "miss" || (e.kind === "win" && !e.opponent);
 }

@@ -149,20 +149,36 @@ async function benchStrip(
   const y = 960;
   const step = 58;
   const label = "26px Arial";
+  function shorten(name: string, limit: number) {
+    metrics.font = label;
+    if (metrics.measureText(name).width <= limit) return name;
+    let text = [...name];
+    while (metrics.measureText(text.join("") + "…").width > limit) text.pop();
+    return text.join("").trimEnd() + "…";
+  }
   const groups = await Promise.all(
-    list.map(async (g) => ({ name: g.name, more: g.more, icons: await benchIcons(g.members, g.gray) })),
+    list.map(async (g) => ({ kind: g.kind, name: shorten(g.name, 170), more: g.more, icons: await benchIcons(g.members, g.gray) })),
   );
   metrics.font = label;
-  const widths = groups.map(
-    (g) =>
-      Math.ceil(metrics.measureText(g.name).width) + 12 + g.icons.length * step + 16 +
-      (g.more ? Math.ceil(metrics.measureText("+" + g.more).width) + 8 : 0),
-  );
-  let x = Math.round((1440 - widths.reduce((a, b) => a + b, 0) - 56 * (groups.length - 1)) / 2);
+  const total = () =>
+    groups.reduce(
+      (sum, g) =>
+        sum + Math.ceil(metrics.measureText(g.name).width) + 12 + g.icons.length * step + 16 +
+        (g.more ? Math.ceil(metrics.measureText("+" + g.more).width) + 8 : 0),
+      56 * (groups.length - 1),
+    );
+  // Box names can be long. The largest group gives up a sprite until the line fits.
+  while (total() > 1400) {
+    const largest = groups.reduce((a, b) => (b.icons.length > a.icons.length ? b : a));
+    if (largest.icons.length < 2) break;
+    largest.icons.pop();
+    largest.more++;
+  }
+  let x = Math.round((1440 - total()) / 2);
   for (const [index, group] of groups.entries()) {
     const nameWidth = Math.ceil(metrics.measureText(group.name).width);
     layers.push({
-      kind: "text", id: "bench-" + group.name, text: group.name, x, y: y + 16, width: nameWidth + 4,
+      kind: "text", id: "bench-" + group.kind, text: group.name, x, y: y + 16, width: nameWidth + 4,
       height: 36, font: label, lineHeight: 32, align: "left", fill: "#737881",
     });
     x += nameWidth + 12;
@@ -182,7 +198,7 @@ async function benchStrip(
       const text = "+" + group.more;
       const w = Math.ceil(metrics.measureText(text).width) + 4;
       layers.push({
-        kind: "text", id: "bench-more-" + group.name, text, x, y: y + 16, width: w, height: 36,
+        kind: "text", id: "bench-more-" + group.kind, text, x, y: y + 16, width: w, height: 36,
         font: label, lineHeight: 32, align: "left", fill: "#737881",
       });
       x += w + 4;
@@ -249,6 +265,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     const key = simple
       ? JSON.stringify([
           benched,
+          benchGroups(run).map((g) => g.name),
           visibleParty(members).map(({ id, species, name, level, slot, details: d }) => [
             id,
             species,
@@ -264,6 +281,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
         ])
       : JSON.stringify([
           benched,
+          run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
           theme,
           run.title,
           run.game,

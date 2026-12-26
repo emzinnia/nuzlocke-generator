@@ -1,6 +1,7 @@
 // Soul Link compares two runs. Nothing here writes to either one, so a pair is
 // always up to date: undo a death and its prompt goes away on both sides.
 import { bench } from "./bench.ts";
+import { carriedOver } from "./areas.ts";
 import { isChamps, isDead } from "./box.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
 import { memberById } from "./positions.ts";
@@ -61,12 +62,12 @@ function firstCatches(run: Run) {
   const steps = new Map(
     run.journal?.flatMap((e) => (e.kind === "catch" ? [[e.id, e.step] as const] : [])),
   );
-  // Champs were caught in an earlier game.
-  const champs = new Set(run.boxes.filter(isChamps).map((b) => b.id));
+  // Champs and the fallen brought along were caught in an earlier game.
+  const carried = carriedOver(run);
   const areas = new Map<string, Member>();
   for (const m of run.members) {
     const area = m.details?.met || steps.get(m.id);
-    if (area && !areas.has(area) && (m.slot || !champs.has(m.box ?? "0"))) areas.set(area, m);
+    if (area && !areas.has(area) && !carried(m)) areas.set(area, m);
   }
   return areas;
 }

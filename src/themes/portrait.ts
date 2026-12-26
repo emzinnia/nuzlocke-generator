@@ -165,9 +165,9 @@ async function resultImage(run: Run, theme: Theme) {
   const cards = await Promise.all(party.map((m) => card(run, m, t)));
   // Champs, boxed and fallen Pokémon: one quiet line of sprites under the team.
   const groups = await Promise.all(
-    benchGroups(run, { boxes: t.sections?.includes("boxes"), fallen: t.sections?.includes("fallen") }).map(async ({ name, gray, members, more }) => {
+    benchGroups(run, { boxes: t.sections?.includes("boxes"), fallen: t.sections?.includes("fallen") }).map(async ({ kind, name, gray, members, more }) => {
       const icons = await benchIcons(members, gray);
-      return `<div class="bench-group" data-group="${name.toLowerCase()}"><span class="bench-label">${name}</span>${icons
+      return `<div class="bench-group" data-group="${kind}"><span class="bench-label">${xml(name)}</span>${icons
         .map(
           ({ member, src, width, height }) =>
             `<img class="bench-sprite" data-member="${xml(member.id)}" alt="${xml(member.name)}" src="${xml(src)}" style="width:${width}px;height:${height}px"/>`,

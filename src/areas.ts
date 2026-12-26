@@ -1,3 +1,4 @@
+import { isChamps, isDead } from "./box.ts";
 import { gameName } from "./games.ts";
 import { journeyFor } from "./journey.ts";
 import type { Member, Run } from "./run.ts";
@@ -22,6 +23,19 @@ const isGift = (run: Run, m: Member) => {
   return !!m.details?.gift || gifts.has(m.details?.method ?? "") || gifts.has(caught?.method ?? "");
 };
 
+// Pokémon carried over from another game, going by their Game of origin.
+export function isVisitor(run: Run, m: Member) {
+  return !!m.details?.origin && searchKey(m.details.origin) !== searchKey(gameName(run));
+}
+// Whether a Pokémon is only here from an earlier game: a Champ, or one that has fallen since.
+export function carriedOver(run: Run) {
+  const boxes = new Map(run.boxes.map((b) => [b.id, b]));
+  return (m: Member) => {
+    const box = m.slot ? undefined : boxes.get(m.box ?? "0");
+    return !!box && (isChamps(box) || (isDead(box) && isVisitor(run, m)));
+  };
+}
+
 // Catches count through the timeline or a Pokémon's Met at field. With gifts set aside, a gift leaves its area open.
 export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
   const { steps, encounters } = journeyFor(run.game);
@@ -32,12 +46,11 @@ export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
   for (const name of lines(run.trainer?.areas))
     if (!names.has(searchKey(name))) names.set(searchKey(name), { name, custom: true });
 
-  const home = searchKey(gameName(run));
   const found = new Map<string, Member[]>();
   const steps_ = new Map((run.journal ?? []).filter((e) => e.kind === "catch").map((e) => [e.id, e.step]));
   for (const m of run.members) {
-    // Pokémon carried over from another game leave this one's areas alone.
-    if (m.details?.origin && searchKey(m.details.origin) !== home) continue;
+    // Visitors leave this game's areas alone.
+    if (isVisitor(run, m)) continue;
     if (!withGifts && isGift(run, m)) continue;
     const place = m.details?.met || steps_.get(m.id);
     if (!place) continue;

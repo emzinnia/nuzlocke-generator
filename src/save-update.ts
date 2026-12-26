@@ -1,7 +1,7 @@
 import { isChamps, isDead } from "./box.ts";
 import { familyRoot } from "./evolutions.ts";
 import { detailIssues } from "./game-schema.ts";
-import { completes, isGuided } from "./journey.ts";
+import { completes, isCarriedDeath, isGuided } from "./journey.ts";
 import type { Create } from "./library.ts";
 import { moveList, movePatch } from "./moves.ts";
 import { stats, type DetailKey, type Details } from "./profile.ts";
@@ -56,7 +56,9 @@ function match(members: Member[], saved: Saved[]) {
 export function planUpdate(run: Run, save: Create): SaveUpdate {
   const { members = [], boxes: savedBoxes = [], journal = [] } = save.copy ?? {};
   const saved = members as Saved[];
-  const { pairs, missing } = match(run.members, saved);
+  // The fallen from an earlier game were never in this save.
+  const past = new Set(run.journal?.filter(isCarriedDeath).map((e) => e.id));
+  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved);
   const boxes: NonNullable<UpdateParts["boxes"]> = [];
   const buried = (m: Member) => !m.slot && run.boxes.some((b) => b.id === locationOf(m) && isDead(b));
   const usual = run.boxes.find((b) => !isDead(b) && !isChamps(b))?.id ?? "0";

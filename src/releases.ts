@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.95",
+    notes: [
+      "Bring your dead Pokémon to the next game. Pick them in Start next game, and they go to the same box in the new Nuzlocke.",
+      "Your boxes go by the names you gave them, in Start next game, the new Nuzlocke and the result image.",
+      "The dead keep their cause of death and where they fell. They don't count as dupes or as deaths in the new game.",
+      "Select all or none of a group at once.",
+    ],
+  },
+  {
     version: "2.0.0-beta.94",
     notes: [
       "Finished a game in your Generationlocke? Start next game takes your team into a new Nuzlocke as Champs. Find it in the menu, the Game tab, or the timeline once you beat the Champion.",

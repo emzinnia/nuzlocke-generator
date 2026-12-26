@@ -6,7 +6,7 @@ import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
 import { fromSave, newRun, nextRun } from "./api.ts";
 import { journeyFor } from "./journey.ts";
-import { survivors } from "./next-game.ts";
+import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
@@ -241,24 +241,36 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       starters.append(button);
     }
   }
-  // Who goes on as a Champ: past Champs and the winning team, unless changed here.
+  // Who goes on: past Champs and the winning team, unless changed here.
   const champs = get("#champs-choices");
   function champChoices(run: Run) {
-    const { champs: past, team, boxed } = survivors(run);
-    const groups = [
-      ["Earlier Champs", past, true],
-      ["Team", team, true],
-      ["Boxed", boxed, false],
-    ] as const;
+    const { groups } = travelers(run);
     champs.replaceChildren();
-    for (const [name, members, on] of groups) {
-      if (!members.length) continue;
+    for (const { name, members, on, lost } of groups) {
       const group = document.createElement("div");
       group.role = "group";
       group.ariaLabel = name;
-      const heading = document.createElement("small");
-      heading.textContent = name;
+      const heading = document.createElement("div");
+      heading.className = "group-name";
+      const label = document.createElement("small");
+      label.textContent = name;
+      heading.append(label);
       const list = document.createElement("div");
+      if (lost) list.className = "fallen";
+      const all = document.createElement("button");
+      all.type = "button";
+      const picks = () => Array.from(list.children as HTMLCollectionOf<HTMLButtonElement>);
+      const everyone = () => picks().every((b) => b.ariaPressed === "true");
+      const describe = () => {
+        all.textContent = everyone() ? "Select none" : "Select all";
+        all.ariaLabel = all.textContent + ": " + name;
+      };
+      all.onclick = () => {
+        const on = String(!everyone());
+        for (const pick of picks()) pick.ariaPressed = on;
+        describe();
+      };
+      if (members.length > 1) heading.append(all);
       for (const member of members) {
         const button = document.createElement("button");
         button.type = "button";
@@ -267,14 +279,19 @@ export function manager(client: () => Client, display: (view: View) => void, rec
         button.dataset.tooltip = "";
         button.ariaPressed = String(on);
         button.append(sprite(member.species, member.details));
-        button.onclick = () => (button.ariaPressed = String(button.ariaPressed !== "true"));
+        button.onclick = () => {
+          button.ariaPressed = String(button.ariaPressed !== "true");
+          describe();
+        };
         list.append(button);
       }
+      describe();
       group.append(heading, list);
       champs.append(group);
     }
     get("#champs-note").textContent =
-      (champs.childElementCount ? "" : "No living Pokémon to bring. ") +
+      (champs.childElementCount ? "" : "No Pokémon to bring. ") +
+      (groups.some((g) => g.lost) ? "The dead keep their cause of death. " : "") +
       "“" + run.title + "” stays as it is, and the new Nuzlocke keeps its rules.";
   }
   function edit(
