@@ -25,6 +25,7 @@
   font-weight: 600;
 }
 #editor-tabs svg {
+  flex: none;
   width: 16px;
   height: 16px;
   fill: none;

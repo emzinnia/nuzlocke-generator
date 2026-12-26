@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.96",
+    notes: [
+      "The Pokémon tab shows one scrollbar instead of two side by side. Your boxes fade at the edge when there's more to scroll to.",
+      "The Pokémon tab's icon no longer shrinks to a dot.",
+    ],
+  },
+  {
     version: "2.0.0-beta.95",
     notes: [
       "Bring your dead Pokémon to the next game. Pick them in Start next game, and they go to the same box in the new Nuzlocke.",
