@@ -81,7 +81,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   const used = new Set();
   const catalog = await get("/catalog");
   assert.ok(catalog.trainerFields.image && catalog.details.gender && !catalog.details.number);
-  assert.deepEqual(catalog.presets.map((theme) => theme.design), ["Classic"]);
+  assert.deepEqual(catalog.presets.map((theme) => theme.design), ["Classic", "Generations", "League", "Journey"]);
   assert.match(catalog.typeColors.Fire, /^#[0-9a-f]{6}$/);
   const { run: created } = await post("/runs", { title: "Route test", starter: "Squirtle" }, 201);
   const path = "/runs/" + created.id;
@@ -833,4 +833,24 @@ test("encounter areas read over HTTP", async (t) => {
   assert(maps[0].places.some((p) => p.name === "Route 1" && p.line));
   assert((await client.areas("red", { gifts: false })).total < total);
   await assert.rejects(client.areas("red", { gifts: "maybe" }), (e) => e.status === 422);
+});
+
+test("the shared image accepts a bounded photo and retries the same preset once", async (t) => {
+  const { get, post } = await fixture(t);
+  const path = "/runs/red/commands";
+  const league = (await get("/catalog")).presets.find((p) => p.design === "League");
+  const png = readFileSync(new URL("../src/img/checkpoints/boulder-badge.png", import.meta.url));
+  const photo = "data:image/png;base64," + png.toString("base64");
+  const input = { action: "style", revision: 0, style: { ...league, photo } };
+  const key = crypto.randomUUID();
+  const saved = await post(path, input, 200, key);
+  assert.deepEqual(saved.run.style, input.style);
+  assert.equal((await post(path, input, 200, key)).revision, saved.revision);
+  await post(path, input, 409);
+  const large = Buffer.from(png);
+  large.writeUInt32BE(641, 16);
+  for (const bad of [42, "https://example.org/photo.png", "data:image/png;base64," + large.toString("base64")])
+    await post(path, { ...input, revision: saved.revision, style: { photo: bad } }, 422);
+  const removed = await post(path, { ...input, revision: saved.revision, style: { photo: "" } });
+  assert.equal(removed.run.style.photo, "");
 });

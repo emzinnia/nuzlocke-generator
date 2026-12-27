@@ -1,3 +1,4 @@
+import { validPhoto } from "../pictures.ts";
 import { moveList, splitMoves } from "../moves.ts";
 import { dexNumber } from "../dex.ts";
 import { gameName, rosterGen } from "../games.ts";
@@ -47,6 +48,7 @@ export const fieldLabels = {
 } satisfies Record<CardField, string>;
 
 export const fonts = {
+  Pixel: '"ResultPixel", monospace',
   Modern: "Arial, sans-serif",
   Book: "Georgia, serif",
   Mono: "ui-monospace, Menlo, monospace",
@@ -88,6 +90,7 @@ export type Theme = {
   height?: number;
   band?: boolean;
   header?: string;
+  photo?: string;
 };
 
 export const classic: Theme = {
@@ -113,8 +116,57 @@ export const classic: Theme = {
   height: 1080,
   band: false,
   header: "#22242b",
+  photo: "",
 };
-export const presets: Theme[] = [classic];
+const generations: Theme = {
+  ...classic,
+  design: "Generations",
+  background: "#c5d3da",
+  card: "#333333",
+  ink: "#ffffff",
+  accent: "#53595c",
+  header: "#222222",
+  band: true,
+  font: "Pixel",
+  gap: 8,
+  radius: 0,
+  title: true,
+  fields: ["nickname", "species", "gender", "level", "mvp", "met", "metLevel", "nature", "ability", "item", "ball", "moves"],
+  sections: [...sections],
+  aside: "Right",
+  rules: "Trainer",
+  moves: "Colors",
+  layout: "Rows",
+  width: 1300,
+  height: 720,
+};
+const league: Theme = {
+  ...generations,
+  design: "League",
+  background: "#333333",
+  card: "#222222",
+  accent: "#2d2d2d",
+  header: "#6be0d1",
+  aside: "Top",
+  rules: "Below",
+  layout: "Grid",
+  width: 1470,
+};
+const journey: Theme = {
+  ...generations,
+  design: "Journey",
+  background: "#49a9a7",
+  card: "#296462",
+  accent: "#1c4140",
+  band: false,
+  aside: "Left",
+  radius: 6,
+  gap: 36,
+  width: 2000,
+  sections: sections.filter((s) => s !== "record"),
+};
+export const presets: Theme[] = [classic, generations, league, journey];
+export const isRetro = (t: Theme) => [generations, league, journey].some((p) => p.design === t.design);
 
 // Only for old v1 calls and designs already stored by users. Keep these out
 // of picker options and the public preset catalog.
@@ -200,6 +252,7 @@ export function isTheme(input: unknown): input is Theme {
       const [least, most] = sizeLimits[key];
       return n === undefined || (Number.isInteger(n) && n >= least && n <= most);
     }) &&
+    (t.photo === undefined || t.photo === "" || (typeof t.photo === "string" && validPhoto(t.photo))) &&
     (t.band === undefined || typeof t.band === "boolean") &&
     (t.header === undefined || (typeof t.header === "string" && /^#[a-f0-9]{6}$/i.test(t.header)))
   );

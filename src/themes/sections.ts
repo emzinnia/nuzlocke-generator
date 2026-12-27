@@ -10,7 +10,7 @@ import { xml } from "./xml.ts";
 
 type Embed = (url: string) => Promise<string>;
 
-async function trainer(run: Run, embed: Embed) {
+export async function trainer(run: Run, embed: Embed) {
   const t = run.trainer ?? {};
   // Only bundled portraits. An image on the web would tell its host who's looking.
   const local = trainerPortrait(t.image ?? "");
@@ -28,7 +28,7 @@ async function trainer(run: Run, embed: Embed) {
     ${facts.length ? `<div class="trainer-facts">${facts.map(([label, value]) => `<div><span>${label}</span> ${xml(value!)}</div>`).join("")}</div>` : ""}</div></div>`;
 }
 
-async function badges(run: Run, embed: Embed) {
+export async function badges(run: Run, embed: Embed) {
   const marks = await Promise.all(
     checkpointsFor(run).map(async ({ badge, earned, icon, name: label }) => {
       const name = xml(label);
@@ -40,7 +40,7 @@ async function badges(run: Run, embed: Embed) {
   return content && `<div class="badges">${content}</div>`;
 }
 
-function rules(run: Run) {
+export function rules(run: Run) {
   const list = activeRules(run);
   return list.length
     ? `<div class="rules"><div class="rules-title">Rules</div><ul>${list.map((text) => `<li>${xml(text)}</li>`).join("")}</ul></div>`

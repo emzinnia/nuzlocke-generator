@@ -20,7 +20,7 @@ test("Stream reuses image themes, isolates the audience and holds across restart
   await p.waitForSelector("#stream-copy:enabled");
   assert.equal(await p.inputValue("#stream [name=art]"), "Sprites");
   assert.deepEqual(await p.locator("#stream [name=base] option").allTextContents(), [
-    "Image theme", "Classic", "My style",
+    "Image theme", "Classic", "Generations", "League", "Journey", "My style",
   ]);
   assert.equal(await p.isChecked("#stream [name=names]"), false);
   await p.check("#stream [name=levels]");

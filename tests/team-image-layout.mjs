@@ -68,3 +68,61 @@ test("the image takes a size, a header color and a place for the trainer and rul
   await p.locator("header #undo").click();
   assert.equal((await current()).moves, "Line");
 });
+
+test("run summaries share the preset, include a photo and export every memorial", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    const dead = api.command({ action: "box", name: "Dead" }).id;
+    const champs = api.command({ action: "box", name: "Champs" }).id;
+    for (let i = 0; i < 21; i++) {
+      api.command({ action: "add", species: "Pikachu", level: 9, destination: dead });
+      api.command({ action: "add", species: "Bulbasaur", level: 25, destination: champs });
+    }
+    api.command({ action: "set", member: "pidgey", field: "met", value: "Rock & Roll <Town>" });
+    api.command({ action: "moves", member: "pidgey", moves: ["Gust", "Fly", "Rest", "Tackle"] });
+  });
+  await p.click("#style-tab");
+  const select = p.getByLabel("Result preset");
+  const image = () => p.evaluate(async () => {
+    const bitmap = await createImageBitmap(await window.nuzlocke.v1.png());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const pen = canvas.getContext("2d");
+    pen.drawImage(bitmap, 0, 0);
+    const pixel = (x, y) => [...pen.getImageData(x, y, 1, 1).data];
+    return { width: bitmap.width, height: bitmap.height, left: pixel(0, 0), bottom: pixel(0, bitmap.height - 1) };
+  });
+  await select.selectOption("Generations");
+  const round = await image();
+  assert.equal(round.width, 1300);
+  assert.deepEqual(round.left, [197, 211, 218, 255]);
+  await other.waitForFunction(() => window.nuzlocke.v1.themes().current.design === "Generations");
+  await select.selectOption("League");
+  const wide = await image();
+  assert.equal(wide.width, 1470);
+  assert.deepEqual(wide.left, [107, 224, 209, 255]);
+  await p.locator("#result-photo input").setInputFiles("src/img/ethan.jpg");
+  await p.getByText("Remove photo", { exact: true }).waitFor();
+  assert.ok((await image()).height > wide.height + 100);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.themes().current.photo);
+  await p.click("#remove-photo");
+  assert.deepEqual(await image(), wide);
+  await p.evaluate(() => window.nuzlocke.v1.setTheme("Journey"));
+  assert.equal(await select.inputValue(), "Journey");
+  const journey = await image();
+  assert.equal(journey.width, 2000);
+  assert.deepEqual(journey.left, [41, 100, 98, 255]);
+  assert.equal(journey.bottom[3], 255);
+  await p.locator("#image-sections").getByLabel("Dead").uncheck();
+  assert.ok(journey.height > (await image()).height + 500);
+  await p.click("#undo");
+  assert.deepEqual(await image(), journey);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await select.selectOption("Generations");
+  assert.deepEqual(await image(), round);
+});

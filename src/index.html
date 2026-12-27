@@ -168,6 +168,13 @@
             </form>
             <small id="style-error" role="alert" hidden></small>
             <div id="style-options">
+              <label>Result preset<select id="result-preset"></select></label>
+              <div id="result-photo" hidden>
+                <button type="button" id="pick-photo">Add photo</button>
+                <button type="button" id="remove-photo">Remove photo</button>
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                <small>Photos are shared with this run and included in saved themes.</small>
+              </div>
               <div class="style-colors">
                 <button type="button" class="color-well" name="background">Base</button>
                 <button type="button" class="color-well" name="card">Card</button>

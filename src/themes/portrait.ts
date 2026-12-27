@@ -5,7 +5,7 @@ import type { Member, Run } from "../run.ts";
 import { partyMembers } from "../utils/pokemon.ts";
 import { benchGroups } from "../bench.ts";
 import { benchIcons } from "../bench-icons.ts";
-import { cardData, classic, fonts, type Theme, type CardField } from "./theme.ts";
+import { cardData, classic, fonts, isRetro, type Theme, type CardField } from "./theme.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
 import { sectionMarkup } from "./sections.ts";
 import { moveTypeFor, typesFor } from "../custom-types.ts";
@@ -13,19 +13,22 @@ import { moveName } from "../move-catalog.ts";
 import { moveList } from "../moves.ts";
 import { controlColors } from "../utils/color.ts";
 import { measureRegions } from "./regions.ts";
+import { report, reportCard } from "./report.ts";
+import reportStyles from "./report.css?raw";
 import styles from "./portrait.css?raw";
 import duoStyles from "./soul-link.css?raw";
 
 const cache = new Map<string, Promise<string>>();
-export async function embed(url: string) {
+export async function embed(url: string, limit = 480) {
   if (url.startsWith("data:")) return url;
-  let request = cache.get(url);
+  const key = limit + ":" + url;
+  let request = cache.get(key);
   if (!request) {
     request = (async () => {
       const image = new Image();
       image.src = url;
       await image.decode();
-      const scale = Math.min(1, 480 / Math.max(image.naturalWidth, image.naturalHeight));
+      const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(image.naturalWidth * scale);
       canvas.height = Math.round(image.naturalHeight * scale);
@@ -33,12 +36,12 @@ export async function embed(url: string) {
       return url.endsWith(".jpg") ? canvas.toDataURL("image/jpeg", 0.95) : canvas.toDataURL();
     })();
     if (cache.size >= 36) cache.delete(cache.keys().next().value!);
-    cache.set(url, request);
+    cache.set(key, request);
   }
   try {
     return await request;
   } catch {
-    cache.delete(url);
+    cache.delete(key);
     return "";
   }
 }
@@ -103,9 +106,15 @@ async function card(run: Run, m: Member, t: Theme) {
     ["custom", line],
   ].filter(([, text]) => text);
   const listed = show("moves") && t.moves && t.moves !== "Line";
+  const palette = isRetro(t) || (listed && t.moves === "Colors") ? typesFor(run) : undefined;
+  const moves = listed ? moveValues(run, m, t.moves === "Colors" ? palette : undefined) : "";
+  if (isRetro(t)) {
+    const markup = await reportCard(m, t, data, { src, kind, name, moves, icon: art.icon, palette: palette! }, embed, facts);
+    return { markup, expanded: true };
+  }
   const extra = facts(
     data,
-    listed ? moveValues(run, m, t.moves === "Colors" ? typesFor(run) : undefined) : "",
+    moves,
     t.moves === "Colors" ? "move-colors" : "move-list",
   );
   // A narrower card wraps its text sooner.
@@ -129,6 +138,17 @@ async function card(run: Run, m: Member, t: Theme) {
   <div class="art"><img class="sprite ${kind}" src="${src}"/></div>
   ${info ? `<div class="info">${info}</div>` : ""}${extra}</div>`;
   return { markup, expanded };
+}
+
+let loadedFont: Promise<string> | undefined;
+function pixelFont() {
+  return loadedFont ??= (async () => {
+    const { default: url } = await import("../assets/pokemon-dp-font.ttf?inline");
+    const source = "url(" + url + ")";
+    const face = new FontFace("ResultPixel", source);
+    document.fonts.add(await face.load());
+    return "@font-face{font-family:ResultPixel;src:" + source + "}";
+  })();
 }
 
 // Size the trusted preset with the browser's own text wrapping. Custom CSS
@@ -157,12 +177,20 @@ async function duoImage(run: Run, t: Theme, duo: Duo) {
   const [black, white] = duoColors(t);
   t = { ...t, width: 1440, height: 1080 };
   const preset = `@layer preset { .result{${variables(t)};--black:${black};--white:${white}} ${styles}${duoStyles}}`;
-  return svgImage(await duoMarkup(run, duo, t, embed), preset, t.css, 1440, 1080);
+  const face = t.font === "Pixel" ? await pixelFont() : "";
+  return svgImage(await duoMarkup(run, duo, t, embed), face + preset, t.css, 1440, 1080);
 }
 async function resultImage(run: Run, theme: Theme) {
   const t = { ...classic, ...theme };
+  const face = t.font === "Pixel" ? await pixelFont() : "";
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
   const cards = await Promise.all(party.map((m) => card(run, m, t)));
+  if (isRetro(t)) {
+    const { content, columns } = await report(run, t, cards.map((c) => c.markup).join(""), embed);
+    const preset = `@layer preset { .result{${variables(t)};--columns:${columns}} ${reportStyles} }`;
+    const height = Math.max(t.height!, measure(content, preset));
+    return svgImage(content, face + preset + `@layer preset{.result{min-height:${height}px}}`, t.css, t.width!, height);
+  }
   // Champs, boxed and fallen Pokémon: one quiet line of sprites under the team.
   const groups = await Promise.all(
     benchGroups(run, { boxes: t.sections?.includes("boxes"), fallen: t.sections?.includes("fallen") }).map(async ({ kind, name, gray, members, more }) => {
@@ -198,7 +226,7 @@ async function resultImage(run: Run, theme: Theme) {
   const height = tall ? Math.max(t.height!, measure(content, preset)) : t.height!;
   // Text rarely ends on a whole pixel. Fill the image to its last row.
   const fill = tall ? preset + `@layer preset{.result.${expanded ? "expanded" : "sections"}{min-height:${height}px}}` : preset;
-  return svgImage(content, fill, t.css, t.width!, height);
+  return svgImage(content, face + fill, t.css, t.width!, height);
 }
 async function svgImage(content: string, preset: string, css: string, width: number, height: number) {
   // Keep very long journals inside canvas size limits without dropping rows.

@@ -22,11 +22,14 @@ function sizeOf(type: string, data: string) {
   if (at(12, "VP8L")) return [1 + (view.getUint16(21, true) & 0x3fff), 1 + ((view.getUint32(21, true) >>> 14) & 0x3fff)];
   if (at(12, "VP8 ")) return [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff];
 }
-export function validPicture(src: string) {
-  const [, type, data] = (src.length <= maxPicture && src.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/]+={0,2})$/)) || [];
+function validImage(src: string, limit: number, sideLimit: number) {
+  const [, type, data] = (src.length <= limit && src.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/]+={0,2})$/)) || [];
   const size = type && sizeOf(type, data);
-  return !!size && size.every((side) => side > 0 && side <= maxSide);
+  return !!size && size.every((side) => side > 0 && side <= sideLimit);
 }
+export const validPicture = (src: string) => validImage(src, maxPicture, maxSide);
+// A result photo is printed larger than a badge. Keep the same two raster formats.
+export const validPhoto = (src: string) => validImage(src, 120000, 640);
 const read = (text: string) =>
   text.split("\n").map((line): Picture => {
     const at = line.indexOf(" | ");
@@ -52,10 +55,12 @@ export function pictureName(name: string, taken: Picture[]) {
 }
 
 // Shrinks a chosen file to a picture that fits.
-export async function readPicture(file: Blob) {
+export const readPicture = (file: Blob) => shrink(file, [pictureSize, 64, 48], validPicture);
+export const readPhoto = (file: Blob) => shrink(file, [640, 500, 400, 320, 240, 160], validPhoto);
+async function shrink(file: Blob, sizes: number[], valid: (src: string) => boolean) {
   const image = await createImageBitmap(file);
   try {
-    for (const side of [pictureSize, 64, 48]) {
+    for (const side of sizes) {
       const scale = Math.min(1, side / Math.max(image.width, image.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -66,7 +71,7 @@ export async function readPicture(file: Blob) {
       // Sprites that weren't shrunk stay exact. Safari only writes PNG.
       const tries = [canvas.toDataURL("image/webp", 0.9), canvas.toDataURL()];
       if (scale === 1) tries.reverse();
-      const fits = tries.find(validPicture);
+      const fits = tries.find(valid);
       if (fits) return fits;
     }
   } finally {

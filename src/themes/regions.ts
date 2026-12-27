@@ -24,6 +24,7 @@ export async function measureRegions(svg: string, width: number, height: number)
       document.body.append(host);
     });
     const page = frame.contentDocument!;
+    await page.fonts.ready;
     const origin = page.querySelector("svg")!.getBoundingClientRect();
     return Array.from(page.querySelectorAll<HTMLElement>("[data-member]"), (el): Region => {
       const { x, y, width, height } = el.getBoundingClientRect();

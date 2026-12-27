@@ -473,6 +473,31 @@ await api.command(run, { action: "style", style: { sections: ["trainer", "badges
 
 Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. Boxes draws each box that has Pokémon, in box order. Fallen (**Dead** in the Style tab, titled with your dead box’s name) lists the lost in the order the log records them, with the place and cause. Either one replaces its part of the strip under the team. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.boxes`, `.box[data-box]`, `.fallen`, `.stored-pokemon`, `.record` or `.rules`.
 
+**Run summaries.** In Style, choose a Result preset. Generations uses round portraits with a right sidebar. League puts a header over three columns. Journey puts the trainer on the left and draws portrait memorials. All three use the bundled Pixel font, type colors and wrapping rows. Grid fits up to three cards per row and Rows fits up to two. With these presets, Boxes groups stored Pokémon separately from champions, Dead draws the full memorial, and clearing either option hides that group. Record includes the five most common causes and types, and follows the rules when they sit with the trainer. Hidden Pokémon stay out of the image and counts.
+
+Apply the full preset from the HTTP catalog to get its colors, card fields and layout together. A patch containing only `design` keeps the previous settings.
+
+```js
+const league = (await api.catalog()).presets.find(p => p.design === "League");
+const updated = await api.command(run, { action: "style", style: league });
+```
+
+The editor API can also render a preset without changing the run.
+
+```js
+const editor = window.nuzlocke.v1;
+const png = await editor.png("Generations");
+editor.setTheme("Journey");
+```
+
+**Result photo.** These three presets accept an optional `photo` in the shared style. It goes above the party in the top layout and in the sidebar for Left or Right. Add photo resizes a local file. For API calls, supply a PNG or WebP data URL with base64 encoding, at most 640 pixels per side and 120,000 characters including the prefix. Invalid formats, oversized images and web URLs return 422. The photo travels with the shared style and any saved theme containing it. Like other theme settings it is absent from portable `.nuz` exports. Use an empty string to remove it.
+
+```js
+const { readFile } = await import("node:fs/promises");
+const photo = "data:image/png;base64," + await readFile("victory.png", "base64");
+await api.command(updated.run, { action: "style", style: { photo } });
+```
+
 <a id="image-layout"></a>**Image layout.** These settings are optional, and Soul Link ignores them:
 
 | Setting | Values |
@@ -508,7 +533,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. Optional `wording` replaces the text of built-in rules, by rule key or clause index, up to `catalog.maxWording` characters each: `{"faint": "Fainted Pokémon are released", "3": "…"}`. A reworded rule works the same. To reset every rule, send `catalog.classicRules`. |
-| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, [`sections`](#image-sections) and the [layout settings](#image-layout). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
+| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, `photo`, [`sections`](#image-sections) and the [layout settings](#image-layout). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
 | add | `species`, optional numeric `level`, `name`, `details` (any [catalog](#http-contract) details but `linkedId`) and `destination` (default `"party"` or a box ID). A full party sends the member to the first box. The edit ID becomes the member ID. |
@@ -612,7 +637,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `renameFolder(id, name)`, `deleteFolder(id)` | Rename a folder or dissolve it without deleting any runs. Both return `undefined`. |
 | `moveRun(runId, folderId)` | Move an existing run into one folder or pass `null` to unfile it. Returns `undefined`. |
 | `await spritePalette(species, details?)` | Read up to eight distinct opaque sprite colors, sorted from dark to light as `#rrggbb`. Pass a member’s details for its form, shiny, egg or sprite override. Invalid details raise 422. Unknown species use the fallback sprite. Available offline. Game colors and type swatches are in `catalog().games[id].color` and `catalog().typeColors[type]`. |
-| `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. Classic is the only built-in preset. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
+| `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. The built-in presets are Classic, Generations, League and Journey. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. Champs (in a box named Champs or styled as Champs), boxed and fallen Pokémon (in a dead box or with a recorded death) appear as one line of sprites under the team, capped per group so it fits. Each group is titled with its box’s name, or Champs, Boxed or Dead when it spans several; the `hidden` detail leaves a Pokémon out. |
 | `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs, prompts}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |

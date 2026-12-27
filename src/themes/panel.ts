@@ -3,7 +3,8 @@ import type { Client } from "../sync.ts";
 import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import type { Run } from "../run.ts";
-import { classic, fonts, readTheme, sections, type Section, type Theme } from "./theme.ts";
+import { readPhoto } from "../pictures.ts";
+import { classic, fonts, isRetro, presets, readTheme, sections, type Section, type Theme } from "./theme.ts";
 import "./panel.css";
 
 type Saved = { name: string; theme: Theme };
@@ -81,6 +82,35 @@ export function stylePanel(
   for (const box of parts)
     box.onchange = () =>
       apply({ ...theme, sections: sections.filter((name) => parts.some((p) => p.checked && p.dataset.section === name)) });
+  const preset = get<HTMLSelectElement>("#result-preset");
+  const descriptions = ["Simple team", "Round portraits", "Wide cards", "Portrait memorials"];
+  presets.forEach(({ design }, i) => preset.add(new Option(design + " · " + descriptions[i], design)));
+  preset.add(new Option("Custom", ""));
+  preset.options[presets.length].disabled = true;
+  preset.onchange = () => {
+    customSize = false;
+    const next = presets[preset.selectedIndex];
+    apply(isRetro(next) ? { ...next, photo: theme.photo } : next);
+  };
+  const file = get<HTMLInputElement>("#result-photo input");
+  get("#pick-photo").onclick = () => file.click();
+  file.onchange = async () => {
+    const image = file.files?.[0];
+    if (!image) return;
+    file.value = "";
+    const id = run.id;
+    try {
+      const photo = await readPhoto(image);
+      if (run.id === id && isRetro(theme)) {
+        error.hidden = true;
+        apply({ ...theme, photo });
+      }
+    } catch {
+      error.textContent = "Couldn’t read that photo. Try a PNG, JPEG or WebP.";
+      error.hidden = false;
+    }
+  };
+  get("#remove-photo").onclick = () => apply({ ...theme, photo: "" });
   const size = get<HTMLSelectElement>("#image-size");
   // Someone who picked Custom keeps its boxes, even at a listed size.
   let customSize = false;
@@ -93,8 +123,12 @@ export function stylePanel(
   function syncLayout() {
     const has = (...names: Section[]) => names.some((name) => theme.sections?.includes(name));
     const show = (id: string, on: boolean) => (get<HTMLElement>(id).hidden = !on);
+    preset.value = presets.some((p) => p.design === theme.design) ? theme.design : "";
+    show("#result-photo", isRetro(theme) && theme.layout !== "Soul Link");
+    get("#pick-photo").textContent = theme.photo ? "Replace photo" : "Add photo";
+    show("#remove-photo", !!theme.photo);
     show("#image-layout", theme.layout !== "Soul Link");
-    show("#aside-place", has("trainer", "badges"));
+    show("#aside-place", has("trainer", "badges") || (isRetro(theme) && (theme.title || !!theme.photo || has("record", "rules"))));
     show("#rules-place", has("rules"));
     show("#header-band", theme.title || has("trainer", "badges"));
     get<HTMLElement>("[name=header]").hidden = !theme.band;

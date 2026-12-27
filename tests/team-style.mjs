@@ -10,8 +10,8 @@ test("Style controls, custom details, undo and local theme reuse work across run
   await p.locator("#roster-tab").press("End");
   const panel = p.locator("#style-panel");
   await panel.waitFor();
-  assert.equal(await panel.locator("#presets").count(), 0);
-  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().presets.map(t => t.design)), ["Classic"]);
+  assert.equal(await panel.getByLabel("Result preset").inputValue(), "Classic");
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.themes().presets.map(t => t.design)), ["Classic", "Generations", "League", "Journey"]);
   await panel.locator("[name=layout]").selectOption("Rows");
   await panel.locator("[name=art]").selectOption("Illustrations");
   const line = panel.locator("[name=detail]");

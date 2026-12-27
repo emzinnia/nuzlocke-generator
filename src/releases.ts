@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.110",
+    notes: [
+      "Open Style and choose Generations for round portraits, League for a wide team photo or Journey for a trainer sidebar and portrait memorials.",
+      "Show type-colored moves, badges, rules, stats and full boxes, including your champions. Add a screenshot or trainer photo and download the result as a PNG.",
+    ],
+  },
+  {
     version: "2.0.0-beta.109",
     notes: [
       "In fight plans for Red, Blue, Green and Yellow, Wrap, Bind, Clamp and Fire Spin stop their target from moving. Switching gets out.",
