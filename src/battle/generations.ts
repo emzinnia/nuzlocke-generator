@@ -244,7 +244,7 @@ function laterResult(
   defender: Pokemon | undefined,
   name: string,
   rules: Rules,
-  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs, abilities }: Situation,
+  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs, abilities, power = 1 }: Situation,
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
   const { Move, Field, calculate } = engineFor(rules.engine);
@@ -257,7 +257,7 @@ function laterResult(
     item: attacker.item,
     species: attacker.name,
     isCrit: crit,
-    overrides: usualPower[data.name] ? { basePower: usualPower[data.name] } : data,
+    overrides: usualPower[data.name] ? { basePower: usualPower[data.name] } : power > 1 ? { ...data, basePower: data.basePower * power } : data,
   });
   const field = new Field({
     gameType: double ? "Doubles" : "Singles",

@@ -57,6 +57,8 @@ export type Situation = Pick<FieldState, "weather" | "terrain" | "gravity" | "cr
   defender?: Side;
   // Abilities of the others out in a double battle: each side's partner, and both of them.
   abilities?: { attacker?: string; defender?: string; field: string[] };
+  // How many times over the move's power counts, for ones that build up.
+  power?: number;
 };
 export type Chance = { n: number; chance?: number; text: string };
 export const facing = (field: FieldState = {}, from: "party" | "opponents"): Situation => ({

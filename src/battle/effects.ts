@@ -75,9 +75,13 @@ export const returns: Record<string, [share: number, kind?: string]> = { counter
 // These land at the end of the turn after next.
 export const delayed = ["futuresight", "doomdesire"];
 // What a plan can't work out.
-export const unplayable = ["bide", "shelltrap", "beakblast"];
+export const unplayable = ["shelltrap", "beakblast"];
+// These go on for several turns. In Gen I, the first group holds its target still.
+export const binding = ["wrap", "bind", "clamp", "firespin"];
+export const rampages = ["thrash", "petaldance", "outrage", "ragingfury"];
+export const rolling = ["rollout", "iceball"];
 // Never picked as a strongest attack, since how they go depends on the rest of the turn.
-export const unsure = [...unplayable, ...delayed, ...Object.keys(returns), "focuspunch"];
+export const unsure = ["bide", ...unplayable, ...delayed, ...Object.keys(returns), "focuspunch"];
 // Touching these can pass something on.
 export const touchy: Record<string, Status> = { Static: "par", "Flame Body": "brn", "Poison Point": "psn" };
 export const spares = ["falseswipe", "holdback"];

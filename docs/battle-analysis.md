@@ -39,7 +39,7 @@ The odds play the same plan many times with random rolls, accuracy, critical hit
 
 | Played out | Examples |
 | --- | --- |
-| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, confusion, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, accuracy and evasion, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond, Pain Split, Mirror Move, Copycat, Me First, Sleep Talk, Assist, Metronome, Mimic, Skill Swap, Foresight, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
+| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, confusion, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, Bide, Rage, Thrash, Outrage, Rollout, Uproar, Fury Cutter, accuracy and evasion, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond, Pain Split, Mirror Move, Copycat, Me First, Sleep Talk, Assist, Metronome, Mimic, Skill Swap, Foresight, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
 | Abilities | Shadow Tag, Arena Trap, Magnet Pull, Static, Flame Body, Poison Point, Intimidate, weather and terrain setters, Download, absorbing a type, Speed Boost, Moxie, Regenerator, Natural Cure, Sturdy, Magic Guard, Poison Heal |
 | Items | Leftovers, Life Orb, Choice items, Focus Sash, berries, White Herb, Rocky Helmet, Heavy-Duty Boots, and medicine from the bag |
 
@@ -47,9 +47,22 @@ What moves do comes from `data/generated/move-effects.json`, rebuilt with `node 
 
 Confusion, full paralysis and being in love never cost a turn in the plan by themselves. Set that turn's result to say so, and the odds count them at their real rates. Attract works in a plan unless both genders are recorded and match, since trainers' genders mostly aren't. Lasting effects live in [`src/battle/marks.ts`](../src/battle/marks.ts).
 
+Moves that go on by themselves follow each generation's rules, taken from the Red, Crystal and Emerald disassemblies. How long one lasts comes from the plan's luck, and the odds draw it.
+
+| Move | Gen I | Gen II | Later |
+| --- | --- | --- | --- |
+| Wrap, Bind, Clamp, Fire Spin | Repeats its first hit for 2 to 5 turns, and its target can't move, only switch or use an item. A Ghost takes no damage but is held | Hurts at the end of each turn and stops a switch | The same |
+| Thrash, Petal Dance, Outrage | 3 or 4 turns, then confusion | 2 or 3 turns, then confusion | 2 or 3 turns, then confusion. A miss ends it from Gen V |
+| Bide | Sends back double what it took over 2 or 3 turns, even to a Ghost | The same, but not to a Ghost | Always 2 turns |
+| Rage | Can't stop. Each hit raises Attack | Each hit adds to its damage while it's repeated | Each hit raises Attack while it's repeated |
+| Rollout, Ice Ball, Fury Cutter | | Damage doubles with each hit | Power doubles with each hit |
+| Uproar | | | 2 to 5 turns, or 3 from Gen V. Nobody sleeps |
+
+Losing a turn ends any of these, except that in Gen I only paralysis and confusion do, and nothing ends Rage. Until Gen III, you can still switch or use an item partway through Bide, and through Wrap in Gen I.
+
 Sleep Talk and Assist use their strongest attack in a plan unless it picks another, and Metronome does nothing until it picks one. The odds draw at random. Nature Power counts as being indoors: Swift in Gen III and Tri Attack after.
 
-Left out: PP, Pursuit on a switch, Transform, Snatch, Bide, Disguise, Effect Spore, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
+Left out: PP, Pursuit on a switch, Transform, Snatch, Disguise, Effect Spore, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
 
 ### How opponents choose
 
@@ -62,7 +75,7 @@ Gens I and II keep their rules in code, so [`src/battle/early-ai.ts`](../src/bat
 - **Gen I** scores moves on three things: whether you already have a status, whether this is its second turn since the last one fell, and the first line of the type chart that fits. It picks once it has seen who you switched to. A trainer's item or switch comes when its turn does, so a slower one heals after your hit. Each Pokémon only gets so many.
 - **Gen II** picks a move before it sees your switch, then considers switching or using an item instead, which happens before any attack. Its checks for a bad matchup use the type of its own move rather than yours, which is a bug in the games.
 
-The rules were checked against the original assembly on random battles. In Gen II, a trainer always takes your moves to have full PP. Partial trapping in Gen I, Bide, Rage, Thrash and Rollout don't hold anyone to a move here, so the AI doesn't see them either.
+The rules were checked against the original assembly on random battles. In Gen II, a trainer always takes your moves to have full PP.
 
 In Gens III and IV a trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
 

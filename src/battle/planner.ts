@@ -177,6 +177,9 @@ export function planner() {
       ...(["acc", "eva"] as const).map((k) => b.sight?.[k] && `${signed(b.sight[k])} ${sightNames[k]}`),
       ...Object.entries(b.marks ?? {}).map(([name, { left, move }]) => markNames[name] && markNames[name] + (["DISABLE", "ENCORE", "BIND"].includes(name) && move ? `: ${move}` : "") + (left && name !== "CONFUSION" ? ` · ${left} ${left === 1 ? "turn" : "turns"}` : "")),
       b.decoy && "Substitute",
+      b.going && b.going.move + (b.going.left ? ` · ${b.going.left} more ${b.going.left === 1 ? "turn" : "turns"}` : ""),
+      choices(teams, scene, side, i).caught && "Caught: " + choices(teams, scene, side, i).caught,
+      b.rage !== undefined && !b.going && "Rage" + (b.rage ? ` · hit ${b.rage}×` : ""),
       b.ability !== undefined && (b.ability || "No ability"),
       b.seeded && "Leech Seed",
       b.spent && mon(side, i).details?.item && "Item used",
@@ -238,10 +241,10 @@ export function planner() {
       `Turn ${n + 1}: what ${who(side, i)} does`,
       control("act"),
       can.held
-        ? [["", [["", can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
+        ? [["", [["", can.going ? "Keeps using " + can.going : can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
         : [
-            ["", [["", chosen ? `Game AI (${chosen})` : "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
-            ["Moves", [...can.moves, ...known].map((m): [string, string] => ["m:" + m, label(m)])],
+            ["", can.caught ? [["", `Can’t move, caught in ${can.caught}`]] : can.going ? [["", "Keeps using " + can.going]] : [["", chosen ? `Game AI (${chosen})` : "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
+            ["Moves", (can.going ? [] : [...can.moves, ...known]).map((m): [string, string] => ["m:" + m, label(m)])],
             ["Switch to", listed(side, can.switches).map(([key, name]): [string, string] => ["s:" + key, name])],
             ["Use an item", Object.keys(bag(mon(side, i).rules.gen)).map((name): [string, string] => ["i:" + name, name])],
           ],

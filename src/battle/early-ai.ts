@@ -30,6 +30,7 @@ const others = (board: Board, i: number) => board.scene.opponents.flatMap((b, j)
 // Which move it goes for.
 export function earlyMove(mind: EarlyMind, board: Board, i: number, able?: string[]): Choice {
   const { own, usable, only } = known(board, i, able);
+  if (!usable.length) return { act: { move: null } };
   if (only !== undefined) return { act: { move: only } };
   const foe = board.scene.out.party[0];
   if (!own.length || foe == null) return { act: {} };
@@ -213,7 +214,7 @@ function secondScores(mind: EarlyMind, board: Board, i: number, foe: number, own
         } else if (!half()) n = 2;
         if (toxic) return n + (under(percent(31) + 1) ? 0 : -2);
         if (them.seeded) return n + (half() ? 0 : -1);
-        if (accuracy(them) >= evasion(me) && last === "furycutter" && (theirs.run ?? 0) > 0) return n - 2;
+        if (accuracy(them) >= evasion(me) && ((last === "furycutter" && (theirs.run ?? 0) > 0) || them.going?.times)) return n - 2;
         return n + 1;
       }
       case "ALWAYS_HIT": return (accuracy(me) < -2 || evasion(them) >= 3) && !fifth() ? -2 : 0;
@@ -233,7 +234,7 @@ function secondScores(mind: EarlyMind, board: Board, i: number, foe: number, own
       case "LIGHT_SCREEN": case "REFLECT": return full(me) || under(percent(8)) ? 0 : 1;
       case "OHKO": return teams.opponents[i].level < teams.party[foe].level ? 10 : above(them, 2) ? 0 : 1;
       case "TRAP_TARGET":
-        if (!has(them, "BIND") && (toxic || has(them, "ATTRACT", "FORESIGHT", "NIGHTMARE") || !theirs.took)) return !above(me, 4) || half() ? 0 : -2;
+        if (!has(them, "BIND") && (toxic || has(them, "ATTRACT", "FORESIGHT", "NIGHTMARE") || them.going?.times || !theirs.took)) return !above(me, 4) || half() ? 0 : -2;
         return half() ? 0 : 1;
       case "RAZOR_WIND":
         if (me.marks?.PERISH_SONG && me.marks.PERISH_SONG.left! < 3) return 1;
@@ -256,7 +257,9 @@ function secondScores(mind: EarlyMind, board: Board, i: number, foe: number, own
       case "HYPER_BEAM":
         if (above(me, 2)) return under(crystal ? percent(16) : percent(35) + 1) ? 0 : half() ? 1 : 2;
         return above(me, 4) || half() ? 0 : -1;
-      case "RAGE": return !above(me, 2) ? 1 : fifth() ? -1 : 0;
+      case "RAGE":
+        if (me.rage !== undefined) return (half() ? 0 : -1) - Math.min(2, Math.max(0, me.rage - 1));
+        return !above(me, 2) ? 1 : fifth() ? -1 : 0;
       case "MIMIC": {
         if (!last) return fast ? 10 : 1;
         const like = match(factsOf(last)[2], foeTypes);
@@ -305,7 +308,7 @@ function secondScores(mind: EarlyMind, board: Board, i: number, foe: number, own
         if (!above(me, 2)) return 1;
         if (yourLast) return 10;
         // It means to check whether you're badly poisoned, but checks itself.
-        if (me.status === "tox" || has(them, "ATTRACT", "FORESIGHT", "NIGHTMARE")) return fifth() ? 0 : -3;
+        if (me.status === "tox" || them.going?.times || has(them, "ATTRACT", "FORESIGHT", "NIGHTMARE")) return fifth() ? 0 : -3;
         return standing(type) >= 11 ? 0 : 1;
       case "NIGHTMARE": return half() ? 0 : -1;
       case "FLAME_WHEEL": return me.status === "frz" ? -5 : 0;
@@ -334,7 +337,7 @@ function secondScores(mind: EarlyMind, board: Board, i: number, foe: number, own
         return half() ? 0 : -2;
       }
       case "PROTECT": {
-        if (!mine.guards && !has(them, "LOCK_ON") && ((last === "furycutter" && (theirs.run ?? 0) >= 3) || them.charging || toxic || them.seeded || has(them, "CURSE"))) return fifth() ? 0 : -1;
+        if (!mine.guards && !has(them, "LOCK_ON") && ((last === "furycutter" && (theirs.run ?? 0) >= 3) || them.charging || toxic || them.seeded || has(them, "CURSE") || (them.going?.times ?? 0) >= 3)) return fifth() ? 0 : -1;
         return (mine.guards ? 1 : 0) + (under(percent(8)) ? 0 : 2);
       }
       case "FORESIGHT":

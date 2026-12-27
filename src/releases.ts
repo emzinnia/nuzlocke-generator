@@ -1,5 +1,15 @@
 export const releases = [
   {
+    version: "2.0.0-beta.109",
+    notes: [
+      "In fight plans for Red, Blue, Green and Yellow, Wrap, Bind, Clamp and Fire Spin stop their target from moving. Switching gets out.",
+      "Thrash, Petal Dance and Outrage keep going and end in confusion. Bide stores damage and sends back double. Uproar keeps everyone awake.",
+      "Rollout, Ice Ball and Fury Cutter hit harder each time, and Rage builds as it does in each generation.",
+      "The planner shows which move a Pokémon is in the middle of, and how many turns are left.",
+      "Game AI counts all of these when it decides what to do.",
+    ],
+  },
+  {
     version: "2.0.0-beta.108",
     notes: [
       "Copying, importing or restoring a run no longer cuts an emoji in its title in half. Runs where that had already happened couldn’t be exported or backed up, and now can.",
