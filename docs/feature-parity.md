@@ -214,7 +214,7 @@ v2 · [guide.ts](../src/red/guide.ts), [journey.ts](../src/journey.ts), [pokemon
 | L01 | See occupied and unused areas for the selected game | Full | **Areas** lists every area for built-in and custom games. Catches in the timeline and Met at both count. |
 | L02 | Keep a failed capture visible without showing a Pokémon in the result | Full | Missed encounters, and Pokémon hidden from the image, show as missed. |
 | L03 | Filter locations by game and exclude gifts | Partial | **Ignore gifts** leaves gifts and trades out. The list always follows the run's own game, and Pokémon from another game don't count. |
-| L04 | Switch between map order and alphabetical order | Full | Route order or A to Z. Generation I to VI games also have a region map. |
+| L04 | Switch between map order and alphabetical order | Full | Route order or A to Z. Every game also has region maps. |
 | L05 | Hide areas and edit the exclusion list | Full | Hide or show any area. Hidden ones leave the counts. |
 | L06 | Add custom encounter areas to the checklist | Full | Add areas by name. A Pokémon whose Met at matches fills one in. |
 

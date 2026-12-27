@@ -73,6 +73,6 @@ test("Black and White runs keep areas logged under their old names", () => {
   assert.equal(at(run, "Cold Storage").state, "caught");
   assert.equal(at(run, "Unova (Roaming)").hidden, true);
   assert.equal(withArea(run, "hiddenAreas", "Unova (Roaming)", false), "");
-  // The sequels do have a PWT, and Kalos does have the base.
+  // Kalos does have the base.
   assert(at(createRun(newRun({ game: "x", title: "B" })), "Team Flare Secret HQ"));
 });

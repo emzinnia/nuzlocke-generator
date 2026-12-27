@@ -18,7 +18,12 @@ function outline({ kind, at, line, box }: Place) {
   if (kind === "town") return shape("rect", { x: x - 0.42, y: y - 0.42, width: 0.84, height: 0.84, rx: 0.16 });
   return shape("circle", { cx: x, cy: y, r: 0.34 });
 }
-const short = (name: string) => name.replace(/ (City|Town|Island)$/, "");
+const short = ({ name, kind }: Place) => (kind === "town" ? name.replace(/ (City|Town|Island)$/, "") : name).replace(/ Province \((.*)\)$/, " $1");
+// Routes, and Lumiose's sectors and wild zones, go by a number that fits on the place itself.
+function numberOf(name: string) {
+  const [, kind, number] = name.match(/^(?:Route|Wild Zone|(\w)\w+ Sector) (\d+)$/) ?? [];
+  return number && (kind ?? "") + number;
+}
 const states = { caught: "Caught", missed: "Missed", open: "Open" };
 
 // Areas not in the list still show, as landmarks.
@@ -32,11 +37,13 @@ export function drawMap(map: AreaMap, run: Run, areas: Area[], selected: string 
   svg.role = "group";
   svg.ariaLabel = "Map of " + map.name;
   const ground = shape("g", { class: "ground" });
+  const terrain = shape("g", { class: "terrain" });
+  for (const { kind, points } of map.ground ?? []) terrain.append(shape("polygon", { points: points.join(" "), class: kind }));
   const layers = { sea: shape("g", {}), route: shape("g", {}), spot: shape("g", {}), town: shape("g", {}) };
   const marks = shape("g", { class: "marks" });
   const buttons: { node: SVGElement; at: readonly number[] }[] = [];
   for (const place of map.places) {
-    if (place.kind !== "sea") ground.append(outline(place));
+    if (place.kind !== "sea" && !map.ground) ground.append(outline(place));
     const node = shape("g", { class: "place" });
     node.dataset.kind = place.kind;
     if (place.line) node.dataset.line = "";
@@ -44,12 +51,12 @@ export function drawMap(map: AreaMap, run: Run, areas: Area[], selected: string 
     layers[place.kind].append(node);
     const [x, y] = centerOf(place);
     const area = byKey.get(searchKey(place.name));
-    const number = place.name.match(/^Route (\d+)$/)?.[1];
-    if (place.kind === "town") {
-      const side = place.label === "left" ? -1 : place.label === "right" ? 1 : 0;
-      const label = shape("text", { x: x + side * 0.6, y: side ? y + 0.16 : place.label ? y - 0.58 : y + 0.92, class: "town-name" });
+    const number = numberOf(place.name);
+    if (place.kind === "town" || (map.named && !number)) {
+      const side = place.label === "left" ? -1 : place.label === "right" || place.box ? 1 : 0;
+      const label = shape("text", { x: x + side * (place.box ? -0.3 : 0.6), y: place.label === "up" ? y - 0.58 : side || place.line ? y + 0.16 : y + 0.92, class: place.kind === "town" ? "town-name" : "spot-name" });
       if (side) label.style.textAnchor = side < 0 ? "end" : "start";
-      label.textContent = short(place.name);
+      label.textContent = short(place);
       marks.append(label);
     }
     const member = area?.state === "caught" && run.members.find((m) => m.id === area.members[0]);
@@ -107,6 +114,6 @@ export function drawMap(map: AreaMap, run: Run, areas: Area[], selected: string 
     next.tabIndex = 0;
     next.focus();
   };
-  svg.append(ground, layers.sea, layers.route, layers.town, layers.spot, marks);
+  svg.append(terrain, ground, layers.sea, layers.route, layers.town, layers.spot, marks);
   return svg;
 }

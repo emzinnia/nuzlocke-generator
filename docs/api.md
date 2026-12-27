@@ -138,7 +138,7 @@ Add or hide areas through `trainer`, one name on each line. Each command replace
 ({ run } = await api.command(run, { action: "trainer", key: "hiddenAreas", value: "Route 1\nRoute 2" }));
 ```
 
-**Region maps.** `maps` holds the region maps of Generation I to VI games and their remakes, so you can draw your own. Other games have an empty list. Each map has an `id`, a `name`, a `size` of `[width, height]` in grid squares and its `places`. A place has a `name`, a `kind` (`town`, `route`, `sea` or `spot`) and one shape measured from the top left: `at` is a point, `line` is a list of points, and `box` is `[x, y, width, height]`. An area’s `map` is the ID of the map with a place of the same name. Areas without a fixed spot, such as roaming Pokémon, have no `map`. Towns and routes with no encounters are on the maps too.
+**Region maps.** `maps` holds the game’s region maps, so you can draw your own. Each map has an `id`, a `name`, a `size` of `[width, height]` in grid squares and its `places`. Some also have `ground`, a list of land and water shapes to draw underneath, each with a `kind` and its `points`, and `named: true` when every place should show its name. A place has a `name`, a `kind` (`town`, `route`, `sea` or `spot`) and one shape measured from the top left: `at` is a point, `line` is a list of points, and `box` is `[x, y, width, height]`. An area’s `map` is the ID of the map with a place of the same name. Positions are for finding your way and aren’t to scale. Areas without a fixed spot, such as roaming Pokémon, have no `map`. Towns and routes with no encounters are on the maps too.
 
 ```js
 const { maps, areas } = await api.areas(run.id);

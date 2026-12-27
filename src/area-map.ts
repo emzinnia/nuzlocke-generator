@@ -17,7 +17,10 @@ export type Place = {
   // Only these games have it here.
   games?: string[];
 };
-export type AreaMap = { id: string; name: string; size: Point; places: Place[] };
+// Land and lakes, drawn in order under the places.
+export type Ground = { kind: "land" | "water"; points: Point[] };
+// On a named map every place shows its name, as its areas are regions rather than routes.
+export type AreaMap = { id: string; name: string; size: Point; named?: boolean; ground?: Ground[]; places: Place[] };
 
 const maps = data as unknown as Record<string, Omit<AreaMap, "id">>;
 const regions: Record<string, string[]> = {
@@ -27,6 +30,12 @@ const regions: Record<string, string[]> = {
   Sinnoh: ["sinnoh"],
   Unova: ["unova"],
   Kalos: ["kalos"],
+  Alola: ["melemele", "akala", "ulaula", "poni"],
+  Galar: ["galar-south", "galar-north", "isle-of-armor", "crown-tundra"],
+  Hisui: ["fieldlands", "mirelands", "coastlands", "highlands", "icelands"],
+  Paldea: ["paldea", "kitakami", "terarium"],
+  "Lumiose City": ["lumiose"],
+  Orre: ["orre"],
 };
 const drawn = new Map<Game, AreaMap[]>();
 // The maps of a game's world. Games without one get an empty list.
@@ -37,7 +46,7 @@ export function mapsFor(game: Game): AreaMap[] {
   // A place shared by two maps belongs to the first, as Victory Road does in Johto's games.
   const taken = new Set<string>();
   list = (regions[games[game].region] ?? []).flatMap((id) => {
-    const { name, size, places } = maps[id];
+    const { places, ...map } = maps[id];
     const here = places.filter((p) => {
       if (taken.has(p.name) || (p.games && !p.games.includes(game))) return false;
       // Towns and routes always help find the way. Caves and the like need something to catch.
@@ -45,7 +54,7 @@ export function mapsFor(game: Game): AreaMap[] {
     });
     if (!here.some((p) => Object.hasOwn(encounters, p.name))) return [];
     for (const p of here) taken.add(p.name);
-    return [{ id, name, size, places: here }];
+    return [{ id, ...map, places: here }];
   });
   drawn.set(game, list);
   return list;

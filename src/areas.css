@@ -127,6 +127,12 @@
   display: flex;
   gap: 2px;
 }
+#map-tabs {
+  flex-wrap: wrap;
+}
+#map-tabs button {
+  white-space: nowrap;
+}
 #areas [hidden] {
   display: none;
 }
@@ -184,6 +190,19 @@
   stroke-width: 1.9;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+.terrain * {
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+}
+.terrain .land {
+  fill: var(--land);
+  stroke: var(--land);
+}
+.terrain .water {
+  fill: var(--sea);
+  stroke: var(--sea);
+  stroke-width: 0.15;
 }
 .ground polyline {
   fill: none;
@@ -268,6 +287,9 @@
 .marks .town-name {
   font-size: 0.46px;
   font-weight: 600;
+}
+.marks .spot-name {
+  font-size: 0.4px;
 }
 .marks .route-number {
   font-size: 0.42px;

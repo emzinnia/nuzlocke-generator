@@ -7,7 +7,6 @@ import { games } from "../src/games.ts";
 import { journeyFor } from "../src/journey.ts";
 import { createRun } from "../src/library.ts";
 
-const regions = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos"];
 // Roaming Pokémon, trades and places that move or lie off the region map.
 const nowhere = [
   /^Roaming |\(Roaming\)$|^Egg$|^In-game trade$|^Soaring in the sky$/,
@@ -15,14 +14,15 @@ const nowhere = [
   /^(Sinjoh Ruins|Distortion World|Birth Island|Faraway Island|Navel Rock|Marine Cave|Terra Cave)$/,
   /^(Crescent Isle|Fabled Cave|Gnarled Den|Mirage (Cave|Forest|Mountain)|Nameless Cavern|Pathless Plain|Trackless Forest)$/,
   /^(Glacier Room|(Iceberg|Iron|Rock Peak) Chamber|Iron Room|Nature (Preserve|Sanctuary)|Rocky Mountain Room|Underground Ruins)$/,
+  /^(Poké Pelago|Ultra Megalopolis|Ultra Space|Ultra Space Wilds|Second starter|Lumiose City)$/,
+  /^(Max Dens in the Galar Wild Area|Random caves across the Isle of Armor)$|^Hyperspace /,
+  // Hisui's five areas are whole maps.
+  /^(Obsidian Fieldlands|Crimson Mirelands|Cobalt Coastlands|Coronet Highlands|Alabaster Icelands)$/,
 ];
 
-test("every area of a mapped game is on its map or has no fixed spot", () => {
-  for (const [game, { region }] of Object.entries(games)) {
-    if (!regions.includes(region)) {
-      assert.deepEqual(mapsFor(game), [], game);
-      continue;
-    }
+test("every area is on its map or has no fixed spot", () => {
+  for (const game of Object.keys(games)) {
+    assert(mapsFor(game).length, game);
     const lost = Object.keys(journeyFor(game).encounters).filter(
       (name) => name !== "Starter" && !mapOf(game, name) && !nowhere.some((p) => p.test(name)),
     );
@@ -35,7 +35,8 @@ test("places fit their map, keep apart and appear once in a game", () => {
     const { encounters } = journeyFor(game);
     const names = mapsFor(game).flatMap((m) => m.places.map((p) => p.name));
     assert.equal(new Set(names).size, names.length, game);
-    for (const { id, size, places } of mapsFor(game)) {
+    for (const { id, size, places, ground = [] } of mapsFor(game)) {
+      for (const { kind, points } of ground) assert(["land", "water"].includes(kind) && points.length > 2 && points.flat().every(Number.isFinite), id);
       for (const p of places) {
         assert.equal([p.at, p.line, p.box].filter(Boolean).length, 1, p.name);
         const [x, y] = centerOf(p);
@@ -55,6 +56,9 @@ test("a game sees only its own version of a place", () => {
   assert(at("heartgold", "Route 47"));
   assert.equal(mapOf("gold", "Victory Road"), "johto");
   assert.equal(mapOf("red", "victory road"), "kanto");
+  assert.deepEqual(mapsFor("sword").map((m) => m.id), ["galar-south", "galar-north", "isle-of-armor", "crown-tundra"]);
+  assert(at("scarlet", "Naranja Academy") && !at("scarlet", "Uva Academy"));
+  assert(at("colosseum", "The Under Subway") && !at("xd", "The Under Subway"));
   assert.deepEqual(mapsFor("radical-red").map((m) => m.id), ["kanto", "sevii-1"]);
 });
 

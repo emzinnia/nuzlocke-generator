@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.104",
+    notes: [
+      "Areas has maps for every game: Alola’s four islands, Galar with the Isle of Armor and Crown Tundra, Hisui’s five areas, Paldea with Kitakami and the Terarium, Lumiose City and Orre.",
+      "The new maps show each place’s name. In Lumiose, sectors show their district’s letter and number, and wild zones show their number.",
+      "API: a region map can also have ground shapes and a named flag.",
+    ],
+  },
+  {
     version: "2.0.0-beta.103",
     notes: [
       "Black and White no longer list the PWT or Team Flare’s base as areas. Those Pokémon are under Cold Storage and Unova (Roaming), along with anything you logged there.",

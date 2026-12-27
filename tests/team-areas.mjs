@@ -82,10 +82,12 @@ test("the area map shows each state, moves by keyboard and opens the timeline", 
   await detail.getByRole("button", { name: "Open in timeline Viridian Forest" }).click();
   assert.equal(await dialog.isVisible(), false);
   assert.equal(await p.locator("#stop").inputValue(), "Viridian Forest");
-  // The choice of view lasts, and games without a map keep the list.
+  // The choice of view lasts, and maps of regions name every place.
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "scarlet", title: "List", guided: true }));
   await p.getByRole("button", { name: "Areas", exact: true }).click();
-  assert.equal(await dialog.getByRole("button", { name: "Map", exact: true }).isVisible(), false);
-  assert((await dialog.locator("#areas-list li").count()) > 20);
+  await dialog.getByRole("button", { name: "Kitakami", exact: true }).click();
+  assert.equal(await dialog.locator(".spot-name", { hasText: "Timeless Woods" }).count(), 1);
+  await place("Timeless Woods").click();
+  assert.match(await detail.textContent(), /Timeless WoodsOpen/);
   assert.deepEqual(errors, []);
 });
