@@ -17,6 +17,12 @@ export type Area = {
 };
 export const maxArea = 80;
 const gifts = new Set(["Gift", "Trade", "Egg", "Fossil"]);
+// Areas once listed under the wrong name, which older runs may still mention.
+const unova = new Map([["PWT", "Cold Storage"], ["Team Flare Secret HQ", "Unova (Roaming)"]].map(([from, to]) => [searchKey(from), searchKey(to)]));
+const areaKey = (run: Run, name: string) => {
+  const key = searchKey(name);
+  return ((run.game === "black" || run.game === "white") && unova.get(key)) || key;
+};
 const lines = (text?: string) => (text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
 const isGift = (run: Run, m: Member) => {
   const caught = run.journal?.find((e) => e.id === m.id && e.kind === "catch");
@@ -40,7 +46,7 @@ export function carriedOver(run: Run) {
 export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
   const { steps, encounters } = journeyFor(run.game);
   const listed = steps.filter((step) => step !== "Starter" && Object.hasOwn(encounters, step));
-  const hidden = new Set(lines(run.trainer?.hiddenAreas).map(searchKey));
+  const hidden = new Set(lines(run.trainer?.hiddenAreas).map((name) => areaKey(run, name)));
   const names = new Map<string, { name: string; custom: boolean }>();
   for (const name of listed) names.set(searchKey(name), { name, custom: false });
   for (const name of lines(run.trainer?.areas))
@@ -54,10 +60,10 @@ export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
     if (!withGifts && isGift(run, m)) continue;
     const place = m.details?.met || steps_.get(m.id);
     if (!place) continue;
-    const key = searchKey(place);
+    const key = areaKey(run, place);
     found.set(key, [...(found.get(key) ?? []), m]);
   }
-  const missed = new Set((run.journal ?? []).filter((e) => e.kind === "miss").map((e) => searchKey(e.step)));
+  const missed = new Set((run.journal ?? []).filter((e) => e.kind === "miss").map((e) => areaKey(run, e.step)));
   return [...names].map(([key, { name, custom }]) => {
     const all = found.get(key) ?? [];
     // One hidden from the image stands for an encounter that got away.
@@ -80,6 +86,6 @@ export function areaCounts(areas: Area[]) {
 }
 // The text to store after hiding, showing, adding or removing one area.
 export function withArea(run: Run, key: "areas" | "hiddenAreas", name: string, on: boolean) {
-  const rest = lines(run.trainer?.[key]).filter((line) => searchKey(line) !== searchKey(name));
+  const rest = lines(run.trainer?.[key]).filter((line) => areaKey(run, line) !== areaKey(run, name));
   return (on ? [...rest, name.trim()] : rest).join("\n");
 }

@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.103",
+    notes: [
+      "Black and White no longer list the PWT or Team Flare’s base as areas. Those Pokémon are under Cold Storage and Unova (Roaming), along with anything you logged there.",
+      "Sun no longer lists New Mauville, which is in Hoenn.",
+      "The Unova map shows the Guidance Chamber and Trial Chamber.",
+    ],
+  },
+  {
     version: "2.0.0-beta.102",
     notes: [
       "Opponents can choose moves the way their game's trainers do. In a fight plan, set Their moves to Game AI. It's off until you turn it on, since it gives away what they're likely to do.",

@@ -14,10 +14,8 @@ const nowhere = [
   /^Grand Underground /,
   /^(Sinjoh Ruins|Distortion World|Birth Island|Faraway Island|Navel Rock|Marine Cave|Terra Cave)$/,
   /^(Crescent Isle|Fabled Cave|Gnarled Den|Mirage (Cave|Forest|Mountain)|Nameless Cavern|Pathless Plain|Trackless Forest)$/,
-  /^(Glacier Room|(Guidance|Iceberg|Iron|Rock Peak|Trial) Chamber|Iron Room|Nature (Preserve|Sanctuary)|Rocky Mountain Room|Underground Ruins)$/,
+  /^(Glacier Room|(Iceberg|Iron|Rock Peak) Chamber|Iron Room|Nature (Preserve|Sanctuary)|Rocky Mountain Room|Underground Ruins)$/,
 ];
-// Mislabeled in Black and White's encounter table.
-const wrong = new Set(["Team Flare Secret HQ", "PWT"]);
 
 test("every area of a mapped game is on its map or has no fixed spot", () => {
   for (const [game, { region }] of Object.entries(games)) {
@@ -26,7 +24,7 @@ test("every area of a mapped game is on its map or has no fixed spot", () => {
       continue;
     }
     const lost = Object.keys(journeyFor(game).encounters).filter(
-      (name) => name !== "Starter" && !mapOf(game, name) && !nowhere.some((p) => p.test(name)) && !(region === "Unova" && wrong.has(name)),
+      (name) => name !== "Starter" && !mapOf(game, name) && !nowhere.some((p) => p.test(name)),
     );
     assert.deepEqual(lost, [], game);
   }

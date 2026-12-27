@@ -127,7 +127,10 @@ for (const row of encounters) {
     .replace(/ \((Kanto|Johto|Hoenn|Sinnoh|Unova|Kalos|Alola|Galar)\)$/, "");
   if (place.startsWith("Unknown;")) continue; // Phone-call swarms without a real location
   if (/^(omega-ruby|alpha-sapphire)$/.test(targets[0]) && hoenn.has(method)) continue;
-  for (const game of targets) add(game, place, method, name, +row.min_level, +row.max_level);
+  if (targets[0] === "sun" && place === "New Mauville") continue; // Hoenn's Voltorb, filed under Sun
+  // The Forces of Nature roam Unova but are filed under a base in Kalos.
+  const home = /^(black|white)$/.test(targets[0]) && place === "Team Flare Secret HQ" ? "Unova (Roaming)" : place;
+  for (const game of targets) add(game, home, method, name, +row.min_level, +row.max_level);
 }
 if (unmapped.size) throw Error("Unmapped methods: " + [...unmapped]);
 
@@ -183,7 +186,7 @@ const merged = [
   [7, "sm", { sun: "sn", moon: "mn", "ultra-sun": "us", "ultra-moon": "um" }],
 ];
 const key = (s) => s.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
-const alias = { "Mt. Silver Cave": "Mt. Silver", "Cold Storage": "PWT" };
+const alias = { "Mt. Silver Cave": "Mt. Silver" };
 for (const [gen, label, codes] of merged) {
   const list = (await text(`Resources/text/locations/gen${gen}/text_${label}_00000_en.txt`)).replace(/^\uFEFF/, "").split(/\r?\n/);
   for (const [game, code] of Object.entries(codes)) {
@@ -192,7 +195,8 @@ for (const [gen, label, codes] of merged) {
       const id = data.readUInt16LE(0);
       const type = data[2];
       if (id >= 30000 || (gen === 5 && type === 5)) continue; // Poké Pelago, Hidden Grottoes
-      const label = list[id]?.trim();
+      // One list names both pairs of Unova games, and the sequels built the PWT over Cold Storage.
+      const label = /^(black|white)$/.test(game) && list[id]?.trim() === "PWT" ? "Cold Storage" : list[id]?.trim();
       if (!label) throw Error(`${game} location ${id}`);
       const area = areas.get(key(alias[label] ?? label)) ?? label;
       const found = [];

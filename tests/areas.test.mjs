@@ -64,3 +64,15 @@ test("every game lists areas, and all of them can be hidden", () => {
     assert(validTrainerField("hiddenAreas", list.map((a) => a.name).join("\n")), game);
   }
 });
+
+test("Black and White runs keep areas logged under their old names", () => {
+  let run = createRun(newRun({ game: "black", title: "A" }));
+  run = act(run, { action: "add", species: "Vanillite", details: { met: "PWT" } });
+  run = act(run, { action: "trainer", key: "hiddenAreas", value: "Team Flare Secret HQ" });
+  assert.equal(at(run, "PWT"), undefined);
+  assert.equal(at(run, "Cold Storage").state, "caught");
+  assert.equal(at(run, "Unova (Roaming)").hidden, true);
+  assert.equal(withArea(run, "hiddenAreas", "Unova (Roaming)", false), "");
+  // The sequels do have a PWT, and Kalos does have the base.
+  assert(at(createRun(newRun({ game: "x", title: "B" })), "Team Flare Secret HQ"));
+});
