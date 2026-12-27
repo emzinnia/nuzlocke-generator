@@ -11,6 +11,7 @@ import { Buffer } from "buffer";
 import { Forme } from "utils/Forme";
 import { getBadges } from "utils/getters/getBadges";
 import { matchSpeciesToTypes } from "utils/formatters/matchSpeciesToTypes";
+import { Generation } from "utils/getters/getGameGeneration";
 import type { Species } from "utils/data/listOfPokemon";
 import { Pokemon } from "models";
 import { parseTime } from "./utils/parseTime";
@@ -418,7 +419,7 @@ const transformPokemon = (
                 species: poke.species,
                 status: status,
                 level: poke.level,
-                types: matchSpeciesToTypes(poke.species as Species),
+                types: matchSpeciesToTypes(poke.species as Species, poke.forme, Generation.Gen2),
                 moves: poke.moves,
                 shiny: poke.shiny,
                 forme: poke.forme,

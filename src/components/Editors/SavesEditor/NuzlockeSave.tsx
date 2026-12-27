@@ -6,7 +6,6 @@ import {
     Position,
     MenuItem,
     Intent,
-    Icon,
 } from "@blueprintjs/core";
 import { connect } from "store/reactZustand";
 import { State } from "state";
@@ -25,12 +24,10 @@ import {
     parseNuzlockeSaveData,
     serializeNuzlockeSaveData,
 } from "utils";
-import { createDefaultState } from "store";
 import { NuzlockeGameTags } from "./NuzlockeGameTags";
 import { DeleteAlert } from "components/Editors/DataEditor/DeleteAlert";
 import { HallOfFameDialog } from "./HallOfFameDialog";
 import { showToast } from "components/Common/Shared/appToaster";
-import { HotkeyIndicator } from "components/Common/Shared";
 
 export interface NuzlockeSaveControlsProps {
     nuzlockes: State["nuzlockes"];
@@ -110,8 +107,6 @@ export class NuzlockeSaveBase extends React.Component<
         const {
             state,
             replaceState,
-            newNuzlocke,
-            updateNuzlocke,
             deleteNuzlocke,
             switchNuzlocke,
             darkMode,
@@ -122,36 +117,12 @@ export class NuzlockeSaveBase extends React.Component<
         const saves = nuzlockes.saves;
 
         return (
-            <div
-                style={{
-                    padding: "0.5rem",
-                }}
-            >
-                <Button
-                    intent={Intent.SUCCESS}
-                    icon="add"
-                    style={{ marginBottom: "0.25rem" }}
-                    onClick={() => {
-                        updateNuzlocke(currentId, state);
-                        const data = createDefaultState();
-                        newNuzlocke(serializeNuzlockeSaveData(data), {
-                            isCopy: false,
-                        });
-                        replaceState(data);
-                    }}
-                >
-                    New Nuzlocke{" "}
-                    <HotkeyIndicator
-                        hotkey="shift+n"
-                        showModifier={false}
-                        style={{ marginLeft: "0.35rem" }}
-                    />
-                </Button>
+            <div className="save-list">
                 {saves.map((nuzlocke) => {
                     const id = nuzlocke.id;
                     const { isCopy } = nuzlocke;
                     const isCurrent = currentId === id;
-                    const data = nuzlocke.data;
+                    const data = isCurrent ? state : nuzlocke.data;
 
                     if (!data || data === "{}" || data === "{ }") {
                         return null;
@@ -160,9 +131,7 @@ export class NuzlockeSaveBase extends React.Component<
                     let parsedData: Partial<State> | null = null;
 
                     try {
-                        parsedData = parseNuzlockeSaveData(
-                            isCurrent ? state : data,
-                        );
+                        parsedData = parseNuzlockeSaveData(data);
                     } catch (_e) {
                         // Ignore parse errors
                     }
@@ -175,22 +144,7 @@ export class NuzlockeSaveBase extends React.Component<
                     const color = getContrastColor(gameOfOriginToColor(game));
 
                     return (
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                border: darkMode
-                                    ? "1px solid #444"
-                                    : "1px solid #ccc",
-                                padding: "0.5rem",
-                                borderRadius: "0.25rem",
-                                boxShadow: "0 0 4px rgba(0,0,0,0.1)",
-                                marginBottom: "2px",
-                                justifyContent: "space-between",
-                                // width: isMobile() ? '80%' : '100%',
-                            }}
-                            key={id}
-                        >
+                        <div className="save-row" key={id}>
                             <NuzlockeGameTags
                                 darkMode={darkMode}
                                 game={game}
@@ -301,12 +255,9 @@ export class NuzlockeSaveBase extends React.Component<
                                     </Menu>
                                 }
                             >
-                                <Icon
-                                    style={{
-                                        transform: "rotate(90deg)",
-                                        marginLeft: "auto",
-                                        cursor: "pointer",
-                                    }}
+                                <Button
+                                    minimal
+                                    aria-label={`Manage ${game} save`}
                                     icon="more"
                                 />
                             </Popover>

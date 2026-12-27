@@ -474,6 +474,35 @@ describe(getEncounterMap.name, () => {
 });
 
 describe(getMoveType.name, () => {
+    it("matches historical moves regardless of capitalization or surrounding spaces", () => {
+        for (const move of ["Bite", "Karate Chop", "Gust", "Sand Attack", "Sand-Attack"]) {
+            expect(getMoveType(move, Generation.Gen1)).toBe(Types.Normal);
+            expect(getMoveType(move, Generation.Gen2)).not.toBe(Types.Normal);
+        }
+        for (const move of [" charm ", "SWEET KISS", "Moonlight"]) {
+            expect(getMoveType(move, Generation.Gen5)).toBe(Types.Normal);
+            expect(getMoveType(move, Generation.Gen6)).toBe(Types.Fairy);
+        }
+    });
+
+    it("recognizes the original and modern spellings of Thunder Shock", () => {
+        expect(getMoveType("ThunderShock", Generation.Gen2)).toBe(Types.Electric);
+        expect(getMoveType("Thunder Shock", Generation.Gen6)).toBe(Types.Electric);
+    });
+
+    it("colors both spellings of Ancient Power as Rock across generations", () => {
+        for (const move of ["AncientPower", "Ancient Power"]) {
+            expect(getMoveType(move, Generation.Gen2)).toBe(Types.Rock);
+            expect(getMoveType(move, Generation.Gen6)).toBe(Types.Rock);
+            expect(getMoveType(move)).toBe(Types.Rock);
+        }
+    });
+
+    it("preserves a custom move mapping even when its standard type changed", () => {
+        const overrides = [{ id: "move", move: "Charm", type: "Electric" }];
+        expect(getMoveType("Charm", Generation.Gen2, overrides)).toBe(Types.Electric);
+    });
+
     it("works for moves that exist & do not", () => {
         const moveA = getMoveType("Fire Blast");
         const moveB = getMoveType("Move That Does Not Exist");

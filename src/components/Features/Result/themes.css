@@ -269,10 +269,25 @@
         linear-gradient(to right, #2d2d2d 1px, transparent 1px),
         linear-gradient(to bottom, #2d2d2d 1px, transparent 1px);
 }
-.generations .move {
+.generations .move,
+.generations-classic .move {
     -webkit-clip-path: polygon(9% 0, 100% 1%, 100% 100%, 8% 100%, 0% 50%);
     clip-path: polygon(9% 0, 100% 1%, 100% 100%, 8% 100%, 0% 50%);
     border-radius: 0;
+}
+/* Clipping removes the left edge of the inset outline. Trace the arrowhead. */
+.generations .move-matching-background,
+.generations-classic .move-matching-background {
+    position: relative;
+}
+.generations .move-matching-background::before,
+.generations-classic .move-matching-background::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0.55;
+    clip-path: polygon(0 0, calc(9% + 1px) 0, 1.25px 50%, calc(8% + 1px) 100%, 0 100%);
 }
 .generations .boxed-pokemon-container {
     width: auto;
@@ -802,11 +817,6 @@
     background-image:
         linear-gradient(to right, #2d2d2d 1px, transparent 1px),
         linear-gradient(to bottom, #2d2d2d 1px, transparent 1px);
-}
-.generations-classic .move {
-    -webkit-clip-path: polygon(9% 0, 100% 1%, 100% 100%, 8% 100%, 0% 50%);
-    clip-path: polygon(9% 0, 100% 1%, 100% 100%, 8% 100%, 0% 50%);
-    border-radius: 0;
 }
 .generations-classic .boxed-pokemon-container {
     width: auto;

@@ -37,6 +37,7 @@ export const rgbaOrHex = (o: ColorValue): string => {
 };
 
 export interface ColorEditProps {
+    inputId?: string;
     value?: ColorValue;
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     name: string;
@@ -84,6 +85,7 @@ export class ColorEditBase extends React.Component<
                 >
                     <div style={{ display: "flex", alignItems: "center" }}>
                         <input
+                            id={this.props.inputId}
                             style={{ border: "none" }}
                             onChange={onChange}
                             type="text"
@@ -106,6 +108,7 @@ export class ColorEditBase extends React.Component<
                         />
                         <div
                             style={{
+                                flexShrink: 0,
                                 height: "1rem",
                                 width: "1rem",
                                 marginLeft: ".5rem",

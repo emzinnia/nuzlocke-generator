@@ -21,7 +21,6 @@ import {
     Classes,
     Drawer,
     DrawerSize,
-    Icon,
     HTMLSelect,
 } from "@blueprintjs/core";
 import { State } from "state";
@@ -29,6 +28,7 @@ import { BaseEditor } from "components/Editors/BaseEditor/BaseEditor";
 import { ColorEdit, rgbaOrHex } from "components/Common/Shared";
 import { cx } from "emotion";
 import * as Styles from "./styles";
+import "./styleEditor.css";
 import { ThemeEditor } from "components/Editors/ThemeEditor/ThemeEditor";
 import { customCSSGuide as text } from "utils/customCSSGuide";
 import ReactMarkdown from "react-markdown";
@@ -111,9 +111,7 @@ export const IconsNextToTeamPokemon = (props: StyleEditorProps) => (
             checked={props.style.iconsNextToTeamPokemon}
             name="iconsNextToTeamPokemon"
             label="Icons Next to Team Pokémon"
-            onChange={(e) =>
-                editCheckboxEvent(e, props, "iconsNextToTeamPokemon")
-            }
+            onChange={(e) => editCheckboxEvent(e, props, "iconsNextToTeamPokemon")}
         />
     </div>
 );
@@ -144,11 +142,13 @@ export const TextAreaDebounced = ({
 
     React.useEffect(() => {
         setValue(props.style[name] as string);
-    }, [props.style[name]]);
+        return () => delayedValue.cancel();
+    }, [delayedValue, props.style[name]]);
 
     return (
         <TextArea
-            large={true}
+            id={name}
+            onBlur={() => delayedValue.flush()}
             onChange={onChange}
             className={cx("custom-css-input", Classes.FILL)}
             value={value}
@@ -157,10 +157,309 @@ export const TextAreaDebounced = ({
     );
 };
 
-export class StyleEditorBase extends React.Component<
-    StyleEditorProps,
-    StyleEditorState
-> {
+type ToggleName = {
+    [Key in keyof StylesType]-?: StylesType[Key] extends boolean ? Key : never;
+}[keyof StylesType];
+
+function imageWarning({ game, style }: StyleEditorProps) {
+    const galar = ["Sword", "Shield"].includes(game.name);
+    const noDreamWorld = ["X", "Y", "Sun", "Moon", "Ultra Sun", "Ultra Moon"].includes(game.name);
+    if (galar && style.teamImages === "shuffle") {
+        return "Shuffle images are not supported for this game";
+    }
+    if ((galar || noDreamWorld) && style.teamImages === "dream world") {
+        return "Dream world images are not supported for this game";
+    }
+    if (galar && style.teamImages === "tcg") {
+        return "TCG images are not fully supported for this game";
+    }
+    return null;
+}
+
+function StyleOptions(props: StyleEditorProps) {
+    const { style } = props;
+    const warning = imageWarning(props);
+    // The vertical result always uses the explicit trainer width and height.
+    const verticalTrainer = style.trainerSectionOrientation === "vertical";
+    const autoTrainer = !verticalTrainer && style.trainerAuto;
+    const toggle = (name: ToggleName, label: string, disabled = false) => (
+        <Checkbox
+            name={name}
+            checked={Boolean(style[name])}
+            label={label}
+            disabled={disabled}
+            onChange={(e) => editCheckboxEvent(e, props, name)}
+        />
+    );
+    const select = (
+        name:
+            | "template"
+            | "itemStyle"
+            | "pokeballStyle"
+            | "teamImages"
+            | "displayRulesLocation"
+            | "pokemonBackgroundSource",
+        label: string,
+        options: (string | [string, string])[],
+    ) => (
+        <div className="editor-field">
+            <label htmlFor={name}>{label}</label>
+            <HTMLSelect
+                fill
+                id={name}
+                name={name}
+                value={style[name]}
+                onChange={(e) => editEvent(e, props, name, props.game.name)}
+            >
+                {options.map((option) => {
+                    const [value, text] =
+                        typeof option === "string"
+                            ? [option, name === "template" ? option : capitalize(option)]
+                            : option;
+                    return (
+                        <option key={value} value={value}>
+                            {text}
+                        </option>
+                    );
+                })}
+            </HTMLSelect>
+        </div>
+    );
+    const radio = (
+        name: "imageStyle" | "iconRendering" | "trainerSectionOrientation" | "movesPosition",
+        label: string,
+        options: [string, string][] = [
+            ["horizontal", "Horizontal"],
+            ["vertical", "Vertical"],
+        ],
+    ) => (
+        <RadioGroup
+            className="style-radio"
+            label={label}
+            selectedValue={
+                name === "trainerSectionOrientation" && !verticalTrainer
+                    ? "horizontal"
+                    : style[name]
+            }
+            onChange={(e) => editEvent(e, props, name)}
+        >
+            {options.map(([value, text]) => (
+                <Radio key={value} label={text} value={value} />
+            ))}
+        </RadioGroup>
+    );
+    const color = (name: "bgColor" | "accentColor" | "topHeaderColor", label: string) => (
+        <div className="editor-field">
+            <label htmlFor={name}>{label}</label>
+            <ColorEdit
+                inputId={name}
+                name={name}
+                value={rgbaOrHex(style[name])}
+                onChange={(e) => editEvent(e, props)}
+                onColorChange={(value) =>
+                    editEvent({ target: { value: rgbaOrHex(value) } }, props, name)
+                }
+            />
+        </div>
+    );
+
+    return (
+        <>
+            <div className="style-fields">
+                {select("template", "Template", listOfThemes)}
+                <div className="editor-field">
+                    <label htmlFor="font">Font Family</label>
+                    <input
+                        id="font"
+                        name="font"
+                        value={style.font || ""}
+                        onChange={(e) => editEvent(e, props)}
+                        className={Classes.INPUT}
+                    />
+                </div>
+            </div>
+            <div className="style-dimensions">
+                <div className="style-dimension-labels">
+                    <strong>Size</strong>
+                    <span>Width</span>
+                    <span>Height</span>
+                </div>
+                <div>
+                    <span>Result</span>
+                    <input
+                        aria-label="Result width"
+                        name="resultWidth"
+                        className={Classes.INPUT}
+                        type="number"
+                        min="0"
+                        step="10"
+                        value={style.resultWidth}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                    <input
+                        aria-label="Result height"
+                        name="resultHeight"
+                        className={Classes.INPUT}
+                        type="number"
+                        min="0"
+                        step="10"
+                        disabled={style.useAutoHeight}
+                        value={style.resultHeight}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                    {toggle("useAutoHeight", "Auto Height")}
+                </div>
+                <div>
+                    <span>Trainer</span>
+                    <input
+                        aria-label="Trainer width"
+                        name="trainerWidth"
+                        className={Classes.INPUT}
+                        value={style.trainerWidth}
+                        disabled={autoTrainer}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                    <input
+                        aria-label="Trainer height"
+                        name="trainerHeight"
+                        className={Classes.INPUT}
+                        value={style.trainerHeight}
+                        disabled={autoTrainer}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                    <Checkbox
+                        checked={autoTrainer}
+                        name="trainerAuto"
+                        disabled={verticalTrainer}
+                        title={verticalTrainer ? "Vertical trainers use a fixed size" : undefined}
+                        label="Auto Size"
+                        onChange={(e) => editCheckboxEvent(e, props, "trainerAuto")}
+                    />
+                </div>
+            </div>
+            <div className="style-radios">
+                {radio("trainerSectionOrientation", "Trainer Section Position")}
+                {radio("movesPosition", "Moves Position")}
+            </div>
+
+            <h5>Colors and background</h5>
+            <div className="style-fields">
+                {color("bgColor", "Background color")}
+                {color("accentColor", "Accent color")}
+                {color("topHeaderColor", "Header color")}
+                <div className="editor-field">
+                    <label htmlFor="backgroundImage">Background Image</label>
+                    <input
+                        id="backgroundImage"
+                        name="backgroundImage"
+                        className={Classes.INPUT}
+                        value={style.backgroundImage}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                </div>
+                {select("pokemonBackgroundSource", "Pokémon Backgrounds", [
+                    ["auto", "Use game origin settings"],
+                    ["accent", "Accent Color"],
+                    ["game-origin", "Game Origin"],
+                    ["type", "Pokémon Types"],
+                ])}
+            </div>
+            <div className="style-options">
+                {toggle("tileBackground", "Tile Background")}
+                {toggle("displayGameOriginForBoxedAndDead", "Display Game Origin")}
+                {toggle(
+                    "displayBackgroundInsteadOfBadge",
+                    "Box color instead of badge",
+                    !style.displayGameOriginForBoxedAndDead,
+                )}
+                {toggle(
+                    "displayTeamBackgroundInsteadOfBadge",
+                    "Team color instead of badge",
+                    !style.displayGameOriginForBoxedAndDead,
+                )}
+            </div>
+
+            <h5>Pokémon images</h5>
+            <div className="style-fields">
+                {select("itemStyle", "Item Style", smallItemOptions)}
+                {select("pokeballStyle", "Poké Ball Style", smallItemOptions)}
+                {select("teamImages", "Team Images", [
+                    "standard",
+                    "sugimori",
+                    "dream world",
+                    "shuffle",
+                    ["tcg", "TCG"],
+                ])}
+                <div className="editor-field">
+                    <label htmlFor="boxedPokemonPerLine">Boxed Pokémon per line</label>
+                    <input
+                        id="boxedPokemonPerLine"
+                        name="boxedPokemonPerLine"
+                        className={Classes.INPUT}
+                        onChange={(e) => editEvent(e, props)}
+                        value={style.boxedPokemonPerLine}
+                        type="number"
+                        min="1"
+                        step="1"
+                        max="20"
+                    />
+                </div>
+            </div>
+            {warning && <div className={cx(Classes.CALLOUT, Classes.INTENT_DANGER)}>{warning}</div>}
+            <div className="style-radios">
+                {radio("imageStyle", "Image Style", [
+                    ["round", "Round"],
+                    ["square", "Square"],
+                ])}
+                {radio("iconRendering", "Icon Rendering", [
+                    ["pixelated", "Pixelated"],
+                    ["auto", "Automatic"],
+                ])}
+            </div>
+            <div className="style-options">
+                {toggle("spritesMode", "Sprites Mode")}
+                {toggle("scaleSprites", "Scale Sprites")}
+                {toggle("useSpritesForChampsPokemon", "Sprites for Champs")}
+                {toggle("teamPokemonBorder", "Team gradients")}
+                {toggle("grayScaleDeadPokemon", "Grayscale dead Pokémon")}
+                {toggle("sortDeadPokemonByDeathTimestamp", "Sort by death order")}
+            </div>
+
+            <h5>Layout and visibility</h5>
+            <div className="style-options">
+                {toggle("minimalTeamLayout", "Minimal Team Layout")}
+                {toggle("minimalBoxedLayout", "Minimal Boxed Layout")}
+                {toggle("minimalDeadLayout", "Minimal Dead Layout")}
+                {toggle("minimalChampsLayout", "Minimal Champs Layout")}
+                {toggle("displayBadges", "Display Badges")}
+                {toggle("showPokemonMoves", "Show Pokémon Moves")}
+                {toggle("usePokemonGBAFont", "Use Pokémon GBA Font")}
+                {toggle("oldMetLocationFormat", "Old Met Location Format")}
+                {toggle("displayRules", "Display Nuzlocke Rules")}
+                {toggle("displayExtraData", "Display extra save data")}
+            </div>
+            <div className="style-fields">
+                {select("displayRulesLocation", "Rules Location", [
+                    ["inside trainer section", "Inside trainer section"],
+                    "bottom",
+                    "top",
+                ])}
+                <div className="editor-field">
+                    <label htmlFor="linkedPokemonText">Linked Pokémon Text</label>
+                    <input
+                        id="linkedPokemonText"
+                        name="linkedPokemonText"
+                        className={Classes.INPUT}
+                        value={style.linkedPokemonText}
+                        onChange={(e) => editEvent(e, props)}
+                    />
+                </div>
+            </div>
+        </>
+    );
+}
+
+export class StyleEditorBase extends React.Component<StyleEditorProps, StyleEditorState> {
     public state = {
         isThemeEditorOpen: false,
         showChromePicker: false,
@@ -168,30 +467,16 @@ export class StyleEditorBase extends React.Component<
     };
     private toggleThemeEditor = () =>
         this.setState({ isThemeEditorOpen: !this.state.isThemeEditorOpen });
-    private toggleCSSGuide = () =>
-        this.setState({ isCSSGuideOpen: !this.state.isCSSGuideOpen });
+    private toggleCSSGuide = () => this.setState({ isCSSGuideOpen: !this.state.isCSSGuideOpen });
     public render() {
         const props: StyleEditorProps = this.props;
-        const createStyleEdit = (isWidthHeight?: boolean) =>
-            cx(Styles.styleEdit, {
-                [Styles.styleEdit_dark]: props.style.editorDarkMode,
-                [Styles.widthHeightInputs]: isWidthHeight,
-            });
-        const styleEdit = createStyleEdit(false);
-        const teamImages = [
-            "standard",
-            "sugimori",
-            "dream world",
-            "shuffle",
-            "tcg",
-        ];
-        const calloutStyle = {
-            marginLeft: "2px",
-            fontSize: "80%",
-            padding: "7px",
-        };
         return (
             <BaseEditor icon="style" name="Style">
+                {feature.themeEditing && (
+                    <Button onClick={this.toggleThemeEditor} intent={Intent.PRIMARY} minimal>
+                        Edit Theme
+                    </Button>
+                )}
                 {feature.themeEditing ? (
                     <Drawer
                         isOpen={this.state.isThemeEditorOpen}
@@ -222,701 +507,28 @@ export class StyleEditorBase extends React.Component<
                 >
                     <ReactMarkdown>{text}</ReactMarkdown>
                 </Drawer>
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="template"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Template
-                    </label>
-                    <HTMLSelect
-                        name="template"
-                        onChange={(e) =>
-                            editEvent(e, props, undefined, props.game.name)
-                        }
-                        value={props.style.template}
-                    >
-                        {listOfThemes.map((o) => (
-                            <option key={o}>{o}</option>
-                        ))}
-                    </HTMLSelect>
-                    {feature.themeEditing ? (
-                        <Button
-                            onClick={this.toggleThemeEditor}
-                            style={{ marginLeft: ".25rem" }}
-                            intent={Intent.PRIMARY}
-                            minimal
-                        >
-                            Edit Theme
-                        </Button>
-                    ) : null}
-                </div>
-
-                <div className={styleEdit}>
-                    <RadioGroup
-                        className={cx(Styles.radioGroup)}
-                        label="Image Style"
-                        onChange={(e) => editEvent(e, props, "imageStyle")}
-                        selectedValue={props.style.imageStyle}
-                    >
-                        <Radio label="Round" value="round" />
-                        <Radio label="Square" value="square" />
-                    </RadioGroup>
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="font"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Font Family
-                    </label>
-                    <input
-                        value={props.style.font || ""}
-                        name="font"
-                        onChange={(e) => editEvent(e, props)}
-                        className={Classes.INPUT}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="itemStyle"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Item Style
-                    </label>
-                    <HTMLSelect
-                        name="itemStyle"
-                        onChange={(e) => editEvent(e, props, undefined)}
-                        value={props.style.itemStyle}
-                    >
-                        {smallItemOptions.map((v) => {
-                            return (
-                                <option key={v} value={v}>
-                                    {capitalize(v)}
-                                </option>
-                            );
-                        })}
-                    </HTMLSelect>
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="pokeballStyle"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Pokéball Style
-                    </label>
-                    <HTMLSelect
-                        name="pokeballStyle"
-                        onChange={(e) => editEvent(e, props, undefined)}
-                        value={props.style.pokeballStyle}
-                    >
-                        {smallItemOptions.map((v) => {
-                            return (
-                                <option key={v} value={v}>
-                                    {capitalize(v)}
-                                </option>
-                            );
-                        })}
-                    </HTMLSelect>
-                </div>
-
-                <div className={createStyleEdit(true)}>
-                    <div>
-                        <label
-                            htmlFor="resultWidth"
-                            className={cx(Classes.LABEL, Classes.INLINE)}
-                        >
-                            Result Dimensions
-                        </label>
-                        <span style={{ fontSize: "80%", marginRight: "2px" }}>
-                            w
-                        </span>
-                        <input
-                            name="resultWidth"
-                            className={cx(Classes.INPUT, "small-input")}
-                            onChange={(e) => editEvent(e, props)}
-                            value={props.style.resultWidth}
-                            type="number"
-                            min="0"
-                            step="10"
-                        />
-                        <Icon icon="cross" style={{ marginRight: "0" }} />
-                        <span style={{ fontSize: "80%", marginRight: "2px" }}>
-                            h
-                        </span>
-                        <input
-                            name="resultHeight"
-                            className={cx(Classes.INPUT, "small-input")}
-                            style={{
-                                opacity: props.style.useAutoHeight ? 0.3 : 1,
-                            }}
-                            onChange={(e) => editEvent(e, props)}
-                            value={props.style.resultHeight}
-                            type="number"
-                            min="0"
-                            step="10"
-                        />
-                    </div>
-                    <div className={Styles.autoHeightCheckbox}>
-                        <span> </span>
-                        <Checkbox
-                            style={{
-                                marginBottom: "0",
-                                marginLeft: "10px",
-                            }}
-                            checked={props.style.useAutoHeight}
-                            name="useAutoHeight"
-                            label="Auto Height"
-                            onChange={(e) =>
-                                editCheckboxEvent(e, props, "useAutoHeight")
-                            }
-                        />
-                    </div>
-                </div>
-
-                <div className={createStyleEdit(true)}>
-                    <div>
-                        <label
-                            htmlFor="trainerWidth"
-                            className={cx(Classes.LABEL, Classes.INLINE)}
-                        >
-                            Trainer Dimensions
-                        </label>
-                        <span style={{ fontSize: "80%", marginRight: "2px" }}>
-                            w
-                        </span>
-                        <input
-                            name="trainerWidth"
-                            className={cx(Classes.INPUT, "small-input")}
-                            onChange={(e) => editEvent(e, props)}
-                            style={{
-                                opacity: props.style.trainerAuto ? 0.3 : 1,
-                            }}
-                            value={props.style.trainerWidth}
-                        />
-                        <Icon icon="cross" style={{ marginRight: "0" }} />
-                        <span style={{ fontSize: "80%", marginRight: "2px" }}>
-                            h
-                        </span>
-                        <input
-                            name="trainerHeight"
-                            className={cx(Classes.INPUT, "small-input")}
-                            style={{
-                                opacity: props.style.trainerAuto ? 0.3 : 1,
-                            }}
-                            onChange={(e) => editEvent(e, props)}
-                            value={props.style.trainerHeight}
-                        />
-                    </div>
-                    <div className={Styles.autoHeightCheckbox}>
-                        <span> </span>
-                        <Checkbox
-                            style={{
-                                marginBottom: "0",
-                                marginLeft: "10px",
-                            }}
-                            checked={props.style.trainerAuto}
-                            name="trainerAuto"
-                            label="Auto Dimensions"
-                            onChange={(e) =>
-                                editCheckboxEvent(e, props, "trainerAuto")
-                            }
-                        />
-                    </div>
-                </div>
-
-                <div className={styleEdit}>
-                    <RadioGroup
-                        className={cx(Styles.radioGroup)}
-                        label="Trainer Section Position"
-                        onChange={(e) =>
-                            editEvent(e, props, "trainerSectionOrientation")
-                        }
-                        selectedValue={props.style.trainerSectionOrientation}
-                    >
-                        <Radio label="Horizontal" value="horizontal" />
-                        <Radio label="Vertical" value="vertical" />
-                    </RadioGroup>
-                </div>
-
-                <div className={styleEdit}>
-                    <label className={cx(Classes.LABEL, Classes.INLINE)}>
-                        Background color
-                    </label>
-                    <ColorEdit
-                        onChange={(e) => editEvent(e, props)}
-                        name={"bgColor"}
-                        value={rgbaOrHex(props.style.bgColor)}
-                        onColorChange={(color) =>
-                            editEvent(
-                                { target: { value: rgbaOrHex(color) } },
-                                props,
-                                "bgColor",
-                            )
-                        }
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label className={cx(Classes.LABEL, Classes.INLINE)}>
-                        Accent color
-                    </label>
-                    <ColorEdit
-                        onChange={(e) => editEvent(e, props)}
-                        name={"accentColor"}
-                        value={props.style.accentColor}
-                        onColorChange={(color) =>
-                            editEvent(
-                                { target: { value: rgbaOrHex(color) } },
-                                props,
-                                "accentColor",
-                            )
-                        }
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label className={cx(Classes.LABEL, Classes.INLINE)}>
-                        Header color
-                    </label>
-                    <ColorEdit
-                        name="topHeaderColor"
-                        onChange={(e) => editEvent(e, props)}
-                        value={props.style.topHeaderColor}
-                        onColorChange={(color) =>
-                            editEvent(
-                                { target: { value: rgbaOrHex(color) } },
-                                props,
-                                "topHeaderColor",
-                            )
-                        }
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label className={cx(Classes.LABEL, Classes.INLINE)}>
-                        Background Image
-                    </label>
-                    <input
-                        value={props.style.backgroundImage}
-                        name="backgroundImage"
-                        onChange={(e) => editEvent(e, props)}
-                        className={Classes.INPUT}
-                    />
-                    <span> </span>
-                    <Checkbox
-                        style={{
-                            marginBottom: "0",
-                            marginLeft: "10px",
-                        }}
-                        checked={props.style.tileBackground}
-                        name="tileBackground"
-                        label="Tile"
-                        onChange={(e) => editCheckboxEvent(e, props, "tileBackground")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label className={cx(Classes.LABEL, Classes.INLINE)}>
-                        Rules Location
-                    </label>
-                    <HTMLSelect
-                        name="displayRulesLocation"
-                        onChange={(e) => editEvent(e, props, undefined)}
-                        value={props.style.displayRulesLocation}
-                    >
-                        <option key={"inside trainer section"}>
-                            {"inside trainer section"}
-                        </option>
-                        <option key={"bottom"}>bottom</option>
-                        <option key={"top"}>top</option>
-                    </HTMLSelect>
-                </div>
-
-                <div className={styleEdit}>
-                    <RadioGroup
-                        className={cx(Styles.radioGroup)}
-                        label="Icon Rendering"
-                        onChange={(e) => editEvent(e, props, "iconRendering")}
-                        selectedValue={props.style.iconRendering}
-                    >
-                        <Radio label="Pixelated" value="pixelated" />
-                        <Radio label="Automatic" value="auto" />
-                    </RadioGroup>
-                </div>
-
-                <div className={styleEdit}>
-                    <RadioGroup
-                        className={cx(Styles.radioGroup)}
-                        label="Moves Position"
-                        onChange={(e) => editEvent(e, props, "movesPosition")}
-                        selectedValue={props.style.movesPosition}
-                    >
-                        <Radio label="Horizontal" value="horizontal" />
-                        <Radio label="Vertical" value="vertical" />
-                    </RadioGroup>
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="teamImages"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Team Images
-                    </label>
-                    <HTMLSelect
-                        name="teamImages"
-                        onChange={(e) =>
-                            editEvent(e, props, undefined, props.game.name)
-                        }
-                        value={props.style.teamImages}
-                    >
-                        {teamImages.map((o) => (
-                            <option value={o} key={o}>
-                                {capitalize(o)}
-                            </option>
-                        ))}
-                    </HTMLSelect>
-                    {(props.game.name === "Sword" ||
-                        props.game.name === "Shield") &&
-                    props.style.teamImages === "shuffle" ? (
-                        <div
-                            className={cx(
-                                Classes.CALLOUT,
-                                Classes.INTENT_DANGER,
-                            )}
-                            style={calloutStyle}
-                        >
-                            Shuffle images are not supported for this game
-                        </div>
-                    ) : null}
-                    {[
-                        "Sword",
-                        "Shield",
-                        "X",
-                        "Y",
-                        "Sun",
-                        "Moon",
-                        "Ultra Sun",
-                        "Ultra Moon",
-                    ].includes(props.game.name) &&
-                    props.style.teamImages === "dream world" ? (
-                        <div
-                            className={cx(
-                                Classes.CALLOUT,
-                                Classes.INTENT_DANGER,
-                            )}
-                            style={calloutStyle}
-                        >
-                            Dream world images are not supported for this game
-                        </div>
-                    ) : null}
-                    {["Sword", "Shield"].includes(props.game.name) &&
-                    props.style.teamImages === "tcg" ? (
-                        <div
-                            className={cx(
-                                Classes.CALLOUT,
-                                Classes.INTENT_DANGER,
-                            )}
-                            style={calloutStyle}
-                        >
-                            TCG images are not fully supported for this game
-                        </div>
-                    ) : null}
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="boxedPokemonPerLine"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Pokémon Per Line (Boxed)
-                    </label>
-                    <input
-                        name="boxedPokemonPerLine"
-                        className={cx(Classes.INPUT, "small-input")}
-                        onChange={(e) => editEvent(e, props)}
-                        value={props.style.boxedPokemonPerLine}
-                        type="number"
-                        min="01"
-                        step="1"
-                        max="20"
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="linkedPokemonText"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Linked Pokémon Text
-                    </label>
-                    <input
-                        name="linkedPokemonText"
-                        className={cx(Classes.INPUT)}
-                        onChange={(e) => editEvent(e, props)}
-                        value={props?.style?.linkedPokemonText}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.teamPokemonBorder}
-                        name="teamPokemonBorder"
-                        label="Team Pokémon Gradient Backgrounds"
-                        onChange={(e) => editCheckboxEvent(e, props, "teamPokemonBorder")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.showPokemonMoves}
-                        name="showPokemonMoves"
-                        label="Show Pokémon Moves"
-                        onChange={(e) => editCheckboxEvent(e, props, "showPokemonMoves")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.minimalTeamLayout}
-                        name="minimalTeamLayout"
-                        label="Minimal Team Layout"
-                        onChange={(e) => editCheckboxEvent(e, props, "minimalTeamLayout")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.minimalBoxedLayout}
-                        name="minimalBoxedLayout"
-                        label="Minimal Boxed Layout"
-                        onChange={(e) => editCheckboxEvent(e, props, "minimalBoxedLayout")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.minimalDeadLayout}
-                        name="minimalDeadLayout"
-                        label="Minimal Dead Layout"
-                        onChange={(e) => editCheckboxEvent(e, props, "minimalDeadLayout")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={Boolean(
-                            props.style.sortDeadPokemonByDeathTimestamp,
-                        )}
-                        name="sortDeadPokemonByDeathTimestamp"
-                        label="Sort Dead Pokémon by Death Order"
-                        onChange={(e) =>
-                            editCheckboxEvent(
-                                e,
-                                props,
-                                "sortDeadPokemonByDeathTimestamp",
-                            )
-                        }
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.minimalChampsLayout}
-                        name="minimalChampsLayout"
-                        label="Minimal Champs Layout"
-                        onChange={(e) => editCheckboxEvent(e, props, "minimalChampsLayout")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.displayBadges}
-                        name="displayBadges"
-                        label="Display Badges"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayBadges")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.displayRules}
-                        name="displayRules"
-                        label="Display Nuzlocke Rules"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayRules")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.displayStats}
-                        name="displayStats"
-                        label="Display Stats"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayStats")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.displayExtraData}
-                        name="displayExtraData"
-                        label="Display Extra Data from Save Files"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayExtraData")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.usePokemonGBAFont}
-                        name="usePokemonGBAFont"
-                        label="Use Pokémon GBA Font"
-                        onChange={(e) => editCheckboxEvent(e, props, "usePokemonGBAFont")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.oldMetLocationFormat}
-                        name="oldMetLocationFormat"
-                        label="Old Met Location Format"
-                        onChange={(e) => editCheckboxEvent(e, props, "oldMetLocationFormat")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.grayScaleDeadPokemon}
-                        name="grayScaleDeadPokemon"
-                        label="Gray Scale Filter Dead Pokémon Images"
-                        onChange={(e) => editCheckboxEvent(e, props, "grayScaleDeadPokemon")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.spritesMode}
-                        name="spritesMode"
-                        label="Sprites Mode"
-                        onChange={(e) => editCheckboxEvent(e, props, "spritesMode")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.scaleSprites}
-                        name="scaleSprites"
-                        label="Scale Sprites"
-                        onChange={(e) => editCheckboxEvent(e, props, "scaleSprites")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.useSpritesForChampsPokemon}
-                        name="useSpritesForChampsPokemon"
-                        label="Use Sprites for Champs Pokémon"
-                        onChange={(e) => editCheckboxEvent(e, props, "useSpritesForChampsPokemon")}
-                    />
-                </div>
-
-                <div className={styleEdit}>
-                    <label
-                        htmlFor="pokemonBackgroundSource"
-                        className={cx(Classes.LABEL, Classes.INLINE)}
-                    >
-                        Pokémon Backgrounds
-                    </label>
-                    <HTMLSelect
-                        name="pokemonBackgroundSource"
-                        onChange={(e) => editEvent(e, props)}
-                        value={props.style.pokemonBackgroundSource ?? "auto"}
-                    >
-                        <option value="auto">Use game origin settings</option>
-                        <option value="accent">Accent Color</option>
-                        <option value="game-origin">Game Origin</option>
-                        <option value="type">Pokémon Types</option>
-                    </HTMLSelect>
-                </div>
-
-                <div className={styleEdit}>
-                    <Checkbox
-                        checked={props.style.displayGameOriginForBoxedAndDead}
-                        name="displayGameOriginForBoxedAndDead"
-                        label="Display Game Origin"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayGameOriginForBoxedAndDead")}
-                    />
-                </div>
-
-                <div
-                    className={styleEdit}
-                    style={
-                        {
-                            marginLeft: "1rem",
-                            opacity: props.style
-                                .displayGameOriginForBoxedAndDead
-                                ? "1"
-                                : "0.3",
-                            pointerEvents: props.style
-                                .displayGameOriginForBoxedAndDead
-                                ? undefined
-                                : "none",
-                        } as React.CSSProperties
-                    }
-                >
-                    <Checkbox
-                        checked={props.style.displayBackgroundInsteadOfBadge}
-                        name="displayBackgroundInsteadOfBadge"
-                        label="Display Boxed Background Color Instead of Badge"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayBackgroundInsteadOfBadge")}
-                    />
-                    <Checkbox
-                        checked={props.style.displayTeamBackgroundInsteadOfBadge}
-                        name="displayTeamBackgroundInsteadOfBadge"
-                        label="Display Team Background Color Instead of Badge"
-                        onChange={(e) => editCheckboxEvent(e, props, "displayTeamBackgroundInsteadOfBadge")}
-                    />
-                </div>
-
+                <StyleOptions {...props} />
                 <div className="custom-css-input-wrapper">
                     <label
+                        htmlFor="customCSS"
                         className={cx(Classes.LABEL, "flex", "justify-between")}
                     >
                         <span>Custom CSS</span>
                         {feature.themeEditing && (
-                            <Button
-                                minimal
-                                intent={Intent.PRIMARY}
-                                onClick={this.toggleCSSGuide}
-                            >
+                            <Button minimal intent={Intent.PRIMARY} onClick={this.toggleCSSGuide}>
                                 Check out the CSS Guide!
                             </Button>
                         )}
                     </label>
-                    <TextAreaDebounced
-                        name="customCSS"
-                        props={props}
-                        edit={editEvent}
-                    />
+                    <TextAreaDebounced name="customCSS" props={props} edit={editEvent} />
                 </div>
 
-                {feature.resultv2 && (
+                {(feature.resultv2 || props.style.sharedLayout) && (
                     <div className="custom-css-input-wrapper">
-                        <label
-                            style={{ padding: ".5rem", marginBottom: 0 }}
-                            className={Classes.LABEL}
-                        >
-                            Custom Team HTML{" "}
-                            {/*<a href=''>Check out Layout Guide</a>*/}
+                        <label htmlFor="customTeamHTML" className={Classes.LABEL}>
+                            Custom Team HTML {/*<a href=''>Check out Layout Guide</a>*/}
                         </label>
-                        <TextAreaDebounced
-                            name="customTeamHTML"
-                            props={props}
-                            edit={editEvent}
-                        />
+                        <TextAreaDebounced name="customTeamHTML" props={props} edit={editEvent} />
                     </div>
                 )}
             </BaseEditor>

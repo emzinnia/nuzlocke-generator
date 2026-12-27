@@ -12,13 +12,13 @@ async function upload(page: Page, name: string, buffer: Buffer) {
 }
 
 async function readRun(page: Page) {
-    await page.getByRole("button", { name: "Share Run" }).click();
+    await page.getByTestId("export-data-button").click();
     const preview = page.locator('[contenteditable="true"]');
     const { game, trainer, pokemon, checkpoints } = JSON.parse(
         await preview.innerText(),
     );
     await page
-        .getByRole("dialog", { name: "Share Nuzlocke Save" })
+        .getByRole("dialog", { name: "Exported Nuzlocke Save" })
         .getByRole("button", { name: "Close" })
         .click();
     await expect(preview).toBeHidden();

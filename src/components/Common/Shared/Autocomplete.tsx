@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cx } from "emotion";
+import { Classes } from "@blueprintjs/core";
 import "./Autocomplete.css";
 import { css } from "emotion";
 
@@ -28,6 +29,7 @@ const renderItems = (
         return (
             <li
                 key={i}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={(e) => selectItem(e)(v)}
                 className={v === selectedValue ? "autocomplete-selected" : ""}
             >
@@ -56,6 +58,7 @@ export function Autocomplete({
     value,
     rightElement,
 }: AutocompleteProps) {
+    const inputId = React.useId();
     const [innerValue, setValue] = React.useState("");
     const [selectedValue, setSelectedValue] = React.useState("");
     const [isOpen, setIsOpen] = React.useState(false);
@@ -96,6 +99,7 @@ export function Autocomplete({
     React.useEffect(
         () => () => {
             clearPendingChange();
+            window.clearTimeout(closeTimeoutRef.current);
         },
         [clearPendingChange],
     );
@@ -241,16 +245,22 @@ export function Autocomplete({
     }, [selectedValue, visibleItems]);
 
     return (
-        <div className={cx("current-pokemon-input-wrapper", "autocomplete")}>
-            <label>{label}</label>
+        <div className="current-pokemon-input-wrapper editor-field autocomplete">
+            {label && <label htmlFor={inputId}>{label}</label>}
             <div style={{ display: "flex", gap: "0.25rem", alignItems: "center" }}>
                 <input
+                    id={inputId}
                     autoComplete="off"
-                    className={cx(className, makeInvisibleText && invisibleText)}
+                    className={cx(Classes.INPUT, className, makeInvisibleText && invisibleText)}
                     onKeyDown={handleKeyDown}
                     onFocus={openList}
                     onClick={openList}
-                    onBlur={closeList}
+                    onBlur={(event) => {
+                        if (changeTimeoutRef.current !== undefined) {
+                            commitValue(event.currentTarget.value);
+                        }
+                        closeList(event);
+                    }}
                     placeholder={placeholder}
                     name={name}
                     type="text"

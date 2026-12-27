@@ -9,10 +9,25 @@ import { createReduxCompatibleZustandStore } from "store/zustandReduxStore";
 import { historyMiddleware } from "middleware/historyMiddleware";
 import { State } from "state";
 import { TrainerInfoEditor } from "../TrainerInfoEditor";
+import { TrainerInfoEditField } from "../TrainerInfoEditField";
 
 describe("<TrainerInfoEditor />", () => {
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it("commits the latest trainer value on blur without a second delayed edit", () => {
+        vi.useFakeTimers();
+        const onEdit = vi.fn();
+        const { getByPlaceholderText } = render(
+            <TrainerInfoEditField label="Title" name="title" placeholder="Title" onEdit={onEdit} />,
+        );
+        const input = getByPlaceholderText("Title");
+        fireEvent.change(input, { target: { value: "Crystal" } });
+        fireEvent.blur(input);
+        expect(onEdit).toHaveBeenCalledOnce();
+        vi.advanceTimersByTime(300);
+        expect(onEdit).toHaveBeenCalledOnce();
     });
 
     it("keeps a character typed while the previous edit is still being recorded", () => {

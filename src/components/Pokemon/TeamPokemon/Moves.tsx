@@ -2,16 +2,14 @@ import * as React from "react";
 import {
     Generation,
     Styles,
-    handleMovesGenerationsExceptions,
+    Types,
     getMoveType,
     typeToColor,
     getContrastColor,
-    Types,
 } from "utils";
 import { Pokemon } from "models";
 import { connect } from "store/reactZustand";
 import { State } from "state";
-import { noop } from "redux-saga/utils";
 import * as ReactDOMServer from "react-dom/server";
 
 export interface MovesProps {
@@ -21,7 +19,16 @@ export interface MovesProps {
     style: Styles;
     customMoveMap: State["customMoveMap"];
     customTypes: State["customTypes"];
+    backgroundTypes?: Types[];
     stripClasses?: boolean;
+}
+
+interface MoveProps extends Pick<
+    MovesProps, "style" | "customTypes" | "backgroundTypes" | "stripClasses"
+> {
+    index: number;
+    type: string;
+    move: string;
 }
 
 export const Move = ({
@@ -30,43 +37,39 @@ export const Move = ({
     type,
     move,
     customTypes,
+    backgroundTypes,
     stripClasses = false,
-}) =>
-    move && (
+}: MoveProps) => {
+    if (!move) return null;
+    const background = typeToColor(type as Types, customTypes);
+    const color = getContrastColor(background);
+    const matches = background && backgroundTypes?.some(
+        t => t === type || typeToColor(t, customTypes)?.toLowerCase() === background.toLowerCase(),
+    );
+    const edge = color === "#FFFFFF" ? "rgba(255, 255, 255, 0.65)" : "rgba(0, 0, 0, 0.45)";
+    return (
         <div
             key={index}
-            style={
-                style.usePokemonGBAFont
-                    ? {
-                          fontSize: "1rem",
-                          background:
-                              typeToColor(type, customTypes) || "transparent",
-                          color: getContrastColor(
-                              typeToColor(type, customTypes),
-                          ),
-                      }
-                    : {
-                          background:
-                              typeToColor(type, customTypes) || "transparent",
-                          color: getContrastColor(
-                              typeToColor(type, customTypes),
-                          ),
-                      }
-            }
+            style={{
+                fontSize: style.usePokemonGBAFont ? "1rem" : undefined,
+                background: background || "transparent",
+                color,
+                // Draw inside the pill so four moves still fit without wrapping.
+                outline: matches ? `1px solid ${edge}` : undefined,
+                outlineOffset: matches ? "-1px" : undefined,
+            }}
             className={
                 stripClasses
                     ? ""
                     : `move move-${move.replace(/\s/g, "-")?.toLowerCase()} move-${type.toLowerCase()} ${
                           move.length >= 10 ? "long-text-move" : ""
-                      }`
+                      }${matches ? " move-matching-background" : ""}`
             }
         >
             {move}
         </div>
     );
-
-export const getMapMove = (moveMap, move) =>
-    moveMap?.find((m) => m.move === move);
+};
 
 export class MovesBase extends React.Component<MovesProps> {
     private generateMoves(moves: MovesProps["moves"]) {
@@ -80,18 +83,8 @@ export class MovesBase extends React.Component<MovesProps> {
         if (!moves) return null;
 
         return moves.map((move, index) => {
-            let customMove;
-            try {
-                customMove = getMapMove(customMoveMap, move);
-            } catch {
-                noop();
-            }
             move = move.trim();
-            const type = handleMovesGenerationsExceptions({
-                move: move,
-                generation: this.props.generation,
-                originalType: customMove?.type || getMoveType(move),
-            });
+            const type = getMoveType(move, this.props.generation, customMoveMap);
             return (
                 <Move
                     key={index}
@@ -99,6 +92,7 @@ export class MovesBase extends React.Component<MovesProps> {
                     style={style}
                     type={type}
                     move={move}
+                    backgroundTypes={this.props.backgroundTypes}
                     stripClasses={stripClasses}
                     customTypes={customTypes}
                 />

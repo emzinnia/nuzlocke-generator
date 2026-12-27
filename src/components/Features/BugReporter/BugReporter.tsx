@@ -62,12 +62,9 @@ export class BugReporterBase extends React.Component<
                 name="Bug Reports and Feature Requests"
                 defaultOpen={defaultOpen}
             >
-                <div style={{ margin: ".5rem" }}>
+                <div className="issue-form">
                     <input
-                        style={{
-                            width: "100%",
-                            marginBottom: "0.25rem",
-                        }}
+                        aria-label="Issue Title"
                         className={Classes.INPUT}
                         required
                         type="text"
@@ -77,18 +74,12 @@ export class BugReporterBase extends React.Component<
                     />
                     <TextArea
                         placeholder="Description (Optional). If relevant, please include info such as steps to reproduce, browser, and OS."
-                        style={{ width: "100%" }}
+                        aria-label="Description"
+                        fill
                         value={userReport}
                         onChange={this.updateReport("userReport")}
                     />
-                    <div
-                        style={{
-                            padding: ".5rem",
-                            display: "flex",
-                            alignItems: "baseline",
-                            justifyContent: "space-between",
-                        }}
-                    >
+                    <div className="issue-actions">
                         <Checkbox
                             onChange={(e) =>
                                 this.setState((state) => ({
@@ -96,7 +87,7 @@ export class BugReporterBase extends React.Component<
                                 }))
                             }
                             checked={includeNuzlocke}
-                            label={"include nuzlocke.json file"}
+                            label="Include nuzlocke.json"
                         />
                         <Button
                             disabled={!userReportTitle || isSending}

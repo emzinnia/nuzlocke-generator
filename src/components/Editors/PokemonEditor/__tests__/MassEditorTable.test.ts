@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { coerceMassEditorValue, sortPokemonForMassEditor } from "../MassEditorTable";
+import { describe, expect, it, vi } from "vitest";
+import { coerceMassEditorValue, renderColumns, sortPokemonForMassEditor } from "../MassEditorTable";
 import type { Pokemon } from "models";
-import { Types } from "utils";
+import { Generation, Types } from "utils";
 
 const pokemon = [
     {
@@ -56,6 +56,46 @@ describe(sortPokemonForMassEditor.name, () => {
                 direction: "asc",
             }).map((poke) => poke.id),
         ).toEqual(["bulby", "squirt", "charlie"]);
+    });
+});
+
+describe("Mass Editor typing", () => {
+    const editCell = (member: Pokemon, key: string, text: string, generation: Generation) => {
+        const edit = vi.fn();
+        const columns = renderColumns([member], edit, undefined, undefined, generation);
+        const column = columns.find(column => column.props.name === key);
+        column?.props.cellRenderer(0, 0).props.onConfirm(text);
+        expect(edit).toHaveBeenCalledTimes(1);
+        expect(edit.mock.calls[0][1]).toBe(member.id);
+        return edit.mock.calls[0][0];
+    };
+
+    it("assigns the selected game's types when replacing a species or form", () => {
+        const rotom = { id: "rotom", species: "Rotom", forme: "Wash" };
+        expect(editCell(rotom, "species", "Snubbull", Generation.Gen2)).toMatchObject({
+            species: "Snubbull", forme: "Normal", types: ["Normal", "Normal"],
+        });
+        expect(editCell(rotom, "forme", "Heat", Generation.Gen4)).toMatchObject({
+            forme: "Heat", types: ["Electric", "Ghost"],
+        });
+        expect(editCell(rotom, "forme", "Heat", Generation.Gen5)).toMatchObject({
+            forme: "Heat", types: ["Electric", "Fire"],
+        });
+    });
+
+    it("tracks a deliberate type override and lets a single Water entry clear it", () => {
+        const marill = { id: "marill", species: "Marill" };
+        const manual = editCell(marill, "types", "Water, Fairy", Generation.Gen2);
+        expect(manual).toEqual({ types: ["Water", "Fairy"], typesOverridden: true });
+        expect(editCell({ ...marill, ...manual }, "types", "Water", Generation.Gen2))
+            .toHaveProperty("typesOverridden", undefined);
+    });
+
+    it("keeps the automatic type flag out of editable columns", () => {
+        const columns = renderColumns(pokemon, vi.fn());
+        const names = columns.map(column => column.props.name);
+        expect(names).toContain("types");
+        expect(names).not.toContain("typesOverridden");
     });
 });
 

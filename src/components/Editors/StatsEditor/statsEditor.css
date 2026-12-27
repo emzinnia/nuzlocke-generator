@@ -1,0 +1,40 @@
+.stats-editor .bp5-control {
+    margin-bottom: 0;
+    font-size: 0.8125rem;
+}
+.stats-editor .stat-options {
+    display: grid;
+    align-items: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem var(--editor-gap);
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0 0;
+}
+.stat-options .level-cap-option {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+.stat-options .level-cap-option input[type="number"] {
+    width: 4.5rem;
+}
+.custom-stat,
+.add-custom-stat {
+    grid-column: 1 / -1;
+}
+.stat-options .custom-stat {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    gap: var(--editor-gap);
+}
+.stat-options .custom-stat input {
+    min-width: 0;
+    width: 100%;
+}
+@container editor (width < 26rem) {
+    .stats-editor .stat-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

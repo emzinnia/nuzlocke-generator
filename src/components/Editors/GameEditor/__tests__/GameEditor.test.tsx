@@ -36,11 +36,7 @@ describe("<GameEditor />", () => {
         const props = createProps();
         render(<GameEditorBase {...props} />);
 
-        expect(screen.getByText("Custom Version")).toBeDefined();
-
-        const input = screen.getByPlaceholderText(
-            `Custom ${props.game.name} name`,
-        );
+        const input = screen.getByLabelText("Custom Version");
         fireEvent.change(input, { target: { value: "My Run" } });
 
         expect(props.editGame).toHaveBeenCalledWith({ customName: "My Run" });

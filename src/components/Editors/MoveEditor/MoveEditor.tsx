@@ -1,7 +1,13 @@
 import * as React from "react";
 import { connect } from "store/reactZustand";
 import { State } from "state";
-import { movesByType, getListOfTypes } from "utils";
+import {
+    getGameGeneration,
+    getListOfTypes,
+    handleMovesGenerationsExceptions,
+    movesByType,
+    type Types,
+} from "utils";
 import {
     Dialog,
     Intent,
@@ -64,14 +70,10 @@ export class MoveEditorBase extends React.Component<
         );
     };
 
-    private renderMoves(moves, isCustom = false) {
+    private renderMoves(isCustom = false) {
         const { searchTerm } = this.state;
         const { style, customMoveMap, customTypes } = this.props;
         const types = this.getTypes();
-        const movesToDisplay = customMoveMap.filter((m) =>
-            this.moveFilter(m.move, m.type, searchTerm),
-        );
-
         const onChange = (move) => (e) => {
             this.props.editCustomMoveMap(e.target.value, move);
         };
@@ -80,6 +82,9 @@ export class MoveEditorBase extends React.Component<
             if (!Array.isArray(customMoveMap)) {
                 return null;
             }
+            const movesToDisplay = customMoveMap.filter((m) =>
+                this.moveFilter(m.move, m.type, searchTerm),
+            );
             return movesToDisplay.map(({ move, type, id }, index) => {
                 return (
                     <div
@@ -122,11 +127,18 @@ export class MoveEditorBase extends React.Component<
             });
         }
 
-        const prepared = Object.keys(moves).map((type) => {
-            return moves[type]
+        const generation = getGameGeneration(this.props.game.name);
+        return Object.entries(movesByType).map(([originalType, moves]) => {
+            return [...moves]
                 .sort()
-                .filter((m) => this.moveFilter(m, type, searchTerm))
-                .map((move, index) => (
+                .map(move => ({
+                    move,
+                    type: handleMovesGenerationsExceptions({
+                        move, generation, originalType: originalType as Types,
+                    }),
+                }))
+                .filter(({ move, type }) => this.moveFilter(move, type, searchTerm))
+                .map(({ move, type }, index) => (
                     <div
                         key={move || index}
                         style={{
@@ -145,7 +157,11 @@ export class MoveEditorBase extends React.Component<
                                 customTypes={customTypes}
                             />
                         </div>
-                        <HTMLSelect onChange={onChange(move)} value={type}>
+                        <HTMLSelect
+                            aria-label={`Type for ${move}`}
+                            onChange={onChange(move)}
+                            value={type}
+                        >
                             {types.map((opt) => (
                                 <option key={opt} value={opt}>
                                     {opt}
@@ -155,8 +171,6 @@ export class MoveEditorBase extends React.Component<
                     </div>
                 ));
         });
-
-        return prepared;
     }
 
     private onSearch = (e) => {
@@ -168,7 +182,6 @@ export class MoveEditorBase extends React.Component<
             isOpen,
             toggleDialog,
             style,
-            customMoveMap,
             customTypes,
             createCustomType,
             deleteCustomType,
@@ -290,8 +303,8 @@ export class MoveEditorBase extends React.Component<
                                         dir="auto"
                                     />
                                 </div>
-                                {this.renderMoves(customMoveMap, true)}
-                                {this.renderMoves(movesByType)}
+                                {isOpen && this.renderMoves(true)}
+                                {isOpen && this.renderMoves()}
                             </div>
                             <div
                                 style={{

@@ -42,22 +42,17 @@ export interface TopBarState {
 }
 
 const darkModeStyle = (mode: boolean) => (mode ? { color: "#fff" } : {});
+const minorRelease = version.endsWith(".0") ? getPatchlessVersion(version) : undefined;
 
 export class TopBarBase extends React.Component<TopBarProps, TopBarState> {
     public state = {
-        isOpen: !this.props.sawRelease?.[getPatchlessVersion(version) ?? 0],
+        isOpen: false,
         isMenuOpen: false,
     };
 
-    public UNSAFE_componentWillMount() {
-        if (version.split(".")[2] !== "0") {
-            this.props.seeRelease(getPatchlessVersion(version));
-        }
-    }
-
-    private closeDialog = (e) => {
-        this.props.seeRelease(getPatchlessVersion(version));
-        this.toggleDialog();
+    private closeDialog = (release?: string) => {
+        this.props.seeRelease(release);
+        this.setState({ isOpen: false });
     };
 
     private toggleDialog = () => this.setState({ isOpen: !this.state.isOpen });
@@ -228,6 +223,11 @@ export class TopBarBase extends React.Component<TopBarProps, TopBarState> {
                     <ReleaseDialog
                         style={this.props.style}
                         isOpen={this.state.isOpen}
+                        autoOpenVersion={
+                            minorRelease && !this.props.sawRelease?.[minorRelease]
+                                ? minorRelease
+                                : undefined
+                        }
                         onClose={this.closeDialog}
                     />
                 </ErrorBoundary>

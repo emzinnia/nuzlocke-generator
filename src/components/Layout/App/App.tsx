@@ -107,7 +107,7 @@ export class AppBase extends React.Component<AppProps, { result2?: boolean }> {
     public componentDidMount() {
         this.updateDarkModeClass();
 
-        if (feature.resultv2) {
+        if (feature.resultv2 && !this.props.style.sharedLayout) {
             // TOP SECRET
             if (this.props.style.customCSS.includes("resultv2")) {
                 this.setState({ result2: true });
@@ -165,7 +165,7 @@ export class AppBase extends React.Component<AppProps, { result2?: boolean }> {
                             <Editor />
                         </React.Suspense>
                     </ErrorBoundary>
-                    {result2 ? (
+                    {result2 && !style.sharedLayout ? (
                         <ErrorBoundary key={3}>
                             <React.Suspense fallback={Skeleton}>
                                 <Result2 />

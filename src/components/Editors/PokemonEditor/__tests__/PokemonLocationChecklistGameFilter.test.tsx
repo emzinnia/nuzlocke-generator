@@ -37,12 +37,45 @@ const createPokemon = (overrides: Partial<Pokemon>): Pokemon => ({
 });
 
 const locationRow = (location: string) => {
-    const row = screen.getByText(location).parentElement;
+    const row = screen.getByText(location, { selector: "div" }).parentElement;
     if (!row) throw new Error(`Unable to find row for ${location}`);
     return row;
 };
 
 describe("<PokemonLocationChecklist /> game filter", () => {
+    it("counts an old Seavault Canyon catch once on the corrected row", () => {
+        const { container } = render(
+            <PokemonLocationChecklist
+                {...defaultProps}
+                game={{ name: "FireRed", customName: "" }}
+                pokemon={[createPokemon({ met: "Seavault Canyon", status: "Team" })]}
+                customAreas={["Sevault Canyon"]}
+            />,
+        );
+
+        expect(screen.queryByText("Seavault Canyon")).toBeNull();
+        expect(
+            within(locationRow("Sevault Canyon")).getByTestId("pokemon-icon-pidgey"),
+        ).toBeDefined();
+        const areaCount = screen.getAllByRole("menuitem").length;
+        const team = container.querySelector<HTMLElement>(".checklist-progress div > div");
+        expect(team?.style.width).toBe(`${(100 / areaCount).toFixed(1)}%`);
+    });
+
+    it("honors an older save's exclusion of Seavault Canyon", () => {
+        render(
+            <PokemonLocationChecklist
+                {...defaultProps}
+                game={{ name: "LeafGreen", customName: "" }}
+                pokemon={[]}
+                excludedAreas={["Seavault Canyon"]}
+            />,
+        );
+
+        expect(screen.getByText("Tanoby Ruins")).toBeDefined();
+        expect(screen.queryByText("Sevault Canyon")).toBeNull();
+    });
+
     it("includes legacy current-run pokemon when filtering to the active game", () => {
         render(
             <PokemonLocationChecklist

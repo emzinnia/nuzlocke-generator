@@ -13,11 +13,13 @@ const debugPanelClassName = css`
     bottom: 1rem;
     right: 1rem;
     width: 20rem;
+    max-width: calc(100vw - 2rem);
     padding: 1rem;
     background: #222;
     color: #fff;
     border-radius: .25rem;
-    z-index: 1000;
+    /* Keep local tools above the editor toolbar but below Blueprint dialogs. */
+    z-index: 15;
 `;
 
 const debugPanelHeader = css`

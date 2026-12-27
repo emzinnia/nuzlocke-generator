@@ -9,21 +9,50 @@ html.bp5-dark {
 }
 
 .editor {
-    border: 1px solid #eee;
-    /* height: 100vh; */
-    overflow-y: scroll;
-    overflow-x: hidden;
-    padding: 0.25rem;
-    width: 90%;
+    --editor-bg: #fff;
+    --editor-line: #e4e7ea;
+    --editor-row-line: #ddd;
+    --editor-muted: #526070;
+    --editor-gap: 0.5rem;
+    --editor-inset: 0.5rem;
+    background: var(--editor-bg);
+    border-right: 1px solid var(--editor-line);
+    container: editor / inline-size;
+    overflow-y: auto;
+    padding: 0 0.25rem 0.5rem;
+    scroll-padding-block: 3rem 1rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--thumbBG) var(--scrollbarBG);
 }
-
+.editor.bp5-dark {
+    --editor-bg: #222;
+    --editor-line: #333;
+    --editor-row-line: #394b59;
+    --editor-muted: #bdc6d1;
+    border-right-color: #111;
+}
+.editor-mobile {
+    margin-top: 3rem;
+}
+@media screen and (max-width: 720px) {
+    .editor {
+        width: 100% !important;
+        min-width: 100% !important;
+        border: none;
+    }
+}
+@container editor (width < 26rem) {
+    .editor .bp5-button kbd,
+    .pokemon-editor kbd {
+        display: none;
+    }
+    .pokemon-tools input[type="search"] {
+        padding-right: 0.5rem;
+    }
+}
 .editor::-webkit-scrollbar {
     width: 8px;
     padding: 2px;
-}
-.editor {
-    scrollbar-width: thin;
-    scrollbar-color: var(--thumbBG) var(--scrollbarBG);
 }
 .editor::-webkit-scrollbar-track {
     background: var(--scrollbarBG);
@@ -33,80 +62,241 @@ html.bp5-dark {
     border-radius: 4px;
 }
 
-@media screen and (max-width: 720px) {
-    .editor {
-        width: 100% !important;
-        min-width: 100vw !important;
-        margin-top: 3rem;
-        border-width: 0 !important;
-    }
-    .base-editor {
-        width: 98vw;
-    }
-    .bug-reports-and-feature-requests-editor {
-        margin-bottom: 3rem !important;
-    }
-}
-.editor.bp5-dark {
-    border: 1px solid #000;
-}
-.editor:hover {
-    box-shadow: 0 0 4px #eee;
-}
-.bp5-dark .editor:hover {
-    box-shadow: 0 0 4px #222;
-}
 .bp5-select select {
     width: 100%;
 }
-.game-editor,
-.trainer-editor,
-.pokemon-editor,
-.style-editor,
-.hotkeys-editor,
-.reporter-editor,
-.requests-editor,
-.checklist-editor,
-.saves-editor,
-.data-editor,
-.bug-reports-and-feature-requests-editor,
-.stats-editor {
-    padding: 0.3rem;
-}
 .base-editor {
-    border: 1px solid #fafafa;
-    border-top: 0 solid transparent !important;
-    margin: 4px 0;
+    min-width: 0;
+    border: 1px solid var(--editor-line);
+    border-top: 0;
     border-radius: 0.25rem;
+    margin-top: 0.25rem;
+    padding-inline: var(--editor-inset, 0.5rem);
+}
+.base-editor:has(> .editor-section-header [aria-expanded="true"]) {
+    padding-bottom: var(--editor-inset, 0.5rem);
+}
+.editor-section-header {
+    margin: 0;
+    font-size: 0.875rem;
+}
+.editor-section-header button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    font-weight: 700;
+    text-align: left;
+    width: 100%;
+    min-height: 2.125rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+}
+.editor-section-header button:hover .bp5-icon {
+    color: var(--app-bp-input-border-focus);
+}
+.editor .bp5-button-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.save-list {
+    margin-top: 0.25rem;
+}
+.save-row,
+.save-summary,
+.save-team,
+.save-details,
+.save-tags {
+    align-items: center;
+    display: flex;
+    min-width: 0;
+}
+.save-row {
+    border: 1px solid var(--editor-row-line);
+    border-radius: 0.25rem;
+    padding: 0.375rem;
+}
+.save-row + .save-row {
+    margin-top: 0.25rem;
+}
+.save-row .bp5-icon-more {
+    transform: rotate(90deg);
+}
+.save-summary {
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+.save-details,
+.save-team,
+.save-tags {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+}
+.save-details strong {
+    margin-inline: 0.25rem;
+    font-size: 0.8125rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.save-team {
+    pointer-events: none;
+    gap: 0;
+}
+.save-team:empty {
+    display: none;
+}
+.save-team .pokemon-icon img {
+    display: block;
+    object-fit: contain;
+    width: 2.5rem;
+    height: 2rem;
+}
+.editor-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+}
+.editor-field > label {
+    color: var(--editor-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1rem;
+}
+.editor-field .bp5-input,
+.editor-field .bp5-html-select,
+.trainer-field-badges .bp5-popover-target,
+.current-pokemon-checkpoints .bp5-popover-target,
+.editor-field select {
+    min-width: 0;
+    width: 100%;
+}
+.editor-field .bp5-input {
+    padding-inline: 0.5rem;
+}
+.game-fields {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem var(--editor-gap);
+}
+.game-fields .editor-field {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: center;
+}
+.game-fields label {
+    font-weight: 400;
+    color: inherit;
+}
+.game-custom-version {
+    grid-column: 1 / -1;
+}
+@container editor (width < 27rem) {
+    .game-fields .editor-field {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .game-fields > .bp5-button {
+        align-self: end;
+    }
+}
+@container editor (width < 22rem) {
+    .game-fields > .bp5-button {
+        padding-inline: 0.375rem;
+    }
+    .game-fields > .bp5-button .bp5-icon {
+        display: none;
+    }
+}
+.trainer-info-field {
+    display: grid;
+    grid-template-columns: clamp(7rem, 42%, 12rem) minmax(0, 1fr);
+    align-items: center;
+    border-bottom: 1px solid var(--editor-row-line);
+    gap: 0;
+}
+.trainer-info-field > label {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 400;
+    border-right: 1px solid var(--editor-row-line);
+}
+.trainer-info-field .bp5-input {
+    --app-bp-input-border: transparent;
+    background: transparent;
+    color: inherit;
+    height: 1.625rem;
+    line-height: 1.125rem;
+    padding-block: 0.1875rem;
+}
+.trainer-info-field .bp5-input:hover,
+.trainer-info-field .bp5-input:focus {
+    background: var(--editor-line);
+}
+.trainer-field-badges .bp5-button {
+    padding-inline: 0.25rem;
+    min-height: 1.625rem;
+}
+.trainer-field-notes textarea.bp5-input {
+    /* Browsers without content sizing keep the native two rows. */
+    field-sizing: content;
+    min-height: 1.625rem;
+    max-height: 8rem;
+    height: auto;
+    resize: vertical;
+}
+.advanced-import-options {
+    margin-top: 0.25rem;
+}
+.data-editor-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 0.25rem;
+}
+.data-editor-actions > .bp5-button {
+    padding-inline: 0.375rem;
+    border-radius: 0;
+}
+@container editor (width >= 28.5rem) {
+    .data-editor-actions > button:nth-child(3n + 1) {
+        border-radius: 3px 0 0 3px;
+    }
+    .data-editor-actions > button:nth-child(3n) {
+        border-radius: 0 3px 3px 0;
+    }
+}
+@container editor (width < 28.5rem) {
+    .data-editor-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .data-editor-actions > button:nth-child(odd) {
+        border-radius: 3px 0 0 3px;
+    }
+    .data-editor-actions > button:nth-child(even) {
+        border-radius: 0 3px 3px 0;
+    }
+}
+.data-editor .bp5-button-text {
+    flex-shrink: 1;
+    overflow-wrap: anywhere;
 }
 .data-editor-save-file-form {
     border: 1px solid #ddd;
 }
+.data-editor-save-file-form > * {
+    flex-grow: 1;
+    max-width: 100%;
+}
 .bp5-dark .data-editor-save-file-form {
     border: 1px solid #333;
-}
-.bp5-dark .base-editor {
-    border: 1px solid #333;
-}
-.trainer-info-field {
-    align-items: center;
-    border-bottom: 1px solid #ddd;
-    display: flex;
-    justify-content: space-between;
-}
-.trainer-info-field input {
-    background: inherit;
-    border: 0 solid transparent;
-    border-left: 1px solid #eee;
-    border-radius: 2px;
-    color: inherit;
-    padding: 0.25rem;
-}
-.bp5-dark .trainer-info-field {
-    border-bottom: 1px solid #394b59;
-}
-.bp5-dark .trainer-info-field input {
-    border-left: 1px solid #394b59;
 }
 .box-wrapper {
     display: flex;
@@ -120,66 +310,190 @@ html.bp5-dark {
     display: flex;
     justify-content: center;
 }
-.current-pokemon {
-    border: 1px solid #ddd;
-    border-radius: 0.25rem;
-    margin: 0.25rem;
-    padding: 0.25rem;
+.pokemon-tools {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.25rem var(--editor-gap);
+    margin-bottom: 0.25rem;
 }
-.bp5-dark .current-pokemon {
-    border: 1px solid #333;
+.pokemon-tools .bp5-button-group {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+.pokemon-editor .bp5-button.add-box {
+    display: flex;
+    margin: 0.25rem 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+}
+.box-form,
+.pokemon-fields,
+.pokemon-move-slots,
+.expanded-edit,
+.checklist-filters,
+.double-select-wrapper {
+    display: grid;
+    gap: var(--editor-gap);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+}
+.box-form {
+    padding-block: var(--editor-gap);
+}
+.box-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+.current-pokemon {
+    display: grid;
+    gap: var(--editor-gap);
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--editor-inset);
+    margin-top: 0.25rem;
+    border: 1px solid var(--editor-line);
+    border-radius: 0.25rem;
+}
+.current-pokemon .editor-field > label {
+    color: inherit;
+}
+.current-pokemon .bp5-input:not(textarea) {
+    height: 1.625rem;
+    line-height: 1.5rem;
+    padding-inline: 0.375rem;
 }
 .current-pokemon-header {
-    align-items: center;
-    display: flex;
-    justify-content: flex-start;
+    align-items: end;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: var(--editor-gap);
 }
 .current-pokemon-image {
-    padding: 2px;
-    border: 1px solid #ccc;
-    border-radius: 2px;
-    margin-left: 4px;
+    border-radius: 0.25rem;
+    display: grid;
+    place-items: center;
+    background: var(--editor-row-line);
     height: 2.5rem;
 }
-.bp5-dark .current-pokemon-image {
-    border: none;
-    background: #394b59;
+.current-pokemon-image img {
+    max-width: 100%;
+    object-fit: contain;
 }
-.current-pokemon-input-wrapper {
-    display: inline-flex;
-    flex-direction: column;
-    padding: 0.25rem;
+.pokemon-actions,
+.pokemon-image-field,
+.pokemon-moves-header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
 }
-.current-pokemon-input-wrapper label {
-    font-size: 10px;
+.pokemon-moves-header {
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
 }
-.current-pokemon-input-wrapper input {
-    border: 1px solid #dfdfdf;
-    padding: 0.25rem;
+.pokemon-moves-header strong {
+    font-size: 0.8125rem;
 }
-.current-pokemon-number {
-    width: 6rem;
+.pokemon-image-field .bp5-input {
+    flex: 1;
 }
-.current-pokemon-checkbox {
-    display: inline-flex;
-    flex-flow: row-reverse;
-    justify-content: flex-end;
-    width: 8rem;
-    transform: translateY(1rem);
+.pokemon-image-field .bp5-popover-target {
+    flex: none;
 }
-.current-pokemon-checkbox label {
-    font-size: 14px;
+.pokemon-catch {
+    grid-template-columns: minmax(4rem, 1fr) minmax(0, 3fr) minmax(4.25rem, 1fr);
 }
-.bp5-dark .current-pokemon-input-wrapper input {
-    box-shadow:
-        0 0 0 0 rgba(19, 124, 189, 0),
-        0 0 0 0 rgba(19, 124, 189, 0),
-        0 0 0 0 rgba(19, 124, 189, 0),
-        inset 0 0 0 1px rgba(16, 22, 26, 0.3),
-        inset 0 1px 1px rgba(16, 22, 26, 0.4);
-    background: rgba(16, 22, 26, 0.3);
-    border: none;
-    color: #f5f8fa;
+.current-pokemon-checkpoints .bp5-button {
+    font-size: 0.8125rem;
+    padding-inline: 0.25rem;
+}
+.current-pokemon-types,
+.current-pokemon-extraData,
+.expanded-edit > .pokemon-fields {
+    grid-column: 1 / -1;
+}
+.expanded-edit textarea {
+    min-height: 4.5rem;
+    resize: vertical;
+}
+.pokemon-flags {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    padding-block: var(--editor-gap);
+    border-block: 1px solid var(--editor-line);
+}
+.editor-field.current-pokemon-checkbox > label {
+    color: inherit;
+    font-size: 0.8125rem;
+    margin: 0;
+    line-height: 1.25rem;
+}
+.checklist-filters {
+    align-items: end;
+    grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr);
+    margin-bottom: var(--editor-gap);
+}
+.checklist-filters .editor-field > span,
+.checklist-areas .editor-field > span {
+    font-size: 0.75rem;
+    color: var(--editor-muted);
+}
+.checklist-progress > * {
+    display: block;
+    width: 100%;
+}
+.checklist-areas {
+    margin-top: var(--editor-gap);
+}
+@container editor (width < 29rem) {
+    .checklist-filters {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+    .checklist-filters > .bp5-checkbox {
+        grid-column: 1 / -1;
+    }
+}
+@container editor (width < 26rem) {
+    .current-pokemon-gameOfOrigin,
+    .current-pokemon-linkedTo {
+        grid-column: 1 / -1;
+    }
+}
+@container editor (width < 24rem) {
+    .current-pokemon-header {
+        grid-template-columns: 2.5rem minmax(0, 1fr);
+    }
+    .pokemon-actions {
+        grid-column: 1 / -1;
+    }
+    .pokemon-actions > :first-child {
+        margin-right: auto;
+    }
+    .checklist-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .checklist-filters .editor-field {
+        display: grid;
+        grid-template-columns: 5.5rem minmax(0, 1fr);
+        align-items: center;
+    }
+}
+@container editor (width < 22rem) {
+    .pokemon-tools {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pokemon-tools .bp5-button-group {
+        justify-self: stretch;
+    }
+    .pokemon-tools .bp5-button-group > button {
+        flex: 1;
+        padding-inline: 0.25rem;
+    }
+    .pokemon-flags {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 .bp5-input-ghost {
     border: 0 !important;
@@ -188,32 +502,6 @@ html.bp5-dark {
 }
 .small-input {
     width: 5rem;
-}
-.current-pokemon-gender {
-    width: 6rem;
-}
-.current-pokemon-moves {
-    width: 80%;
-}
-.current-pokemon-nature {
-    width: 6.5rem;
-}
-.double-select-wrapper {
-    display: flex;
-}
-.status-wrapper {
-    display: inline-flex;
-    flex-flow: column;
-    padding: 0.25rem;
-    width: 30%;
-    vertical-align: top;
-}
-.status-wrapper span {
-    font-size: 10px;
-    width: 100%;
-}
-input[name="metLevel"] {
-    color: #ccc;
 }
 .bp5-dialog.wide-dialog {
     width: 90% !important;
@@ -242,13 +530,19 @@ input[name="metLevel"] {
 }
 .box {
     border-radius: 0.25rem;
-    padding: 0.25rem;
-    margin: 0.25rem;
+    padding: 0.125rem;
+    margin: 0;
     display: flex;
     align-items: center;
     background-position: center;
     flex-wrap: wrap;
     box-shadow: 0 0 2px rgba(0, 0, 0, 0.33);
+}
+.box + .box {
+    margin-top: 0.25rem;
+}
+.box > .bp5-popover-target {
+    max-width: calc(100% - 0.5rem);
 }
 .box .pokemon-icon {
     display: flex;
@@ -268,6 +562,7 @@ input[name="metLevel"] {
     margin: 0.25rem;
     min-height: 2rem;
     min-width: 5rem;
+    overflow-wrap: anywhere;
     padding: 0.25rem 0.5rem;
     text-align: center;
     user-select: none;
@@ -296,6 +591,54 @@ input[name="metLevel"] {
 .bp5-dark .box {
     box-shadow: 0 0 0.25rem #000;
 }
-.current-pokemon-notes {
-    width: 100%;
+.hotkey-list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.hotkey-list li {
+    display: grid;
+    grid-template-columns: 6.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--editor-gap);
+    min-height: 1.875rem;
+    font-size: 0.8125rem;
+}
+.hotkey-list li + li {
+    border-top: 1px solid var(--editor-line);
+}
+.hotkey-list kbd {
+    font-size: 0.75rem;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.hotkey-list .hotkey-prompt {
+    background: #215db0;
+    color: white;
+    border-radius: 0.1875rem;
+    padding: 0.125rem;
+}
+.hotkeys-editor h5 {
+    font-size: 0.8125rem;
+    margin: 0.75rem 0 0.375rem;
+}
+.issue-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+}
+.issue-form textarea {
+    min-height: 5rem;
+    resize: vertical;
+}
+.issue-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+.issue-actions .bp5-checkbox {
+    margin: 0;
 }

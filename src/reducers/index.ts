@@ -1,4 +1,6 @@
 import { combineReducers } from "redux";
+import { ADD_POKEMON, REPLACE_STATE, SYNC_STATE_FROM_HISTORY } from "../actions";
+import { syncPokemonTypes } from "utils/syncPokemonTypes";
 
 import { nuzlockes } from "./nuzlocke";
 import { pokemon } from "./pokemon";
@@ -47,4 +49,21 @@ export const reducers = {
     view,
 };
 
-export const appReducers = combineReducers(reducers);
+const combined = combineReducers(reducers);
+const rosterActions = new Set<string>([
+    REPLACE_STATE,
+    SYNC_STATE_FROM_HISTORY,
+    ADD_POKEMON,
+    "persist/REHYDRATE",
+]);
+
+// Resolve both slices together so an import can replace either or both, and
+// game changes and their type updates stay in the same undo history entry.
+export const appReducers: typeof combined = (state, action) => {
+    const next = combined(state, action);
+    if (state?.game?.name !== next.game.name || rosterActions.has(action.type)) {
+        const roster = syncPokemonTypes(next.pokemon, next.game.name);
+        if (roster !== next.pokemon) return { ...next, pokemon: roster };
+    }
+    return next;
+};

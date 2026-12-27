@@ -218,16 +218,6 @@ export const Box: React.FC<BoxProps> = (props) => {
         }
     };
 
-    const collapsedStyle = isCollapsed
-        ? {
-              height: "54px",
-              overflow: "hidden",
-              WebkitMaskImage:
-                  "linear-gradient(to top, rgba(0, 0, 0, 0.33) 25%, black 75%)",
-              marginBottom: "-18px",
-          }
-        : {};
-
     return (
         <div
             ref={dropRef}
@@ -236,7 +226,6 @@ export const Box: React.FC<BoxProps> = (props) => {
                 opacity: isDragging ? 0.5 : 1,
                 outline: isOverBox ? "2px dashed #48aff0" : "none",
                 outlineOffset: "-2px",
-                ...collapsedStyle,
             }}
             className={`box ${name.replace(/\s/g, "-")}-box`}
         >
@@ -341,17 +330,20 @@ export const Box: React.FC<BoxProps> = (props) => {
                     >
                         <Icon style={{ opacity: 0.5 }} icon="drag-handle-vertical" />
                     </span>
-                    {name}
+                    <span>{name}</span>
+                    {isCollapsed && <span>({pokemon.filter((p) => p.status === name).length})</span>}
                     <Icon style={{ opacity: 0.7 }} icon="caret-down" />
                 </span>
             </Popover>
-            <PokemonByFilter
-                searchTerm={searchTerm}
-                matchedIds={matchedIds}
-                hasSearchQuery={hasSearchQuery}
-                team={pokemon}
-                status={name}
-            />
+            {(!isCollapsed || hasSearchQuery) && (
+                <PokemonByFilter
+                    searchTerm={searchTerm}
+                    matchedIds={matchedIds}
+                    hasSearchQuery={hasSearchQuery}
+                    team={pokemon}
+                    status={name}
+                />
+            )}
         </div>
     );
 };

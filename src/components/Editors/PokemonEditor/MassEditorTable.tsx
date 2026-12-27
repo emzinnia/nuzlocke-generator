@@ -9,7 +9,8 @@ import {
     JSONFormat,
 } from "@blueprintjs/table";
 import { State } from "state";
-import { generateEmptyPokemon } from "utils";
+import { generateEmptyPokemon, getGameGeneration, type Generation } from "utils";
+import { resolvePokemonTypeEdit } from "utils/syncPokemonTypes";
 import { PokemonKeys, Pokemon } from "models";
 import { editPokemon as editPokemonType } from "actions";
 import { AddPokemonButton } from "components/Pokemon/AddPokemonButton/AddPokemonButton";
@@ -19,7 +20,12 @@ import { sortedPokemonSelector } from "selectors";
 export interface MassEditorTableProps {
     pokemon: State["pokemon"];
     editPokemon: editPokemonType;
+    generation: Generation;
 }
+
+// Internal bookkeeping is neither an editable field nor a CSV column.
+const columns = (Object.keys(PokemonKeys) as Array<keyof Pokemon>)
+    .filter(key => key !== "typesOverridden");
 
 type SortDirection = "asc" | "desc";
 
@@ -143,10 +149,11 @@ export function coerceMassEditorValue(
 
 const determineCell = (
     key: keyof Pokemon,
-    value: unknown,
-    id: Pokemon["id"],
+    pokemon: Pokemon,
     editPokemon: editPokemonType,
+    generation?: Generation,
 ) => {
+    const { id, [key]: value } = pokemon;
     if (key === "extraData") {
         return (
             <Cell>
@@ -179,28 +186,21 @@ const determineCell = (
     return (
         <EditableCell
             onConfirm={(rawValue) => {
-                const transformedValue = coerceMassEditorValue(key, rawValue);
-                editPokemon({ [key]: transformedValue }, id);
+                const edit = { [key]: coerceMassEditorValue(key, rawValue) };
+                editPokemon(resolvePokemonTypeEdit(pokemon, edit, generation), id);
             }}
             value={displayValue}
         />
     );
 };
 
-const cellRenderer: (
+const cellRenderer = (
     pokemon: Pokemon[],
     key: keyof Pokemon,
     editPokemon: editPokemonType,
-) => CellRenderer =
-    (pokemon: Pokemon[], key: string, editPokemon: editPokemonType) =>
-    (rowIndex: number) => {
-        return determineCell(
-            key as keyof Pokemon,
-            pokemon[rowIndex][key],
-            pokemon[rowIndex].id,
-            editPokemon,
-        );
-    };
+    generation?: Generation,
+): CellRenderer => (rowIndex) =>
+    determineCell(key, pokemon[rowIndex], editPokemon, generation);
 
 const getNextSort = (
     currentSort: MassEditorSort | undefined,
@@ -217,14 +217,14 @@ const getNextSort = (
 };
 
 export function renderColumns(
-    pokemon,
-    editPokemon,
+    pokemon: Pokemon[],
+    editPokemon: editPokemonType,
     sort?: MassEditorSort,
     setSort?: React.Dispatch<React.SetStateAction<MassEditorSort | undefined>>,
+    generation?: Generation,
 ) {
-    return Object.keys(PokemonKeys).map((key) => {
-        const pokemonKey = key as keyof Pokemon;
-        const isSorted = sort?.key === pokemonKey;
+    return columns.map((key) => {
+        const isSorted = sort?.key === key;
 
         return (
             <Column
@@ -243,17 +243,13 @@ export function renderColumns(
                         minimal
                         small
                         onClick={() => setSort?.((currentSort) =>
-                            getNextSort(currentSort, pokemonKey),
+                            getNextSort(currentSort, key),
                         )}
                     >
                         {name}
                     </Button>
                 )}
-                cellRenderer={cellRenderer(
-                    pokemon,
-                    pokemonKey,
-                    editPokemon,
-                )}
+                cellRenderer={cellRenderer(pokemon, key, editPokemon, generation)}
             />
         );
     });
@@ -264,15 +260,12 @@ const downloadCSV = (pokemon: Pokemon[]) => {
         return;
     }
 
-    // Get all unique keys from all pokemon
-    const allKeys = Object.keys(PokemonKeys) as Array<keyof Pokemon>;
-    
     // Create CSV header
-    const header = allKeys.join(",");
+    const header = columns.join(",");
     
     // Create CSV rows
     const rows = pokemon.map((poke) => {
-        return allKeys.map((key) => {
+        return columns.map((key) => {
             const value = poke[key];
             
             // Handle different data types
@@ -324,6 +317,7 @@ const downloadCSV = (pokemon: Pokemon[]) => {
 export function MassEditorTableBase({
     pokemon,
     editPokemon,
+    generation,
 }: MassEditorTableProps) {
     const [sort, setSort] = React.useState<MassEditorSort | undefined>();
     const sortedPokemon = sortPokemonForMassEditor(pokemon, sort);
@@ -331,7 +325,7 @@ export function MassEditorTableBase({
     return (
         <>
             <Table numRows={sortedPokemon.length} numFrozenColumns={2}>
-                {renderColumns(sortedPokemon, editPokemon, sort, setSort)}
+                {renderColumns(sortedPokemon, editPokemon, sort, setSort, generation)}
             </Table>
             <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "1rem" }}>
                 <AddPokemonButton pokemon={generateEmptyPokemon(pokemon)} />
@@ -347,7 +341,10 @@ export function MassEditorTableBase({
 }
 
 export const MassEditorTable = connect(
-    (state: State) => ({ pokemon: sortedPokemonSelector(state) }),
+    (state: State) => ({
+        pokemon: sortedPokemonSelector(state),
+        generation: getGameGeneration(state.game.name),
+    }),
     {
         editPokemon: editPokemonType,
     },

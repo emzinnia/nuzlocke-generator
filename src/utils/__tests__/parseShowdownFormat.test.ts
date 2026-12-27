@@ -820,7 +820,12 @@ describe("parseShowdownFormat with Gen 4 style input (forms)", () => {
         expect(result[1].types).toEqual([Types.Bug, Types.Bug]);
         expect(result[2].types).toEqual([Types.Water, Types.Water]);
         expect(result[3].types).toEqual([Types.Water, Types.Water]);
-        // Rotom-Heat is Electric/Fire, Rotom-Frost is Electric/Ice
+        expect(result[4].types).toEqual([Types.Electric, Types.Ghost]);
+        expect(result[5].types).toEqual([Types.Electric, Types.Ghost]);
+    });
+
+    it("applies Rotom's appliance types starting in Gen 5", () => {
+        const result = parseShowdownFormat(gen4ShowdownInput, { generation: Generation.Gen5 });
         expect(result[4].types).toEqual([Types.Electric, Types.Fire]);
         expect(result[5].types).toEqual([Types.Electric, Types.Ice]);
     });

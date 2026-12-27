@@ -2,7 +2,7 @@ import * as React from "react";
 import {
     Alert,
     Intent,
-    Icon,
+    Button,
     Popover,
     Position,
     PopoverInteractionKind,
@@ -46,7 +46,6 @@ export class DeletePokemonButtonBase extends React.Component<
     }
 
     public render() {
-        console.log(this.props.id);
         return (
             <div className={DeletePokemonButtonContainer}>
                 <Alert
@@ -91,7 +90,10 @@ export class DeletePokemonButtonBase extends React.Component<
                         >{`Delete Pok${accentedE}mon`}</div>
                     }
                 >
-                    <Icon
+                    <Button
+                        minimal
+                        intent={Intent.DANGER}
+                        aria-label="Delete Pokémon"
                         onClick={(_e) => {
                             if (this.props.confirmation) {
                                 this.toggleDialog();

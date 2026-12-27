@@ -1,47 +1,74 @@
 import { Types } from "../Types";
 import { Generation } from "../getters/getGameGeneration";
-import { Forme } from "../Forme";
+import { Forme, normalizeFormeKey } from "../Forme";
 import { Species } from "../data/listOfPokemon";
 
+const appliances = new Map<keyof typeof Forme, Types>([
+    ["Mow", Types.Grass],
+    ["Wash", Types.Water],
+    ["Frost", Types.Ice],
+    ["Fan", Types.Flying],
+    ["Heat", Types.Fire],
+]);
+
+// The last generation that used the old typing. Distinct forms such as
+// Galarian Mr. Mime never inherited their base species' previous types.
+export function getTypeHistory(
+    species: string,
+    forme?: keyof typeof Forme,
+): { through: Generation; types: [Types, Types] } | undefined {
+    if (forme && forme !== "Normal") {
+        if (species === "Rotom" && appliances.has(forme)) {
+            return { through: Generation.Gen4, types: [Types.Electric, Types.Ghost] };
+        }
+        return undefined;
+    }
+
+    switch (species) {
+        case "Magnemite":
+        case "Magneton":
+            return { through: Generation.Gen1, types: [Types.Electric, Types.Electric] };
+        case "Clefairy":
+        case "Clefable":
+        case "Cleffa":
+        case "Togepi":
+        case "Jigglypuff":
+        case "Wigglytuff":
+        case "Igglybuff":
+        case "Snubbull":
+        case "Granbull":
+        case "Azurill":
+            return { through: Generation.Gen5, types: [Types.Normal, Types.Normal] };
+        case "Togetic":
+        case "Togekiss":
+            return { through: Generation.Gen5, types: [Types.Normal, Types.Flying] };
+        case "Marill":
+        case "Azumarill":
+            return { through: Generation.Gen5, types: [Types.Water, Types.Water] };
+        case "Ralts":
+        case "Kirlia":
+        case "Gardevoir":
+        case "Mr. Mime":
+        case "Mime Jr.":
+            return { through: Generation.Gen5, types: [Types.Psychic, Types.Psychic] };
+        case "Mawile":
+            return { through: Generation.Gen5, types: [Types.Steel, Types.Steel] };
+        case "Cottonee":
+        case "Whimsicott":
+            return { through: Generation.Gen5, types: [Types.Grass, Types.Grass] };
+        default:
+            return undefined;
+    }
+}
+
 const match = ({
-    s,
-    f,
-    g,
-    species,
-    forme,
-    generation,
+    s, f, species, forme,
 }: {
     species: string[];
-    forme?: (keyof typeof Forme)[];
-    generation?: Generation[];
-    s: string; // species input
-    f?: string;
-    g?: Generation;
-}) => {
-    if (species.includes(s)) {
-        if (generation) {
-            if (g && generation.includes(g)) {
-                // We know f is always a string based off of Forme's type
-                if (forme && f && forme.includes(f as keyof typeof Forme)) {
-                    return true;
-                } else {
-                    if (forme == null) return true;
-                    return false;
-                }
-            } else {
-                return false;
-            }
-        } else {
-            // Ibid: We know f is always a string based off of Forme's type
-            if (f && forme && forme.includes(f as keyof typeof Forme)) {
-                return true;
-            } else {
-                return false;
-            }
-        }
-    }
-    return false;
-};
+    forme: (keyof typeof Forme)[];
+    s: string;
+    f?: keyof typeof Forme;
+}) => f && species.includes(s) && forme.includes(f);
 
 export const handleSpeciesTypeEdgeCases = ({
     species,
@@ -52,10 +79,17 @@ export const handleSpeciesTypeEdgeCases = ({
     forme?: keyof typeof Forme;
     generation?: Generation;
 }): [Types, Types] | null => {
-    const s = species;
-    const f = forme || undefined;
-    const g = generation || undefined;
-    const data = { s, f, g };
+    if (generation !== undefined) {
+        const past = getTypeHistory(species, forme);
+        if (past && generation <= past.through) return past.types;
+    }
+
+    if (!forme || forme === "Normal") return null;
+    if (species === "Rotom") {
+        const secondary = appliances.get(forme);
+        if (secondary) return [Types.Electric, secondary];
+    }
+    const data = { s: species, f: forme };
     if (
         match({
             ...data,
@@ -308,81 +342,6 @@ export const handleSpeciesTypeEdgeCases = ({
     )
         return [Types.Psychic, Types.Ghost];
 
-    if (
-        match({
-            ...data,
-            species: [
-                "Clefairy",
-                "Clefable",
-                "Cleffa",
-                "Togepi",
-                "Jigglypuff",
-                "Wigglytuff",
-            ],
-            generation: [
-                Generation.Gen1,
-                Generation.Gen2,
-                Generation.Gen3,
-                Generation.Gen4,
-                Generation.Gen5,
-            ],
-        })
-    )
-        return [Types.Normal, Types.Normal];
-
-    if (
-        match({
-            ...data,
-            species: ["Togetic", "Togekiss"],
-            generation: [
-                Generation.Gen1,
-                Generation.Gen2,
-                Generation.Gen3,
-                Generation.Gen4,
-                Generation.Gen5,
-            ],
-        })
-    )
-        return [Types.Normal, Types.Flying];
-
-    if (
-        match({
-            ...data,
-            species: ["Ralts", "Kirlia", "Gardevoir", "Mr. Mime", "Mime Jr."],
-            generation: [
-                Generation.Gen1,
-                Generation.Gen2,
-                Generation.Gen3,
-                Generation.Gen4,
-                Generation.Gen5,
-            ],
-        })
-    )
-        return [Types.Psychic, Types.Psychic];
-
-    if (
-        match({
-            ...data,
-            species: ["Mawile"],
-            generation: [
-                Generation.Gen1,
-                Generation.Gen2,
-                Generation.Gen3,
-                Generation.Gen4,
-                Generation.Gen5,
-            ],
-        })
-    )
-        return [Types.Steel, Types.Steel];
-
-    if (
-        match({
-            ...data,
-            species: ["Cottonee", "Whimsicott"],
-            generation: [Generation.Gen5],
-        })
-    )
-        return [Types.Grass, Types.Grass];
 
     if (
         match({
@@ -394,55 +353,6 @@ export const handleSpeciesTypeEdgeCases = ({
         return [Types.Grass, Types.Flying];
     }
 
-    if (
-        match({
-            ...data,
-            species: ["Rotom"],
-            forme: ["Mow"],
-        })
-    ) {
-        return [Types.Electric, Types.Grass];
-    }
-
-    if (
-        match({
-            ...data,
-            species: ["Rotom"],
-            forme: ["Wash"],
-        })
-    ) {
-        return [Types.Electric, Types.Water];
-    }
-
-    if (
-        match({
-            ...data,
-            species: ["Rotom"],
-            forme: ["Frost"],
-        })
-    ) {
-        return [Types.Electric, Types.Ice];
-    }
-
-    if (
-        match({
-            ...data,
-            species: ["Rotom"],
-            forme: ["Fan"],
-        })
-    ) {
-        return [Types.Electric, Types.Flying];
-    }
-
-    if (
-        match({
-            ...data,
-            species: ["Rotom"],
-            forme: ["Heat"],
-        })
-    ) {
-        return [Types.Electric, Types.Fire];
-    }
 
     if (
         match({
@@ -647,10 +557,10 @@ export const handleSpeciesTypeEdgeCases = ({
 
 export const matchSpeciesToTypes = (
     species: Species,
-    forme?: keyof typeof Forme,
-    generation?: Generation
+    forme?: string,
+    generation?: Generation,
 ): [Types, Types] => {
-    const result = handleSpeciesTypeEdgeCases({ species, forme, generation });
+    const result = handleSpeciesTypeEdgeCases({ species, forme: normalizeFormeKey(forme), generation });
     if (result) return result;
     switch (species) {
         /**
