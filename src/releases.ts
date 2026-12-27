@@ -1,5 +1,14 @@
 export const releases = [
   {
+    version: "2.0.0-beta.107",
+    notes: [
+      "Game AI covers story fights in Red, Blue, Yellow, Gold, Silver and Crystal. Turn it on in a fight plan to see what each trainer might do. Green isn’t covered.",
+      "Trainers in those games switch and use items the way they did on the cartridge. In Gen I that happens when their turn comes by Speed. In Gen II it happens before any attack.",
+      "In Gens I and II, your switch or item always goes first.",
+      "Guard Spec. and X Accuracy work in Gen I and II fight plans, and Dire Hit in Gen II. Mist lasts until its user leaves in those games.",
+    ],
+  },
+  {
     version: "2.0.0-beta.106",
     notes: [
       "Mirror Move, Copycat, Me First, Nature Power and Mimic copy the right move in a fight plan.",

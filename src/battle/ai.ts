@@ -5,6 +5,7 @@ import type { Combatant } from "../red/battle.ts";
 import { multiplier } from "../red/battle.ts";
 import type { BoostStat, FieldState } from "./conditions.ts";
 import type { Act, Body, Scene } from "./fight.ts";
+import type { EarlyData } from "./early-ai.ts";
 import * as fx from "./effects.ts";
 
 // How a trainer in Gen III or IV decides what to do, played from the games' own scoring scripts.
@@ -24,7 +25,8 @@ const moveID = remembered(findMove),
   searchKey = remembered(keyFor);
 
 type Step = [code: string, ...rest: (string | number)[]];
-type Row = [flags: number, items: string[], first?: number, others?: string[]];
+// Gen I adds the name of a routine and how often it can act. Gen II adds flags for items and switching.
+type Row = [flags: number, items: (string | null)[], first?: number, others?: string[] | null, habit?: string | number, uses?: number];
 type Data = {
   // Where each flag's part starts.
   starts: number[];
@@ -36,6 +38,10 @@ type Data = {
   trainers: Record<string, Record<string, Row | Record<string, Row>>>;
 };
 const scripts = {
+  red: () => import("../../data/ai/red.json", { with: { type: "json" } }),
+  yellow: () => import("../../data/ai/yellow.json", { with: { type: "json" } }),
+  gold: () => import("../../data/ai/gold.json", { with: { type: "json" } }),
+  crystal: () => import("../../data/ai/crystal.json", { with: { type: "json" } }),
   ruby: () => import("../../data/ai/ruby.json", { with: { type: "json" } }),
   emerald: () => import("../../data/ai/emerald.json", { with: { type: "json" } }),
   firered: () => import("../../data/ai/firered.json", { with: { type: "json" } }),
@@ -43,6 +49,7 @@ const scripts = {
 };
 type Script = keyof typeof scripts;
 const scriptOf: Partial<Record<Game, Script>> = {
+  red: "red", blue: "red", yellow: "yellow", gold: "gold", silver: "gold", crystal: "crystal",
   ruby: "ruby", sapphire: "ruby", emerald: "emerald", firered: "firered", leafgreen: "firered",
   diamond: "platinum", pearl: "platinum", platinum: "platinum", heartgold: "platinum", soulsilver: "platinum",
 };
@@ -55,14 +62,30 @@ export async function loadMinds(game: Game) {
 }
 
 // One fight's trainer. For two trainers, `first` is how many of the team are the first one's.
-export type Mind = { script: Script; data: Data; flags: number; items: string[][]; first?: number };
+export type Mind = {
+  script: Script;
+  data: Data;
+  flags: number;
+  items: (string | null)[][];
+  first?: number;
+  // For Gens I and II, whose rules are in src/battle/early-ai.ts.
+  gen?: 1 | 2;
+  early?: EarlyData;
+  habit?: string;
+  habits?: number;
+  uses?: number;
+};
 export function mindFor(game: Game, step: string, choice?: string): Mind | undefined {
   const script = scriptOf[game];
   const data = script && loaded.get(script);
   const fight = data?.trainers[game]?.[step];
   if (!script || !data || !fight) return;
   const row = Array.isArray(fight) ? fight : ((choice && fight[choice]) || Object.values(fight)[0]);
-  const [flags, items, first, others] = row;
+  const [flags, items, first, others, habit, uses] = row;
+  if (["red", "yellow", "gold", "crystal"].includes(script)) {
+    const gen = ["red", "yellow"].includes(script) ? 1 : 2;
+    return { script, data, flags, items: [items], gen, early: data as unknown as EarlyData, ...(typeof habit === "string" && { habit, uses }), ...(typeof habit === "number" && { habits: habit }) };
+  }
   return { script, data, flags, items: others ? [items, others] : [items], ...(first && { first }) };
 }
 
@@ -76,8 +99,15 @@ export type Memo = {
   item?: string;
   guards: number;
   stock: number;
+  // Moves it got off, and how many times running it used the last one.
+  took: number;
+  run?: number;
+  // The last move it used since either side last changed.
+  seen?: string;
+  // How many times its trainer has stepped in for it.
+  items?: number;
 };
-export const memo = (): Memo => ({ used: [], guards: 0, stock: 0 });
+export const memo = (): Memo => ({ used: [], guards: 0, stock: 0, took: 0 });
 type Who = "party" | "opponents";
 type Spot = { side: Who; i: number };
 // What the fight tells a trainer.
@@ -96,6 +126,8 @@ export type Board = {
   damage(from: Spot, to: Spot, move: string): number;
   // What's left in each trainer's bag. A used item leaves a gap, as it does in the games.
   bags: (string | null)[][];
+  // How many times an opponent has acted since the last one fell.
+  acted: number;
   keyOf(i: number): string;
   random(): number;
 };

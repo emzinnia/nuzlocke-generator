@@ -29,11 +29,11 @@ export const lasting: Record<string, [on: On, mark: string]> = {
 // The ones a planned fight plays out, as they read beside a Pokémon. The rest are only remembered.
 export const markNames: Record<string, string> = {
   CONFUSION: "Confused", ATTRACT: "In love", TAUNT: "Taunted", ENCORE: "Encore", DISABLE: "Disabled", TORMENT: "Tormented", YAWN: "Drowsy", PERISH_SONG: "Perish Song", MEAN_LOOK: "Can’t leave", BIND: "Trapped",
-  INGRAIN: "Ingrain", AQUA_RING: "Aqua Ring", MAGNET_RISE: "Magnet Rise", FOCUS_ENERGY: "Focus Energy", NIGHTMARE: "Nightmare", CURSE: "Cursed", DESTINY_BOND: "Destiny Bond", FORESIGHT: "Identified", EMBARGO: "Embargo",
+  INGRAIN: "Ingrain", AQUA_RING: "Aqua Ring", MAGNET_RISE: "Magnet Rise", FOCUS_ENERGY: "Focus Energy", NIGHTMARE: "Nightmare", CURSE: "Cursed", DESTINY_BOND: "Destiny Bond", FORESIGHT: "Identified", EMBARGO: "Embargo", X_ACCURACY: "Can’t miss",
 };
 export const markWords: Record<string, string> = {
   CONFUSION: "is confused", ATTRACT: "falls in love", TAUNT: "falls for the taunt", TORMENT: "can’t use a move twice in a row", YAWN: "grows drowsy", MEAN_LOOK: "can’t leave", INGRAIN: "puts down roots", AQUA_RING: "surrounds itself with water",
-  MAGNET_RISE: "floats up", FOCUS_ENERGY: "gets pumped, and lands more critical hits", NIGHTMARE: "starts having nightmares", CURSE: "is cursed", FORESIGHT: "is identified", EMBARGO: "can’t use items", PERISH_SONG: "hears the Perish Song, and faints in three turns", DESTINY_BOND: "will take whoever knocks it out along",
+  MAGNET_RISE: "floats up", FOCUS_ENERGY: "gets pumped, and lands more critical hits", NIGHTMARE: "starts having nightmares", CURSE: "is cursed", FORESIGHT: "is identified", EMBARGO: "can’t use items", X_ACCURACY: "can’t miss", PERISH_SONG: "hears the Perish Song, and faints in three turns", DESTINY_BOND: "will take whoever knocks it out along",
 };
 // How many ends of a turn each lasts, from fewest to most. Confusion counts tries at a move instead.
 export function lastsFor(mark: string, gen: number): [number, number] | undefined {

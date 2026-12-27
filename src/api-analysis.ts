@@ -252,7 +252,7 @@ export function analysis(run: Run, input: unknown) {
     if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
     if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
     const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length });
-    if (fightPlan.ai && !mind) throw new ApiError("Opponents can use their game’s AI in story fights from Gen III and IV.", 422);
+    if (fightPlan.ai && !mind) throw new ApiError("Opponents can use their game’s AI in story fights from Gen I to IV, except in Green.", 422);
     const teams = { party: team, opponents: targets };
     return playForks(teams, field, fightPlan, tries, mind);
   }

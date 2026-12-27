@@ -1,5 +1,6 @@
 import { calling, copyable, drawable, natural } from "./calls.ts";
 import { handed, lasting, lastsFor, markLeft, markNames, markWords, sightFactor, sightNames, sightOf, trappedBy, type Mark, type Marks, type Sight } from "./marks.ts";
+import { earlyHabit, earlyMove, earlyReplacement, type EarlyMind } from "./early-ai.ts";
 import { bagsOf, decide, memo, replacement, type Board, type Choice, type Memo, type Mind } from "./ai.ts";
 import { damageOdds, hitRange, moveInfo, moveReach, multiplier, type Combatant } from "../red/battle.ts";
 import { moveID } from "../move-catalog.ts";
@@ -240,6 +241,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   // Who was last in each slot.
   const lately: Record<Who, number[]> = { party: [], opponents: [] };
   let now = 0;
+  let acted = 0;
 
   // How the dice fall. In a planned fight nothing unlikely happens by itself.
   const bad = (side: Who) => (luck === "worst") === (side === "party");
@@ -345,7 +347,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     return found;
   }
   const board = (random: () => number): Board => ({
-    gen, turn: now, scene, field: scene.field, teams, abilityOf, itemOf, typesOf, random, bags,
+    gen, turn: now, scene, field: scene.field, teams, abilityOf, itemOf, typesOf, random, bags, acted,
     memoOf: (side, i) => ({ ...memos[side][i], guards: body(side, i).guarded ? memos[side][i].guards : 0 }),
     speedOf: (side, i) => speed(look(side, i), scene.field, scene.field[side]) ?? 0,
     damage: forecast,
@@ -368,13 +370,14 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   function thinks(i: number, taken: number[]): (Choice & { options?: Option[] }) | undefined {
     const { held, moves } = choices(teams, scene, "opponents", i);
     if (!mind || held) return;
-    if (random) return decide(mind, board(random), i, taken, moves);
+    const ask = (chances: () => number) => (mind.gen ? earlyMove(mind as EarlyMind, board(chances), i, moves) : decide(mind, board(chances), i, taken, moves));
+    if (random) return ask(random);
     // The same position gets the same answer, so changing a late turn leaves the early ones alone.
-    const key = JSON.stringify([i, now, taken, scene, bags, memos]);
+    const key = JSON.stringify([i, now, acted, taken, scene, bags, memos]);
     const known = desk.thoughts.get(key);
     if (known) return known;
     const all = usually((chances) => {
-      const choice = decide(mind, board(chances), i, taken, moves);
+      const choice = ask(chances);
       const { target, ...act } = choice.act;
       // Who it's aimed at only matters for a move that lands on one of them.
       return act.move && target !== undefined && (factsOf(act.move).reach !== "one" || fx.broad(act.move)) ? { ...choice, act } : choice;
@@ -383,10 +386,56 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     desk.thoughts.set(key, found);
     return found;
   }
+  // In Gens I and II a trainer picks a move first, then may switch or use an item instead.
+  function reconsider(actor: Actor) {
+    const { mon: i, free } = actor;
+    const b = body("opponents", i);
+    if (!mind?.gen || (random && !free)) return;
+    // Red and Blue step in even halfway through a move.
+    if ((b.charging && mind.script !== "red") || (b.resting && mind.gen === 2)) return;
+    const early = mind as EarlyMind;
+    let found: Choice | undefined;
+    if (random) found = earlyHabit(early, board(random), i, actor.move);
+    else {
+      const options = actor.options ?? [{ act: { move: actor.move }, share: 1 }];
+      const key = JSON.stringify(["instead", i, now, options, scene, bags, memos]);
+      let known = desk.thoughts.get(key);
+      if (!known) {
+        // How often it does something else, for each move it might have had in mind.
+        const all = new Map<string, Choice & { share: number }>();
+        const kept = options.map(({ act, share }) => {
+          const answers = usually((chances) => earlyHabit(early, board(chances), i, act.move ?? null), (c) => JSON.stringify(c?.act ?? null));
+          let left = share;
+          for (const { answer, n } of answers) {
+            if (!answer) continue;
+            const part = (share * n) / asks,
+              name = JSON.stringify(answer.act);
+            left -= part;
+            all.set(name, { ...answer, share: (all.get(name)?.share ?? 0) + part });
+          }
+          return { act, share: left } as Choice & { share: number };
+        });
+        const sorted = [...kept, ...all.values()].filter((o) => o.share > 1e-9).sort((x, y) => y.share - x.share);
+        known = { ...sorted[0], options: all.size ? sorted.map(({ act, share }) => ({ act, share })) : options };
+        desk.thoughts.set(key, known);
+      }
+      if (actor.options || known.options.length > 1 || !known.act.move) actor.options = known.options;
+      if (!free) return;
+      found = known;
+    }
+    if (!found) return;
+    const { switch: to, item, move } = found.act;
+    if (to === undefined && !item) {
+      if (move) actor.move = move;
+      return;
+    }
+    for (const at of found.used ?? []) bags[0][at] = null;
+    Object.assign(actor, { act: found.act, phase: item ? 1 : 0, move: null, priority: 0 });
+  }
   // Who a trainer sends into a slot. Undefined when its own Pokémon are all gone.
   function sends(slot: number, taken: number[] = []) {
     const last = lately.opponents[slot];
-    const ask = (chances: () => number) => replacement(mind!, board(chances), last, taken, slot);
+    const ask = (chances: () => number) => (mind!.gen ? earlyReplacement(mind as EarlyMind, board(chances), last!) : replacement(mind!, board(chances), last, taken, slot));
     return random ? ask(random) : usually(ask, String)[0].answer;
   }
 
@@ -414,6 +463,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       b.hp = 0;
       const slot = slotOf(side, i);
       if (slot >= 0) scene.out[side][slot] = null;
+      if (gen < 3) delete scene.field[side]?.mist;
       release(side, i);
       say("faints", side, i);
       return;
@@ -611,6 +661,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     scene.out[side][slot] = i;
     lately[side][slot] = i;
     memos[side][i] = memo();
+    for (const s of sides) for (const j of standingOut(s)) delete memos[s][j].seen;
     const b = body(side, i);
     b.turns = 0;
     say(how, side, i);
@@ -638,6 +689,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const marks = Object.fromEntries(Object.entries(b.marks ?? {}).filter(([name]) => handed.includes(name)));
     const passed = { seeded: b.seeded, decoy: b.decoy, sight: b.sight, marks: Object.keys(marks).length ? marks : undefined };
     release(side, i);
+    // Until Gen III, Mist was only for whoever used it.
+    if (gen < 3) delete scene.field[side]?.mist;
     for (const part of ["lock", "charging", "resting", "guarded", "sight", "last", "met", "ability", "moves"] as const) delete b[part];
     delete b.seeded;
     delete b.decoy;
@@ -662,8 +715,11 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   const byPace = (list: { side: Who; mon: number }[]) =>
     list.sort((a, b) => (speed(look(b.side, b.mon), scene.field, scene.field[b.side]) ?? 0) - (speed(look(a.side, a.mon), scene.field, scene.field[a.side]) ?? 0));
 
+  // Until Gen III you switch or use an item before anything else happens. In Gen I a trainer does it
+  // when its turn comes by Speed.
+  const rank = ({ side, phase }: Actor) => (gen < 3 && side === "party" && phase < 2 ? -1 : gen === 1 && side === "opponents" ? 2 : phase);
   // One action after another.
-  type Actor = { called?: boolean; side: Who; mon: number; options?: Option[]; act: Act; phase: number; priority: number; pace: number; tie: number; stuck?: string; move: string | null; aim: number; speed: number | null };
+  type Actor = { called?: boolean; free: boolean; side: Who; mon: number; options?: Option[]; act: Act; phase: number; priority: number; pace: number; tie: number; stuck?: string; move: string | null; aim: number; speed: number | null };
   function strongest(from: Place, slots: number[]) {
     let best: { name: string; aim: number; mean: number } | undefined;
     const me = scene.out[from.side][from.slot]!;
@@ -739,7 +795,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     }
     const pace = speed(look(side, i), scene.field, scene.field[side]);
     if (phase === 0) taken.push(place(side, act.switch));
-    return { side, mon: i, act, phase, ...(thought?.options && { options: thought.options }), ...(leaving && trapped && { stuck: trapped }), move, aim, priority: phase === 2 ? quickness(side, i, move) : 0, pace: pace ?? 0, speed: pace ?? null, tie: random ? random() : (luck === "worst") === (side === "opponents") ? 1 : 0 };
+    return { side, mon: i, free, act, phase, ...(thought?.options && { options: thought.options }), ...(leaving && trapped && { stuck: trapped }), move, aim, priority: phase === 2 ? quickness(side, i, move) : 0, pace: pace ?? 0, speed: pace ?? null, tie: random ? random() : (luck === "worst") === (side === "opponents") ? 1 : 0 };
   }
 
   const chancy = (name: string, i: number, side: Who, on: Who, j: number | null) => {
@@ -754,6 +810,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (abilityOf(side, i) === "Compound Eyes") odds *= 1.3;
     if (abilityOf(side, i) === "Hustle" && info?.kind === "Physical") odds *= 0.8;
     if (itemOf(side, i) === "Wide Lens") odds *= 1.1;
+    if (body(side, i).marks?.X_ACCURACY) return 100;
     if (scene.field.gravity) odds *= 5 / 3;
     if (j !== null) {
       const target = body(on, j);
@@ -814,14 +871,19 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       return step;
     }
     if (actor.phase === 1) {
-      const { heals, cures, raises } = fx.bag(gen)[asked.item!];
+      const { heals, cures, raises, gives } = fx.bag(gen)[asked.item!];
       step.kind = "item";
       step.name = asked.item!;
       delete b.guarded;
       if (cures) cure(side, i, asked.item!);
       if (heals) heal(side, i, Math.min(heals, b.max), asked.item!);
       if (raises) shift(side, i, { [raises]: gen > 6 ? 2 : 1 }, false, asked.item!);
+      if (gives === "mist" && !scene.field[side]?.mist) {
+        sideOf(side).mist = true;
+        say(`${fx.names.mist} covers ${whose(side)}`);
+      } else if (gives && gives !== "mist") put(side, i, gives, { hostile: false });
       if (!notes.length) say("doesn’t need it", side, i);
+      memos[side][i].items = (memos[side][i].items ?? 0) + 1;
       return step;
     }
     if (b.resting) {
@@ -894,6 +956,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       if (ATTRACT && halted(50)) return stop("is too in love to move");
       if (!b.lock && (fx.locking.includes(itemOf(side, i)) || abilityOf(side, i) === "Gorilla Tactics")) b.lock = name;
       memory.last = name;
+      if (!b.charging) memory.took++;
+      memory.run = b.last && moveID(b.last) === id ? (memory.run ?? 0) + 1 : 1;
       if (!memory.used.includes(id)) memory.used.push(id);
       b.last = name;
       if (["sleeptalk", "snore"].includes(id) && b.status !== "slp") return stop("fails, being awake");
@@ -918,6 +982,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       return Object.assign(done, { name, calls: next });
     }
     latest = name;
+    memory.seen = name;
+    if (gen < 3 && !memory.used.includes(id)) memory.used.push(id);
     const sight = sightOf(id, gen);
     if (id === "stockpile") memory.stock = Math.min(3, memory.stock + 1);
     if (["spitup", "swallow"].includes(id)) memory.stock = 0;
@@ -1420,7 +1486,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const part = mark as "safeguard" | "mist" | "luckyChant";
       if (sideOf(side)[part]) return or(false);
       sideOf(side)[part] = true;
-      clocks[side + "." + part] = 5;
+      if (gen > 2 || part !== "mist") clocks[side + "." + part] = 5;
       say(`${fx.names[part]} covers ${whose(side)}`);
       return true;
     }
@@ -1604,6 +1670,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       if (!came.length) break;
       // Everyone's in place before anything about it takes effect.
       for (const { side, slot, mon } of came) scene.out[side][slot] = mon;
+      if (came.some((c) => c.side === "opponents")) acted = 0;
       for (const { side, slot, mon } of byPace(came) as typeof came) enter(side, slot, mon);
     }
   }
@@ -1636,20 +1703,38 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     wounds.clear();
     helped = [];
     const present = new Set(sides.flatMap((side) => standingOut(side).map((i) => at(side, i))));
-    queue = sides.flatMap((side) => {
+    const actorsFor = (side: Who) => {
       const taken: number[] = [];
       return standingOut(side).map((i) => actorFor(side, i, turn, taken));
-    });
+    };
+    // In Gen I a trainer picks a move once you've switched or used an item. In Gen II it picks one
+    // before that, but only then thinks about doing something else.
+    let waits = mind?.gen;
+    queue = waits === 1 ? actorsFor("party") : sides.flatMap(actorsFor);
     const steps: Step[] = [];
-    while (queue.length) {
+    while (queue.length || waits) {
+      if (waits && !queue.some((q) => q.side === "party" && q.phase < 2)) {
+        if (waits === 1) queue.push(...actorsFor("opponents"));
+        else for (const q of queue) if (q.side === "opponents") reconsider(q);
+        waits = undefined;
+        continue;
+      }
       // Since Gen VIII, a change of Speed counts at once.
       if (gen > 7) for (const q of queue) if (body(q.side, q.mon).hp > 0) q.pace = speed(look(q.side, q.mon), scene.field, scene.field[q.side]) ?? 0;
       const turned = scene.field.trickRoom ? -1 : 1;
-      queue.sort((a, b) => a.phase - b.phase || b.priority - a.priority || (a.phase === 2 ? turned : 1) * (b.pace - a.pace) || b.tie - a.tie);
-      const step = act(queue.shift()!);
+      queue.sort((a, b) => rank(a) - rank(b) || b.priority - a.priority || (rank(a) === 2 ? turned : 1) * (b.pace - a.pace) || b.tie - a.tie);
+      const next = queue.shift()!;
+      if (gen === 1 && next.side === "opponents" && body("opponents", next.mon).hp > 0 && slotOf("opponents", next.mon) >= 0) {
+        reconsider(next);
+        if (next.phase === 2) acted++;
+      }
+      const step = act(next);
       if (step) steps.push(step);
       // Nobody's left to act on.
-      if (winner()) queue = [];
+      if (winner()) {
+        queue = [];
+        waits = undefined;
+      }
     }
     arrived = new Set(sides.flatMap((side) => standingOut(side).map((i) => at(side, i)).filter((k) => !present.has(k))));
     notes = [];

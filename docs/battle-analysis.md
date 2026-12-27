@@ -53,13 +53,20 @@ Left out: PP, Pursuit on a switch, Transform, Snatch, Bide, Disguise, Effect Spo
 
 ### How opponents choose
 
-Opponents use their strongest attack unless the plan says otherwise. A plan can ask for the game's AI instead, in story fights from Gen III and IV. It's off by default because it gives away what a trainer is likely to do.
+Opponents use their strongest attack unless the plan says otherwise. A plan can ask for the game's AI instead, in story fights from Gen I to IV. It's off by default because it gives away what a trainer is likely to do.
 
-Those games score every move with a script. Each move starts at 100 points, the script adds and takes away, and the highest score wins. Flags on each trainer say which parts of the script it uses: every trainer in Diamond and Pearl only rules out moves that would do nothing, while a Gym Leader in Emerald also looks for knockouts and weighs up each move's effect. Before that, a trainer considers switching and then its bag. `node tools/trainer-ai.mjs <cache folder>` compiles the scripts, flags and items from the [pret](https://github.com/pret) disassemblies into `data/ai`, and [`src/battle/ai.ts`](../src/battle/ai.ts) plays them, bugs included. Each file loads the first time a plan needs it.
+Gens III and IV score every move with a script. Each move starts at 100 points, the script adds and takes away, and the highest score wins. Flags on each trainer say which parts of the script it uses: every trainer in Diamond and Pearl only rules out moves that would do nothing, while a Gym Leader in Emerald also looks for knockouts and weighs up each move's effect. Before that, a trainer considers switching and then its bag. `node tools/trainer-ai.mjs <cache folder>` compiles the scripts, flags and items from the [pret](https://github.com/pret) disassemblies into `data/ai`, and [`src/battle/ai.ts`](../src/battle/ai.ts) plays them, bugs included. Each file loads the first time a plan needs it.
 
-A trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
+Gens I and II keep their rules in code, so [`src/battle/early-ai.ts`](../src/battle/early-ai.ts) writes them out one by one. `node tools/early-ai.mjs <cache folder>` gathers what those rules look up, along with each trainer's settings and items. In both generations the lowest score wins, and you switch or use an item before anything else happens.
 
-Where the planner leaves something out, so does the trainer's view of it. It never counts itself as running out of PP. It remembers using moves such as Imprison and Lock-On, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
+- **Gen I** scores moves on three things: whether you already have a status, whether this is its second turn since the last one fell, and the first line of the type chart that fits. It picks once it has seen who you switched to. A trainer's item or switch comes when its turn does, so a slower one heals after your hit. Each Pokémon only gets so many.
+- **Gen II** picks a move before it sees your switch, then considers switching or using an item instead, which happens before any attack. Its checks for a bad matchup use the type of its own move rather than yours, which is a bug in the games.
+
+The rules were checked against the original assembly on random battles. In Gen II, a trainer always takes your moves to have full PP. Partial trapping in Gen I, Bide, Rage, Thrash and Rollout don't hold anyone to a move here, so the AI doesn't see them either.
+
+In Gens III and IV a trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
+
+Where the planner leaves something out, so does the trainer's view of it. It never counts itself as running out of PP. It remembers using moves such as Imprison and Lock-On, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Green, Colosseum, XD and Gen V onwards aren't covered.
 
 A plan can fork at any turn. Forks share the turns before them and have their own after, and a fork can fork again. [`src/battle/forks.ts`](../src/battle/forks.ts) turns each way through into a plan of its own, so the fight engine never sees them.
 

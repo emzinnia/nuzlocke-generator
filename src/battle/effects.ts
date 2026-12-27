@@ -153,8 +153,8 @@ export const shields: Record<string, string> = {
   "Kebia Berry": "Poison", "Shuca Berry": "Ground", "Coba Berry": "Flying", "Payapa Berry": "Psychic", "Tanga Berry": "Bug", "Charti Berry": "Rock",
   "Kasib Berry": "Ghost", "Haban Berry": "Dragon", "Colbur Berry": "Dark", "Babiri Berry": "Steel", "Chilan Berry": "Normal", "Roseli Berry": "Fairy",
 };
-// Medicine from the bag, for either side.
-export function bag(gen: number): Record<string, { heals?: number; cures?: boolean; raises?: BoostStat }> {
+// Medicine from the bag, for either side. `gives` is a mark, and lasts until its holder leaves.
+export function bag(gen: number): Record<string, { heals?: number; cures?: boolean; raises?: BoostStat; gives?: "mist" | "FOCUS_ENERGY" | "X_ACCURACY" }> {
   return {
     Potion: { heals: 20 },
     "Super Potion": { heals: gen < 7 ? 50 : 60 },
@@ -167,6 +167,9 @@ export function bag(gen: number): Record<string, { heals?: number; cures?: boole
     ...(gen === 1 ? { "X Special": { raises: "SpA" as const } } : { "X Sp. Atk": { raises: "SpA" as const } }),
     ...(gen > 3 && { "X Sp. Def": { raises: "SpD" as const } }),
     "X Speed": { raises: "Spe" },
+    // These worked differently later on.
+    ...(gen < 3 && { "X Accuracy": { gives: "X_ACCURACY" as const }, "Guard Spec.": { gives: "mist" as const } }),
+    ...(gen === 2 && { "Dire Hit": { gives: "FOCUS_ENERGY" as const } }),
   };
 }
 // How many turns sleep takes away.
