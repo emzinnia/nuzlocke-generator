@@ -1,5 +1,6 @@
 import { ApiError, object } from "../api.ts";
 import type { Act, FightPlan, Luck, Result, TurnPlan } from "./fight.ts";
+import { endings, mostEndings, type Branch } from "./forks.ts";
 import type { Who } from "./turn.ts";
 
 // Plans from outside: the API, and ones this browser kept. Both teams go by key, which is a
@@ -10,8 +11,8 @@ export const longest = 50;
 type Known = { party: string[]; opponents: number };
 
 export function readFightPlan(input: unknown, known: Known): FightPlan {
-  object(input, ["luck", "leads", "turns"]);
-  const { luck, leads, turns = [] } = input;
+  object(input, ["luck", "leads", "turns", "forks"]);
+  const { luck, leads } = input;
   const bad = (text: string): never => {
     throw new ApiError(text, 422);
   };
@@ -62,12 +63,12 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     );
   }
   if (luck !== undefined && !lucks.includes(luck as Luck)) bad("Luck is worst, average or best.");
-  if (!Array.isArray(turns) || turns.length > longest) return bad(`Expected up to ${longest} turns.`);
   const order = lists(leads, 6);
-  return {
-    ...(luck !== undefined && { luck: luck as Luck }),
-    ...(order && { leads: order }),
-    turns: turns.map((turn: unknown): TurnPlan => {
+  // `before` counts the turns that lead up to it.
+  function branch(turns: unknown, forks: unknown, before = 0): Branch {
+    if (!Array.isArray(turns) || before + turns.length > longest) return bad(`Expected up to ${longest} turns.`);
+    if (forks !== undefined && (!Array.isArray(forks) || forks.length < 2 || forks.length > mostEndings)) return bad(`Expected 2 to ${mostEndings} forks.`);
+    const read = turns.map((turn: unknown): TurnPlan => {
       object(turn, ["party", "opponents", "next"]);
       const next = lists(turn.next, 2);
       return {
@@ -75,6 +76,19 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
         ...(turn.opponents !== undefined && { opponents: acts("opponents", turn.opponents) }),
         ...(next && { next }),
       };
-    }),
-  };
+    });
+    return {
+      turns: read,
+      ...(forks !== undefined && {
+        forks: (forks as unknown[]).map((fork) => {
+          object(fork, ["turns", "forks"]);
+          if (!Array.isArray(fork.turns) || !fork.turns.length) return bad("A fork needs a turn.");
+          return branch(fork.turns, fork.forks, before + turns.length);
+        }),
+      }),
+    };
+  }
+  const plan = branch(input.turns ?? [], input.forks);
+  if (endings(plan).length > mostEndings) bad(`A plan can end in up to ${mostEndings} ways.`);
+  return { ...(luck !== undefined && { luck: luck as Luck }), ...(order && { leads: order }), ...plan };
 }

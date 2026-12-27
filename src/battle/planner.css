@@ -97,8 +97,10 @@
 .plan-head h3 {
   flex: none;
 }
-.plan-head .close {
+.plan-head > button {
   align-self: center;
+}
+.plan-head > .text {
   margin-left: auto;
 }
 .plan-pair {
@@ -254,6 +256,77 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+}
+
+/* Where a plan splits */
+.plan-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.plan-fork {
+  position: relative;
+}
+#match-analysis .plan-fork > button:first-child {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+}
+#match-analysis .plan-fork > button:first-child:hover {
+  background: var(--hover);
+}
+#match-analysis .plan-fork > button[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
+.plan-fork span {
+  padding-left: 7px;
+  border-left: 3px solid var(--good);
+}
+.plan-fork span[data-side="opponents"] {
+  border-color: var(--bad);
+}
+.plan-fork > .close {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+.plan-ways {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.plan-ways :is(th, td) {
+  padding: 3px 0 3px 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+}
+.plan-ways :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.plan-ways th small {
+  margin-left: 4px;
+}
+.plan-ways [data-here="true"] :is(td, button) {
+  font-weight: 700;
+}
+#match-analysis .plan-ways [data-here="true"] button.text {
+  color: var(--text);
+}
+#match-analysis .plan-ways button.text {
+  padding: 0;
 }
 
 /* How it ends */

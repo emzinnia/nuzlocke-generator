@@ -20,7 +20,7 @@ type Known = Parameters<typeof readFightPlan>[1];
 export function checkPlans(list: unknown, known: Known): KeptPlan[] {
   if (!Array.isArray(list) || list.length > most) throw new ApiError(`Expected up to ${most} plans.`, 422);
   return list.map((entry: unknown) => {
-    object(entry, ["name", "luck", "leads", "turns"]);
+    object(entry, ["name", "luck", "leads", "turns", "forks"]);
     const { name, ...plan } = entry;
     if (typeof name !== "string" || !name.trim() || name.length > 40) throw new ApiError("A plan needs a name of up to 40 characters.", 422);
     return { name: name.trim(), ...readFightPlan(plan, known) };
@@ -40,7 +40,7 @@ export function keptPlans(run: string, fight: string, known: Known): KeptPlan[] 
 export function keepPlans(run: string, fight: string, plans: KeptPlan[]) {
   const all = readAll(run);
   // An untouched plan isn't worth keeping.
-  if (plans.some((p) => p.turns.length || p.leads)) all[fight] = plans;
+  if (plans.some((p) => p.turns.length || p.leads || p.forks)) all[fight] = plans;
   else delete all[fight];
   try {
     if (Object.keys(all).length) localStorage.setItem(place(run), JSON.stringify(all));

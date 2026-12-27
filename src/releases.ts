@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.100",
+    notes: [
+      "Fork a turn in a fight plan to try it another way. Both forks share the turns before it, and each can have its own turns after.",
+      "Forks sit side by side with what each side does. Click one to see how it plays out, or fork it again.",
+      "Every fork is listed with how often you win and how often nobody faints, so you can compare them over a longer fight.",
+    ],
+  },
+  {
     version: "2.0.0-beta.99",
     notes: [
       "Plan a fight turn by turn. Open Analysis and switch to Turn by turn, then choose what each side does.",

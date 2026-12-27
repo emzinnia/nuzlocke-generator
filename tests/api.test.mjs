@@ -131,6 +131,10 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   assert.ok(scan.matchups[0].deal[0].damage.max > 0);
   const { fight } = await post(path + "/analysis", { step: "Brock", fight: { turns: [{}, {}], tries: 10 } });
   assert.deepEqual([fight.turns.length, fight.odds.tries], [2, 10]);
+  const { fight: split } = await post(path + "/analysis", { step: "Brock", fight: { turns: [{}], forks: [{ turns: [{}] }, { turns: [{ opponents: { 0: { move: null } } }] }], tries: 10 } });
+  assert.deepEqual(split.forks.map((f) => [f.turns[0].turn, f.turns.length, f.odds.tries]), [[2, 1, 10], [2, 1, 10]]);
+  assert.deepEqual(split.forks[0].turns[0], fight.turns[1]);
+  await post(path + "/analysis", { step: "Brock", fight: { turns: [{}], forks: [{ turns: [] }] } }, 422);
   await post(path + "/analysis", { step: "Brock", fight: { turns: [{ party: { nobody: {} } }] } }, 422);
   await send("log", {
     entry: { kind: "win", step: "Brock", deaths: [other], causes: { [other]: "Bide" } },

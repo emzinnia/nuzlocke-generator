@@ -204,6 +204,16 @@ h1 {
     gap: 6px;
   }
 }
+/* The short version leaves the run's name more room. */
+@media (max-width: 760px) {
+  #version#version {
+    font-size: 0;
+  }
+  #version::after {
+    content: attr(data-short);
+    font-size: 11px;
+  }
+}
 @media (max-width: 640px) {
   :root {
     --bar-height: 44px;
@@ -255,12 +265,5 @@ h1 {
 @media (max-width: 480px) {
   .history button {
     width: 29px;
-  }
-  #version {
-    font-size: 0;
-  }
-  #version::after {
-    content: attr(data-short);
-    font-size: 11px;
   }
 }

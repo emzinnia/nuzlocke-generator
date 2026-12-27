@@ -278,6 +278,25 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
 - The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon, an unknown result, or two things at once returns 422.
 
+**Forks.** A plan can split after its last turn. `forks` lists two or more ways on, each with its own `turns` and maybe its own `forks`:
+
+```js
+const { fight } = await api.analysis(run.id, {
+  step: "Cynthia",
+  fight: {
+    turns: [{ party: { [garchomp.id]: { move: "Swords Dance" } } }],
+    forks: [
+      { turns: [{ party: { [garchomp.id]: { move: "Earthquake" } } }] },
+      { turns: [{ party: { [garchomp.id]: { switch: starmie.id } } }, {}] },
+    ],
+    tries: 200,
+  },
+});
+fight.forks[1]; // { turns, over, odds, forks? }
+```
+
+A fork in the answer holds only its own turns, numbered on from the ones before it. Its `odds` are for the whole way there. A fork needs at least one turn. A plan can end in up to 12 ways, each up to 50 turns long, and anything else returns 422.
+
 The browser API keeps plans for the open run in this browser: `await fightPlans(step)` returns them and `await keepFightPlans(step, plans)` replaces them. Each is a `fight` without `tries`, plus a `name`, up to eight for each fight. They aren’t part of the run. An open Analysis window shows a change the next time it opens.
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:

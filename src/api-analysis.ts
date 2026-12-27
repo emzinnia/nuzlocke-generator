@@ -15,7 +15,7 @@ import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, t
 import { stagesOf } from "./battle/stages.ts";
 import { isDouble } from "./battle/doubles.ts";
 import { across, playTurn, type Order, type Who } from "./battle/turn.ts";
-import { oddsOf, playFight } from "./battle/fight.ts";
+import { playForks } from "./battle/forks.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
@@ -238,13 +238,13 @@ export function analysis(run: Run, input: unknown) {
   }
   // A whole fight, turn by turn. Places in the answer are indices into party and opponents.
   function fight(asked: unknown) {
-    object(asked, ["luck", "leads", "turns", "tries"]);
+    object(asked, ["luck", "leads", "turns", "forks", "tries"]);
     const { tries = 0, ...rest } = asked;
     if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
     if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
     const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length });
     const teams = { party: team, opponents: targets };
-    return { ...playFight(teams, field, fightPlan), ...(tries && { odds: oddsOf(teams, field, fightPlan, tries) }) };
+    return playForks(teams, field, fightPlan, tries);
   }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;

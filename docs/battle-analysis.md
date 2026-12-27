@@ -47,6 +47,8 @@ What moves do comes from `data/generated/move-effects.json`, rebuilt with `node 
 
 Left out: confusion, trapping, accuracy and evasion stages, PP, Pursuit on a switch, Future Sight, Counter and similar moves, Taunt, Encore, Wish, Yawn, Perish Song, Disguise, contact abilities such as Static, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out. Opponents don't choose moves the way the game would.
 
+A plan can fork at any turn. Forks share the turns before them and have their own after, and a fork can fork again. [`src/battle/forks.ts`](../src/battle/forks.ts) turns each way through into a plan of its own, so the fight engine never sees them.
+
 Plans are kept in the browser by [`src/battle/kept-plans.ts`](../src/battle/kept-plans.ts), not in the run.
 
 ## The plan

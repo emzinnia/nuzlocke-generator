@@ -6,6 +6,7 @@ import { holds, speed } from "./plan.ts";
 import { across, drawnTo, supported, type Out, type Place, type Who } from "./turn.ts";
 import { boostFactor, boostStats, statuses, type BoostStat, type FieldState, type Side, type Status } from "./conditions.ts";
 import { landed, signed, staged, stagesOf, type Stages } from "./stages.ts";
+import type { Branch } from "./forks.ts";
 import * as fx from "./effects.ts";
 
 // A whole fight, played from a plan: what each Pokémon does in each turn, and how the dice fall.
@@ -29,7 +30,8 @@ export type TurnPlan = Partial<Record<Who, Record<string, Act>>> & {
   // Who replaces the fainted at the end of the turn, first to last.
   next?: Partial<Record<Who, string[]>>;
 };
-export type FightPlan = { luck?: Luck; leads?: Partial<Record<Who, string[]>>; turns: TurnPlan[] };
+// Forks are other ways on from the last turn. Playing a plan ignores them: see forks.ts.
+export type FightPlan = { luck?: Luck; leads?: Partial<Record<Who, string[]>>; turns: TurnPlan[]; forks?: Branch[] };
 
 // One Pokémon, as it stands.
 export type Body = {

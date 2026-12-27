@@ -409,6 +409,22 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   assert.match(await turns.nth(1).innerText(), /isn’t hit/);
   const kept = await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia"));
   assert.deepEqual(kept.map((k) => [k.name, k.turns.length]), [["Plan 1", 2], ["Plan 2", 2]]);
+  // A fork keeps turn 1 and goes its own way from turn 2.
+  await panel.getByRole("button", { name: "Fork turn 2" }).click();
+  const forks = panel.getByRole("group", { name: "Forks of turn 2" });
+  assert.equal(await forks.locator(".plan-fork").count(), 2);
+  await does(2, "Garchomp").selectOption("m:Swords Dance");
+  await panel.getByRole("button", { name: "Add turn 3 to 2B" }).click();
+  await does(3, "Garchomp").selectOption("m:Earthquake");
+  assert.match(await turns.nth(2).locator(".plan-pills").first().innerText(), /\+4 Atk/);
+  assert.match(await forks.innerText(), /2A[\s\S]*Garchomp: Earthquake \(misses\)[\s\S]*2B[\s\S]*Garchomp: Swords Dance/);
+  const ways = panel.getByRole("table", { name: "Every fork" });
+  await p.waitForFunction(() => [...document.querySelectorAll(".plan-ways td")].every((c) => /%/.test(c.textContent)));
+  await ways.getByRole("button", { name: "2A" }).click();
+  assert.equal(await turns.count(), 2);
+  assert.match(await turns.nth(1).innerText(), /isn’t hit/);
+  assert.ok(await ways.getByRole("button", { name: "2A" }).evaluate((el) => el === document.activeElement));
+  assert.deepEqual((await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia")))[0].forks.map((f) => f.turns.length), [1, 2]);
   await p.setViewportSize({ width: 320, height: 740 });
   assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await p.reload();
@@ -416,6 +432,9 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   await p.locator("#stop").selectOption("Cynthia");
   await p.locator("#analysis").click();
   await panel.getByRole("button", { name: "Turn by turn" }).click();
+  assert.equal(await turns.count(), 2);
+  await forks.getByRole("button", { name: "Remove fork 2B" }).click();
+  assert.equal(await forks.count(), 0);
   assert.equal(await turns.count(), 2);
   assert.equal(await panel.locator(".plan-tabs button").count(), 2);
   await assert.rejects(p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", [{ name: "", turns: [] }])));

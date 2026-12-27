@@ -4,9 +4,10 @@ import { signed } from "./stages.ts";
 import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
 import { bag, effectOf, guards, names, pivots, pushes } from "./effects.ts";
-import { choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Played, type Result, type Scene, type Step } from "./fight.ts";
+import { choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
 import { keepPlans, keptPlans, type KeptPlan } from "./kept-plans.ts";
 import { longest, lucks } from "./fight-plan.ts";
+import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
 import type { Run } from "../run.ts";
 import { called, el, icon, range } from "./parts.ts";
 import "./planner.css";
@@ -34,16 +35,25 @@ export function planner() {
     where = ["", ""] as [run: string, fight: string],
     plans: KeptPlan[] = [],
     current = 0,
-    odds: Odds | undefined,
+    // Which fork is on show at each split.
+    way: Way = [],
+    // How each way through goes, by its turns, until the teams or the field change.
+    odds = new Map<string, Odds>(),
     counting = 0;
   const plan = () => plans[current];
+  const line = (through = way) => lineOf(plan(), through);
+  const oddsFor = (through: Way) => odds.get(JSON.stringify(line(through)));
+  const turnIn = (p: KeptPlan, n: number) => {
+    const { branch, at } = turnAt(p, way, n);
+    return branch.turns[at];
+  };
   const blank = (name = "Plan 1"): KeptPlan => ({ name, luck: "average", turns: [{}] });
-  function update(change: (next: KeptPlan) => void) {
+  function update(change: (next: KeptPlan) => Way | void) {
     const next = structuredClone(plan());
-    change(next);
+    way = wholeWay(next, change(next) ?? way);
     plans[current] = next;
     // A first turn left as it was says nothing yet.
-    keepPlans(...where, plans.length === 1 && !next.leads && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
+    keepPlans(...where, plans.length === 1 && !next.leads && !next.forks && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
     paint();
   }
   const button = (label: string, className: string, press: () => void) => {
@@ -62,6 +72,7 @@ export function planner() {
     for (const [i, p] of plans.entries()) {
       const tab = button(p.name, "", () => {
         current = i;
+        way = wholeWay(plan(), []);
         paint();
       });
       tab.ariaPressed = String(i === current);
@@ -82,7 +93,7 @@ export function planner() {
       plans.splice(current, 1);
       if (!plans.length) plans.push(blank());
       current = Math.min(current, plans.length - 1);
-      update(() => {});
+      update(() => []);
     });
     remove.dataset.control = "remove";
     const rolls = el("div", "", "plan-luck");
@@ -149,7 +160,7 @@ export function planner() {
     const { before: scene } = played;
     const id = keyOf(teams, side, i),
       foes = across(side);
-    const asked = plan().turns[n][side]?.[id] ?? {};
+    const asked = turnIn(plan(), n)[side]?.[id] ?? {};
     const step = played.steps.find((s) => s.side === side && s.mon === i);
     const { hp, max } = scene[side][i];
     const card = el("div", "", "plan-actor");
@@ -160,10 +171,11 @@ export function planner() {
 
     const give = (next: Act | undefined) =>
       update((p) => {
-        const turn = (p.turns[n][side] ??= {});
-        if (next && Object.keys(next).length) turn[id] = next;
-        else delete turn[id];
-        if (!Object.keys(turn).length) delete p.turns[n][side];
+        const turn = turnIn(p, n);
+        const acts = (turn[side] ??= {});
+        if (next && Object.keys(next).length) acts[id] = next;
+        else delete acts[id];
+        if (!Object.keys(acts).length) delete turn[side];
       });
     const control = (part: string) => [n, side, id, part].join();
     const can = choices(teams, scene, side, i);
@@ -288,11 +300,19 @@ export function planner() {
     const card = el("li", "", "plan-turn");
     const head = el("div", "", "plan-head");
     head.append(el("h3", "Turn " + played.turn), el("small", conditionsOf(played.before).join(" · ")));
-    const drop = button("", "close", () => update((p) => void p.turns.splice(n, 1)));
+    const split = button("Fork", "text", () => {
+      update((p) => fork(p, way, n));
+      list.querySelector(`[data-split="${n}"]`)?.scrollIntoView({ block: "nearest", behavior: motion() });
+    });
+    split.ariaLabel = "Fork turn " + played.turn;
+    split.dataset.tooltip = "Try this turn another way, and carry on from both";
+    split.dataset.control = "fork" + n;
+    split.disabled = endings(plan()).length >= mostEndings;
+    const drop = button("", "close", () => update((p) => removeTurn(p, way, n)));
     drop.ariaLabel = "Remove turn " + played.turn;
     drop.dataset.tooltip = "";
-    drop.hidden = plan().turns.length < 2;
-    head.append(drop);
+    drop.hidden = line().turns.length < 2 && !plan().forks;
+    head.append(split, drop);
     const pair = el("div", "", "plan-pair");
     for (const side of sides) {
       const column = el("div");
@@ -321,13 +341,62 @@ export function planner() {
           update((p) => {
             const next = came.map((j) => keyOf(teams, side, j));
             next[at] = key;
-            p.turns[n].next = { ...p.turns[n].next, [side]: next };
+            const turn = turnIn(p, n);
+            turn.next = { ...turn.next, [side]: next };
           }),
         ));
       });
       card.append(row);
     }
     return card;
+  }
+  // Each split on a way through: the turn it's at, and its forks.
+  function splits(through: Way) {
+    const list = branchesOf(plan(), through);
+    let turn = 0;
+    return list.slice(0, -1).map((b, depth) => ({ depth, turn: (turn += b.turns.length), forks: b.forks! }));
+  }
+  const letter = (i: number) => String.fromCharCode(65 + i);
+  const nameOf = (through: Way) => splits(through).map(({ turn, depth }) => turn + 1 + letter(through[depth])).join(" › ");
+  // What one side does in a turn, in a few words.
+  const ends: Record<Result, string> = { low: "lowest roll", average: "average roll", high: "highest roll", crit: "critical hit", miss: "misses", works: "works" };
+  function gist(played: Played | undefined, asked: TurnPlan, side: Who) {
+    const does = (played?.steps ?? []).filter((s) => s.side === side && s.kind !== "none").map((s) => {
+      const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};
+      return `${called(mon(side, s.mon))}: ${s.kind === "switch" ? "switch to " + called(mon(side, s.target!)) : s.name}${result ? ` (${ends[result]})` : ""}`;
+    });
+    return does.join(", ") || "Nothing";
+  }
+  function paintSplit({ depth, turn, forks }: ReturnType<typeof splits>[number]) {
+    const row = el("li", "", "plan-split");
+    row.role = "group";
+    row.dataset.split = String(turn);
+    row.ariaLabel = `Forks of turn ${turn + 1}`;
+    forks.forEach((_, i) => {
+      const through = wholeWay(plan(), [...way.slice(0, depth), i]);
+      const turns = line(through).turns.slice(0, turn + 1);
+      const played = playFight(teams, field, { ...line(through), turns }).turns[turn];
+      const name = turn + 1 + letter(i);
+      const card = el("div", "", "plan-fork");
+      const pick = button("", "", () => {
+        way = through;
+        paint();
+      });
+      pick.ariaPressed = String(way[depth] === i);
+      pick.dataset.control = ["split", turn, i].join();
+      pick.append(el("strong", name));
+      for (const side of sides) {
+        const text = el("span", gist(played, turns[turn], side));
+        text.dataset.side = side;
+        pick.append(text);
+      }
+      const drop = button("", "close", () => update((p) => removeFork(p, through, depth)));
+      drop.ariaLabel = "Remove fork " + name;
+      drop.dataset.tooltip = "";
+      card.append(pick, drop);
+      row.append(card);
+    });
+    return row;
   }
   function paintLeads(fight: Fight) {
     const card = el("li", "", "plan-turn plan-leads");
@@ -364,9 +433,48 @@ export function planner() {
     return card;
   }
 
+  // Every way through, side by side.
+  function paintWays() {
+    const all = endings(plan());
+    if (all.length < 2) return [];
+    const table = el("table", "", "plan-ways");
+    table.ariaLabel = "Every fork";
+    const head = table.createTHead().insertRow();
+    for (const text of ["Fork", "Won", "Nobody faints"]) {
+      const cell = el("th", text);
+      cell.scope = "col";
+      head.append(cell);
+    }
+    const rows = table.createTBody();
+    for (const through of all) {
+      const row = rows.insertRow();
+      const here = through.join() === way.join();
+      row.dataset.here = String(here);
+      const name = nameOf(through),
+        turns = line(through).turns.length;
+      const pick = button(name, "text", () => {
+        way = through;
+        paint();
+      });
+      pick.ariaPressed = String(here);
+      pick.dataset.control = "way" + through.join();
+      const cell = el("th");
+      cell.scope = "row";
+      cell.append(pick, el("small", turns === 1 ? "1 turn" : turns + " turns"));
+      const found = oddsFor(through);
+      row.append(cell, ...[found?.won, found?.unhurt].map((share) => el("td", share === undefined ? "…" : percent(share))));
+    }
+    return [table];
+  }
   function paintAside(fight: Fight) {
+    const active = controlled();
+    drawAside(fight);
+    refocus(active);
+  }
+  function drawAside(fight: Fight) {
+    const odds = oddsFor(way);
     const last = fight.turns.at(-1)?.after;
-    aside.replaceChildren(el("h3", "After " + (fight.turns.length === 1 ? "turn 1" : `${fight.turns.length} turns`)));
+    aside.replaceChildren(...paintWays(), el("h3", (way.length ? nameOf(way) + ", after " : "After ") + (fight.turns.length === 1 ? "turn 1" : `${fight.turns.length} turns`)));
     if (!last) return;
     const sums = el("dl");
     const line = (label: string, share?: number) => sums.append(el("dt", label), el("dd", share === undefined ? "…" : percent(share)));
@@ -391,14 +499,20 @@ export function planner() {
       });
       aside.append(group);
     }
-    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${odds?.tries ?? tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there uses its strongest attack.`, "plan-fine"));
+    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there uses its strongest attack.`, "plan-fine"));
   }
   // Counted in short bursts, so typing and scrolling never wait for it.
   function count(fight: Fight) {
     const mine = ++counting;
-    odds = undefined;
     paintAside(fight);
-    const run = tally(teams, field, plan(), tries);
+    // The one on show first, then the others to compare it with.
+    const all = [way, ...endings(plan())].map((through) => line(through));
+    const wanted = new Map(all.map((l) => [JSON.stringify(l), l]).filter(([key]) => !odds.has(key as string)) as [string, ReturnType<typeof line>][]);
+    const waiting = [...wanted];
+    if (!waiting.length) return;
+    let [key, about] = waiting.shift()!,
+      run = tally(teams, field, about, tries),
+      found: Odds | undefined;
     const next = () => {
       if (mine !== counting || !root.isConnected || root.hidden) return;
       const until = performance.now() + 12;
@@ -406,16 +520,26 @@ export function planner() {
       do {
         const { value, done: over } = run.next();
         done = over;
-        if (value) odds = value;
+        if (value) found = value;
       } while (!done && performance.now() < until);
       if (!done) return void setTimeout(next);
+      odds.set(key, found!);
       paintAside(fight);
+      if (!waiting.length) return;
+      [key, about] = waiting.shift()!;
+      run = tally(teams, field, about, tries);
+      setTimeout(next);
     };
     setTimeout(next, 60);
   }
 
+  const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
+  const controlled = () => (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".planner [data-control]")?.dataset.control;
+  function refocus(control?: string) {
+    if (control && controlled() !== control) root.querySelector<HTMLElement>(`[data-control="${CSS.escape(control)}"]`)?.focus({ preventScroll: true });
+  }
   function paint() {
-    const active = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".planner [data-control]")?.dataset.control;
+    const active = controlled();
     root.classList.toggle("empty", !teams.party.length);
     if (!teams.party.length || !teams.opponents.length) {
       counting++;
@@ -424,24 +548,27 @@ export function planner() {
       list.replaceChildren(el("li", "Add a Pokémon to your party to plan this fight.", "plan-none"));
       return;
     }
-    const fight = playFight(teams, field, plan());
+    way = wholeWay(plan(), way);
+    const asked = line().turns;
+    const fight = playFight(teams, field, line());
     paintBar();
     const end = el("li", "", "plan-foot");
     if (fight.over) end.append(el("strong", { party: "Every opponent has fainted.", opponents: "Your whole party has fainted.", nobody: "Everyone has fainted." }[fight.over]));
-    const unused = plan().turns.length - fight.turns.length;
+    const unused = asked.length - fight.turns.length;
     if (unused) {
-      end.append(button(unused === 1 ? "Remove 1 turn after the end" : `Remove ${unused} turns after the end`, "text", () => update((p) => void p.turns.splice(fight.turns.length))));
+      end.append(button(plan().forks ? "Remove the turns after the end" : unused === 1 ? "Remove 1 turn after the end" : `Remove ${unused} turns after the end`, "text", () => update((p) => cutFrom(p, way, fight.turns.length))));
     }
-    if (!fight.over && plan().turns.length < longest) {
-      const more = button("Add turn " + (plan().turns.length + 1), "primary", () => {
-        update((p) => void p.turns.push({}));
-        list.querySelector<HTMLElement>(".plan-turn:nth-last-child(2)")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (!fight.over && asked.length < longest) {
+      const more = button(`Add turn ${asked.length + 1}${way.length ? " to " + nameOf(way) : ""}`, "primary", () => {
+        update((p) => addTurn(p, way));
+        list.querySelector<HTMLElement>(".plan-turn:nth-last-child(2)")?.scrollIntoView({ block: "nearest", behavior: motion() });
       });
       more.dataset.control = "more";
       end.append(more);
     }
-    list.replaceChildren(paintLeads(fight), ...fight.turns.map((t, n) => paintTurn(n, t)), end);
-    if (active) root.querySelector<HTMLElement>(`[data-control="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    const forks = new Map(splits(way).map((s) => [s.turn, s]));
+    list.replaceChildren(paintLeads(fight), ...fight.turns.flatMap((t, n) => [...(forks.has(n) ? [paintSplit(forks.get(n)!)] : []), paintTurn(n, t)]), end);
+    refocus(active);
     count(fight);
   }
   return {
@@ -450,12 +577,14 @@ export function planner() {
     show(next: Teams, conditions: FieldState, { id: run, members }: Pick<Run, "id" | "members">, fight: string) {
       teams = next;
       field = conditions;
+      odds = new Map();
       if (run !== where[0] || fight !== where[1]) {
         where = [run, fight];
         // Someone boxed for now stays in the plan, and is passed over until they're back.
         plans = keptPlans(run, fight, { party: members.map((m) => m.id), opponents: 6 });
         if (!plans.length) plans = [blank()];
         current = 0;
+        way = [];
       }
       paint();
     },
