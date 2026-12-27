@@ -252,6 +252,8 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
     return answer("immune", 2) ?? answer("resisted", 3);
   }
   function treat(): Choice | undefined {
+    // Embargo only came in with Gen IV, which minds it.
+    if (me.marks?.EMBARGO) return;
     const bag = board.bags[first && slot === 1 ? 1 : 0] ?? [];
     const alive = teams[side].filter((_, j) => scene[side][j].hp > 0 && belongs(j)).length;
     const kinds = fx.bag(gen);
@@ -297,7 +299,7 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
     const known = (s: Spot) => (memoOf(s.side, s.i).ability || trapping.includes(ability(s)) ? ability(s) : undefined);
     const heldBy = (s: Spot) => searchKey(kin(s) ? board.itemOf(s.side, s.i) : (memoOf(s.side, s.i).item ?? ""));
     const marked = (s: Spot | undefined, name: string) =>
-      !!s && (name === "SUBSTITUTE" ? !!scene[s.side][s.i].decoy : name === "LEECH_SEED" ? !!scene[s.side][s.i].seeded : !!scene[s.side][s.i].marks?.[name]);
+      !!s && (name === "SUBSTITUTE" ? !!scene[s.side][s.i].decoy : name === "LEECH_SEED" ? !!scene[s.side][s.i].seeded : name === "ABILITY_SUPPRESSED" ? scene[s.side][s.i].ability === "" : !!scene[s.side][s.i].marks?.[name]);
     const knows = (s: Spot | undefined, whose: string) => (!s ? [] : whose === "me" ? moves.map(moveID) : whose === "ally" ? teams[s.side][s.i].moves.map(moveID) : memoOf(s.side, s.i).used);
     const quicker = (a: Spot, b: Spot) => {
       const gap = board.speedOf(a.side, a.i) - board.speedOf(b.side, b.i);

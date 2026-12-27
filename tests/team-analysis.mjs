@@ -463,6 +463,20 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   assert.equal(await turns.count(), 2);
   assert.equal(await panel.locator(".plan-tabs button").count(), 2);
   await assert.rejects(p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", [{ name: "", turns: [] }])));
+  // Metronome waits for a move, and keeps the one it's given.
+  await p.evaluate(() => {
+    const [first] = window.nuzlocke.v1.get().members;
+    return window.nuzlocke.v1.keepFightPlans("Cynthia", [{ name: "Luck", turns: [{ party: { [first.id]: { move: "Metronome" } } }] }]);
+  });
+  await p.reload();
+  await synced(p);
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  await panel.getByText("could use anything").waitFor();
+  await panel.getByRole("combobox", { name: "Turn 1: what Metronome uses" }).selectOption("Fire Blast");
+  await panel.getByText("uses Metronome, which becomes Fire Blast").waitFor();
+  await assert.rejects(p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", [{ name: "x", turns: [{ opponents: { 0: { move: "Metronome", calls: null } } }] }])));
   await p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", []));
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia")), []);
 });

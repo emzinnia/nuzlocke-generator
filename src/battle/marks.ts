@@ -23,17 +23,17 @@ export const lasting: Record<string, [on: On, mark: string]> = {
   confuseray: ["foe", "CONFUSION"], supersonic: ["foe", "CONFUSION"], sweetkiss: ["foe", "CONFUSION"], teeterdance: ["foe", "CONFUSION"], swagger: ["foe", "CONFUSION"], flatter: ["foe", "CONFUSION"],
   attract: ["foe", "ATTRACT"], nightmare: ["foe", "NIGHTMARE"], torment: ["foe", "TORMENT"], taunt: ["foe", "TAUNT"], encore: ["foe", "ENCORE"], disable: ["foe", "DISABLE"], yawn: ["foe", "YAWN"],
   meanlook: ["foe", "MEAN_LOOK"], block: ["foe", "MEAN_LOOK"], spiderweb: ["foe", "MEAN_LOOK"],
-  embargo: ["foe", "EMBARGO"], healblock: ["foe", "HEAL_BLOCK"], foresight: ["foe", "FORESIGHT"], odorsleuth: ["foe", "FORESIGHT"], miracleeye: ["foe", "MIRACLE_EYE"], gastroacid: ["foe", "ABILITY_SUPPRESSED"],
+  embargo: ["foe", "EMBARGO"], healblock: ["foe", "HEAL_BLOCK"], foresight: ["foe", "FORESIGHT"], odorsleuth: ["foe", "FORESIGHT"], miracleeye: ["foe", "MIRACLE_EYE"],
   lockon: ["foe", "LOCK_ON"], mindreader: ["foe", "LOCK_ON"],
 };
 // The ones a planned fight plays out, as they read beside a Pokémon. The rest are only remembered.
 export const markNames: Record<string, string> = {
   CONFUSION: "Confused", ATTRACT: "In love", TAUNT: "Taunted", ENCORE: "Encore", DISABLE: "Disabled", TORMENT: "Tormented", YAWN: "Drowsy", PERISH_SONG: "Perish Song", MEAN_LOOK: "Can’t leave", BIND: "Trapped",
-  INGRAIN: "Ingrain", AQUA_RING: "Aqua Ring", MAGNET_RISE: "Magnet Rise", FOCUS_ENERGY: "Focus Energy", NIGHTMARE: "Nightmare", CURSE: "Cursed", DESTINY_BOND: "Destiny Bond",
+  INGRAIN: "Ingrain", AQUA_RING: "Aqua Ring", MAGNET_RISE: "Magnet Rise", FOCUS_ENERGY: "Focus Energy", NIGHTMARE: "Nightmare", CURSE: "Cursed", DESTINY_BOND: "Destiny Bond", FORESIGHT: "Identified", EMBARGO: "Embargo",
 };
 export const markWords: Record<string, string> = {
   CONFUSION: "is confused", ATTRACT: "falls in love", TAUNT: "falls for the taunt", TORMENT: "can’t use a move twice in a row", YAWN: "grows drowsy", MEAN_LOOK: "can’t leave", INGRAIN: "puts down roots", AQUA_RING: "surrounds itself with water",
-  MAGNET_RISE: "floats up", FOCUS_ENERGY: "gets pumped, and lands more critical hits", NIGHTMARE: "starts having nightmares", CURSE: "is cursed", PERISH_SONG: "hears the Perish Song, and faints in three turns", DESTINY_BOND: "will take whoever knocks it out along",
+  MAGNET_RISE: "floats up", FOCUS_ENERGY: "gets pumped, and lands more critical hits", NIGHTMARE: "starts having nightmares", CURSE: "is cursed", FORESIGHT: "is identified", EMBARGO: "can’t use items", PERISH_SONG: "hears the Perish Song, and faints in three turns", DESTINY_BOND: "will take whoever knocks it out along",
 };
 // How many ends of a turn each lasts, from fewest to most. Confusion counts tries at a move instead.
 export function lastsFor(mark: string, gen: number): [number, number] | undefined {
@@ -89,8 +89,8 @@ export function trappedBy(teams: Record<Who, Combatant[]>, scene: Scene, side: W
   const mon = teams[side][i],
     b = scene[side][i];
   const { gen } = mon.rules;
-  const ability = String(mon.model?.ability ?? ""),
-    item = b.spent ? "" : String(mon.model?.item ?? mon.details?.item ?? "");
+  const ability = b.ability ?? String(mon.model?.ability ?? ""),
+    item = b.spent || b.marks?.EMBARGO ? "" : String(mon.model?.item ?? mon.details?.item ?? "");
   const types: readonly string[] = mon.types;
   if (item === "Shed Shell" || (gen > 5 && types.includes("Ghost"))) return;
   const marks = b.marks ?? {};
@@ -100,6 +100,6 @@ export function trappedBy(teams: Record<Who, Combatant[]>, scene: Scene, side: W
   const foes = side === "party" ? "opponents" : "party";
   const airborne = !scene.field.gravity && item !== "Iron Ball" && (types.includes("Flying") || ability === "Levitate" || item === "Air Balloon" || !!marks.MAGNET_RISE);
   return scene.out[foes]
-    .flatMap((j) => (j === null ? [] : [String(teams[foes][j].model?.ability ?? "")]))
+    .flatMap((j) => (j === null ? [] : [scene[foes][j].ability ?? String(teams[foes][j].model?.ability ?? "")]))
     .find((theirs) => (theirs === "Shadow Tag" && (gen === 3 || ability !== "Shadow Tag")) || (theirs === "Arena Trap" && !airborne) || (theirs === "Magnet Pull" && types.includes("Steel")));
 }

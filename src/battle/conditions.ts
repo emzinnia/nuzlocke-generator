@@ -20,6 +20,8 @@ export type Side = {
   safeguard?: boolean;
   mist?: boolean;
   luckyChant?: boolean;
+  // Its defender can be hit through a Ghost typing.
+  foresight?: boolean;
 };
 export type FieldState = {
   weather?: string;

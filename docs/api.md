@@ -271,14 +271,14 @@ const { fight } = await api.analysis(run.id, {
     tries: 200,
   },
 });
-fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, options? }
+fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, calls?, options? }
 fight.turns[0].after.party[0]; // { hp, max, status?, boosts, turns, spent?, … }
 fight.over; // "party" or "opponents" for whoever won, "nobody", or null while it goes on
 fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, …] }
 ```
 
 - **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
-- **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, and `to` picks who U-turn or Roar brings in.
+- **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, `to` picks who U-turn or Roar brings in, and `calls` picks the move that Metronome, Assist or Sleep Talk uses.
 - **`result`** fixes how it goes: `low`, `average`, `high`, `crit`, `miss`, `works` or `stopped`. `stopped` is what can keep it from moving: paralysis, confusion or being in love. `works` is the unlikely thing: a 10% burn, waking up, thawing, or Protect twice in a row. `extra` in a step names the effect and its chance.
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.

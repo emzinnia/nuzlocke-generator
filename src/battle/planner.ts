@@ -13,6 +13,7 @@ import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, remov
 import type { Run } from "../run.ts";
 import { called, el, icon, range } from "./parts.ts";
 import { markNames, sightNames } from "./marks.ts";
+import { drawable } from "./calls.ts";
 import "./planner.css";
 
 type Teams = Record<Who, Combatant[]>;
@@ -176,6 +177,7 @@ export function planner() {
       ...(["acc", "eva"] as const).map((k) => b.sight?.[k] && `${signed(b.sight[k])} ${sightNames[k]}`),
       ...Object.entries(b.marks ?? {}).map(([name, { left, move }]) => markNames[name] && markNames[name] + (["DISABLE", "ENCORE", "BIND"].includes(name) && move ? `: ${move}` : "") + (left && name !== "CONFUSION" ? ` · ${left} ${left === 1 ? "turn" : "turns"}` : "")),
       b.decoy && "Substitute",
+      b.ability !== undefined && (b.ability || "No ability"),
       b.seeded && "Leech Seed",
       b.spent && mon(side, i).details?.item && "Item used",
     ].filter(Boolean) as string[];
@@ -262,7 +264,14 @@ export function planner() {
     const controls = el("div", "", "plan-controls");
     controls.append(what);
     const { rules } = mon(side, i);
-    const name = step?.kind === "move" ? step.name : null;
+    // What Metronome and the like turn into.
+    const draws = step?.kind === "move" && step.name && !can.held ? drawable(step.name, teams, scene, side, i) : [];
+    if (draws.length)
+      controls.append(picker(`Turn ${n + 1}: what ${step!.name} uses`, control("calls"), [["", [["", !asked.calls && step!.calls ? `Uses ${step!.calls}` : "Uses a random move"]]], ["Uses", draws.map((m): [string, string] => [m, label(m)])]], draws.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ?? "", (v) => {
+        const { calls: _, ...rest } = asked;
+        give(v ? { ...rest, ...(asked.move === undefined && { move: step!.name }), calls: v } : rest);
+      }));
+    const name = step?.kind === "move" ? (step.calls ?? step.name) : null;
     if (name) {
       const id = moveID(name),
         effect = effectOf(name),
@@ -356,7 +365,7 @@ export function planner() {
     const line = el("li");
     line.dataset.side = step.side;
     const head = el("div");
-    const verb = step.kind === "switch" ? "switches out" : step.kind === "item" ? "gets " + step.name : step.name ? "uses " + step.name : step.notes.length ? "" : "does nothing";
+    const verb = step.kind === "switch" ? "switches out" : step.kind === "item" ? "gets " + step.name : step.name ? "uses " + step.name + (step.calls ? ", which becomes " + step.calls : "") : step.notes.length ? "" : "does nothing";
     // One that's stopped says why in its notes.
     const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses |hurts itself|is too in love)/.test(n.text));
     if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
@@ -451,7 +460,7 @@ export function planner() {
   function gist(played: Played | undefined, asked: TurnPlan, side: Who) {
     const does = (played?.steps ?? []).filter((s) => s.side === side && s.kind !== "none").map((s) => {
       const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};
-      return `${called(mon(side, s.mon))}: ${s.kind === "switch" ? "switch to " + called(mon(side, s.target!)) : s.name}${result ? ` (${ends[result]})` : ""}`;
+      return `${called(mon(side, s.mon))}: ${s.kind === "switch" ? "switch to " + called(mon(side, s.target!)) : s.name + (s.calls ? " → " + s.calls : "")}${result ? ` (${ends[result]})` : ""}`;
     });
     return does.join(", ") || "Nothing";
   }

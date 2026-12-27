@@ -143,11 +143,59 @@ test("Baton Pass hands lasting effects on, and switching ends them", () => {
   assert.deepEqual([left.party[0].marks, left.party[0].sight, left.party[1].marks], [undefined, undefined, undefined]);
 });
 
+test("copying moves use the right move, and random ones can be told which", () => {
+  const did = (f, n = 0, side = "opponents") => f.turns[n].steps.find((s) => s.side === side);
+  const bird = (moves) => mon("emerald", "Pidgeot", moves);
+  const mirror = play(snorlax("emerald", "Body Slam"), bird("Mirror Move"), [[use("Body Slam")], [null, use("Mirror Move")]]);
+  assert.deepEqual([did(mirror, 1).name, did(mirror, 1).calls], ["Mirror Move", "Body Slam"]);
+  assert.ok(did(mirror, 1).strikes[0].dealt > 0);
+  assert.match(said(play(snorlax("emerald"), bird("Mirror Move"), [[null, use("Mirror Move")]])), /no move to use/);
+  // It's still Mirror Move that it used.
+  assert.equal(foe(mirror, 1).last, "Mirror Move");
+  assert.equal(did(play(snorlax("platinum", "Splash"), mon("platinum", "Lucario", "Copycat"), [[use("Splash")], [null, use("Copycat")]]), 1).calls, "Splash");
+  assert.equal(did(play(snorlax("emerald"), bird("Nature Power"), [[null, use("Nature Power")]])).calls, "Swift");
+  const first = (m) => did(play(snorlax("platinum", "Body Slam"), mon("platinum", "Jolteon", [m, "Body Slam"]), [[use("Body Slam"), use(m)]]));
+  assert.equal(first("Me First").calls, "Body Slam");
+  assert.equal(first("Me First").strikes[0].max, Math.floor(first("Body Slam").strikes[0].max * 1.5));
+  // Metronome waits to be told.
+  const wag = (act) => play(snorlax("platinum"), mon("platinum", "Clefable", "Metronome"), [[null, use("Metronome", act)]]);
+  assert.match(said(wag()), /could use anything/);
+  assert.equal(did(wag({ calls: "Fire Blast" })).strikes.length, 1);
+  assert.match(said(wag({ calls: "Protect" })), /could use anything/);
+  const helped = { party: [snorlax("platinum")], opponents: [mon("platinum", "Mew", "Assist"), mon("platinum", "Gengar", ["Shadow Ball", "Sludge Bomb", "Protect"])] };
+  assert.equal(did(playFight(helped, {}, { turns: [{ party: { 0: wait }, opponents: { 0: use("Assist") } }] })).calls, "Sludge Bomb");
+});
+
+test("Sleep Talk and Snore only work asleep", () => {
+  const asleep = (move, tweak) => play(snorlax("platinum", [move, "Body Slam", "Rest"], {}, tweak), gengar("platinum"), [[use(move)]], { luck: "worst" }).turns[0];
+  assert.match(said({ turns: [asleep("Sleep Talk")] }), /being awake/);
+  const rest = play(snorlax("platinum", ["Rest", "Sleep Talk", "Crunch"], {}, { hp: 50 }), gengar("platinum"), [[use("Rest")], [use("Sleep Talk", { calls: "Crunch" })], [use("Crunch")], [use("Crunch")]]);
+  const steps = rest.turns.map((t) => t.steps.find((s) => s.side === "party"));
+  assert.ok(steps[1].strikes[0].dealt > 0);
+  assert.match(said(rest, 2), /is asleep/);
+  assert.ok(steps[3].strikes.length === 1 || rest.over);
+});
+
+test("abilities and moves can change hands until someone leaves", () => {
+  const swap = play([mon("emerald", "Gardevoir", "Skill Swap", { ability: "Trace" }), snorlax("emerald")], mon("emerald", "Claydol", "Earthquake", { ability: "Levitate" }), [[use("Skill Swap")], [null, use("Earthquake")], [{ switch: "1" }]]);
+  assert.deepEqual([mine(swap).ability, foe(swap).ability], ["Levitate", "Trace"]);
+  assert.equal(swap.turns[1].steps.find((s) => s.side === "opponents").strikes[0].max, 0);
+  assert.deepEqual([mine(swap, 2).ability, foe(swap, 2).ability], [undefined, "Trace"]);
+  // Without Levitate, the ground hurts.
+  const acid = play(mon("platinum", "Arbok", ["Gastro Acid", "Earthquake"]), mon("platinum", "Gengar", "Splash", { ability: "Levitate" }), [[use("Gastro Acid")], [use("Earthquake")]]);
+  assert.ok(acid.turns[1].steps.find((s) => s.side === "party").strikes[0].max > 0);
+  const mew = { party: [mon("platinum", "Mew", ["Mimic", "Splash"])], opponents: [gengar("platinum", "Shadow Ball")] };
+  const f = playFight(mew, {}, { turns: [{ party: { 0: use("Splash") }, opponents: { 0: use("Shadow Ball") } }, { party: { 0: use("Mimic") }, opponents: { 0: wait } }] });
+  if (!f.over) assert.deepEqual(choices(mew, f.turns[1].after, "party", 0).moves, ["Shadow Ball", "Splash"]);
+  const seen = play(snorlax("platinum", ["Foresight", "Body Slam"]), gengar("platinum"), [[use("Body Slam")], [use("Foresight")], [use("Body Slam")]]);
+  assert.deepEqual([0, 2].map((n) => seen.turns[n].steps.find((s) => s.side === "party").strikes[0].max > 0), [false, true]);
+});
+
 test("every generation plays these through by chance without a broken number", () => {
-  const moves = ["Confuse Ray", "Double Team", "Attract", "Yawn", "Taunt", "Encore", "Disable", "Perish Song", "Future Sight", "Counter", "Curse", "Mean Look", "Wrap", "Safeguard", "Destiny Bond", "Pain Split", "Wish", "Dynamic Punch"];
+  const moves = ["Confuse Ray", "Double Team", "Attract", "Yawn", "Taunt", "Encore", "Disable", "Perish Song", "Future Sight", "Counter", "Curse", "Mean Look", "Wrap", "Safeguard", "Destiny Bond", "Pain Split", "Wish", "Dynamic Punch", "Metronome", "Mirror Move", "Sleep Talk", "Assist", "Skill Swap", "Mimic", "Gastro Acid", "Me First"];
   for (const game of ["red", "gold", "emerald", "platinum", "black", "sword", "scarlet"]) {
     const party = ["Gengar", "Snorlax"].map((s) => mon(game, s, moves.slice(0, 4)));
-    const turns = Array.from({ length: 30 }, (_, n) => ({ party: { 0: use(moves[n % 18]), 1: use(moves[(n * 5) % 18]) }, opponents: { 0: use(moves[(n * 7 + 1) % 18]), 1: use(moves[(n * 11) % 18]) } }));
+    const turns = Array.from({ length: 30 }, (_, n) => ({ party: { 0: use(moves[n % moves.length]), 1: use(moves[(n * 5) % moves.length]) }, opponents: { 0: use(moves[(n * 7 + 1) % moves.length]), 1: use(moves[(n * 11) % moves.length]) } }));
     const odds = oddsOf({ party, opponents: party }, {}, { turns }, 60);
     assert.ok([...odds.party, ...odds.opponents].every((n) => n >= 0 && n <= 1), game);
     for (const { after } of playFight({ party, opponents: party }, {}, { turns }).turns) for (const b of [...after.party, ...after.opponents]) assert.ok(Number.isInteger(b.hp) && b.hp >= 0 && b.hp <= b.max, game);

@@ -1,3 +1,4 @@
+import { calling, copyable, drawable, natural } from "./calls.ts";
 import { handed, lasting, lastsFor, markLeft, markNames, markWords, sightFactor, sightNames, sightOf, trappedBy, type Mark, type Marks, type Sight } from "./marks.ts";
 import { bagsOf, decide, memo, replacement, type Board, type Choice, type Memo, type Mind } from "./ai.ts";
 import { damageOdds, hitRange, moveInfo, moveReach, multiplier, type Combatant } from "../red/battle.ts";
@@ -28,6 +29,8 @@ export type Act = {
   result?: Result;
   // Who comes in when the move brings someone out, for U-turn or Roar.
   to?: string;
+  // Which move Metronome, Assist or Sleep Talk comes up with.
+  calls?: string;
 };
 export type TurnPlan = Partial<Record<Who, Record<string, Act>>> & {
   // Who replaces the fainted at the end of the turn, first to last.
@@ -64,6 +67,11 @@ export type Body = {
   sight?: Sight;
   // The last move it used since it came out.
   last?: string;
+  // The last move a foe aimed at it.
+  met?: string;
+  // An ability or moves it has for now, from Skill Swap or Mimic. Without an ability, it's empty.
+  ability?: string;
+  moves?: string[];
 };
 // Something on its way: an attack such as Future Sight, or a Wish.
 export type Coming = { name: string; side: Who; slot: number; by: number; left: number; blow?: { min: number; max: number; mean: number; odds: [number, number][] }; heals?: number };
@@ -99,6 +107,8 @@ export type Step = {
   kind: "move" | "switch" | "item" | "none";
   // The move, the item, or nothing.
   name: string | null;
+  // The move that one used, for Mirror Move and the like.
+  calls?: string;
   // The team place it aimed at.
   target: number | null;
   speed: number | null;
@@ -136,12 +146,13 @@ export function posed(mon: Combatant, b: Body): Combatant {
     model.status = b.status ?? "";
     model.toxicCounter = b.status === "tox" ? (b.clock ?? 1) : 0;
     for (const stat of boostStats) model.boosts[stat.toLowerCase() as "atk"] = b.boosts[stat] ?? 0;
-    if (b.spent) model.item = undefined;
+    if (b.spent || b.marks?.EMBARGO) model.item = undefined;
+    if (b.ability !== undefined) model.ability = (b.ability || undefined) as typeof model.ability;
   }
   return {
     ...mon,
     model,
-    ...(b.spent && { details: { ...mon.details, item: undefined } }),
+    ...((b.spent || b.marks?.EMBARGO) && { details: { ...mon.details, item: undefined } }),
     standing: { hp: (Math.max(1, b.hp) * 100) / b.max, status: b.status, boosts: { ...b.boosts }, tera: mon.standing?.tera },
   } as Combatant;
 }
@@ -161,14 +172,15 @@ export function choices(teams: Teams, scene: Scene, side: Who, i: number) {
   const waiting = body.charging?.move;
   const { rules } = teams[side][i];
   const { ENCORE, DISABLE, TAUNT, TORMENT } = body.marks ?? {};
+  const own = body.moves ?? teams[side][i].moves;
   const only = body.lock && !body.spent ? body.lock : ENCORE?.move;
-  const open = (only ? [only] : teams[side][i].moves).filter(
+  const open = (only ? [only] : own).filter(
     (m) => !(DISABLE && moveID(m) === moveID(DISABLE.move!)) && !(TAUNT && moveInfo(m, rules)?.kind === "Status") && !(TORMENT && body.last && moveID(m) === moveID(body.last)),
   );
   const trapped = trappedBy(teams, scene, side, i);
   const bench = teams[side].flatMap((_, j) => (scene[side][j].hp > 0 && !scene.out[side].includes(j) ? [j] : []));
   return {
-    moves: body.resting ? [] : waiting ? [waiting] : open.length || !teams[side][i].moves.length ? open : ["Struggle"],
+    moves: body.resting ? [] : waiting ? [waiting] : open.length || !own.length ? open : ["Struggle"],
     // It has to finish what it started.
     held: !!waiting || !!body.resting,
     // Held to one move, though it could still switch.
@@ -248,7 +260,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   // The Pokémon with its health, status, stages and item as they are now.
   const lookKey = (side: Who, i: number) => {
     const b = body(side, i);
-    return [side, i, b.status ?? "", b.status === "tox" ? b.clock : "", b.spent ? 1 : 0, ...boostStats.map((s) => b.boosts[s] ?? 0)].join();
+    return [side, i, b.status ?? "", b.status === "tox" ? b.clock : "", b.spent || b.marks?.EMBARGO ? 1 : 0, b.ability ?? "own", ...boostStats.map((s) => b.boosts[s] ?? 0)].join();
   };
   function look(side: Who, i: number): Combatant {
     const b = body(side, i);
@@ -259,8 +271,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     desk.looks.set(key, found);
     return found;
   }
-  const abilityOf = (side: Who, i: number) => (teams[side][i].model?.ability as string | undefined) ?? "";
-  const itemOf = (side: Who, i: number) => (body(side, i).spent ? "" : ((teams[side][i].model?.item as string | undefined) ?? teams[side][i].details?.item ?? ""));
+  const abilityOf = (side: Who, i: number) => body(side, i).ability ?? (teams[side][i].model?.ability as string | undefined) ?? "";
+  const itemOf = (side: Who, i: number) => (body(side, i).spent || body(side, i).marks?.EMBARGO ? "" : ((teams[side][i].model?.item as string | undefined) ?? teams[side][i].details?.item ?? ""));
   const lineup = () =>
     Object.fromEntries(sides.map((side) => [side, scene.out[side].map((i) => (i === null ? undefined : look(side, i)))])) as unknown as Out;
   const slotOf = (side: Who, i: number) => scene.out[side].indexOf(i);
@@ -283,15 +295,17 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const f = scene.field;
     const key = [
       name, crit, alone, lookKey(from.side, i), share(body(from.side, i), byOwnHealth.includes(id)), lookKey(to.side, j), share(body(to.side, j), byTheirHealth.includes(id)),
+      !!body(to.side, j).marks?.FORESIGHT, rushed === at(from.side, i),
       f.weather, f.terrain, f.gravity, f.crit, f.double, scene.out.party, scene.out.opponents,
       ...[mine, theirs].map((s) => [s?.reflect, s?.lightScreen, s?.auroraVeil, s?.tailwind, s?.helpingHand].join()),
     ].join("|");
     const known = desk.blows.get(key);
     if (known !== undefined) return known;
     const out = lineup();
-    const at = supported(scene.field, out, from, to);
+    const around = supported(scene.field, out, from, to);
+    const seen = body(to.side, j).marks?.FORESIGHT ? { ...around, defender: { ...around.defender, foresight: true } } : around;
     // Spare the health a KO needs: hazards are paid on the way in, not here.
-    const situation = { ...at, crit: at.crit || crit, double: at.double && !alone };
+    const situation = { ...seen, crit: seen.crit || crit, double: seen.double && !alone };
     const a = out[from.side][from.slot],
       b = out[to.side][to.slot];
     const hit = hitRange(a, b, name, situation);
@@ -300,6 +314,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (hit && roll) {
       const odds = [...roll.odds].sort((x, y) => x[0] - y[0]);
       blow = { min: hit.min, max: hit.max, mean: Math.round(odds.reduce((n, [d, p]) => n + d * p, 0)), once: roll.once, odds };
+      // Me First hits half again as hard.
+      const more = (n: number) => Math.floor(n * 1.5);
+      if (rushed === at(from.side, i)) blow = { ...blow, min: more(blow.min), max: more(blow.max), mean: more(blow.mean), odds: blow.odds.map(([d, p]) => [more(d), p]) };
     }
     desk.blows.set(key, blow);
     return blow;
@@ -416,7 +433,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   function shift(side: Who, i: number, stages: Stages, hostile: boolean, why = "") {
     const b = body(side, i);
     if (b.hp <= 0) return;
-    const change = landed(stages, teams[side][i], hostile);
+    const change = landed(stages, look(side, i), hostile);
     if (!change) return say(`keeps its stats, with ${abilityOf(side, i)}`, side, i);
     if (hostile && scene.field[side]?.mist)
       for (const s of boostStats) if ((change[s] ?? 0) < 0) delete change[s];
@@ -621,7 +638,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const marks = Object.fromEntries(Object.entries(b.marks ?? {}).filter(([name]) => handed.includes(name)));
     const passed = { seeded: b.seeded, decoy: b.decoy, sight: b.sight, marks: Object.keys(marks).length ? marks : undefined };
     release(side, i);
-    for (const part of ["lock", "charging", "resting", "guarded", "sight", "last"] as const) delete b[part];
+    for (const part of ["lock", "charging", "resting", "guarded", "sight", "last", "met", "ability", "moves"] as const) delete b[part];
     delete b.seeded;
     delete b.decoy;
     if (b.status === "tox") {
@@ -646,7 +663,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     list.sort((a, b) => (speed(look(b.side, b.mon), scene.field, scene.field[b.side]) ?? 0) - (speed(look(a.side, a.mon), scene.field, scene.field[a.side]) ?? 0));
 
   // One action after another.
-  type Actor = { side: Who; mon: number; options?: Option[]; act: Act; phase: number; priority: number; pace: number; tie: number; stuck?: string; move: string | null; aim: number; speed: number | null };
+  type Actor = { called?: boolean; side: Who; mon: number; options?: Option[]; act: Act; phase: number; priority: number; pace: number; tie: number; stuck?: string; move: string | null; aim: number; speed: number | null };
   function strongest(from: Place, slots: number[]) {
     let best: { name: string; aim: number; mean: number } | undefined;
     const me = scene.out[from.side][from.slot]!;
@@ -660,6 +677,17 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         if (worth > (best?.mean ?? 0)) best = { name, aim, mean: worth };
       }
     return best;
+  }
+  // The strongest of some moves it could be made to use.
+  function likely(from: Place, pool: string[]) {
+    let best: { name: string; mean: number } | undefined;
+    for (const name of pool)
+      for (const [slot, j] of scene.out[across(from.side)].entries()) {
+        if (j === null || !factsOf(name).damaging) continue;
+        const mean = blowOf(from, { side: across(from.side), slot }, name)?.mean ?? 0;
+        if (mean > (best?.mean ?? 0)) best = { name, mean };
+      }
+    return best?.name;
   }
   // Priority an ability or the terrain gives.
   function quickness(side: Who, i: number, name: string | null) {
@@ -730,7 +758,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (j !== null) {
       const target = body(on, j);
       if (abilityOf(on, j) === "No Guard") return 100;
-      if (info.kind !== "OHKO") odds *= sightFactor(body(side, i).sight, abilityOf(side, i) === "Keen Eye" && gen > 5 ? {} : target.sight, gen);
+      if (info.kind !== "OHKO") odds *= sightFactor(body(side, i).sight, abilityOf(side, i) === "Keen Eye" && gen > 5 ? {} : target.marks?.FORESIGHT ? { ...target.sight, eva: Math.min(0, target.sight?.eva ?? 0) } : target.sight, gen);
       if (["Bright Powder", "BrightPowder", "Lax Incense"].includes(itemOf(on, j))) odds *= 0.9;
       if ((weather === "Sand" && abilityOf(on, j) === "Sand Veil") || (["Hail", "Snow"].includes(weather ?? "") && abilityOf(on, j) === "Snow Cloak")) odds *= 0.8;
     }
@@ -753,6 +781,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     lured: Partial<Record<Who, number>> = {},
     flinched = new Set<string>(),
     queue: Actor[] = [],
+    // Whoever is using Me First, and the last move anyone used.
+    rushed = "",
+    latest: string | undefined,
     // The last damage each one took from an attack.
     wounds = new Map<string, { side: Who; mon: number; kind: string; dealt: number }>();
   const at = (side: Who, i: number) => side + i;
@@ -828,44 +859,65 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       return step;
     };
 
-    // What can keep it from moving.
-    if (b.status === "slp") {
-      if (!works && (b.clock ?? 0) > 0) {
-        b.clock!--;
-        return stop("is asleep");
+    // What can keep it from moving. A move another one calls has been through this already.
+    if (!actor.called) {
+      if (b.status === "slp") {
+        if (!works && (b.clock ?? 0) > 0) {
+          b.clock!--;
+          if (!["sleeptalk", "snore"].includes(id)) return stop("is asleep");
+        } else cure(side, i, "");
+      } else if (b.status === "frz") {
+        if (!works && !effect.thaws && !chance(gen === 1 ? 0 : gen === 2 ? 10 : 20)) return stop("is frozen solid");
+        cure(side, i, "");
       }
-      cure(side, i, "");
-    } else if (b.status === "frz") {
-      if (!works && !effect.thaws && !chance(gen === 1 ? 0 : gen === 2 ? 10 : 20)) return stop("is frozen solid");
-      cure(side, i, "");
+      if (flinched.has(at(side, i))) return stop("flinches");
+      wipe(side, i, "DESTINY_BOND");
+      const { CONFUSION, DISABLE, TAUNT, TORMENT, ATTRACT } = b.marks ?? {};
+      if (DISABLE && moveID(DISABLE.move!) === id) return stop(`can’t use ${name}, which is disabled`);
+      if (TAUNT && info?.kind === "Status") return stop(`can’t use ${name} after the taunt`);
+      if (TORMENT && b.last && moveID(b.last) === id && id !== "struggle") return stop(`can’t use ${name} twice in a row`);
+      // In a plan these only happen when it asks for them.
+      const halted = (percent: number) => result === "stopped" || (!!random && !result && chance(percent));
+      if (CONFUSION && --CONFUSION.left! <= 0) {
+        wipe(side, i, "CONFUSION");
+        say("snaps out of its confusion", side, i);
+      } else if (CONFUSION && halted(gen > 6 ? 33.3 : 50)) {
+        stop("hurts itself in its confusion");
+        const { stats, level } = teams[side][i];
+        const value = (at: number, stat: BoostStat) => Math.max(1, Math.floor(Number(stats[at].value) * boostFactor(b.boosts[stat])));
+        const most = Math.floor(Math.floor(((Math.floor((2 * level) / 5) + 2) * 40 * value(1, "Atk")) / value(2, "Def")) / 50 / (b.status === "brn" ? 2 : 1)) + 2;
+        const roll = random ? 85 + Math.floor(random() * 16) : luck === "average" ? 92 : bad(side) ? 100 : 85;
+        lose(side, i, Math.max(1, Math.floor((most * roll) / 100)), "its confusion");
+        return step;
+      }
+      if (b.status === "par" && halted(25)) return stop("can’t move, paralyzed");
+      if (ATTRACT && halted(50)) return stop("is too in love to move");
+      if (!b.lock && (fx.locking.includes(itemOf(side, i)) || abilityOf(side, i) === "Gorilla Tactics")) b.lock = name;
+      memory.last = name;
+      if (!memory.used.includes(id)) memory.used.push(id);
+      b.last = name;
+      if (["sleeptalk", "snore"].includes(id) && b.status !== "slp") return stop("fails, being awake");
     }
-    if (flinched.has(at(side, i))) return stop("flinches");
-    wipe(side, i, "DESTINY_BOND");
-    const { CONFUSION, DISABLE, TAUNT, TORMENT, ATTRACT } = b.marks ?? {};
-    if (DISABLE && moveID(DISABLE.move!) === id) return stop(`can’t use ${name}, which is disabled`);
-    if (TAUNT && info?.kind === "Status") return stop(`can’t use ${name} after the taunt`);
-    if (TORMENT && b.last && moveID(b.last) === id && id !== "struggle") return stop(`can’t use ${name} twice in a row`);
-    // In a plan these only happen when it asks for them.
-    const halted = (percent: number) => result === "stopped" || (!!random && !result && chance(percent));
-    if (CONFUSION && --CONFUSION.left! <= 0) {
-      wipe(side, i, "CONFUSION");
-      say("snaps out of its confusion", side, i);
-    } else if (CONFUSION && halted(gen > 6 ? 33.3 : 50)) {
-      stop("hurts itself in its confusion");
-      const { stats, level } = teams[side][i];
-      const value = (at: number, stat: BoostStat) => Math.max(1, Math.floor(Number(stats[at].value) * boostFactor(b.boosts[stat])));
-      const most = Math.floor(Math.floor(((Math.floor((2 * level) / 5) + 2) * 40 * value(1, "Atk")) / value(2, "Def")) / 50 / (b.status === "brn" ? 2 : 1)) + 2;
-      const roll = random ? 85 + Math.floor(random() * 16) : luck === "average" ? 92 : bad(side) ? 100 : 85;
-      lose(side, i, Math.max(1, Math.floor((most * roll) / 100)), "its confusion");
-      return step;
-    }
-    if (b.status === "par" && halted(25)) return stop("can’t move, paralyzed");
-    if (ATTRACT && halted(50)) return stop("is too in love to move");
     if (!info) return stop(`can’t use ${name} in this generation`);
-    if (!b.lock && (fx.locking.includes(itemOf(side, i)) || abilityOf(side, i) === "Gorilla Tactics")) b.lock = name;
-    memory.last = name;
-    if (!memory.used.includes(id)) memory.used.push(id);
-    b.last = name;
+    if (calling.includes(id)) {
+      const pool = drawable(name, teams, scene, side, i);
+      const foe = scene.out[foes][actor.aim] ?? standingOut(foes)[0];
+      const coming = queue.find((q) => q.side === foes && q.mon === foe)?.move;
+      const next =
+        id === "mirrormove" ? (foe === undefined ? undefined : gen < 3 ? body(foes, foe).last : b.met)
+        : id === "copycat" ? latest
+        : id === "mefirst" ? (coming && factsOf(coming).damaging ? coming : undefined)
+        : id === "naturepower" ? natural(gen, scene.field.terrain)
+        : (pool.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ??
+          (random ? pool[Math.floor(random() * pool.length)] : id === "metronome" ? undefined : (likely(from, pool) ?? pool[0])));
+      if (id === "metronome" && !next) return stop("could use anything. Pick a move to play it out");
+      if (!next || !copyable(next) || !factsOf(next).info) return stop("fails, with no move to use");
+      if (id === "mefirst") rushed = at(side, i);
+      const done = use(step, { ...actor, move: next, called: true });
+      rushed = "";
+      return Object.assign(done, { name, calls: next });
+    }
+    latest = name;
     const sight = sightOf(id, gen);
     if (id === "stockpile") memory.stock = Math.min(3, memory.stock + 1);
     if (["spitup", "swallow"].includes(id)) memory.stock = 0;
@@ -982,6 +1034,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       if (j === null) continue;
       const target = body(to.side, j);
       const theirs = memos[to.side][j];
+      if (to.side === foes) target.met = name;
       // A miss clears it, and so does having no effect.
       delete theirs.struck;
       const landed = () => void (to.side === foes && (theirs.struck = { move: name, by: from.slot }));
@@ -1223,6 +1276,38 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const b = body(side, i);
       if (put(on, j, "CURSE")) lose(side, i, Math.max(1, Math.floor(b.max / 2)), name);
       else say("isn’t affected", on, j);
+      did = true;
+    }
+    const swaps = (ability: string) => {
+      memos[side][i].ability = memos[on][j].ability = true;
+      return !!ability && !["Wonder Guard", "Multitype", "Stance Change", "Schooling", "Disguise", "Illusion"].includes(ability);
+    };
+    const [hers, his] = [abilityOf(side, i), abilityOf(on, j)];
+    const given = { gastroacid: "", worryseed: "Insomnia", simplebeam: "Simple", entrainment: hers }[id];
+    if (id === "skillswap" || id === "roleplay" || given !== undefined) {
+      const fine = id === "skillswap" ? swaps(hers) && swaps(his) : id === "roleplay" ? swaps(his) : swaps(his) && (id !== "entrainment" || swaps(hers));
+      if (!fine) say("isn’t affected", on, j);
+      else if (id === "skillswap" || id === "roleplay") {
+        body(side, i).ability = his;
+        say(`now has ${his}`, side, i);
+        if (id === "skillswap") {
+          body(on, j).ability = hers;
+          say(`now has ${hers}`, on, j);
+        }
+      } else {
+        body(on, j).ability = given;
+        say(given ? `now has ${given}` : "loses its ability", on, j);
+        if (id === "worryseed" && body(on, j).status === "slp") cure(on, j, given!);
+      }
+      did = true;
+    }
+    if (id === "mimic") {
+      const learned = body(on, j).last;
+      const own = body(side, i).moves ?? teams[side][i].moves;
+      if (learned && copyable(learned) && !own.some((m) => moveID(m) === moveID(learned))) {
+        body(side, i).moves = own.map((m) => (moveID(m) === "mimic" ? learned : m));
+        say(`learns ${learned}`, side, i);
+      } else say("fails", side, i);
       did = true;
     }
     if (id === "painsplit") {

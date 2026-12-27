@@ -113,7 +113,8 @@ function numeric(text: string | undefined, max: number) {
 function recorder({ Pokemon }: Calculator) {
   return class RecordedPokemon extends Pokemon {
     override clone() {
-      const copy = super.clone();
+      // The calculator's own clone is a plain Pokémon, which would forget all this when cloned again.
+      const copy = Object.setPrototypeOf(super.clone(), RecordedPokemon.prototype) as RecordedPokemon;
       Object.assign(copy.rawStats, this.rawStats);
       Object.assign(copy.stats, this.stats);
       copy.originalCurHP = this.originalCurHP;
@@ -227,6 +228,7 @@ const sideFor = (side: Side = {}, partner?: string) => ({
   isAuroraVeil: side.auroraVeil,
   isTailwind: side.tailwind,
   isHelpingHand: side.helpingHand,
+  isForesight: side.foresight,
 });
 
 // Moves whose power is random are rated at their usual one.

@@ -39,7 +39,7 @@ The odds play the same plan many times with random rolls, accuracy, critical hit
 
 | Played out | Examples |
 | --- | --- |
-| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, confusion, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, accuracy and evasion, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond, Pain Split, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
+| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, confusion, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, accuracy and evasion, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond, Pain Split, Mirror Move, Copycat, Me First, Sleep Talk, Assist, Metronome, Mimic, Skill Swap, Foresight, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
 | Abilities | Shadow Tag, Arena Trap, Magnet Pull, Static, Flame Body, Poison Point, Intimidate, weather and terrain setters, Download, absorbing a type, Speed Boost, Moxie, Regenerator, Natural Cure, Sturdy, Magic Guard, Poison Heal |
 | Items | Leftovers, Life Orb, Choice items, Focus Sash, berries, White Herb, Rocky Helmet, Heavy-Duty Boots, and medicine from the bag |
 
@@ -47,7 +47,9 @@ What moves do comes from `data/generated/move-effects.json`, rebuilt with `node 
 
 Confusion, full paralysis and being in love never cost a turn in the plan by themselves. Set that turn's result to say so, and the odds count them at their real rates. Attract works in a plan unless both genders are recorded and match, since trainers' genders mostly aren't. Lasting effects live in [`src/battle/marks.ts`](../src/battle/marks.ts).
 
-Left out: PP, Pursuit on a switch, moves that call or copy another such as Metronome, Assist and Sleep Talk, Skill Swap, Foresight, Disguise, Effect Spore, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
+Sleep Talk and Assist use their strongest attack in a plan unless it picks another, and Metronome does nothing until it picks one. The odds draw at random. Nature Power counts as being indoors: Swift in Gen III and Tri Attack after.
+
+Left out: PP, Pursuit on a switch, Transform, Snatch, Bide, Disguise, Effect Spore, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
 
 ### How opponents choose
 
@@ -57,7 +59,7 @@ Those games score every move with a script. Each move starts at 100 points, the 
 
 A trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
 
-Where the planner leaves something out, so does the trainer's view of it. It never counts itself as running out of PP. It remembers using moves such as Imprison and Foresight, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
+Where the planner leaves something out, so does the trainer's view of it. It never counts itself as running out of PP. It remembers using moves such as Imprison and Lock-On, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
 
 A plan can fork at any turn. Forks share the turns before them and have their own after, and a fork can fork again. [`src/battle/forks.ts`](../src/battle/forks.ts) turns each way through into a plan of its own, so the fight engine never sees them.
 

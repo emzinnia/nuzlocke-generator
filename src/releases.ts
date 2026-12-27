@@ -1,5 +1,15 @@
 export const releases = [
   {
+    version: "2.0.0-beta.106",
+    notes: [
+      "Mirror Move, Copycat, Me First, Nature Power and Mimic copy the right move in a fight plan.",
+      "Metronome, Assist and Sleep Talk let you pick which move comes out. The odds still draw one at random.",
+      "Skill Swap, Role Play, Worry Seed and Gastro Acid change abilities for the rest of the fight, or until that Pokémon leaves.",
+      "Fight plans now use the stats you’ve typed in. They were using estimates instead. They also no longer guess an ability that isn’t recorded.",
+      "Foresight and Odor Sleuth hit Ghosts and ignore evasion, Embargo blocks items, and Snore works while asleep.",
+    ],
+  },
+  {
     version: "2.0.0-beta.105",
     notes: [
       "Fight plans play out many more moves: Confuse Ray, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, Double Team, Sand Attack, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond and Pain Split.",

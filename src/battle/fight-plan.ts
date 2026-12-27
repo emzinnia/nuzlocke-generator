@@ -40,10 +40,10 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     const foes: Who = side === "party" ? "opponents" : "party";
     return Object.fromEntries(
       Object.entries(value).map(([who, asked]): [string, Act] => {
-        object(asked, ["move", "switch", "item", "target", "result", "to"]);
-        const { move, item, result } = asked;
-        for (const text of [move, item]) if (text != null && !(typeof text === "string" && text && text.length <= 120)) bad("Invalid move or item.");
-        if (item === null) bad("Invalid move or item.");
+        object(asked, ["move", "switch", "item", "target", "result", "to", "calls"]);
+        const { move, item, result, calls } = asked;
+        for (const text of [move, item, calls]) if (text != null && !(typeof text === "string" && text && text.length <= 120)) bad("Invalid move or item.");
+        if (item === null || calls === null) bad("Invalid move or item.");
         if ([move, asked.switch, item].filter((x) => x !== undefined).length > 1) bad("A Pokémon does one thing each turn: a move, a switch or an item.");
         if (result !== undefined && !results.includes(result as Result)) bad("Unknown result.");
         // Whoever the move brings in can be on either side: its own for U-turn, the other for Roar.
@@ -57,6 +57,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
             ...(asked.target !== undefined && { target: key(foes, asked.target) }),
             ...(result !== undefined && { result: result as Result }),
             ...(to !== undefined && { to }),
+            ...(calls !== undefined && { calls: calls as string }),
           },
         ];
       }),
