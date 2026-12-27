@@ -886,7 +886,7 @@ export function analysisPanel(
     content.classList.toggle("planning", planning);
     for (const { button, on } of viewButtons) button.ariaPressed = String(on === planning);
     plans.root.hidden = !planning;
-    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent);
+    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent, guided ? { game: run.game, step, choice: known ? fixedStarter! : starter.value } : undefined);
     else plans.stop();
     paintTeams();
     const a = mon("party"),

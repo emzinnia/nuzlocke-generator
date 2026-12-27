@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.101",
+    notes: [
+      "Opponents can choose moves the way their game's trainers do. In a fight plan, set Their moves to Game AI. It's off until you turn it on, since it gives away what they're likely to do.",
+      "It covers every story fight in Ruby, Sapphire, Emerald, FireRed, LeafGreen, Diamond, Pearl, Platinum, HeartGold and SoulSilver.",
+      "Each opponent shows what it might do and how often, such as Dark Pulse 52%. They switch, use the items they carry and choose who comes in next too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.100",
     notes: [
       "Fork a turn in a fight plan to try it another way. Both forks share the turns before it, and each can have its own turns after.",

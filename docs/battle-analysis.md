@@ -45,7 +45,17 @@ The odds play the same plan many times with random rolls, accuracy, critical hit
 
 What moves do comes from `data/generated/move-effects.json`, rebuilt with `node tools/move-effects.mjs` from the same PokeAPI data as the learnsets. Those chances are the latest games'. Many Gen IX moves aren't in it, so their extra effects are missing. [`src/battle/effects.ts`](../src/battle/effects.ts) holds the rest.
 
-Left out: confusion, trapping, accuracy and evasion stages, PP, Pursuit on a switch, Future Sight, Counter and similar moves, Taunt, Encore, Wish, Yawn, Perish Song, Disguise, contact abilities such as Static, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out. Opponents don't choose moves the way the game would.
+Left out: confusion, trapping, accuracy and evasion stages, PP, Pursuit on a switch, Future Sight, Counter and similar moves, Taunt, Encore, Wish, Yawn, Perish Song, Disguise, contact abilities such as Static, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
+
+### How opponents choose
+
+Opponents use their strongest attack unless the plan says otherwise. A plan can ask for the game's AI instead, in story fights from Gen III and IV. It's off by default because it gives away what a trainer is likely to do.
+
+Those games score every move with a script. Each move starts at 100 points, the script adds and takes away, and the highest score wins. Flags on each trainer say which parts of the script it uses: every trainer in Diamond and Pearl only rules out moves that would do nothing, while a Gym Leader in Emerald also looks for knockouts and weighs up each move's effect. Before that, a trainer considers switching and then its bag. `node tools/trainer-ai.mjs <cache folder>` compiles the scripts, flags and items from the [pret](https://github.com/pret) disassemblies into `data/ai`, and [`src/battle/ai.ts`](../src/battle/ai.ts) plays them, bugs included. Each file loads the first time a plan needs it.
+
+A trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
+
+Where the planner leaves something out, so does the trainer's view of it. It never counts itself as trapped by Wrap or running out of PP. It remembers using moves such as Confuse Ray and Safeguard, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
 
 A plan can fork at any turn. Forks share the turns before them and have their own after, and a fork can fork again. [`src/battle/forks.ts`](../src/battle/forks.ts) turns each way through into a plan of its own, so the fight engine never sees them.
 

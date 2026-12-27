@@ -407,6 +407,16 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   assert.match(await turns.nth(1).innerText(), /critical/);
   await panel.getByRole("button", { name: "Plan 1", exact: true }).click();
   assert.match(await turns.nth(1).innerText(), /isn’t hit/);
+  // The game's AI stays out of sight until it's asked for.
+  assert.equal(await panel.locator(".plan-options").count(), 0);
+  await panel.getByRole("button", { name: "Game AI" }).click();
+  await does(1, "Their Spiritomb").selectOption("");
+  assert.match(await panel.getByRole("group", { name: "What Their Spiritomb might do" }).first().innerText(), /\d+%/);
+  assert.match(await does(1, "Their Spiritomb").locator("option:checked").innerText(), /^Game AI \(.+\)$/);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia").then(([k]) => k.ai)), true);
+  await panel.getByRole("button", { name: "Strongest", exact: true }).click();
+  assert.equal(await panel.locator(".plan-options").count(), 0);
+  await does(1, "Their Spiritomb").selectOption("none");
   const kept = await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia"));
   assert.deepEqual(kept.map((k) => [k.name, k.turns.length]), [["Plan 1", 2], ["Plan 2", 2]]);
   // A fork keeps turn 1 and goes its own way from turn 2.

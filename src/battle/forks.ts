@@ -1,3 +1,4 @@
+import type { Mind } from "./ai.ts";
 import { oddsOf, playFight, type Fight, type FightPlan, type Odds, type TurnPlan } from "./fight.ts";
 
 // A plan can split into forks. Each carries on from the plan's last turn, with turns of its own and
@@ -100,16 +101,16 @@ export function cutFrom(plan: Branch, way: Way, n: number): Way {
 
 // Every fork played, each with only the turns that are its own.
 export type Forked = { turns: Fight["turns"]; over: Fight["over"]; odds?: Odds; forks?: Forked[] };
-export function playForks(teams: Parameters<typeof playFight>[0], field: Parameters<typeof playFight>[1], plan: FightPlan, tries = 0): Forked & Pick<Fight, "start"> {
+export function playForks(teams: Parameters<typeof playFight>[0], field: Parameters<typeof playFight>[1], plan: FightPlan, tries = 0, mind?: Mind): Forked & Pick<Fight, "start"> {
   let start: Fight["start"] = [];
   const play = (branch: Branch, before: TurnPlan[]): Forked => {
     const line: FightPlan = { ...plan, forks: undefined, turns: [...before, ...branch.turns] };
-    const fight = playFight(teams, field, line);
+    const fight = playFight(teams, field, line, { mind });
     if (branch === plan) start = fight.start;
     return {
       turns: fight.turns.slice(before.length),
       over: fight.over,
-      ...(tries && { odds: oddsOf(teams, field, line, tries) }),
+      ...(tries && { odds: oddsOf(teams, field, line, tries, mind) }),
       ...(branch.forks && { forks: branch.forks.map((b) => play(b, line.turns)) }),
     };
   };

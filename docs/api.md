@@ -263,7 +263,7 @@ const { fight } = await api.analysis(run.id, {
     tries: 200,
   },
 });
-fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes }
+fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, options? }
 fight.turns[0].after.party[0]; // { hp, max, status?, boosts, turns, spent?, … }
 fight.over; // "party" or "opponents" for whoever won, "nobody", or null while it goes on
 fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, …] }
@@ -276,6 +276,7 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
 - **`before` and `after`** hold the `field`, the turns left of anything that runs out in `clocks`, who’s `out`, and both teams.
 - **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
+- **`ai: true`** has opponents choose as their game’s trainers do, wherever the plan doesn’t say. It covers story fights in Gen III and IV, and returns 422 anywhere else. They attack, switch, use the items they carry, and pick who comes in next. Such a step has `options`, a list of `{ act, share }` with the likeliest first. The plan goes with that one, and `odds` draws a new one each time. It’s off unless you ask, because it gives away what a trainer is likely to do.
 - The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon, an unknown result, or two things at once returns 422.
 
 **Forks.** A plan can split after its last turn. `forks` lists two or more ways on, each with its own `turns` and maybe its own `forks`:

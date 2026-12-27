@@ -4,7 +4,9 @@ import { signed } from "./stages.ts";
 import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
 import { bag, effectOf, guards, names, pivots, pushes } from "./effects.ts";
-import { choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
+import { hasMinds, loadMinds, mindFor } from "./ai.ts";
+import type { Game } from "../games.ts";
+import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
 import { keepPlans, keptPlans, type KeptPlan } from "./kept-plans.ts";
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
@@ -15,6 +17,8 @@ import "./planner.css";
 type Teams = Record<Who, Combatant[]>;
 const sides = ["party", "opponents"] as const;
 const tries = 500;
+// A fight from the story, which its game's AI may know how to play.
+type Trainer = { game: Game; step: string; choice?: string };
 const luckNames = { worst: "Worst", average: "Average", best: "Best" };
 const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : share < 1 && share > 0.99 ? ">99%" : Math.round(share * 100) + "%");
 
@@ -39,9 +43,14 @@ export function planner() {
     way: Way = [],
     // How each way through goes, by its turns, until the teams or the field change.
     odds = new Map<string, Odds>(),
-    counting = 0;
+    counting = 0,
+    trainer: Trainer | undefined,
+    // Work shared between redraws of the same teams.
+    desk = bench();
   const plan = () => plans[current];
-  const line = (through = way) => lineOf(plan(), through);
+  // The opponents' trainer, once this plan asks for one and it has loaded.
+  const mind = () => (plan().ai && trainer ? mindFor(trainer.game, trainer.step, trainer.choice) : undefined);
+  const line = (through = way) => ({ ...lineOf(plan(), through), ai: !!mind() });
   const oddsFor = (through: Way) => odds.get(JSON.stringify(line(through)));
   const turnIn = (p: KeptPlan, n: number) => {
     const { branch, at } = turnAt(p, way, n);
@@ -53,7 +62,7 @@ export function planner() {
     way = wholeWay(next, change(next) ?? way);
     plans[current] = next;
     // A first turn left as it was says nothing yet.
-    keepPlans(...where, plans.length === 1 && !next.leads && !next.forks && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
+    keepPlans(...where, plans.length === 1 && !next.ai && !next.leads && !next.forks && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
     paint();
   }
   const button = (label: string, className: string, press: () => void) => {
@@ -107,6 +116,24 @@ export function planner() {
       rolls.append(pick);
     }
     bar.replaceChildren(tabs, copy, remove, rolls);
+    if (!trainer || !hasMinds(trainer.game)) return;
+    const theirs = el("div", "", "plan-luck");
+    theirs.role = "group";
+    theirs.ariaLabel = "Opponents’ moves";
+    theirs.append(el("small", "Their moves"));
+    for (const [on, text] of [[false, "Strongest"], [true, "Game AI"]] as const) {
+      const pick = button(text, "", () =>
+        update((p) => {
+          if (on) p.ai = true;
+          else delete p.ai;
+        }),
+      );
+      pick.ariaPressed = String(!!plan().ai === on);
+      pick.dataset.control = "ai" + on;
+      if (on) pick.dataset.tooltip = "Spoiler: shows what this trainer is likely to do";
+      theirs.append(pick);
+    }
+    bar.append(theirs);
   }
 
   // A select that keeps its place when the page is redrawn.
@@ -155,6 +182,12 @@ export function planner() {
     return row;
   }
 
+  // What the game's AI might do, in a few words.
+  function wording({ act }: Choice) {
+    const target = act.target === undefined ? -1 : placeOf(teams, "party", act.target);
+    return act.switch !== undefined ? "Switch to " + called(mon("opponents", Number(act.switch))) : act.item ?? (act.move ?? "Nothing") + (target < 0 ? "" : " at " + called(mon("party", target)));
+  }
+
   // One Pokémon's turn: how it stands, what it does and how that goes.
   function actor(n: number, played: Played, side: Who, i: number) {
     const { before: scene } = played;
@@ -190,6 +223,9 @@ export function planner() {
       const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, supported(scene.field, out, from, { side: foes, slot: aim }));
       return hit ? `${name} · ${range(hit)}` : name;
     };
+    // Everything the game's AI might do here, and the one the plan goes with.
+    const options = step?.options ?? [];
+    const chosen = options.length ? wording(options[0]) : "";
     const known = asked.move && !can.held && !can.moves.some((m) => moveID(m) === moveID(asked.move!)) ? [asked.move] : [];
     const auto = step?.kind === "move" && asked.move === undefined && !asked.switch && !asked.item ? step.name : null;
     const value = can.held ? "" : asked.switch !== undefined ? "s:" + asked.switch : asked.item ? "i:" + asked.item : asked.move === null ? "none" : asked.move ? "m:" + (can.moves.find((m) => moveID(m) === moveID(asked.move!)) ?? asked.move) : "";
@@ -199,7 +235,7 @@ export function planner() {
       can.held
         ? [["", [["", can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
         : [
-            ["", [["", "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
+            ["", [["", chosen ? `Game AI (${chosen})` : "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
             ["Moves", [...can.moves, ...known].map((m): [string, string] => ["m:" + m, label(m)])],
             ["Switch to", listed(side, can.switches).map(([key, name]): [string, string] => ["s:" + key, name])],
             ["Use an item", Object.keys(bag(mon(side, i).rules.gen)).map((name): [string, string] => ["i:" + name, name])],
@@ -256,6 +292,13 @@ export function planner() {
       }
     }
     card.append(controls);
+    if (options.length) {
+      const odds = el("div", "", "plan-pills plan-options");
+      odds.role = "group";
+      odds.ariaLabel = `What ${who(side, i)} might do`;
+      odds.append(...options.slice(0, 6).map((o) => el("small", `${wording(o)} ${percent(o.share)}`)));
+      card.append(odds);
+    }
     return card;
   }
 
@@ -375,7 +418,7 @@ export function planner() {
     forks.forEach((_, i) => {
       const through = wholeWay(plan(), [...way.slice(0, depth), i]);
       const turns = line(through).turns.slice(0, turn + 1);
-      const played = playFight(teams, field, { ...line(through), turns }).turns[turn];
+      const played = playFight(teams, field, { ...line(through), turns }, { desk, mind: mind() }).turns[turn];
       const name = turn + 1 + letter(i);
       const card = el("div", "", "plan-fork");
       const pick = button("", "", () => {
@@ -499,7 +542,7 @@ export function planner() {
       });
       aside.append(group);
     }
-    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there uses its strongest attack.`, "plan-fine"));
+    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there ${mind() ? "acts for itself" : "uses its strongest attack"}.${mind() ? " Opponents choose as the game’s trainers do, from what they’ve seen so far. The plan goes with their likeliest choice, and the random plays draw a new one each time." : ""}`, "plan-fine"));
   }
   // Counted in short bursts, so typing and scrolling never wait for it.
   function count(fight: Fight) {
@@ -511,7 +554,7 @@ export function planner() {
     const waiting = [...wanted];
     if (!waiting.length) return;
     let [key, about] = waiting.shift()!,
-      run = tally(teams, field, about, tries),
+      run = tally(teams, field, about, tries, 25, mind()),
       found: Odds | undefined;
     const next = () => {
       if (mine !== counting || !root.isConnected || root.hidden) return;
@@ -527,7 +570,7 @@ export function planner() {
       paintAside(fight);
       if (!waiting.length) return;
       [key, about] = waiting.shift()!;
-      run = tally(teams, field, about, tries);
+      run = tally(teams, field, about, tries, 25, mind());
       setTimeout(next);
     };
     setTimeout(next, 60);
@@ -548,9 +591,14 @@ export function planner() {
       list.replaceChildren(el("li", "Add a Pokémon to your party to plan this fight.", "plan-none"));
       return;
     }
+    // It loads the first time a plan wants it. Until then the fight goes on without.
+    if (plan().ai && trainer && !mind()) {
+      const wanted = trainer;
+      void loadMinds(trainer.game).then(() => trainer === wanted && mind() && !root.hidden && paint(), () => {});
+    }
     way = wholeWay(plan(), way);
     const asked = line().turns;
-    const fight = playFight(teams, field, line());
+    const fight = playFight(teams, field, line(), { desk, mind: mind() });
     paintBar();
     const end = el("li", "", "plan-foot");
     if (fight.over) end.append(el("strong", { party: "Every opponent has fainted.", opponents: "Your whole party has fainted.", nobody: "Everyone has fainted." }[fight.over]));
@@ -574,10 +622,12 @@ export function planner() {
   return {
     root,
     // Draw the fight between these teams. Each fight has its own plans.
-    show(next: Teams, conditions: FieldState, { id: run, members }: Pick<Run, "id" | "members">, fight: string) {
+    show(next: Teams, conditions: FieldState, { id: run, members }: Pick<Run, "id" | "members">, fight: string, story?: Trainer) {
       teams = next;
       field = conditions;
       odds = new Map();
+      trainer = story;
+      desk = bench();
       if (run !== where[0] || fight !== where[1]) {
         where = [run, fight];
         // Someone boxed for now stays in the plan, and is passed over until they're back.

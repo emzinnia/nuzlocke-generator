@@ -16,6 +16,8 @@ import { stagesOf } from "./battle/stages.ts";
 import { isDouble } from "./battle/doubles.ts";
 import { across, playTurn, type Order, type Who } from "./battle/turn.ts";
 import { playForks } from "./battle/forks.ts";
+import { loadMinds, mindFor, type Mind } from "./battle/ai.ts";
+import { loadEngine } from "./battle/engine.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
@@ -93,6 +95,11 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
   return { field: field as FieldState, party: tweaks(input.party), opponents: tweaks(input.opponents) };
 }
 
+// Load what an analysis needs first: the game's calculator, and its trainers' AI if a fight asks for it.
+export async function ready(run: Run, input?: unknown) {
+  const { fight } = Object(input) as { fight?: { ai?: unknown } | null };
+  await Promise.all([loadEngine(run.game), fight?.ai === true && loadMinds(run.game)]);
+}
 export function analysis(run: Run, input: unknown) {
   object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn", "fight"]);
   const { step, opponents, party, gen = games[run.game].gen } = input;
@@ -102,6 +109,7 @@ export function analysis(run: Run, input: unknown) {
   const { field: asked = {}, party: mine = {}, opponents: theirs = {} } = readConditions(input.conditions, rules);
   let targets: Combatant[];
   let field = asked;
+  let mind: Mind | undefined;
   if (step !== undefined) {
     const journey = journeyFor(run.game);
     const { starters, fights } = journey;
@@ -124,6 +132,7 @@ export function analysis(run: Run, input: unknown) {
       throw new ApiError("Expected a fight from this run’s game or a custom opponent team.", 422);
     field = { double: isDouble(run.game, step), ...asked };
     targets = opponentTeam(step, starter, run.game, theirs);
+    mind = mindFor(run.game, step, starter);
   } else {
     if (
       !Array.isArray(opponents) ||
@@ -238,13 +247,14 @@ export function analysis(run: Run, input: unknown) {
   }
   // A whole fight, turn by turn. Places in the answer are indices into party and opponents.
   function fight(asked: unknown) {
-    object(asked, ["luck", "leads", "turns", "forks", "tries"]);
+    object(asked, ["luck", "ai", "leads", "turns", "forks", "tries"]);
     const { tries = 0, ...rest } = asked;
     if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
     if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
     const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length });
+    if (fightPlan.ai && !mind) throw new ApiError("Opponents can use their game’s AI in story fights from Gen III and IV.", 422);
     const teams = { party: team, opponents: targets };
-    return playForks(teams, field, fightPlan, tries);
+    return playForks(teams, field, fightPlan, tries, mind);
   }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;

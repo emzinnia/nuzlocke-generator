@@ -232,10 +232,9 @@ export function apiMiddleware(
       return reply(res, readTeam(data.text, run()));
     }
     if (resource === "analysis" || resource === "types") {
-      const { analysis, types } = await import("./src/api-analysis.ts");
-      const { loadEngine } = await import("./src/battle/engine.ts");
+      const { analysis, types, ready } = await import("./src/api-analysis.ts");
       const current = run();
-      await loadEngine(current.game);
+      await ready(current, data);
       return reply(res, resource === "types" ? types(current, data) : analysis(current, data));
     }
     if (resource === "access") return reply(res, ...(await changeAccess(req, path, bytes, data, can)));

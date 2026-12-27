@@ -11,8 +11,8 @@ export const longest = 50;
 type Known = { party: string[]; opponents: number };
 
 export function readFightPlan(input: unknown, known: Known): FightPlan {
-  object(input, ["luck", "leads", "turns", "forks"]);
-  const { luck, leads } = input;
+  object(input, ["luck", "ai", "leads", "turns", "forks"]);
+  const { luck, ai, leads } = input;
   const bad = (text: string): never => {
     throw new ApiError(text, 422);
   };
@@ -63,6 +63,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     );
   }
   if (luck !== undefined && !lucks.includes(luck as Luck)) bad("Luck is worst, average or best.");
+  if (ai !== undefined && typeof ai !== "boolean") bad("Ai is true or false.");
   const order = lists(leads, 6);
   // `before` counts the turns that lead up to it.
   function branch(turns: unknown, forks: unknown, before = 0): Branch {
@@ -90,5 +91,5 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
   }
   const plan = branch(input.turns ?? [], input.forks);
   if (endings(plan).length > mostEndings) bad(`A plan can end in up to ${mostEndings} ways.`);
-  return { ...(luck !== undefined && { luck: luck as Luck }), ...(order && { leads: order }), ...plan };
+  return { ...(luck !== undefined && { luck: luck as Luck }), ...(ai === true && { ai: true }), ...(order && { leads: order }), ...plan };
 }

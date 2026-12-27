@@ -254,8 +254,8 @@ export function editorApi({
     journal: () => structuredClone(journal(run())),
     async types(input: unknown = {}) {
       const snapshot = run();
-      const [{ types }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
-      await loadEngine(snapshot.game);
+      const { types, ready } = await import("./api-analysis.ts");
+      await ready(snapshot);
       return types(snapshot, input);
     },
     async typeChart(gen?: number) {
@@ -264,8 +264,8 @@ export function editorApi({
     },
     async analysis(input: unknown) {
       const snapshot = run();
-      const [{ analysis }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
-      await loadEngine(snapshot.game);
+      const { analysis, ready } = await import("./api-analysis.ts");
+      await ready(snapshot, input);
       return structuredClone(analysis(snapshot, input));
     },
     // Fight plans kept in this browser, by step. They aren't part of the run.

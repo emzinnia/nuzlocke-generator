@@ -27,6 +27,11 @@ export const effectOf = (name: string): MoveEffect => effects[moveID(name)] ?? {
 export const weatherMoves: Record<string, string> = { sunnyday: "Sun", raindance: "Rain", sandstorm: "Sand", hail: "Hail", snowscape: "Snow", chillyreception: "Snow" };
 export const weatherAbilities: Record<string, string> = { Drought: "Sun", "Orichalcum Pulse": "Sun", Drizzle: "Rain", "Sand Stream": "Sand", "Snow Warning": "Hail", "Desolate Land": "Harsh Sunshine", "Primordial Sea": "Heavy Rain", "Delta Stream": "Strong Winds" };
 export const weatherRocks: Record<string, string> = { Sun: "Heat Rock", Rain: "Damp Rock", Sand: "Smooth Rock", Hail: "Icy Rock", Snow: "Icy Rock" };
+// Moves for the whole field or a whole side, which nobody has to be picked for.
+export const broad = (name: string) => {
+  const id = moveID(name);
+  return !!effectOf(name).at || !!(weatherMoves[id] ?? terrainMoves[id] ?? screenMoves[id] ?? hazardMoves[id]) || ["tailwind", "trickroom", "gravity", "haze", "safeguard", "mist", "luckychant"].includes(id);
+};
 export const terrainMoves: Record<string, string> = { electricterrain: "Electric", grassyterrain: "Grassy", mistyterrain: "Misty", psychicterrain: "Psychic" };
 export const terrainAbilities: Record<string, string> = { "Electric Surge": "Electric", "Hadron Engine": "Electric", "Grassy Surge": "Grassy", "Misty Surge": "Misty", "Psychic Surge": "Psychic" };
 export const screenMoves: Record<string, "reflect" | "lightScreen" | "auroraVeil"> = { reflect: "reflect", lightscreen: "lightScreen", auroraveil: "auroraVeil" };

@@ -51,6 +51,12 @@
 .plan-luck {
   margin-left: auto;
 }
+.plan-luck + .plan-luck {
+  margin-left: 0;
+}
+.plan-actor > .plan-pills.plan-options {
+  grid-column: 1/-1;
+}
 .plan-luck small {
   margin-right: 6px;
 }
