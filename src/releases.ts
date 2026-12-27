@@ -1,5 +1,15 @@
 export const releases = [
   {
+    version: "2.0.0-beta.105",
+    notes: [
+      "Fight plans play out many more moves: Confuse Ray, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, Double Team, Sand Attack, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond and Pain Split.",
+      "Shadow Tag, Arena Trap, Magnet Pull and trapping moves stop a switch, and the menu says which one it is.",
+      "With Game AI on, click anything an opponent might do to plan for it. Fork each makes a fork for every one of them.",
+      "Say when paralysis, confusion or love costs a Pokémon its turn.",
+      "Roar, Counter, Trick Room, Focus Punch, Avalanche and other late moves now go after faster ones, and Quick Attack goes first in Red, Blue and Yellow.",
+    ],
+  },
+  {
     version: "2.0.0-beta.104",
     notes: [
       "Areas has maps for every game: Alola’s four islands, Galar with the Isle of Armor and Crown Tundra, Hisui’s five areas, Paldea with Kitakami and the Terarium, Lumiose City and Orre.",

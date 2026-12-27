@@ -16,6 +16,10 @@ export type Side = {
   tailwind?: boolean;
   // From a partner in a double battle.
   helpingHand?: boolean;
+  // Also only from a move in a planned fight.
+  safeguard?: boolean;
+  mist?: boolean;
+  luckyChant?: boolean;
 };
 export type FieldState = {
   weather?: string;

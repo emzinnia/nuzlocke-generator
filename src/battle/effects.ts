@@ -30,7 +30,7 @@ export const weatherRocks: Record<string, string> = { Sun: "Heat Rock", Rain: "D
 // Moves for the whole field or a whole side, which nobody has to be picked for.
 export const broad = (name: string) => {
   const id = moveID(name);
-  return !!effectOf(name).at || !!(weatherMoves[id] ?? terrainMoves[id] ?? screenMoves[id] ?? hazardMoves[id]) || ["tailwind", "trickroom", "gravity", "haze", "safeguard", "mist", "luckychant"].includes(id);
+  return !!effectOf(name).at || !!(weatherMoves[id] ?? terrainMoves[id] ?? screenMoves[id] ?? hazardMoves[id]) || ["tailwind", "trickroom", "gravity", "haze", "safeguard", "mist", "luckychant", "perishsong"].includes(id);
 };
 export const terrainMoves: Record<string, string> = { electricterrain: "Electric", grassyterrain: "Grassy", mistyterrain: "Misty", psychicterrain: "Psychic" };
 export const terrainAbilities: Record<string, string> = { "Electric Surge": "Electric", "Hadron Engine": "Electric", "Grassy Surge": "Grassy", "Misty Surge": "Misty", "Psychic Surge": "Psychic" };
@@ -55,6 +55,9 @@ export const names: Partial<Record<keyof Side | string, string>> = {
   tailwind: "Tailwind",
   trickRoom: "Trick Room",
   gravity: "Gravity",
+  safeguard: "Safeguard",
+  mist: "Mist",
+  luckyChant: "Lucky Chant",
 };
 export const guards = ["protect", "detect", "kingsshield", "spikyshield", "banefulbunker", "obstruct", "silktrap", "burningbulwark", "maxguard"];
 // The user leaves, and someone takes its place.
@@ -67,8 +70,16 @@ export const opening = ["fakeout", "firstimpression"];
 export const spinners = ["rapidspin", "mortalspin", "tidyup"];
 export const breakers = ["brickbreak", "psychicfangs", "ragingbull"];
 export const sunny = ["synthesis", "moonlight", "morningsun"];
-// A set damage, or one that depends on what happened before, that a plan can't work out.
-export const unplayable = ["futuresight", "doomdesire", "counter", "mirrorcoat", "metalburst", "comeuppance", "bide", "focuspunch", "shelltrap", "beakblast"];
+// These send back what was taken this turn: how much of it, and which kind.
+export const returns: Record<string, [share: number, kind?: string]> = { counter: [2, "Physical"], mirrorcoat: [2, "Special"], metalburst: [1.5], comeuppance: [1.5] };
+// These land at the end of the turn after next.
+export const delayed = ["futuresight", "doomdesire"];
+// What a plan can't work out.
+export const unplayable = ["bide", "shelltrap", "beakblast"];
+// Never picked as a strongest attack, since how they go depends on the rest of the turn.
+export const unsure = [...unplayable, ...delayed, ...Object.keys(returns), "focuspunch"];
+// Touching these can pass something on.
+export const touchy: Record<string, Status> = { Static: "par", "Flame Body": "brn", "Poison Point": "psn" };
 export const spares = ["falseswipe", "holdback"];
 export const locking = ["Choice Band", "Choice Scarf", "Choice Specs"];
 

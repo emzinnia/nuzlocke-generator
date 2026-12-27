@@ -414,6 +414,21 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   assert.match(await panel.getByRole("group", { name: "What Their Spiritomb might do" }).first().innerText(), /\d+%/);
   assert.match(await does(1, "Their Spiritomb").locator("option:checked").innerText(), /^Game AI \(.+\)$/);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia").then(([k]) => k.ai)), true);
+  // Any of them can be planned for, or all of them at once.
+  const might = panel.getByRole("group", { name: "What Their Spiritomb might do" }).first();
+  const other = might.locator('button[aria-pressed="false"]').first();
+  const move = (await other.innerText()).replace(/ \d+%$/, "");
+  await other.click();
+  assert.equal(await does(1, "Their Spiritomb").inputValue(), "m:" + move);
+  await might.locator('button[aria-pressed="true"]').click();
+  assert.equal(await does(1, "Their Spiritomb").inputValue(), "");
+  if (await might.getByRole("button", { name: /^Fork turn 1 for each/ }).count()) {
+    await might.getByRole("button", { name: /^Fork turn 1 for each/ }).click();
+    const each = panel.getByRole("group", { name: "Forks of turn 1" });
+    assert.ok((await each.locator(".plan-fork").count()) > 1);
+    while (await each.count()) await each.getByRole("button", { name: /^Remove fork 1[B-Z]/ }).last().click();
+    await does(1, "Their Spiritomb").selectOption("");
+  }
   await panel.getByRole("button", { name: "Strongest", exact: true }).click();
   assert.equal(await panel.locator(".plan-options").count(), 0);
   await does(1, "Their Spiritomb").selectOption("none");

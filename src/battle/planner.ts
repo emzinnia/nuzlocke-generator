@@ -12,6 +12,7 @@ import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
 import type { Run } from "../run.ts";
 import { called, el, icon, range } from "./parts.ts";
+import { markNames, sightNames } from "./marks.ts";
 import "./planner.css";
 
 type Teams = Record<Who, Combatant[]>;
@@ -172,6 +173,8 @@ export function planner() {
     const marks = [
       b.status && statuses[b.status],
       ...boostStats.map((s) => b.boosts[s] && signed(b.boosts[s]) + " " + (mon(side, i).rules.gen === 1 && s === "SpA" ? "Spc" : s)),
+      ...(["acc", "eva"] as const).map((k) => b.sight?.[k] && `${signed(b.sight[k])} ${sightNames[k]}`),
+      ...Object.entries(b.marks ?? {}).map(([name, { left, move }]) => markNames[name] && markNames[name] + (["DISABLE", "ENCORE", "BIND"].includes(name) && move ? `: ${move}` : "") + (left && name !== "CONFUSION" ? ` · ${left} ${left === 1 ? "turn" : "turns"}` : "")),
       b.decoy && "Substitute",
       b.seeded && "Leech Seed",
       b.spent && mon(side, i).details?.item && "Item used",
@@ -247,6 +250,15 @@ export function planner() {
       },
     );
     what.disabled = can.held;
+    if (can.trapped && can.bench.length && !can.held) {
+      // An empty group still says why nobody can come in.
+      const group = el("optgroup");
+      group.label = `Can’t switch: ${can.trapped}`;
+      group.disabled = true;
+      group.append(...listed(side, can.bench).map(([key, name]) => new Option(name, "s:" + key)));
+      what.querySelector("optgroup")!.after(group);
+      what.value = value;
+    }
     const controls = el("div", "", "plan-controls");
     controls.append(what);
     const { rules } = mon(side, i);
@@ -274,10 +286,13 @@ export function planner() {
       const status = scene[side][i].status;
       const unlikely =
         status === "slp" ? "Wakes up" : status === "frz" ? "Thaws out" : guards.includes(id) && scene[side][i].guarded ? "Works again" : info?.kind === "OHKO" ? "Hits (30%)" : step!.extra ? `${step!.extra.text} (${step!.extra.chance}%)` : "";
+      const marks = scene[side][i].marks ?? {};
+      const stops = marks.CONFUSION ? `Hurts itself (${rules.gen > 6 ? 33 : 50}%)` : status === "par" ? "Can’t move (25%)" : marks.ATTRACT ? "Can’t move (50%)" : "";
       const results: [string, string][] = [
         ["", damaging ? `${luckNames[plan().luck ?? "average"]} roll` : "Goes as usual"],
         ...(damaging ? ([["low", "Lowest roll"], ["average", "Average roll"], ["high", "Highest roll"], ["crit", "Critical hit"]] as [string, string][]) : []),
         ...(effect.at === "self" ? [] : ([["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]] as [string, string][])),
+        ...(stops || asked.result === "stopped" ? ([["stopped", stops || "Can’t move"]] as [string, string][]) : []),
         ...(unlikely || asked.result === "works" ? ([["works", unlikely || "Works"]] as [string, string][]) : []),
       ];
       if (results.length > 1)
@@ -287,7 +302,7 @@ export function planner() {
         }));
       const swaps = pivots.includes(id) ? side : pushes.includes(id) ? foes : undefined;
       if (swaps) {
-        const able = choices(teams, scene, swaps, scene.out[swaps].find((x) => x !== null)!).switches;
+        const able = choices(teams, scene, swaps, scene.out[swaps].find((x) => x !== null)!).bench;
         if (able.length) controls.append(picker(`Turn ${n + 1}: who ${name} brings in`, control("to"), [["Brings in", listed(swaps, able)]], able.some((j) => keyOf(teams, swaps, j) === asked.to) ? asked.to! : keyOf(teams, swaps, able[0]), (to) => give({ ...asked, to })));
       }
     }
@@ -296,7 +311,36 @@ export function planner() {
       const odds = el("div", "", "plan-pills plan-options");
       odds.role = "group";
       odds.ariaLabel = `What ${who(side, i)} might do`;
-      odds.append(...options.slice(0, 6).map((o) => el("small", `${wording(o)} ${percent(o.share)}`)));
+      const same = (o: Choice) => o.act.move === asked.move && o.act.switch === asked.switch && o.act.item === asked.item && (o.act.target === asked.target || asked.target === undefined);
+      const picked = options.find(same);
+      for (const [at, o] of options.slice(0, 6).entries()) {
+        const pick = button("", "", () => give(o === picked ? {} : { ...o.act }));
+        pick.append(wording(o) + " ", el("b", percent(o.share)));
+        pick.ariaPressed = String(o === picked);
+        pick.dataset.control = control("might" + at);
+        pick.dataset.tooltip = o === picked ? "Leave it to the game’s AI again" : "Plan for this one";
+        odds.append(pick);
+      }
+      // One fork for each, as far as there's room.
+      const each = options.filter((o) => o.share >= 0.05).slice(0, mostEndings - endings(plan()).length + 1);
+      if (each.length > 1) {
+        const all = button("Fork each", "text", () =>
+          update((p) => {
+            const at = wholeWay(p, way);
+            const put = (through: Way, act: Act) => {
+              const { branch, at } = turnAt(p, through, n);
+              branch.turns[at] = { ...branch.turns[at], [side]: { ...branch.turns[at][side], [id]: { ...act } } };
+            };
+            put(at, each[0].act);
+            for (const { act } of each.slice(1)) put(fork(p, at, n), act);
+            return at;
+          }),
+        );
+        all.ariaLabel = `Fork turn ${n + 1} for each thing ${who(side, i)} might do`;
+        all.dataset.tooltip = "Add a fork for each of these, to compare them";
+        all.dataset.control = control("each");
+        odds.append(all);
+      }
       card.append(odds);
     }
     return card;
@@ -314,7 +358,7 @@ export function planner() {
     const head = el("div");
     const verb = step.kind === "switch" ? "switches out" : step.kind === "item" ? "gets " + step.name : step.name ? "uses " + step.name : step.notes.length ? "" : "does nothing";
     // One that's stopped says why in its notes.
-    const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses )/.test(n.text));
+    const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses |hurts itself|is too in love)/.test(n.text));
     if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
     for (const s of step.strikes) {
       const hit = el("div", "", "plan-hit");
@@ -326,13 +370,14 @@ export function planner() {
     line.append(head, ...step.notes.map(sentence));
     return line;
   }
-  function conditionsOf({ field: f, clocks }: Scene) {
+  function conditionsOf({ field: f, clocks, coming }: Scene) {
     const left = (key: string) => (clocks[key] ? ` ${clocks[key]}` : "");
     return [
       f.weather && f.weather + left("weather"),
       f.terrain && f.terrain + " Terrain" + left("terrain"),
       f.trickRoom && "Trick Room" + left("trickRoom"),
       f.gravity && "Gravity" + left("gravity"),
+      ...coming.map((c) => `${c.name} in ${c.left} (${c.side === "party" ? "on you" : "on them"})`),
       ...sides.flatMap((side) =>
         Object.entries(f[side] ?? {}).flatMap(([part, on]) => (on && names[part] ? [`${names[part]}${typeof on === "number" && on > 1 ? " ×" + on : ""}${left(side + "." + part)} (${side === "party" ? "yours" : "theirs"})`] : [])),
       ),
@@ -402,7 +447,7 @@ export function planner() {
   const letter = (i: number) => String.fromCharCode(65 + i);
   const nameOf = (through: Way) => splits(through).map(({ turn, depth }) => turn + 1 + letter(through[depth])).join(" › ");
   // What one side does in a turn, in a few words.
-  const ends: Record<Result, string> = { low: "lowest roll", average: "average roll", high: "highest roll", crit: "critical hit", miss: "misses", works: "works" };
+  const ends: Record<Result, string> = { low: "lowest roll", average: "average roll", high: "highest roll", crit: "critical hit", miss: "misses", works: "works", stopped: "can’t move" };
   function gist(played: Played | undefined, asked: TurnPlan, side: Who) {
     const does = (played?.steps ?? []).filter((s) => s.side === side && s.kind !== "none").map((s) => {
       const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};

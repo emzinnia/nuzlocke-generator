@@ -4,7 +4,7 @@ import { searchKey as keyFor } from "../utils/pokemon.ts";
 import type { Combatant } from "../red/battle.ts";
 import { multiplier } from "../red/battle.ts";
 import type { BoostStat, FieldState } from "./conditions.ts";
-import type { Act, Scene } from "./fight.ts";
+import type { Act, Body, Scene } from "./fight.ts";
 import * as fx from "./effects.ts";
 
 // How a trainer in Gen III or IV decides what to do, played from the games' own scoring scripts.
@@ -76,23 +76,8 @@ export type Memo = {
   item?: string;
   guards: number;
   stock: number;
-  // Lasting effects the planner doesn't play out, and the turn each ends after.
-  marks: Map<string, number>;
 };
-export const memo = (): Memo => ({ used: [], guards: 0, stock: 0, marks: new Map() });
-// Moves whose effects are only remembered, so a trainer doesn't keep repeating them.
-const forgets = Infinity;
-export const lasting: Record<string, [on: "self" | "side" | "foe" | "foes", mark: string, turns: number]> = {
-  focusenergy: ["self", "FOCUS_ENERGY", forgets], ingrain: ["self", "INGRAIN", forgets], aquaring: ["self", "AQUA_RING", forgets], magnetrise: ["self", "MAGNET_RISE", 5],
-  imprison: ["self", "IMPRISON", forgets], camouflage: ["self", "CAMOUFLAGE", forgets], mudsport: ["self", "MUD_SPORT", forgets], watersport: ["self", "WATER_SPORT", forgets], powertrick: ["self", "POWER_TRICK", forgets],
-  safeguard: ["side", "SAFEGUARD", 5], mist: ["side", "MIST", 5], luckychant: ["side", "LUCKY_CHANT", 5],
-  confuseray: ["foe", "CONFUSION", 3], supersonic: ["foe", "CONFUSION", 3], sweetkiss: ["foe", "CONFUSION", 3], teeterdance: ["foe", "CONFUSION", 3], swagger: ["foe", "CONFUSION", 3], flatter: ["foe", "CONFUSION", 3],
-  attract: ["foe", "ATTRACT", forgets], nightmare: ["foe", "NIGHTMARE", forgets], torment: ["foe", "TORMENT", forgets], taunt: ["foe", "TAUNT", 3], encore: ["foe", "ENCORE", 5], disable: ["foe", "DISABLE", 5],
-  meanlook: ["foe", "MEAN_LOOK", forgets], block: ["foe", "MEAN_LOOK", forgets], spiderweb: ["foe", "MEAN_LOOK", forgets], yawn: ["foe", "YAWN", 1], perishsong: ["foe", "PERISH_SONG", 3], embargo: ["foe", "EMBARGO", 5], healblock: ["foe", "HEAL_BLOCK", 5],
-  foresight: ["foe", "FORESIGHT", forgets], odorsleuth: ["foe", "FORESIGHT", forgets], miracleeye: ["foe", "MIRACLE_EYE", forgets], gastroacid: ["foe", "ABILITY_SUPPRESSED", forgets], lockon: ["foe", "LOCK_ON", 1], mindreader: ["foe", "LOCK_ON", 1],
-  futuresight: ["foes", "FUTURE_SIGHT", 3], doomdesire: ["foes", "FUTURE_SIGHT", 3],
-};
-
+export const memo = (): Memo => ({ used: [], guards: 0, stock: 0 });
 type Who = "party" | "opponents";
 type Spot = { side: Who; i: number };
 // What the fight tells a trainer.
@@ -103,8 +88,6 @@ export type Board = {
   field: FieldState;
   teams: Record<Who, Combatant[]>;
   memoOf(side: Who, i: number): Memo;
-  // Effects on a whole side, by the turn each ends after.
-  sideMarks: Record<Who, Map<string, number>>;
   abilityOf(side: Who, i: number): string;
   itemOf(side: Who, i: number): string;
   typesOf(side: Who, i: number): readonly string[];
@@ -117,6 +100,9 @@ export type Board = {
   random(): number;
 };
 export type Choice = { act: Act; used?: number[] };
+
+// Stages above normal, added up. Accuracy and evasion count as well.
+const raised = ({ boosts, sight }: Body) => [...Object.values(boosts), sight?.acc, sight?.eva].reduce((n: number, x) => n + Math.max(0, x ?? 0), 0);
 
 const third = ["EXPLOSION", "DREAM_EATER", "RAZOR_WIND", "SKY_ATTACK", "RECHARGE", "SKULL_BASH", "SOLAR_BEAM", "SPIT_UP", "FOCUS_PUNCH", "SUPERPOWER", "ERUPTION", "OVERHEAT"];
 const fourth = [
@@ -227,12 +213,14 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
     return bench.find((j) => worth(hit.move, from, { side, i: j }, !old) === kind && teams[side][j].moves.some((m) => worth(m, { side, i: j }, from, !old) === "super" && roll(odds) === 0));
   }
   function change(): number | undefined {
-    const marks = memoOf(side, i).marks;
+    const marks = me.marks ?? {};
     const foes = facing.map(ability);
-    if (["BIND", "MEAN_LOOK", "INGRAIN"].some((m) => marks.has(m)) || foes.includes("shadowtag") || foes.includes("arenatrap")) return;
+    if (["BIND", "MEAN_LOOK", "INGRAIN"].some((m) => marks[m]) || foes.includes("shadowtag") || foes.includes("arenatrap")) return;
     if (typesOf(side, i).includes("Steel") && [...facing, ...scene.out[side].flatMap((j) => (j === null || j === i ? [] : [{ side, i: j }]))].some((s) => ability(s) === "magnetpull")) return;
     if (!bench.length) return;
     const best = () => replacement(mind, board, i, taken) ?? bench[0];
+    // It would fall to Perish Song at the end of this turn.
+    if (marks.PERISH_SONG?.left === 1) return best();
     const [foe] = facing;
     if (foe && !double && ability(foe) === "wonderguard" && !effectiveAgainst([foe], true)) {
       const found = bench.find((j) => teams[side][j].moves.some((m) => worth(m, { side, i: j }, foe, !old) === "super" && roll(3) < 2));
@@ -260,7 +248,7 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
       if (roll(2)) return best();
     }
     if (effectiveAgainst(facing, false)) return;
-    if (Object.values(me.boosts).reduce((n, b) => n + Math.max(0, b ?? 0), 0) > 3) return;
+    if (raised(me) > 3) return;
     return answer("immune", 2) ?? answer("resisted", 3);
   }
   function treat(): Choice | undefined {
@@ -302,14 +290,14 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
     };
     const spots: Record<string, Spot | undefined> = { me: mine, foe: to, ally: partner(mine, slot), other: partner(to, scene.out[to.side].indexOf(to.i)) };
     const percent = (s: Spot) => Math.floor((scene[s.side][s.i].hp * 100) / scene[s.side][s.i].max);
-    const stages = (s: Spot | undefined, stat: string) => 6 + (s ? (scene[s.side][s.i].boosts[stat as BoostStat] ?? 0) : 0);
+    const stages = (s: Spot | undefined, stat: string) => 6 + (s ? ((stat === "acc" || stat === "eva" ? scene[s.side][s.i].sight?.[stat] : scene[s.side][s.i].boosts[stat as BoostStat]) ?? 0) : 0);
     const kin = (s: Spot) => s.side === side && s.i === i;
     const pair = (s: Spot) => data.abilities[searchKey(teams[s.side][s.i].species)] ?? [ability(s)];
     // An ability it hasn't seen is a guess, unless it keeps others from leaving.
     const known = (s: Spot) => (memoOf(s.side, s.i).ability || trapping.includes(ability(s)) ? ability(s) : undefined);
     const heldBy = (s: Spot) => searchKey(kin(s) ? board.itemOf(s.side, s.i) : (memoOf(s.side, s.i).item ?? ""));
     const marked = (s: Spot | undefined, name: string) =>
-      !!s && (name === "SUBSTITUTE" ? !!scene[s.side][s.i].decoy : name === "LEECH_SEED" ? !!scene[s.side][s.i].seeded : memoOf(s.side, s.i).marks.has(name));
+      !!s && (name === "SUBSTITUTE" ? !!scene[s.side][s.i].decoy : name === "LEECH_SEED" ? !!scene[s.side][s.i].seeded : !!scene[s.side][s.i].marks?.[name]);
     const knows = (s: Spot | undefined, whose: string) => (!s ? [] : whose === "me" ? moves.map(moveID) : whose === "ally" ? teams[s.side][s.i].moves.map(moveID) : memoOf(s.side, s.i).used);
     const quicker = (a: Spot, b: Spot) => {
       const gap = board.speedOf(a.side, a.i) - board.speedOf(b.side, b.i);
@@ -380,7 +368,7 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
           return Number((b === "SPIKES" ? down?.spikes : down?.toxicSpikes) ?? 0);
         }
         case "stageGap": return stages(s, b as string) - stages(mine, b as string);
-        case "raised": return s ? Object.values(scene[s.side][s.i].boosts).reduce((n: number, x) => n + Math.max(0, x ?? 0), 0) : 0;
+        case "raised": return s ? raised(scene[s.side][s.i]) : 0;
         case "speedRank": return s ? [...facing, mine, ...(spots.ally ? [spots.ally] : [])].filter((x) => !(x.side === s.side && x.i === s.i) && quicker(x, s) === 0 && board.speedOf(x.side, x.i) !== board.speedOf(s.side, s.i)).length : 0;
         // It's never known to be running out.
         case "pp": return 10;
@@ -409,8 +397,8 @@ export function decide(mind: Mind, board: Board, i: number, taken: number[] = []
         case "side": {
           if (!s) return false;
           const there = field[s.side];
-          const laid = { REFLECT: there?.reflect, LIGHT_SCREEN: there?.lightScreen, SPIKES: there?.spikes, STEALTH_ROCK: there?.stealthRock, TOXIC_SPIKES: there?.toxicSpikes, TAILWIND: there?.tailwind } as Record<string, unknown>;
-          return b in laid ? !!laid[b] : board.sideMarks[s.side].has(b as string);
+          const laid = { REFLECT: there?.reflect, LIGHT_SCREEN: there?.lightScreen, SPIKES: there?.spikes, STEALTH_ROCK: there?.stealthRock, TOXIC_SPIKES: there?.toxicSpikes, TAILWIND: there?.tailwind, SAFEGUARD: there?.safeguard, MIST: there?.mist, LUCKY_CHANT: there?.luckyChant, FUTURE_SIGHT: scene.coming.some((c) => !c.heals && c.side === s.side) } as Record<string, unknown>;
+          return !!laid[b];
         }
         case "field": return !!(a === "TRICK_ROOM" ? field.trickRoom : a === "GRAVITY" && field.gravity);
         case "move": return id === a;

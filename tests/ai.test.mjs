@@ -44,7 +44,9 @@ test("opponents only think for themselves when the plan asks", () => {
   assert.equal(step.name, step.options[0].act.move);
   // One you choose stays as you chose it.
   const [set] = theirs(fight("platinum", "Cynthia", garchomp, [{ opponents: { 0: { move: "Silver Wind" } } }]));
-  assert.deepEqual([set.name, set.options], ["Silver Wind", undefined]);
+  assert.equal(set.name, "Silver Wind");
+  // What it would have done is still there to compare.
+  assert.deepEqual(set.options, step.options);
 });
 
 test("a trainer that looks for a knockout takes it", () => {
@@ -103,6 +105,16 @@ test("whole fights play through, the same each time", () => {
     const odds = () => oddsOf(teams, { double: isDouble(game, step) }, { ai: true, turns: Array(6).fill({}) }, 20, mindFor(game, step));
     assert.deepEqual(odds(), odds());
   }
+});
+
+test("a trainer sees what lasts, and gets out before Perish Song", () => {
+  const swampert = mon("emerald", "Swampert", ["Tackle", "Confuse Ray", "Perish Song", "Sand-Attack"], 50);
+  const again = { 0: { moves: ["Confuse Ray", "Tackle"] } };
+  const f = fight("emerald", "Flannery", swampert, [{ ...wait, opponents: { 0: { move: "Confuse Ray" } } }, wait], { tweaks: again });
+  // It's confused already, so the AI doesn't do it twice.
+  assert.equal(shares(theirs(f, 1)[0])["Confuse Ray"], undefined);
+  const sung = fight("emerald", "Flannery", swampert, [{ party: { 0: { move: "Perish Song" } }, opponents: { 0: { move: null } } }, ...Array(3).fill({ ...wait, opponents: {} })]);
+  assert.equal(theirs(sung, 3)[0].kind, "switch");
 });
 
 test("the API takes it for the fights that have it", async () => {

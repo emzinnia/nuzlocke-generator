@@ -12,6 +12,7 @@ import {
   laterRolls,
   typeFactor,
   modernStats,
+  priorityOf,
   type Rules,
   type Gen,
 } from "../battle/generations.ts";
@@ -264,7 +265,7 @@ export function damageOdds(attacker: Combatant, defender: Combatant, name: strin
   return { odds, once: strikes.length === 1 };
 }
 export const moveReach = (name: string | null, rules: Rules) =>
-  name && rules.gen > 1 ? laterReach(name, rules) : { reach: "one" as const, priority: 0, type: "" };
+  name && rules.gen > 1 ? laterReach(name, rules) : { reach: "one" as const, priority: name ? priorityOf(name, 0, rules.gen) : 0, type: "" };
 
 // Hits to knock the defender out from the health it has, and how likely that many are to do it.
 export function koChance(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}): Chance | undefined {

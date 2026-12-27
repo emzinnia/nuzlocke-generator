@@ -57,6 +57,24 @@
 .plan-actor > .plan-pills.plan-options {
   grid-column: 1/-1;
 }
+.plan-options {
+  align-items: center;
+}
+#match-analysis .plan-options button:not(.text) {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 11px;
+}
+#match-analysis .plan-options button:not(.text):hover {
+  background: var(--hover);
+}
+#match-analysis .plan-options button[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
 .plan-luck small {
   margin-right: 6px;
 }

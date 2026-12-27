@@ -39,13 +39,15 @@ The odds play the same plan many times with random rolls, accuracy, critical hit
 
 | Played out | Examples |
 | --- | --- |
-| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
-| Abilities | Intimidate, weather and terrain setters, Download, absorbing a type, Speed Boost, Moxie, Regenerator, Natural Cure, Sturdy, Magic Guard, Poison Heal |
+| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, confusion, Attract, Taunt, Encore, Disable, Torment, Yawn, Perish Song, Mean Look, Wrap, accuracy and evasion, Focus Energy, Safeguard, Mist, Counter, Mirror Coat, Focus Punch, Future Sight, Wish, Curse, Destiny Bond, Pain Split, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
+| Abilities | Shadow Tag, Arena Trap, Magnet Pull, Static, Flame Body, Poison Point, Intimidate, weather and terrain setters, Download, absorbing a type, Speed Boost, Moxie, Regenerator, Natural Cure, Sturdy, Magic Guard, Poison Heal |
 | Items | Leftovers, Life Orb, Choice items, Focus Sash, berries, White Herb, Rocky Helmet, Heavy-Duty Boots, and medicine from the bag |
 
 What moves do comes from `data/generated/move-effects.json`, rebuilt with `node tools/move-effects.mjs` from the same PokeAPI data as the learnsets. Those chances are the latest games'. Many Gen IX moves aren't in it, so their extra effects are missing. [`src/battle/effects.ts`](../src/battle/effects.ts) holds the rest.
 
-Left out: confusion, trapping, accuracy and evasion stages, PP, Pursuit on a switch, Future Sight, Counter and similar moves, Taunt, Encore, Wish, Yawn, Perish Song, Disguise, contact abilities such as Static, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
+Confusion, full paralysis and being in love never cost a turn in the plan by themselves. Set that turn's result to say so, and the odds count them at their real rates. Attract works in a plan unless both genders are recorded and match, since trainers' genders mostly aren't. Lasting effects live in [`src/battle/marks.ts`](../src/battle/marks.ts).
+
+Left out: PP, Pursuit on a switch, moves that call or copy another such as Metronome, Assist and Sleep Talk, Skill Swap, Foresight, Disguise, Effect Spore, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out.
 
 ### How opponents choose
 
@@ -55,7 +57,7 @@ Those games score every move with a script. Each move starts at 100 points, the 
 
 A trainer only knows what it has seen: moves used against it, and abilities and items that have shown themselves. Much of the script is random, so the planner asks 300 times and shows how often each choice came up. The plan goes with the likeliest. The odds draw a new one in every play.
 
-Where the planner leaves something out, so does the trainer's view of it. It never counts itself as trapped by Wrap or running out of PP. It remembers using moves such as Confuse Ray and Safeguard, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
+Where the planner leaves something out, so does the trainer's view of it. It never counts itself as running out of PP. It remembers using moves such as Imprison and Foresight, so it doesn't repeat them, but they still do nothing in the fight. In a double battle it won't aim an attack at its own partner. Colosseum, XD and Gens I, II and V onwards aren't covered.
 
 A plan can fork at any turn. Forks share the turns before them and have their own after, and a fork can fork again. [`src/battle/forks.ts`](../src/battle/forks.ts) turns each way through into a plan of its own, so the fight engine never sees them.
 

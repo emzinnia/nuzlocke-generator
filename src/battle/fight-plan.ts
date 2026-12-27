@@ -6,7 +6,7 @@ import type { Who } from "./turn.ts";
 // Plans from outside: the API, and ones this browser kept. Both teams go by key, which is a
 // member ID for the party and a place for opponents. A place can be a number or a string.
 export const lucks: Luck[] = ["worst", "average", "best"];
-export const results: Result[] = ["low", "average", "high", "crit", "miss", "works"];
+export const results: Result[] = ["low", "average", "high", "crit", "miss", "works", "stopped"];
 export const longest = 50;
 type Known = { party: string[]; opponents: number };
 

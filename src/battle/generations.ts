@@ -285,12 +285,24 @@ export function laterRolls(attacker: Mon, defender: Mon, name: string, rules: Ru
   // A pair is two strikes of set damage.
   return damage.length === 2 ? (damage as number[]).map((n) => [n]) : [damage as number[]];
 }
+// The calculator leaves out moves that go late.
+const late: Record<string, number> = {
+  vitalthrow: -1, focuspunch: -3, beakblast: -3, shelltrap: -3, revenge: -4, avalanche: -4, counter: -5, mirrorcoat: -5, roar: -6, whirlwind: -6, dragontail: -6, circlethrow: -6, teleport: -6, trickroom: -7,
+};
+export function priorityOf(name: string, known: number, gen: number) {
+  const id = moveID(name);
+  if (gen === 1) return id === "quickattack" ? 1 : id === "counter" ? -1 : 0;
+  if (id === "endure" && (gen === 3 || gen === 4)) return 3;
+  const slow = id === "teleport" && gen < 8 ? 0 : (late[id] ?? 0);
+  // Gen II has a single step below the usual.
+  return known || (gen === 2 && slow ? -1 : slow);
+}
 // What a move hits in a double battle, and its place in the order.
 export function laterReach(name: string, rules: Rules) {
   const move = calcMove(rules, moveID(name));
   return {
     reach: move?.target === "allAdjacent" ? ("all" as const) : move?.target === "allAdjacentFoes" ? ("foes" as const) : ("one" as const),
-    priority: move?.priority ?? 0,
+    priority: priorityOf(name, move?.priority ?? 0, rules.gen),
     type: String(move?.type ?? ""),
   };
 }
