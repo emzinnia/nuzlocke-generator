@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.101",
+    notes: [
+      "See your areas on a map. Open Areas and switch to Map to see what you’ve caught, missed and have left, with each catch where you found it.",
+      "Choose a place to see what lives there, how to find it and at what levels. Open it in the timeline, or hide it.",
+      "Maps cover Kanto, the Sevii Islands, Johto, Hoenn, Sinnoh, Unova and Kalos, including remakes and Radical Red. Games set elsewhere keep the list for now.",
+    ],
+  },
+  {
     version: "2.0.0-beta.100",
     notes: [
       "Fork a turn in a fight plan to try it another way. Both forks share the turns before it, and each can have its own turns after.",

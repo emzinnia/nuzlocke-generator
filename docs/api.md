@@ -129,13 +129,21 @@ steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
 
-<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
+<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
 
 Add or hide areas through `trainer`, one name on each line. Each command replaces the whole list:
 
 ```js
 ({ run } = await api.command(run, { action: "trainer", key: "areas", value: "Secret Grove" }));
 ({ run } = await api.command(run, { action: "trainer", key: "hiddenAreas", value: "Route 1\nRoute 2" }));
+```
+
+**Region maps.** `maps` holds the region maps of Generation I to VI games and their remakes, so you can draw your own. Other games have an empty list. Each map has an `id`, a `name`, a `size` of `[width, height]` in grid squares and its `places`. A place has a `name`, a `kind` (`town`, `route`, `sea` or `spot`) and one shape measured from the top left: `at` is a point, `line` is a list of points, and `box` is `[x, y, width, height]`. An area’s `map` is the ID of the map with a place of the same name. Areas without a fixed spot, such as roaming Pokémon, have no `map`. Towns and routes with no encounters are on the maps too.
+
+```js
+const { maps, areas } = await api.areas(run.id);
+const open = new Set(areas.filter((a) => a.map === maps[0]?.id && a.state === "open").map((a) => a.name));
+maps[0]?.places.filter((place) => open.has(place.name)); // where to go next
 ```
 
 The browser API has `areas(options)`.

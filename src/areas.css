@@ -118,3 +118,275 @@
 #areas-error:empty {
   display: none;
 }
+#areas[data-view="map"] {
+  width: min(1240px, calc(100vw - 24px));
+  height: min(860px, calc(100dvh - 40px));
+}
+#areas-view,
+#map-tabs {
+  display: flex;
+  gap: 2px;
+}
+#areas [hidden] {
+  display: none;
+}
+#areas-view button,
+#map-tabs button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+#areas-view [aria-pressed="true"],
+#map-tabs [aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+#areas-map {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+}
+#map-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+#map-canvas {
+  --sea: light-dark(#cfe5f2, #1d2f3d);
+  --sea-route: light-dark(#a9cfe6, #2c4a5f);
+  --land: light-dark(#dfe9cf, #33402f);
+  --path: light-dark(#fffdf4, #6a7360);
+  --edge: light-dark(#6f7a68, #a3b098);
+  --caught: light-dark(#2e8b57, #59c98a);
+  --missed: light-dark(#c9705f, #c96f60);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--sea);
+}
+#map-canvas svg {
+  display: block;
+  /* Small screens scroll, so places never get too small to press. */
+  width: max(100%, var(--columns) * 25px);
+  height: max(100%, var(--rows) * 25px);
+}
+.ground * {
+  fill: var(--land);
+  stroke: var(--land);
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ground polyline {
+  fill: none;
+  stroke-width: 2.6;
+}
+/* Regions on the mainland, whose routes sit further apart. */
+[data-map="unova"] .ground *,
+[data-map="kalos"] .ground * {
+  stroke-width: 4;
+}
+.place > * {
+  fill: var(--path);
+  stroke: var(--edge);
+  stroke-width: 0.06;
+}
+.place[data-line] > polyline {
+  fill: none;
+  stroke: var(--path);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+  stroke-linecap: square;
+}
+.place[data-kind="sea"] > rect {
+  fill: var(--sea-route);
+  stroke: none;
+}
+.place[data-kind="sea"][data-line] > polyline {
+  stroke: var(--sea-route);
+}
+.place[data-kind="spot"] > * {
+  fill: light-dark(#c8b68f, #8a7a58);
+}
+.place[data-kind="spot"][data-line] > polyline {
+  fill: none;
+  stroke: light-dark(#c8b68f, #8a7a58);
+}
+.place:not([data-state]) {
+  opacity: 0.6;
+}
+.place[data-state] {
+  cursor: pointer;
+  outline: none;
+}
+.place[data-state="caught"] > * {
+  fill: var(--caught);
+}
+.place[data-state="missed"] > * {
+  fill: var(--missed);
+}
+.place[data-line][data-state="caught"] > polyline {
+  fill: none;
+  stroke: var(--caught);
+}
+.place[data-line][data-state="missed"] > polyline {
+  fill: none;
+  stroke: var(--missed);
+}
+#map-canvas .place > .target {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.5;
+}
+#map-canvas .place[data-line] > .target {
+  fill: none;
+  stroke-width: 0.9;
+  pointer-events: stroke;
+}
+#map-canvas .place:is(:hover, :focus-visible, [aria-pressed="true"]) > .target {
+  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.marks {
+  pointer-events: none;
+}
+.marks text {
+  text-anchor: middle;
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--land);
+  stroke-width: 0.14;
+  stroke-linejoin: round;
+}
+.marks .town-name {
+  font-size: 0.46px;
+  font-weight: 600;
+}
+.marks .route-number {
+  font-size: 0.42px;
+  stroke: none;
+}
+.marks image {
+  image-rendering: pixelated;
+}
+.marks .cross {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.13;
+  stroke-linecap: round;
+}
+#map-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-height: 88px;
+  overflow: auto;
+}
+#map-rest h4 {
+  margin: 0 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#map-rest button {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+#map-rest [data-state="caught"]::before {
+  content: "✓ ";
+}
+#map-rest [data-state="missed"]::before {
+  content: "× ";
+}
+#map-rest [aria-pressed="true"] {
+  border-color: var(--accent);
+}
+#map-area {
+  min-height: 0;
+  overflow: auto;
+}
+#map-area p {
+  margin: 0;
+  color: var(--muted);
+}
+#map-area h3 {
+  margin: 0;
+  font-size: 16px;
+}
+#map-area h4 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#map-area small {
+  color: var(--muted);
+}
+.area-met,
+.area-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.area-met:empty {
+  display: none;
+}
+#map-area button {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+#map-area .area-met button {
+  padding: 0 4px;
+}
+#map-area ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#map-area li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+}
+#map-area li span {
+  flex: 1;
+}
+#map-area img {
+  width: 36px;
+  height: 28px;
+  object-fit: none;
+  object-position: 50% 100%;
+  image-rendering: pixelated;
+}
+#map-area img.large {
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  #areas[data-view="map"] {
+    height: calc(100dvh - 24px);
+    max-height: none;
+  }
+  #areas-map {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  #map-area {
+    max-height: 34dvh;
+  }
+  #map-rest {
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  #map-rest > * {
+    flex: none;
+  }
+}
