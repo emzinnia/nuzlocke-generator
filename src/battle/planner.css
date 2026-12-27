@@ -1,0 +1,352 @@
+/* The two views of a fight */
+.views {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--subtle);
+}
+#match-analysis :is(.views, .plan-tabs, .plan-luck) button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#match-analysis :is(.views, .plan-tabs, .plan-luck) button:hover {
+  background: var(--hover);
+}
+#match-analysis :is(.views, .plan-tabs, .plan-luck) button[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--selected);
+  font-weight: 600;
+}
+.planning > :is(.teams, .pair, .corners),
+.planning > .middle > :not(.field) {
+  display: none;
+}
+
+#match-analysis .planner {
+  container-type: inline-size;
+  padding: 0;
+}
+.planning .field-bar {
+  justify-content: start;
+}
+.plan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+:is(.plan-tabs, .plan-luck) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.plan-luck {
+  margin-left: auto;
+}
+.plan-luck small {
+  margin-right: 6px;
+}
+#match-analysis .planner button.text {
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+#match-analysis .planner button.text:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+}
+.plan-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 24px;
+}
+.plan-turns,
+.plan-story {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-turns {
+  display: grid;
+  gap: 12px;
+}
+.plan-turn {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.plan-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 24px;
+  margin-bottom: 8px;
+}
+.plan-head h3 {
+  flex: none;
+}
+.plan-head .close {
+  align-self: center;
+  margin-left: auto;
+}
+.plan-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+.plan-pair > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.plan-actor {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
+}
+.plan-actor > img {
+  grid-row: span 2;
+}
+.plan-actor > img,
+.plan-lead img {
+  width: 68px;
+  height: 56px;
+  margin: -20px -2px -4px;
+}
+.plan-actor > .plan-pills {
+  grid-column: 2;
+}
+.plan-actor > .plan-controls {
+  grid-column: 1/-1;
+}
+.plan-who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.plan-who strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-who small {
+  flex: none;
+}
+.hp-track {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+.hp-track .left {
+  background: light-dark(#3c9a63, #5fc68b);
+}
+.hp-track[data-level="half"] .left {
+  background: light-dark(#d29a1c, #e5b84c);
+}
+.hp-track[data-level="low"] .left {
+  background: light-dark(#c8574a, #e07a6c);
+}
+.hp-track .lost {
+  background: repeating-linear-gradient(115deg, light-dark(#c8574a, #e07a6c) 0 2px, transparent 2px 4px);
+}
+.plan-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.plan-pills small {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--subtle);
+}
+.plan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+#match-analysis .planner select {
+  min-width: 0;
+  height: 28px;
+  font-size: 12px;
+}
+#match-analysis .plan-controls select {
+  flex: 1 1 110px;
+}
+#match-analysis .plan-controls > select:first-child {
+  flex: 2 1 170px;
+}
+.plan-story {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.plan-story > li {
+  display: grid;
+  gap: 2px;
+  padding-left: 9px;
+  border-left: 3px solid var(--good);
+}
+.plan-story > li[data-side="opponents"] {
+  border-color: var(--bad);
+}
+.plan-story > .plan-end {
+  border-color: var(--line);
+}
+.plan-story b {
+  font-weight: 600;
+}
+.plan-note {
+  display: block;
+  color: var(--muted);
+}
+.plan-note b {
+  color: var(--text);
+}
+.plan-hit {
+  display: grid;
+  grid-template-columns: minmax(70px, 130px) minmax(50px, 150px) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 2px;
+}
+.plan-hit > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.plan-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.plan-lead select {
+  flex: 1;
+}
+.plan-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* How it ends */
+.plan-odds {
+  position: sticky;
+  top: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--subtle);
+}
+.plan-odds dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  margin: 8px 0 12px;
+}
+.plan-odds dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+.plan-team + .plan-team {
+  margin-top: 12px;
+}
+.plan-team-head {
+  display: flex;
+  justify-content: space-between;
+}
+.plan-mon {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.plan-mon img {
+  width: 48px;
+  height: 40px;
+  margin: -12px -4px -2px;
+}
+.plan-mon > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 6px;
+}
+.plan-mon .hp-track {
+  grid-column: 1/-1;
+  height: 4px;
+}
+.plan-mon span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-mon > b {
+  font-size: 12px;
+  text-align: right;
+}
+.plan-mon[data-down="true"] :is(img, span) {
+  opacity: 0.5;
+}
+.plan-fine {
+  display: block;
+  margin-top: 12px;
+}
+
+@container (max-width: 820px) {
+  .plan-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-odds {
+    position: static;
+  }
+}
+@container (max-width: 520px) {
+  .plan-turn {
+    padding: 10px;
+  }
+  .plan-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-luck {
+    margin-left: 0;
+  }
+  .plan-hit {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .plan-hit > small {
+    text-align: right;
+  }
+}
+@media (max-width: 650px) {
+  .views {
+    order: 2;
+  }
+}

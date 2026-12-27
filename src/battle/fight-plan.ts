@@ -1,0 +1,80 @@
+import { ApiError, object } from "../api.ts";
+import type { Act, FightPlan, Luck, Result, TurnPlan } from "./fight.ts";
+import type { Who } from "./turn.ts";
+
+// Plans from outside: the API, and ones this browser kept. Both teams go by key, which is a
+// member ID for the party and a place for opponents. A place can be a number or a string.
+export const lucks: Luck[] = ["worst", "average", "best"];
+export const results: Result[] = ["low", "average", "high", "crit", "miss", "works"];
+export const longest = 50;
+type Known = { party: string[]; opponents: number };
+
+export function readFightPlan(input: unknown, known: Known): FightPlan {
+  object(input, ["luck", "leads", "turns"]);
+  const { luck, leads, turns = [] } = input;
+  const bad = (text: string): never => {
+    throw new ApiError(text, 422);
+  };
+  const key = (side: Who, value: unknown): string => {
+    const text = typeof value === "number" ? String(value) : value;
+    const found = typeof text === "string" && (side === "party" ? known.party.includes(text) : /^\d$/.test(text) && Number(text) < known.opponents);
+    return found ? (text as string) : bad(side === "party" ? "Unknown party member in the plan." : "Unknown opponent in the plan.");
+  };
+  function lists(value: unknown, most: number) {
+    if (value === undefined) return;
+    object(value, ["party", "opponents"]);
+    const read = (side: Who) => {
+      const list = value[side];
+      if (list === undefined) return;
+      if (!Array.isArray(list) || list.length > most) return bad("Expected a short list of Pokémon.");
+      const keys = list.map((k) => key(side, k));
+      return new Set(keys).size === keys.length ? keys : bad("A Pokémon is listed twice.");
+    };
+    const party = read("party"),
+      opponents = read("opponents");
+    return { ...(party && { party }), ...(opponents && { opponents }) };
+  }
+  function acts(side: Who, value: unknown) {
+    object(value, Object.keys(Object(value)));
+    const foes: Who = side === "party" ? "opponents" : "party";
+    return Object.fromEntries(
+      Object.entries(value).map(([who, asked]): [string, Act] => {
+        object(asked, ["move", "switch", "item", "target", "result", "to"]);
+        const { move, item, result } = asked;
+        for (const text of [move, item]) if (text != null && !(typeof text === "string" && text && text.length <= 120)) bad("Invalid move or item.");
+        if (item === null) bad("Invalid move or item.");
+        if ([move, asked.switch, item].filter((x) => x !== undefined).length > 1) bad("A Pokémon does one thing each turn: a move, a switch or an item.");
+        if (result !== undefined && !results.includes(result as Result)) bad("Unknown result.");
+        // Whoever the move brings in can be on either side: its own for U-turn, the other for Roar.
+        const to = asked.to === undefined ? undefined : key(known.party.includes(asked.to as string) ? "party" : "opponents", asked.to);
+        return [
+          key(side, who),
+          {
+            ...(move !== undefined && { move: move as string | null }),
+            ...(asked.switch !== undefined && { switch: key(side, asked.switch) }),
+            ...(item !== undefined && { item: item as string }),
+            ...(asked.target !== undefined && { target: key(foes, asked.target) }),
+            ...(result !== undefined && { result: result as Result }),
+            ...(to !== undefined && { to }),
+          },
+        ];
+      }),
+    );
+  }
+  if (luck !== undefined && !lucks.includes(luck as Luck)) bad("Luck is worst, average or best.");
+  if (!Array.isArray(turns) || turns.length > longest) return bad(`Expected up to ${longest} turns.`);
+  const order = lists(leads, 6);
+  return {
+    ...(luck !== undefined && { luck: luck as Luck }),
+    ...(order && { leads: order }),
+    turns: turns.map((turn: unknown): TurnPlan => {
+      object(turn, ["party", "opponents", "next"]);
+      const next = lists(turn.next, 2);
+      return {
+        ...(turn.party !== undefined && { party: acts("party", turn.party) }),
+        ...(turn.opponents !== undefined && { opponents: acts("opponents", turn.opponents) }),
+        ...(next && { next }),
+      };
+    }),
+  };
+}

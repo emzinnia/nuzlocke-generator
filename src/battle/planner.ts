@@ -1,0 +1,466 @@
+import { moveInfo, hitRange, moveReach, type Combatant } from "../red/battle.ts";
+import { moveID } from "../move-catalog.ts";
+import { signed } from "./stages.ts";
+import { boostStats, statuses, type FieldState } from "./conditions.ts";
+import { across, supported, type Out, type Who } from "./turn.ts";
+import { bag, effectOf, guards, names, pivots, pushes } from "./effects.ts";
+import { choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Played, type Result, type Scene, type Step } from "./fight.ts";
+import { keepPlans, keptPlans, type KeptPlan } from "./kept-plans.ts";
+import { longest, lucks } from "./fight-plan.ts";
+import type { Run } from "../run.ts";
+import { called, el, icon, range } from "./parts.ts";
+import "./planner.css";
+
+type Teams = Record<Who, Combatant[]>;
+const sides = ["party", "opponents"] as const;
+const tries = 500;
+const luckNames = { worst: "Worst", average: "Average", best: "Best" };
+const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : share < 1 && share > 0.99 ? ">99%" : Math.round(share * 100) + "%");
+
+// The turn-by-turn view of a fight: a list of turns to fill in, and how often the plan works.
+export function planner() {
+  const root = el("section", "", "planner");
+  root.ariaLabel = "Fight planner";
+  const bar = el("div", "", "plan-bar"),
+    list = el("ol", "", "plan-turns"),
+    aside = el("aside", "", "plan-odds");
+  aside.ariaLabel = "After the plan";
+  const body = el("div", "", "plan-body");
+  body.append(list, aside);
+  root.append(bar, body);
+
+  let teams: Teams = { party: [], opponents: [] },
+    field: FieldState = {},
+    where = ["", ""] as [run: string, fight: string],
+    plans: KeptPlan[] = [],
+    current = 0,
+    odds: Odds | undefined,
+    counting = 0;
+  const plan = () => plans[current];
+  const blank = (name = "Plan 1"): KeptPlan => ({ name, luck: "average", turns: [{}] });
+  function update(change: (next: KeptPlan) => void) {
+    const next = structuredClone(plan());
+    change(next);
+    plans[current] = next;
+    // A first turn left as it was says nothing yet.
+    keepPlans(...where, plans.length === 1 && !next.leads && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
+    paint();
+  }
+  const button = (label: string, className: string, press: () => void) => {
+    const node = el("button", label, className);
+    node.type = "button";
+    node.onclick = press;
+    return node;
+  };
+  const mon = (side: Who, i: number) => teams[side][i];
+  const who = (side: Who, i: number) => (side === "opponents" ? "Their " : "") + called(mon(side, i));
+
+  function paintBar() {
+    const tabs = el("div", "", "plan-tabs");
+    tabs.role = "group";
+    tabs.ariaLabel = "Plans";
+    for (const [i, p] of plans.entries()) {
+      const tab = button(p.name, "", () => {
+        current = i;
+        paint();
+      });
+      tab.ariaPressed = String(i === current);
+      tab.dataset.control = "plan" + i;
+      tabs.append(tab);
+    }
+    const copy = button("Copy plan", "text", () => {
+      const used = new Set(plans.map((p) => p.name));
+      let n = 1;
+      while (used.has("Plan " + n)) n++;
+      plans.push({ ...structuredClone(plan()), name: "Plan " + n });
+      current = plans.length - 1;
+      update(() => {});
+    });
+    copy.dataset.control = "copy";
+    copy.disabled = plans.length > 7;
+    const remove = button(plans.length > 1 ? "Delete plan" : "Clear plan", "text", () => {
+      plans.splice(current, 1);
+      if (!plans.length) plans.push(blank());
+      current = Math.min(current, plans.length - 1);
+      update(() => {});
+    });
+    remove.dataset.control = "remove";
+    const rolls = el("div", "", "plan-luck");
+    rolls.role = "group";
+    rolls.ariaLabel = "Rolls";
+    rolls.append(el("small", "Your rolls"));
+    for (const luck of lucks) {
+      const pick = button(luckNames[luck], "", () => update((p) => void (p.luck = luck)));
+      pick.ariaPressed = String((plan().luck ?? "average") === luck);
+      pick.dataset.control = luck;
+      rolls.append(pick);
+    }
+    bar.replaceChildren(tabs, copy, remove, rolls);
+  }
+
+  // A select that keeps its place when the page is redrawn.
+  function picker(label: string, control: string, groups: [string, [value: string, text: string][]][], value: string, pick: (value: string) => void) {
+    const select = el("select");
+    select.ariaLabel = label;
+    select.dataset.control = control;
+    for (const [name, options] of groups) {
+      const items = options.map(([v, text]) => new Option(text, v));
+      if (!name) select.append(...items);
+      else if (items.length) {
+        const group = el("optgroup");
+        group.label = name;
+        group.append(...items);
+        select.append(group);
+      }
+    }
+    select.value = value;
+    select.onchange = () => pick(select.value);
+    return select;
+  }
+  const listed = (side: Who, places: number[]): [string, string][] => places.map((i) => [keyOf(teams, side, i), called(mon(side, i))]);
+  function health(now: number, max: number, before = now) {
+    const track = el("div", "", "hp-track");
+    const share = (n: number) => (n * 100) / max + "%";
+    const left = el("i", "", "left"),
+      lost = el("i", "", "lost");
+    left.style.width = share(Math.min(now, before));
+    lost.style.width = share(Math.max(0, before - now));
+    track.dataset.level = now * 5 <= max ? "low" : now * 2 <= max ? "half" : "high";
+    track.append(left, lost);
+    return track;
+  }
+  function pills(scene: Scene, side: Who, i: number) {
+    const b = scene[side][i];
+    const marks = [
+      b.status && statuses[b.status],
+      ...boostStats.map((s) => b.boosts[s] && signed(b.boosts[s]) + " " + (mon(side, i).rules.gen === 1 && s === "SpA" ? "Spc" : s)),
+      b.decoy && "Substitute",
+      b.seeded && "Leech Seed",
+      b.spent && mon(side, i).details?.item && "Item used",
+    ].filter(Boolean) as string[];
+    const row = el("div", "", "plan-pills");
+    row.append(...marks.map((m) => el("small", m)));
+    row.hidden = !marks.length;
+    return row;
+  }
+
+  // One Pokémon's turn: how it stands, what it does and how that goes.
+  function actor(n: number, played: Played, side: Who, i: number) {
+    const { before: scene } = played;
+    const id = keyOf(teams, side, i),
+      foes = across(side);
+    const asked = plan().turns[n][side]?.[id] ?? {};
+    const step = played.steps.find((s) => s.side === side && s.mon === i);
+    const { hp, max } = scene[side][i];
+    const card = el("div", "", "plan-actor");
+    card.dataset.side = side;
+    const text = el("div", "", "plan-who");
+    text.append(el("strong", called(mon(side, i))), el("small", `${hp}/${max} HP`));
+    card.append(icon(mon(side, i)), text, health(hp, max), pills(scene, side, i));
+
+    const give = (next: Act | undefined) =>
+      update((p) => {
+        const turn = (p.turns[n][side] ??= {});
+        if (next && Object.keys(next).length) turn[id] = next;
+        else delete turn[id];
+        if (!Object.keys(turn).length) delete p.turns[n][side];
+      });
+    const control = (part: string) => [n, side, id, part].join();
+    const can = choices(teams, scene, side, i);
+    // What each move would do to the one it's aimed at, as things stand.
+    const wanted = placeOf(teams, foes, asked.target);
+    const slots = scene.out[foes].flatMap((j, slot) => (j === null ? [] : [slot]));
+    const slot = Math.max(0, scene.out[foes].indexOf(wanted)),
+      aim = slots.includes(slot) ? slot : slots[0];
+    const out = Object.fromEntries(sides.map((s) => [s, scene.out[s].map((j) => (j === null ? undefined : posed(mon(s, j), scene[s][j])))])) as unknown as Out;
+    const from = { side, slot: scene.out[side].indexOf(i) };
+    const label = (name: string) => {
+      const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, supported(scene.field, out, from, { side: foes, slot: aim }));
+      return hit ? `${name} · ${range(hit)}` : name;
+    };
+    const known = asked.move && !can.held && !can.moves.some((m) => moveID(m) === moveID(asked.move!)) ? [asked.move] : [];
+    const auto = step?.kind === "move" && asked.move === undefined && !asked.switch && !asked.item ? step.name : null;
+    const value = can.held ? "" : asked.switch !== undefined ? "s:" + asked.switch : asked.item ? "i:" + asked.item : asked.move === null ? "none" : asked.move ? "m:" + (can.moves.find((m) => moveID(m) === moveID(asked.move!)) ?? asked.move) : "";
+    const what = picker(
+      `Turn ${n + 1}: what ${who(side, i)} does`,
+      control("act"),
+      can.held
+        ? [["", [["", can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
+        : [
+            ["", [["", "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
+            ["Moves", [...can.moves, ...known].map((m): [string, string] => ["m:" + m, label(m)])],
+            ["Switch to", listed(side, can.switches).map(([key, name]): [string, string] => ["s:" + key, name])],
+            ["Use an item", Object.keys(bag(mon(side, i).rules.gen)).map((name): [string, string] => ["i:" + name, name])],
+          ],
+      value,
+      (v) => {
+        const target = asked.target !== undefined ? { target: asked.target } : {};
+        give(v === "none" ? { move: null } : v.startsWith("m:") ? { move: v.slice(2), ...target } : v.startsWith("s:") ? { switch: v.slice(2) } : v.startsWith("i:") ? { item: v.slice(2) } : target);
+      },
+    );
+    what.disabled = can.held;
+    const controls = el("div", "", "plan-controls");
+    controls.append(what);
+    const { rules } = mon(side, i);
+    const name = step?.kind === "move" ? step.name : null;
+    if (name) {
+      const id = moveID(name),
+        effect = effectOf(name),
+        info = moveInfo(name, rules),
+        damaging = !!info && info.kind !== "Status";
+      if (slots.length > 1 && !can.held && moveReach(name, rules).reach === "one" && !effect.at) {
+        const row = el("div", "", "aim");
+        for (const j of slots.map((s) => scene.out[foes][s]!)) {
+          const at = keyOf(teams, foes, j);
+          const target = button("", "", () => give({ ...asked, target: at }));
+          target.ariaLabel = `${who(side, i)} targets ${who(foes, j)}`;
+          target.dataset.tooltip = "";
+          target.dataset.control = control("at" + at);
+          target.ariaPressed = String(step!.target === null ? j === scene.out[foes][aim] : step!.target === j);
+          target.append(icon(mon(foes, j)));
+          row.append(target);
+        }
+        controls.append(row);
+      }
+      // How it goes. Only what could happen to this move is offered.
+      const status = scene[side][i].status;
+      const unlikely =
+        status === "slp" ? "Wakes up" : status === "frz" ? "Thaws out" : guards.includes(id) && scene[side][i].guarded ? "Works again" : info?.kind === "OHKO" ? "Hits (30%)" : step!.extra ? `${step!.extra.text} (${step!.extra.chance}%)` : "";
+      const results: [string, string][] = [
+        ["", damaging ? `${luckNames[plan().luck ?? "average"]} roll` : "Goes as usual"],
+        ...(damaging ? ([["low", "Lowest roll"], ["average", "Average roll"], ["high", "Highest roll"], ["crit", "Critical hit"]] as [string, string][]) : []),
+        ...(effect.at === "self" ? [] : ([["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]] as [string, string][])),
+        ...(unlikely || asked.result === "works" ? ([["works", unlikely || "Works"]] as [string, string][]) : []),
+      ];
+      if (results.length > 1)
+        controls.append(picker(`Turn ${n + 1}: how ${who(side, i)}’s move goes`, control("result"), [["", results]], asked.result ?? "", (v) => {
+          const { result: _, ...rest } = asked;
+          give(v ? { ...rest, result: v as Result } : rest);
+        }));
+      const swaps = pivots.includes(id) ? side : pushes.includes(id) ? foes : undefined;
+      if (swaps) {
+        const able = choices(teams, scene, swaps, scene.out[swaps].find((x) => x !== null)!).switches;
+        if (able.length) controls.append(picker(`Turn ${n + 1}: who ${name} brings in`, control("to"), [["Brings in", listed(swaps, able)]], able.some((j) => keyOf(teams, swaps, j) === asked.to) ? asked.to! : keyOf(teams, swaps, able[0]), (to) => give({ ...asked, to })));
+      }
+    }
+    card.append(controls);
+    return card;
+  }
+
+  const sentence = (note: Note) => {
+    const line = el("span", "", "plan-note");
+    if (note.side) line.append(el("b", who(note.side, note.mon!)), " " + note.text);
+    else line.textContent = note.text;
+    return line;
+  };
+  function told(step: Step) {
+    const line = el("li");
+    line.dataset.side = step.side;
+    const head = el("div");
+    const verb = step.kind === "switch" ? "switches out" : step.kind === "item" ? "gets " + step.name : step.name ? "uses " + step.name : step.notes.length ? "" : "does nothing";
+    // One that's stopped says why in its notes.
+    const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses )/.test(n.text));
+    if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
+    for (const s of step.strikes) {
+      const hit = el("div", "", "plan-hit");
+      const took = s.max ? `${s.before} → ${s.after} HP` : "no effect";
+      hit.append(el("span", who(s.side, s.mon)), health(s.after, s.hp, s.before), el("span", took));
+      if (s.max) hit.append(el("small", [`${range(s)}`, s.crit ? "critical" : null, s.chance > 0 ? `${percent(s.chance)} to KO` : null].filter(Boolean).join(" · ")));
+      head.append(hit);
+    }
+    line.append(head, ...step.notes.map(sentence));
+    return line;
+  }
+  function conditionsOf({ field: f, clocks }: Scene) {
+    const left = (key: string) => (clocks[key] ? ` ${clocks[key]}` : "");
+    return [
+      f.weather && f.weather + left("weather"),
+      f.terrain && f.terrain + " Terrain" + left("terrain"),
+      f.trickRoom && "Trick Room" + left("trickRoom"),
+      f.gravity && "Gravity" + left("gravity"),
+      ...sides.flatMap((side) =>
+        Object.entries(f[side] ?? {}).flatMap(([part, on]) => (on && names[part] ? [`${names[part]}${typeof on === "number" && on > 1 ? " ×" + on : ""}${left(side + "." + part)} (${side === "party" ? "yours" : "theirs"})`] : [])),
+      ),
+    ].filter(Boolean) as string[];
+  }
+
+  function paintTurn(n: number, played: Played) {
+    const card = el("li", "", "plan-turn");
+    const head = el("div", "", "plan-head");
+    head.append(el("h3", "Turn " + played.turn), el("small", conditionsOf(played.before).join(" · ")));
+    const drop = button("", "close", () => update((p) => void p.turns.splice(n, 1)));
+    drop.ariaLabel = "Remove turn " + played.turn;
+    drop.dataset.tooltip = "";
+    drop.hidden = plan().turns.length < 2;
+    head.append(drop);
+    const pair = el("div", "", "plan-pair");
+    for (const side of sides) {
+      const column = el("div");
+      column.append(...played.before.out[side].flatMap((i) => (i === null ? [] : [actor(n, played, side, i)])));
+      pair.append(column);
+    }
+    const story = el("ol", "", "plan-story");
+    story.ariaLabel = "What happens in turn " + played.turn;
+    story.append(...played.steps.filter((s) => s.kind !== "none" || s.notes.length).map(told));
+    if (played.end.length) {
+      const end = el("li", "", "plan-end");
+      end.append(...played.end.map(sentence));
+      story.append(end);
+    }
+    card.append(head, pair, story);
+    // Who came in for the fallen can be someone else.
+    for (const side of sides) {
+      const came = played.end.filter((x) => x.side === side && x.text === "comes in").map((x) => x.mon!);
+      if (!came.length) continue;
+      const free = teams[side].flatMap((_, i) => (played.after[side][i].hp > 0 && !played.after.out[side].includes(i) ? [i] : []));
+      if (!free.length) continue;
+      const row = el("div", "", "plan-next");
+      row.append(el("small", side === "party" ? "You send in" : "They send in"));
+      came.forEach((i, at) => {
+        row.append(picker(`After turn ${played.turn}: who comes in for ${side === "party" ? "you" : "them"}`, [n, side, "next", at].join(), [["", listed(side, [i, ...free].sort((a, b) => a - b))]], keyOf(teams, side, i), (key) =>
+          update((p) => {
+            const next = came.map((j) => keyOf(teams, side, j));
+            next[at] = key;
+            p.turns[n].next = { ...p.turns[n].next, [side]: next };
+          }),
+        ));
+      });
+      card.append(row);
+    }
+    return card;
+  }
+  function paintLeads(fight: Fight) {
+    const card = el("li", "", "plan-turn plan-leads");
+    const head = el("div", "", "plan-head");
+    head.append(el("h3", "Leads"));
+    const pair = el("div", "", "plan-pair");
+    const first = fight.turns[0]?.before.out;
+    for (const side of sides) {
+      const column = el("div");
+      const out = (first?.[side] ?? []).filter((i): i is number => i !== null);
+      out.forEach((i, at) => {
+        const others = teams[side].map((_, j) => j);
+        const row = el("div", "", "plan-lead");
+        row.append(icon(mon(side, i)), picker((side === "party" ? "Your lead" : "Their lead") + (out.length > 1 ? " " + (at + 1) : ""), ["lead", side, at].join(), [["", listed(side, others)]], keyOf(teams, side, i), (key) =>
+          update((p) => {
+            const next = out.map((j) => keyOf(teams, side, j));
+            // Picking the other one out trades places.
+            const twin = next.indexOf(key);
+            if (twin >= 0) next[twin] = next[at];
+            next[at] = key;
+            p.leads = { ...p.leads, [side]: next };
+          }),
+        ));
+        column.append(row);
+      });
+      pair.append(column);
+    }
+    card.append(head, pair);
+    if (fight.start.length) {
+      const story = el("div", "", "plan-story");
+      story.append(...fight.start.map(sentence));
+      card.append(story);
+    }
+    return card;
+  }
+
+  function paintAside(fight: Fight) {
+    const last = fight.turns.at(-1)?.after;
+    aside.replaceChildren(el("h3", "After " + (fight.turns.length === 1 ? "turn 1" : `${fight.turns.length} turns`)));
+    if (!last) return;
+    const sums = el("dl");
+    const line = (label: string, share?: number) => sums.append(el("dt", label), el("dd", share === undefined ? "…" : percent(share)));
+    line("Nobody of yours faints", odds?.unhurt);
+    line("You’ve won", odds?.won);
+    line("You’ve lost", odds?.lost);
+    aside.append(sums);
+    for (const side of sides) {
+      const group = el("div", "", "plan-team");
+      group.role = "group";
+      group.ariaLabel = side === "party" ? "Your party after the plan" : "Their team after the plan";
+      group.append(el("div", "", "plan-team-head"));
+      group.firstElementChild!.append(el("small", side === "party" ? "Your party" : "Opponents"), el("small", "Faints"));
+      teams[side].forEach((m, i) => {
+        const { hp, max } = last[side][i];
+        const row = el("div", "", "plan-mon");
+        row.dataset.down = String(hp <= 0);
+        const label = el("div");
+        label.append(el("span", called(m)), el("small", hp ? `${hp}/${max}` : "Fainted"), health(hp, max));
+        row.append(icon(m), label, el("b", odds ? percent(odds[side][i]) : "…"));
+        group.append(row);
+      });
+      aside.append(group);
+    }
+    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${odds?.tries ?? tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there uses its strongest attack.`, "plan-fine"));
+  }
+  // Counted in short bursts, so typing and scrolling never wait for it.
+  function count(fight: Fight) {
+    const mine = ++counting;
+    odds = undefined;
+    paintAside(fight);
+    const run = tally(teams, field, plan(), tries);
+    const next = () => {
+      if (mine !== counting || !root.isConnected || root.hidden) return;
+      const until = performance.now() + 12;
+      let done: boolean | undefined;
+      do {
+        const { value, done: over } = run.next();
+        done = over;
+        if (value) odds = value;
+      } while (!done && performance.now() < until);
+      if (!done) return void setTimeout(next);
+      paintAside(fight);
+    };
+    setTimeout(next, 60);
+  }
+
+  function paint() {
+    const active = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".planner [data-control]")?.dataset.control;
+    root.classList.toggle("empty", !teams.party.length);
+    if (!teams.party.length || !teams.opponents.length) {
+      counting++;
+      bar.replaceChildren();
+      aside.replaceChildren();
+      list.replaceChildren(el("li", "Add a Pokémon to your party to plan this fight.", "plan-none"));
+      return;
+    }
+    const fight = playFight(teams, field, plan());
+    paintBar();
+    const end = el("li", "", "plan-foot");
+    if (fight.over) end.append(el("strong", { party: "Every opponent has fainted.", opponents: "Your whole party has fainted.", nobody: "Everyone has fainted." }[fight.over]));
+    const unused = plan().turns.length - fight.turns.length;
+    if (unused) {
+      end.append(button(unused === 1 ? "Remove 1 turn after the end" : `Remove ${unused} turns after the end`, "text", () => update((p) => void p.turns.splice(fight.turns.length))));
+    }
+    if (!fight.over && plan().turns.length < longest) {
+      const more = button("Add turn " + (plan().turns.length + 1), "primary", () => {
+        update((p) => void p.turns.push({}));
+        list.querySelector<HTMLElement>(".plan-turn:nth-last-child(2)")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      });
+      more.dataset.control = "more";
+      end.append(more);
+    }
+    list.replaceChildren(paintLeads(fight), ...fight.turns.map((t, n) => paintTurn(n, t)), end);
+    if (active) root.querySelector<HTMLElement>(`[data-control="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    count(fight);
+  }
+  return {
+    root,
+    // Draw the fight between these teams. Each fight has its own plans.
+    show(next: Teams, conditions: FieldState, { id: run, members }: Pick<Run, "id" | "members">, fight: string) {
+      teams = next;
+      field = conditions;
+      if (run !== where[0] || fight !== where[1]) {
+        where = [run, fight];
+        // Someone boxed for now stays in the plan, and is passed over until they're back.
+        plans = keptPlans(run, fight, { party: members.map((m) => m.id), opponents: 6 });
+        if (!plans.length) plans = [blank()];
+        current = 0;
+      }
+      paint();
+    },
+    // Read what's kept again the next time it's shown.
+    forget: () => void (where = ["", ""]),
+    stop: () => void counting++,
+  };
+}

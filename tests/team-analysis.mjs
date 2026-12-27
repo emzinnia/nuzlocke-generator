@@ -363,3 +363,62 @@ test("Setup moves raise stages from the move list, and the disclaimer links to a
   assert.match(body, /Cynthia[\s\S]*Lucario Lv\. 60/);
   assert.doesNotMatch(body, /Secret/);
 });
+
+test("A fight is planned turn by turn, with odds, and kept for next time", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum" });
+    api.command({ action: "add", species: "Garchomp", level: 62, details: { move1: "Swords Dance", move2: "Earthquake" } });
+    api.command({ action: "add", species: "Starmie", level: 60, details: { move1: "Surf" } });
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  assert.ok(await panel.locator(".corner").first().isHidden());
+  const turns = panel.locator(".plan-turn:not(.plan-leads)");
+  const does = (n, who) => panel.getByLabel(`Turn ${n}: what ${who} does`);
+  await does(1, "Garchomp").selectOption("m:Swords Dance");
+  await does(1, "Their Spiritomb").selectOption("none");
+  await panel.getByRole("button", { name: "Add turn 2" }).click();
+  assert.equal(await turns.count(), 2);
+  assert.match(await turns.nth(1).locator(".plan-pills").first().innerText(), /\+2 Atk/);
+  await does(2, "Garchomp").selectOption("m:Earthquake");
+  const quake = () => turns.nth(1).locator(".plan-story li").filter({ hasText: "uses Earthquake" }).locator(".plan-hit small").innerText();
+  const boosted = await quake();
+  // Changing the first turn changes the second, and the keyboard stays put.
+  await does(1, "Garchomp").focus();
+  await does(1, "Garchomp").selectOption("s:" + (await does(1, "Garchomp").locator("optgroup[label='Switch to'] option").getAttribute("value")).slice(2));
+  assert.ok(await does(1, "Garchomp").evaluate((el) => el === document.activeElement));
+  assert.equal(await does(2, "Garchomp").count(), 0);
+  assert.equal(await does(2, "Starmie").count(), 1);
+  await does(1, "Garchomp").selectOption("m:Swords Dance");
+  assert.equal(await quake(), boosted);
+  await panel.getByLabel("Turn 2: how Garchomp’s move goes").selectOption("miss");
+  assert.match(await turns.nth(1).innerText(), /isn’t hit/);
+  const odds = panel.locator(".plan-odds dd");
+  await p.waitForFunction(() => /%/.test(document.querySelector(".plan-odds dd")?.textContent ?? ""));
+  assert.equal(await odds.nth(1).innerText(), "0%");
+  // A copy is its own plan.
+  await panel.getByRole("button", { name: "Copy plan" }).click();
+  await panel.getByLabel("Turn 2: how Garchomp’s move goes").selectOption("crit");
+  assert.match(await turns.nth(1).innerText(), /critical/);
+  await panel.getByRole("button", { name: "Plan 1", exact: true }).click();
+  assert.match(await turns.nth(1).innerText(), /isn’t hit/);
+  const kept = await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia"));
+  assert.deepEqual(kept.map((k) => [k.name, k.turns.length]), [["Plan 1", 2], ["Plan 2", 2]]);
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.reload();
+  await synced(p);
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  assert.equal(await turns.count(), 2);
+  assert.equal(await panel.locator(".plan-tabs button").count(), 2);
+  await assert.rejects(p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", [{ name: "", turns: [] }])));
+  await p.evaluate(() => window.nuzlocke.v1.keepFightPlans("Cynthia", []));
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia")), []);
+});

@@ -1,0 +1,277 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadEngine } from "../src/battle/engine.ts";
+import { battleRules } from "../src/battle/generations.ts";
+import { combatant, damageOdds, hitRange, standing } from "../src/red/battle.ts";
+import { analysis } from "../src/api-analysis.ts";
+import { newRun } from "../src/api.ts";
+import { createRun } from "../src/library.ts";
+import { choices, oddsOf, playFight } from "../src/battle/fight.ts";
+
+await Promise.all(["red", "emerald", "platinum", "black", "sword", "scarlet", "radical-red"].map(loadEngine));
+const mon = (game, species, moves = "Splash", details = {}, { level = 50, ...tweak } = {}) =>
+  standing(combatant({ species, level, details: { ...Object.fromEntries([moves].flat().map((m, i) => ["move" + (i + 1), m])), ...details } }, false, battleRules(game)), tweak);
+const play = (party, opponents, turns, { field = {}, ...plan } = {}) => playFight({ party: [party].flat(), opponents: [opponents].flat() }, field, { turns, ...plan });
+const wait = { move: null };
+const still = { party: { 0: wait }, opponents: { 0: wait } };
+const mine = (act) => ({ party: { 0: act }, opponents: { 0: wait } });
+const said = (list) => list.map((n) => n.text).join("; ");
+const last = (fight) => fight.turns.at(-1).after;
+
+test("each turn starts from where the last one ended", () => {
+  const party = mon("platinum", "Garchomp", ["Swords Dance", "Dragon Claw"]),
+    foe = mon("platinum", "Snorlax");
+  const fight = play(party, foe, [mine({ move: "Swords Dance" }), mine({ move: "Dragon Claw", result: "low" }), mine({ move: "Dragon Claw", result: "high" })]);
+  assert.equal(fight.turns[0].after.party[0].boosts.Atk, 2);
+  const hit = hitRange(mon("platinum", "Garchomp", "Dragon Claw", {}, { boosts: { Atk: 2 } }), foe, "Dragon Claw");
+  const { max } = fight.turns[0].before.opponents[0];
+  assert.equal(fight.turns[1].after.opponents[0].hp, max - hit.min);
+  assert.equal(fight.turns[2].after.opponents[0].hp, Math.max(0, max - hit.min - hit.max));
+  assert.deepEqual(fight.turns[1].after, fight.turns[2].before);
+  // Playing it changes neither team, and gives the same fight again.
+  assert.equal(party.model.boosts.atk, 0);
+  assert.deepEqual(play(party, foe, [mine({ move: "Swords Dance" })]).turns, fight.turns.slice(0, 1));
+});
+
+test("the plan's luck sets every roll, and one action can differ", () => {
+  const [a, b] = [mon("platinum", "Garchomp", "Dragon Claw"), mon("platinum", "Lucario", "Aura Sphere")];
+  const [deal, take] = [hitRange(a, b, "Dragon Claw"), hitRange(b, a, "Aura Sphere")];
+  const dealt = (luck, act = {}) => play(a, b, [{ party: { 0: act } }], { luck }).turns[0].steps.map((s) => s.strikes[0]?.dealt);
+  assert.deepEqual(dealt("worst"), [deal.min, take.max]);
+  assert.deepEqual(dealt("best"), [deal.max, take.min]);
+  const [mid] = dealt("average");
+  assert.ok(mid > deal.min && mid < deal.max);
+  assert.deepEqual(dealt("worst", { result: "high" })[0], deal.max);
+  assert.deepEqual(dealt("worst", { result: "miss" })[0], undefined);
+  assert.ok(dealt("worst", { result: "crit" })[0] > deal.max);
+});
+
+test("a hit says how likely it was to knock out", () => {
+  const a = mon("platinum", "Garchomp", "Dragon Claw");
+  const full = mon("platinum", "Snorlax");
+  const hit = hitRange(a, full, "Dragon Claw");
+  const b = mon("platinum", "Snorlax", "Splash", {}, { hp: ((hit.min + hit.max) / 2 / hit.hp) * 100 });
+  const [strike] = play(a, b, [mine({ move: "Dragon Claw" })]).turns[0].steps[0].strikes;
+  const want = [...damageOdds(a, b, "Dragon Claw").odds].reduce((n, [d, p]) => n + (d >= strike.before ? p : 0), 0);
+  assert.ok(Math.abs(strike.chance - want) < 1e-9 && want > 0 && want < 1);
+});
+
+test("the fallen are replaced, in the order asked for", () => {
+  const party = [mon("platinum", "Garchomp", "Earthquake", {}, { level: 100 })],
+    foes = [mon("platinum", "Magnezone"), mon("platinum", "Lucario"), mon("platinum", "Probopass")];
+  const turn = mine({ move: "Earthquake" });
+  assert.deepEqual(play(party, foes, [turn]).turns[0].after.out.opponents, [1]);
+  const fight = play(party, foes, [{ ...turn, next: { opponents: ["2"] } }, { party: { 0: { move: "Earthquake" } } }, {}, {}, {}]);
+  assert.deepEqual(fight.turns[0].after.out.opponents, [2]);
+  assert.equal(fight.over, "party");
+  // Turns planned after the end aren't played.
+  assert.equal(fight.turns.length, 3);
+  assert.match(said(fight.turns[0].steps[0].notes), /faints/);
+  assert.match(said(fight.turns[0].steps[1].notes), /faints before moving/);
+});
+
+test("switching clears stat stages and walks into hazards", () => {
+  const party = [mon("platinum", "Lucario", "Swords Dance"), mon("platinum", "Charizard"), mon("platinum", "Snorlax", "Splash", { item: "Leftovers" })];
+  const field = { party: { stealthRock: true, spikes: 1 } };
+  const turns = [mine({ move: "Swords Dance" }), mine({ switch: "1" }), { party: { 1: { switch: "2" } }, opponents: { 0: wait } }, { party: { 2: { switch: "0" } }, opponents: { 0: wait } }];
+  const fight = play(party, mon("platinum", "Snorlax"), turns, { field });
+  const [, two, three, four] = fight.turns.map((t) => t.after.party);
+  assert.equal(two[1].hp, two[1].max - Math.floor(two[1].max / 2));
+  const { max } = three[2];
+  assert.equal(three[2].hp, max - Math.floor(max / 8) * 2 + Math.floor(max / 16));
+  assert.deepEqual(four[0].boosts, {});
+  // The one switching in takes the hit meant for the other.
+  const hit = play(party, mon("platinum", "Snorlax", "Body Slam"), [{ party: { 0: { switch: "2" } } }]);
+  assert.equal(hit.turns[0].steps[0].kind, "switch");
+  assert.equal(hit.turns[0].steps[1].strikes[0].mon, 2);
+});
+
+test("entering abilities work by themselves", () => {
+  const one = (ability, foe = {}, game = "platinum") => play(mon(game, "Gyarados", "Splash", { ability }), mon(game, "Snorlax", "Splash", foe), [still]);
+  assert.equal(last(one("Intimidate")).opponents[0].boosts.Atk, -1);
+  assert.deepEqual(last(one("Intimidate", { ability: "Clear Body" })).opponents[0].boosts, {});
+  assert.equal(last(one("Intimidate", { ability: "Defiant" }, "black")).opponents[0].boosts.Atk, 1);
+  assert.deepEqual(last(one("Intimidate", { ability: "Inner Focus" }, "scarlet")).opponents[0].boosts, {});
+  // For good until Gen VI, then five turns.
+  const rain = (game) => play(mon(game, "Pelipper", "Splash", { ability: "Drizzle" }), mon(game, "Snorlax"), Array(6).fill(still));
+  assert.equal(last(rain("platinum")).field.weather, "Rain");
+  assert.deepEqual(rain("sword").turns.map((t) => t.after.field.weather), ["Rain", "Rain", "Rain", "Rain", undefined, undefined]);
+});
+
+test("status takes its toll in each generation", () => {
+  const share = (game, status) => {
+    const { hp, max } = last(play(mon(game, "Snorlax"), mon(game, "Chansey", "Splash", {}, { status }), [still])).opponents[0];
+    return (max - hp) / max;
+  };
+  for (const [game, status, part] of [["red", "psn", 16], ["platinum", "brn", 8], ["sword", "brn", 16], ["platinum", "psn", 8]])
+    assert.ok(Math.abs(share(game, status) - 1 / part) < 0.005, game + status);
+  const toxic = play(mon("platinum", "Snorlax", "Toxic"), mon("platinum", "Blissey"), [mine({ move: "Toxic" }), still, still]);
+  const lost = toxic.turns.map((t) => t.before.opponents[0].hp - t.after.opponents[0].hp);
+  assert.deepEqual(lost, [1, 2, 3].map((n) => n * lost[0]));
+  const poison = (species, details) => last(play(mon("platinum", "Snorlax", "Toxic"), mon("platinum", species, "Splash", details), [mine({ move: "Toxic" })])).opponents[0].status;
+  assert.deepEqual([poison("Magnezone"), poison("Snorlax", { ability: "Immunity" }), poison("Snorlax", { item: "Lum Berry" }), poison("Snorlax")], [undefined, undefined, undefined, "tox"]);
+});
+
+test("sleep lasts as long as the luck says, and can be made to end", () => {
+  const spore = mon("platinum", "Breloom", "Spore"),
+    foe = mon("platinum", "Snorlax", "Body Slam");
+  const asleep = (luck, act) => play(spore, foe, [{ party: { 0: { move: "Spore" } }, opponents: { 0: { move: "Body Slam" } } }, ...Array(5).fill({ party: { 0: wait }, opponents: { 0: { move: "Body Slam", ...act } } })], { luck }).turns.filter((t) => t.steps.some((s) => /is asleep/.test(said(s.notes)))).length;
+  // One to four turns in Gen IV. The worst luck is the shortest on them.
+  assert.equal(asleep("worst"), 1);
+  assert.equal(asleep("best"), 4);
+  // It still loses the turn it was put to sleep.
+  assert.equal(asleep("best", { result: "works" }), 1);
+});
+
+test("an extra effect happens when the plan says so", () => {
+  const a = mon("platinum", "Charizard", "Flamethrower"),
+    b = mon("platinum", "Snorlax");
+  const burned = (result) => last(play(a, b, [mine({ move: "Flamethrower", result })])).opponents[0].status;
+  assert.deepEqual([burned(), burned("works")], [undefined, "brn"]);
+  assert.deepEqual(play(a, b, [mine({ move: "Flamethrower" })]).turns[0].steps[0].extra, { chance: 10, text: "Burned" });
+  const slide = (result) => play(mon("platinum", "Aerodactyl", "Rock Slide"), mon("platinum", "Snorlax", "Body Slam"), [{ party: { 0: { result } } }]).turns[0].steps[1];
+  assert.equal(slide().strikes.length, 1);
+  assert.match(said(slide("works").notes), /flinches/);
+});
+
+test("Protect, Substitute, Focus Sash and recovery", () => {
+  const foe = mon("platinum", "Lucario", "Aura Sphere");
+  const guard = play(mon("platinum", "Snorlax", "Protect"), foe, [{ party: { 0: { move: "Protect" } } }, { party: { 0: { move: "Protect" } } }]);
+  assert.equal(guard.turns[0].after.party[0].hp, guard.turns[0].after.party[0].max);
+  assert.match(said(guard.turns[1].steps[0].notes), /twice in a row/);
+  assert.ok(last(guard).party[0].hp < last(guard).party[0].max);
+  const sub = play(mon("platinum", "Crobat", "Substitute"), foe, [{ party: { 0: { move: "Substitute" } } }]);
+  const { hp, max } = last(sub).party[0];
+  assert.equal(hp, max - Math.floor(max / 4));
+  const sash = play(mon("platinum", "Weavile", "Splash", { item: "Focus Sash" }), mon("platinum", "Lucario", "Aura Sphere", {}, { level: 100 }), [{}, {}]);
+  assert.deepEqual([sash.turns[0].after.party[0].hp, sash.over], [1, "opponents"]);
+  const recover = play(mon("platinum", "Starmie", "Recover", {}, { hp: 40 }), mon("platinum", "Snorlax"), [mine({ move: "Recover" })]);
+  const healed = last(recover).party[0];
+  assert.ok(Math.abs(healed.hp / healed.max - 0.9) < 0.01);
+  const potion = play(mon("platinum", "Snorlax", "Splash", {}, { hp: 10, status: "par" }), mon("platinum", "Snorlax"), [mine({ item: "Full Restore" })]);
+  assert.deepEqual([last(potion).party[0].hp, last(potion).party[0].status], [last(potion).party[0].max, undefined]);
+});
+
+test("drain, recoil and held items", () => {
+  const wall = mon("platinum", "Snorlax");
+  const after = (mine_, move, foe = wall) => {
+    const fight = play(mine_, foe, [mine({ move, result: "average" })]);
+    const [strike] = fight.turns[0].steps.find((s) => s.side === "party").strikes;
+    return { ...last(fight).party[0], dealt: strike.dealt, foe: last(fight).opponents[0] };
+  };
+  const recoil = after(mon("platinum", "Staraptor", "Brave Bird"), "Brave Bird");
+  assert.equal(recoil.max - recoil.hp, Math.floor(recoil.dealt / 3));
+  const orb = after(mon("platinum", "Garchomp", "Dragon Claw", { item: "Life Orb" }), "Dragon Claw");
+  assert.equal(orb.max - orb.hp, Math.floor(orb.max / 10));
+  const drain = after(mon("platinum", "Venusaur", "Giga Drain", {}, { hp: 20 }), "Giga Drain");
+  assert.equal(drain.hp - Math.round(drain.max * 0.2), Math.floor(drain.dealt / 2));
+  assert.equal(after(mon("sword", "Lucario", "Knock Off"), "Knock Off", mon("sword", "Snorlax", "Splash", { item: "Eviolite" })).foe.spent, true);
+  const berry = after(mon("platinum", "Garchomp", "Dragon Claw"), "Dragon Claw", mon("platinum", "Snorlax", "Splash", { item: "Sitrus Berry" }, { hp: 55 }));
+  assert.equal(berry.foe.hp, Math.round(berry.foe.max * 0.55) - berry.dealt + Math.floor(berry.foe.max / 4));
+});
+
+test("a Choice item, a charging move and a recharge leave one thing to do", () => {
+  const teams = (item, moves) => ({ party: [mon("platinum", "Garchomp", moves, { item })], opponents: [mon("platinum", "Steelix")] });
+  const banded = teams("Choice Band", ["Dragon Claw", "Earthquake"]);
+  const fight = playFight(banded, {}, { turns: [mine({ move: "Dragon Claw" }), mine({ move: "Earthquake" })] });
+  assert.equal(fight.turns[1].steps[0].name, "Dragon Claw");
+  assert.deepEqual(choices(banded, fight.turns[0].after, "party", 0).moves, ["Dragon Claw"]);
+  const dig = play(mon("platinum", "Garchomp", ["Dig", "Dragon Claw"]), mon("platinum", "Blissey", "Hyper Beam"), [{ party: { 0: { move: "Dig" } } }, { party: { 0: { move: "Dragon Claw" } } }]);
+  assert.match(said(dig.turns[0].steps[1].notes), /out of reach/);
+  assert.equal(dig.turns[1].steps[0].name, "Dig");
+  assert.ok(dig.turns[1].steps[0].strikes[0].dealt > 0);
+  const beam = play(mon("platinum", "Snorlax", "Hyper Beam"), mon("platinum", "Steelix"), [mine({ move: "Hyper Beam" }), mine({ move: "Hyper Beam" })]);
+  assert.match(said(beam.turns[1].steps[0].notes), /recharge/);
+});
+
+test("U-turn and Roar bring out who the plan names", () => {
+  const party = [mon("platinum", "Scizor", ["U-turn", "Roar"]), mon("platinum", "Snorlax"), mon("platinum", "Starmie")],
+    foes = [mon("platinum", "Blissey"), mon("platinum", "Snorlax"), mon("platinum", "Gengar")];
+  const out = (act) => last(play(party, foes, [mine(act)])).out;
+  assert.deepEqual(out({ move: "U-turn" }), { party: [1], opponents: [0] });
+  assert.deepEqual(out({ move: "U-turn", to: "2" }), { party: [2], opponents: [0] });
+  assert.deepEqual(out({ move: "Roar", to: "2" }), { party: [0], opponents: [2] });
+});
+
+test("field moves last their time and hit those who come in later", () => {
+  const party = mon("platinum", "Bronzong", ["Trick Room", "Stealth Rock", "Reflect"]);
+  const foes = [mon("platinum", "Crobat", "Air Slash"), mon("platinum", "Charizard")];
+  const fight = play(party, foes, [mine({ move: "Trick Room" }), mine({ move: "Stealth Rock" }), mine({ move: "Reflect" }), { party: { 0: wait }, opponents: { 0: { switch: "1" } } }, still, still]);
+  assert.deepEqual(fight.turns.map((t) => !!t.after.field.trickRoom), [true, true, true, true, false, false]);
+  const { hp, max } = fight.turns[3].after.opponents[1];
+  assert.equal(max - hp, Math.floor(max / 2));
+  assert.equal(fight.turns[3].after.clocks["party.reflect"], 3);
+  // The slow one goes first while it lasts.
+  const order = play(party, foes, [mine({ move: "Trick Room" }), {}]);
+  assert.equal(order.turns[1].steps[0].side, "party");
+});
+
+test("doubles keep two out, turn onto whoever is left, and honor partners", () => {
+  const field = { double: true };
+  const party = [mon("platinum", "Garchomp", ["Dragon Claw", "Earthquake"], {}, { level: 100 }), mon("platinum", "Clefable", ["Follow Me", "Helping Hand"]), mon("platinum", "Snorlax")];
+  const foes = [mon("platinum", "Lucario", "Aura Sphere"), mon("platinum", "Magnezone", "Thunderbolt"), mon("platinum", "Starmie", "Surf")];
+  const idle = { 0: wait, 1: wait, 2: wait };
+  const lure = play(party, foes, [{ party: { 0: wait, 1: { move: "Follow Me" } }, opponents: { 0: { target: "0" }, 1: wait } }], { field });
+  assert.deepEqual(lure.turns[0].steps.find((s) => s.side === "opponents" && s.name).strikes.map((s) => s.mon), [1]);
+  const quake = play(party, foes, [{ party: { 0: { move: "Earthquake" }, 1: wait }, opponents: idle }], { field });
+  assert.equal(quake.turns[0].steps[0].strikes.length, 3);
+  // One replacement for two empty places.
+  assert.deepEqual(last(quake).out.opponents, [2, null]);
+  assert.equal(quake.over, null);
+  // Both aim at the same foe. The second finds it gone.
+  const [a, b] = [mon("platinum", "Garchomp", "Dragon Claw", {}, { level: 100 }), mon("platinum", "Weavile", "Ice Punch", {}, { level: 100 })];
+  const both = play([a, b], foes, [{ party: { 0: { move: "Dragon Claw", target: "0" }, 1: { move: "Ice Punch", target: "0" } }, opponents: idle }], { field });
+  assert.deepEqual(both.turns[0].steps.flatMap((s) => s.strikes.map((x) => x.mon)), [0, 1]);
+});
+
+test("odds repeat, hold to what the plan says, and match a known chance", () => {
+  const a = mon("platinum", "Garchomp", "Dragon Claw"),
+    foe = mon("platinum", "Snorlax");
+  const hit = hitRange(a, foe, "Dragon Claw");
+  const b = mon("platinum", "Snorlax", "Splash", {}, { hp: ((hit.min + hit.max) / 2 / hit.hp) * 100 });
+  const teams = { party: [a], opponents: [b] };
+  const turns = [mine({ move: "Dragon Claw" })];
+  const odds = oddsOf(teams, {}, { turns }, 4000);
+  assert.deepEqual(odds, oddsOf(teams, {}, { turns }, 4000));
+  // Its rolls, or a critical hit one time in sixteen.
+  const [strike] = playFight(teams, {}, { turns }).turns[0].steps[0].strikes;
+  const want = strike.chance * (15 / 16) + 1 / 16;
+  assert.ok(Math.abs(odds.won - want) < 0.03, `${odds.won} for ${want}`);
+  assert.equal(odds.unhurt, 1);
+  assert.equal(oddsOf(teams, {}, { turns: [mine({ move: "Dragon Claw", result: "miss" })] }, 50).won, 0);
+  assert.equal(oddsOf(teams, {}, { turns: [mine({ move: "Dragon Claw", result: "high" })] }, 50).won, 1);
+});
+
+test("every generation plays a long fight through without a broken number", () => {
+  const list = { red: ["Starmie", "Snorlax", "Gengar"], emerald: ["Swampert", "Gardevoir", "Breloom"], platinum: ["Garchomp", "Spiritomb", "Togekiss"], black: ["Hydreigon", "Volcarona", "Ferrothorn"], sword: ["Dragapult", "Corviknight", "Toxapex"], scarlet: ["Kingambit", "Garganacl", "Meowscarada"], "radical-red": ["Garchomp", "Gengar", "Snorlax"] };
+  for (const [game, names] of Object.entries(list))
+    for (const double of [false, true]) {
+      const team = () => names.map((n) => combatant({ species: n, level: 60 }, false, battleRules(game)));
+      const teams = { party: team(), opponents: team() };
+      const fight = playFight(teams, double && game !== "red" ? { double } : {}, { luck: "average", turns: Array(40).fill({}) });
+      for (const { after } of fight.turns) for (const b of [...after.party, ...after.opponents]) assert.ok(Number.isInteger(b.hp) && b.hp >= 0 && b.hp <= b.max, game);
+      const odds = oddsOf(teams, {}, { turns: Array(10).fill({}) }, 20);
+      assert.ok([...odds.party, ...odds.opponents].every((n) => n >= 0 && n <= 1), game);
+    }
+});
+
+test("the API plays a plan and turns away a broken one", () => {
+  const run = createRun(newRun({ game: "platinum", guided: true }));
+  const [a, b] = ["Garchomp", "Starmie"].map((species, i) => {
+    const id = crypto.randomUUID();
+    run.members.push({ id, species, name: "", level: 60, slot: i + 1, version: "", details: { move1: ["Earthquake", "Surf"][i] } });
+    return id;
+  });
+  const ask = (fight, rest = {}) => analysis(run, { step: "Cynthia", fight, ...rest }).fight;
+  const fight = ask({ luck: "worst", leads: { party: [b] }, turns: [{ party: { [b]: { move: "Surf", result: "crit" } } }, { party: { [b]: { switch: a } }, next: { opponents: [2] } }], tries: 20 });
+  assert.equal(fight.turns.length, 2);
+  assert.deepEqual(fight.turns[0].before.out, { party: [1], opponents: [0] });
+  assert.equal(fight.turns[0].steps.find((s) => s.side === "party").strikes[0].crit, true);
+  assert.deepEqual([fight.odds.tries, fight.odds.party.length], [20, 2]);
+  assert.equal(ask({}).odds, undefined);
+  assert.equal(ask({ turns: [{}] }, { conditions: { opponents: { 0: { hp: 50 } } } }).turns[0].before.opponents[0].hp, Math.round(ask({ turns: [{}] }).turns[0].before.opponents[0].max / 2));
+  const act = (value) => ({ turns: [{ party: { [a]: value } }] });
+  for (const bad of [{ luck: "good" }, { tries: 501 }, { turns: Array(51).fill({}) }, { leads: { party: [a, a] } }, { leads: { opponents: [9] } }, { turns: [{ party: { nobody: {} } }] }, act({ move: "Surf", switch: b }), act({ result: "maybe" }), act({ target: 9 }), act({ to: "x" }), act({ move: 4 }), act({ hp: 1 })])
+    assert.throws(() => ask(bad), undefined, JSON.stringify(bad));
+  assert.deepEqual(JSON.parse(JSON.stringify(fight)), fight);
+});

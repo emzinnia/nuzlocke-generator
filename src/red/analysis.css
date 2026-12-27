@@ -922,16 +922,16 @@
 
 /* With room for it, each side keeps its own column and the fight goes between them. */
 @media (min-width: 1240px) {
-  .analysis-content:not(.scouting) {
+  .analysis-content:not(.scouting, .planning) {
     display: grid;
     grid-template-columns: minmax(310px, 1fr) minmax(480px, 1.55fr) minmax(310px, 1fr);
     grid-template-rows: repeat(5, max-content);
     gap: 14px 28px;
   }
-  .analysis-content:not(.scouting) > :is(.teams, .pair, .assumptions, .disclaimer) {
+  .analysis-content:not(.scouting, .planning) > :is(.teams, .pair, .assumptions, .disclaimer) {
     grid-column: 1/-1;
   }
-  .analysis-content:not(.scouting) > .middle {
+  .analysis-content:not(.scouting, .planning) > .middle {
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -939,16 +939,16 @@
     grid-row: 3;
     min-width: 0;
   }
-  .analysis-content:not(.scouting) > .corners {
+  .analysis-content:not(.scouting, .planning) > .corners {
     display: contents;
   }
-  .analysis-content:not(.scouting) .corner {
+  .analysis-content:not(.scouting, .planning) .corner {
     grid-column: 1;
     grid-row: 3;
     grid-template-rows: none;
     align-content: start;
   }
-  .analysis-content:not(.scouting) .corner[data-side="opponents"] {
+  .analysis-content:not(.scouting, .planning) .corner[data-side="opponents"] {
     grid-column: 3;
   }
   .fighter {

@@ -111,7 +111,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
-| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, and `turn` plays [a double battle’s turn](#battle-turn). Estimates follow the same limitations as the editor. |
+| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
@@ -246,6 +246,39 @@ turn.opponents[0]; // { opponent: 0, hp, left, min, max, chance } from everythin
 - `reach` is `one`, `foes` or `all`. `target` is null unless it’s `one`. `drawn` means an ability such as Lightning Rod took the move.
 - `stopped` means it’s certain to faint before it moves. `chance` is the chance to faint, from 0 to 1.
 - A fight that isn’t a double battle returns 422, unless `conditions.field.double` is true.
+
+<a id="battle-fight"></a>**A whole fight.** Send `fight` to play a plan turn by turn, in single or double battles. Each turn starts from where the last one ended.
+
+```js
+const { fight } = await api.analysis(run.id, {
+  step: "Cynthia",
+  fight: {
+    luck: "worst", // or "average" (the default) or "best", for your side
+    leads: { party: [garchomp.id] },
+    turns: [
+      { party: { [garchomp.id]: { move: "Swords Dance" } }, opponents: { 0: { move: "Will-O-Wisp", result: "miss" } } },
+      { party: { [garchomp.id]: { move: "Earthquake" } }, next: { opponents: [2] } },
+      { party: { [garchomp.id]: { switch: starmie.id } } },
+    ],
+    tries: 200,
+  },
+});
+fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes }
+fight.turns[0].after.party[0]; // { hp, max, status?, boosts, turns, spent?, … }
+fight.over; // "party" or "opponents" for whoever won, "nobody", or null while it goes on
+fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, …] }
+```
+
+- **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
+- **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, and `to` picks who U-turn or Roar brings in.
+- **`result`** fixes how it goes: `low`, `average`, `high`, `crit`, `miss` or `works`. `works` is the unlikely thing: a 10% burn, waking up, thawing, or Protect twice in a row. `extra` in a step names the effect and its chance.
+- **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
+- **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
+- **`before` and `after`** hold the `field`, the turns left of anything that runs out in `clocks`, who’s `out`, and both teams.
+- **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
+- The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon, an unknown result, or two things at once returns 422.
+
+The browser API keeps plans for the open run in this browser: `await fightPlans(step)` returns them and `await keepFightPlans(step, plans)` replaces them. Each is a `fight` without `tries`, plus a `name`, up to eight for each fight. They aren’t part of the run. An open Analysis window shows a change the next time it opens.
 
 <a id="fight-plan"></a>**Fight plan.** Each matchup in an analysis has a `race`: `{result, move?, answer?, turns, survives, cost, faster}`. `result` is `safe`, `wins`, `risky`, `unknown` or `loses`, assuming the worst rolls for your party. `unknown` means it might win, but some of the opponent's damage can't be worked out. Needing more than 10 hits counts as `loses`. `turns` is hits to win, `survives` is hits it can take, and `cost` is the most health it can lose in percent. Null means never or unknown. The response's `plan` sums these up:
 

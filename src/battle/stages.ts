@@ -11,7 +11,7 @@ self Atk+1: Hone Claws, Howl, Meditate, Power-Up Punch, Sharpen
 self Atk+2: Swords Dance
 self Atk+6: Belly Drum
 self Def+1: Defense Curl, Harden, Withdraw
-self Def+2: Acid Armor, Barrier, Iron Defense, Shelter
+self Def+2: Acid Armor, Barrier, Iron Defense, Shelter, Stuff Cheeks
 self Def+3: Cotton Guard
 self SpA+2: Nasty Plot
 self SpA+1: Torch Song
@@ -38,7 +38,7 @@ self Spe-1: Hammer Arm, Ice Hammer
 self Spe-2: Spin Out
 self Def-1 SpD-1 Spe-1: V-create
 self Def-1: Clanging Scales, Hyperspace Fury
-foe Atk-1: Growl, Baby-Doll Eyes, Play Nice, Lunge, Chilling Water, Trop Kick, Breaking Swipe
+foe Atk-1: Growl, Baby-Doll Eyes, Play Nice, Lunge, Chilling Water, Trop Kick, Breaking Swipe, Strength Sap
 foe Atk-2: Charm, Feather Dance
 foe Def-1: Leer, Tail Whip, Fire Lash, Grav Apple, Thunderous Kick
 foe Def-2: Screech
@@ -46,7 +46,7 @@ foe SpA-1: Confide, Mystical Fire, Snarl, Struggle Bug, Skitter Smack, Spirit Br
 foe SpA-2: Captivate, Eerie Impulse
 foe SpD-1: Apple Acid
 foe SpD-2: Fake Tears, Lumina Crash, Metal Sound, Acid Spray
-foe Spe-1: Bulldoze, Drum Beating, Electroweb, Glaciate, Icy Wind, Low Sweep, Mud Shot, Pounce, Rock Tomb, String Shot, Sticky Web
+foe Spe-1: Bulldoze, Drum Beating, Electroweb, Glaciate, Icy Wind, Low Sweep, Mud Shot, Pounce, Rock Tomb, String Shot, Sticky Web, Syrup Bomb, Tar Shot, Toxic Thread
 foe Spe-2: Cotton Spore, Scary Face
 foe Atk-1 Def-1: Tickle
 foe Atk-1 SpA-1: Noble Roar, Parting Shot, Tearful Look
@@ -72,32 +72,34 @@ function past(id: string, gen: number): Effect | undefined {
   if (id === "growth") return { self: gen < 5 ? { SpA: 1 } : { Atk: 1, SpA: 1 } };
   if (id === "tailglow") return { self: { SpA: gen < 5 ? 2 : 3 } };
   if (id === "stringshot" && gen > 5) return { foe: { Spe: -2 } };
+  // Charge only guards since Gen IV.
+  if (id === "charge") return gen < 4 ? {} : { self: { SpD: 1 } };
   // Rapid Spin only speeds its user up since Gen VIII.
   if (id === "rapidspin" && gen < 8) return {};
   if (id === "stockpile" && gen < 4) return {};
 }
 const firm = ["Clear Body", "White Smoke", "Full Metal Body"];
 
-// What using the move would change, after abilities that turn, double or block it. The stat Gen I
-// calls Special goes by SpA.
+const guarded: Record<string, BoostStat> = { "Hyper Cutter": "Atk", "Big Pecks": "Def" };
+// What a change comes to after abilities that turn, double or block it. The stat Gen I calls
+// Special goes by SpA.
+export function landed(stages: Stages, mon: Combatant, hostile: boolean): Stages | undefined {
+  const ability = (mon.model?.ability as string | undefined) ?? "";
+  const out: Stages = {};
+  for (const [stat, n] of Object.entries(stages) as [BoostStat, number][]) {
+    const change = ability === "Contrary" ? -n : ability === "Simple" ? n * 2 : n;
+    if (hostile && change < 0 && (firm.includes(ability) || guarded[ability] === stat)) continue;
+    out[mon.rules.gen === 1 && stat === "SpD" ? "SpA" : stat] = change;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+// What using the move would change.
 export function stagesOf(name: string, user: Combatant, foe?: Combatant): Effect {
-  const { gen } = user.rules;
   const id = moveID(name);
-  let effect = past(id, gen) ?? effects.get(id) ?? {};
+  let effect = past(id, user.rules.gen) ?? effects.get(id) ?? {};
   if (id === "curse" && !user.types.includes("Ghost")) effect = { self: { Atk: 1, Def: 1, Spe: -1 } };
-  const land = (stages: Stages | undefined, mon: Combatant | undefined, hostile: boolean) => {
-    if (!stages || !mon) return;
-    const ability = mon.model?.ability as string | undefined;
-    const out: Stages = {};
-    for (const [stat, n] of Object.entries(stages) as [BoostStat, number][]) {
-      const change = ability === "Contrary" ? -n : ability === "Simple" ? n * 2 : n;
-      if (hostile && change < 0 && firm.includes(ability ?? "")) continue;
-      out[gen === 1 && stat === "SpD" ? "SpA" : stat] = change;
-    }
-    return Object.keys(out).length ? out : undefined;
-  };
-  const self = land(effect.self, user, false),
-    other = land(effect.foe, foe, true);
+  const self = effect.self && landed(effect.self, user, false),
+    other = effect.foe && foe && landed(effect.foe, foe, true);
   return { ...(self && { self }), ...(other && { foe: other }) };
 }
 // Stages stop at six either way.

@@ -1,5 +1,17 @@
 export const releases = [
   {
+    version: "2.0.0-beta.99",
+    notes: [
+      "Plan a fight turn by turn. Open Analysis and switch to Turn by turn, then choose what each side does.",
+      "HP, status, stat stages, weather, hazards and used items carry from one turn to the next. Change an early turn and everything after it follows.",
+      "Attack, switch, use a Potion or an X item, and choose who comes in after a faint. Double battles work too.",
+      "Set your luck to worst, average or best, or decide one result: a critical hit, a miss, a burn, waking up.",
+      "See how often it works. Your plan is played 500 times with random rolls, misses and critical hits, with each Pokémon's chance of fainting.",
+      "Copy a plan to try another way. Plans are kept in this browser for each fight.",
+      "Charge, Toxic Thread, Strength Sap, Tar Shot, Syrup Bomb and Stuff Cheeks have stat stage buttons too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.98",
     notes: [
       "Stat stages sit above each Pokémon's attacks. Click +2 Atk on Swords Dance to use it, and see what Brick Break does next.",

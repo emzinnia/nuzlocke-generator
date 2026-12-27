@@ -294,6 +294,20 @@ export function laterReach(name: string, rules: Rules) {
     type: String(move?.type ?? ""),
   };
 }
+// What a move does to its own user, and what its touch sets off.
+export function laterTraits(name: string, rules: Rules) {
+  const move = calcMove(rules, moveID(name));
+  const part = (list?: readonly [number, number]) => (list ? list[0] / list[1] : 0);
+  return {
+    drain: part(move?.drain),
+    recoil: part(move?.recoil),
+    // These cost a share of the user's own health, whatever they deal.
+    cost: move?.struggleRecoil ? 1 / 4 : move?.mindBlownRecoil ? 1 / 2 : 0,
+    contact: !!move?.flags.contact,
+    sound: !!move?.flags.sound,
+    secondary: !!move?.secondaries,
+  };
+}
 // How many hits it takes and how likely that is, with hazards, items and weather counted in.
 export function laterChance(attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}): Chance | undefined {
   const found = laterResult(attacker, defender, name, rules, at);

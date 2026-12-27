@@ -7,6 +7,9 @@ import type { Rules } from "./generations.ts";
 export type Side = {
   stealthRock?: boolean;
   spikes?: number;
+  // Only laid by a move in a planned fight. They change no single hit.
+  toxicSpikes?: number;
+  stickyWeb?: boolean;
   reflect?: boolean;
   lightScreen?: boolean;
   auroraVeil?: boolean;

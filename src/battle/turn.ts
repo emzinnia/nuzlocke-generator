@@ -54,7 +54,7 @@ const magnets: Record<string, [type: string, gen: number]> = {
 };
 const undrawn = ["Mold Breaker", "Teravolt", "Turboblaze", "Stalwart", "Propeller Tail"];
 // Who a move at one target really hits. Until Gen IV these abilities only drew the other side's moves.
-function drawnTo(out: Out, from: Place, to: Place, type: string): Place {
+export function drawnTo(out: Out, from: Place, to: Place, type: string): Place {
   const attacker = out[from.side][from.slot];
   if (undrawn.includes(abilityOf(attacker) ?? "")) return to;
   const { gen } = attacker.rules;

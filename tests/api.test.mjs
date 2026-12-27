@@ -129,6 +129,9 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   const scan = await post(path + "/analysis", { step: "Brock" });
   assert.equal(scan.matchups.length, 6);
   assert.ok(scan.matchups[0].deal[0].damage.max > 0);
+  const { fight } = await post(path + "/analysis", { step: "Brock", fight: { turns: [{}, {}], tries: 10 } });
+  assert.deepEqual([fight.turns.length, fight.odds.tries], [2, 10]);
+  await post(path + "/analysis", { step: "Brock", fight: { turns: [{ party: { nobody: {} } }] } }, 422);
   await send("log", {
     entry: { kind: "win", step: "Brock", deaths: [other], causes: { [other]: "Bide" } },
   });

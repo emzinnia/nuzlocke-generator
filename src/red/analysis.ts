@@ -17,43 +17,11 @@ import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
 import type { DetailKey } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { releases } from "../releases.ts";
-import { artFor } from "../appearance.ts";
+import { called, el, factorText, formeName, icon, range, tag, title, type Hit } from "../battle/parts.ts";
+import { planner } from "../battle/planner.ts";
 import natures from "../../data/core/natures.json" with { type: "json" };
 import "./analysis.css";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, label = "", className = "") {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = label;
-  return node;
-}
-// "Gardevoir-Mega" reads as "Mega Gardevoir".
-const formeName = (m: Combatant) =>
-  m.forme ? m.forme.replace(/^(.+)-(Mega|Primal|Ultra)(?:-([XY]))?$/, (_, name, kind, end) => [kind, name, end].filter(Boolean).join(" ")) : m.species;
-const called = (m: Combatant) => m.name || formeName(m);
-const title = (m: Combatant) =>
-  [m.name !== m.species ? m.name : null, formeName(m), "Lv. " + m.level].filter(Boolean).join(" · ");
-const factorText = (n?: number) => (n === undefined ? "—" : n + "×");
-
-function tag(type: string) {
-  const node = el("span", type, "type-tag");
-  tint(node, type);
-  return node;
-}
-function icon(mon: Combatant) {
-  const image = new Image();
-  image.alt = "";
-  image.className = "sprite";
-  image.src = artFor(mon.species, mon.details).icon;
-  return image;
-}
-type Hit = ReturnType<typeof hitRange>;
-function range(hit?: Pick<NonNullable<Hit>, "hp" | "min" | "max">) {
-  if (!hit) return "—";
-  const low = Math.floor((hit.min * 1000) / hit.hp) / 10,
-    high = Math.floor((hit.max * 1000) / hit.hp) / 10;
-  return (low === high ? String(low) : low + "–" + high) + "%";
-}
 // Whole numbers, for the small cells of the grid.
 const brief = (hit: Hit) => {
   if (!hit) return "—";
@@ -185,6 +153,7 @@ export function analysisPanel(
     if (dialog.open) render();
   });
   dialog.querySelector<HTMLButtonElement>("#close-analysis")!.onclick = () => dialog.close();
+  dialog.addEventListener("close", () => plans.stop());
   dialog.addEventListener("click", (e) => {
     if (e.target !== dialog) return;
     const r = dialog.getBoundingClientRect();
@@ -286,9 +255,27 @@ export function analysisPanel(
     const body = `**What I expected**\n\n\n**What the calculator shows**\n\n\n---\nVersion: ${releases[0].version}\nGame: ${games[run.game].name}, Gen ${scout.rules.gen} rules${scout.story && isGuided(run) ? "\nFight: " + opponent.value : ""}\nMine: ${side("party")}\nTheirs: ${side("opponents")}\nField: ${JSON.stringify(field)}`;
     return "https://github.com/emzinnia/nuzlocke-generator/issues/new?" + new URLSearchParams({ title: "Battle analysis: ", body });
   }
+  // Two ways to look at a fight: one matchup at a time, or turn by turn.
+  const plans = planner();
+  let planning = false;
+  const views = el("div", "", "views");
+  views.role = "group";
+  views.ariaLabel = "View";
+  const viewButtons = ([["Matchups", false], ["Turn by turn", true]] as const).map(([label, on]) => {
+    const button = el("button", label);
+    button.type = "button";
+    button.onclick = () => {
+      planning = on;
+      render();
+      content.scrollTop = 0;
+    };
+    views.append(button);
+    return { button, on };
+  });
+  dialog.querySelector("#analysis-title")!.after(views);
   const middle = el("div", "", "middle");
   middle.append(order, conditions, turn, board, defense);
-  content.append(strip, pair, middle, corners, note, disclaimer);
+  content.append(strip, pair, middle, corners, plans.root, note, disclaimer);
 
   function corner(who: Who) {
     const box = el("section", "", "corner");
@@ -896,6 +883,11 @@ export function analysisPanel(
       if (!all.includes(partner[who]) || partner[who] === key(who)) partner[who] = all.find((k) => k !== key(who)) ?? "";
     }
     content.classList.toggle("scouting", !party.length);
+    content.classList.toggle("planning", planning);
+    for (const { button, on } of viewButtons) button.ariaPressed = String(on === planning);
+    plans.root.hidden = !planning;
+    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent);
+    else plans.stop();
     paintTeams();
     const a = mon("party"),
       b = mon("opponents")!;
@@ -932,6 +924,7 @@ export function analysisPanel(
         "";
     }
     selected = "";
+    plans.forget();
     update(next, knownStarter);
     dialog.showModal();
     content.scrollTop = 0;

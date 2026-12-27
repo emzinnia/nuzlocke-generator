@@ -51,6 +51,7 @@ declare global {
   }
 }
 
+const planned = (run: View["run"]) => ({ party: run.members.map((m) => m.id), opponents: 6 });
 function setupBoxesHeight() {
   const picker = document.getElementById("picker")!;
   const divider = document.getElementById("box-divider")!;
@@ -266,6 +267,16 @@ export function editorApi({
       const [{ analysis }, { loadEngine }] = await Promise.all([import("./api-analysis.ts"), import("./battle/engine.ts")]);
       await loadEngine(snapshot.game);
       return structuredClone(analysis(snapshot, input));
+    },
+    // Fight plans kept in this browser, by step. They aren't part of the run.
+    async fightPlans(step: string) {
+      const { keptPlans } = await import("./battle/kept-plans.ts");
+      return keptPlans(run().id, step, planned(run()));
+    },
+    async keepFightPlans(step: string, plans: unknown) {
+      if (typeof step !== "string" || !step || step.length > 200) throw new ApiError("Expected a step.", 422);
+      const { checkPlans, keepPlans } = await import("./battle/kept-plans.ts");
+      keepPlans(run().id, step, checkPlans(plans, planned(run())));
     },
     spritePalette(name: string, details: unknown = {}) {
       if (typeof name !== "string" || !name || !validDetails(details))

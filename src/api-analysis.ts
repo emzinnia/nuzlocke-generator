@@ -15,6 +15,8 @@ import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, t
 import { stagesOf } from "./battle/stages.ts";
 import { isDouble } from "./battle/doubles.ts";
 import { across, playTurn, type Order, type Who } from "./battle/turn.ts";
+import { oddsOf, playFight } from "./battle/fight.ts";
+import { readFightPlan } from "./battle/fight-plan.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, variants } from "./journey.ts";
@@ -92,7 +94,7 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
 }
 
 export function analysis(run: Run, input: unknown) {
-  object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn"]);
+  object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn", "fight"]);
   const { step, opponents, party, gen = games[run.game].gen } = input;
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9)
     throw new ApiError("Expected generation 1–9.");
@@ -234,6 +236,16 @@ export function analysis(run: Run, input: unknown) {
       opponents: tolls.opponents.map((toll, slot) => ({ ...place("opponents", slot), ...toll })),
     };
   }
+  // A whole fight, turn by turn. Places in the answer are indices into party and opponents.
+  function fight(asked: unknown) {
+    object(asked, ["luck", "leads", "turns", "tries"]);
+    const { tries = 0, ...rest } = asked;
+    if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
+    if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
+    const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length });
+    const teams = { party: team, opponents: targets };
+    return { ...playFight(teams, field, fightPlan), ...(tries && { odds: oddsOf(teams, field, fightPlan, tries) }) };
+  }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;
   return {
@@ -241,6 +253,7 @@ export function analysis(run: Run, input: unknown) {
     party: team.map(describe),
     double: !!field.double,
     ...(input.turn !== undefined && { turn: turn(input.turn) }),
+    ...(input.fight !== undefined && { fight: fight(input.fight) }),
     opponents: targets.map((m) => ({ ...describe(m), ...(step !== undefined && unlistedIVs(m) && { assumedIVs: true }) })),
     matchups: team.flatMap((m, member) =>
       targets.map((o, opponent) => ({

@@ -29,6 +29,26 @@ Double battles weaken screens and moves that hit both foes, by half in Gen III a
 
 A turn assumes every move lands, and leaves out hazards, damage at the end of the turn, Protect, Follow Me, Wide Guard and berries used up between hits. Use stat stages for Intimidate. A move aimed at a foe that has already fainted isn't turned on the other one, and spread moves keep their reduced damage.
 
+## Turn by turn
+
+[`src/battle/fight.ts`](../src/battle/fight.ts) plays a whole fight from a plan. The plan says what each Pokémon does in each turn. HP, status, stat stages, used items, weather, screens and hazards carry over. It starts from whatever is set under Matchups.
+
+The plan has one luck for the whole fight: worst, average or best rolls for the player. Nothing unlikely happens by itself. One action can have its own result, such as a critical hit, a miss or a burn. Sleep lasts its shortest or longest with worst or best luck, and a Speed tie goes against the player only with the worst.
+
+The odds play the same plan many times with random rolls, accuracy, critical hits, full paralysis, sleep and extra effects. Results set in the plan stay fixed. A Pokémon that wasn't meant to be there uses its strongest attack.
+
+| Played out | Examples |
+| --- | --- |
+| Moves | Stat changes, status, healing, drain, recoil, weather, terrain, screens, hazards, Trick Room, Protect, Substitute, Leech Seed, Follow Me, Helping Hand, U-turn, Roar, two-turn moves, recharging |
+| Abilities | Intimidate, weather and terrain setters, Download, absorbing a type, Speed Boost, Moxie, Regenerator, Natural Cure, Sturdy, Magic Guard, Poison Heal |
+| Items | Leftovers, Life Orb, Choice items, Focus Sash, berries, White Herb, Rocky Helmet, Heavy-Duty Boots, and medicine from the bag |
+
+What moves do comes from `data/generated/move-effects.json`, rebuilt with `node tools/move-effects.mjs` from the same PokeAPI data as the learnsets. Those chances are the latest games'. Many Gen IX moves aren't in it, so their extra effects are missing. [`src/battle/effects.ts`](../src/battle/effects.ts) holds the rest.
+
+Left out: confusion, trapping, accuracy and evasion stages, PP, Pursuit on a switch, Future Sight, Counter and similar moves, Taunt, Encore, Wish, Yawn, Perish Song, Disguise, contact abilities such as Static, Quick Claw, badge boosts, and Mega Evolving, Terastallizing or Dynamaxing partway through. The turn says when a move isn't played out. Opponents don't choose moves the way the game would.
+
+Plans are kept in the browser by [`src/battle/kept-plans.ts`](../src/battle/kept-plans.ts), not in the run.
+
 ## The plan
 
 The API also returns a plan. The editor leaves the conclusions to the player. `src/battle/plan.ts` races each party member against each opponent. Both start from the health they have and use their strongest hit. The player gets the lowest damage roll and the opponent the highest, and a Speed tie counts as slower.
