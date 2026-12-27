@@ -3,7 +3,7 @@ import { validStyle, type Box } from "./box.ts";
 import { isGame, validCustomGame, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
-import { maxName, maxLevel } from "./utils/pokemon.ts";
+import { maxName, maxLevel, wellFormed } from "./utils/pokemon.ts";
 import { validEntry, validJournal, type Entry } from "./journey.ts";
 // Portable snapshots contain gameplay data, never sync IDs, receipts or pending changes.
 export type Save = {
@@ -203,6 +203,8 @@ function saveVersion(save: Save, styled: boolean, extended: boolean) {
 }
 
 export function encodeSave(save: Save) {
+  // Titles could once be cut in the middle of an emoji.
+  if (typeof save.title === "string") save = { ...save, title: wellFormed(save.title) };
   validate(save);
   const strings = [save.title];
   if (save.game !== undefined) strings.push(save.game);

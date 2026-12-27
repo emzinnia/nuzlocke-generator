@@ -107,5 +107,5 @@ test("two hosted owners Soul Link, and a partner with no runs starts one", async
   await c.goto(invite.url);
   await c.locator("#join-watch").click();
   await c.waitForFunction(() => document.body.dataset.guest === "viewer");
-  assert.equal(await c.evaluate(() => window.nuzlocke.v1.get().title), "Mine");
+  await c.waitForFunction(() => window.nuzlocke?.v1.get().title === "Mine");
 });

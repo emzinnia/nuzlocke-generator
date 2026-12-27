@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeSave, decodeSave, maxBytes } from "../src/save.ts";
 import { team } from "../src/run.ts";
+import { command } from "../src/api.ts";
+import { createRun, validTitle } from "../src/library.ts";
+import { cut } from "../src/utils/pokemon.ts";
 import { crc32 } from "node:zlib";
 const save = {
   title: "Johto · 水 🌿",
@@ -232,4 +235,17 @@ test("box backgrounds and styles coexist with custom checklists", () => {
     style.background = bad;
     assert.throws(() => encodeSave(snapshot));
   }
+});
+
+test("a title cut through an emoji still saves, and new ones are refused", () => {
+  const id = crypto.randomUUID();
+  const broken = "Copy of 🔥".slice(0, -1);
+  assert(!validTitle(broken));
+  const run = createRun({ action: "create", id, title: "Fire 🔥" });
+  assert.throws(() => command(run, { action: "rename", title: broken }), { status: 422 });
+  // Runs from before the check can still be exported, backed up and copied.
+  const old = { ...run, title: broken };
+  assert.equal(decodeSave(encodeSave(old)).title, "Copy of \uFFFD");
+  assert.equal(command(old, { action: "copy" }).title, "Copy of \uFFFD");
+  assert.equal(cut("🔥".repeat(40), 63), "🔥".repeat(31));
 });

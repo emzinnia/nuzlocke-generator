@@ -13,6 +13,7 @@ import type { Place } from "./game-save.ts";
 import { valuesBase } from "./update.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
+import { wellFormed } from "./utils/pokemon.ts";
 
 export class ApiError extends Error {
   constructor(message: string, status = 400) {
@@ -81,7 +82,7 @@ export function fromSave(save: Save, title = save.title): Create {
   return {
     action: "create",
     id: crypto.randomUUID(),
-    title,
+    title: typeof title === "string" ? wellFormed(title) : title,
     game: (save.game ?? "red") as Run["game"],
     customGame: save.customGame,
     strict: save.strict,

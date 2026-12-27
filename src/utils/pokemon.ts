@@ -12,6 +12,14 @@ export function searchKey(text: string) {
 export const partySize = 6;
 export const maxRoster = 8192;
 
+// Shortens text without leaving half an emoji at the end, which no file can hold.
+export function cut(text: string, max: number) {
+  return text.length > max ? text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "").trim() : text;
+}
+
+// Older titles could already hold half an emoji. Files show a stand-in for it.
+export const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, "\uFFFD");
+
 export const maxLevel = 255;
 export const maxName = 32;
 export function validName(value: unknown): value is string {

@@ -46,4 +46,11 @@ test("built-in rules take your own wording, and one reset clears everything", as
   // Blank text goes back to the usual wording.
   await reword("Fainted <b>Pokémon</b> are released", "", "Enter");
   await p.getByRole("checkbox", { name: usual }).waitFor();
+  // One click resets even while a rule is being typed, though saving it moves the button.
+  await p.locator("#new-rule").click();
+  await p.keyboard.type("No items");
+  await reset.click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get().rules.notes === "");
+  await p.locator("#undo").click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get().rules.notes.endsWith("No items"));
 });

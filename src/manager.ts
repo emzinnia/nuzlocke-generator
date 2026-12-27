@@ -9,7 +9,7 @@ import { journeyFor } from "./journey.ts";
 import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
-import { memberLabel, partyMembers } from "./utils/pokemon.ts";
+import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { type Run } from "./run.ts";
@@ -336,13 +336,13 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     get("#run-form label").hidden = deleting;
     title.value =
       mode === "copy"
-        ? "Copy of " + run!.title.slice(0, 56)
+        ? "Copy of " + cut(run!.title, 56)
         : ((next ? undefined : run?.title) ?? gameTitle(choice.game, choice.customGame));
     if (
       mode === "import" &&
       [...views.values()].some((v) => !v.run.deleted && v.run.title === title.value)
     )
-      title.value = title.value.slice(0, 53) + " (imported)";
+      title.value = cut(title.value, 53) + " (imported)";
     title.setCustomValidity("");
     title.oninput = () => title.setCustomValidity("");
     if (!starting) get("#starter-field").hidden = true;

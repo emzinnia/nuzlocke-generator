@@ -154,3 +154,15 @@ test("recorded Special Defense, items, nature, IVs, EVs and abilities affect eli
   assert.equal(hitRange(attack, mon("scarlet", "FakeMon"), "Surf"), undefined);
   assert.equal(hitRange(attack, def, "Fake Move"), undefined);
 });
+
+test("a name the calculator's tables mistake for their own is only unknown", async () => {
+  for (const game of ["crystal", "emerald", "violet", "radical-red"]) {
+    await loadEngine(game);
+    const details = { nature: "constructor", item: "constructor", ability: "constructor", move1: "constructor" };
+    for (const species of ["constructor", "Pikachu"]) {
+      const mon = combatant({ species, level: 20, details }, false, battleRules(game));
+      assert.equal(mon.stats.length > 0, true);
+      assert.equal(moveInfo("constructor", battleRules(game)), undefined);
+    }
+  }
+});

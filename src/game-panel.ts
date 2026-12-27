@@ -166,7 +166,10 @@ export function gamePanel(client: () => Client) {
   }
   let clauses: ReturnType<typeof ruleRow>[] = [];
   const reset = document.getElementById("reset-rules")!;
+  // Saving a rule that's still being typed moves this button, which would lose the click.
+  reset.onmousedown = (event) => event.preventDefault();
   reset.onclick = () => {
+    if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
     change(run, structuredClone(classicRules));
     picker.focus({ preventScroll: true });
   };

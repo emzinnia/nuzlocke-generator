@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { convertV1, importRun } from "../src/api.ts";
 import { guide } from "../src/api-data.ts";
 import { createRun, validChange } from "../src/library.ts";
+import { memberTypes } from "../src/search.ts";
 import { readV1 } from "../src/v1-save.ts";
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -114,4 +115,18 @@ test("a very large backup reads quickly", () => {
   const start = performance.now();
   assert.equal(readV1(text).runs[0].boxed, 200);
   assert(performance.now() - start < 5000);
+});
+
+test("a Pokémon changed to a single type and a box named Champions come over as they were", () => {
+  const state = firered();
+  state.box.push({ id: 5, name: "Champions", position: 5, inheritFrom: "Champs" });
+  state.pokemon = [
+    { id: id(1), species: "Charizard", status: "Team", level: 40, types: ["Fire", "Fire"] },
+    { id: id(2), species: "Charizard", status: "Team", level: 40, types: ["Fire", "Flying"] },
+    { id: id(3), species: "Pikachu", status: "Team", level: 40, types: ["Electric", "Electric"] },
+  ];
+  const run = createRun(read(state).runs[0].change);
+  assert.deepEqual(run.members.map((m) => memberTypes(run, m)), [["Fire"], ["Fire", "Flying"], ["Electric"]]);
+  assert.equal(run.members[2].details?.type1, undefined);
+  assert.equal(run.boxes.find((b) => b.name === "Champions").style, undefined);
 });

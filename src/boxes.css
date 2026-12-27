@@ -67,6 +67,8 @@
   opacity: .9;
 }
 #sheet-dialog {
+  /* The Pokémon’s heading reaches the edges, which are closer here than in the sidebar. */
+  --gutter: 10px;
   width: min(94vw, 1080px);
   max-width: 96vw;
   max-height: 94dvh;

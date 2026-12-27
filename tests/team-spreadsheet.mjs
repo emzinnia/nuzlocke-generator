@@ -184,4 +184,11 @@ test("spreadsheet keeps 300 catches in their boxes at narrow and wide sizes", as
   }
   await p.getByRole("button", { name: "Restore original order" }).click();
   await check(0);
+  // The full spreadsheet, with a Pokémon open in it, never scrolls sideways.
+  await p.locator("#sheet").click();
+  for (const [width, scroller] of [[390, "#sheet-dialog"], [1100, "#sheet-dialog #member-form"]]) {
+    await p.setViewportSize({ width, height: 850 });
+    await p.locator("#sheet-dialog .member-heading").waitFor();
+    assert.equal(await p.locator(scroller).evaluate((el) => el.scrollWidth - el.clientWidth), 0);
+  }
 });

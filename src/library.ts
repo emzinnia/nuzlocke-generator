@@ -124,7 +124,7 @@ export function validTitle(title: string) {
     title.length > 0 &&
     title.length <= 64 &&
     title === title.trim() &&
-    !/[\x00-\x1f]/.test(title)
+    !/[\x00-\x1f\uD800-\uDFFF]/u.test(title)
   );
 }
 export function validChange(change: Change) {

@@ -2,7 +2,7 @@ import { games, type Game } from "./games.ts";
 import { awardName, isGuided, journeyFor, progress } from "./journey.ts";
 import type { Run } from "./run.ts";
 import type { Trainer } from "./trainer.ts";
-import { searchKey } from "./utils/pokemon.ts";
+import { cut, searchKey } from "./utils/pokemon.ts";
 
 // Badges come from won fights. A run's own list, one on each line as "[x] Name | icon", adds
 // checkpoints to them, and a line with a badge's name says whether it was earned instead.
@@ -37,7 +37,7 @@ export function readCheckpoints(trainer?: Trainer): Line[] {
     const [, mark = "", rest = line] = line.match(/^\s*\[([ x-]?)\]\s*(.*)$/i) ?? [];
     const at = rest.lastIndexOf("|");
     const icon = at < 0 ? "" : rest.slice(at + 1).trim();
-    const name = (iconName.test(icon) ? rest.slice(0, at) : rest).trim().slice(0, maxCheckpoint);
+    const name = cut((iconName.test(icon) ? rest.slice(0, at) : rest).trim(), maxCheckpoint);
     const key = searchKey(name);
     if (!key || seen.has(key)) return [];
     seen.add(key);

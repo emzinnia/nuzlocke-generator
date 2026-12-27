@@ -6,6 +6,7 @@ import { find } from "./editor-dom.ts";
 import { isGame } from "./games.ts";
 import { validChange, validTitle, type Change } from "./library.ts";
 import type { manager } from "./manager.ts";
+import { cut } from "./utils/pokemon.ts";
 import { decodeSave } from "./save.ts";
 import type { Client, View } from "./sync.ts";
 
@@ -61,7 +62,7 @@ export function backupPanel(options: {
       const save = decodeSave(bytes);
       if (!isGame(save.game ?? "red")) throw Error();
       const suffix = " (" + moment(point.at) + ")";
-      change = fromSave(save, title ?? save.title.slice(0, 64 - suffix.length).trim() + suffix);
+      change = fromSave(save, title ?? cut(save.title, 64 - suffix.length) + suffix);
     } catch {
       throw new ApiError("This backup is damaged. Try an older one.", 422);
     }

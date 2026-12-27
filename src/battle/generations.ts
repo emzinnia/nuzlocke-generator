@@ -1,7 +1,7 @@
 import { moveID, moveName, moveType } from "../move-catalog.ts";
 import { games, hackOf, type Game } from "../games.ts";
 import { hackData } from "../hacks.ts";
-import { Generations, toID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
+import { Generations, toID as calcID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
 import type { Chance, Side, Situation } from "./conditions.ts";
 import { engineFor, type Calculator, type EngineName } from "./engine.ts";
 import { searchKey } from "../utils/pokemon.ts";
@@ -9,6 +9,12 @@ import type { Details } from "../profile.ts";
 import charts from "../../data/generated/matchups.json" with { type: "json" };
 import data from "../../data/generated/learnsets.json" with { type: "json" };
 import { versionGroups } from "../compatibility.ts";
+
+// The calculator reads its tables as plain objects, so this one name finds a function in all of them.
+const toID = (name: string) => {
+  const id = calcID(name);
+  return (id === "constructor" ? "" : id) as typeof id;
+};
 
 export type Gen = (typeof games)[Game]["gen"];
 // Use standard generation mechanics for spin-offs. Z-A estimates come from Scarlet and Violet.

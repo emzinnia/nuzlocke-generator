@@ -1,5 +1,15 @@
 export const releases = [
   {
+    version: "2.0.0-beta.108",
+    notes: [
+      "Copying, importing or restoring a run no longer cuts an emoji in its title in half. Runs where that had already happened couldn’t be exported or backed up, and now can.",
+      "Reset all rules works on the first click while you’re still typing a rule.",
+      "Importing from v1 keeps a Pokémon you changed to a single type, and no longer gives a box named Champions a wallpaper you didn’t choose.",
+      "The spreadsheet no longer scrolls sideways on phones.",
+      "A Pokémon, move, item or nature named “constructor” no longer breaks matchups.",
+    ],
+  },
+  {
     version: "2.0.0-beta.107",
     notes: [
       "Game AI covers story fights in Red, Blue, Yellow, Gold, Silver and Crystal. Turn it on in a fight plan to see what each trainer might do. Green isn’t covered.",

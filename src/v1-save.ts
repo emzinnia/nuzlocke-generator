@@ -1,5 +1,5 @@
 import { maxMove, maxType, readMoveTypes, readTypes, writeMoveTypes, writeTypes } from "./custom-types.ts";
-import { styles, validStyle, wallpapers, type Box, type BoxStyle } from "./box.ts";
+import { isChamps, isDead, styles, validStyle, wallpapers, type Box, type BoxStyle } from "./box.ts";
 import { maxCheckpoint, tidyPlaces, writeCheckpoints, type Line } from "./checkpoints.ts";
 import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
@@ -13,7 +13,7 @@ import { classicRules, type Rules } from "./rulesets.ts";
 import { maxBoxes } from "./save.ts";
 import { ownIcon, pictureName, validPicture, writePictures, type Picture } from "./pictures.ts";
 import { multilineTrainer, trainerFields, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
-import { maxLevel, maxName, maxRoster, partySize, searchKey } from "./utils/pokemon.ts";
+import { cut, maxLevel, maxName, maxRoster, partySize, searchKey } from "./utils/pokemon.ts";
 
 // Reads nuzlocke.json from the original generator. A backup holds the open run and every
 // other saved one. Each becomes its own run, with notes on whatever changed or didn't fit.
@@ -62,7 +62,7 @@ function clean(value: unknown, max: number, lines = false) {
     .replace(lines ? /[\x00-\x09\x0b-\x1f]/g : /[\x00-\x1f]+/g, " ")
     .replace(/\p{Surrogate}/gu, "")
     .trim();
-  return text.length > max ? text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "").trim() : text;
+  return cut(text, max);
 }
 const plural = (n: number, one: string, many = one + "s") => n + " " + (n === 1 ? one : many);
 const listed = (names: string[]) =>
@@ -102,12 +102,13 @@ function readBoxes(state: Fields, statuses: string[], notes: string[]) {
     const id = boxes.length ? crypto.randomUUID() : "0";
     const inheritFrom = styles.find((s) => s === box.inheritFrom) ?? styles.find((s) => s === status) ?? "Boxed";
     let style: BoxStyle | undefined;
+    const named = { id, name: clean(status, 32) };
     if (typeof box.background === "string" && box.background) {
       const given = { background: box.background, inheritFrom };
       if (validStyle(given)) style = given;
       else notes.push(`The background of ${clean(status, 32)} can’t be used here.`);
     }
-    if (!style && box.inheritFrom && inheritFrom !== "Boxed") style = { background: Object.keys(wallpapers)[0], inheritFrom };
+    if (!style && box.inheritFrom && inheritFrom !== "Boxed" && !isDead(named) && !isChamps(named)) style = { background: Object.keys(wallpapers)[0], inheritFrom };
     boxes.push({ id, name: clean(status, 32), ...(style && { style }) });
     byStatus.set(status, id);
   }
@@ -158,6 +159,8 @@ function readDetails(source: Source, choice: GameChoice, partner: (id: string) =
     if (first && !same) {
       set("type1", first);
       if (second && second !== first) set("type2", second);
+      // One type for a Pokémon that usually has two.
+      else if (typesIn(choice.game, source.species, gen, details.form)?.[1]) details.type2 = "None";
     }
   }
   if (from.teraType && Array.isArray(from.types) && from.teraType !== "Normal") set("teraType", from.teraType);
@@ -428,7 +431,7 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
   readOwnTypes(state, trainer, notes);
   if (isFields(state.style)) notes.push("The image starts in v2’s Classic style. v1 templates and CSS don’t carry over.");
 
-  const title = clean(given.title, 64) || gameTitle(choice.game, choice.customGame).slice(0, 64);
+  const title = clean(given.title, 64) || cut(gameTitle(choice.game, choice.customGame), 64);
   const rules = readRules(state, notes);
   const change: Create = {
     action: "create",
@@ -503,7 +506,7 @@ export function readV1(text: string): { runs: Converted[]; skipped: Skipped[] } 
   for (const run of runs) {
     const n = (used.get(run.title) ?? 0) + 1;
     used.set(run.title, n);
-    if (n > 1) run.title = run.change.title = run.title.slice(0, 60) + " " + n;
+    if (n > 1) run.title = run.change.title = cut(run.title, 60) + " " + n;
   }
   return { runs, skipped };
 }
