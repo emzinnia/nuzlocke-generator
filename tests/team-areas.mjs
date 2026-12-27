@@ -40,3 +40,52 @@ test("the area list follows catches, filters, and shares added and hidden areas"
   assert.equal(await dialog.isVisible(), false);
   assert.deepEqual(errors, []);
 });
+
+test("the area map shows each state, moves by keyboard and opens the timeline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.evaluate(async () => {
+    const { create, command } = window.nuzlocke.v1;
+    await create({ game: "firered", title: "Map", guided: true });
+    command({ action: "add", species: "Abra", level: 10, details: { met: "Route 24" } });
+    command({ action: "add", species: "Zubat", level: 10, details: { met: "Mt. Moon", hidden: "1" } });
+  });
+  await p.getByRole("button", { name: "Areas", exact: true }).click();
+  const dialog = p.getByRole("dialog", { name: "Encounter areas" });
+  await dialog.getByRole("button", { name: "Map", exact: true }).click();
+  const place = (name) => dialog.locator(`.place[aria-label^="${name} ·"]`);
+  assert.equal(await place("Route 24").getAttribute("aria-label"), "Route 24 · Caught · Abra");
+  assert.equal(await place("Mt. Moon").getAttribute("data-state"), "missed");
+  await place("Mt. Moon").click();
+  const detail = dialog.getByRole("region", { name: "Selected area" });
+  assert.match(await detail.textContent(), /Mt\. MoonMissed.*Clefairy/);
+  // Choosing a place redraws the map, and the keyboard stays where it was.
+  await place("Mt. Moon").focus();
+  await p.keyboard.press("ArrowRight");
+  const next = await p.evaluate(() => document.activeElement.getAttribute("aria-label"));
+  assert(next && !next.startsWith("Mt. Moon"), next);
+  await p.keyboard.press("Enter");
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), next);
+  assert.equal(await dialog.locator('.place[aria-pressed="true"]').getAttribute("aria-label"), next);
+  // Areas out of the filter stay as landmarks.
+  await dialog.getByLabel("Show areas").selectOption("used");
+  assert.equal(await dialog.locator(".place[role=button]").count(), 2);
+  await dialog.getByLabel("Show areas").selectOption("all");
+  await dialog.getByRole("button", { name: "One to Three Island" }).click();
+  await place("Berry Forest").click();
+  await detail.getByRole("button", { name: "Hide Berry Forest" }).click();
+  assert.equal(await place("Berry Forest").count(), 0);
+  await dialog.getByRole("button", { name: "Kanto", exact: true }).click();
+  await place("Viridian Forest").click();
+  await detail.getByRole("button", { name: "Open in timeline Viridian Forest" }).click();
+  assert.equal(await dialog.isVisible(), false);
+  assert.equal(await p.locator("#stop").inputValue(), "Viridian Forest");
+  // The choice of view lasts, and games without a map keep the list.
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "scarlet", title: "List", guided: true }));
+  await p.getByRole("button", { name: "Areas", exact: true }).click();
+  assert.equal(await dialog.getByRole("button", { name: "Map", exact: true }).isVisible(), false);
+  assert((await dialog.locator("#areas-list li").count()) > 20);
+  assert.deepEqual(errors, []);
+});

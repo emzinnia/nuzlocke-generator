@@ -534,6 +534,10 @@
       <p id="areas-summary" aria-live="polite"></p>
       <div id="areas-meter" aria-hidden="true"></div>
       <div class="area-tools">
+        <div id="areas-view" role="group" aria-label="View" hidden>
+          <button type="button" value="list" aria-pressed="true">List</button>
+          <button type="button" value="map" aria-pressed="false">Map</button>
+        </div>
         <select id="areas-show" aria-label="Show areas">
           <option value="all">All areas</option>
           <option value="open">Open</option>
@@ -547,6 +551,14 @@
         <label><input id="areas-gifts" type="checkbox" /> Ignore gifts</label>
       </div>
       <ul id="areas-list" tabindex="-1" aria-label="Areas"></ul>
+      <div id="areas-map" hidden>
+        <div id="map-side">
+          <div id="map-tabs" role="group" aria-label="Region"></div>
+          <div id="map-canvas"></div>
+          <div id="map-rest"></div>
+        </div>
+        <section id="map-area" aria-label="Selected area" aria-live="polite"></section>
+      </div>
       <form>
         <input aria-label="Add an area" placeholder="Add an area…" autocomplete="off" />
         <button>Add</button>

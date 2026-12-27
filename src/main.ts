@@ -165,7 +165,10 @@ showdownDialog({
   },
 });
 
-const showAreas = areasDialog(() => client, selectMember);
+const showAreas = areasDialog(() => client, selectMember, (step) => {
+  panels.timeline.collapse(false);
+  showGuide.visit(step);
+});
 const showCheckpoints = checkpointsDialog(() => client);
 const showTypes = typesDialog(() => client);
 let teamTypes: ReturnType<typeof import("./team-types-dialog.ts").teamTypesDialog> | undefined;

@@ -827,6 +827,10 @@ test("encounter areas read over HTTP", async (t) => {
   const { areas, total, caught, missed, open } = await client.areas("red");
   assert.equal(total, caught + missed + open);
   assert.equal(areas[0].name, "Route 1");
+  const { maps } = await client.areas("red");
+  assert.deepEqual(maps.map((m) => m.id), ["kanto"]);
+  assert.equal(areas[0].map, "kanto");
+  assert(maps[0].places.some((p) => p.name === "Route 1" && p.line));
   assert((await client.areas("red", { gifts: false })).total < total);
   await assert.rejects(client.areas("red", { gifts: "maybe" }), (e) => e.status === 422);
 });

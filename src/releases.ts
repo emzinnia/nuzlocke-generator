@@ -1,10 +1,18 @@
 export const releases = [
   {
-    version: "2.0.0-beta.101",
+    version: "2.0.0-beta.102",
     notes: [
       "Opponents can choose moves the way their game's trainers do. In a fight plan, set Their moves to Game AI. It's off until you turn it on, since it gives away what they're likely to do.",
       "It covers every story fight in Ruby, Sapphire, Emerald, FireRed, LeafGreen, Diamond, Pearl, Platinum, HeartGold and SoulSilver.",
       "Each opponent shows what it might do and how often, such as Dark Pulse 52%. They switch, use the items they carry and choose who comes in next too.",
+    ],
+  },
+  {
+    version: "2.0.0-beta.101",
+    notes: [
+      "See your areas on a map. Open Areas and switch to Map to see what you’ve caught, missed and have left, with each catch where you found it.",
+      "Choose a place to see what lives there, how to find it and at what levels. Open it in the timeline, or hide it.",
+      "Maps cover Kanto, the Sevii Islands, Johto, Hoenn, Sinnoh, Unova and Kalos, including remakes and Radical Red. Games set elsewhere keep the list for now.",
     ],
   },
   {

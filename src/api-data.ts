@@ -14,6 +14,7 @@ import { nextSpecies } from "./evolutions.ts";
 import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
+import { mapOf, mapsFor } from "./area-map.ts";
 import { areaCounts, areasFor } from "./areas.ts";
 import { checkpointsFor } from "./checkpoints.ts";
 import { customTypes } from "./custom-types.ts";
@@ -84,7 +85,12 @@ export function areas(run: Run, input: unknown = {}) {
   const { gifts = true } = input;
   if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
   const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
-  return { revision: run.revision, ...areaCounts(list), areas: list };
+  // Where each area is drawn, unless it has no fixed spot.
+  const areas = list.map((a) => {
+    const map = mapOf(run.game, a.name);
+    return map ? { ...a, map } : a;
+  });
+  return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run.game)), areas };
 }
 export function search(run: Run, query: unknown) {
   if (typeof query !== "string") throw new ApiError("Supply a search.", 422);

@@ -434,7 +434,7 @@ export function journeyGuide(
   dialog.querySelector("button")!.onclick = () => dialog.close();
   fight.onclick = editFight;
 
-  return (next: Run, namesChanged: boolean) => {
+  const display = (next: Run, namesChanged: boolean) => {
     const switched =
       run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
     const previousCustom = run?.customGame?.name;
@@ -525,10 +525,7 @@ export function journeyGuide(
       const title = text("button", e.step);
       title.onclick = () => {
         if (e.kind === "death") return select(e.deaths![0]);
-        if (!journey.known.has(e.step)) return;
-        jump(e.step);
-        stop.scrollIntoView({ block: "center" });
-        stop.focus({ preventScroll: true });
+        visit(e.step);
       };
       const face =
         (e.kind === "win" || e.kind === "loss") && !e.opponent && journey.fights[e.step]
@@ -539,4 +536,12 @@ export function journeyGuide(
       history.append(item);
     }
   };
+  // Go to a stop from elsewhere on the page.
+  const visit = (at: string) => {
+    if (!journey.known.has(at)) return;
+    jump(at);
+    stop.scrollIntoView({ block: "center" });
+    stop.focus({ preventScroll: true });
+  };
+  return Object.assign(display, { visit });
 }
