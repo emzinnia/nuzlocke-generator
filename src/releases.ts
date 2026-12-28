@@ -1,5 +1,9 @@
 export const releases = [
   {
+    version: "2.0.0-beta.119",
+    notes: ["Custom result themes can now show gender symbols beside boxed Pokémon using the data-gender CSS selector."],
+  },
+  {
     version: "2.0.0-beta.118",
     notes: [
       "Encounter maps have a new look, with coastlines, rivers, woods and hills. Roads join up between towns, bridges cross the water, and icons show caves, forests, buildings and lakes.",

@@ -109,3 +109,33 @@ test("boxes and the fallen are drawn in full, and follow edits to anyone in them
   await box("Boxes").uncheck();
   await box("Dead").uncheck();
 });
+
+test("custom result CSS follows the gender of a boxed Pokémon", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ title: "Storage" });
+    api.command({ action: "add", species: "Oshawott" });
+    api.command({ action: "add", species: "Pidove", name: "Jackson", level: 13, destination: "0" });
+  });
+  for (const design of ["Classic", "League"]) {
+    const render = (gender) => p.evaluate(async ([design, gender]) => {
+      const api = window.nuzlocke.v1;
+      const member = api.get().members.find((m) => m.species === "Pidove").id;
+      if (gender !== null) api.command({ action: "set", member, field: "gender", value: gender });
+      const theme = api.themes().presets.find((t) => t.design === design);
+      const css = '.stored-pokemon[data-gender="Female"] b::after { content: " ♀" }' +
+        '.stored-pokemon[data-gender="Male"] b::after { content: " ♂" }';
+      const png = await api.png({ ...theme, sections: ["boxes"], css });
+      return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await png.arrayBuffer())));
+    }, [design, gender]);
+    const plain = await render(null);
+    const female = await render("Female");
+    const male = await render("Male");
+    assert.notDeepEqual(female, plain);
+    assert.notDeepEqual(male, plain);
+    assert.notDeepEqual(male, female);
+    assert.deepEqual(await render("Genderless"), plain);
+    assert.deepEqual(await render(""), plain);
+  }
+});

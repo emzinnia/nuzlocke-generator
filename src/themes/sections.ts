@@ -3,7 +3,7 @@ import { benchIcons, type BenchIcon } from "../bench-icons.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { awardIcon, checkpointIcon } from "../red/icons.ts";
 import { activeRules, record } from "../record.ts";
-import type { Run } from "../run.ts";
+import type { Member, Run } from "../run.ts";
 import { trainerPortrait } from "../trainer-portraits.ts";
 import type { Section, Theme } from "./theme.ts";
 import { xml } from "./xml.ts";
@@ -67,8 +67,14 @@ async function fallen(run: Run) {
   );
   return `<div class="fallen"><div class="section-title">${xml(groupName(run, "fallen"))} <span>${lost.length}</span></div><div class="stored">${rows.join("")}</div></div>`;
 }
+export function storedAttributes(member: Member) {
+  const gender = member.details?.gender;
+  return `data-member="${xml(member.id)}" data-species="${xml(member.species)}"` +
+    (gender ? ` data-gender="${xml(gender)}"` : "");
+}
+
 const stored = ({ member, src, width, height }: BenchIcon, facts: string) =>
-  `<div class="stored-pokemon" data-member="${xml(member.id)}" data-species="${xml(member.species)}"><i><img class="bench-sprite" alt="" src="${xml(src)}" style="width:${width}px;height:${height}px"/></i><div><b>${xml(member.name || member.species)}</b>${facts}</div></div>`;
+  `<div class="stored-pokemon" ${storedAttributes(member)}><i><img class="bench-sprite" alt="" src="${xml(src)}" style="width:${width}px;height:${height}px"/></i><div><b>${xml(member.name || member.species)}</b>${facts}</div></div>`;
 
 // Trainer and badges share a line above the team, or a column beside it. The rest goes below,
 // except rules, which can go above the team or with the trainer.

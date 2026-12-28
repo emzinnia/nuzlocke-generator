@@ -8,7 +8,7 @@ import { record } from "../record.ts";
 import type { Member, Run } from "../run.ts";
 import { runStats } from "../run-stats.ts";
 import { controlColors } from "../utils/color.ts";
-import { badges, rules, trainer } from "./sections.ts";
+import { badges, rules, storedAttributes, trainer } from "./sections.ts";
 import type { cardData, Theme } from "./theme.ts";
 import { xml } from "./xml.ts";
 
@@ -99,7 +99,7 @@ async function storage(run: Run, t: Theme, embed: Embed) {
         const text = compact ? "" : `<div><b>${xml(m.name || m.species)}</b> ${xml(levels)}
           <div>${xml([step, cause].filter(Boolean).join(" · "))}</div></div>`;
         const origin = origins.get(searchKey(m.details?.origin || "")) ?? games[run.game].color;
-        return `<div style="--origin:${origin}" class="stored-pokemon${compact ? " compact" : ""}" data-member="${xml(m.id)}" data-species="${xml(m.species)}"><i>${art}</i>${text}</div>`;
+        return `<div style="--origin:${origin}" class="stored-pokemon${compact ? " compact" : ""}" ${storedAttributes(m)}><i>${art}</i>${text}</div>`;
       })));
     }
     const name = groupName(run, kind, members);
