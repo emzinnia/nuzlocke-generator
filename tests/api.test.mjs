@@ -13,6 +13,34 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("move offers span all levels, omit known moves and use the current game's evolution data", async (t) => {
+  const { client, request } = await fixture(t);
+  let { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott",
+    starterProfile: { details: { move1: "Water Gun" } } });
+  const member = run.members[0].id;
+  ({ run } = await client.command(run, { action: "set", member, field: "level", value: 29 }));
+  assert.deepEqual(await client.learnedMoves(run.id, { member, from: 5 }), [
+    { level: 11, move: "Water Sport" }, { level: 13, move: "Focus Energy" },
+    { level: 17, move: "Razor Shell" }, { level: 19, move: "Fury Cutter" },
+    { level: 23, move: "Water Pulse" }, { level: 25, move: "Revenge" }, { level: 29, move: "Aqua Jet" },
+  ]);
+  assert.deepEqual(await client.learnedMoves(run.id, { member, from: 29 }), []);
+  const url = "/runs/" + run.id + "/learned-moves?member=" + member;
+  assert.equal((await request(url + "&from=30")).status, 422);
+  assert.equal((await request(url + "&from=5&from=6")).status, 400);
+  assert.equal((await request(url + "&from=5&bad=1")).status, 400);
+  assert.equal((await request(url + "missing&from=5")).status, 404);
+
+  const sword = await client.create({ game: "sword", strict: true, guided: true });
+  const added = await client.command(sword.run, { action: "add", species: "Butterfree", level: 12 });
+  assert.deepEqual(await client.learnedMoves(added.run.id, {
+    member: added.run.members.at(-1).id, from: "evolution",
+  }), [
+    { level: 0, move: "Gust" }, { level: 12, move: "Poison Powder" },
+    { level: 12, move: "Stun Spore" }, { level: 12, move: "Sleep Powder" },
+  ]);
+});
+
 test("catch moves use the exact game, and a catch with details is one retryable command", async (t) => {
   const { client, post, request } = await fixture(t);
   const starterProfile = { name: "Fern", details: { move1: "Tackle" } };

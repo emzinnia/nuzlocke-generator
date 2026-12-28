@@ -4,7 +4,7 @@ import { actions, streamActions, ApiError, command, convertGame, convertV1, impo
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedMoves } from "./src/api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
@@ -145,6 +145,13 @@ export function apiMiddleware(
       }
       if (resource === "stream")
         return localOnly(), reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
+      if (resource === "learned-moves") {
+        const options = Object.fromEntries(url.searchParams);
+        if (url.searchParams.size !== Object.keys(options).length)
+          throw new ApiError("Repeated move parameter.");
+        const from = options.from === "evolution" ? options.from : Number(options.from);
+        return reply(res, moveOffers(run(), { ...options, from }));
+      }
       if (resource === "catch-moves") {
         const options = Object.fromEntries(url.searchParams);
         if (url.searchParams.size !== Object.keys(options).length)

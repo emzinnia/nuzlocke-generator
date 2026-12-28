@@ -1,3 +1,4 @@
+import { learnedMoves } from "./learned-moves.ts";
 import { catchMoves } from "./level-moves.ts";
 import { validName, isLevel } from "./utils/pokemon.ts";
 import { resultEvents } from "./result-events.ts";
@@ -63,6 +64,17 @@ export function suggestedMoves(run: Run, input: unknown) {
     throw new ApiError("Invalid species or form.", 422);
   if (!isLevel(level) || (run.strict && level > 100)) throw new ApiError("Invalid level.", 422);
   return catchMoves(run, species, level, form, gender);
+}
+
+export function moveOffers(run: Run, input: unknown) {
+  object(input, ["member", "from"]);
+  const { member, from } = input;
+  if (typeof member !== "string" || !member) throw new ApiError("Expected a member ID.", 422);
+  const target = run.members.find((m) => m.id === member);
+  if (!target) throw new ApiError("Unknown Pokémon.", 404);
+  if (from !== "evolution" && (!isLevel(from) || from > target.level))
+    throw new ApiError("Expected a starting level or evolution.", 422);
+  return learnedMoves(run, target, from);
 }
 
 export function roster(run: Run) {

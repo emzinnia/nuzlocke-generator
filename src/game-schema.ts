@@ -221,7 +221,7 @@ export function schemaFor(run: GameChoice & { strict?: boolean }) {
 }
 
 // Typed Hidden Powers, such as "Hidden Power Fire", are one move.
-const learnID = (name: string) => moveID(name).replace(/^hiddenpower.+/, "hiddenpower");
+export const learnID = (name: string) => moveID(name).replace(/^hiddenpower.+/, "hiddenpower");
 const formKeys = new WeakMap<Schema, Map<string, string>>();
 // The learnset a Pokémon uses: its form's own where it has one, otherwise its species'.
 function learnKey(schema: Schema, species: string, details?: Details) {

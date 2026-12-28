@@ -11,6 +11,7 @@ import "./team-roster.mjs";
 import "./team-layout.mjs";
 import "./team-spreadsheet.mjs";
 import "./team-evolution.mjs";
+import "./team-learn-moves.mjs";
 import "./team-guided.mjs";
 import "./team-details.mjs";
 import "./team-autocomplete.mjs";

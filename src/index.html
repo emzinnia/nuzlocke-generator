@@ -1161,6 +1161,27 @@
         <label><input type="radio" name="gender" value="" checked>None</label>
       </div>
     </template>
+    <dialog id="learn-dialog" aria-labelledby="learn-title" aria-describedby="learn-hint">
+      <div class="bar">
+        <h2 id="learn-title"></h2>
+        <button class="close" aria-label="Close without changing moves"></button>
+      </div>
+      <p id="learn-hint" role="status"></p>
+      <div class="learn-columns">
+        <section>
+          <h3>Current moves</h3>
+          <div id="learn-current"></div>
+        </section>
+        <section>
+          <h3>New moves</h3>
+          <div id="learn-offers"></div>
+        </section>
+      </div>
+      <div class="form-actions">
+        <button id="learn-keep">Keep current</button>
+        <button id="learn-save" class="primary">Save moves</button>
+      </div>
+    </dialog>
     <dialog id="catch-dialog" aria-labelledby="catch-title">
       <form autocomplete="off">
         <div class="bar">

@@ -8,7 +8,7 @@ import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import charts from "../../data/generated/matchups.json" with { type: "json" };
 import data from "../../data/generated/learnsets.json" with { type: "json" };
-import { levelUpMoves } from "../level-moves.ts";
+import { catchMoves, levelUpMoves } from "../level-moves.ts";
 import { versionGroups } from "../compatibility.ts";
 
 // The calculator reads its tables as plain objects, so this one name finds a function in all of them.
@@ -51,8 +51,7 @@ function moveDetails(name: string, group: number) {
   return { pp: Number(pp), accuracy: Number(accuracy) };
 }
 export function levelMoves(name: string, level: number, rules: Rules, form?: string) {
-  const hack = rules.hack && hackData(rules.hack);
-  if (hack) return hack.levelMoves(name, level, form);
+  if (rules.hack) return catchMoves({ game: rules.hack }, name, level, form);
   return levelUpMoves(name, level, rules.gen, rules.group, defaults[rules.gen]);
 }
 export function typeList(gen: Gen) {

@@ -108,6 +108,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
+| GET /runs/:id/learned-moves | Supply a `member` ID and `from` (previous level or `evolution`) for newly available moves. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
@@ -612,6 +613,30 @@ console.log(result.run.members.at(-1));
 
 Use `name` for a nickname and `details` for optional string fields `gender` (Male, Female or Genderless), `nature`, `ability`, `ball`, `shiny` ("1") and `move1` through `move4`. Omit empty fields. For a guided starter, create and next accept `starterProfile: { name, details }` with the same optional fields. The encounter determines the form. A manual `add` accepts these fields alongside its level and destination. The entire catch is one edit. Invalid profiles, strict mode violations or profiles on other log entries return 422. A stale revision returns 409. Retry with the original idempotency key.
 
+To offer move swaps, keep the level before a series of edits and query the updated member once.
+For example, after the catch above, level up Breeze and choose the first new move for the free slot.
+
+```js
+const bird = result.run.members.at(-1);
+const raised = await api.command(result.run, {
+  action: "set", member: bird.id, field: "level", value: 12,
+});
+const choices = await api.learnedMoves(raised.run.id, { member: bird.id, from: bird.level });
+if (choices.length) {
+  await api.command(raised.run, {
+    action: "moves", member: bird.id, moves: [...moves, choices[0].move],
+  });
+}
+```
+
+`learnedMoves` returns distinct `{ move, level }` entries in learning order, excluding known moves.
+An integer `from` excludes that level and includes the current level. After evolving, pass `from: "evolution"`
+for evolution-only moves (level 0) and moves learned by the evolved species at its current level above 1.
+For a combined level-up and evolution, query each stage before changing species and merge the choices.
+The editor prompts only for local strict-mode edits. API commands never open a prompt.
+Missing learnset data returns `[]`. Unknown members return 404, invalid IDs or starting levels return 422,
+and repeated or unknown query fields return 400.
+
 ## Commands
 
 Use stable IDs from the snapshot, never an array index. Ignore internal `versions` fields. The server supplies edit IDs, field bases and undo patches. An agent can store its own successful edit IDs to undo just its own changes.
@@ -741,6 +766,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `catchPrompt(enabled?)` | Get or set the local **Ask for details on catch** boolean. Other values throw 422. |
+| `learnedMoves({ member, from })` | Same move choices as HTTP for the open run, including offline. |
 | `catchMoves({ species, level, form?, gender? })` | Same suggestions as HTTP, using the open run even while offline. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
 | `shortcuts(keys?)` | List this device’s keyboard shortcuts as `{id, name, key, default}`. Pass `{next: "X", search: ""}` to change or turn off some and return the rest to their defaults, or `{}` to reset all. Letters are uppercase, with `Shift+` before shifted ones. A shared or unusable key throws 422. |

@@ -10,38 +10,53 @@ const groups: Record<number, Record<string, number>> = data.groups;
 const moves: Record<number, (string | number)[]> = data.moves;
 const original = new Map(Object.entries(red.species).map(([name, row]) => [searchKey(name), row.learn]));
 
-export function levelUpMoves(name: string, level: number, gen: number, group: number, fallback?: number) {
+export type LevelMove = { level: number; move: string };
+
+function schedule(name: string, level: number, gen: number, group: number, fallback?: number) {
   const key = searchKey(name);
   const index = groups[group]?.[key] ?? (fallback && groups[fallback]?.[key]);
   const set = typeof index === "number" ? data.sets[index] : [];
+  const rows: LevelMove[] = [];
+  for (let i = 0; i < set.length && set[i] <= level; i += 2)
+    rows.push({ level: set[i], move: moveName(String(moves[set[i + 1]][0]), gen) });
+  return rows;
+}
+
+function recent(rows: LevelMove[], rolling = false) {
   const result: string[] = [];
-  for (let i = 0; i < set.length && set[i] <= level; i += 2) {
-    const move = moveName(String(moves[set[i + 1]][0]), gen);
+  for (const { move } of rows) {
     if (!result.includes(move)) result.push(move);
+    if (rolling && result.length > 4) result.shift();
   }
   return result.slice(-4);
 }
 
-export function originalMoves(name: string, level: number) {
-  const result: string[] = [];
-  for (const [at, move] of original.get(searchKey(name)) ?? []) {
-    if (Number(at) > level) break;
-    const label = moveName(String(move), 1);
-    if (!result.includes(label)) result.push(label);
-    if (result.length > 4) result.shift();
-  }
-  return result;
+export function levelUpMoves(name: string, level: number, gen: number, group: number, fallback?: number) {
+  return recent(schedule(name, level, gen, group, fallback));
 }
 
-// A catch becomes saved data. Never borrow the calculator's fallback generation.
-export function catchMoves(
+function originalSchedule(name: string, level: number) {
+  const rows: LevelMove[] = [];
+  for (const [at, move] of original.get(searchKey(name)) ?? []) {
+    if (Number(at) > level) break;
+    rows.push({ level: Number(at), move: moveName(String(move), 1) });
+  }
+  return rows;
+}
+
+export function originalMoves(name: string, level: number) {
+  return recent(originalSchedule(name, level), true);
+}
+
+// These choices can become saved data. Never borrow the calculator's fallback generation.
+export function levelSchedule(
   { game, customGame }: GameChoice, species: string, level: number, form?: string, gender?: string,
 ) {
   if (customGame) return [];
   const hack = hackData(game);
-  if (hack) return hack.levelMoves(species, level, form);
+  if (hack) return hack.levelSchedule(species, level, form);
   const group = versionGroups[game];
-  if (group === 1) return form ? [] : originalMoves(species, level);
+  if (group === 1) return form ? [] : originalSchedule(species, level);
   const key = searchKey(species);
   if (!form && game === "legends-arceus" && key === "basculin") form = "White-Striped";
   if (!form && key === "deoxys") {
@@ -50,5 +65,9 @@ export function catchMoves(
     if (game === "leafgreen") form = "Defense";
   }
   if (!form && gender === "Female" && groups[group]?.[key + "female"] !== undefined) form = "Female";
-  return levelUpMoves(key + searchKey(form ?? ""), level, games[game].gen, group);
+  return schedule(key + searchKey(form ?? ""), level, games[game].gen, group);
+}
+
+export function catchMoves(choice: GameChoice, species: string, level: number, form?: string, gender?: string) {
+  return recent(levelSchedule(choice, species, level, form, gender), versionGroups[choice.game] === 1);
 }

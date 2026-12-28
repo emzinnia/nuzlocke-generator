@@ -1,3 +1,4 @@
+import { learnDialog } from "./learn-dialog.ts";
 import { areasDialog } from "./areas-dialog.ts";
 import { checkpointsDialog } from "./checkpoints-dialog.ts";
 import { typesDialog } from "./types-dialog.ts";
@@ -109,6 +110,7 @@ const cause = find<HTMLInputElement>("#cause");
 cause.maxLength = maxCause;
 name.maxLength = maxName;
 level.max = String(maxLevel);
+const learn = learnDialog(() => client);
 const profile = pokemonDetails(() => client, (value) => update("gender", value));
 const fields = new Map<Field, HTMLInputElement | HTMLTextAreaElement>(profile.controls);
 fields.set("name", name);
@@ -229,6 +231,7 @@ function display(next: View) {
   showGuide(view.run, namesChanged);
   showAdd(view.run);
   const member = view.run.members[selected];
+  learn.show(view.run, role === "viewer" ? undefined : member);
   const viewing = role === "viewer" && ["Synced", "Offline"].includes(view.status);
   status.textContent = viewing ? (view.status === "Synced" ? "View only" : "Offline · view only") : view.status;
   status.dataset.state = view.status;
@@ -317,9 +320,10 @@ function update(field: Field, value: string | number, base?: string) {
     !unlink &&
     fieldValue(view.run, member, field) === value &&
     (!link || member.details?.linkedId === link);
-  if (!issue && valid(edit) && !same && !occupied(view.run, edit))
-    client.change(edit);
-  else display(view);
+  if (!issue && valid(edit) && !same && !occupied(view.run, edit)) {
+    if (client.change(edit) && view.run.strict && (field === "level" || field === "species"))
+      learn.changed(view.run, member, view.run.members[selected]);
+  } else display(view);
 }
 for (const [key, input] of fields) {
   if (input instanceof HTMLInputElement && input.type === "checkbox") {

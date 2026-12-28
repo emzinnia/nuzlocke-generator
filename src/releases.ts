@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.124",
+    notes: [
+      "Strict mode shows current and newly learned moves side by side when you level up or evolve. Rapid level-ups share one prompt so you can choose all your swaps together.",
+    ],
+  },
+  {
     version: "2.0.0-beta.123",
     notes: [
       "The result timeline groups a battle, your commentary and every Pokémon lost in that fight together.",

@@ -1,0 +1,106 @@
+#learn-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(540px, 100% - 20px);
+  max-height: 92dvh;
+  padding: var(--pad);
+}
+#learn-title img {
+  vertical-align: middle;
+  width: 40px;
+  margin: -4px 8px -4px -4px;
+  object-fit: none;
+  object-position: center bottom;
+  height: 28px;
+  image-rendering: pixelated;
+}
+#learn-hint {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.learn-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-height: 0;
+}
+.learn-columns section {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.learn-columns h3 {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.learn-columns section > div {
+  overflow-y: auto;
+  padding: 3px;
+  margin: -3px;
+}
+.learn-columns button {
+  position: relative;
+  display: block;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 24px 8px 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.learn-columns button + button {
+  margin-top: 6px;
+}
+.learn-columns button::before {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px 5px;
+  width: 4px;
+  border-radius: 3px;
+  background: var(--type);
+}
+.learn-columns small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.learn-columns button[data-tint=""]::before {
+  display: none;
+}
+.learn-columns button[aria-pressed="true"],
+.learn-columns button.swapped {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.learn-columns .swapped::after {
+  content: "✓";
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  color: var(--accent);
+}
+@media (max-width: 440px) {
+  #learn-dialog {
+    --pad: 12px;
+  }
+  #learn-hint {
+    min-height: 2.8em;
+  }
+  .learn-columns {
+    gap: 10px;
+  }
+  .learn-columns button {
+    font-size: 13px;
+    padding-right: 6px;
+  }
+  .learn-columns button.swapped {
+    padding-right: 20px;
+  }
+}

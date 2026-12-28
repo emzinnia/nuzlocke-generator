@@ -36,14 +36,12 @@ function load(id: Hack["id"]) {
     abilities: () => new Map(Object.entries(species).map(([key, row]) => [key, row[2]])),
     types: (name: string, form?: string) => find(name, form)?.[3],
     move: (name: string) => byMove.get(moveID(name)),
-    levelMoves(name: string, level: number, form?: string) {
+    levelSchedule(name: string, level: number, form?: string) {
       const list = numbers(find(name, form)?.[0] ?? "");
-      const result: string[] = [];
-      for (let i = 0; i < list.length && list[i] <= level; i += 2) {
-        const move = moves[list[i + 1]];
-        if (!result.includes(move)) result.push(move);
-      }
-      return result.slice(-4);
+      const rows = [];
+      for (let i = 0; i < list.length && list[i] <= level; i += 2)
+        rows.push({ level: list[i], move: moves[list[i + 1]] });
+      return rows;
     },
   };
 }
