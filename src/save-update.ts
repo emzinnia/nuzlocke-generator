@@ -1,7 +1,7 @@
 import { isChamps, isDead } from "./box.ts";
 import { familyRoot } from "./evolutions.ts";
 import { detailIssues } from "./game-schema.ts";
-import { completes, isCarriedDeath, isGuided } from "./journey.ts";
+import { completes, guideLog, isCarriedDeath, isGuided, journeyFor } from "./journey.ts";
 import type { Create } from "./library.ts";
 import { moveList, movePatch } from "./moves.ts";
 import { stats, type DetailKey, type Details } from "./profile.ts";
@@ -136,9 +136,10 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
     return { id: s.id, species: s.species, name: s.name, level: s.level, slot, ...(box && box !== "0" && { box }), ...(Object.keys(details).length && { details }) };
   });
 
-  const done = new Set((run.journal ?? []).filter(completes).map((e) => e.step));
+  const journey = journeyFor(run.game);
+  const done = new Set(guideLog(journey, run.journal ?? []).filter(completes).map((e) => e.step));
   const logged = new Set((run.journal ?? []).map((e) => e.id));
-  const entries = !isGuided(run) ? [] : journal.flatMap((e) => {
+  const entries = !isGuided(run) ? [] : guideLog(journey, journal).flatMap((e) => {
     if (e.kind === "death" || done.has(e.step)) return [];
     const id = e.kind === "catch" ? (pairs.get(e.id)?.id ?? e.id) : e.id;
     if (logged.has(id)) return [];

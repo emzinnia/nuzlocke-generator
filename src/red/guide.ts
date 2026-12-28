@@ -8,6 +8,7 @@ import {
   awardName,
   completes,
   defaultVariant,
+  guideLog,
   isGuided,
   isCarriedDeath,
   journeyFor,
@@ -477,7 +478,7 @@ export function journeyGuide(
       signature = "";
       return;
     }
-    log = run.journal ?? [];
+    log = guideLog(journey, run.journal ?? []);
     const key = JSON.stringify([
       run.id,
       run.game,

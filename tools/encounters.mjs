@@ -469,6 +469,25 @@ for (const [keys, list] of Object.entries(starters)) {
   }
 }
 
+// Pinwheel clause in Black and White. The games use one met location.
+// https://bulbapedia.bulbagarden.net/wiki/Pinwheel_Forest#Pokémon_Black_and_White
+for (const game of ["black", "white"]) {
+  const forest = games[game]["Pinwheel Forest"];
+  delete games[game]["Pinwheel Forest"];
+  for (const [method, found] of Object.entries(forest)) {
+    for (const [species, levels] of Object.entries(found)) {
+      for (const level of levels) {
+        const outside = ["Tympole", "Timburr", "Sawk", "Throh"].includes(species) ||
+          (species === "Pidove" && (method === "Dark Grass" || level <= 13)) ||
+          (species === "Audino" && level <= 15);
+        if (outside) add(game, "Pinwheel Forest (Outside)", method, species, level);
+        if (!outside || (species === "Audino" && level >= 14))
+          add(game, "Pinwheel Forest (Inside)", method, species, level);
+      }
+    }
+  }
+}
+
 for (const [game, list] of Object.entries(games)) {
   for (const [area, ways] of Object.entries(list)) {
     for (const way in ways) if (!Object.keys(ways[way]).length) delete ways[way];

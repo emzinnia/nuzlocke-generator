@@ -130,3 +130,15 @@ test("a Pokémon changed to a single type and a box named Champions come over as
   assert.equal(run.members[2].details?.type1, undefined);
   assert.equal(run.boxes.find((b) => b.name === "Champions").style, undefined);
 });
+
+test("v1 Black imports split a shared Pinwheel met location by species and level", () => {
+  const pokemon = ["Tranquill", "Leavanny"].map((species, i) => ({
+    id: id(i + 1), position: i, species, status: "Team", level: 35, met: "Pinwheel Forest", metLevel: i ? 15 : 13,
+  }));
+  const [{ change }] = read({ game: { name: "Black" }, box: boxes, pokemon }).runs;
+  const run = createRun(change);
+  assert.deepEqual(run.journal.map((e) => [e.step, e.species]), [
+    ["Pinwheel Forest (Outside)", "Pidove"], ["Pinwheel Forest (Inside)", "Sewaddle"],
+  ]);
+  assert(run.members.every((m) => m.details.met === "Pinwheel Forest"));
+});

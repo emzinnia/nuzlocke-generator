@@ -937,3 +937,22 @@ test("a skipped encounter stays open until a catch or miss completes it", async 
   assert.equal((await client.guide(run.id)).steps.find((s) => s.step === step).skipped, false);
   await post(path, { ...skip, revision: missed.run.revision }, 409);
 });
+
+test("Black and White have independent Pinwheel map markers and guide steps", async (t) => {
+  const { client, post } = await fixture(t);
+  const outside = "Pinwheel Forest (Outside)", inside = "Pinwheel Forest (Inside)";
+  for (const game of ["black", "white"]) {
+    const { run } = await client.create({ game, guided: true, starter: "Oshawott" });
+    const path = "/runs/" + run.id + "/commands";
+    const log = (step, species) => ({ action: "log", entry: { kind: "catch", step, species, method: "Walk", level: 14 } });
+    await post(path, { ...log(inside, "Tympole"), revision: run.revision }, 422);
+    const first = await client.command(run, log(outside, "Tympole"));
+    assert.equal((await client.guide(run.id)).next, "Lenora");
+    const second = await client.command(first.run, log(inside, "Sewaddle"));
+    const result = await client.areas(run.id);
+    assert.deepEqual(result.areas.filter(a => a.name.startsWith("Pinwheel")).map(a => [a.name, a.state, a.map]),
+      [[outside, "caught", "unova"], [inside, "caught", "unova"]]);
+    assert.deepEqual((await client.guide(run.id)).steps.filter(s => s.step.startsWith("Pinwheel") && s.complete).map(s => s.step), [outside, inside]);
+    await post(path, { ...log(outside, "Timburr"), revision: second.run.revision }, 409);
+  }
+});

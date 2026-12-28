@@ -1,4 +1,4 @@
-import { awardAt, choose, completes, journeyFor, progress, type Entry, type Fork, type Journey } from "./journey.ts";
+import { awardAt, choose, completes, guideLog, journeyFor, progress, type Entry, type Fork, type Journey } from "./journey.ts";
 import type { Run } from "./run.ts";
 
 export type Chapter = { title: string; badges: string[]; from: number; to: number };
@@ -85,7 +85,7 @@ function build(journey: Journey): Route {
 // What happened at each stop of a run, by position in the route.
 export function travelled(run: Run) {
   const journey = journeyFor(run.game);
-  const log = run.journal ?? [];
+  const log = guideLog(journey, run.journal ?? []);
   const { starter } = progress(journey, log);
   const entries = new Map<string, Entry[]>();
   for (const e of log) {

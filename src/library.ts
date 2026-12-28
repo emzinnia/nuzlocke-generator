@@ -7,7 +7,9 @@ import { reversed, type Reverse } from "./reverse.ts";
 import { isDead, validStyle, type Box, type BoxStyle } from "./box.ts";
 import {
   completes,
+  encounterStep,
   isGuided,
+  journeyFor,
   maxEntries,
   splitForm,
   validEntry,
@@ -328,11 +330,11 @@ function canApply(run: Run, entry: Entry) {
     (run.members.length >= maxRoster || memberById(run, entry.id))
   )
     return false;
-  if (
-    (completes(entry) || entry.kind === "skip") &&
-    log.some((e) => e.step === entry.step && completes(e))
-  )
-    return false;
+  if (completes(entry) || entry.kind === "skip") {
+    const journey = journeyFor(run.game);
+    const step = encounterStep(journey, entry);
+    if (log.some((e) => completes(e) && (e.step === entry.step || encounterStep(journey, e) === step))) return false;
+  }
   if (entry.deaths?.length) {
     if (!entry.deaths.every((id) => memberById(run, id)?.slot)) return false;
     if (run.boxes.length >= maxBoxes && !run.boxes.some(isDead)) return false;

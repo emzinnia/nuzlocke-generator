@@ -6,7 +6,7 @@ import { isUUID, team, type Run } from "./run.ts";
 import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.ts";
 import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
-import { journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
+import { encounterStep, journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
@@ -428,7 +428,8 @@ export function command(
       const entry = input.entry as Omit<Entry, "id">;
       if (!entry || typeof entry !== "object" || "id" in entry)
         throw new ApiError("Supply an entry without an ID.");
-      return submit({ entry: { ...entry, id } });
+      const step = entry.step === "Pinwheel Forest" ? encounterStep(journeyFor(run.game), entry) : entry.step;
+      return submit({ entry: { ...entry, step, id } });
     }
     case "reverse": {
       if (!reversal) throw new ApiError("Use undo or redo in the local editor.");
