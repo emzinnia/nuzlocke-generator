@@ -13,7 +13,7 @@ import { isLevel, maxLevel, maxName, validName } from "./utils/pokemon.ts";
 const preference = "nuzlocke-catch-prompt";
 export function catchPrompt(enabled?: boolean) {
   if (enabled !== undefined) localStorage.setItem(preference, String(enabled));
-  return localStorage.getItem(preference) === "true";
+  return localStorage.getItem(preference) !== "false";
 }
 
 export type CatchProfile = { name: string; level: number; details: Details };
@@ -54,7 +54,10 @@ export function askCatch({ run, species, form, level, levels, save }: Encounter)
   number.value = level ? String(level) : "";
   find("#catch-level").replaceChildren("Level", number);
 
-  const keys = ["gender", "ability", "nature", "ball", "shiny"] as const;
+  const gender = sheet.querySelector<HTMLFieldSetElement>(".gender")!;
+  const selectedGender = () => (sheet.elements.namedItem("gender") as RadioNodeList).value;
+  gender.disabled = gender.hidden = !!schema && !schema.fields.includes("gender");
+  const keys = ["ability", "nature", "ball", "shiny"] as const;
   for (const key of keys) {
     const input = field(key);
     input.disabled = !!schema && !schema.fields.includes(key);
@@ -66,12 +69,12 @@ export function askCatch({ run, species, form, level, levels, save }: Encounter)
     find("#catch-" + id).replaceChildren(...list.map((value) => new Option(value, value)));
   options("balls", suggestions?.balls ?? []);
   function suggest() {
-    const member = { species, details: { form, gender: field("gender").value } };
+    const member = { species, details: { form, gender: selectedGender() } };
     options("abilities", suggestions ? memberAbilities(suggestions, member) : []);
     options("moves", suggestions ? schemaMoves(suggestions, member).map((m) => m.value) : []);
   }
   suggest();
-  field("gender").onchange = () => {
+  gender.onchange = () => {
     suggest();
     fill();
   };
@@ -88,7 +91,7 @@ export function askCatch({ run, species, form, level, levels, save }: Encounter)
   function fill() {
     const at = Number(number.value);
     const valid = isLevel(at) && number.validity.valid;
-    const list = valid ? catchMoves(run, species, at, form, field("gender").value) : [];
+    const list = valid ? catchMoves(run, species, at, form, selectedGender()) : [];
     moves.forEach((input, i) => {
       if (!edited.has(input)) input.value = list[i] ?? "";
     });
@@ -118,7 +121,7 @@ export function askCatch({ run, species, form, level, levels, save }: Encounter)
     const at = Number(number.value);
     const details: Details = movePatch(undefined, moves.map((m) => m.value.trim()).filter(Boolean));
     const data = new FormData(sheet);
-    for (const key of keys) {
+    for (const key of ["gender", ...keys] as const) {
       const value = data.get(key)?.toString().trim();
       if (value) details[key] = value;
     }

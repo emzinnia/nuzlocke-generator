@@ -5,7 +5,7 @@ import { fixture, synced } from "./browser-fixture.mjs";
 import { level, named, titleRun } from "./team-helpers.mjs";
 
 test("Pokémon details accept ROM hacks, custom sprites and portable notes", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   const field = name => p.locator('#profile [name="' + name + '"]');
   const edit = async (name, value) => {

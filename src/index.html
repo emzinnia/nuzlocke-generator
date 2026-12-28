@@ -408,21 +408,7 @@
               <small id="strict-error" role="status" hidden></small>
               <div id="profile">
                 <label id="cause-field">Cause of death<input id="cause" autocomplete="off" /></label>
-                <fieldset id="gender">
-                  <legend>Gender<span></span></legend>
-                  <div>
-                    <label>
-                      <input type="radio" name="gender" value="Male" aria-label="Male" data-tooltip>
-                      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="12" r="5.5"/><path d="m12 8 6-6m-6 0h6v6"/></svg>
-                    </label>
-                    <label>
-                      <input type="radio" name="gender" value="Female" aria-label="Female" data-tooltip>
-                      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="5.5"/><path d="M10 13v6m-3-3h6"/></svg>
-                    </label>
-                    <label><input type="radio" name="gender" value="Genderless" aria-label="Neutral">Neutral</label>
-                    <label><input type="radio" name="gender" value="">None</label>
-                  </div>
-                </fieldset>
+                <fieldset class="gender" id="gender"></fieldset>
               </div>
             </form>
           </div>
@@ -1151,6 +1137,21 @@
         <button id="stream-live" class="primary">Go live</button>
       </div>
     </dialog>
+    <template id="gender-options">
+      <legend>Gender<span></span></legend>
+      <div>
+        <label>
+          <input type="radio" name="gender" value="Male" aria-label="Male" data-tooltip>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="12" r="5.5"/><path d="m12 8 6-6m-6 0h6v6"/></svg>
+        </label>
+        <label>
+          <input type="radio" name="gender" value="Female" aria-label="Female" data-tooltip>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7.5" r="5.5"/><path d="M10 13v6m-3-3h6"/></svg>
+        </label>
+        <label><input type="radio" name="gender" value="Genderless" aria-label="Neutral">Neutral</label>
+        <label><input type="radio" name="gender" value="" checked>None</label>
+      </div>
+    </template>
     <dialog id="catch-dialog" aria-labelledby="catch-title">
       <form autocomplete="off">
         <div class="bar">
@@ -1160,12 +1161,11 @@
         <div class="catch-fields">
           <label>Nickname<input name="nickname" autofocus></label>
           <label id="catch-level">Level</label>
-          <label>Gender<select name="gender">
-            <option value="">Unknown</option><option>Male</option><option>Female</option><option>Genderless</option>
-          </select></label>
+          <fieldset class="gender"></fieldset>
           <label>Nature<select name="nature"><option value="">Unknown</option></select></label>
           <label>Ability<input name="ability" list="catch-abilities" placeholder="Unknown"></label>
           <label>Poké Ball<input name="ball" list="catch-balls" placeholder="Unknown"></label>
+          <label id="catch-shiny">Shiny<input type="checkbox" name="shiny" value="1"></label>
         </div>
         <datalist id="catch-abilities"></datalist>
         <datalist id="catch-balls"></datalist>
@@ -1183,7 +1183,6 @@
         </div>
         <p role="alert"></p>
         <div class="form-actions">
-          <label class="catch-check"><input type="checkbox" name="shiny" value="1">Shiny</label>
           <button type="button" id="catch-cancel">Cancel</button>
           <button class="primary" type="submit">Save catch</button>
         </div>

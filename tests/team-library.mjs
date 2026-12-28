@@ -112,7 +112,7 @@ test("folder API works offline, rejects nesting and syncs only this browser's ta
 });
 
 test("new, save shortcut, rename, copy, trash and restore across profiles", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const a = await f.page(),
     b = await f.page();
   await openLibrary(a);
@@ -159,7 +159,7 @@ test("new, save shortcut, rename, copy, trash and restore across profiles", asyn
   await named(a, "Pip");
 });
 test("offline library changes survive reload, switching runs and a server restart", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const a = await f.page();
   await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await f.stop();
@@ -251,7 +251,7 @@ test("a portable file restores an independent run and rejects damaged input", as
 });
 
 test("Start next game carries the winning team to a new Nuzlocke as Champs, offline too", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   const api = (fn, arg) => p.evaluate(fn, arg);
   const ids = await api(() => {
     const api = window.nuzlocke.v1;

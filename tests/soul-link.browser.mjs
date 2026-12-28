@@ -44,7 +44,7 @@ const corners = (p) =>
   });
 
 test("two players link runs, pair Pokémon, and match a loss", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const [a, b] = await Promise.all([f.page(), f.page()]);
   const errors = [];
   for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
@@ -166,7 +166,7 @@ test("two players link runs, pair Pokémon, and match a loss", async (t) => {
 });
 
 test("a partner without a Nuzlocke starts one with the same game and rules", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const [a, b] = await Promise.all([f.page(), f.page()]);
   await start(a, "Mine", ["Bulbasaur", "Fern"], []);
   const { url } = await a.evaluate(async () => {
@@ -193,7 +193,7 @@ test("a partner without a Nuzlocke starts one with the same game and rules", asy
 });
 
 test("the linked rules pair catches, warn, and suggest without acting", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const [a, b] = await Promise.all([f.page(), f.page()]);
   const errors = [];
   for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));

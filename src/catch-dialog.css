@@ -18,6 +18,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 12px;
 }
+#catch-dialog .gender {
+  grid-column: 1 / -1;
+}
+#catch-dialog .flag {
+  align-self: end;
+  min-height: var(--control-height);
+}
 .catch-check:not([hidden]) {
   display: flex;
   gap: 9px;
@@ -79,5 +86,24 @@
     margin-top: 12px;
     padding-top: 6px;
     min-height: 33px;
+  }
+}
+@media (max-height: 680px) {
+  #catch-dialog {
+    max-height: calc(100dvh - 16px);
+    --pad: 12px;
+  }
+  #catch-dialog .bar {
+    margin-bottom: 8px;
+  }
+  #catch-dialog .catch-fields {
+    row-gap: 6px;
+  }
+  #catch-dialog .form-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--pad));
+    background: var(--surface);
+    margin: 0 0 calc(-1 * var(--pad));
+    padding: 10px 0;
   }
 }

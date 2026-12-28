@@ -538,7 +538,7 @@ await mine.command(current, { action: "style", style: { layout: "Soul Link" } })
 
 ## Catch details
 
-In Settings, **Ask for details on catch** opens a form for guided encounters, starters and the Add Pokémon picker. It defaults to off. The setting is local to the browser and never changes what an API write saves.
+In Settings, **Ask for details on catch** opens a form for guided encounters, starters and the Add Pokémon picker. It defaults to on. Turn it off to add Pokémon immediately. The setting is local to the browser and never changes what an API write saves.
 
 ```js
 import { createClient } from "./api/client.mjs";

@@ -4,7 +4,7 @@ import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, card, titleRun } from "./team-helpers.mjs";
 
 test("new run filters and sorts all nine generations and preserves a draft on game changes", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   await p.locator("#menu-button").click();
   await p.locator("#new-run").click();
   const list = p.locator("#game-results");
@@ -92,7 +92,7 @@ test("shared game changes handle offline conflict without losing member edits", 
 });
 
 test("custom games start empty, reuse their base and roster, and export their rules", async t => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   const tab = name => p.getByRole("tab", { name, exact: true });
   const click = id => p.locator("#" + id).click();
   await p.setViewportSize({ width: 320, height: 720 });

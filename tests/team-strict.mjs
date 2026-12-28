@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 
 test("Red strict mode filters the editor offline, syncs, and preserves hidden values for custom games", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const a = await f.page(),
     b = await f.page();
   const control = (page, key) => page.locator('#profile [name="' + key + '"]');

@@ -4,7 +4,7 @@ import { fixture, synced } from "./browser-fixture.mjs";
 import { level, named } from "./team-helpers.mjs";
 
 test("evolve updates the portrait, box sprite, branch and custom choices across clients", async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page(), b = await f.page();
   const choose = async species => {
     await p.locator("#pokemon-results").getByRole("button", { name: species, exact: true }).click();

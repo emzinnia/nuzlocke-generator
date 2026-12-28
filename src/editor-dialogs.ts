@@ -1,9 +1,15 @@
 import { catchPrompt } from "./catch-dialog.ts";
+import { decorateFlag } from "./pokemon-flag.ts";
 import { find } from "./editor-dom.ts";
 import credits from "../data/credits.json";
 import { releases } from "./releases.ts";
 
 export function editorDialogs() {
+  const gender = find<HTMLTemplateElement>("#gender-options");
+  for (const group of document.querySelectorAll("fieldset.gender"))
+    group.replaceChildren(gender.content.cloneNode(true));
+  decorateFlag(find<HTMLLabelElement>("#catch-shiny"), "shiny");
+
   const prompt = find<HTMLInputElement>("#catch-prompt");
   find("#settings form").addEventListener("submit", (event) => {
     if ((event.submitter as HTMLButtonElement)?.value === "save") catchPrompt(prompt.checked);

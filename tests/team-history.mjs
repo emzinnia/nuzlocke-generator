@@ -70,7 +70,7 @@ test("Header history syncs only my edits, including offline undo and a server re
   await level(b, 3);
 });
 test("Header history undoes a complete fight, catch, rule and box gesture per run", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   const undo = () => p.locator("#undo").click(),
     redo = () => p.locator("#redo").click();
   await p.locator("#up").click();

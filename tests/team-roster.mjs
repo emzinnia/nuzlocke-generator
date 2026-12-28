@@ -120,7 +120,7 @@ test("roster drags move the grabbed member, sync once and cancel without edits",
 });
 
 test("touch moves a sprite into an empty party and persists offline", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   await p.setViewportSize({ width: 375, height: 812 });
   await openLibrary(p);
   await p.locator("#create-run").click();
@@ -151,7 +151,7 @@ test("touch moves a sprite into an empty party and persists offline", async (t) 
 });
 
 test("add, distinguish, move, sync, export and restore two catches of the same species", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const a = await f.page();
   const b = await f.page();
   const trigger = a.getByRole("button", { name: "Add New Pokémon" });
@@ -212,7 +212,7 @@ test("add, distinguish, move, sync, export and restore two catches of the same s
 });
 
 test("adding a Pokémon offline works in a named box and the party, including PNG export", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   await p.setViewportSize({ width: 320, height: 680 });
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
@@ -247,7 +247,7 @@ test("adding a Pokémon offline works in a named box and the party, including PN
 });
 
 test("Add box creates independent empty boxes online and offline before the first catch", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   const other = await f.page();
   const add = p.getByRole("button", { name: "Add box", exact: true });

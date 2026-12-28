@@ -5,7 +5,7 @@ import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
 
 test("guided Red follows a starter, offline encounter, gym death and portable journal", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   await openLibrary(p);
   await p.locator("#create-run").click();
@@ -69,7 +69,7 @@ test("guided Red follows a starter, offline encounter, gym death and portable jo
 });
 
 test("guided Red preserves both players' catches when the same route is claimed offline", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const a = await f.page(), b = await f.page();
   await a.context().setOffline(true);
   await a.getByText("Offline", { exact: true }).waitFor();
@@ -93,7 +93,7 @@ test("guided Red preserves both players' catches when the same route is claimed 
 });
 
 test("guided Red handles mobile onboarding, misses, optional battles and notes", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   await p.setViewportSize({ width: 375, height: 800 });
   await openLibrary(p);
@@ -250,7 +250,7 @@ test("Red shows the matching VS sprite for every battle offline and in the journ
 });
 
 test("the dupes clause grays out families already caught, and still allows a catch", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   await openLibrary(p);
   await p.locator("#create-run").click();
   await p.locator('#game-results [data-game="red"]').click();
@@ -341,7 +341,7 @@ test("Champs count as dupes only under their subclause", async (t) => {
 });
 
 test("other games guide their own encounters, badges and fights offline", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
   await openLibrary(p);
   await p.locator("#create-run").click();
@@ -414,7 +414,7 @@ test("every game's timeline opens with its awards drawn and no sideways scroll",
 });
 
 test("a regional catch keeps its form and artwork", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "moon", guided: true, starter: "Litten", title: "Alola" }));
   await named(p, "Litten");
   await p.locator("#stop").selectOption("Route 1");
@@ -481,7 +481,7 @@ test("parallel stories get a lane each and the map fits a phone", async (t) => {
 });
 
 test("Radical Red is chosen as a ROM hack and plays through its own data", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "emerald", guided: true, title: "Hack" }));
@@ -516,13 +516,13 @@ test("optional catch prompt saves a guided encounter offline as a single edit", 
   const f = await fixture(t);
   const p = await f.page();
   const other = await f.page();
-  assert.equal(await p.evaluate(() => window.nuzlocke.v1.catchPrompt()), false);
-  await p.locator("#menu-button").click();
-  await p.locator("#open-settings").click();
-  await p.locator("#catch-prompt").check();
-  await p.locator("#settings [value=save]").click();
-  await p.reload();
-  await synced(p);
+  await other.locator("#menu-button").click();
+  await other.locator("#open-settings").click();
+  assert.ok(await other.locator("#catch-prompt").isChecked());
+  await other.locator("#catch-prompt").uncheck();
+  await other.locator("#settings [value=save]").click();
+  await other.reload();
+  await synced(other);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.catchPrompt()), true);
   assert.equal(await other.evaluate(() => window.nuzlocke.v1.catchPrompt()), false);
   const id = await p.evaluate(() => window.nuzlocke.v1.create({ game: "red", strict: true }).run.id);
@@ -531,7 +531,7 @@ test("optional catch prompt saves a guided encounter offline as a single edit", 
   await other.evaluate((id) => window.nuzlocke.v1.open(id), id);
   const dialog = p.locator("#catch-dialog");
   await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
-  assert.ok(await dialog.locator("[name=gender]").isHidden());
+  assert.ok(await dialog.locator("fieldset.gender").isHidden());
   await dialog.locator("#catch-cancel").click();
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.length), 0);
   await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
@@ -569,13 +569,13 @@ test("optional catch prompt saves a guided encounter offline as a single edit", 
 test("manual catch and starter prompts respect levels, profile edits and cancellation on mobile", async (t) => {
   const p = await (await fixture(t)).page();
   await p.setViewportSize({ width: 360, height: 720 });
-  await p.evaluate(() => window.nuzlocke.v1.catchPrompt(true));
   await openLibrary(p);
   await p.locator("#create-run").click();
   await p.locator('#game-results [data-game="sword"]').click();
   await p.locator('#starters [aria-label="Grookey"]').click();
   await titleRun(p, "Galar");
   const dialog = p.locator("#catch-dialog");
+  await dialog.getByRole("radio", { name: "Male", exact: true }).check();
   await dialog.locator("[name=nickname]").fill("Leaf");
   await dialog.locator("[type=submit]").click();
   await named(p, "Leaf");
@@ -595,7 +595,12 @@ test("manual catch and starter prompts respect levels, profile edits and cancell
   await dialog.locator("#catch-reset").click();
   assert.equal(await dialog.locator("[name=move1]").inputValue(), "Double Team");
   await dialog.locator("[name=move4]").fill("Thunderbolt");
-  await dialog.locator("[name=gender]").selectOption("Female");
+  const gender = dialog.getByRole("group", { name: "Gender" });
+  assert.ok(await gender.getByRole("radio", { name: "None" }).isChecked());
+  await gender.getByRole("radio", { name: "Neutral" }).check();
+  assert.equal(await gender.locator("input:checked").inputValue(), "Genderless");
+  await gender.getByRole("radio", { name: "Female", exact: true }).check();
+  assert.ok(await p.locator('#gender [value="Male"]').isChecked());
   await dialog.locator("[name=nickname]").fill("Spark");
   await dialog.locator("[name=nature]").selectOption("Jolly");
   await dialog.locator("[name=shiny]").check();

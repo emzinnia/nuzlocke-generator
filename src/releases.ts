@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.116",
+    notes: [
+      "Catch details open by default and use the same gender and Shiny controls as the Pokémon editor. Turn off Ask for details on catch in Settings to keep catching in one click.",
+    ],
+  },
+  {
     version: "2.0.0-beta.115",
     notes: [
       "Turn on Ask for details on catch in Settings to enter a nickname, level, gender and more for each catch, starter or Pokémon you add.",

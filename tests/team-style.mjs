@@ -5,7 +5,7 @@ import { fixture, synced } from "./browser-fixture.mjs";
 import { openLibrary, card, titleRun } from "./team-helpers.mjs";
 
 test("Style controls, custom details, undo and local theme reuse work across runs", async (t) => {
-  const p = await (await fixture(t)).page();
+  const p = await (await fixture(t, { quickCatch: true })).page();
   await p.setViewportSize({ width: 320, height: 780 });
   await p.locator("#roster-tab").press("End");
   const panel = p.locator("#style-panel");

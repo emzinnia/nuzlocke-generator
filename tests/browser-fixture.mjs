@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 
-export async function fixture(t) {
+export async function fixture(t, { quickCatch = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "red-team-"));
   const path = join(dir, "test.sqlite");
   let url, child;
@@ -60,6 +60,7 @@ export async function fixture(t) {
     await p.goto(url);
     await synced(p);
     await p.locator("canvas").waitFor();
+    if (quickCatch) await p.evaluate(() => window.nuzlocke.v1.catchPrompt(false));
     return p;
   };
   return { start, stop, page, path };
