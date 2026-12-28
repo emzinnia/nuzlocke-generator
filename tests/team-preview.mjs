@@ -281,3 +281,61 @@ test("touch drag and pinch keep working after lifting a finger", async (t) => {
   await p.locator("#zoom-reset").click();
   assert.deepEqual(await canvas.boundingBox(), before);
 });
+
+test("the result flips locally, follows journal edits and downloads the complete timeline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const toggle = p.locator("#flip-result");
+  const history = p.locator("#result-history");
+  await toggle.click();
+  await history.getByText(/No events yet/).waitFor();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "red", title: "New journey", guided: true, starter: "Squirtle" });
+    const id = api.command({ action: "add", species: "Pidgey" }).id;
+    api.command({ action: "log", entry: { kind: "win", step: "Brock", note: "That was close!",
+      deaths: [id], causes: { [id]: "Bide" } } });
+  });
+  await history.getByText("Bide", { exact: true }).waitFor();
+  const other = await f.page();
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), await p.evaluate(() => window.nuzlocke.v1.get().id));
+  assert.equal(await other.evaluate(() => window.nuzlocke.v1.resultView()), "team");
+  assert.equal(await history.locator('[data-kind="death"]').count(), 1);
+  await history.getByText("Boulder Badge").waitFor();
+  await history.getByText("That was close!").waitFor();
+  await other.evaluate(() => window.nuzlocke.v1.command({
+    action: "log", entry: { kind: "note", step: "Route 3", note: "Hello <img> & friends" },
+  }));
+  await history.getByText("Hello <img> & friends").waitFor();
+  assert.equal(await history.locator(".comment img").count(), 0);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.resultView()), "timeline");
+  assert.equal(await p.locator("#viewport").evaluate((el) => el.inert), true);
+  const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download")]);
+  assert.equal(download.suggestedFilename(), "nuzlocke-timeline.png");
+  const timeline = await readFile(await download.path());
+  assert.equal(timeline.readUInt32BE(16), 1440);
+  const sizes = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const image = await createImageBitmap(await api.timelinePng());
+    const team = await createImageBitmap(await api.png());
+    return [image.height, team.height];
+  });
+  assert.deepEqual(sizes, [timeline.readUInt32BE(20), 1080]);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  assert.equal(await p.evaluate(async () =>
+    (await createImageBitmap(await window.nuzlocke.v1.timelinePng())).height), sizes[0]);
+  assert.ok(await history.evaluate((el) => el.scrollWidth === el.clientWidth && el.scrollHeight > el.clientHeight));
+  await toggle.press("Enter");
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.resultView()), "team");
+  await p.click("#zoom-in");
+  const state = () => p.evaluate(() => window.nuzlocke.v1.viewport());
+  const before = await state();
+  await p.evaluate(() => window.nuzlocke.v1.resultView("timeline"));
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  await toggle.click();
+  assert.deepEqual(await state(), before);
+  await assert.rejects(p.evaluate(() => window.nuzlocke.v1.resultView("unknown")), /Unknown result view/);
+});

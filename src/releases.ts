@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.121",
+    notes: [
+      "Choose Timeline beneath the team image to flip through catches, battles, badges, deaths and notes. Choose Team to flip back.",
+      "Download saves the side you’re viewing as a PNG, including the full timeline when it’s open.",
+    ],
+  },
+  {
     version: "2.0.0-beta.120",
     notes: [
       "Black and White now use the Pinwheel Clause. Track one encounter outside Pinwheel Forest before Lenora and another inside after her battle. Each has its own encounter list and map marker.",

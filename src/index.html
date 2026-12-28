@@ -431,7 +431,16 @@
         >
           <div id="stage"></div>
         </div>
+        <div id="result-history" role="region" aria-label="Result timeline" tabindex="0" inert>
+          <div id="event-sheet"></div>
+        </div>
         <div id="tools" role="group" aria-label="Image controls">
+          <button id="flip-result" type="button" aria-controls="viewport result-history" aria-pressed="false">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10a9 9 0 0 1 15-4l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 4l-3-3m0 6v-6h6"/>
+            </svg>
+            <span>Timeline</span>
+          </button>
           <button id="zoom-out" aria-label="Zoom out" data-tooltip>−</button>
           <button id="zoom-reset" data-tooltip aria-label="Fit to view">100%</button>
           <button id="zoom-in" aria-label="Zoom in" data-tooltip>+</button>

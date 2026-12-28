@@ -160,7 +160,7 @@ async function card(run: Run, m: Member, t: Theme) {
 }
 
 let loadedFont: Promise<string> | undefined;
-function pixelFont() {
+export function pixelFont() {
   return loadedFont ??= (async () => {
     const { default: url } = await import("../assets/pokemon-dp-font.ttf?inline");
     const source = "url(" + url + ")";
@@ -172,7 +172,7 @@ function pixelFont() {
 
 // Size the trusted preset with the browser's own text wrapping. Custom CSS
 // is applied only inside the static image, never in the editor document.
-function measure(content: string, css: string) {
+export function measure(content: string, css: string) {
   const host = document.createElement("div");
   host.style.cssText =
     "position:fixed;inset:0 auto auto 0;visibility:hidden;pointer-events:none;contain:strict";
@@ -247,9 +247,9 @@ async function resultImage(run: Run, theme: Theme) {
   const fill = tall ? preset + `@layer preset{.result.${expanded ? "expanded" : "sections"}{min-height:${height}px}}` : preset;
   return svgImage(content, face + fill, t.css, t.width!, height);
 }
-async function svgImage(content: string, preset: string, css: string, width: number, height: number) {
+export async function svgImage(content: string, preset: string, css: string, width: number, height: number, density = 1) {
   // Keep very long journals inside canvas size limits without dropping rows.
-  const scale = Math.min(1, 10000 / height);
+  const scale = Math.min(density, 10000 / height);
   const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">
     <style>${xml(preset)}</style><style>${xml(css)}</style>

@@ -71,7 +71,7 @@ download.onclick = async () => {
   error.hidden = true;
   download.disabled = true;
   try {
-    await downloadPortrait(shown(), style.current, links.duo(view.run));
+    await downloadPortrait(shown(), style.current, links.duo(view.run), result.face);
   } catch {
     error.hidden = false;
   } finally {
@@ -522,7 +522,7 @@ session(
     if (view) display(view);
     window.nuzlocke = {
       v1: editorApi({
-        shortcuts: keys, library, style, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
+        shortcuts: keys, library, style, result, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,
       }),

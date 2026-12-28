@@ -1,5 +1,6 @@
 import { catchMoves } from "./level-moves.ts";
 import { validName, isLevel } from "./utils/pokemon.ts";
+import { resultEvents } from "./result-events.ts";
 import { journalText } from "./journal.ts";
 import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
@@ -170,4 +171,4 @@ export function guide(run: Run) {
   };
 }
 
-export const journal = (run: Run) => ({ markdown: journalText(run), entries: run.journal ?? [] });
+export const journal = (run: Run) => ({ markdown: journalText(run), entries: run.journal ?? [], events: resultEvents(run) });
