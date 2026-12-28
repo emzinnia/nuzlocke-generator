@@ -608,7 +608,10 @@ test("guided runs work over HTTP for games beyond Red", async (t) => {
   const misty = guide.steps.find((s) => s.step === "Misty");
   assert(guide.forks[misty.fork].paths[misty.path].includes("Misty"));
   assert.equal(guide.steps.find((s) => s.step === "Route 22").optional, true);
-  const { markdown, entries } = await client.journal(run.id);
+  const { markdown, entries, events } = await client.journal(run.id);
+  assert.deepEqual(events.map((e) => e.kind), ["catch", "catch", "win"]);
+  assert.equal(events[1].species, "Pidgey");
+  assert.equal(events[2].badge, "Boulder");
   assert.match(markdown, /^# .+\n\nYellow · 1 badge/);
   assert(entries.length > 1);
   await post("/runs", { customGame: { name: "Hack", gen: 3 }, guided: true }, 422);

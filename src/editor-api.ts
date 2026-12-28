@@ -15,7 +15,8 @@ import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { encodeSave } from "./save.ts";
 import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
-import { portraitPng } from "./result.ts";
+import { timelinePng } from "./themes/timeline.ts";
+import { portraitPng, type preview, type ResultFace } from "./result.ts";
 import type { editHistory } from "./edit-history.ts";
 import type { manager } from "./manager.ts";
 import type { themeSettings } from "./ui/theme.ts";
@@ -35,6 +36,7 @@ type Editor = {
   library: ReturnType<typeof manager>;
   picker: ReturnType<typeof locations>;
   style: ReturnType<typeof stylePanel>;
+  result: ReturnType<typeof preview>;
   edits: ReturnType<typeof editHistory>;
   appearance: ReturnType<typeof themeSettings>;
   shortcuts: ReturnType<typeof import("./shortcuts.ts").shortcuts>;
@@ -107,6 +109,7 @@ export function editorApi({
   library,
   picker,
   style,
+  result,
   edits,
   appearance,
   shortcuts,
@@ -326,6 +329,14 @@ export function editorApi({
       return style.saveTheme(name.trim());
     },
     deleteTheme: (name: string) => style.removeTheme(name),
+    resultView(face?: ResultFace) {
+      if (face !== undefined) {
+        if (face !== "team" && face !== "timeline") throw new ApiError("Unknown result view.");
+        result.flip(face);
+      }
+      return result.face;
+    },
+    timelinePng: () => timelinePng(shown()),
     png: (theme: unknown = style.current) => portraitPng(shown(), asTheme(theme), links.duo(run())),
     // How this person appears to others on a shared run. Kept in this browser.
     identity(next?: unknown) {

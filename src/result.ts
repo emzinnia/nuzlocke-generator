@@ -1,3 +1,5 @@
+import { showTimeline, timelineImage, timelinePng } from "./themes/timeline.ts";
+import { find } from "./editor-dom.ts";
 import { displayMember } from "./game-schema.ts";
 import { classic, type Theme } from "./themes/theme.ts";
 import { themedPortrait } from "./themes/portrait.ts";
@@ -235,24 +237,71 @@ export async function portraitPng(run: Run, style: Theme, partner?: Duo) {
     : await themedPng(run, theme, duo);
 }
 
-export async function downloadPortrait(run: Run, theme: Theme, duo?: Duo) {
+export type ResultFace = "team" | "timeline";
+
+export async function downloadPortrait(run: Run, theme: Theme, duo?: Duo, face: ResultFace = "team") {
   // Freeze the local team at click time, independent of scroll and preview zoom.
-  const blob = await portraitPng(run, theme, duo);
+  const blob = face === "timeline" ? await timelinePng(run) : await portraitPng(run, theme, duo);
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
-  link.download = "pokemon-red-team.png";
+  link.download = face === "timeline" ? "nuzlocke-timeline.png" : "pokemon-red-team.png";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanvasElement) => void) {
+  const toggle = find<HTMLButtonElement>("#flip-result");
+  const download = find("#download");
+  const teamTip = download.dataset.tooltip!;
+  const viewport = find("#viewport");
+  const history = find("#result-history");
+  const sheet = find("#event-sheet").attachShadow({ mode: "open" });
+  let face: ResultFace = "team";
+  let latest: Run | undefined;
+  let historyKey = "";
+  async function refresh(run: Run) {
+    const key = JSON.stringify([run.id, run.title, run.game, run.customGame, run.trainer, run.members,
+      run.journal, run.boxes, run.style?.css.includes("--bw-")]);
+    if (key === historyKey) return;
+    historyKey = key;
+    try {
+      const image = await timelineImage(run);
+      if (historyKey === key) showTimeline(sheet, image);
+    } catch {
+      if (historyKey !== key) return;
+      sheet.textContent = "Timeline unavailable";
+      historyKey = "";
+    }
+  }
+  function flip(next: ResultFace) {
+    if (face === next) return;
+    face = next;
+    const back = face === "timeline";
+    if (back && latest) void refresh(latest);
+    find("#result").classList.toggle("flipped", back);
+    viewport.inert = back;
+    history.inert = !back;
+    toggle.setAttribute("aria-pressed", String(back));
+    toggle.querySelector("span")!.textContent = back ? "Team" : "Timeline";
+    download.dataset.tooltip = back ? "Download timeline PNG" : teamTip;
+    find("#export-error").hidden = true;
+  }
+  toggle.onclick = () => flip(face === "team" ? "timeline" : "team");
+
   const renderer = createRenderer();
   let revision = 0,
     previous = "";
   // Themed images are measured only once someone points at them.
   let regions: () => Region[] | Promise<Region[]> = () => [];
   async function draw(run: Run, style: Theme, partner?: Duo) {
+    if (latest?.id !== run.id) {
+      historyKey = "";
+      history.scrollTop = 0;
+      sheet.textContent = "Loading timeline…";
+    }
+    latest = run;
+    if (face === "timeline") void refresh(run);
     run = displayRun(run);
     const [theme, duo] = arrange(style, partner);
     const { members } = run;
@@ -342,5 +391,5 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     const y = (clientY - rect.top) * scale;
     return regionAt(await regions(), x, y, 6 * scale);
   }
-  return { draw, memberAt };
+  return { draw, memberAt, flip, get face() { return face; } };
 }

@@ -1188,3 +1188,44 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+/* Both faces stay mounted so the team keeps its pan and zoom while the log scrolls. */
+#result { overflow: clip; }
+#viewport, #result-history {
+  backface-visibility: hidden;
+  transform: perspective(1600px) rotateY(0deg);
+  transition: transform 440ms cubic-bezier(.4,0,.2,1);
+}
+#result-history {
+  position: absolute;
+  inset: 0 0 60px;
+  padding: 22px clamp(10px, 3vw, 44px) 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+  transform: perspective(1600px) rotateY(-180deg);
+}
+#event-sheet {
+  max-width: 720px;
+  margin: auto;
+  box-shadow: 0 1px 4px var(--shadow);
+}
+#result.flipped #viewport { transform: perspective(1600px) rotateY(180deg); }
+#result.flipped #result-history { transform: perspective(1600px) rotateY(0deg); }
+#result.flipped :is(#zoom-in, #zoom-out, #zoom-reset) { display: none; }
+#tools #flip-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  width: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  #viewport, #result-history { transition: none; }
+}
+@media (max-width: 640px) {
+  #result-history { padding-top: 10px; inset-block-end: 54px; }
+}

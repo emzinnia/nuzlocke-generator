@@ -110,7 +110,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
-| GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
+| GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` is up to six member IDs, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
@@ -129,6 +129,21 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="result-events"></a>**Result timeline.** Choose Timeline below the team image to turn it over. Scroll for the whole run. Choose Team to return to the same pan and zoom. The switch is local to this tab and starts on Team. Download PNG saves the entire visible side, including rows beyond the viewport. The timeline uses its own layout and shows only the open run, even for Soul Link.
+
+```js
+const editor = window.nuzlocke.v1;
+editor.resultView("timeline");
+const { events } = editor.journal();
+const losses = events.filter(e => e.kind === "death");
+const timeline = await editor.timelinePng(); // PNG Blob, independent of the selected side
+editor.resultView("team");
+```
+
+Both `await api.journal(run.id)` over HTTP and `editor.journal()` return `events` in display order. Each has `step` and `kind` (catch, met, win, loss, death, note, skip or miss). Optional fields include `member` (ID), `species`, `name`, `level`, `method`, `opponent`, `badge`, `note` and `cause`. Catches use the species and level recorded at capture. Each battle loss of a Pokémon has its own death row after the fight. Notes include commentary attached to a fight or encounter. Hidden Pokémon and carried deaths are omitted.
+
+For manual records, a Pokémon’s met location can fill a skipped step with a `met` row showing its current identity and recorded met level. Unmatched met records and deaths known only from the Dead box appear separately at the end with `unplaced: true`. The original `entries` remain unchanged.
 
 <a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
 
@@ -716,6 +731,8 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await spritePalette(species, details?)` | Read up to eight distinct opaque sprite colors, sorted from dark to light as `#rrggbb`. Pass a member’s details for its form, shiny, egg or sprite override. Invalid details raise 422. Unknown species use the fallback sprite. Available offline. Game colors and type swatches are in `catalog().games[id].color` and `catalog().typeColors[type]`. |
 | `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. The built-in presets are Classic, Generations, League and Journey. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
+| `resultView(optionalSide)` | Read or set the [result view](#result-events). Returns `"team"` or `"timeline"`. Unknown sides throw an API error with status 400. |
+| `await timelinePng()` | Render the complete timeline to a PNG Blob. The team image and shared theme stay unchanged. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. Champs (in a box named Champs or styled as Champs), boxed and fallen Pokémon (in a dead box or with a recorded death) appear as one line of sprites under the team, capped per group so it fits. Each group is titled with its box’s name, or Champs, Boxed or Dead when it spans several; the `hidden` detail leaves a Pokémon out. |
 | `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs, prompts}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |
 | `await linkInvite()`, `await linkJoin(secret)` | Owner only. Create a Soul Link invite, with its `url`, or link the open run to a partner's. |
