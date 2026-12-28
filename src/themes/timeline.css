@@ -65,7 +65,6 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 }
 .marker:has(img) { width: 52px; height: 52px; background: #16384b; }
 .marker img { width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; }
-.win img { width: 30px; height: 32px; }
 .note .marker { font: bold 28px/1.3 Georgia, serif; }
 .entry { padding: 14px 0; border-bottom: 1px solid #203a50; }
 .event:last-child .entry { border: 0; }
@@ -78,7 +77,50 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 .undated { padding: 18px 0 4px; color: var(--muted); font: 22px/1 var(--pixel); }
 .empty { padding: 28px 5%; color: var(--muted); }
 
+/* One stop on the rail per battle. Keep its commentary and losses together. */
+.battle { display: block; padding: 10px 0; }
+.battle > * { position: relative; }
+.match {
+  display: flex;
+  align-items: center;
+  background: repeating-linear-gradient(0deg, #ffffff03 0 2px, transparent 2px 4px),
+    linear-gradient(105deg, #185678, #12304a 66%, #11283b);
+  box-shadow: inset 0 2px #327395, inset 0 -2px #26516b;
+}
+.versus {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 160px;
+  flex: none;
+  height: 80px;
+  color: var(--tone);
+  font-size: 26px;
+}
+.versus img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
+.versus .speed { object-fit: fill; mask-image: linear-gradient(to right, black 65%, transparent); }
+.versus:not(:has(img)) { width: 52px; }
+.opponent { padding: 10px 14px; min-width: 0; }
+.opponent strong { font-size: 30px; }
+.opponent .facts { color: #d6ecfe; }
+.battle > .comment { margin: 0; padding: 10px 14px; background: #11283b; }
+.casualty {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(110deg, #342938, #211f2d);
+  padding-inline: 12px;
+}
+.casualty .marker { background: #271e2c; }
+.casualty .entry { border-color: #503346; padding-block: 10px; }
+.casualty:last-child .entry { border: 0; }
+.casualty .facts { color: #ebd6e1; }
 @container (max-width: 480px) {
+  .versus { width: 128px; height: 64px; }
+  .opponent { padding: 8px 6px; }
+  .opponent .facts { font-size: 13px; }
+  .casualty { padding-inline: 6px; gap: 8px; }
   .mast { padding-block: 8px 12px; }
   h2 { font-size: 30px; }
   .kicker, .totals { font-size: 19px; }

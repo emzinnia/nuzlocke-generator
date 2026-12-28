@@ -23,7 +23,7 @@ import {
   type Journey,
 } from "../journey.ts";
 import { journalText, summary } from "../journal.ts";
-import { awardIcon, sprite, text } from "./icons.ts";
+import { awardIcon, redTrainerArt, sprite, text } from "./icons.ts";
 import { routeView } from "./route.ts";
 import { games, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
@@ -37,18 +37,12 @@ import type { Client } from "../sync.ts";
 import type { SoulLinks } from "../partner.ts";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
-const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);
 
-// Portraits come from Red, so only games with the same trainers show them.
 function trainerSprite(game: Game, step: string) {
-  if (games[game].gen !== 1 || game === "yellow") return;
-  const [name] = step.split(" · ");
-  let key = name.toLowerCase().replaceAll(" ", "");
-  if (name === "Rival") key = earlyRival.has(step) ? "rival1" : "rival2";
-  if (name === "Champion") key = "rival3";
+  const src = redTrainerArt(game, step);
+  if (!src) return;
   const image = new Image();
-  image.src = portraits[`./trainers/${key}.png`];
+  image.src = src;
   image.className = "trainer-sprite";
   image.alt = "";
   return image;

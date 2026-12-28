@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.123",
+    notes: [
+      "The result timeline groups a battle, your commentary and every Pokémon lost in that fight together.",
+      "See Unova trainers and original Red and Blue opponents in the timeline. Earned badges appear by name.",
+    ],
+  },
+  {
     version: "2.0.0-beta.122",
     notes: [
       "The result timeline skips empty encounters and routine fights. Gym Leaders, Elite Four, major bosses, fights with deaths and your notes stay visible.",

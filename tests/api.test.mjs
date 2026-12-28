@@ -178,6 +178,10 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
     entry: { kind: "win", step: "Brock", deaths: [other], causes: { [other]: "Bide" } },
   });
   assert.deepEqual((await get(path + "/guide")).earned, ["Boulder"]);
+  const battleEvents = (await get(path + "/journal")).events.filter((e) => e.step === "Brock");
+  assert.deepEqual(battleEvents.map((e) => e.kind), ["win", "death"]);
+  assert.ok(battleEvents[0].battleId);
+  assert.equal(battleEvents[1].battleId, battleEvents[0].battleId);
   assert.equal(run.members.find((m) => m.id === other).slot, 0);
   await send("set", { member: other, field: "cause", value: "Critical hit" });
   await send("game", { game: "firered", customGame: { name: "Radical Red", gen: 9 } });

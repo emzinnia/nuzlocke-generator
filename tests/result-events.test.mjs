@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial } from "../src/run.ts";
-import { resultEvents } from "../src/result-events.ts";
+import { resultEvents, timelineGroups } from "../src/result-events.ts";
 
 test("the timeline keeps catch species, battle notes and each visible death in journal order", () => {
   const run = initial();
@@ -96,4 +96,24 @@ test("only bosses and fights with visible deaths survive, but notes, misses and 
   assert.equal(rows[4].opponent, "Youngster");
   assert.equal(rows[5].cause, "Crit");
   assert.deepEqual(run, before);
+});
+
+test("each battle groups only its own deaths, including rematches and multiple casualties", () => {
+  const run = initial();
+  run.journal = [
+    { id: "attempt1", kind: "loss", step: "Brock", deaths: ["pidgey", "pikachu"],
+      note: "Two down", causes: { pidgey: "Bide", pikachu: "Tackle" } },
+    { id: "attempt2", kind: "win", step: "Brock", deaths: ["rattata"] },
+    { id: "unrelated", kind: "death", step: "Dead", deaths: ["geodude"] },
+  ];
+  const events = resultEvents(run);
+  const groups = timelineGroups(events);
+  assert.deepEqual(groups.map(({ event, casualties }) => [event.kind, event.battleId, casualties.map((e) => e.member)]), [
+    ["loss", "attempt1", ["pidgey", "pikachu"]],
+    ["win", "attempt2", ["rattata"]],
+    ["death", undefined, []],
+  ]);
+  assert.equal(groups[0].event.note, "Two down");
+  assert.deepEqual(groups[0].casualties.map((e) => e.cause), ["Bide", "Tackle"]);
+  assert.deepEqual(groups.flatMap(({ event, casualties }) => [event, ...casualties]), events);
 });
