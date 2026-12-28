@@ -338,3 +338,19 @@ test("the sidebar button hides whatever scrolls under it", async (t) => {
     assert.match(button.background, /^rgb\(/, colorScheme);
   }
 });
+
+test("on phones, a synced run shows its dot without a piece of the word", async (t) => {
+  const p = await (await fixture(t)).page();
+  for (const width of [320, 390, 540]) {
+    await p.setViewportSize({ width, height: 780 });
+    const seen = await p.locator("#status").evaluate((status) => {
+      const word = document.createRange();
+      word.selectNodeContents(status);
+      const box = status.getBoundingClientRect();
+      return { room: box.width, hidden: word.getBoundingClientRect().left >= box.right };
+    });
+    assert.deepEqual(seen, { room: 6, hidden: true }, `${width}px`);
+  }
+  await p.setViewportSize({ width: 600, height: 780 });
+  assert.ok((await p.locator("#status").boundingBox()).width > 40);
+});
