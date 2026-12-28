@@ -41,13 +41,16 @@
   margin: -3px;
 }
 .learn-columns button {
-  position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  align-content: center;
   text-align: left;
   width: 100%;
   height: auto;
   min-height: 56px;
-  padding: 8px 24px 8px 14px;
+  padding: 8px 10px;
   overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
@@ -56,35 +59,72 @@
 .learn-columns button + button {
   margin-top: 6px;
 }
-.learn-columns button::before {
-  content: "";
-  position: absolute;
-  inset: 9px auto 9px 5px;
-  width: 4px;
-  border-radius: 3px;
+.learn-columns img {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   background: var(--type);
+  object-fit: contain;
+}
+.learn-name {
+  grid-column: 2;
+  grid-row: 1;
 }
 .learn-columns small {
-  display: block;
+  grid-column: 2;
+  grid-row: 2;
   color: var(--muted);
   font-weight: 400;
   margin-top: 2px;
   font-size: 12px;
 }
-.learn-columns button[data-tint=""]::before {
-  display: none;
+.learn-action {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  text-align: center;
+  width: 20px;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 400;
+  color: var(--muted);
 }
-.learn-columns button[aria-pressed="true"],
+.learn-action svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.learn-columns button:hover .learn-action {
+  color: var(--text);
+}
+#learn-current button[aria-pressed="true"] {
+  border: 1px dashed var(--accent);
+  background: var(--subtle);
+}
+#learn-current button[aria-pressed="true"] img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+#learn-current button[aria-pressed="true"] .learn-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+#learn-offers button[aria-pressed="true"],
 .learn-columns button.swapped {
   background: var(--selected);
   border-color: var(--accent);
 }
-.learn-columns .swapped::after {
-  content: "✓";
-  position: absolute;
-  right: 8px;
-  top: 9px;
+.learn-columns button[aria-pressed="true"] .learn-action,
+.learn-columns .swapped .learn-action {
   color: var(--accent);
+  font-size: 16px;
 }
 @media (max-width: 440px) {
   #learn-dialog {
@@ -98,9 +138,21 @@
   }
   .learn-columns button {
     font-size: 13px;
-    padding-right: 6px;
+    column-gap: 5px;
+    padding: 7px 6px;
   }
-  .learn-columns button.swapped {
-    padding-right: 20px;
+  .learn-columns img {
+    width: 22px;
+    height: 22px;
+  }
+  .learn-columns .swapped :is(img, .learn-action) {
+    grid-row: 1;
+  }
+  .learn-columns .swapped small {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .learn-action {
+    width: 16px;
   }
 }

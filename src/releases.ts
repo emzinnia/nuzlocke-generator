@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.127",
+    notes: [
+      "Move swaps now show type icons. Tap × to mark the move you want to forget, then pick a replacement or undo the mark.",
+    ],
+  },
+  {
     version: "2.0.0-beta.126",
     notes: [
       "In Battle analysis, the arrows for Nature, Status and Tera now stay centered beside the selected value on both sides of the matchup.",

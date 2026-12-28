@@ -5,6 +5,7 @@ import { availableEvolutions, moveIssue } from "./game-schema.ts";
 import { learnedMoves, newMoves } from "./learned-moves.ts";
 import type { LevelMove } from "./level-moves.ts";
 import { moveBase, moveKeys, moveList, movePatch } from "./moves.ts";
+import { typeSymbol } from "./profile-sprites.ts";
 import { sprite } from "./red/icons.ts";
 import type { Member, Run } from "./run.ts";
 import type { Client } from "./sync.ts";
@@ -79,13 +80,34 @@ export function learnDialog(client: () => Client) {
       parent.append(node);
       return node;
     }
-    function label(node: HTMLButtonElement, move: string, note: string, pressed: boolean) {
+    function label(node: HTMLButtonElement, move: string, note: string, pressed: boolean, action = "") {
       const type = moveTypeFor(run, move);
-      tint(node, type);
-      node.setAttribute("aria-pressed", String(pressed));
-      const caption = document.createElement("small");
-      caption.textContent = [type, note].filter(Boolean).join(" · ");
-      node.replaceChildren(move || "Empty slot", caption);
+      const symbol = type && typeSymbol(type);
+      node.ariaPressed = String(pressed);
+      const name = document.createElement("span");
+      name.className = "learn-name";
+      name.textContent = move || "Empty slot";
+      node.replaceChildren(name);
+      if (type || note) {
+        const caption = document.createElement("small");
+        caption.textContent = action === "undo" && note ? note : [type, note].filter(Boolean).join(" · ");
+        node.append(caption);
+      }
+      if (symbol) {
+        const icon = new Image();
+        icon.alt = "";
+        icon.src = symbol;
+        tint(icon, type);
+        node.prepend(icon);
+      }
+      if (action) {
+        const mark = document.createElement("span");
+        mark.className = "learn-action";
+        mark.ariaHidden = "true";
+        if (action === "undo") mark.append(find("#undo svg").cloneNode(true));
+        else mark.textContent = action;
+        node.append(mark);
+      }
     }
 
     const left = slots.map((_, i) => button(current, () => {
@@ -118,22 +140,29 @@ export function learnDialog(client: () => Client) {
         const old = original[i] ?? "";
         const changed = slots[i] !== old;
         node.classList.toggle("swapped", changed);
-        label(node, slots[i], changed ? (old ? "Replaces " + old : "Added") : "", selected === i);
+        const marked = selected === i;
+        const note = changed ? (old ? "Replaces " + old : "Added") : "";
+        const action = marked || changed ? "undo" : old ? "×" : "";
+        label(node, slots[i], note, marked, action);
+        node.ariaLabel = marked ? "Cancel replacement of " + (old || "empty slot")
+          : incoming ? "Replace " + (slots[i] || "empty slot") + " with " + incoming
+          : changed ? "Undo learning " + slots[i]
+          : old ? "Replace " + old : "Choose empty slot";
       });
       right.forEach((node, i) => {
         const { move, level } = choices[i];
         const used = slots.includes(move);
-        label(node, move, level ? "Lv. " + level : "Evolution", used || move === incoming);
+        label(node, move, level ? "Lv. " + level : "Evolution", used || move === incoming, used ? "✓" : "");
         node.classList.toggle("swapped", used);
       });
       const issue = moveIssue(run, member, slots.filter(Boolean));
       const changed = slots.some((move, i) => move !== (original[i] ?? ""));
       save.disabled = !!issue || !changed || !!incoming || selected >= 0;
       hint.textContent = issue || (incoming ? "Choose a move to replace with " + incoming + "."
-        : selected >= 0 ? "Choose a new move for this slot."
+        : selected >= 0 ? (slots[selected] ? "Choose a replacement for " + slots[selected] + "." : "Choose a move for the empty slot.")
         : changed ? "Select a changed move again to undo it."
         : slots.includes("") ? "Choose new moves to fill empty slots, or select a move to replace."
-        : "Choose a current move and a new move to swap them.");
+        : "Mark a move with ×, then choose its replacement.");
     }
     save.onclick = () => {
       if (!pending || key !== pending.key) return;

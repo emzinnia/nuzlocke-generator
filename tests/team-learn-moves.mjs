@@ -21,7 +21,7 @@ test("strict level clicks offer one batch, save multiple moves together and undo
   await dialog.waitFor();
   assert.equal(await p.locator("#level").inputValue(), "17");
   assert.match(await p.locator("#learn-title").innerText(), /Jackson · Lv. 17/);
-  assert.deepEqual(await offers.evaluateAll((nodes) => nodes.map((n) => n.firstChild.textContent)),
+  assert.deepEqual(await offers.evaluateAll((nodes) => nodes.map((n) => n.querySelector(".learn-name").textContent)),
     ["Water Gun", "Water Sport", "Focus Energy", "Razor Shell"]);
   await p.setViewportSize({ width: 320, height: 568 });
   assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth));
@@ -136,4 +136,43 @@ test("typed level jumps respect corrections, strict mode and moves changed in an
   await a.keyboard.press("Escape");
   assert.ok(await dialog.isHidden());
   assert.equal(await a.inputValue("#level"), "29");
+});
+
+test("marking a current move with × is reversible and only replaces that slot on save", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, strict: true });
+    api.command({ action: "add", species: "Roggenrola", level: 22,
+      details: { move1: "Rock Blast", move2: "Iron Defense", move3: "Mud-Slap", move4: "Headbutt" } });
+  });
+  await p.click("#up");
+  const dialog = p.locator("#learn-dialog");
+  await dialog.waitFor();
+  const left = dialog.locator("#learn-current button");
+  const offer = dialog.locator("#learn-offers button");
+  const save = p.locator("#learn-save");
+  const moves = () => p.evaluate(() => window.nuzlocke.v1.get().members[0].details);
+  const before = await moves();
+  assert.equal(await dialog.locator(".learn-columns img").count(), 5);
+  assert.equal(await left.first().locator("img").getAttribute("data-tint"), "Rock");
+  assert.equal(await offer.locator("img").getAttribute("data-tint"), "Rock");
+  const mark = left.nth(1).locator(".learn-action");
+  assert.equal(await mark.innerText(), "×");
+  await mark.click();
+  assert.equal(await left.nth(1).getAttribute("aria-pressed"), "true");
+  assert.match(await p.innerText("#learn-hint"), /replacement for Iron Defense/);
+  assert.ok(await save.isDisabled());
+  assert.deepEqual(await moves(), before);
+  await dialog.getByRole("button", { name: "Cancel replacement of Iron Defense" }).click();
+  assert.equal(await left.nth(1).getAttribute("aria-pressed"), "false");
+  await p.setViewportSize({ width: 320, height: 568 });
+  await left.nth(2).locator(".learn-action").click();
+  assert.ok(await dialog.evaluate(d => [d, ...d.querySelectorAll("button")].every(el => el.scrollWidth <= el.clientWidth)));
+  await offer.click();
+  assert.match(await left.nth(2).innerText(), /Smack Down[\s\S]*Replaces Mud-Slap/);
+  assert.deepEqual(await moves(), before);
+  await save.click();
+  await synced(p);
+  assert.deepEqual(await moves(), { ...before, move3: "Smack Down" });
 });
