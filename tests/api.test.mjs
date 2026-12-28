@@ -13,6 +13,44 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("catch moves use the exact game, and a catch with details is one retryable command", async (t) => {
+  const { client, post, request } = await fixture(t);
+  const starterProfile = { name: "Fern", details: { move1: "Tackle" } };
+  const { run } = await client.create({ game: "red", strict: true, starter: "Bulbasaur", starterProfile });
+  assert.equal(run.members[0].name, "Fern");
+  assert.equal(run.members[0].details.move1, "Tackle");
+  const path = "/runs/" + run.id;
+  const input = { species: "Pikachu", level: 16 };
+  assert.deepEqual(await client.catchMoves(run.id, input), ["ThunderShock", "Growl", "Thunder Wave", "Quick Attack"]);
+  const yellow = await client.create({ game: "yellow", guided: true });
+  assert.deepEqual(await client.catchMoves(yellow.run.id, input), ["Tail Whip", "Thunder Wave", "Quick Attack", "Double Team"]);
+  const sword = await client.create({ game: "sword", guided: true });
+  assert.deepEqual(await client.catchMoves(sword.run.id, input), ["Thunder Wave", "Double Team", "Electro Ball", "Feint"]);
+  assert.deepEqual(await client.catchMoves(sword.run.id, { species: "Meowth", form: "Galarian", level: 12 }),
+    ["Growl", "Hone Claws", "Scratch", "Pay Day"]);
+  const za = await client.create({ game: "legends-za", guided: true });
+  assert.deepEqual(await client.catchMoves(za.run.id, { species: "Chikorita", level: 5 }), ["Tackle", "Tail Whip"]);
+  assert.deepEqual(await client.catchMoves(run.id, { ...input, species: "Unknown" }), []);
+  assert.deepEqual(await client.catchMoves(sword.run.id, { ...input, species: "constructor" }), []);
+  const hisui = await client.create({ game: "legends-arceus", guided: true });
+  assert.equal((await client.catchMoves(hisui.run.id, { species: "Basculin", level: 50 })).length, 4);
+  assert.equal((await request(path + "/catch-moves?species=Pikachu&level=0")).status, 422);
+  const entry = { kind: "catch", step: "Route 1", method: "Grass", species: "Pidgey", level: 3 };
+  const command = { action: "log", revision: run.revision, entry, name: "Breeze", details: { move1: "Gust" } };
+  for (const details of [{ move1: "Surf" }, { gender: "Female" }, { form: "Mega" }])
+    await post(path + "/commands", { ...command, details }, 422);
+  await post(path + "/commands", { ...command, name: "" }, 422);
+  await post(path + "/commands", { ...command, entry: { kind: "skip", step: "Route 1" } }, 422);
+  const key = crypto.randomUUID();
+  const result = await post(path + "/commands", command, 200, key);
+  const retry = await post(path + "/commands", command, 200, key);
+  assert.equal(retry.id, result.id);
+  assert.equal(result.run.members[1].name, "Breeze");
+  assert.deepEqual(result.run.members[1].details, command.details);
+  assert.equal(result.run.journal.at(-1).id, result.run.members[1].id);
+  await post(path + "/commands", command, 409);
+});
+
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "nuz-api-"));
   const store = database();

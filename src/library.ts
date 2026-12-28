@@ -61,7 +61,7 @@ export type Change =
   | Edit
   | Reverse
   | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
-  | { action: "log"; id: string; runId: string; entry: Entry }
+  | { action: "log"; id: string; runId: string; entry: Entry; name?: string; details?: Details }
   | {
       action: "add";
       id: string;
@@ -127,6 +127,14 @@ export function validTitle(title: string) {
     !/[\x00-\x1f\uD800-\uDFFF]/u.test(title)
   );
 }
+export function validCatchDetails(details: unknown): details is Details {
+  if (!validDetails(details)) return false;
+  if (details.gender && !["Male", "Female", "Genderless"].includes(details.gender)) return false;
+  return Object.keys(details).every((key) =>
+    ["gender", "nature", "ability", "ball", "shiny", "move1", "move2", "move3", "move4"].includes(key),
+  );
+}
+
 export function validChange(change: Change) {
   if (!change || typeof change !== "object" || !uuid(change.id)) return false;
   if (!("action" in change))
@@ -216,7 +224,9 @@ export function validChange(change: Change) {
   }
   if (change.action === "log")
     return (
-      validSomewhere(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id
+      validSomewhere(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id &&
+      (change.name === undefined || (change.entry.kind === "catch" && validName(change.name))) &&
+      (change.details === undefined || (change.entry.kind === "catch" && validCatchDetails(change.details)))
     );
   if (change.action === "add") {
     return (
@@ -437,10 +447,10 @@ function applyChange(run: Run, change: Exclude<Change, Reverse | Update>) {
       run.members.push({
         id: e.id,
         species,
-        name: species,
+        name: change.name ?? species,
         level: e.level!,
         slot: openPartySlot(run.members),
-        ...(form && { details: { form } }),
+        ...((form || change.details) && { details: { ...change.details, ...(form && { form }) } }),
         versions: { name: "", species: "", level: "", slot: "" },
       });
     }

@@ -6,7 +6,7 @@ import { columns, stats, type Details, type DetailKey } from "./profile.ts";
 import { moveID, moveName, shadowMoves } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions, evolutionsOf } from "./evolutions.ts";
-import { journeyFor } from "./journey.ts";
+import { journeyFor, splitForm } from "./journey.ts";
 import { moveTypeIn } from "./hacks.ts";
 import { updateIssue } from "./update.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
@@ -236,7 +236,7 @@ function learnKey(schema: Schema, species: string, details?: Details) {
 }
 const listed = <T,>(table: Record<string, T> | undefined, key: string) =>
   table && Object.hasOwn(table, key) ? table[key] : undefined;
-export function memberAbilities(schema: Schema, member: Member) {
+export function memberAbilities(schema: Schema, member: Pick<Member, "species" | "details">) {
   const key = learnKey(schema, member.species, member.details);
   return listed(schema.abilities, key) ?? listed(schema.abilities, member.species) ?? [];
 }
@@ -271,7 +271,7 @@ const typedHiddenPowers = Object.keys(movesByType)
   .filter((type) => !["Normal", "Fairy", "Shadow"].includes(type))
   .map((type) => "Hidden Power " + type);
 // Moves this Pokémon can learn, or every move in the game when none is given.
-export function schemaMoves(schema: Schema, member?: Member) {
+export function schemaMoves(schema: Schema, member?: Pick<Member, "species" | "details">) {
   const { gen, game, learnsets } = schema;
   const list = member
     ? (listed(learnsets, learnKey(schema, member.species, member.details)) ?? [])
@@ -330,6 +330,12 @@ export function strictIssue(run: Run, change: Change): string | undefined {
   const { name: title } = games[schema.game];
   const missing = sentence("Choose a Pokémon available in " + title);
   if ("action" in change) {
+    if (change.action === "log" && change.entry.kind === "catch" && change.details) {
+      const { species, form } = splitForm(change.entry.species!);
+      return detailIssues(run, species, change.entry.level!, {
+        ...change.details, ...(form && { form }),
+      }).issues[0];
+    }
     if (change.action === "add") {
       if (!schema.species.includes(change.species)) return missing;
       if (change.level && change.level > schema.maxLevel) return "Level must be between 1 and 100.";

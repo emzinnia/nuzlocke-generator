@@ -1,3 +1,5 @@
+import { catchMoves } from "./level-moves.ts";
+import { validName, isLevel } from "./utils/pokemon.ts";
 import { journalText } from "./journal.ts";
 import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
@@ -51,6 +53,17 @@ export function catalog() {
     evolutions: nextSpecies,
   };
 }
+export function suggestedMoves(run: Run, input: unknown) {
+  object(input, ["species", "level", "form", "gender"]);
+  const { species, level, form, gender } = input;
+  if (gender !== undefined && gender !== "Male" && gender !== "Female" && gender !== "Genderless")
+    throw new ApiError("Invalid gender.", 422);
+  if (!validName(species) || (form !== undefined && !validName(form)))
+    throw new ApiError("Invalid species or form.", 422);
+  if (!isLevel(level) || (run.strict && level > 100)) throw new ApiError("Invalid level.", 422);
+  return catchMoves(run, species, level, form, gender);
+}
+
 export function roster(run: Run) {
   const gen = rosterGen(run);
   const schema = schemaFor(run);

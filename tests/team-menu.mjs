@@ -119,7 +119,8 @@ test("Every modal header reaches the edges and stays in view while scrolling", a
         dialog.close();
         return result;
       }));
-    assert.equal(dialogs.length, 24);
+    assert.equal(dialogs.length, 25);
+    assert.ok(dialogs.some(({ id }) => id === "catch-dialog"));
     for (const { id, before, after, close } of dialogs) {
       assert.deepEqual(before, [0, 0, 0], id);
       assert.deepEqual(after, [0, 0, 0], id + " scrolled");

@@ -91,7 +91,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. The browser API’s `typeChart(gen?)` starts from the run’s own generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
-| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
+| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
@@ -108,6 +108,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
+| GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries}`. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
@@ -535,6 +536,30 @@ await mine.command(current, { action: "style", style: { layout: "Soul Link" } })
 
 **Share dialog.** The header's Share button offers one link to edit, one to watch and one Soul Link. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
 
+## Catch details
+
+In Settings, **Ask for details on catch** opens a form for guided encounters, starters and the Add Pokémon picker. It defaults to off. The setting is local to the browser and never changes what an API write saves.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const { run } = await api.create({
+  game: "red", starter: "Bulbasaur", starterProfile: { name: "Fern" },
+});
+const species = "Pidgey", level = 3;
+const moves = await api.catchMoves(run.id, { species, level });
+const details = Object.fromEntries(moves.map((move, i) => ["move" + (i + 1), move]));
+const result = await api.command(run, {
+  action: "log", name: "Breeze", details,
+  entry: { kind: "catch", step: "Route 1", method: "Grass", species, level },
+});
+console.log(result.run.members.at(-1));
+```
+
+`catchMoves` reads the most recent distinct level-up moves through the given level in learning order. It returns an empty array for missing data, including unsupported forms and custom games. Pass a base species and optional separate form. Invalid names or levels (1–255, up to 100 in strict mode) return 422. Repeated or unknown query fields return 400.
+
+Use `name` for a nickname and `details` for optional string fields `gender` (Male, Female or Genderless), `nature`, `ability`, `ball`, `shiny` ("1") and `move1` through `move4`. Omit empty fields. For a guided starter, create and next accept `starterProfile: { name, details }` with the same optional fields. The encounter determines the form. A manual `add` accepts these fields alongside its level and destination. The entire catch is one edit. Invalid profiles, strict mode violations or profiles on other log entries return 422. A stale revision returns 409. Retry with the original idempotency key.
+
 ## Commands
 
 Use stable IDs from the snapshot, never an array index. Ignore internal `versions` fields. The server supplies edit IDs, field bases and undo patches. An agent can store its own successful edit IDs to undo just its own changes.
@@ -543,7 +568,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | --- | --- |
 | rename | `title`, 1–64 characters |
 | copy | Optional `title`. Creates a new snapshot with fresh sync versions. |
-| next | `game` and optional `customGame`, `title`, `starter`, `strict` and `members`. Starts the next game of a Generationlocke as a new run and returns it (201), leaving this one unchanged. `members` lists the Pokémon to carry over; without it, the party and any earlier Champs go, plus all the fallen if this run already brought some from an earlier game. They keep their IDs, levels and details and record this game as their `origin`. Champs and dead boxes come along with their names and styles, even when empty. The living go to the first Champs box, or a new one named Champs, and earlier Champs stay in theirs. The fallen stay in their dead box, or a new one named Dead, with their cause of death, as a `death` entry in the new journal whose `id` is the Pokémon’s, and a `Died at: Falkner, HeartGold` line in `extra`. Those entries aren’t shown in the timeline or counted as the new game’s deaths. Rules carry over, as do strict mode (unless `strict` is sent), the trainer's `name`, `title` and `image`, and custom types. The new run is guided unless it's a custom game. |
+| next | `game` and optional `customGame`, `title`, `starter`, `starterProfile`, `strict` and `members`. Starts the next game of a Generationlocke as a new run and returns it (201), leaving this one unchanged. `members` lists the Pokémon to carry over; without it, the party and any earlier Champs go, plus all the fallen if this run already brought some from an earlier game. They keep their IDs, levels and details and record this game as their `origin`. Champs and dead boxes come along with their names and styles, even when empty. The living go to the first Champs box, or a new one named Champs, and earlier Champs stay in theirs. The fallen stay in their dead box, or a new one named Dead, with their cause of death, as a `death` entry in the new journal whose `id` is the Pokémon’s, and a `Died at: Falkner, HeartGold` line in `extra`. Those entries aren’t shown in the timeline or counted as the new game’s deaths. Rules carry over, as do strict mode (unless `strict` is sent), the trainer's `name`, `title` and `image`, and custom types. The new run is guided unless it's a custom game. |
 | delete / restore | Move to or from Trash. Deletion is reversible. |
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
@@ -555,7 +580,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | set | `member` ID, `field`, `value`, and optional `link` with `linkedTo` (see [Soul Link](#soul-link)). Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to 1–6, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
-| log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
 | update | Any of `members`, `added`, `boxes`, `entries` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 to 6 or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
 | remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
@@ -661,6 +686,8 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `matchLoss(memberId)` | Move a Pokémon whose partner died to Dead and record why. Two edits, as the prompt in the timeline does. Throws if there is no loss to match. |
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
+| `catchPrompt(enabled?)` | Get or set the local **Ask for details on catch** boolean. Other values throw 422. |
+| `catchMoves({ species, level, form?, gender? })` | Same suggestions as HTTP, using the open run even while offline. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
 | `shortcuts(keys?)` | List this device’s keyboard shortcuts as `{id, name, key, default}`. Pass `{next: "X", search: ""}` to change or turn off some and return the rest to their defaults, or `{}` to reset all. Letters are uppercase, with `Shift+` before shifted ones. A shared or unusable key throws 422. |
 | `boxesHeight(value?)` | `window.nuzlocke.v1.boxesHeight(220)` sets and returns pixels for this page (80–75% of viewport height, minimum 80). Omit to read; `null` restores automatic sizing and returns `null`. Non-finite or nonnumeric values other than `null` throw `ApiError`. |

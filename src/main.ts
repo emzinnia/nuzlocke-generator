@@ -143,9 +143,9 @@ const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],
   (species) => update("species", species),
-  (species, destination) => {
+  (species, destination, profile) => {
     const id = crypto.randomUUID();
-    if (!client.change({ action: "add", id, runId: view.run.id, species, destination }))
+    if (!client.change({ action: "add", id, runId: view.run.id, species, destination, ...profile }))
       return false;
     selectMember(id);
     roster.reveal(id);

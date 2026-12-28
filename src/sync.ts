@@ -1,3 +1,4 @@
+import { splitForm } from "./journey.ts";
 import { strictIssue } from "./game-schema.ts";
 import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
@@ -404,11 +405,14 @@ export async function session(
           if (first.entry.kind === "catch") {
             if (keep) {
               // Preserve dependent nickname and evolution edits by retaining the catch ID.
+              const { species, form } = splitForm(first.entry.species!);
               s.pending.unshift({
                 action: "add",
                 id,
                 runId,
-                species: first.entry.species!,
+                species,
+                name: first.name,
+                details: { ...first.details, ...(form && { form }) },
                 destination: "0",
                 level: first.entry.level,
               });

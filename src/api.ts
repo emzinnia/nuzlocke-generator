@@ -1,5 +1,5 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
-import { createRun, validChange, conflicts, maxRoster, type Change, type Create } from "./library.ts";
+import { createRun, validChange, validCatchDetails, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
 import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
@@ -7,13 +7,13 @@ import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.t
 import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
-import { availableEvolutions, strictIssue } from "./game-schema.ts";
+import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
 import { valuesBase } from "./update.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
-import { wellFormed } from "./utils/pokemon.ts";
+import { validName, wellFormed } from "./utils/pokemon.ts";
 
 export class ApiError extends Error {
   constructor(message: string, status = 400) {
@@ -36,7 +36,7 @@ export const streamActions = [
 export const actions = {
   rename: ["title"],
   copy: ["title"],
-  next: ["title", "game", "customGame", "strict", "starter", "members"],
+  next: ["title", "game", "customGame", "strict", "starter", "starterProfile", "members"],
   delete: [],
   restore: [],
   game: ["game", "customGame", "strict"],
@@ -53,7 +53,7 @@ export const actions = {
   remove: ["member", "boxId"],
   order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
-  log: ["entry"],
+  log: ["entry", "name", "details"],
   reverse: ["ref"],
 } as const;
 
@@ -167,7 +167,7 @@ export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, lo
   return { ...summary, ...(command && { command }) };
 }
 export function newRun(input: unknown) {
-  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "guided", "strict"]);
+  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "starterProfile", "guided", "strict"]);
   const { game = "red", customGame, starter, guided } = input;
   if (!isGame(game)) throw new ApiError("Unknown game.", 422);
   const choice = { game, customGame } as GameChoice;
@@ -213,6 +213,22 @@ export function newRun(input: unknown) {
   } else if (starter !== undefined) {
     if (!template) throw new ApiError("Unknown starter. See the catalog.", 422);
     change.starter = template.id;
+  }
+  if (input.starterProfile !== undefined) {
+    const member = change.copy?.members[0];
+    if (!member) throw new ApiError("Choose a guided starter first.", 422);
+    object(input.starterProfile, ["name", "details"]);
+    const { name, details } = input.starterProfile;
+    if (name !== undefined) {
+      if (!validName(name)) throw new ApiError("Invalid nickname.", 422);
+      member.name = name;
+    }
+    if (details !== undefined) {
+      if (!validCatchDetails(details)) throw new ApiError("Invalid starter details.", 422);
+      member.details = { ...details, ...member.details };
+      const issue = detailIssues(createRun(change), member.species!, member.level, member.details).issues[0];
+      if (issue) throw new ApiError(issue, 422);
+    }
   }
   return checked(change);
 }
@@ -412,7 +428,7 @@ export function command(
       const entry = input.entry as Omit<Entry, "id">;
       if (!entry || typeof entry !== "object" || "id" in entry)
         throw new ApiError("Supply an entry without an ID.");
-      return checked({ action: "log", id, runId, entry: { ...entry, id } }, run);
+      return submit({ entry: { ...entry, id } });
     }
     case "reverse": {
       if (!reversal) throw new ApiError("Use undo or redo in the local editor.");

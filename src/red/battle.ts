@@ -1,4 +1,5 @@
 import { moveID, moveName } from "../move-catalog.ts";
+import { originalMoves } from "../level-moves.ts";
 import { moveList } from "../moves.ts";
 import {
   battleRules,
@@ -97,14 +98,8 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
         estimatedMoves: !recorded.length && moves.length > 0,
       };
   }
-  if (!moves.length && entry && rules.group !== 2) {
-    for (const [at, name] of entry.learn) {
-      if (Number(at) > level) break;
-      const label = moveName(String(name), rules.gen);
-      if (!moves.includes(label)) moves.push(label);
-      if (moves.length > 4) moves.shift();
-    }
-  }
+  if (!moves.length && entry && rules.group !== 2)
+    moves.push(...originalMoves(input.species, level));
   // Red trainers have 9 Attack DV, 8 elsewhere and zero stat experience.
   // Use the same baseline only when a player hasn't recorded an actual stat.
   const stats = statKeys.map((key, i) => {

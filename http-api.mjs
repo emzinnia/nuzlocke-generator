@@ -4,7 +4,7 @@ import { actions, streamActions, ApiError, command, convertGame, convertV1, impo
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
-import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet } from "./src/api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { releases } from "./src/releases.ts";
 
@@ -145,6 +145,12 @@ export function apiMiddleware(
       }
       if (resource === "stream")
         return localOnly(), reply(res, streams.describe(run().id, url.searchParams.get("preview") === "1"));
+      if (resource === "catch-moves") {
+        const options = Object.fromEntries(url.searchParams);
+        if (url.searchParams.size !== Object.keys(options).length)
+          throw new ApiError("Repeated catch parameter.");
+        return reply(res, suggestedMoves(run(), { ...options, level: Number(options.level) }));
+      }
       if (resource === "roster") return reply(res, roster(run()));
       if (resource === "spreadsheet") {
         const options = Object.fromEntries(url.searchParams);

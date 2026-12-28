@@ -1,3 +1,4 @@
+import { catchPrompt } from "./catch-dialog.ts";
 import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
@@ -8,7 +9,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet } from "./api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedMoves } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -245,6 +246,11 @@ export function editorApi({
     storage: storageState,
     keepStorage,
     catalog: () => structuredClone(catalog()),
+    catchMoves: (input: unknown) => suggestedMoves(run(), input),
+    catchPrompt(enabled?: boolean) {
+      if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);
+      return catchPrompt(enabled);
+    },
     roster: () => structuredClone(roster(run())),
     spreadsheet(options?: unknown) {
       if (options !== undefined) picker.sheet.setSort(readSheetSort(options));

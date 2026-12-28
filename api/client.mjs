@@ -6,6 +6,7 @@ const paths = {
   list: runs, create: runs, importRun: "/import", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
+  catchMoves: run + "/catch-moves",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner", readSaveUpdate: run + "/save",
@@ -77,6 +78,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     // { action: "link" } or { action: "join", secret }
     changeAccess: (id, input, key = crypto.randomUUID()) =>
       request(path(paths.changeAccess, id), input, key),
+    catchMoves: (id, options) => request(path(paths.catchMoves, id) + "?" + new URLSearchParams(options)),
     roster: (id) => request(path(paths.roster, id)),
     spreadsheet: (id, options = {}) =>
       request(path(paths.spreadsheet, id) + "?" + new URLSearchParams(options)),

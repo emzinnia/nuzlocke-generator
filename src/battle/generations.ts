@@ -8,6 +8,7 @@ import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import charts from "../../data/generated/matchups.json" with { type: "json" };
 import data from "../../data/generated/learnsets.json" with { type: "json" };
+import { levelUpMoves } from "../level-moves.ts";
 import { versionGroups } from "../compatibility.ts";
 
 // The calculator reads its tables as plain objects, so this one name finds a function in all of them.
@@ -31,7 +32,6 @@ export function battleRules(game: Game, gen: Gen = games[game].gen) {
   };
 }
 export type Rules = ReturnType<typeof battleRules>;
-const learn: Record<number, Record<string, number>> = data.groups;
 const moves: Record<number, (string | number)[]> = data.moves;
 const ids = new Map(
   Object.entries(moves).map(([id, entry]) => [moveID(String(entry[0])), Number(id)]),
@@ -53,15 +53,7 @@ function moveDetails(name: string, group: number) {
 export function levelMoves(name: string, level: number, rules: Rules, form?: string) {
   const hack = rules.hack && hackData(rules.hack);
   if (hack) return hack.levelMoves(name, level, form);
-  const key = searchKey(name);
-  const index = learn[rules.group]?.[key] ?? learn[defaults[rules.gen]]?.[key];
-  const set = data.sets[index] ?? [];
-  const result: string[] = [];
-  for (let i = 0; i < set.length && set[i] <= level; i += 2) {
-    const move = moveName(String(moves[set[i + 1]][0]), rules.gen);
-    if (!result.includes(move)) result.push(move);
-  }
-  return result.slice(-4);
+  return levelUpMoves(name, level, rules.gen, rules.group, defaults[rules.gen]);
 }
 export function typeList(gen: Gen) {
   return Array.from(Generations.get(gen).types, (t) => String(t.name))

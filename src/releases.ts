@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.115",
+    notes: [
+      "Turn on Ask for details on catch in Settings to enter a nickname, level, gender and more for each catch, starter or Pokémon you add.",
+      "Moves fill in from the Pokémon’s level and game. Edit any slot or reset the suggestions before saving.",
+    ],
+  },
+  {
     version: "2.0.0-beta.114",
     notes: ["Custom CSS for result images now fits up to 256,000 characters, up from 16,000."],
   },

@@ -4,6 +4,7 @@ import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
+import { askCatch, catchPrompt } from "./catch-dialog.ts";
 import { fromSave, newRun, nextRun } from "./api.ts";
 import { journeyFor } from "./journey.ts";
 import { travelers } from "./next-game.ts";
@@ -385,16 +386,31 @@ export function manager(client: () => Client, display: (view: View) => void, rec
               starter: starter?.ariaLabel,
               guided: customGame ? undefined : true,
             });
-        if (!client().change(change)) return;
-        form.close();
-        choose(change.id);
-        if (runFolder.value) {
-          try {
-            folders.move(change.id, runFolder.value, true);
-          } catch {
-            showError("The Nuzlocke was created, but could not be filed. Find it in the main list.");
+        const create = () => {
+          if (!client().change(change)) return false;
+          form.close();
+          choose(change.id);
+          if (runFolder.value) {
+            try {
+              folders.move(change.id, runFolder.value, true);
+            } catch {
+              showError("The Nuzlocke was created, but could not be filed. Find it in the main list.");
+            }
           }
-        }
+          return true;
+        };
+        const first = change.copy?.members[0];
+        if (starter && (!run || next) && first?.species && catchPrompt()) {
+          askCatch({
+            run: createRun(change), species: first.species, form: first.details?.form,
+            level: first.level, levels: [first.level],
+            save: ({ name, details }) => {
+              first.name = name;
+              first.details = { ...details, ...(first.details?.form && { form: first.details.form }) };
+              return create();
+            },
+          });
+        } else create();
       } else if (run) {
         const id = crypto.randomUUID();
         if (run.title !== name || deleting) {

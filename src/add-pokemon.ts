@@ -1,3 +1,4 @@
+import { askCatch, catchPrompt, type CatchProfile } from "./catch-dialog.ts";
 import { dexLimits, genName } from "./games.ts";
 import { availableEvolutions, schemaFor } from "./game-schema.ts";
 import names from "../data/core/pokemon.json" with { type: "json" };
@@ -99,7 +100,7 @@ export function addPokemon(
   current: () => Run,
   selected: () => Member,
   evolve: (species: string) => void,
-  add: (species: string, destination: string) => boolean,
+  add: (species: string, destination: string, profile?: CatchProfile) => boolean,
 ) {
   const trigger = document.querySelector<HTMLButtonElement>("#add-pokemon")!;
   const dialog = document.querySelector<HTMLDialogElement>("#pokemon-dialog")!;
@@ -116,7 +117,16 @@ export function addPokemon(
   function choose(name: string) {
     const run = current();
     if (run.id !== runId || run.gameVersion !== gameVersion || run.deleted) return dialog.close();
-    if (add(name, destination.value)) dialog.close();
+    const box = destination.value;
+    function save(profile?: CatchProfile) {
+      const now = current();
+      if (!dialog.open || now.id !== run.id || now.gameVersion !== run.gameVersion || now.deleted) return false;
+      if (!add(name, box, profile)) return false;
+      dialog.close();
+      return true;
+    }
+    if (catchPrompt()) askCatch({ run, species: name, level: 1, save });
+    else save();
   }
   custom.onclick = () => choose(search.value.trim());
 

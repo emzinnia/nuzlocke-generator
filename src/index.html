@@ -1151,6 +1151,44 @@
         <button id="stream-live" class="primary">Go live</button>
       </div>
     </dialog>
+    <dialog id="catch-dialog" aria-labelledby="catch-title">
+      <form autocomplete="off">
+        <div class="bar">
+          <h2 id="catch-title"></h2>
+          <button class="close" type="button" aria-label="Cancel catch"></button>
+        </div>
+        <div class="catch-fields">
+          <label>Nickname<input name="nickname" autofocus></label>
+          <label id="catch-level">Level</label>
+          <label>Gender<select name="gender">
+            <option value="">Unknown</option><option>Male</option><option>Female</option><option>Genderless</option>
+          </select></label>
+          <label>Nature<select name="nature"><option value="">Unknown</option></select></label>
+          <label>Ability<input name="ability" list="catch-abilities" placeholder="Unknown"></label>
+          <label>Poké Ball<input name="ball" list="catch-balls" placeholder="Unknown"></label>
+        </div>
+        <datalist id="catch-abilities"></datalist>
+        <datalist id="catch-balls"></datalist>
+        <datalist id="catch-moves"></datalist>
+        <div class="catch-caption">
+          <h3>Moves</h3>
+          <button type="button" id="catch-reset" hidden>Reset moves</button>
+        </div>
+        <p id="catch-source" aria-live="polite"></p>
+        <div class="catch-fields">
+          <input name="move1" list="catch-moves" aria-label="Move 1" placeholder="Move 1">
+          <input name="move2" list="catch-moves" aria-label="Move 2" placeholder="Move 2">
+          <input name="move3" list="catch-moves" aria-label="Move 3" placeholder="Move 3">
+          <input name="move4" list="catch-moves" aria-label="Move 4" placeholder="Move 4">
+        </div>
+        <p role="alert"></p>
+        <div class="form-actions">
+          <label class="catch-check"><input type="checkbox" name="shiny" value="1">Shiny</label>
+          <button type="button" id="catch-cancel">Cancel</button>
+          <button class="primary" type="submit">Save catch</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="settings" aria-label="Settings">
       <form method="dialog">
         <div class="bar"><h2>Settings</h2></div>
@@ -1161,6 +1199,10 @@
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
+        </label>
+        <label class="catch-check">
+          <input type="checkbox" id="catch-prompt">
+          <span>Ask for details on catch<small>Review the nickname, level and suggested moves before adding a Pokémon on this device.</small></span>
         </label>
         <div class="form-actions">
           <button value="close">Close</button>

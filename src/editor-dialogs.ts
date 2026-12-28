@@ -1,10 +1,16 @@
+import { catchPrompt } from "./catch-dialog.ts";
 import { find } from "./editor-dom.ts";
 import credits from "../data/credits.json";
 import { releases } from "./releases.ts";
 
 export function editorDialogs() {
+  const prompt = find<HTMLInputElement>("#catch-prompt");
+  find("#settings form").addEventListener("submit", (event) => {
+    if ((event.submitter as HTMLButtonElement)?.value === "save") catchPrompt(prompt.checked);
+  });
   for (const id of ["settings", "credits"]) {
     find("#open-" + id).onclick = () => {
+      if (id === "settings") prompt.checked = catchPrompt();
       find("#menu").hidePopover();
       find("#menu-button").focus();
       find<HTMLDialogElement>("#" + id).showModal();

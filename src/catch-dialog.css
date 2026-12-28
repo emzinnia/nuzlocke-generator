@@ -1,0 +1,83 @@
+#catch-dialog {
+  width: min(432px, 100% - 24px);
+  max-height: 92dvh;
+  padding: var(--pad);
+}
+#catch-title img {
+  vertical-align: middle;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  margin: -4px 8px -4px -4px;
+}
+#catch-dialog [hidden] {
+  display: none;
+}
+.catch-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.catch-check:not([hidden]) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--text);
+  margin-right: auto;
+}
+.catch-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.catch-check small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#settings .catch-check input {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.catch-caption {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 39px;
+}
+.catch-caption h3 {
+  font-size: 14px;
+}
+#catch-reset {
+  height: 26px;
+  font-size: 12px;
+}
+#catch-source {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#catch-dialog [role="alert"] {
+  color: var(--danger);
+  margin: 10px 0 0;
+}
+@media (max-width: 440px) {
+  #catch-source + .catch-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  #catch-dialog .form-actions {
+    margin-top: 14px;
+  }
+  .catch-caption {
+    margin-top: 12px;
+    padding-top: 6px;
+    min-height: 33px;
+  }
+}

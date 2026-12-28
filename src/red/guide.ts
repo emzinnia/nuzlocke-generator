@@ -1,3 +1,4 @@
+import { askCatch, catchPrompt, type CatchProfile } from "../catch-dialog.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
@@ -147,12 +148,12 @@ export function journeyGuide(
     const choice = fixed ?? options.find((name) => name === preview) ?? defaultVariant(journey, at);
     return { options: fixed ? [] : options, choice: choice ?? "", team: teamAt(journey, at, choice) };
   }
-  function submit(entry: Omit<Entry, "id">) {
+  function submit(entry: Omit<Entry, "id">, profile?: Pick<CatchProfile, "name" | "details">) {
     const id = crypto.randomUUID();
     const event = { ...entry, id };
     if (
       !canLog(run, event) ||
-      !client().change({ action: "log", id, runId: run.id, entry: event })
+      !client().change({ action: "log", id, runId: run.id, entry: event, ...profile })
     ) {
       const error = "The run changed or a limit was reached. Check your party and try again.";
       if (dialog.open) get("event-error").textContent = error;
@@ -273,7 +274,17 @@ export function journeyGuide(
           level.placeholder = "Lv.";
         }
         const catchIt = () => {
-          if (level.reportValidity()) submit({ kind: "catch", step, method, species, level: Number(level.value) });
+          const entry = { kind: "catch" as const, step, method, species, level: Number(level.value) };
+          if (!catchPrompt()) {
+            if (level.reportValidity()) submit(entry);
+            return;
+          }
+          const { id, gameVersion } = run;
+          askCatch({
+            run, ...splitForm(species), levels, level: entry.level,
+            save: ({ level, name, details }) => run.id === id && run.gameVersion === gameVersion &&
+              !run.deleted && submit({ ...entry, level }, { name, details }),
+          });
         };
         const already = dupes ? owned.get(familyRoot(splitForm(species).species)) : undefined;
         pick.onclick = catchIt;
