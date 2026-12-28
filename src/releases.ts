@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.122",
+    notes: [
+      "The result timeline skips empty encounters and routine fights. Gym Leaders, Elite Four, major bosses, fights with deaths and your notes stay visible.",
+      "Met entries show the original species when the encounter details identify it, even after evolution.",
+    ],
+  },
+  {
     version: "2.0.0-beta.121",
     notes: [
       "Choose Timeline beneath the team image to flip through catches, battles, badges, deaths and notes. Choose Team to flip back.",

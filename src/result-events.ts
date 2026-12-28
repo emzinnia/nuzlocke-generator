@@ -1,9 +1,11 @@
+import { caughtArea } from "./areas.ts";
+import { evolutionLine } from "./evolutions.ts";
 import { isChamps, isDead } from "./box.ts";
-import { awardAt, guideLog, isCarriedDeath, isGuided, journeyFor, type Entry } from "./journey.ts";
+import { awardAt, guideLog, isCarriedDeath, isGuided, journeyFor, splitForm, type Entry, type Journey } from "./journey.ts";
 import type { Member, Run } from "./run.ts";
 
 export type ResultEvent = {
-  kind: Entry["kind"] | "met";
+  kind: Exclude<Entry["kind"], "skip"> | "met";
   step: string;
   member?: string;
   species?: string;
@@ -16,6 +18,29 @@ export type ResultEvent = {
   cause?: string;
   unplaced?: boolean;
 };
+
+// Manual records can outlive an evolution. Only use an encounter table when
+// it identifies one possible stage at this location, level and method.
+function metSpecies(m: Member, guide: Journey | undefined, step: string, level?: number) {
+  const line = evolutionLine(m.species);
+  if (line.size === 1) return m.species;
+  if (!guide || !Object.hasOwn(guide.encounters, step)) return;
+  const candidates = new Set<string>();
+  for (const [method, table] of Object.entries(guide.encounters[step])) {
+    if (m.details?.method && method !== m.details.method) continue;
+    for (const [name, levels] of Object.entries(table))
+      if (line.has(splitForm(name).species) && (!level || levels.includes(level))) candidates.add(name);
+  }
+  if (candidates.size === 1) return [...candidates][0];
+}
+
+function majorFight(guide: Journey, step: string) {
+  // Alternate leaders such as Chili and Cress share Cilan's place in the guide.
+  if (awardAt(guide, step) || guide.groupOf.get(step)?.some((s) => guide.bosses.includes(s))) return true;
+  if (!Object.hasOwn(guide.fights, step) || !/ rematch( \d+)?$/.test(step)) return false;
+  const trainer = step.replace(/ rematch( \d+)?$/, "").split(" · ")[0];
+  return guide.bosses.some((boss) => boss.split(" · ")[0] === trainer);
+}
 
 // The journal is chronological. Roster order is editable, so never use it to date encounters.
 export function resultEvents(run: Run) {
@@ -36,9 +61,12 @@ export function resultEvents(run: Run) {
     if (!visible(m) || (!m.slot && champs.has(m.box ?? "0"))) continue;
     const d = m.details;
     if (!caught.has(m.id) && d?.met) {
-      const group = met.get(d.met) ?? [];
-      group.push({ ...subject(m), kind: "met", step: d.met, level: Number(d.metLevel) || undefined, method: d.method });
-      met.set(d.met, group);
+      const step = caughtArea(run, m) ?? d.met;
+      const level = Number(d.metLevel) || undefined;
+      const group = met.get(step) ?? [];
+      group.push({ kind: "met", member: m.id, name: m.name, step, level, method: d.method,
+        species: metSpecies(m, guide, step, level) });
+      met.set(step, group);
     }
     if (!m.slot && dead.has(m.box ?? "0") && !deaths.has(m.id))
       undated.push({ ...subject(m), kind: "death", step: "Dead", level: m.level, unplaced: true });
@@ -51,14 +79,24 @@ export function resultEvents(run: Run) {
       const m = members.get(e.id);
       if (!m || visible(m))
         events.push({ kind, step, note, member: e.id, name: m?.name, species: e.species, level: e.level, method: e.method });
-    } else if (kind === "skip" && met.has(step)) {
-      // Older runs sometimes record the encounter on the Pokémon and skip the guide step.
-      events.push(...met.get(step)!);
+    } else if (kind === "skip") {
+      // Keep the encounter or commentary at this point without drawing a skip.
+      events.push(...met.get(step) ?? []);
       met.delete(step);
       if (note) events.push({ kind: "note", step, note });
-    } else if (kind !== "death") {
+    } else if (kind === "win" || kind === "loss") {
+      const casualty = e.deaths?.some((id) => {
+        const member = members.get(id);
+        return !member || visible(member);
+      });
+      if (!casualty && !(guide && majorFight(guide, e.opponent ?? step))) {
+        if (note) events.push({ kind: "note", step, note, opponent: e.opponent });
+        continue;
+      }
       const badge = guide && kind === "win" && !e.opponent ? awardAt(guide, step) : undefined;
       events.push({ kind, step, note, opponent: e.opponent, badge });
+    } else if (kind !== "death") {
+      events.push({ kind, step, note });
     }
     for (const id of e.deaths ?? []) {
       const m = members.get(id);

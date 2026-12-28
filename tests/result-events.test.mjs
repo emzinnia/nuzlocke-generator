@@ -42,8 +42,58 @@ test("manual encounters match skipped steps once and undated records stay separa
   run.journal = [{ kind: "skip", step: "Route 1" }, { kind: "skip", step: "Route 2" }];
   const before = structuredClone(run);
   const events = resultEvents(run);
-  assert.deepEqual(events.map((e) => e.kind), ["met", "skip", "met"]);
+  assert.deepEqual(events.map((e) => e.kind), ["met", "met"]);
   assert.equal(events[0].level, 2);
-  assert.equal(events[2].unplaced, true);
+  assert.equal(events[1].unplaced, true);
+  assert.deepEqual(run, before);
+});
+
+test("manual Met rows use the encounter stage, including evolved wild catches, without changing deaths", () => {
+  const run = initial();
+  run.game = "black";
+  const records = [
+    ["Adams", "Watchog", "Route 1", "2"],
+    ["Jefferson", "Liepard", "Route 2", "4"],
+    ["Madison", "Pansear", "Dreamyard", "10"],
+    ["Wild", "Watchog", "Route 1", "34"],
+    ["Unknown", "Watchog", "Route 1", ""],
+  ];
+  run.members = records.map(([name, species, met, metLevel], i) =>
+    ({ ...run.members[i], id: name, name, species, level: 40, details: { met, metLevel } }));
+  run.journal = [
+    ...["Route 1", "Route 2", "Dreamyard"].map((step) => ({ kind: "skip", step })),
+    { kind: "win", step: "Lenora", deaths: ["Adams"] },
+  ];
+  const rows = resultEvents(run);
+  assert.deepEqual(rows.filter((e) => e.kind === "met").map((e) => [e.name, e.species]), [
+    ["Adams", "Patrat"], ["Wild", "Watchog"], ["Unknown", undefined],
+    ["Jefferson", "Purrloin"], ["Madison", "Pansear"],
+  ]);
+  assert.equal(rows.at(-1).species, "Watchog");
+  assert.equal(rows.at(-1).kind, "death");
+});
+
+test("only bosses and fights with visible deaths survive, but notes, misses and the original log remain", () => {
+  const run = initial();
+  run.game = "black";
+  run.journal = [
+    { kind: "skip", step: "Route 1", note: "Saving my encounter" },
+    { kind: "win", step: "Bianca · Route 2", deaths: [] },
+    { kind: "loss", step: "Cheren · Route 3", deaths: [], note: "Close call" },
+    { kind: "miss", step: "Route 4" },
+    { kind: "win", step: "Cress", deaths: [] },
+    { kind: "win", step: "Route 5", opponent: "Youngster", deaths: ["pidgey"], causes: { pidgey: "Crit" } },
+    { kind: "loss", step: "Shauntal", deaths: [] },
+    { kind: "win", step: "N · N’s Castle", deaths: [] },
+    { kind: "win", step: "Shauntal · Pokémon League rematch", deaths: [] },
+    { kind: "win", step: "Ghetsis", deaths: [] },
+  ];
+  const before = structuredClone(run);
+  const rows = resultEvents(run);
+  assert.deepEqual(rows.map((e) => e.kind), ["note", "note", "miss", "win", "win", "death", "loss", "win", "win", "win"]);
+  assert.deepEqual(rows.slice(0, 2).map((e) => e.note), ["Saving my encounter", "Close call"]);
+  assert.equal(rows[3].badge, "Trio");
+  assert.equal(rows[4].opponent, "Youngster");
+  assert.equal(rows[5].cause, "Crit");
   assert.deepEqual(run, before);
 });

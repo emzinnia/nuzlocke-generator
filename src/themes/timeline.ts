@@ -12,9 +12,9 @@ import styles from "./timeline.css?raw";
 
 const labels = {
   catch: "Caught", met: "Met", win: "Victory", loss: "Defeat", death: "Died",
-  note: "Note", miss: "Missed", skip: "Skipped",
+  note: "Note", miss: "Missed",
 };
-const marks = { catch: "+", met: "+", win: "★", loss: "×", death: "†", note: "“", miss: "!", skip: "–" };
+const marks = { catch: "+", met: "+", win: "★", loss: "×", death: "†", note: "“", miss: "!" };
 const join = (...values: (string | undefined | false)[]) => values.filter(Boolean).join(" · ");
 
 // Only escaped text and bundled artwork enter the preview or the exported SVG.
@@ -44,12 +44,10 @@ export async function timelineImage(run: Run) {
     const { kind, step, opponent, species, name } = e;
     const label = kind === "catch" && step === "Starter" ? "Starter" : labels[kind];
     const title = name || species || (kind === "death" ? "Unknown Pokémon" : opponent || step);
-    const place = (species || opponent || kind === "death") && step !== "Dead" && step !== "Starter" && step;
+    const place = (species || opponent || kind === "death" || (kind === "met" && name)) && step !== "Dead" && step !== "Starter" && step;
     const level = e.level ? "Lv. " + e.level : undefined;
-    const detail = kind === "met"
-      ? join(place, level && "Met at " + level, name && name !== species && "Now " + species, e.method)
-      : join(name && species !== name && species, level, place, kind === "death" && opponent,
-          e.method !== "Starter" && e.method, e.badge && awardName(e.badge));
+    const detail = join(name && species !== name && species, level, place, kind === "death" && opponent,
+      e.method !== "Starter" && e.method, e.badge && awardName(e.badge));
     const src = await artwork(e);
     const comment = e.cause || e.note;
     const section = e.unplaced && !events[index - 1]?.unplaced ? '<div class="undated">Order unknown</div>' : "";
@@ -71,7 +69,7 @@ export async function timelineImage(run: Run) {
       <div class="kicker">${ball ? `<img alt="" src="${xml(await embed(ball))}"/>` : ""}Timeline</div>
       <h2>${xml(run.title || game)}</h2>
       ${heading ? `<div class="byline">${xml(heading)}</div>` : ""}
-      <div class="totals"><span>${caught} caught</span><span>${wins} ${wins === 1 ? "win" : "wins"}</span><span>${lost} ${lost === 1 ? "death" : "deaths"}</span></div>
+      <div class="totals"><span>${caught} caught</span><span>${wins} key ${wins === 1 ? "win" : "wins"}</span><span>${lost} ${lost === 1 ? "death" : "deaths"}</span></div>
     </div>
     ${rows.length ? `<div class="events" role="list">${rows.join("")}</div>` :
       '<div class="empty">No events yet. Log a catch, battle or note to start your timeline.</div>'}

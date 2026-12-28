@@ -37,6 +37,17 @@ export function evolutionsOf(options: string[], form?: string) {
 const previous = new Map<string, string>();
 for (const [from, next] of Object.entries(nextSpecies))
   for (const to of next) if (!previous.has(to)) previous.set(to, from);
+// Follow only the line leading to this species, excluding sibling branches.
+export function evolutionLine(species: string) {
+  const line = new Set<string>();
+  let stage: string | undefined = species;
+  while (stage && !line.has(stage)) {
+    line.add(stage);
+    stage = previous.get(stage);
+  }
+  return line;
+}
+
 export function familyRoot(species: string) {
   const seen = new Set<string>();
   let current = species;

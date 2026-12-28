@@ -959,3 +959,18 @@ test("Black and White have independent Pinwheel map markers and guide steps", as
     await post(path, { ...log(outside, "Timburr"), revision: second.run.revision }, 409);
   }
 });
+
+test("journal events filter routine battles and skips without changing entries or the copied log", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  for (const entry of [
+    { kind: "skip", step: "Route 1" },
+    { kind: "win", step: "Cheren · Route 3", deaths: [] },
+    { kind: "win", step: "Lenora", deaths: [] },
+  ]) ({ run } = await client.command(run, { action: "log", entry }));
+  const { entries, events, markdown } = await client.journal(run.id);
+  assert.equal(entries.length, 4);
+  assert.match(markdown, /Skipped/);
+  assert.match(markdown, /Cheren/);
+  assert.deepEqual(events.map((e) => e.step), ["Starter", "Lenora"]);
+});
