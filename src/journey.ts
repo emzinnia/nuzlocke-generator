@@ -257,6 +257,7 @@ const starterOf = (log: Entry[]) =>
   log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
 export function progress(journey: Journey, log: Entry[]) {
   const done = new Set(log.filter(completes).map((e) => e.step));
+  const skipped = new Set(log.filter((e) => e.kind === "skip" && !done.has(e.step)).map((e) => e.step));
   // Entries from a game the run used before stay in the log without setting its place.
   const recent = log.findLast(
     (e) => !e.opponent && e.kind !== "note" && e.kind !== "death" && journey.known.has(e.step),
@@ -275,7 +276,7 @@ export function progress(journey: Journey, log: Entry[]) {
     badge,
     earned: beaten(step),
   }));
-  return { done, recent, next, starter, nextBoss, awards };
+  return { done, skipped, recent, next, starter, nextBoss, awards };
 }
 export function nextStep(journey: Journey, log: Entry[], after: string) {
   const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));

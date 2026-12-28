@@ -61,6 +61,16 @@
 .catch-caption h3 {
   font-size: 14px;
 }
+#catch-skip {
+  margin-right: auto;
+  color: var(--accent);
+  padding-inline: 4px;
+  border: none;
+  font-size: 13px;
+}
+#catch-dialog .form-actions {
+  flex-wrap: wrap;
+}
 #catch-reset {
   height: 26px;
   font-size: 12px;
@@ -86,6 +96,15 @@
     margin-top: 12px;
     padding-top: 6px;
     min-height: 33px;
+  }
+}
+@media (max-width: 360px) {
+  #catch-dialog .form-actions {
+    gap: 4px;
+  }
+  #catch-dialog .form-actions button {
+    padding-inline: 6px;
+    font-size: 13px;
   }
 }
 @media (max-height: 680px) {

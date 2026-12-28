@@ -614,3 +614,50 @@ test("manual catch and starter prompts respect levels, profile edits and cancell
     gender: "Female", nature: "Jolly", shiny: "1",
   });
 });
+
+test("Skip for now keeps Nacrene fossils open across reloads and a later catch", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  const step = p.locator("#stop");
+  const skip = p.getByRole("button", { name: "Skip for now", exact: true });
+  const state = () => p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    return {
+      area: api.areas().areas.find((a) => a.name === "Nacrene City").state,
+      skipped: api.guide().steps.find((s) => s.step === "Nacrene City").skipped,
+      count: api.get().members.length,
+    };
+  });
+  await step.selectOption("Nacrene City");
+  assert.equal(await p.getByLabel("Encounter method").inputValue(), "Fossil");
+  await skip.click();
+  await synced(p);
+  assert.equal(await step.inputValue(), "N · Nacrene City");
+  await p.reload();
+  await synced(p);
+  assert.equal(await step.inputValue(), "N · Nacrene City");
+  assert.deepEqual(await state(), { area: "open", skipped: true, count: 1 });
+  await step.selectOption("Nacrene City");
+  assert.match(await step.locator("option:checked").innerText(), /Skipped/);
+  const fossil = p.getByRole("button", { name: "Catch Archen", exact: true });
+  await fossil.click();
+  const dialog = p.locator("#catch-dialog");
+  const buttons = dialog.locator(".form-actions button");
+  const tops = await buttons.evaluateAll((items) => items.map((el) => el.offsetTop));
+  assert.equal(new Set(tops).size, 1);
+  await dialog.locator("[name=nickname]").fill("Discard");
+  await dialog.getByRole("button", { name: "Skip for now" }).click();
+  await synced(p);
+  assert.equal(await step.inputValue(), "N · Nacrene City");
+  assert.deepEqual(await state(), { area: "open", skipped: true, count: 1 });
+  await step.selectOption("Nacrene City");
+  await fossil.click();
+  assert.equal(await dialog.locator("[name=nickname]").inputValue(), "");
+  await dialog.locator("[type=submit]").click();
+  await synced(p);
+  assert.deepEqual(await state(), { area: "caught", skipped: false, count: 2 });
+  await step.selectOption("Nacrene City");
+  assert.ok(await skip.isHidden());
+});

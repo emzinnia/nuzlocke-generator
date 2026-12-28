@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.117",
+    notes: [
+      "Use Skip for now above the encounter choices or in the catch form to move on without losing your encounter. Pick the skipped area in the timeline when you’re ready to return.",
+    ],
+  },
+  {
     version: "2.0.0-beta.116",
     notes: [
       "Catch details open by default and use the same gender and Shiny controls as the Pokémon editor. Turn off Ask for details on catch in Settings to keep catching in one click.",

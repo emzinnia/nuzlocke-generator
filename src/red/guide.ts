@@ -182,8 +182,12 @@ export function journeyGuide(
     }
     fight.hidden = step === "Starter" && !complete;
     fight.classList.toggle("primary", boss && !complete);
+    const at = step;
+    const skipStep = () => submit({ kind: "skip", step: at });
     skip.hidden = complete || step === "Starter";
-    skip.onclick = () => submit({ kind: "skip", step });
+    skip.textContent = boss ? "Skip" : "Skip for now";
+    skip.onclick = skipStep;
+    if (boss || skip.hidden) get("log-actions").append(skip);
     if (complete) {
       info.append(text("p", summary(log.find((e) => e.step === step && completes(e))!, run)));
       const next = text("button", "Continue");
@@ -239,7 +243,13 @@ export function journeyGuide(
         };
         info.append(pick);
       }
-      info.append(text("small", step === "Starter" ? "Choose your starter" : "Catch · " + method));
+      if (step === "Starter") info.append(text("small", "Choose your starter"));
+      else {
+        const heading = document.createElement("div");
+        heading.className = "encounter-heading";
+        heading.append(text("small", "Catch · " + method), skip);
+        info.append(heading);
+      }
       const grid = document.createElement("div");
       grid.className = "choices";
       // With the dupes clause, a family already in the run is grayed out. It
@@ -282,6 +292,8 @@ export function journeyGuide(
           const { id, gameVersion } = run;
           askCatch({
             run, ...splitForm(species), levels, level: entry.level,
+            skip: at === "Starter" ? undefined : () =>
+              run.id === id && run.gameVersion === gameVersion && !run.deleted && skipStep(),
             save: ({ level, name, details }) => run.id === id && run.gameVersion === gameVersion &&
               !run.deleted && submit({ ...entry, level }, { name, details }),
           });
@@ -484,7 +496,7 @@ export function journeyGuide(
     ]);
     if (!namesChanged && signature === key) return;
     signature = key;
-    const { done: completed, starter: picked, recent, next: suggested, nextBoss, awards } = progress(
+    const { done: completed, skipped, starter: picked, recent, next: suggested, nextBoss, awards } = progress(
       journey,
       log,
     );
@@ -497,7 +509,9 @@ export function journeyGuide(
       method = "";
     }
     lastEntry = recent?.id;
-    stop.replaceChildren(...journey.steps.map((s) => new Option((done.has(s) ? "✓ " : "") + s, s)));
+    stop.replaceChildren(...journey.steps.map((s) =>
+      new Option(done.has(s) ? "✓ " + s : skipped.has(s) ? s + " · Skipped" : s, s),
+    ));
     stop.value = step;
     const strip = get("badges");
     strip.replaceChildren();

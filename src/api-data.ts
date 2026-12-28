@@ -130,7 +130,7 @@ export function spreadsheet(run: Run, sort: SheetSort | null) {
 export function guide(run: Run) {
   if (!isGuided(run)) throw new ApiError("Custom games have no guided timeline.", 422);
   const journey = journeyFor(run.game);
-  const { done, starter, next, nextBoss } = progress(journey, run.journal ?? []);
+  const { done, skipped, starter, next, nextBoss } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
   const route = routeOf(journey);
   const stops = new Map(route.stops.flatMap((stop) => stop.steps.map((name) => [name, stop])));
@@ -154,6 +154,7 @@ export function guide(run: Run) {
       return {
         step,
         complete: done.has(step),
+        skipped: skipped.has(step),
         badge: awardAt(journey, step),
         chapter,
         optional,

@@ -915,3 +915,25 @@ test("large shared CSS survives a restart, stays out of portable saves and rejec
   assert.equal((await get(path)).style.css, css);
   assert.deepEqual(await portable(), before);
 });
+
+test("a skipped encounter stays open until a catch or miss completes it", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const step = "Nacrene City";
+  const path = "/runs/" + run.id + "/commands";
+  const skip = { action: "log", entry: { kind: "skip", step }, revision: run.revision };
+  await post(path, { ...skip, entry: { kind: "skip", step: "Starter" } }, 422);
+  const key = crypto.randomUUID();
+  const result = await post(path, skip, 200, key);
+  assert.equal((await post(path, skip, 200, key)).id, result.id);
+  await post(path, skip, 409);
+  const guide = await client.guide(run.id);
+  assert.equal(guide.next, "N · Nacrene City");
+  assert.equal(guide.steps.find((s) => s.step === step).skipped, true);
+  const area = async () => (await client.areas(run.id)).areas.find((a) => a.name === step).state;
+  assert.equal(await area(), "open");
+  const missed = await client.command(result.run, { action: "log", entry: { kind: "miss", step } });
+  assert.equal(await area(), "missed");
+  assert.equal((await client.guide(run.id)).steps.find((s) => s.step === step).skipped, false);
+  await post(path, { ...skip, revision: missed.run.revision }, 409);
+});

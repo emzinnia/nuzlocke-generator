@@ -536,6 +536,22 @@ await mine.command(current, { action: "style", style: { layout: "Soul Link" } })
 
 **Share dialog.** The header's Share button offers one link to edit, one to watch and one Soul Link. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
 
+## Skip for now
+
+Use **Skip for now** above the encounter choices or inside the catch form to advance while keeping the area open. **Missed encounter** closes it. To return later, choose the skipped step from Journey step and catch normally. This works even if a fossil or gift has no level yet.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const { run } = await api.create({ game: "black", guided: true, starter: "Oshawott" });
+const step = "Nacrene City";
+const { run: later } = await api.command(run, { action: "log", entry: { kind: "skip", step } });
+const guide = await api.guide(later.id);
+console.log(guide.next, guide.steps.find(s => s.step === step).skipped);
+```
+
+HTTP and browser `guide()` steps include `skipped: true` until the step is completed. The existing `log` command requires the current revision over HTTP. Completed steps conflict (409) and the starter cannot be skipped (422).
+
 ## Catch details
 
 In Settings, **Ask for details on catch** opens a form for guided encounters, starters and the Add Pokémon picker. It defaults to on. Turn it off to add Pokémon immediately. The setting is local to the browser and never changes what an API write saves.

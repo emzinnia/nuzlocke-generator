@@ -23,10 +23,11 @@ type Encounter = {
   form?: string;
   level?: number;
   levels?: number[];
+  skip?: () => boolean;
   save: (profile: CatchProfile) => boolean;
 };
 
-export function askCatch({ run, species, form, level, levels, save }: Encounter) {
+export function askCatch({ run, species, form, level, levels, skip, save }: Encounter) {
   const dialog = find<HTMLDialogElement>("#catch-dialog");
   const sheet = dialog.querySelector("form")!;
   sheet.reset();
@@ -113,6 +114,12 @@ export function askCatch({ run, species, form, level, levels, save }: Encounter)
   fill();
 
   const cancel = () => dialog.close();
+  const later = find<HTMLButtonElement>("#catch-skip");
+  later.hidden = !skip;
+  later.onclick = () => {
+    if (skip?.()) dialog.close();
+    else error.textContent = "The run changed. Close and try again.";
+  };
   find("#catch-cancel").onclick = cancel;
   dialog.querySelector<HTMLButtonElement>(".close")!.onclick = cancel;
   sheet.onsubmit = (event) => {
