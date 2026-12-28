@@ -1,5 +1,9 @@
 export const releases = [
   {
+    version: "2.0.0-beta.114",
+    notes: ["Custom CSS for result images now fits up to 256,000 characters, up from 16,000."],
+  },
+  {
     version: "2.0.0-beta.112",
     notes: ["Custom result themes can use Black and White battle sprites and type badges. Party artwork follows catches, evolutions, alternate forms and shiny colors."],
   },

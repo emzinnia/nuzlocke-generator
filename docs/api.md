@@ -510,6 +510,8 @@ await api.command(updated.run, { action: "style", style: { photo } });
 
 An image more than 1.15 times as tall as it is wide has two columns. In custom CSS, target `.band`, `.beside`, `.move[data-type]` or `.upright`.
 
+**Custom CSS.** The style's `css` accepts up to 256,000 UTF-16 code units (JavaScript `css.length`). The editor and shared style API use the same limit. Larger values return HTTP 422 without changing the style. The 4 MiB request limit still applies. Like other result settings, CSS stays with the shared run and is omitted from portable `.nuz` exports.
+
 **Black and White artwork.** Referencing `--bw-` in result CSS enables Black and White artwork on party cards in the standard and Generations, League and Journey layouts. The renderer supplies `--bw-sprite` and `--bw-scale` for supported Pokémon through #649, including shiny colors and available forms. Eggs and unsupported species retain their regular artwork with this fallback. With the Types field selected, `--bw-type-1` and (for dual types) `--bw-type-2` hold badge images if all types are among the original 17. The shared style stores just the CSS.
 
 ```js

@@ -20,12 +20,13 @@ test("trainer and game text only appear when requested in a custom line", () => 
 
 test("theme values stay within supported bounds", () => {
   assert.ok(presets.every(isTheme));
+  assert.ok(isTheme({ ...classic, css: "x".repeat(256_000) }));
   for (const unsafe of [
     { layout: "Wide" },
     { background: "red;}" },
     { font: "constructor" },
     { radius: -1 },
-    { css: "x".repeat(16001) },
+    { css: "x".repeat(256_001) },
     { title: "yes" },
   ])
     assert.equal(isTheme({ ...classic, ...unsafe }), false);

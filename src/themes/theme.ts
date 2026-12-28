@@ -219,6 +219,8 @@ export function legacyTheme(name: string) {
   return legacyThemes.find((theme) => theme.design === name);
 }
 
+export const maxThemeCss = 256_000;
+
 export function isTheme(input: unknown): input is Theme {
   if (!input || typeof input !== "object") return false;
   const t = input as Theme;
@@ -239,7 +241,7 @@ export function isTheme(input: unknown): input is Theme {
     typeof t.detail === "string" &&
     t.detail.length <= 160 &&
     typeof t.css === "string" &&
-    t.css.length <= 16000 &&
+    t.css.length <= maxThemeCss &&
     (t.sections === undefined ||
       (Array.isArray(t.sections) &&
         t.sections.every((name) => sections.includes(name)) &&

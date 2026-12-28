@@ -863,3 +863,17 @@ test("a Black and White sprite theme syncs as CSS without embedding the artwork 
   const current = await get("/runs/red");
   assert.equal(current.style.css, style.css);
 });
+
+test("large shared CSS survives a restart, stays out of portable saves and rejects overflow", async (t) => {
+  const { request, post, get, restart } = await fixture(t);
+  const path = "/runs/red";
+  const portable = async () => new Uint8Array(await (await request(path + "/export")).arrayBuffer());
+  const before = await portable();
+  const css = "/*" + "x".repeat(255_996) + "*/";
+  const input = { revision: 0, action: "style", style: { css } };
+  const saved = await post(path + "/commands", input);
+  await restart();
+  await post(path + "/commands", { ...input, revision: saved.revision, style: { css: css + " " } }, 422);
+  assert.equal((await get(path)).style.css, css);
+  assert.deepEqual(await portable(), before);
+});
