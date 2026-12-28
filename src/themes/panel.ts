@@ -4,7 +4,7 @@ import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import type { Run } from "../run.ts";
 import { readPhoto } from "../pictures.ts";
-import { classic, fonts, isRetro, presets, readTheme, sections, type Section, type Theme } from "./theme.ts";
+import { classic, fonts, isRetro, maxThemeCss, presets, readTheme, sections, type Section, type Theme } from "./theme.ts";
 import "./panel.css";
 
 type Saved = { name: string; theme: Theme };
@@ -26,6 +26,7 @@ export function stylePanel(
 ) {
   const panel = document.getElementById("style-panel")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(s: string) => panel.querySelector<T>(s)!;
+  get<HTMLTextAreaElement>("[name=css]").maxLength = maxThemeCss;
   const options = get<HTMLDivElement>("#style-options");
   const fields = options.querySelectorAll<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement

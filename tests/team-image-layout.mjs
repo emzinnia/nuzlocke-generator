@@ -156,3 +156,18 @@ test("Black and White CSS follows a party evolution in shared PNG exports", asyn
   });
   assert.notDeepEqual(await pixels(p), evolved, "the default menu sprite remains available");
 });
+
+test("the CSS editor syncs a full 256,000 characters without truncating", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  await p.click("#style-tab");
+  await p.getByText("Custom CSS", { exact: true }).click();
+  const field = p.getByLabel("Custom CSS", { exact: true });
+  const css = "/*" + "x".repeat(255_996) + "*/";
+  assert.equal(await field.evaluate((el) => el.maxLength), css.length);
+  await field.fill(css);
+  await field.blur();
+  await other.waitForFunction(() => window.nuzlocke.v1.themes().current.css.length === 256_000);
+  assert.equal(await other.evaluate(() => window.nuzlocke.v1.themes().current.css), css);
+});
