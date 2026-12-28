@@ -292,6 +292,8 @@ test("the result flips locally, follows journal edits and downloads the complete
   await p.evaluate(() => {
     const api = window.nuzlocke.v1;
     api.create({ game: "red", title: "New journey", guided: true, starter: "Squirtle" });
+    api.command({ action: "log", entry: { kind: "skip", step: "Route 1" } });
+    api.command({ action: "log", entry: { kind: "win", step: "Route 22", opponent: "Youngster", deaths: [] } });
     const id = api.command({ action: "add", species: "Pidgey" }).id;
     api.command({ action: "log", entry: { kind: "win", step: "Brock", note: "That was close!",
       deaths: [id], causes: { [id]: "Bide" } } });
@@ -301,6 +303,8 @@ test("the result flips locally, follows journal edits and downloads the complete
   await other.evaluate((id) => window.nuzlocke.v1.open(id), await p.evaluate(() => window.nuzlocke.v1.get().id));
   assert.equal(await other.evaluate(() => window.nuzlocke.v1.resultView()), "team");
   assert.equal(await history.locator('[data-kind="death"]').count(), 1);
+  assert.equal(await history.getByText(/Skipped|Youngster/).count(), 0);
+  assert.equal(await history.locator('[data-kind="win"]').count(), 1);
   await history.getByText("Boulder Badge").waitFor();
   await history.getByText("That was close!").waitFor();
   await other.evaluate(() => window.nuzlocke.v1.command({
