@@ -1,6 +1,6 @@
 import { artFor } from "../appearance.ts";
 import { awardArt, defaultIcon } from "../checkpoints.ts";
-import type { Game } from "../games.ts";
+import { games, type Game } from "../games.ts";
 import { splitForm } from "../journey.ts";
 import { pictureFor } from "../pictures.ts";
 import type { Trainer } from "../trainer.ts";
@@ -26,4 +26,17 @@ export function text(tag: string, value: string) {
   const el = document.createElement(tag);
   el.textContent = value;
   return el;
+}
+
+const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
+const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);
+
+// Portraits come from Red, so only games with the same trainers show them.
+export function redTrainerArt(game: Game, step: string) {
+  if (games[game].gen !== 1 || game === "yellow") return;
+  const [name] = step.split(" · ");
+  let key = name.toLowerCase().replaceAll(" ", "");
+  if (name === "Rival") key = earlyRival.has(step) ? "rival1" : "rival2";
+  if (name === "Champion") key = "rival3";
+  return portraits[`./trainers/${key}.png`];
 }

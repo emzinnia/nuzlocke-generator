@@ -305,6 +305,8 @@ test("the result flips locally, follows journal edits and downloads the complete
   assert.equal(await history.locator('[data-kind="death"]').count(), 1);
   assert.equal(await history.getByText(/Skipped|Youngster/).count(), 0);
   assert.equal(await history.locator('[data-kind="win"]').count(), 1);
+  assert.equal(await history.locator(".battle .trainer").count(), 1);
+  assert.equal(await history.locator(".battle .casualty").count(), 1);
   await history.getByText("Boulder Badge").waitFor();
   await history.getByText("That was close!").waitFor();
   await other.evaluate(() => window.nuzlocke.v1.command({
@@ -342,4 +344,30 @@ test("the result flips locally, follows journal edits and downloads the complete
   await toggle.click();
   assert.deepEqual(await state(), before);
   await assert.rejects(p.evaluate(() => window.nuzlocke.v1.resultView("unknown")), /Unknown result view/);
+});
+
+test("Unova victories show leader portraits with the battle note and casualties together", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, starter: "Oshawott" });
+    const id = api.command({ action: "add", species: "Patrat" }).id;
+    api.command({ action: "log", entry: { kind: "win", step: "Cilan", deaths: [] } });
+    api.command({ action: "log", entry: { kind: "win", step: "Lenora", deaths: [id],
+      note: "Close call", causes: { [id]: "Take Down" } } });
+    api.resultView("timeline");
+  });
+  const history = p.locator("#result-history");
+  const fights = history.locator(".battle");
+  await fights.last().locator(".casualty").getByText("Take Down").waitFor();
+  assert.equal(await fights.count(), 2);
+  assert.equal(await history.locator(".event.death").count(), 0);
+  assert.equal(await fights.first().locator(".casualty").count(), 0);
+  assert.match(await fights.last().innerText(), /Lenora[\s\S]+Basic Badge[\s\S]+Close call[\s\S]+Patrat/);
+  const portraits = await fights.locator(".trainer").evaluateAll(async (images) =>
+    Promise.all(images.map(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; })));
+  assert.deepEqual(portraits, [[256, 128], [256, 128]]);
+  assert.ok(await history.evaluate((el) => el.scrollWidth === el.clientWidth));
 });

@@ -14,6 +14,7 @@ export type ResultEvent = {
   method?: string;
   opponent?: string;
   badge?: string;
+  battleId?: string;
   note?: string;
   cause?: string;
   unplaced?: boolean;
@@ -94,7 +95,7 @@ export function resultEvents(run: Run) {
         continue;
       }
       const badge = guide && kind === "win" && !e.opponent ? awardAt(guide, step) : undefined;
-      events.push({ kind, step, note, opponent: e.opponent, badge });
+      events.push({ kind, step, note, opponent: e.opponent, badge, battleId: e.id });
     } else if (kind !== "death") {
       events.push({ kind, step, note });
     }
@@ -104,10 +105,24 @@ export function resultEvents(run: Run) {
       events.push({
         kind: "death", step, member: id, name: m?.name, species: m?.species, level: m?.level,
         cause: e.causes?.[id], opponent: e.opponent,
+        battleId: kind === "death" ? undefined : e.id,
       });
     }
   }
   for (const group of met.values())
     for (const event of group) events.push({ ...event, unplaced: true });
   return events.concat(undated);
+}
+
+// Keep the public event stream flat. Only the exact fight that recorded a
+// death can own it, even when two attempts have the same location and foe.
+export function timelineGroups(events: ResultEvent[]) {
+  const groups: { event: ResultEvent; casualties: ResultEvent[] }[] = [];
+  for (const event of events) {
+    const previous = groups.at(-1);
+    if (event.kind === "death" && event.battleId && previous?.event.battleId === event.battleId)
+      previous.casualties.push(event);
+    else groups.push({ event, casualties: [] });
+  }
+  return groups;
 }
