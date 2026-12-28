@@ -20,7 +20,8 @@ export type Place = {
 // Land and lakes, drawn in order under the places.
 export type Ground = { kind: "land" | "water"; points: Point[] };
 // On a named map every place shows its name, as its areas are regions rather than routes.
-export type AreaMap = { id: string; name: string; size: Point; named?: boolean; ground?: Ground[]; places: Place[] };
+// Rivers cut across land that has no ground of its own.
+export type AreaMap = { id: string; name: string; size: Point; named?: boolean; ground?: Ground[]; rivers?: Point[][]; places: Place[] };
 
 const maps = data as unknown as Record<string, Omit<AreaMap, "id">>;
 const regions: Record<string, string[]> = {
@@ -59,6 +60,7 @@ export function mapsFor(game: Game): AreaMap[] {
   drawn.set(game, list);
   return list;
 }
+export const isBridge = ({ name }: Place) => /bridge$/i.test(name);
 // The map each area is on, by search key.
 const found = new Map<Game, Map<string, string>>();
 export function mapOf(game: Game, area: string) {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { newRun } from "../src/api.ts";
 import { areas } from "../src/api-data.ts";
 import { centerOf, mapOf, mapsFor } from "../src/area-map.ts";
+import { terrainOf } from "../src/area-terrain.ts";
 import { games } from "../src/games.ts";
 import { journeyFor } from "../src/journey.ts";
 import { createRun } from "../src/library.ts";
@@ -68,4 +69,29 @@ test("the areas response returns its own copy of the maps", () => {
   first.maps[0].places.length = 0;
   assert(areas(run).maps[0].places.length > 50);
   assert.equal(first.areas.find((a) => a.name === "Roaming Hoenn").map, undefined);
+});
+
+test("the land is drawn the same way every time, under every town and clear of sea routes", () => {
+  // Counts crossings of the outline to the right of a point. Curves are close enough to their end points.
+  const covers = (path, [x, y]) => {
+    let within = false;
+    for (const loop of path.split("Z").filter(Boolean)) {
+      const points = [...loop.matchAll(/(-?[\d.]+) (-?[\d.]+)(?=Q|$)/g)].map((m) => [+m[1], +m[2]]);
+      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const [[ax, ay], [bx, by]] = [points[i], points[j]];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) within = !within;
+      }
+    }
+    return within;
+  };
+  for (const game of ["black", "black-2", "emerald", "platinum", "heartgold", "firered", "x", "sun", "scarlet"])
+    for (const map of mapsFor(game)) {
+      const terrain = terrainOf(map);
+      for (const p of map.places) if (p.kind === "town" && p.at) assert(covers(terrain.land, p.at), `${map.id}: ${p.name}`);
+    }
+  const [unova] = mapsFor("black");
+  assert.deepEqual(terrainOf(unova), terrainOf(unova));
+  const { land } = terrainOf(unova);
+  assert(!covers(land, [0, 0]) && !covers(land, [12.9, 5.5]), "open sea and the river under Tubeline Bridge");
+  assert(!covers(terrainOf(mapsFor("firered")[0]).land, [8, 14.6]), "Route 20");
 });

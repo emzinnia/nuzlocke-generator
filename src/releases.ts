@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.118",
+    notes: [
+      "Encounter maps have a new look, with coastlines, rivers, woods and hills. Roads join up between towns, bridges cross the water, and icons show caves, forests, buildings and lakes.",
+      "Your catches stand out in larger badges on the map, and place names no longer cover each other as often.",
+    ],
+  },
+  {
     version: "2.0.0-beta.117",
     notes: [
       "Use Skip for now above the encounter choices or in the catch form to move on without losing your encounter. Pick the skipped area in the timeline when you’re ready to return.",

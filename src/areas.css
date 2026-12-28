@@ -165,18 +165,51 @@
   min-height: 0;
 }
 #map-canvas {
-  --sea: light-dark(#cfe5f2, #1d2f3d);
-  --sea-route: light-dark(#a9cfe6, #2c4a5f);
-  --land: light-dark(#dfe9cf, #33402f);
-  --path: light-dark(#fffdf4, #6a7360);
-  --edge: light-dark(#6f7a68, #a3b098);
+  --sea: light-dark(#a9d3ea, #14283a);
+  --shelf: light-dark(#bbdef0, #193248);
+  --shallows: light-dark(#d2ecf5, #214258);
+  --land: light-dark(#d3e3b1, #3d5b45);
+  --meadow: light-dark(#c1d89b, #355140);
+  --high: light-dark(#e2e6bd, #4d694c);
+  --shore: light-dark(#f7efcf, #8c9068);
+  --cliff: light-dark(#8fb0a0, #0d1b27);
+  --growth: light-dark(#8db56f, #26392e);
+  --ridge: light-dark(#a9ab7c, #6b7c5d);
+  --road: light-dark(#fffaf0, #c9bd98);
+  --road-edge: light-dark(#a08f66, #26332b);
+  --ferry: light-dark(#5b9dc4, #5f93b5);
+  --marker: light-dark(#fffdf7, #1d2922);
+  --marker-edge: light-dark(#77705a, #b9bf9f);
+  --halo: light-dark(#fffffff0, #14211cd9);
   --caught: light-dark(#2e8b57, #59c98a);
-  --missed: light-dark(#c9705f, #c96f60);
+  --missed: light-dark(#c25744, #d9705f);
+  --ring: light-dark(#1f2937, #fff);
   flex: 1;
   min-height: 0;
   overflow: auto;
   border-radius: 10px;
   background: var(--sea);
+}
+/* Snow, desert and city. */
+#map-canvas:has([data-map="icelands"], [data-map="crown-tundra"]) {
+  --land: light-dark(#eef4f6, #51636f);
+  --meadow: light-dark(#dfeaee, #485a66);
+  --high: light-dark(#fbfdfd, #627581);
+  --shore: light-dark(#ffffff, #92a5af);
+  --growth: light-dark(#9dbdb9, #33474c);
+  --ridge: light-dark(#afc2cc, #8b9da7);
+}
+#map-canvas:has([data-map="orre"]) {
+  --land: light-dark(#eedcae, #5d4f38);
+  --meadow: light-dark(#e6cf99, #534631);
+  --high: light-dark(#f5e8c5, #6d5d43);
+  --shore: light-dark(#fff6dc, #a08f67);
+  --growth: light-dark(#a9ae6d, #3d3b26);
+  --ridge: light-dark(#c7ab74, #8f7c58);
+}
+#map-canvas:has([data-map="lumiose"]) {
+  --land: light-dark(#eae6dc, #3b404a);
+  --shore: light-dark(#ffffff, #767d8a);
 }
 #map-canvas svg {
   display: block;
@@ -184,116 +217,203 @@
   width: max(100%, var(--columns) * 25px);
   height: max(100%, var(--rows) * 25px);
 }
-.ground * {
-  fill: var(--land);
-  stroke: var(--land);
-  stroke-width: 1.9;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+.terrain,
+.road-edges,
+.marks {
+  pointer-events: none;
 }
-.terrain * {
-  stroke-width: 0.5;
-  stroke-linejoin: round;
+.terrain .shelf {
+  fill: var(--shelf);
+}
+.terrain .shallows {
+  fill: var(--shallows);
+}
+.terrain .cliff {
+  fill: var(--cliff);
+  stroke: var(--cliff);
+  stroke-width: 0.1;
+  transform: translateY(0.16px);
 }
 .terrain .land {
   fill: var(--land);
-  stroke: var(--land);
+  stroke: var(--shore);
+  stroke-width: 0.1;
 }
-.terrain .water {
-  fill: var(--sea);
-  stroke: var(--sea);
-  stroke-width: 0.15;
+.terrain .meadow {
+  fill: var(--meadow);
 }
-.ground polyline {
+.terrain .high {
+  fill: var(--high);
+}
+.terrain .tree {
+  fill: var(--growth);
+}
+.terrain :is(.hill, .wave) {
   fill: none;
-  stroke-width: 2.6;
+  stroke: var(--ridge);
+  stroke-width: 0.06;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-/* Regions on the mainland, whose routes sit further apart. */
-[data-map="unova"] .ground *,
-[data-map="kalos"] .ground * {
-  stroke-width: 4;
+.terrain .wave {
+  stroke: var(--shallows);
+}
+.road-edges {
+  fill: none;
+  stroke: var(--road-edge);
+  stroke-width: 0.42;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.road-edges .bridge {
+  stroke-width: 0.6;
+  stroke-linecap: butt;
 }
 .place > * {
-  fill: var(--path);
-  stroke: var(--edge);
-  stroke-width: 0.06;
+  fill: var(--marker);
+  stroke: var(--marker-edge);
+  stroke-width: 0.07;
 }
-.place[data-line] > polyline {
-  fill: none;
-  stroke: var(--path);
-  stroke-width: 0.5;
-  stroke-linejoin: round;
-  stroke-linecap: square;
+.place[data-kind="route"] > rect {
+  fill: color-mix(in srgb, var(--road) 30%, transparent);
+}
+.place[data-kind="town"] > * {
+  fill: light-dark(#fffdf7, #f1e8cf);
+  stroke: var(--road-edge);
+  stroke-width: 0.1;
 }
 .place[data-kind="sea"] > rect {
-  fill: var(--sea-route);
-  stroke: none;
+  fill: color-mix(in srgb, var(--ferry) 22%, transparent);
+  stroke: var(--ferry);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.16 0.14;
 }
-.place[data-kind="sea"][data-line] > polyline {
-  stroke: var(--sea-route);
-}
-.place[data-kind="spot"] > * {
-  fill: light-dark(#c8b68f, #8a7a58);
-}
-.place[data-kind="spot"][data-line] > polyline {
-  fill: none;
-  stroke: light-dark(#c8b68f, #8a7a58);
-}
-.place:not([data-state]) {
-  opacity: 0.6;
+.place[data-kind="spot"]:not([data-state], [data-line]) {
+  opacity: 0.75;
 }
 .place[data-state] {
   cursor: pointer;
   outline: none;
 }
-.place[data-state="caught"] > * {
+.place[data-kind][data-state="caught"] > * {
   fill: var(--caught);
 }
-.place[data-state="missed"] > * {
+.place[data-kind][data-state="missed"] > * {
   fill: var(--missed);
 }
-.place[data-line][data-state="caught"] > polyline {
-  fill: none;
+.place[data-kind="sea"][data-state="caught"] > rect:not(.target) {
+  fill: color-mix(in srgb, var(--caught) 30%, transparent);
   stroke: var(--caught);
 }
-.place[data-line][data-state="missed"] > polyline {
-  fill: none;
+.place[data-kind="sea"][data-state="missed"] > rect:not(.target) {
+  fill: color-mix(in srgb, var(--missed) 30%, transparent);
   stroke: var(--missed);
+}
+.place[data-line] > path {
+  --line: var(--road);
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.28;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.place[data-kind="sea"][data-line] > path {
+  --line: var(--ferry);
+  stroke-width: 0.13;
+  stroke-dasharray: 0.01 0.3;
+}
+.place[data-line][data-kind][data-state="caught"] > path {
+  fill: none;
+  --line: var(--caught);
+}
+.place[data-line][data-kind][data-state="missed"] > path {
+  fill: none;
+  --line: var(--missed);
+}
+.place[data-line] > .planks {
+  stroke: var(--road-edge);
+  stroke-width: 0.42;
+  stroke-linecap: butt;
+  stroke-dasharray: 0.05 0.17;
 }
 #map-canvas .place > .target {
   fill: transparent;
   stroke: transparent;
-  stroke-width: 0.5;
+  stroke-width: 0.3;
 }
 #map-canvas .place[data-line] > .target {
   fill: none;
   stroke-width: 0.9;
+  stroke-dasharray: none;
   pointer-events: stroke;
 }
-#map-canvas .place:is(:hover, :focus-visible, [aria-pressed="true"]) > .target {
-  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+#map-canvas .place:is(:hover, :focus-visible) > .target {
+  stroke: color-mix(in srgb, var(--ring) 38%, transparent);
 }
-.marks {
-  pointer-events: none;
+#map-canvas .place[aria-pressed="true"] > .target {
+  stroke: color-mix(in srgb, var(--ring) 70%, transparent);
 }
 .marks text {
   text-anchor: middle;
   fill: var(--text);
   paint-order: stroke;
-  stroke: var(--land);
-  stroke-width: 0.14;
+  stroke: var(--halo);
+  stroke-width: 0.13;
   stroke-linejoin: round;
 }
 .marks .town-name {
   font-size: 0.46px;
-  font-weight: 600;
+  font-weight: 650;
 }
 .marks .spot-name {
-  font-size: 0.4px;
+  font-size: 0.39px;
+  font-weight: 500;
+}
+.marks .sign {
+  fill: var(--road);
+  stroke: var(--road-edge);
+  stroke-width: 0.06;
+}
+.marks .sign.sea {
+  fill: light-dark(#e9f6fc, #234b66);
+  stroke: var(--ferry);
 }
 .marks .route-number {
-  font-size: 0.42px;
+  font-size: 0.36px;
+  font-weight: 650;
+  fill: #3b3524;
   stroke: none;
+}
+.marks .route-number.sea {
+  fill: light-dark(#1f5878, #d5ebf7);
+}
+.marks .route-number.spot {
+  fill: light-dark(#75653f, #e0cf9f);
+}
+.marks .symbol {
+  fill: light-dark(#75653f, #e0cf9f);
+}
+.marks .symbol.forest {
+  fill: light-dark(#3d7a41, #8fd08c);
+}
+.marks .symbol.water {
+  fill: none;
+  stroke: light-dark(#2c7fab, #86c9ee);
+  stroke-width: 0.06;
+  stroke-linecap: round;
+}
+.marks .symbol.building {
+  fill: light-dark(#8a5470, #e3b3cb);
+}
+.marks .badge {
+  fill: light-dark(#f2fbf5, #1b3a2a);
+  stroke: var(--caught);
+  stroke-width: 0.1;
+}
+.marks .badge.missed {
+  fill: var(--missed);
+  stroke: light-dark(#fff, #26140f);
+  stroke-width: 0.06;
 }
 .marks image {
   image-rendering: pixelated;
@@ -301,7 +421,7 @@
 .marks .cross {
   fill: none;
   stroke: #fff;
-  stroke-width: 0.13;
+  stroke-width: 0.11;
   stroke-linecap: round;
 }
 #map-rest {

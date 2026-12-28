@@ -350,6 +350,7 @@
   },
   "unova": {
     "name": "Unova", "size": [32, 21],
+    "rivers": [[[12.9, 0], [12.9, 5.5], [13.4, 8], [12.1, 11.4], [12.6, 14], [12.4, 18]], [[20.1, 4.6], [20, 5.4], [21.2, 8], [19.9, 11.4], [20.4, 14]]],
     "places": [
       {"name": "Route 1", "kind": "route", "line": [[29, 18], [29, 19]]},
       {"name": "Route 2", "kind": "route", "line": [[28.81, 15.5], [28.81, 16.5]]},
@@ -375,6 +376,9 @@
       {"name": "Desert Resort", "kind": "spot", "at": [15.56, 13.06]},
       {"name": "Village Bridge", "kind": "route", "line": [[18.75, 5.38], [21.38, 5.38]]},
       {"name": "Marvelous Bridge", "kind": "route", "line": [[18.62, 11.38], [21.25, 11.38]]},
+      {"name": "Tubeline Bridge", "kind": "route", "line": [[11.75, 5.5], [14.12, 5.5]]},
+      {"name": "Skyarrow Bridge", "kind": "route", "line": [[17, 16.1], [22, 16.1], [24, 15.7]]},
+      {"name": "Black City", "kind": "town", "at": [24.12, 11.38], "games": ["black", "black-2"]},
       {"name": "Driftveil Drawbridge", "kind": "route", "line": [[10, 11.38], [14.25, 11.38]]},
       {"name": "Nuvema Town", "kind": "town", "at": [29, 19.75]},
       {"name": "Accumula Town", "kind": "town", "at": [29, 17.25], "label": "right"},
