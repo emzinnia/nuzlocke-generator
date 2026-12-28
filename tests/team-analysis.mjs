@@ -156,6 +156,34 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   assert.equal(await modal.locator(".stat-table tr:visible").count(), 12);
 });
 
+test("Analysis keeps each setup value and its chevron on one line", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "scarlet", title: "Paldea" });
+    api.command({ action: "add", species: "Quaxly", level: 10 });
+  });
+  await p.locator("#analysis").click();
+  const setup = p.locator("#match-analysis .setup");
+  const status = setup.first().getByLabel("Status");
+  await status.press("Space");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  assert.equal(await status.inputValue(), "brn");
+  await status.selectOption("tox"); // Badly poisoned, the widest status.
+  const fields = setup.locator("select:visible");
+  assert.equal(await fields.count(), 6); // Nature, Status and Tera on each side.
+  for (const width of [1600, 651, 320]) {
+    await p.setViewportSize({ width, height: 800 });
+    const broken = await fields.evaluateAll((all) => all.filter((field) => {
+      const style = getComputedStyle(field);
+      return style.appearance !== "base-select" || !style.display.endsWith("flex") ||
+        style.alignItems !== "center" || field.scrollHeight > field.clientHeight || field.scrollWidth > field.clientWidth;
+    }).map((field) => field.selectedOptions[0].text));
+    assert.deepEqual(broken, [], `Setup controls at ${width}px`);
+  }
+});
+
 test("A small box can be the opposing team outside Red without moving its members", async (t) => {
   const p = await (await fixture(t)).page();
   await p.locator("#slot").selectOption("0");

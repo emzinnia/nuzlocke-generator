@@ -4,7 +4,7 @@
 }
 select:not([multiple], [size]) {
   appearance: none;
-  padding-inline: 12px 36px;
+  padding-inline: 12px var(--select-arrow-space, 36px);
   background-image: var(--chevron);
   background-position: right 9px center;
   background-repeat: no-repeat;

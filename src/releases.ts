@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.126",
+    notes: [
+      "In Battle analysis, the arrows for Nature, Status and Tera now stay centered beside the selected value on both sides of the matchup.",
+    ],
+  },
+  {
     version: "2.0.0-beta.125",
     notes: [
       "In Black and White, the guide now puts Burgh before Bianca’s battle at the Route 4 gate.",

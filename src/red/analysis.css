@@ -481,18 +481,28 @@
   border-top: 1px solid var(--line);
 }
 .setup label {
+  container-type: inline-size;
   position: relative;
   min-width: 0;
   color: var(--muted);
   font-size: 11px;
 }
 #match-analysis .setup :is(input:not([type="range"]), select) {
-  display: block;
   width: 100%;
   height: var(--control-height);
   margin-top: 2px;
   color: var(--text);
   font-size: 13px;
+}
+/* Keep “Badly poisoned” and the picker arrow together in narrow columns. */
+@container (max-width: 150px) {
+  #match-analysis .setup select {
+    --select-arrow-space: 20px;
+    background-position: right 4px center;
+    font-size: 12px;
+    padding-inline-start: 6px;
+    gap: 4px;
+  }
 }
 .setup [data-changed="true"],
 .stat-table [data-changed="true"] {
@@ -572,7 +582,7 @@
 .stat-value b {
   color: var(--muted);
 }
-#match-analysis .stat-table :is(input, select) {
+#match-analysis .stat-table input {
   display: block;
   width: 100%;
   min-width: 44px;
