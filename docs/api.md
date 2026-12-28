@@ -474,6 +474,13 @@ await api.command(run, { action: "style", style: { sections: ["trainer", "badges
 
 Trainer draws the name, title, ID, times, money and a built-in portrait. Portraits from the web are left out, so an image never contacts another site. Badges draws the game’s badges and the run’s own [checkpoints](#checkpoints). Custom games draw only their own. Boxes draws each box that has Pokémon, in box order. Fallen (**Dead** in the Style tab, titled with your dead box’s name) lists the lost in the order the log records them, with the place and cause. Either one replaces its part of the strip under the team. The image grows past 1,080 pixels to fit. Soul Link leaves sections out. In custom CSS, target `.trainer`, `.badges`, `.badge.unearned`, `.boxes`, `.box[data-box]`, `.fallen`, `.stored-pokemon`, `.record` or `.rules`.
 
+Custom result CSS can select a `.stored-pokemon` by its saved `data-gender` (`Male`, `Female` or `Genderless`). An unset gender omits the attribute. For example, add these rules to the style’s `css` to show symbols in Boxes.
+
+```css
+.stored-pokemon[data-gender="Male"] b::after { content: " ♂"; }
+.stored-pokemon[data-gender="Female"] b::after { content: " ♀"; }
+```
+
 **Run summaries.** In Style, choose a Result preset. Generations uses round portraits with a right sidebar. League puts a header over three columns. Journey puts the trainer on the left and draws portrait memorials. All three use the bundled Pixel font, type colors and wrapping rows. Grid fits up to three cards per row and Rows fits up to two. With these presets, Boxes groups stored Pokémon separately from champions, Dead draws the full memorial, and clearing either option hides that group. Record includes the five most common causes and types, and follows the rules when they sit with the trainer. Hidden Pokémon stay out of the image and counts.
 
 Apply the full preset from the HTTP catalog to get its colors, card fields and layout together. A patch containing only `design` keeps the previous settings.
