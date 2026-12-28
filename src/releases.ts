@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.125",
+    notes: [
+      "In Black and White, the guide now puts Burgh before Bianca’s battle at the Route 4 gate.",
+    ],
+  },
+  {
     version: "2.0.0-beta.124",
     notes: [
       "Strict mode shows current and newly learned moves side by side when you level up or evolve. Rapid level-ups share one prompt so you can choose all your swaps together.",

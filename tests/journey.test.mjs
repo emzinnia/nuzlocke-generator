@@ -19,6 +19,19 @@ const event = (entry) => ({ id: crypto.randomUUID(), ...entry });
 const win = (step) => event({ kind: "win", step, deaths: [] });
 const start = (game, starter) => createRun(newRun({ game, guided: true, starter }));
 
+test("Black and White place Bianca's Castelia battle after Burgh and before Route 4", () => {
+  for (const game of ["black", "white"]) {
+    const journey = journeyFor(game);
+    const city = event({ kind: "skip", step: "Castelia City" });
+    const bianca = win("Bianca · Castelia City");
+    assert.equal(progress(journey, [city]).next, "Burgh");
+    assert.equal(progress(journey, [city, win("Burgh")]).next, bianca.step);
+    assert.equal(progress(journey, [city, win("Burgh"), bianca]).next, "Route 4");
+    // Runs logged in the previous order should not repeat the battle.
+    assert.equal(progress(journey, [city, bianca, win("Burgh")]).next, "Route 4");
+  }
+});
+
 test("every game's journey covers its places and fights once", () => {
   for (const game of Object.keys(games)) {
     const journey = journeyFor(game);
