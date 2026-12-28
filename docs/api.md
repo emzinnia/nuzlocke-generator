@@ -510,6 +510,19 @@ await api.command(updated.run, { action: "style", style: { photo } });
 
 An image more than 1.15 times as tall as it is wide has two columns. In custom CSS, target `.band`, `.beside`, `.move[data-type]` or `.upright`.
 
+**Black and White artwork.** Referencing `--bw-` in result CSS enables Black and White artwork on party cards in the standard and Generations, League and Journey layouts. The renderer supplies `--bw-sprite` and `--bw-scale` for supported Pokémon through #649, including shiny colors and available forms. Eggs and unsupported species retain their regular artwork with this fallback. With the Types field selected, `--bw-type-1` and (for dual types) `--bw-type-2` hold badge images if all types are among the original 17. The shared style stores just the CSS.
+
+```js
+const editor = window.nuzlocke.v1;
+const theme = editor.themes().current;
+editor.setTheme({ ...theme, art: "Sprites", css: theme.css + `
+  .sprite {
+    content: var(--bw-sprite, normal);
+    transform: scale(var(--bw-scale, 1));
+    image-rendering: pixelated;
+  }` });
+```
+
 **Soul Link image.** Set the run's style to `{"layout":"Soul Link"}` to draw both teams in one image, one half dark and one light, with linked pairs in the same row. The halves use the theme's `background` and `ink`, darker first; the untouched Classic colors become pure black and white. Card `fields` apply to both teams, except `linkedTo` and the stat tables. `title` shows each run's title in place of its game. Your team is on the dark half, unless you play White or White 2 and your partner plays Black or Black 2. Without a partner, or for a guest of the run, the same theme draws as a grid. In custom CSS, target `.duo`, `.pair`, `[data-side="black"]`, `[data-side="white"]` or `[data-fallen]`.
 
 ```js

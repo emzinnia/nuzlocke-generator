@@ -126,3 +126,33 @@ test("run summaries share the preset, include a photo and export every memorial"
   await select.selectOption("Generations");
   assert.deepEqual(await image(), round);
 });
+
+test("Black and White CSS follows a party evolution in shared PNG exports", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const other = await f.page();
+  const css = ".sprite{content:var(--bw-sprite,normal);image-rendering:pixelated;transform:scale(var(--bw-scale,1))}";
+  // Only draw the art. A species change must change the pixels even with no labels.
+  await p.evaluate((css) => {
+    const api = window.nuzlocke.v1;
+    api.setTheme("League");
+    api.setTheme({ ...api.themes().current, fields: [], sections: [], art: "Sprites", css });
+    api.command({ action: "set", member: "pidgey", field: "species", value: "Lillipup" });
+  }, css);
+  const pixels = (page) => page.evaluate(async () => {
+    const blob = await window.nuzlocke.v1.png();
+    return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())));
+  });
+  await synced(p);
+  const first = await pixels(p);
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "evolve", member: "pidgey", species: "Herdier" }));
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members.some((m) => m.species === "Herdier"));
+  const evolved = await pixels(p);
+  assert.notDeepEqual(evolved, first);
+  assert.deepEqual(await pixels(other), evolved);
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.setTheme({ ...api.themes().current, css: "" });
+  });
+  assert.notDeepEqual(await pixels(p), evolved, "the default menu sprite remains available");
+});

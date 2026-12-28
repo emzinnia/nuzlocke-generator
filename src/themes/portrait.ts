@@ -4,7 +4,7 @@ import { games, gameName, gameTitle, rosterGen } from "../games.ts";
 import type { Member, Run } from "../run.ts";
 import { partyMembers } from "../utils/pokemon.ts";
 import { benchGroups } from "../bench.ts";
-import { benchIcons } from "../bench-icons.ts";
+import { benchIcons, prepareIcon } from "../bench-icons.ts";
 import { cardData, classic, fonts, isRetro, type Theme, type CardField } from "./theme.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
 import { sectionMarkup } from "./sections.ts";
@@ -83,6 +83,24 @@ const beside = (t: Theme) => (t.aside === "Left" || t.aside === "Right") && !!t.
 // A tall image stacks the team two by three.
 const upright = (t: Theme) => t.height! > t.width! * 1.15;
 const cardRoom = (t: Theme) => upright(t) ? 1 : Math.min(1, (t.width! - (beside(t) ? 340 : 0)) / 1440);
+// Only opt-in themes load the sprite pack. Supply trusted, embedded pixels so
+// the exported SVG works offline and never needs to fetch an image by name.
+async function battleArt(member: Member, types: string) {
+  const { battleSprite, typeIcons } = await import("./bw-art.ts");
+  const sprite = battleSprite(member);
+  const icons = typeIcons(types);
+  let css = "";
+  if (sprite) {
+    // Trim transparent margins at native resolution. Small Pokémon keep
+    // their relative sizes and large ones stay within the artwork square.
+    const { src, width, height } = await prepareIcon(sprite, false, 1);
+    const scale = Math.min(1, Math.max(width, height) / 48);
+    css += `;--bw-sprite:url(${src});--bw-scale:${scale}`;
+  }
+  icons.forEach((icon, i) => { css += `;--bw-type-${i + 1}:url(${icon})`; });
+  return css;
+}
+
 async function card(run: Run, m: Member, t: Theme) {
   const art = artFor(m.species, m.details);
   const url =
@@ -97,6 +115,7 @@ async function card(run: Run, m: Member, t: Theme) {
   const show = (key: CardField) => t.fields.includes(key);
   const data = cardData(run, m, t.detail, t.fields);
   const { dex, types, line, headline } = data;
+  const artVars = t.css.includes("--bw-") ? await battleArt(m, show("types") ? types : "") : "";
   const columns = t.layout === "Rows" || upright(t) ? 2 : 3;
   const index = m.slot - 1;
   const name = (show("mvp") && m.details?.mvp ? "★ " : "") + data.name;
@@ -109,7 +128,7 @@ async function card(run: Run, m: Member, t: Theme) {
   const palette = isRetro(t) || (listed && t.moves === "Colors") ? typesFor(run) : undefined;
   const moves = listed ? moveValues(run, m, t.moves === "Colors" ? palette : undefined) : "";
   if (isRetro(t)) {
-    const markup = await reportCard(m, t, data, { src, kind, name, moves, icon: art.icon, palette: palette! }, embed, facts);
+    const markup = await reportCard(m, t, data, { src, kind, name, moves, artVars, icon: art.icon, palette: palette! }, embed, facts);
     return { markup, expanded: true };
   }
   const extra = facts(
@@ -133,7 +152,7 @@ async function card(run: Run, m: Member, t: Theme) {
           `<div class="detail${text.length > 20 ? " long" : ""}" data-field="${key}">${xml(text)}</div>`,
       )
       .join("");
-  const markup = `<div class="pokemon" data-member="${xml(m.id)}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}">
+  const markup = `<div class="pokemon" data-member="${xml(m.id)}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-level="${m.level}" data-types="${xml(types)}" data-dex="${dex.slice(1)}" ${m.details?.mvp ? 'data-mvp="true"' : ""} ${m.details?.shiny ? 'data-shiny="true"' : ""} style="--row:${1 + Math.floor(index / columns)};--col:${1 + (index % columns)}${artVars}">
   ${show("dex") && dex ? `<span class="dex">${dex}</span>` : ""}
   <div class="art"><img class="sprite ${kind}" src="${src}"/></div>
   ${info ? `<div class="info">${info}</div>` : ""}${extra}</div>`;
