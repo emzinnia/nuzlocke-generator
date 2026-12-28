@@ -251,6 +251,7 @@ h1 {
   /* Keep the sync dot and the accessible status. Show offline and error text in full. */
   #status[data-state="Synced"] {
     width: 6px;
+    justify-content: flex-start;
     overflow: hidden;
     white-space: nowrap;
     margin-inline: 3px;

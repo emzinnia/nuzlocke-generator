@@ -1,5 +1,9 @@
 export const releases = [
   {
+    version: "2.0.0-beta.111",
+    notes: ["On phones, the header shows a green dot when your run is synced, instead of the last letter of “Synced”."],
+  },
+  {
     version: "2.0.0-beta.110",
     notes: [
       "Open Style and choose Generations for round portraits, League for a wide team photo or Journey for a trainer sidebar and portrait memorials.",
