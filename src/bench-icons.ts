@@ -5,7 +5,7 @@ import type { Member } from "./run.ts";
 // it for the fallen, and scale by a whole number so the pixels stay crisp.
 export type BenchIcon = { member: Member; src: string; width: number; height: number };
 const prepared = new Map<string, Promise<Omit<BenchIcon, "member">>>();
-function prepare(src: string, gray: boolean, target: number) {
+export function prepareIcon(src: string, gray: boolean, target: number) {
   const key = target + (gray ? "gray:" : ":") + src;
   let result = prepared.get(key);
   if (!result) {
@@ -60,7 +60,7 @@ export async function benchIcons(members: Member[], fallen: boolean, size = 48):
       ...(await Promise.all(
         members.slice(i, i + 32).map(async (member) => ({
           member,
-          ...(await prepare(artFor(member.species, member.details).icon, fallen, size)),
+          ...(await prepareIcon(artFor(member.species, member.details).icon, fallen, size)),
         })),
       )),
     );

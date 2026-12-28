@@ -27,8 +27,8 @@ function colors(types: string, palette: Record<string, string>) {
 
 export async function reportCard(
   m: Member, t: Theme, data: Data,
-  { src, kind, name, moves, icon, palette }: {
-    src: string; kind: string; name: string; moves: string; icon: string; palette: Record<string, string>;
+  { src, kind, name, moves, icon, palette, artVars }: {
+    src: string; kind: string; name: string; moves: string; icon: string; artVars: string; palette: Record<string, string>;
   },
   embed: Embed, facts: (data: Data) => string,
 ) {
@@ -55,7 +55,7 @@ export async function reportCard(
   const summary = headline.split(" · ").map((part) => part === "Male" ? "♂" : part === "Female" ? "♀" : part).join(" ");
   const identity = [shown.includes("dex") && dex, summary, shown.includes("level") && "Lv. " + m.level].filter(Boolean).join(" ");
   const mini = kind !== "pixel" && t.design !== "Journey" ? `<img class="mini" src="${xml(icon)}"/>` : "";
-  return `<div class="pokemon" data-member="${xml(m.id)}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-types="${xml(types)}" data-level="${m.level}" style="${colors(types, palette)}">
+  return `<div class="pokemon" data-member="${xml(m.id)}" data-slot="${m.slot}" data-species="${xml(m.species)}" data-name="${xml(m.name)}" data-types="${xml(types)}" data-level="${m.level}" style="${colors(types, palette)}${artVars}">
     <div class="art"><img class="sprite ${kind}" src="${xml(src)}"/>${mini}${[...pictures.values()].join("")}</div>
     <div class="info"><span class="name">${xml(name)}</span> <span class="level">${xml(identity)}</span>
     ${detail.map((s) => `<div class="detail">${xml(s)}</div>`).join("")}</div>

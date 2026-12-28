@@ -1,5 +1,9 @@
 export const releases = [
   {
+    version: "2.0.0-beta.112",
+    notes: ["Custom result themes can use Black and White battle sprites and type badges. Party artwork follows catches, evolutions, alternate forms and shiny colors."],
+  },
+  {
     version: "2.0.0-beta.110",
     notes: [
       "Open Style and choose Generations for round portraits, League for a wide team photo or Journey for a trainer sidebar and portrait memorials.",
