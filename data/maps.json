@@ -413,6 +413,8 @@
       {"name": "Victory Road", "kind": "spot", "at": [23, 2.06], "games": ["black-2", "white-2"]},
       {"name": "Dreamyard", "kind": "spot", "at": [29.88, 14.75]},
       {"name": "Wellspring Cave", "kind": "spot", "at": [26.88, 13.75]},
+      {"name": "Pinwheel Forest (Outside)", "kind": "spot", "at": [25.38, 16.25]},
+      {"name": "Pinwheel Forest (Inside)", "kind": "spot", "at": [24.25, 15.62]},
       {"name": "Pinwheel Forest", "kind": "spot", "at": [24.25, 15.62]},
       {"name": "Relic Castle", "kind": "spot", "at": [14.38, 13]},
       {"name": "Mistralton Cave", "kind": "spot", "at": [8.62, 9.25]},

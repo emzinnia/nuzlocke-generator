@@ -91,3 +91,32 @@ test("the area map shows each state, moves by keyboard and opens the timeline", 
   assert.match(await detail.textContent(), /Timeless WoodsOpen/);
   assert.deepEqual(errors, []);
 });
+
+test("Pinwheel clause gives the outside and inside separate encounters in the editor", async (t) => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  const stop = p.locator("#stop");
+  const outside = "Pinwheel Forest (Outside)", inside = "Pinwheel Forest (Inside)";
+  await stop.selectOption(outside);
+  const catchButton = (name) => p.getByRole("button", { name: "Catch " + name, exact: true });
+  assert.equal(await catchButton("Sewaddle").count(), 0);
+  await catchButton("Tympole").click();
+  await synced(p);
+  assert.equal(await stop.inputValue(), "Lenora");
+  await p.locator("#open-areas").click();
+  const dialog = p.getByRole("dialog", { name: "Encounter areas" });
+  await dialog.getByRole("button", { name: "Map", exact: true }).click();
+  const place = (name) => dialog.locator('.place[aria-label^="' + name + ' ·"]');
+  assert.equal(await place(outside).getAttribute("data-state"), "caught");
+  assert.equal(await place(inside).getAttribute("data-state"), "open");
+  await place(inside).click();
+  await dialog.getByRole("button", { name: "Open in timeline " + inside }).click();
+  assert.equal(await stop.inputValue(), inside);
+  assert.equal(await catchButton("Tympole").count(), 0);
+  await catchButton("Sewaddle").click();
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.areas().areas.filter(a => a.name.startsWith("Pinwheel")).map(a => a.state)), ["caught", "caught"]);
+});

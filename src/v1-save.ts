@@ -5,7 +5,7 @@ import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
 import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { typesIn } from "./hacks.ts";
-import { awardName, journeyFor, maxCause, maxEntries, splitForm, type Entry } from "./journey.ts";
+import { awardName, encounterStep, journeyFor, maxCause, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { validChange, type Create } from "./library.ts";
 import { limit, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { isUUID } from "./run.ts";
@@ -355,7 +355,10 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
     const first = local && journey.starters.find((key) => familyRoot(splitForm(key).species) === root);
     const starter = first && !caught.has("Starter") && journey.encounters.Starter.Starter[first].includes(met) && first;
     if (starter) caught.set("Starter", { id, step: "Starter", kind: "catch", species: starter, method: "Starter", level: met });
-    const area = local && !starter && details.met && Object.keys(journey.encounters).find((step) => step !== "Starter" && searchKey(step) === searchKey(details.met!));
+    const placeName = local && !starter && details.met && encounterStep(journey, {
+      step: details.met, species, level: met, method: details.method,
+    });
+    const area = placeName && Object.keys(journey!.encounters).find((step) => step !== "Starter" && searchKey(step) === searchKey(placeName));
     if (area && !caught.has(area)) {
       if (Number.isInteger(met) && met >= 1 && met <= maxLevel) {
         const found = Object.entries(journey!.encounters[area]).flatMap(([method, all]) =>

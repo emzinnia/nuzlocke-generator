@@ -1,6 +1,6 @@
 import { isChamps, isDead } from "./box.ts";
 import { gameName } from "./games.ts";
-import { journeyFor } from "./journey.ts";
+import { encounterStep, guideLog, journeyFor, type Entry } from "./journey.ts";
 import type { Member, Run } from "./run.ts";
 import { searchKey } from "./utils/pokemon.ts";
 
@@ -18,7 +18,11 @@ export type Area = {
 export const maxArea = 80;
 const gifts = new Set(["Gift", "Trade", "Egg", "Fossil"]);
 // Areas once listed under the wrong name, which older runs may still mention.
-const unova = new Map([["PWT", "Cold Storage"], ["Team Flare Secret HQ", "Unova (Roaming)"]].map(([from, to]) => [searchKey(from), searchKey(to)]));
+const unova = new Map([
+  ["PWT", "Cold Storage"],
+  ["Team Flare Secret HQ", "Unova (Roaming)"],
+  ["Pinwheel Forest", "Pinwheel Forest (Outside)"],
+].map(([from, to]) => [searchKey(from), searchKey(to)]));
 const areaKey = (run: Run, name: string) => {
   const key = searchKey(name);
   return ((run.game === "black" || run.game === "white") && unova.get(key)) || key;
@@ -42,28 +46,41 @@ export function carriedOver(run: Run) {
   };
 }
 
+export function caughtArea(run: Run, m: Member, caught?: Entry) {
+  const step = m.details?.met || caught?.step;
+  if (!step || (run.game !== "black" && run.game !== "white")) return step;
+  if (searchKey(step) !== "pinwheelforest") return step;
+  if (caught?.step.startsWith("Pinwheel Forest (")) return caught.step;
+  return encounterStep(journeyFor(run.game), {
+    step, species: caught?.species ?? m.species, method: caught?.method ?? m.details?.method,
+    level: caught?.level ?? Number(m.details?.metLevel),
+  });
+}
+
 // Catches count through the timeline or a Pokémon's Met at field. With gifts set aside, a gift leaves its area open.
 export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
-  const { steps, encounters } = journeyFor(run.game);
+  const journey = journeyFor(run.game);
+  const { steps, encounters } = journey;
   const listed = steps.filter((step) => step !== "Starter" && Object.hasOwn(encounters, step));
   const hidden = new Set(lines(run.trainer?.hiddenAreas).map((name) => areaKey(run, name)));
   const names = new Map<string, { name: string; custom: boolean }>();
   for (const name of listed) names.set(searchKey(name), { name, custom: false });
   for (const name of lines(run.trainer?.areas))
-    if (!names.has(searchKey(name))) names.set(searchKey(name), { name, custom: true });
+    if (!names.has(areaKey(run, name))) names.set(searchKey(name), { name, custom: true });
 
   const found = new Map<string, Member[]>();
-  const steps_ = new Map((run.journal ?? []).filter((e) => e.kind === "catch").map((e) => [e.id, e.step]));
+  const log = guideLog(journey, run.journal ?? []);
+  const catches = new Map(log.filter((e) => e.kind === "catch").map((e) => [e.id, e]));
   for (const m of run.members) {
     // Visitors leave this game's areas alone.
     if (isVisitor(run, m)) continue;
     if (!withGifts && isGift(run, m)) continue;
-    const place = m.details?.met || steps_.get(m.id);
+    const place = caughtArea(run, m, catches.get(m.id));
     if (!place) continue;
     const key = areaKey(run, place);
     found.set(key, [...(found.get(key) ?? []), m]);
   }
-  const missed = new Set((run.journal ?? []).filter((e) => e.kind === "miss").map((e) => areaKey(run, e.step)));
+  const missed = new Set(log.filter((e) => e.kind === "miss").map((e) => areaKey(run, e.step)));
   return [...names].map(([key, { name, custom }]) => {
     const all = found.get(key) ?? [];
     // One hidden from the image stands for an encounter that got away.

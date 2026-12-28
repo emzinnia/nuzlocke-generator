@@ -543,6 +543,20 @@ await mine.command(current, { action: "style", style: { layout: "Soul Link" } })
 
 **Share dialog.** The header's Share button offers one link to edit, one to watch and one Soul Link. Each is created on first copy and reused from that browser until revoked. Links from the dialog have the role as their label. The dialog lists every active link, with how many people are using it.
 
+## Pinwheel Clause
+
+In Black and White, the guide and Areas list `Pinwheel Forest (Outside)` before Lenora and `Pinwheel Forest (Inside)` after her. Each has its own marker, methods, levels and completion state. Use the exact step name from `guide()` for each catch, miss or skip. Black 2 and White 2 keep a single stop.
+
+```js
+const forest = (await api.guide(run.id)).steps.filter(s => s.step.startsWith("Pinwheel Forest"));
+const outside = forest.find(s => s.step === "Pinwheel Forest (Outside)");
+await api.command(run, { action: "log", entry: {
+  kind: "catch", step: outside.step, method: "Walk", species: "Tympole", level: 14
+} });
+```
+
+Older journals keep their original `Pinwheel Forest` entries. The guide uses species, encounter method and level to assign them to one side. Ambiguous entries, including misses and skips, default to Outside. To play with one encounter overall, skip the other stop.
+
 ## Skip for now
 
 Use **Skip for now** above the encounter choices or inside the catch form to advance while keeping the area open. **Missed encounter** closes it. To return later, choose the skipped step from Journey step and catch normally. This works even if a fossil or gift has no level yet.

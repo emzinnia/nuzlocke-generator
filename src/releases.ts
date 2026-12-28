@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.120",
+    notes: [
+      "Black and White now use the Pinwheel Clause. Track one encounter outside Pinwheel Forest before Lenora and another inside after her battle. Each has its own encounter list and map marker.",
+      "Older Pinwheel catches count once. If you play with one encounter for the whole forest, use Skip for now on the other side.",
+    ],
+  },
+  {
     version: "2.0.0-beta.119",
     notes: ["Custom result themes can now show gender symbols beside boxed Pokémon using the data-gender CSS selector."],
   },

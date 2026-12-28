@@ -1,6 +1,7 @@
 import data from "../data/generated/journeys.json" with { type: "json" };
+import { familyRoot } from "./evolutions.ts";
 import type { Game } from "./games.ts";
-import { validName, isLevel } from "./utils/pokemon.ts";
+import { validName, isLevel, searchKey } from "./utils/pokemon.ts";
 
 type Party = [species: string, level: number][];
 // Branches in the route. "any" paths can be done in any order, "either" paths both lead on, and
@@ -184,11 +185,45 @@ export function validShape(e: Entry) {
   if (e.kind === "note") return !!e.note;
   return e.step !== "Starter" && (e.kind === "skip" || e.kind === "miss");
 }
+// Older journals and cartridge imports have just one met location. Use the
+// original encounter when available. Overlapping rolls and misses count once,
+// at the first stop, and the stored journal stays intact.
+const outside = "Pinwheel Forest (Outside)";
+const inside = "Pinwheel Forest (Inside)";
+export function encounterStep(journey: Journey, { step, species, level, method }: Pick<Entry, "step" | "species" | "level" | "method">) {
+  if (!journey.encounters[outside] || searchKey(step) !== "pinwheelforest") return step;
+  if (!validName(species)) return outside;
+  const matches = (area: string, name: string, exact: boolean) =>
+    Object.entries(journey.encounters[area]).some(([way, table]) => {
+      if (!Object.hasOwn(table, name)) return false;
+      return !exact || ((!method || method === way) && (!level || table[name].includes(level)));
+    });
+  // A save import may already have evolved. Prefer the species recorded at capture.
+  const names = new Set([species, familyRoot(species)]);
+  for (const exact of [true, false]) {
+    for (const name of names) {
+      if (matches(outside, name, exact)) return outside;
+      if (matches(inside, name, exact)) return inside;
+    }
+  }
+  return outside;
+}
+
+export function guideLog(journey: Journey, log: Entry[]) {
+  if (!journey.encounters[outside] || !log.some((e) => e.step === "Pinwheel Forest")) return log;
+  return log.map((e) => {
+    const step = encounterStep(journey, e);
+    return step === e.step ? e : { ...e, step };
+  });
+}
+
 // Whether an entry can happen in this game.
 export function validEntry(e: Entry, game: Game): boolean {
   if (!validShape(e)) return false;
   if (e.kind === "death") return true;
-  const { known, fights, encounters } = journeyFor(game);
+  const journey = journeyFor(game);
+  const { known, fights, encounters } = journey;
+  if (e.step === "Pinwheel Forest") e = { ...e, step: encounterStep(journey, e) };
   if (!known.has(e.step)) return false;
   if (e.kind === "win" || e.kind === "loss")
     return e.opponent !== undefined || Object.hasOwn(fights, e.step);
@@ -207,7 +242,8 @@ export const validSomewhere = (e: Entry) =>
   validShape(e) &&
   (Object.keys(texts) as Game[]).some((game) => {
     const { areas, fights } = sourceFor(game);
-    return (Object.hasOwn(areas, e.step) || Object.hasOwn(fights, e.step)) && validEntry(e, game);
+    const legacy = e.step === "Pinwheel Forest" && Object.hasOwn(areas, outside);
+    return (legacy || Object.hasOwn(areas, e.step) || Object.hasOwn(fights, e.step)) && validEntry(e, game);
   });
 
 // A death brought along from an earlier game of a Generationlocke. It keeps the cause, but isn't
@@ -256,6 +292,7 @@ export function choose(group: string[], log: Entry[], starter?: string) {
 const starterOf = (log: Entry[]) =>
   log.find((e) => e.step === "Starter" && e.kind === "catch")?.species;
 export function progress(journey: Journey, log: Entry[]) {
+  log = guideLog(journey, log);
   const done = new Set(log.filter(completes).map((e) => e.step));
   const skipped = new Set(log.filter((e) => e.kind === "skip" && !done.has(e.step)).map((e) => e.step));
   // Entries from a game the run used before stay in the log without setting its place.
@@ -279,7 +316,7 @@ export function progress(journey: Journey, log: Entry[]) {
   return { done, skipped, recent, next, starter, nextBoss, awards };
 }
 export function nextStep(journey: Journey, log: Entry[], after: string) {
-  const passed = new Set(log.filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
+  const passed = new Set(guideLog(journey, log).filter((e) => completes(e) || e.kind === "skip").map((e) => e.step));
   const open = (group: string[]) => !group.some((step) => passed.has(step));
   const at = journey.groups.indexOf(journey.groupOf.get(after)!);
   const group = journey.groups.slice(at + 1).find(open) ?? journey.groups.find(open);

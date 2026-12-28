@@ -1,7 +1,8 @@
 // Soul Link compares two runs. Nothing here writes to either one, so a pair is
 // always up to date: undo a death and its prompt goes away on both sides.
+import { guideLog, journeyFor } from "./journey.ts";
 import { bench } from "./bench.ts";
-import { carriedOver } from "./areas.ts";
+import { carriedOver, caughtArea } from "./areas.ts";
 import { isChamps, isDead } from "./box.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
 import { memberById } from "./positions.ts";
@@ -17,11 +18,7 @@ export function fallen(run: Run, member: Member) {
   return !member.slot && run.boxes.some((b) => b.id === (member.box ?? "0") && isDead(b));
 }
 export function areaOf(run: Run, member: Member) {
-  return (
-    member.details?.met ||
-    run.journal?.find((e) => e.kind === "catch" && e.id === member.id)?.step ||
-    ""
-  );
+  return caughtArea(run, member, run.journal?.find((e) => e.kind === "catch" && e.id === member.id)) ?? "";
 }
 
 // Who is linked to whom, by ID, from one run's side. Either player can set a
@@ -60,13 +57,13 @@ const untouched = (m: Member) =>
   !m.versions.linkedTo && !m.details?.linkedTo && !m.details?.linkedId;
 function firstCatches(run: Run) {
   const steps = new Map(
-    run.journal?.flatMap((e) => (e.kind === "catch" ? [[e.id, e.step] as const] : [])),
+    run.journal?.flatMap((e) => (e.kind === "catch" ? [[e.id, e] as const] : [])),
   );
   // Champs and the fallen brought along were caught in an earlier game.
   const carried = carriedOver(run);
   const areas = new Map<string, Member>();
   for (const m of run.members) {
-    const area = m.details?.met || steps.get(m.id);
+    const area = caughtArea(run, m, steps.get(m.id));
     if (area && !areas.has(area) && !carried(m)) areas.set(area, m);
   }
   return areas;
@@ -188,7 +185,7 @@ export function primaryType(run: Run, m: Member) {
 function missedAreas(run: Run) {
   const areas = firstCatches(run);
   return new Set(
-    run.journal?.flatMap((e) => (e.kind === "miss" && !areas.has(e.step) ? [e.step] : [])),
+    guideLog(journeyFor(run.game), run.journal ?? []).flatMap((e) => (e.kind === "miss" && !areas.has(e.step) ? [e.step] : [])),
   );
 }
 
