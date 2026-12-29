@@ -36,7 +36,7 @@ select:disabled {
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-inline-end: 9px;
+      padding-inline-end: var(--select-icon-inset, 9px);
       background-image: none;
       white-space: nowrap;
     }

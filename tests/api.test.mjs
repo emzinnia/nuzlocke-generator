@@ -211,6 +211,47 @@ test("v1 discovery matches shared commands and recognizes every advertised endpo
   assert.equal((await request("/runs/red/unknown")).status, 404);
 });
 
+test("analysis accepts per-move counts on either side and a separate count for a planned turn", async (t) => {
+  const { client, post } = await fixture(t);
+  const made = await client.create({ game: "scarlet" });
+  const { run } = await client.command(made.run, { action: "add", species: "Cloyster", level: 40 });
+  const member = run.members.at(-1).id;
+  const path = "/runs/" + run.id + "/analysis";
+  const move = "Rock Blast";
+  const opponents = [{ species: "Snorlax", level: 50, details: { move1: move } }];
+  const party = (hits, details) => ({ [member]: { moves: [move, "Surf", "Double Kick"], hits, details } });
+  const conditions = {
+    party: party({ [move]: 5 }),
+    opponents: { 0: { hits: { rockblast: 2 } } },
+    field: { double: true },
+  };
+  const fight = (act) => ({ turns: [{ party: { [member]: act }, opponents: { 0: { move: null } } }] });
+  const data = await client.analysis(run.id, {
+    opponents, conditions, fight: fight({ move, hits: 2 }),
+    turn: { party: [{ member, move }], opponents: [{ opponent: 0, move: null }] },
+  });
+  const [rock, surf, kick] = data.party[0].moves;
+  assert.deepEqual(rock.hits, { min: 2, max: 5, usual: 3, count: 5 });
+  assert.equal(surf.hits, undefined);
+  assert.equal(kick.hits.min, kick.hits.max);
+  const { deal, take } = data.matchups[0];
+  assert.equal(deal[0].damage.hits, 5);
+  assert.equal(take[0].damage.hits, 2);
+  assert.equal(data.turn.opponents[0].max, deal[0].damage.max);
+  const step = data.fight.turns[0].steps.find((s) => s.side === "party");
+  assert.equal(step.hits, 2);
+  assert.equal(step.strikes[0].max * 5, deal[0].damage.max * 2);
+  for (const hits of [2, [], null, { [move]: "2" }, { [move]: 1 }, { [move]: 6 }, { [move]: 2.5 },
+    { [move]: 2, rockblast: 4 }, { Surf: 1 }, { "Double Kick": 2 }, { "Bullet Seed": 5 }])
+    await post(path, { opponents, conditions: { party: party(hits) } }, 422);
+  for (const details of [{ ability: "Skill Link" }, { item: "Loaded Dice" }])
+    await post(path, { opponents, conditions: { party: party({ [move]: 3 }, details) } }, 422);
+  for (const act of [{ hits: 3 }, { move, hits: null }, { move, hits: 1 }, { move: "Surf", hits: 2 },
+    { move: "Double Kick", hits: 2 }, { move: "Metronome", calls: move, hits: 6 }, { move: "Surf", calls: move, hits: 2 }])
+    await post(path, { opponents, conditions, fight: fight(act) }, 422);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("v1 commands cover the advertised API, guide, journal, analysis and portable files", async (t) => {
   const { request, get, post } = await fixture(t);
   const root = await get("");

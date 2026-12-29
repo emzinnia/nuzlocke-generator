@@ -2,7 +2,7 @@ import { calling, copyable, drawable, natural } from "./calls.ts";
 import { handed, lasting, lastsFor, markLeft, markNames, markWords, sightFactor, sightNames, sightOf, trappedBy, type Mark, type Marks, type Sight } from "./marks.ts";
 import { earlyHabit, earlyMove, earlyReplacement, type EarlyMind } from "./early-ai.ts";
 import { bagsOf, decide, memo, replacement, type Board, type Choice, type Memo, type Mind } from "./ai.ts";
-import { damageOdds, hitRange, moveInfo, moveReach, multiplier, type Combatant } from "../red/battle.ts";
+import { damageOdds, hitRange, moveHits, moveInfo, moveReach, multiplier, type Combatant } from "../red/battle.ts";
 import { moveID } from "../move-catalog.ts";
 import { engineFor } from "./engine.ts";
 import { laterRolls, laterTraits } from "./generations.ts";
@@ -28,6 +28,8 @@ export type Act = {
   item?: string;
   target?: string;
   result?: Result;
+  // Override this move's matchup count for this turn only.
+  hits?: number;
   // Who comes in when the move brings someone out, for U-turn or Roar.
   to?: string;
   // Which move Metronome, Assist or Sleep Talk comes up with.
@@ -115,6 +117,7 @@ export type Step = {
   name: string | null;
   // The move that one used, for Mirror Move and the like.
   calls?: string;
+  hits?: number;
   // The team place it aimed at.
   target: number | null;
   speed: number | null;
@@ -159,7 +162,7 @@ export function posed(mon: Combatant, b: Body): Combatant {
     ...mon,
     model,
     ...((b.spent || b.marks?.EMBARGO) && { details: { ...mon.details, item: undefined } }),
-    standing: { hp: (Math.max(1, b.hp) * 100) / b.max, status: b.status, boosts: { ...b.boosts }, tera: mon.standing?.tera },
+    standing: { ...mon.standing, hp: (Math.max(1, b.hp) * 100) / b.max, status: b.status, boosts: { ...b.boosts } },
   } as Combatant;
 }
 // Work that doesn't change between plays of the same teams. Share one between plays.
@@ -304,7 +307,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
 
   const byOwnHealth = ["eruption", "waterspout", "dragonenergy", "flail", "reversal", "endeavor", "finalgambit"];
   const byTheirHealth = ["wringout", "crushgrip", "hardpress", "superfang", "naturesmadness", "ruination", "guardianofalola", "endeavor"];
-  function blowOf(from: Place, to: Place, name: string, { crit = false, alone = false, power = 1 } = {}): Blow | null {
+  function blowOf(from: Place, to: Place, name: string, options: { crit?: boolean; alone?: boolean; power?: number; hits?: number } = {}): Blow | null {
+    const { crit = false, alone = false, power = 1, hits } = options;
     const i = scene.out[from.side][from.slot]!,
       j = scene.out[to.side][to.slot]!;
     const { id } = factsOf(name);
@@ -313,7 +317,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       theirs = scene.field.opponents;
     const f = scene.field;
     const key = [
-      name, crit, alone, power, lookKey(from.side, i), share(body(from.side, i), byOwnHealth.includes(id)), lookKey(to.side, j), share(body(to.side, j), byTheirHealth.includes(id)),
+      name, crit, alone, power, hits, lookKey(from.side, i), share(body(from.side, i), byOwnHealth.includes(id)), lookKey(to.side, j), share(body(to.side, j), byTheirHealth.includes(id)),
       !!body(to.side, j).marks?.FORESIGHT, rushed === at(from.side, i),
       f.weather, f.terrain, f.gravity, f.crit, f.double, scene.out.party, scene.out.opponents,
       ...[mine, theirs].map((s) => [s?.reflect, s?.lightScreen, s?.auroraVeil, s?.tailwind, s?.helpingHand].join()),
@@ -325,7 +329,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const seen = body(to.side, j).marks?.FORESIGHT ? { ...around, defender: { ...around.defender, foresight: true } } : around;
     // Spare the health a KO needs: hazards are paid on the way in, not here.
     // Until Gen III the damage builds up, not the power.
-    const situation = { ...seen, crit: seen.crit || crit, double: seen.double && !alone, ...(gen > 2 && power > 1 && { power }) };
+    const situation = { ...seen, hits, crit: seen.crit || crit, double: seen.double && !alone, ...(gen > 2 && power > 1 && { power }) };
     const a = out[from.side][from.slot],
       b = out[to.side][to.slot];
     const hit = hitRange(a, b, name, situation);
@@ -1237,7 +1241,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const alone = all !== "one" && places.length === 1;
       const crit = settled === undefined && (result === "crit" || (!!random && !result && chance(critical(name, side, i))));
       const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
-      const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, alone, power }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
+      const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
+      const hits = traits.multihit ? moveHits(look(side, i), name, override)?.count : undefined;
+      const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, alone, power, hits }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
       if (!blow) {
         say("takes damage that can’t be worked out", to.side, j);
         continue;
@@ -1259,6 +1265,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       }
       landedAny = true;
       landed();
+      if (hits) step.hits = hits;
       if (target.decoy && !pierces) {
         target.decoy -= dealt;
         if (target.decoy <= 0) {

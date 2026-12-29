@@ -64,8 +64,8 @@ function unrated(foe: Combatant, mine: Combatant, rated: boolean, at: Situation)
     return move.kind !== "Status" && (move.power > 1 || !rated) && !hitRange(foe, mine, name, at);
   });
 }
-const hits = (hp: number, damage: number, target: Combatant) =>
-  damage > 0 ? Math.max(holds(target) ? 2 : 1, Math.ceil(currentHP(target, hp) / damage)) : Infinity;
+const uses = ({ hp, hits = 1 }: { hp: number; hits?: number }, damage: number, target: Combatant) =>
+  damage > 0 ? Math.max(hits === 1 && holds(target) ? 2 : 1, Math.ceil(currentHP(target, hp) / damage)) : Infinity;
 const finite = (n: number) => (Number.isFinite(n) ? n : null);
 
 export function race(mine: Combatant, foe: Combatant, field: FieldState = {}): Race {
@@ -76,16 +76,16 @@ export function race(mine: Combatant, foe: Combatant, field: FieldState = {}): R
   const faster = ahead ? ahead > 0 : null;
   // The slower side takes a hit before each of its own. A tie counts as slower.
   const first = faster === true;
-  const turns = out ? hits(out.hp, out.min, foe) : Infinity;
-  const survives = back ? hits(back.hp, back.max, mine) : Infinity;
+  const turns = out ? uses(out, out.min, foe) : Infinity;
+  const survives = back ? uses(back, back.max, mine) : Infinity;
   const beats = (t: number, s: number) => t <= longest && (first ? t <= s : t < s);
   const taken = back && Number.isFinite(turns) ? ((first ? turns - 1 : turns) * back.max * 100) / back.hp : 0;
   const won = beats(turns, survives);
   const typical =
     !!out &&
     beats(
-      hits(out.hp, (out.min + out.max) / 2, foe),
-      back ? hits(back.hp, (back.min + back.max) / 2, mine) : Infinity,
+      uses(out, (out.min + out.max) / 2, foe),
+      back ? uses(back, (back.min + back.max) / 2, mine) : Infinity,
     );
   const unknown = (won || typical) && unrated(foe, mine, !!back, taking);
   return {

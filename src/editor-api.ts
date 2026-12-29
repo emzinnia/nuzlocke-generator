@@ -54,7 +54,11 @@ declare global {
   }
 }
 
-const planned = (run: View["run"]) => ({ party: run.members.map((m) => m.id), opponents: 6 });
+async function planTools(run: View["run"]) {
+  const { loadEngine } = await import("./battle/engine.ts");
+  await loadEngine(run.game);
+  return import("./battle/kept-plans.ts");
+}
 function setupBoxesHeight() {
   const picker = document.getElementById("picker")!;
   const divider = document.getElementById("box-divider")!;
@@ -280,13 +284,15 @@ export function editorApi({
     },
     // Fight plans kept in this browser, by step. They aren't part of the run.
     async fightPlans(step: string) {
-      const { keptPlans } = await import("./battle/kept-plans.ts");
-      return keptPlans(run().id, step, planned(run()));
+      const snapshot = run();
+      const { keptPlans, planRoster } = await planTools(snapshot);
+      return keptPlans(snapshot.id, step, planRoster(snapshot));
     },
     async keepFightPlans(step: string, plans: unknown) {
       if (typeof step !== "string" || !step || step.length > 200) throw new ApiError("Expected a step.", 422);
-      const { checkPlans, keepPlans } = await import("./battle/kept-plans.ts");
-      keepPlans(run().id, step, checkPlans(plans, planned(run())));
+      const snapshot = run();
+      const { checkPlans, keepPlans, planRoster } = await planTools(snapshot);
+      keepPlans(snapshot.id, step, checkPlans(plans, planRoster(snapshot)));
     },
     spritePalette(name: string, details: unknown = {}) {
       if (typeof name !== "string" || !name || !validDetails(details))

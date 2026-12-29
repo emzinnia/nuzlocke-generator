@@ -3,6 +3,8 @@ import { originalMoves } from "../level-moves.ts";
 import { moveList } from "../moves.ts";
 import {
   battleRules,
+  hitLimits,
+  validHits,
   laterMove,
   laterPokemon,
   megaForme,
@@ -122,8 +124,8 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
 }
 export type Combatant = ReturnType<typeof combatant> & { standing?: Standing };
 // Give a Pokémon its health, status and stat changes for the damage that follows.
-export function standing(mon: Combatant, { hp, status, boosts, tera }: Standing = {}): Combatant {
-  if (hp === undefined && !status && !boosts && !tera) return mon;
+export function standing(mon: Combatant, { hp, status, boosts, tera, hits }: Standing = {}): Combatant {
+  if (hp === undefined && !status && !boosts && !tera && !hits) return mon;
   const { model } = mon;
   if (model) {
     if (hp !== undefined) model.originalCurHP = Math.max(1, Math.round((model.rawStats.hp * hp) / 100));
@@ -133,7 +135,21 @@ export function standing(mon: Combatant, { hp, status, boosts, tera }: Standing 
     for (const [stat, stage] of Object.entries(boosts ?? {})) model.boosts[stat.toLowerCase() as "atk"] = stage;
   }
   // Stellar changes attacks alone.
-  return { ...mon, ...(tera && tera !== "Stellar" && { types: [tera] }), standing: { hp, status, boosts, tera } };
+  const counts = hits && Object.fromEntries(Object.entries(hits).map(([name, count]) => [moveID(name), count]));
+  return { ...mon, ...(tera && tera !== "Stellar" && { types: [tera] }), standing: { hp, status, boosts, tera, ...(counts && { hits: counts }) } };
+}
+
+// Recheck at the moment of the attack. For example, a Pokémon can lose Skill Link in a plan.
+export function moveHits(mon: Combatant, name: string, override?: number) {
+  const limits = hitLimits(name, mon.rules, mon.model);
+  if (!limits) return;
+  const asked = mon.standing?.hits?.[moveID(name)];
+  const count = validHits(override, limits) ? override : validHits(asked, limits) ? asked : limits.usual;
+  return { ...limits, count };
+}
+function forMove(mon: Combatant, name: string, at: Situation) {
+  const hits = moveHits(mon, name, at.hits)?.count;
+  return hits === at.hits ? at : { ...at, hits };
 }
 // Whether the opponent's IVs are a stand-in, because nothing lists the real ones.
 export const unlistedIVs = (mon: Combatant) => mon.rules.gen >= 3 && !mon.details?.["HP IV"];
@@ -199,11 +215,11 @@ const fixedDamage: Record<string, (level: number) => [number, number]> = {
   psywave: (level) => [1, Math.max(1, Math.floor(level * 1.5) - 1)],
 };
 
-// One hit. Red applies each type in chart order,
+// One use of a move. Red applies each type in chart order,
 // truncating after every operation, before rolling 217–255 for damage.
 export function hitRange(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
   if (attacker.rules.gen !== defender.rules.gen) return;
-  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules, at);
+  if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules, forMove(attacker, name, at));
   const move = moveInfo(name, attacker.rules);
   const fixed = move && fixedDamage[moveID(move.name)]?.(attacker.level);
   const health = Number(defender.stats[0].value);
@@ -235,21 +251,30 @@ export function hitRange(attacker: Combatant, defender: Combatant, name: string,
   for (const [type, factor] of Object.entries(chart[move.type])) {
     if (defender.types.includes(type)) max = Math.floor(max * factor);
   }
-  return { name, hp, min: max < 2 ? max : Math.floor((max * 217) / 255), max };
+  const hits = moveHits(attacker, name, at.hits)?.count ?? 1;
+  const min = max < 2 ? max : Math.floor((max * 217) / 255);
+  return { name, hp, min: min * hits, max: max * hits, ...(hits > 1 && { hits }) };
 }
 
-// Gen I: every roll from 217 to 255 is as likely as any other.
-const firstRolls = ({ min, max }: { min: number; max: number }) =>
-  min === Math.floor((max * 217) / 255)
-    ? Array.from({ length: 39 }, (_, i) => Math.floor((max * (217 + i)) / 255))
+// Gen I repeats the first damage roll on every strike, including its rounding.
+const firstRolls = ({ min, max, hits = 1 }: { min: number; max: number; hits?: number }) =>
+  min === Math.floor(((max / hits) * 217) / 255) * hits
+    ? Array.from({ length: 39 }, (_, i) => Math.floor(((max / hits) * (217 + i)) / 255) * hits)
     : Array.from({ length: max - min + 1 }, (_, i) => min + i);
 // How likely one use of a move is to do each amount of damage.
 export function damageOdds(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
   let strikes: number[][] | undefined;
+  let once: boolean;
   if (attacker.rules.gen === 1) {
     const hit = hitRange(attacker, defender, name, at);
     strikes = hit && [firstRolls(hit)];
-  } else strikes = laterRolls(attacker.model, defender.model, name, attacker.rules, at);
+    once = !hit?.hits;
+  } else {
+    const use = forMove(attacker, name, at);
+    strikes = laterRolls(attacker.model, defender.model, name, attacker.rules, use);
+    // A hack's calculator can already have combined several strikes into one roll.
+    once = strikes?.length === 1 && (use.hits ?? 1) === 1;
+  }
   if (!strikes) return;
   let odds = new Map([[0, 1]]);
   for (const rolls of strikes) {
@@ -257,7 +282,7 @@ export function damageOdds(attacker: Combatant, defender: Combatant, name: strin
     for (const [sum, p] of odds) for (const roll of rolls) next.set(sum + roll, (next.get(sum + roll) ?? 0) + p / rolls.length);
     odds = next;
   }
-  return { odds, once: strikes.length === 1 };
+  return { odds, once };
 }
 export const moveReach = (name: string | null, rules: Rules) =>
   name && rules.gen > 1 ? laterReach(name, rules) : { reach: "one" as const, priority: name ? priorityOf(name, 0, rules.gen) : 0, type: "" };
@@ -265,7 +290,7 @@ export const moveReach = (name: string | null, rules: Rules) =>
 // Hits to knock the defender out from the health it has, and how likely that many are to do it.
 export function koChance(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}): Chance | undefined {
   if (attacker.rules.gen !== defender.rules.gen) return;
-  if (attacker.rules.gen !== 1) return laterChance(attacker.model, defender.model, name, attacker.rules, at);
+  if (attacker.rules.gen !== 1) return laterChance(attacker.model, defender.model, name, attacker.rules, forMove(attacker, name, at));
   const hit = hitRange(attacker, defender, name, at);
   if (!hit?.max) return;
   const health = currentHP(defender, hit.hp);

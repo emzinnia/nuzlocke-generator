@@ -5,11 +5,13 @@ import {
   standing,
   unlistedIVs,
   opponentTeam,
+  moveHits,
   moveInfo,
   multiplier,
   type Combatant,
 } from "./red/battle.ts";
-import { typeChart, battleRules, typeList, type Gen } from "./battle/generations.ts";
+import { typeChart, battleRules, typeList, validHits, type Gen } from "./battle/generations.ts";
+import { moveID } from "./move-catalog.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, type FieldState, type Tweak } from "./battle/conditions.ts";
 import { stagesOf } from "./battle/stages.ts";
@@ -74,13 +76,18 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
     if (list === undefined) return {};
     object(list, Object.keys(Object(list)));
     for (const tweak of Object.values(list)) {
-      object(tweak, ["hp", "status", "boosts", "tera", "level", "moves", "details"]);
-      const { hp, status, boosts, tera, level, moves, details } = tweak;
+      object(tweak, ["hp", "status", "boosts", "tera", "level", "moves", "details", "hits"]);
+      const { hp, status, boosts, tera, level, moves, details, hits } = tweak;
       if (hp !== undefined && !(typeof hp === "number" && hp > 0 && hp <= 100)) bad("hp");
       if (status !== undefined && !isStatus(status)) bad("status");
       if (tera !== undefined && !(allowed.tera && [...typeList(rules.gen), "Stellar"].includes(tera as string))) bad("tera");
       if (level !== undefined && !isLevel(level)) bad("level");
       if (moves !== undefined && !(Array.isArray(moves) && moves.length <= 12 && moves.every((m) => typeof m === "string" && m.length <= 120))) bad("moves");
+      if (hits !== undefined) {
+        if (!hits || typeof hits !== "object" || Array.isArray(hits)) bad("hits");
+        const names = Object.keys(hits as object);
+        if (names.length > 12 || names.some((n) => !n || n.length > 120) || new Set(names.map(moveID)).size !== names.length) bad("hits");
+      }
       if (details !== undefined) {
         object(details, Object.keys(Object(details)));
         if (!validDetails(Object.fromEntries(Object.entries(details).filter(([, v]) => v !== "")))) bad("details");
@@ -169,6 +176,15 @@ export function analysis(run: Run, input: unknown) {
   const types = typeList(rules.gen);
   for (const id of Object.keys(mine)) if (!team.some((m) => m.id === id)) throw new ApiError("Unknown party member.", 404);
   for (const at of Object.keys(theirs)) if (!targets[Number(at)]) throw new ApiError("Unknown opponent.", 404);
+  // Check the actual set, including any trial moves, ability or held item.
+  for (const mon of [...team, ...targets]) {
+    for (const [id, count] of Object.entries(mon.standing?.hits ?? {})) {
+      const name = mon.moves.find((move) => moveID(move) === id);
+      const limits = name ? moveHits(mon, name) : undefined;
+      if (!limits || limits.min === limits.max || !validHits(count, limits))
+        throw new ApiError(`Invalid hit count for ${name ?? id}.`, 422);
+    }
+  }
   function describe(mon: Combatant) {
     const { species, level, name, stats, statNames, moves, types: typing, estimatedMoves, forme } = mon;
     const { ability, item } = mon.details ?? {};
@@ -186,7 +202,8 @@ export function analysis(run: Run, input: unknown) {
       moves: moves.map((name) => {
         // Against nobody in particular, so the foe's side is what the move does by itself.
         const stages = stagesOf(name, mon, { ...mon, model: undefined });
-        return { ...(moveInfo(name, rules) ?? { name }), ...(Object.keys(stages).length && { stages }) };
+        const hits = moveHits(mon, name);
+        return { ...(moveInfo(name, rules) ?? { name }), ...(hits && { hits }), ...(Object.keys(stages).length && { stages }) };
       }),
       defense: Object.fromEntries(types.map((t) => [t, multiplier(t, typing, rules.gen)])),
     };
@@ -251,7 +268,7 @@ export function analysis(run: Run, input: unknown) {
     const { tries = 0, ...rest } = asked;
     if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
     if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
-    const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length });
+    const fightPlan = readFightPlan(rest, { party: team.map((m) => m.id), opponents: targets.length, rules });
     if (fightPlan.ai && !mind) throw new ApiError("Opponents can use their game’s AI in story fights from Gen I to IV, except in Green.", 422);
     const teams = { party: team, opponents: targets };
     return playForks(teams, field, fightPlan, tries, mind);

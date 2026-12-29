@@ -261,12 +261,32 @@ matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chanc
 ```
 
 - **field** takes `weather` (`Sun`, `Rain`, `Sand`, `Hail`, `Snow`, `Harsh Sunshine`, `Heavy Rain`, `Strong Winds`), `terrain` (`Electric`, `Grassy`, `Misty`, `Psychic`), `gravity`, `trickRoom`, `crit` and `double`. A guided fight that’s a double battle in the game is `double` unless you say otherwise. Its `party` and `opponents` sides take `stealthRock`, `spikes` (0–3), `reflect`, `lightScreen`, `auroraVeil`, `tailwind` and `helpingHand`.
-- **A Pokémon** takes `hp` (percent), `status` (`brn`, `psn`, `tox`, `par`, `slp`, `frz`), `boosts` (−6 to 6 for `Atk`, `Def`, `SpA`, `SpD`, `Spe`), `tera`, `level`, `moves` and `details`. An empty detail removes it.
+- **A Pokémon** takes `hp` (percent), `status` (`brn`, `psn`, `tox`, `par`, `slp`, `frz`), `boosts` (−6 to 6 for `Atk`, `Def`, `SpA`, `SpD`, `Spe`), `tera`, `level`, `moves`, `hits` and `details`. An empty detail removes it.
 - Anything the generation doesn’t have returns 422.
 - A Pokémon’s `moves` list the `stages` they change, such as `{ self: { Atk: 2 } }` for Swords Dance or `{ foe: { Def: -2 } }` for Screech. Pass them back as `boosts`.
-- `ko` is null when a KO takes more than nine hits or can’t be worked out. `chance` is left out when it’s only possible.
+- `ko` counts uses of the move. It is null when a KO takes more than nine uses or can’t be worked out. `chance` is left out when it’s only possible.
 - `double` in the response says which rules it used.
 - `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
+
+**Multi-hit moves.** On either side, `hits` maps move names to whole numbers. Each entry applies to one Pokémon across matchups, doubles and planned turns. Use the same input with `window.nuzlocke.v1.analysis(input)` in the editor.
+
+```js
+const input = {
+  gen: 9,
+  party: [member.id],
+  opponents: [{ species: "Snorlax", level: 50 }],
+  conditions: {
+    party: { [member.id]: { moves: ["Rock Blast"], details: { ability: "", item: "" }, hits: { "Rock Blast": 5 } } },
+  },
+  fight: { turns: [{ party: { [member.id]: { move: "Rock Blast", hits: 2 } }, opponents: { 0: { move: null } } }] },
+};
+const result = await api.analysis(run.id, input);
+result.party[0].moves[0].hits; // { min: 2, max: 5, usual: 3, count: 5 }
+result.matchups[0].deal[0].damage.hits; // 5
+result.fight.turns[0].steps.find(s => s.side === "party").hits; // 2
+```
+
+For multi-hit moves, `min` and `max` reflect the generation, ability and held item. If they are equal the count is fixed. Omit the entry to use `usual`. The damage range covers all `count` strikes. An unknown or repeated move, a move outside the trial moveset, a fixed count, a fraction or a value outside the range returns 422. The existing `turn.moves[].hits` array still lists targets.
 
 <a id="battle-turn"></a>**A double battle’s turn.** Send `turn` to play one turn with two out on each side. `{}` sends out the first two of each team. Party Pokémon go by member ID and opponents by their place.
 
@@ -303,7 +323,7 @@ const { fight } = await api.analysis(run.id, {
     tries: 200,
   },
 });
-fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, calls?, options? }
+fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, calls?, hits?, options? }
 fight.turns[0].after.party[0]; // { hp, max, status?, boosts, turns, spent?, … }
 fight.over; // "party" or "opponents" for whoever won, "nobody", or null while it goes on
 fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, …] }
@@ -311,6 +331,7 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 
 - **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
 - **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, `to` picks who U-turn or Roar brings in, and `calls` picks the move that Metronome, Assist or Sleep Talk uses.
+- **`hits`** on a named move overrides the matchup count for that turn. If you supply `calls`, the count belongs to the called move. An invalid count or a missing move returns 422. Abilities and items can change mid-fight, so their limits apply when the move is used. The step reports the count used. A target’s `strikes` entry totals the damage from that use.
 - **`result`** fixes how it goes: `low`, `average`, `high`, `crit`, `miss`, `works` or `stopped`. `stopped` is what can keep it from moving: paralysis, confusion or being in love. `works` is the unlikely thing: a 10% burn, waking up, thawing, or Protect twice in a row. `extra` in a step names the effect and its chance.
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.

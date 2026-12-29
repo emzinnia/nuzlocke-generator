@@ -1,5 +1,7 @@
 import { readFightPlan } from "./fight-plan.ts";
 import type { FightPlan } from "./fight.ts";
+import { battleRules } from "./generations.ts";
+import type { Run } from "../run.ts";
 import { ApiError, object } from "../api.ts";
 
 // Fight plans kept in this browser, by Nuzlocke and then by fight. They're notes on a calculator,
@@ -17,6 +19,11 @@ function readAll(run: string): Record<string, unknown> {
   }
 }
 type Known = Parameters<typeof readFightPlan>[1];
+// Custom games can switch battle generations. Keep their plans readable
+// with the full move catalog, then use the selected rules when playing them.
+export function planRoster({ members, game, customGame }: Run): Known {
+  return { party: members.map((m) => m.id), opponents: 6, rules: battleRules(game, customGame ? 9 : undefined) };
+}
 export function checkPlans(list: unknown, known: Known): KeptPlan[] {
   if (!Array.isArray(list) || list.length > most) throw new ApiError(`Expected up to ${most} plans.`, 422);
   return list.map((entry: unknown) => {

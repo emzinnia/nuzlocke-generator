@@ -399,6 +399,9 @@
 #match-analysis .corner {
   padding-top: 0;
 }
+#match-analysis .move-list {
+  container-type: inline-size;
+}
 .move-row {
   display: grid;
   grid-template-columns: 64px minmax(90px, 1fr) minmax(0, max-content);
@@ -410,6 +413,26 @@
 .move-type .type-tag {
   display: block;
   text-align: center;
+}
+#match-analysis select.hit-count {
+  --select-arrow-space: 19px;
+  --select-icon-inset: 3px;
+  width: 72px;
+  min-width: 0;
+  height: 26px;
+  padding-inline-start: 6px;
+  gap: 2px;
+  background-position: right 3px center;
+  font-size: 12px;
+}
+#match-analysis select.hit-count::picker(select) {
+  min-width: 100px;
+}
+#match-analysis .move-row .hit-count {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  font-size: 11px;
 }
 #match-analysis .move-row input {
   height: 26px;
@@ -434,6 +457,20 @@
 }
 .move-impact strong {
   font-size: 14px;
+}
+/* Leave room for names like Population Bomb alongside large damage ranges. */
+@container (max-width: 360px) {
+  .move-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .move-impact {
+    grid-column: 2;
+    justify-content: start;
+    text-align: left;
+  }
+  .move-impact:empty {
+    display: none;
+  }
 }
 .move-facts {
   grid-column: 2/-1;
@@ -509,7 +546,7 @@
   color: var(--text);
   font-weight: 600;
 }
-#match-analysis :is(.setup [data-changed="true"] > :is(input, select), .stat-table [data-changed="true"]) {
+#match-analysis :is(.setup [data-changed="true"] > :is(input, select), .stat-table [data-changed="true"], .hit-count[data-changed="true"]) {
   border-color: var(--selected-line);
   background-color: var(--selected);
 }
@@ -677,7 +714,12 @@
 .turn-name small {
   display: block;
 }
-#match-analysis .turn-moves select {
+.turn-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#match-analysis .turn-choice select:first-child {
   width: 100%;
   height: 28px;
   font-size: 12px;
@@ -1088,7 +1130,7 @@
   .turn-name {
     grid-column: 2/-1;
   }
-  .turn-moves select {
+  .turn-choice {
     grid-column: 1/3;
   }
   .turn-result {

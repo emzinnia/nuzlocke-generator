@@ -1,5 +1,8 @@
 import { ApiError, object } from "../api.ts";
+import { moveID } from "../move-catalog.ts";
+import { calling } from "./calls.ts";
 import type { Act, FightPlan, Luck, Result, TurnPlan } from "./fight.ts";
+import { hitLimits, validHits, type Rules } from "./generations.ts";
 import { endings, mostEndings, type Branch } from "./forks.ts";
 import type { Who } from "./turn.ts";
 
@@ -8,7 +11,7 @@ import type { Who } from "./turn.ts";
 export const lucks: Luck[] = ["worst", "average", "best"];
 export const results: Result[] = ["low", "average", "high", "crit", "miss", "works", "stopped"];
 export const longest = 50;
-type Known = { party: string[]; opponents: number };
+type Known = { party: string[]; opponents: number; rules: Rules };
 
 export function readFightPlan(input: unknown, known: Known): FightPlan {
   object(input, ["luck", "ai", "leads", "turns", "forks"]);
@@ -40,12 +43,19 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     const foes: Who = side === "party" ? "opponents" : "party";
     return Object.fromEntries(
       Object.entries(value).map(([who, asked]): [string, Act] => {
-        object(asked, ["move", "switch", "item", "target", "result", "to", "calls"]);
-        const { move, item, result, calls } = asked;
+        object(asked, ["move", "switch", "item", "target", "result", "to", "calls", "hits"]);
+        const { move, item, result, calls, hits } = asked;
         for (const text of [move, item, calls]) if (text != null && !(typeof text === "string" && text && text.length <= 120)) bad("Invalid move or item.");
         if (item === null || calls === null) bad("Invalid move or item.");
         if ([move, asked.switch, item].filter((x) => x !== undefined).length > 1) bad("A Pokémon does one thing each turn: a move, a switch or an item.");
         if (result !== undefined && !results.includes(result as Result)) bad("Unknown result.");
+        if (hits !== undefined) {
+          // The ability and item can change during the fight. Apply those limits when playing the turn.
+          const name = calls ?? move;
+          if (typeof move !== "string" || (calls && !calling.includes(moveID(move)))) bad("A hit count needs a named move.");
+          const limits = typeof name === "string" ? hitLimits(name, known.rules) : undefined;
+          if (!limits || limits.min === limits.max || !validHits(hits, limits)) bad("Invalid hit count for the planned move.");
+        }
         // Whoever the move brings in can be on either side: its own for U-turn, the other for Roar.
         const to = asked.to === undefined ? undefined : key(known.party.includes(asked.to as string) ? "party" : "opponents", asked.to);
         return [
@@ -58,6 +68,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
             ...(result !== undefined && { result: result as Result }),
             ...(to !== undefined && { to }),
             ...(calls !== undefined && { calls: calls as string }),
+            ...(hits !== undefined && { hits: hits as number }),
           },
         ];
       }),

@@ -143,12 +143,23 @@ test("Analysis follows game generations offline and keeps ROM hack mechanics ind
   await moves.press("Enter");
   assert.match(await foe.innerText(), /Special · 95 BP/);
   assert.match(await modal.locator(".pair").innerText(), /Fairy/);
+  // Offline plans follow the battle generation, even when the base game predates the move.
+  const count = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const step = "scout:Clefairy";
+    await api.keepFightPlans(step, [{ name: "Seven hits", turns: [{ opponents: { 0: { move: "Population Bomb", hits: 7 } } }] }]);
+    return (await api.fightPlans(step))[0].turns[0].opponents[0].hits;
+  });
+  assert.equal(count, 7);
   await p.setViewportSize({ width: 320, height: 740 });
   assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await modal.getByLabel("Close analysis").click();
   await launch.click();
   await modal.waitFor();
   assert.equal(await gen.inputValue(), "9");
+  await modal.getByRole("button", { name: "Turn by turn" }).click();
+  assert.equal(await modal.getByLabel("Turn 1: Their Clefairy’s Population Bomb hits").inputValue(), "7");
+  await modal.getByRole("button", { name: "Matchups" }).click();
   await modal.getByLabel("Close analysis").click();
   await game("red");
   assert.equal(await generation.innerText(), "Gen I");
@@ -290,6 +301,130 @@ test("Analysis tries items, hazards and stages without changing the run", async 
   assert.equal(await strength(), plain);
   assert.equal(await item.inputValue(), "");
   assert.equal(await saved(), before);
+});
+
+test("Analysis gives each variable move its own count on either side without changing the run", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "scarlet", title: "Multi-hit moves" });
+    api.command({ action: "add", species: "Maushold", level: 50,
+      details: { move1: "Population Bomb", move2: "Rock Blast", move3: "Double Kick", move4: "Triple Axel" } });
+  });
+  await synced(p);
+  const saved = () => p.evaluate(() => window.nuzlocke.v1.get());
+  const before = await saved();
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const mine = panel.locator(".corner").first();
+  const rock = mine.getByLabel("Your Rock Blast hits");
+  await rock.waitFor();
+  const options = (control) => control.locator("option").allTextContents();
+  assert.deepEqual(await options(rock), ["2 hits", "3 hits", "4 hits", "5 hits"]);
+  assert.equal(await mine.locator(".hit-count").count(), 3);
+  assert.equal(await mine.getByLabel("Your Population Bomb hits").inputValue(), "10");
+  assert.deepEqual(await options(mine.getByLabel("Your Triple Axel hits")), ["1 hit", "2 hits", "3 hits"]);
+  assert.match(await mine.locator(".move-facts").nth(2).innerText(), /2 hits/);
+  const impact = mine.locator(".move-impact").nth(1);
+  const normal = await impact.innerText();
+  await rock.press("Space");
+  await p.keyboard.press("End");
+  await p.keyboard.press("Enter");
+  assert.equal(await rock.inputValue(), "5");
+  assert.ok(await rock.evaluate((el) => el === document.activeElement));
+  assert.ok(parseFloat(await impact.innerText()) > parseFloat(normal) * 1.6);
+  assert.match(await impact.innerText(), /was /);
+  const edit = async (field, value) => {
+    await field.fill(value);
+    await field.blur();
+  };
+  await edit(panel.getByLabel("Their move 1"), "Rock Blast");
+  const foe = panel.getByLabel("Their Rock Blast hits");
+  await foe.selectOption("2");
+  assert.equal(await rock.inputValue(), "5");
+  await edit(mine.getByLabel("Held item"), "Loaded Dice");
+  assert.deepEqual(await options(rock), ["4 hits", "5 hits"]);
+  await edit(mine.getByLabel("Ability"), "Skill Link");
+  assert.equal(await rock.count(), 0);
+  assert.match(await mine.locator(".move-facts").nth(1).innerText(), /5 hits/);
+  assert.equal(await foe.inputValue(), "2");
+  await panel.getByRole("button", { name: "Reset" }).click();
+  assert.equal(await rock.inputValue(), "3");
+  assert.equal(await impact.innerText(), normal);
+  for (const width of [1600, 651, 320]) {
+    await p.setViewportSize({ width, height: 760 });
+    assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.ok(await mine.locator(".hit-count").evaluateAll((all) => all.every((el) =>
+      el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight && getComputedStyle(el).alignItems === "center")));
+    assert.ok(await mine.getByLabel("Your move 1").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await rock.selectOption("4");
+  await edit(mine.getByLabel("Your move 1"), "");
+  assert.equal(await rock.inputValue(), "4");
+  await edit(mine.getByLabel("Your move 1"), "Bullet Seed");
+  assert.equal(await mine.getByLabel("Your Bullet Seed hits").inputValue(), "3");
+  await edit(mine.getByLabel("Your move 1"), "Rock Blast");
+  assert.equal(await rock.inputValue(), "3");
+  assert.deepEqual(await saved(), before);
+});
+
+test("Analysis shares hit counts with doubles and keeps a turn override across reloads", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Emerald" });
+    for (const species of ["Swampert", "Golem"])
+      api.command({ action: "add", species, level: 42, details: { move1: "Rock Blast", move2: "Surf" } });
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Tate and Liza");
+    await p.locator("#analysis").click();
+  };
+  await open();
+  const rock = panel.getByLabel("Your Rock Blast hits", { exact: true });
+  await rock.selectOption("5");
+  const turn = panel.locator(".turn");
+  await turn.getByLabel("Swampert’s move").selectOption("Rock Blast");
+  await turn.getByLabel("Golem’s move").selectOption("Rock Blast");
+  assert.equal(await turn.getByLabel("Swampert’s Rock Blast hits").inputValue(), "5");
+  const partner = turn.getByLabel("Golem’s Rock Blast hits");
+  const result = turn.locator("li").filter({ has: p.getByLabel("Golem’s Rock Blast hits") }).locator(".turn-result");
+  const before = await result.innerText();
+  await partner.selectOption("2");
+  assert.notEqual(await result.innerText(), before);
+  assert.equal(await rock.inputValue(), "5");
+  const plan = panel.getByRole("button", { name: "Turn by turn" });
+  await plan.click();
+  const move = panel.getByLabel("Turn 1: what Swampert does");
+  await move.selectOption("m:Rock Blast");
+  const count = panel.getByLabel("Turn 1: Swampert’s Rock Blast hits");
+  assert.equal(await count.inputValue(), "5");
+  await count.focus();
+  await count.selectOption("2");
+  assert.ok(await count.evaluate((el) => el === document.activeElement));
+  assert.match(await panel.locator(".plan-story").innerText(), /uses Rock Blast \(2 hits\)/);
+  await panel.getByRole("button", { name: "Matchups" }).click();
+  assert.equal(await rock.inputValue(), "5");
+  await p.reload();
+  await synced(p);
+  await open();
+  await plan.click();
+  assert.equal(await count.inputValue(), "2");
+  const apiResult = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const member = api.get().members.find((m) => m.species === "Swampert").id;
+    const [kept] = await api.fightPlans("Tate and Liza");
+    const { name, ...fight } = kept;
+    const data = await api.analysis({ step: "Tate and Liza", conditions: { party: { [member]: { hits: { "Rock Blast": 5 } } } }, fight });
+    return [kept.turns[0].party[member].hits, data.party[0].moves[0].hits.count, data.fight.turns[0].steps.find((s) => s.side === "party" && s.mon === 0).hits];
+  });
+  assert.deepEqual(apiResult, [2, 5, 2]);
+  await move.selectOption("m:Surf");
+  assert.equal(await count.count(), 0);
+  await move.selectOption("m:Rock Blast");
+  assert.equal(await count.inputValue(), "3");
 });
 
 test("Double battles start as doubles, and any fight can be one", async (t) => {

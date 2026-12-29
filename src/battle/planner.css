@@ -219,6 +219,12 @@
 #match-analysis .plan-controls > select:first-child {
   flex: 2 1 170px;
 }
+#match-analysis .plan-controls > select:first-child:has(~ .hit-count) {
+  flex-basis: 220px;
+}
+#match-analysis .plan-controls select.hit-count {
+  flex: 0 0 72px;
+}
 .plan-story {
   display: grid;
   gap: 7px;

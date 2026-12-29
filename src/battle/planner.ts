@@ -7,11 +7,11 @@ import { bag, effectOf, guards, names, pivots, pushes } from "./effects.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
 import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
-import { keepPlans, keptPlans, type KeptPlan } from "./kept-plans.ts";
+import { keepPlans, keptPlans, planRoster, type KeptPlan } from "./kept-plans.ts";
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
 import type { Run } from "../run.ts";
-import { called, el, icon, range } from "./parts.ts";
+import { called, el, hitPicker, hitText, icon, range } from "./parts.ts";
 import { markNames, sightNames } from "./marks.ts";
 import { drawable } from "./calls.ts";
 import "./planner.css";
@@ -228,7 +228,8 @@ export function planner() {
     const out = Object.fromEntries(sides.map((s) => [s, scene.out[s].map((j) => (j === null ? undefined : posed(mon(s, j), scene[s][j])))])) as unknown as Out;
     const from = { side, slot: scene.out[side].indexOf(i) };
     const label = (name: string) => {
-      const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, supported(scene.field, out, from, { side: foes, slot: aim }));
+      const hits = asked.hits && moveID(asked.calls ?? asked.move ?? "") === moveID(name) ? asked.hits : undefined;
+      const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, { ...supported(scene.field, out, from, { side: foes, slot: aim }), hits });
       return hit ? `${name} · ${range(hit)}` : name;
     };
     // Everything the game's AI might do here, and the one the plan goes with.
@@ -271,10 +272,21 @@ export function planner() {
     const draws = step?.kind === "move" && step.name && !can.held ? drawable(step.name, teams, scene, side, i) : [];
     if (draws.length)
       controls.append(picker(`Turn ${n + 1}: what ${step!.name} uses`, control("calls"), [["", [["", !asked.calls && step!.calls ? `Uses ${step!.calls}` : "Uses a random move"]]], ["Uses", draws.map((m): [string, string] => [m, label(m)])]], draws.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ?? "", (v) => {
-        const { calls: _, ...rest } = asked;
+        const { calls: _, hits: _hits, ...rest } = asked;
         give(v ? { ...rest, ...(asked.move === undefined && { move: step!.name }), calls: v } : rest);
       }));
     const name = step?.kind === "move" ? (step.calls ?? step.name) : null;
+    const chosenMove = !can.held && (name || asked.calls || asked.move);
+    if (chosenMove) {
+      const picker = hitPicker(out[side][from.slot], chosenMove, `Turn ${n + 1}: ${who(side, i)}’s ${chosenMove} hits`, (hits) => {
+        const { hits: _, ...rest } = asked;
+        give({ ...rest, move: step?.name ?? asked.move, ...(step?.calls && { calls: step.calls }), ...(hits && { hits }) });
+      }, { turn: asked });
+      if (picker) {
+        picker.dataset.control = control("hits");
+        controls.append(picker);
+      }
+    }
     if (name) {
       const id = moveID(name),
         effect = effectOf(name),
@@ -368,7 +380,10 @@ export function planner() {
     const line = el("li");
     line.dataset.side = step.side;
     const head = el("div");
-    const verb = step.kind === "switch" ? "switches out" : step.kind === "item" ? "gets " + step.name : step.name ? "uses " + step.name + (step.calls ? ", which becomes " + step.calls : "") : step.notes.length ? "" : "does nothing";
+    const verb = step.kind === "switch" ? "switches out"
+      : step.kind === "item" ? "gets " + step.name
+      : step.name ? "uses " + step.name + (step.calls ? ", which becomes " + step.calls : "") + (step.hits ? " (" + hitText(step.hits) + ")" : "")
+      : step.notes.length ? "" : "does nothing";
     // One that's stopped says why in its notes.
     const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses |hurts itself|is too in love)/.test(n.text));
     if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
@@ -463,7 +478,9 @@ export function planner() {
   function gist(played: Played | undefined, asked: TurnPlan, side: Who) {
     const does = (played?.steps ?? []).filter((s) => s.side === side && s.kind !== "none").map((s) => {
       const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};
-      return `${called(mon(side, s.mon))}: ${s.kind === "switch" ? "switch to " + called(mon(side, s.target!)) : s.name + (s.calls ? " → " + s.calls : "")}${result ? ` (${ends[result]})` : ""}`;
+      const action = s.kind === "switch" ? "switch to " + called(mon(side, s.target!))
+        : s.name + (s.calls ? " → " + s.calls : "") + (s.hits ? " · " + hitText(s.hits) : "");
+      return `${called(mon(side, s.mon))}: ${action}${result ? ` (${ends[result]})` : ""}`;
     });
     return does.join(", ") || "Nothing";
   }
@@ -679,16 +696,16 @@ export function planner() {
   return {
     root,
     // Draw the fight between these teams. Each fight has its own plans.
-    show(next: Teams, conditions: FieldState, { id: run, members }: Pick<Run, "id" | "members">, fight: string, story?: Trainer) {
+    show(next: Teams, conditions: FieldState, run: Run, fight: string, story?: Trainer) {
       teams = next;
       field = conditions;
       odds = new Map();
       trainer = story;
       desk = bench();
-      if (run !== where[0] || fight !== where[1]) {
-        where = [run, fight];
+      if (run.id !== where[0] || fight !== where[1]) {
+        where = [run.id, fight];
         // Someone boxed for now stays in the plan, and is passed over until they're back.
-        plans = keptPlans(run, fight, { party: members.map((m) => m.id), opponents: 6 });
+        plans = keptPlans(run.id, fight, planRoster(run));
         if (!plans.length) plans = [blank()];
         current = 0;
         way = [];

@@ -135,6 +135,26 @@ const calcMove = ({ gen, engine }: Rules, id: string) =>
   engineFor(engine).Generations.get(gen).moves.get(toID(id)) ??
   (gen === 8 ? Generations.get(9).moves.get(toID(id)) : undefined);
 
+// Some moves roll a count (Rock Blast), others check accuracy on each strike
+// (Triple Axel). A plain numeric multihit, such as Double Kick, is fixed.
+export function hitLimits(name: string, rules: Rules, user?: Pokemon) {
+  const id = moveID(name);
+  const data = engineFor(rules.engine).Generations.get(rules.gen).moves.get(toID(id));
+  const multiple = data?.multihit;
+  if (!multiple) return;
+  const max = typeof multiple === "number" ? multiple : multiple[1];
+  let min = typeof multiple === "number" ? (data.multiaccuracy ? 1 : multiple) : multiple[0];
+  if (id === "watershuriken" && rules.gen === 7 && user?.name === "Greninja-Ash" && user.ability === "Battle Bond")
+    return { min: 3, max: 3, usual: 3 };
+  if (user?.ability === "Skill Link" && !(rules.gen === 4 && id === "triplekick")) min = max;
+  else if (user?.item === "Loaded Dice") min = Math.min(max, Math.max(4, min));
+  const usual = typeof multiple === "number" ? max : Math.max(min, multiple[0] + 1);
+  return { min, max, usual };
+}
+export function validHits(count: unknown, limits: ReturnType<typeof hitLimits>): count is number {
+  return !!limits && typeof count === "number" && Number.isInteger(count) && count >= limits.min && count <= limits.max;
+}
+
 // The Mega Evolution a held stone brings about, if any.
 export function megaForme(species: string, item: string | undefined, rules: Rules): string | undefined {
   const stone = item && Generations.get(rules.gen).items.get(toID(item))?.megaStone;
@@ -235,19 +255,22 @@ function laterResult(
   defender: Pokemon | undefined,
   name: string,
   rules: Rules,
-  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs, abilities, power = 1 }: Situation,
+  { weather, terrain, gravity, crit, double, attacker: mine, defender: theirs, abilities, power = 1, hits }: Situation,
 ) {
   if (!attacker || !defender || attacker.gen.num !== defender.gen.num) return;
   const { Move, Field, calculate } = engineFor(rules.engine);
   const gen = attacker.gen;
   const data = calcMove(rules, moveID(name));
   if (!data || data.category === "Status" || data.isZ || data.isMax) return;
-  // Moves that strike several times use the calculator's usual count, three for a 2–5 hit move.
-  const move = new Move(gen, data.name, {
+  const options = {
     ability: attacker.ability,
     item: attacker.item,
     species: attacker.name,
     isCrit: crit,
+    hits,
+  };
+  const move = new Move(gen, data.name, {
+    ...options,
     overrides: usualPower[data.name] ? { basePower: usualPower[data.name] } : power > 1 ? { ...data, basePower: data.basePower * power } : data,
   });
   const field = new Field({
@@ -266,11 +289,21 @@ function laterResult(
     defenderSide: sideFor(theirs, abilities?.defender),
   });
   const result = calculate(gen, attacker, defender, move, field);
+  // In Gens III–VI the calculator repeats the first kick's 10 BP. Give each
+  // later kick its own power, retaining that strike's item and ability effects.
+  if (data.name === "Triple Kick" && rules.gen >= 3 && rules.gen <= 6 && Array.isArray(result.damage)) {
+    const { name: _, ...kick } = data;
+    for (let i = 1; i < move.hits; i++) {
+      const next = new Move(gen, "Triple Kick " + (i + 1), { ...options, overrides: { ...kick, basePower: 10 * (i + 1) } });
+      const { damage } = calculate(gen, attacker, defender, next, field);
+      if (Array.isArray(damage) && Array.isArray(damage[i])) result.damage[i] = damage[i];
+    }
+  }
   const [min, max] = result.range();
   if (!Number.isFinite(min) || !Number.isFinite(max)) return;
   // Zero is only a real answer for a move with a set power, such as an immunity.
   if (!max && data.basePower <= 1) return;
-  return { result, hit: { name, hp: defender.rawStats.hp, min, max } };
+  return { result, hit: { name, hp: defender.rawStats.hp, min, max, ...(data.multihit && { hits: move.hits }) } };
 }
 type Mon = Pokemon | undefined;
 export const laterHit = (attacker: Mon, defender: Mon, name: string, rules: Rules, at: Situation = {}) =>
@@ -315,6 +348,7 @@ export function laterTraits(name: string, rules: Rules) {
     // These cost a share of the user's own health, whatever they deal.
     cost: move?.struggleRecoil ? 1 / 4 : move?.mindBlownRecoil ? 1 / 2 : 0,
     contact: !!move?.flags.contact,
+    multihit: !!move?.multihit,
     sound: !!move?.flags.sound,
     secondary: !!move?.secondaries,
   };

@@ -46,6 +46,8 @@ export type Standing = {
   boosts?: Partial<Record<BoostStat, number>>;
   // Terastallized to this type.
   tera?: string;
+  // Number of strikes per use, keyed by move ID so a change of slot cannot transfer it.
+  hits?: Record<string, number>;
 };
 // A standing, and details to try in place of the recorded ones. "" takes one away.
 export type Tweak = Standing & { level?: number; moves?: string[]; details?: Details };
@@ -59,6 +61,8 @@ export type Situation = Pick<FieldState, "weather" | "terrain" | "gravity" | "cr
   abilities?: { attacker?: string; defender?: string; field: string[] };
   // How many times over the move's power counts, for ones that build up.
   power?: number;
+  // An individual turn can override the number tried in Matchups.
+  hits?: number;
 };
 export type Chance = { n: number; chance?: number; text: string };
 export const facing = (field: FieldState = {}, from: "party" | "opponents"): Situation => ({

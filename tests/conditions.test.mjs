@@ -6,7 +6,7 @@ import { fieldOptions, tweaked } from "../src/battle/conditions.ts";
 import { staged, stagesOf } from "../src/battle/stages.ts";
 import { isDouble } from "../src/battle/doubles.ts";
 import { lead } from "../src/battle/plan.ts";
-import { combatant, hitRange, koChance, opponentTeam, standing, unlistedIVs } from "../src/red/battle.ts";
+import { combatant, damageOdds, hitRange, koChance, moveHits, opponentTeam, standing, unlistedIVs } from "../src/red/battle.ts";
 import { analysis } from "../src/api-analysis.ts";
 import { newRun } from "../src/api.ts";
 import { createRun } from "../src/library.ts";
@@ -15,6 +15,66 @@ const mon = (game, species, tweak = {}, details = {}) =>
   standing(combatant(tweaked({ species, level: 50, details }, tweak), false, battleRules(game)), tweak);
 const max = (a, b, move, at) => hitRange(a, b, move, at).max;
 const near = (value, target) => assert.ok(Math.abs(value - target) < 0.05, `${value} is not about ${target}`);
+
+test("counts follow the move, generation, ability and held item", () => {
+  const user = mon("scarlet", "Cloyster", { hits: { "Rock Blast": 5, "Triple Axel": 2 } });
+  const defender = mon("scarlet", "Snorlax");
+  const rock = "Rock Blast";
+  assert.deepEqual(moveHits(user, rock), { min: 2, max: 5, usual: 3, count: 5 });
+  assert.deepEqual(moveHits(user, "Triple Axel"), { min: 1, max: 3, usual: 3, count: 2 });
+  assert.deepEqual(moveHits(user, "Population Bomb"), { min: 1, max: 10, usual: 10, count: 10 });
+  assert.deepEqual(moveHits(user, "Double Kick"), { min: 2, max: 2, usual: 2, count: 2 });
+  assert.equal(moveHits(user, "Surf"), undefined);
+  assert.equal(moveHits(mon("gold", "Cloyster"), rock), undefined);
+  assert.equal(moveHits(mon("gold", "Hitmontop"), "Triple Kick").count, 2);
+  const linked = mon("scarlet", "Cloyster", {}, { ability: "Skill Link" });
+  const dice = mon("scarlet", "Cloyster", {}, { item: "Loaded Dice" });
+  assert.deepEqual(moveHits(linked, rock, 2), { min: 5, max: 5, usual: 5, count: 5 });
+  assert.deepEqual(moveHits(dice, rock), { min: 4, max: 5, usual: 4, count: 4 });
+  assert.equal(moveHits(dice, "Population Bomb").min, 4);
+  assert.equal(moveHits(dice, "Triple Axel").min, 3);
+  assert.equal(max(linked, defender, rock), max(user, defender, rock));
+  assert.equal(max(dice, defender, rock) * 5, max(user, defender, rock) * 4);
+  // The second strike has more power than the first.
+  assert.ok(max(user, defender, "Triple Axel") > max(user, defender, "Triple Axel", { hits: 1 }) * 2);
+  assert.equal(max(user, defender, "Population Bomb", { hits: 1 }) * 10, max(user, defender, "Population Bomb"));
+});
+
+test("each successive Triple Kick does more damage than the previous one", () => {
+  for (const game of ["gold", "emerald", "platinum", "black", "x", "sun", "scarlet"]) {
+    const user = mon(game, "Hitmontop");
+    const foe = mon(game, "Snorlax");
+    const [one, two, three] = [1, 2, 3].map((hits) => max(user, foe, "Triple Kick", { hits }));
+    assert.ok(two - one > one && three - two > two - one, game);
+    assert.equal(Math.max(...damageOdds(user, foe, "Triple Kick", { hits: 3 }).odds.keys()), three);
+  }
+});
+
+test("one use sums its strikes in ranges, rolls and KO estimates", async () => {
+  await loadEngine("radical-red");
+  for (const game of ["red", "gold", "emerald", "scarlet", "radical-red"]) {
+    const move = ["red", "gold"].includes(game) ? "Fury Attack" : "Rock Blast";
+    const attacks = (count) => mon(game, "Gyarados", { hits: { [move]: count } });
+    const defender = mon(game, "Snorlax");
+    const two = hitRange(attacks(2), defender, move);
+    const five = hitRange(attacks(5), defender, move);
+    assert.equal(two.hits, 2);
+    assert.equal(five.hits, 5);
+    assert.equal(two.min * 5, five.min * 2);
+    assert.equal(two.max * 5, five.max * 2);
+    assert.equal(max(mon(game, "Gyarados"), defender, move) * 2, two.max * 3);
+    const { odds, once } = damageOdds(attacks(5), defender, move);
+    assert.equal(once, false);
+    assert.equal(Math.min(...odds.keys()), five.min);
+    assert.equal(Math.max(...odds.keys()), five.max);
+    assert.ok(Math.abs([...odds.values()].reduce((a, b) => a + b) - 1) < 1e-9);
+    if (game === "red") assert.ok([...odds.keys()].every((roll) => roll % 5 === 0));
+    if (game === "gold") assert.ok([...odds.keys()].some((roll) => roll % 5 !== 0));
+    const hurt = mon(game, "Snorlax", { hp: (five.min / five.hp) * 100 });
+    assert.equal(koChance(attacks(5), hurt, move).n, 1, game);
+    assert.ok(koChance(attacks(2), hurt, move).n > 1, game);
+  }
+});
 
 test("trainers have the IVs their game gives them", async () => {
   for (const game of ["emerald", "gold", "heartgold", "platinum", "black", "xd"]) await loadEngine(game);

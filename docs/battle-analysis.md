@@ -12,14 +12,18 @@ Analysis is a calculator. [`src/battle/conditions.ts`](../src/battle/conditions.
 | --- | --- |
 | Field | Weather, terrain, Gravity, Trick Room, critical hits and double battles |
 | Side | Stealth Rock, Spikes, Reflect, Light Screen, Aurora Veil, Tailwind and Helping Hand |
-| Pokémon | HP, status, stat stages, Tera, level, moves, held item, ability, nature, IVs and EVs |
+| Pokémon | HP, status, stat stages, Tera, level, moves, hit counts, held item, ability, nature, IVs and EVs |
 
-Only what a generation has is offered. Changing a nature, an IV, an EV or a level estimates all of that Pokémon's stats, because recorded ones belong to the old values. A damage range is one hit. The chance to KO also counts hazards, items, status and weather between hits. Changes to the opponents and the field last until you pick another fight, and changes to your party until you open another Nuzlocke.
+Only what a generation has is offered. Changing a nature, an IV, an EV or a level estimates all of that Pokémon's stats, because recorded ones belong to the old values. A damage range covers one use of a move. The chance to KO also counts hazards, items, status and weather between uses. Changes to the opponents and the field last until you pick another fight, and changes to your party until you open another Nuzlocke.
 
 - Gen I uses the Red mechanics in src/red/battle.ts, including one Special stat. Yellow uses its own level-up moves.
 - ROM hacks can bring [their own calculator](rom-hacks.md). It loads the first time a run needs it.
 - Gens II–IX use [Smogon's damage calculator](https://github.com/smogon/damage-calc/tree/master/calc) with standard singles rules. Recorded stats override computed values. Missing stats use 9 Attack DV and 8 other DVs for Gen II, or 15 IVs from Gen III, with zero EVs unless supplied. Gen II uses one Special DV and training value. Enter IVs on the 0–31 scale. A recorded ability, held item or nature is used when supported. No ability is assumed.
-- Damage is for one use of a move. A move that hits 2–5 times counts as three hits, and Magnitude as its usual 70 power. The preview doesn't simulate battle history, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated.
+- Magnitude counts as its usual 70 power. The preview doesn't simulate battle history, transformations, badge boosts, or custom ROM mechanics. Counterattacks, one-hit KO moves and Shadow moves are unrated.
+
+In **Matchups**, use the count below a move's type to choose how many times it hits. Rock Blast starts at three hits and lets you try two through five. The setting applies to that Pokémon and move against every target, including in doubles. **Reset** restores the usual counts. In **Turn by turn**, choose a different count beside the action to override it for that turn. The browser keeps turn overrides with the plan.
+
+The calculator uses the move's range for that generation. [Skill Link](https://bulbapedia.bulbagarden.net/wiki/Skill_Link) and [Loaded Dice](https://bulbapedia.bulbagarden.net/wiki/Loaded_Dice) can narrow the choices. A fixed count such as Double Kick's two hits appears with the move's power. [Generation I repeats the same damage roll](https://bulbapedia.bulbagarden.net/wiki/Multiple_Hit_Moves) on each strike. From Gen III, [Triple Kick](https://bulbapedia.bulbagarden.net/wiki/Triple_Kick_%28move%29) uses 10, 20 and 30 power in order. The odds use the chosen count whenever the move lands.
 
 Moves that always change stats, listed in [`src/battle/stages.ts`](../src/battle/stages.ts), can be used from the move list to apply their stages. Contrary, Simple, Clear Body, White Smoke and Full Metal Body count. A chance to change a stat isn't applied.
 

@@ -17,7 +17,7 @@ import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
 import type { DetailKey } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { releases } from "../releases.ts";
-import { called, el, factorText, formeName, icon, range, tag, title, type Hit } from "../battle/parts.ts";
+import { called, el, factorText, formeName, hitPicker, hitText, icon, range, tag, title, type Hit } from "../battle/parts.ts";
 import { planner } from "../battle/planner.ts";
 import natures from "../../data/core/natures.json" with { type: "json" };
 import "./analysis.css";
@@ -189,10 +189,18 @@ export function analysisPanel(
     const slot = (side: Who) => ({ side, slot: outKeys(side).indexOf(key(side)) });
     return supported(field, out(), slot(who), slot(across(who)));
   };
-  function change(who: Who, next: (tweak: Tweak) => Tweak) {
-    tweaks[who][key(who)] = tidy(next(structuredClone(tweaks[who][key(who)] ?? {})));
+  function change(who: Who, next: (tweak: Tweak) => Tweak, id = key(who)) {
+    tweaks[who][id] = tidy(next(structuredClone(tweaks[who][id] ?? {})));
     tidy(tweaks[who]);
     render();
+  }
+  function setHits(who: Who, name: string, count?: number, id = key(who)) {
+    change(who, (t) => {
+      const hits = { ...t.hits };
+      if (count === undefined) delete hits[moveID(name)];
+      else hits[moveID(name)] = count;
+      return { ...t, hits };
+    }, id);
   }
   function setDetail(who: Who, name: DetailKey, value: string) {
     const was = recorded(who)?.details?.[name] ?? "";
@@ -293,6 +301,7 @@ export function analysisPanel(
       input.ariaLabel = (who === "party" ? "Your move " : "Their move ") + (i + 1);
       const info = el("small", "", "move-facts");
       const impact = el("div", "", "move-impact");
+      const hits = el("select", "", "hit-count");
       const track = el("div", "", "damage-track");
       row.append(type, input, impact, info, track);
       moves.append(row);
@@ -304,13 +313,17 @@ export function analysisPanel(
         if (value) list[Math.min(i, list.length)] = value;
         else list.splice(i, 1);
         const original = recorded(who)?.moves ?? [];
-        change(who, (t) => ({ ...t, moves: list.join() === original.join() ? undefined : list }));
+        change(who, (t) => {
+          const kept = list.map(moveID);
+          if (t.hits) for (const id of Object.keys(t.hits)) if (!kept.includes(id)) delete t.hits[id];
+          return { ...t, moves: list.join() === original.join() ? undefined : list };
+        });
       };
       input.onblur = commit;
       input.onkeydown = (e) => {
         if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) input.blur();
       };
-      return { row, type, input, info, impact, track };
+      return { row, type, input, info, impact, hits, track };
     });
 
     const setup = el("div", "", "setup");
@@ -454,7 +467,7 @@ export function analysisPanel(
       const otherBefore = recorded(who === "party" ? "opponents" : "party");
       heading.replaceChildren(called(self) + " attacks");
       if (self.estimatedMoves) heading.append(el("small", "Level-up moves"));
-      for (const [i, { row, type, input, info, impact, track }] of rows.entries()) {
+      for (const [i, { row, type, input, info, impact, hits, track }] of rows.entries()) {
         const name = self.moves[i];
         // One empty slot is enough to add to.
         row.hidden = i > self.moves.length;
@@ -469,6 +482,13 @@ export function analysisPanel(
             ? [move.kind, move.power > 1 ? move.power + " BP" : null, move.accuracy && move.accuracy < 100 ? move.accuracy + "% acc" : null, factor !== undefined && factor !== 1 ? factorText(factor) : null].filter(Boolean).join(" · ")
             : "Not in this generation";
         const hit = name && other ? hitRange(self, other, name, at) : undefined;
+        const picker = hitPicker(self, name, (who === "party" ? "Your " : "Their ") + name + " hits", (n) => setHits(who, name, n), { control: hits });
+        if (picker) {
+          if (!hits.parentNode) impact.after(hits);
+        } else {
+          hits.remove();
+          if (hit?.hits) info.append(" · " + hitText(hit.hits));
+        }
         const ko = hit && other ? koChance(self, other, name, at) : undefined;
         const old = hit && before && otherBefore && before.moves.includes(name) ? hitRange(before, otherBefore, name, facing(usual(), who)) : undefined;
         // What a move does to stats can be applied, as often as it would be used.
@@ -746,6 +766,20 @@ export function analysisPanel(
       if (step.move && !self.moves.includes(step.move)) select.prepend(new Option(step.move, step.move));
       select.value = step.move ?? "";
       select.onchange = () => give(side, id, { move: select.value || null });
+      const choice = el("div", "", "turn-choice");
+      choice.append(select);
+      const move = step.move;
+      if (move) {
+        const hits = hitPicker(self, move, `${called(self)}’s ${move} hits`, (n) => {
+          // Keep the chosen move even if fewer hits make another one stronger.
+          orders[side][id] = { ...orders[side][id], move };
+          setHits(side, move, n, id);
+        });
+        if (hits) {
+          hits.dataset.control = [side, id, "hits"].join();
+          choice.append(hits);
+        }
+      }
       const aim = el("div", "", "aim");
       if (step.move === null) aim.textContent = "";
       else if (step.reach !== "one") aim.append(el("small", step.reach === "foes" ? "Hits both foes" : "Hits everyone else"));
@@ -770,7 +804,7 @@ export function analysisPanel(
           .join(", ") + (step.drawn ? " (draws the move in)" : "");
       const name = el("span", called(self), "turn-name");
       if (step.speed !== null) name.append(el("small", step.speed + " Speed"));
-      row.append(icon(self), name, select, aim, result);
+      row.append(icon(self), name, choice, aim, result);
       list.append(row);
     }
     const totals = el("div", "", "turn-totals");

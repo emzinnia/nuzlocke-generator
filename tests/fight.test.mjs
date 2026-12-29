@@ -18,6 +18,30 @@ const mine = (act) => ({ party: { 0: act }, opponents: { 0: wait } });
 const said = (list) => list.map((n) => n.text).join("; ");
 const last = (fight) => fight.turns.at(-1).after;
 
+test("a turn can override the matchup count without changing the next attack or sharing a cached roll", () => {
+  const move = "Rock Blast";
+  const a = mon("scarlet", "Cloyster", move, {}, { level: 25, hits: { [move]: 4 } });
+  const b = mon("scarlet", "Snorlax");
+  const counts = [2, 5, undefined, 2];
+  const fight = play(a, b, counts.map((hits) => mine({ move, hits, result: "high" })));
+  const steps = fight.turns.map((t) => t.steps.find((s) => s.side === "party"));
+  assert.deepEqual(steps.map((s) => s.hits), [2, 5, 4, 2]);
+  assert.deepEqual(steps.map((s) => s.strikes[0].dealt), counts.map((hits) => hitRange(a, b, move, { hits }).max));
+  const called = play(a, b, [mine({ move: "Metronome", calls: move, hits: 5 })]);
+  assert.equal(called.turns[0].steps.find((s) => s.side === "party").hits, 5);
+  const miss = play(a, b, [mine({ move, hits: 5, result: "miss" })]);
+  assert.equal(miss.turns[0].steps.find((s) => s.side === "party").hits, undefined);
+});
+
+test("a Focus Sash saves the target from one strike but a second can KO", () => {
+  const move = "Population Bomb";
+  const a = mon("scarlet", "Maushold", move);
+  const b = mon("scarlet", "Pikachu", "Splash", { item: "Focus Sash" }, { level: 5 });
+  const after = (hits) => last(play(a, b, [mine({ move, hits })])).opponents[0].hp;
+  assert.equal(after(1), 1);
+  assert.equal(after(2), 0);
+});
+
 test("each turn starts from where the last one ended", () => {
   const party = mon("platinum", "Garchomp", ["Swords Dance", "Dragon Claw"]),
     foe = mon("platinum", "Snorlax");
