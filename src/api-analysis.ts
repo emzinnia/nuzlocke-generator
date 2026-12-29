@@ -10,7 +10,7 @@ import {
   multiplier,
   type Combatant,
 } from "./red/battle.ts";
-import { typeChart, battleRules, typeList, validHits, type Gen } from "./battle/generations.ts";
+import { typeChart, battleRules, modernStats, typeList, validHits, type Gen } from "./battle/generations.ts";
 import { moveID } from "./move-catalog.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, type FieldState, type Tweak } from "./battle/conditions.ts";
@@ -187,7 +187,12 @@ export function analysis(run: Run, input: unknown) {
   }
   function describe(mon: Combatant) {
     const { species, level, name, stats, statNames, moves, types: typing, estimatedMoves, forme } = mon;
-    const { ability, item } = mon.details ?? {};
+    const { ability, item, nature } = mon.details ?? {};
+    // Only report IVs supplied by a set or a trial. The calculator fills the gaps.
+    const ivs = Object.fromEntries(modernStats.flatMap((key) => {
+      const value = mon.details?.[`${key} IV`];
+      return value && /^\d+$/.test(value) && Number(value) <= 31 ? [[key, Number(value)]] : [];
+    }));
     return {
       species,
       level,
@@ -195,6 +200,8 @@ export function analysis(run: Run, input: unknown) {
       ...(forme && { forme }),
       ...(ability && { ability }),
       ...(item && { item }),
+      ...(rules.gen >= 3 && nature && { nature }),
+      ...(rules.gen >= 2 && Object.keys(ivs).length && { ivs }),
       stats,
       statNames,
       types: typing,

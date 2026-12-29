@@ -1,6 +1,6 @@
 // Rebuild trainers' IVs with node tools/trainer-ivs.mjs <directory>.
 // The directory keeps downloaded files, so a second run is offline and repeatable.
-// Gens II–IV come from the pret disassemblies. Later games' values aren't in an open source.
+// Gens II–IV come from the pret disassemblies. For Black and White see black-white-trainers.mjs.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { searchKey } from "../src/utils/pokemon.ts";

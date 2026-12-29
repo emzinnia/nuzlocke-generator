@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.134",
+    notes: [
+      "Black and White trainers now use the IVs and natures their games give them in Battle analysis, including rival teams, Gym Leaders and rematches.",
+    ],
+  },
+  {
     version: "2.0.0-beta.133",
     notes: [
       "Copy your Pokémon’s stats straight from the summary screen into Battle analysis. Enter any values you know and leave the rest estimated. Your run stays unchanged.",

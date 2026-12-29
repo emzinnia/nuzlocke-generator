@@ -1,7 +1,7 @@
 import data from "../../data/generated/sets.json" with { type: "json" };
 import type { Game } from "../games.ts";
 
-// What a trainer's Pokémon knows and holds. ROM hacks also list its nature, IVs and EVs. A spread
+// What a trainer's Pokémon knows and holds, plus nature, IVs and EVs where known. A spread
 // is one number for all six stats, or six in the order HP, Atk, Def, Spe, SpA, SpD.
 type Spread = number | string;
 type Row = [

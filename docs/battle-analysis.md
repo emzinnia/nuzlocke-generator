@@ -2,7 +2,23 @@
 
 The selected game determines the battle generation and version group. A generation override uses the corresponding generation’s first main-series pair for estimated moves. Missing moves come from level-up tables for the current species, without assuming TMs or earlier evolutions. Recorded moves take precedence.
 
-Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. Their IVs come from `data/games/*/ivs.json` in Gens II–IV, taken from the [pret](https://github.com/pret) disassemblies by `node tools/trainer-ivs.mjs <cache folder>`. A few of Platinum's trainers have IVs the game rolls at random. Nothing open lists the later games' or the Orre games', so those count as 31, the most they could be. Analysis says when it's doing that. Trainers' natures aren't recorded either and count as neutral.
+Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. In Gens II–IV, `node tools/trainer-ivs.mjs <cache folder>` builds `data/games/*/ivs.json` from the [pret](https://github.com/pret) disassemblies. A few of Platinum's trainers have IVs the game rolls at random. Analysis uses 31 where trainer IVs are unknown and says when it does so. A missing nature counts as neutral.
+
+## Black and White
+
+The 68 team variants in each game include all three starter choices, version differences and rematches. Each Pokémon has a pair `[IV, nature]` in the game's `ivs.json`. The IV applies to all six stats. Lenora's Herdier is Adamant with 6 IVs in each stat. Her Watchog is Modest with 12.
+
+To regenerate the pairs, use a local checkout of [squiddonaut/pokeblack at 67d91a7](https://github.com/squiddonaut/pokeblack/tree/67d91a78b16caccbd4fbecdddf8a74c823d208a6). Normal builds use the checked-in pairs.
+
+```sh
+node tools/black-white-trainers.mjs /path/to/pokeblack
+npm run data:compile
+node --test tests/black-white-trainers.test.mjs
+```
+
+The [Black](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/black.us/files.sha1#L98-L99) and [White](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/white.us/files.sha1#L98-L99) manifests identify the same two archives. The importer verifies them and matches teams by species, level and, where needed, trainer class. A missing or ambiguous match stops generation.
+
+The [party creation routine](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/asm/unk_0201FC1C.s#L13198-L13993) scales each difficulty byte to `floor(difficulty × 31 / 255)`. It seeds a new sequence with trainer ID, species number, level and difficulty, then advances it once per trainer class number. The upper 16 bits modulo 25 give the nature. The last step assigns Jolly to N's Reshiram and Timid to his Zekrom explicitly. Black 2 and White 2 use different trainer data and aren't included.
 
 ## Trying conditions
 

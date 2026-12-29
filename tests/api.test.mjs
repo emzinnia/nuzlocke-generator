@@ -211,6 +211,30 @@ test("v1 discovery matches shared commands and recognizes every advertised endpo
   assert.equal((await request("/runs/red/unknown")).status, 404);
 });
 
+test("Black analysis reports known trainer IVs and natures and applies trials to that one slot", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const step = "Lenora";
+  const base = await client.analysis(run.id, { step });
+  const [herdier, watchog] = base.opponents;
+  assert.deepEqual(herdier.ivs, { HP: 6, Atk: 6, Def: 6, Spe: 6, SpA: 6, SpD: 6 });
+  assert.equal(herdier.nature, "Adamant");
+  assert.equal(herdier.assumedIVs, undefined);
+  assert.ok(herdier.stats.every((s) => !s.estimate));
+  assert.deepEqual(herdier.stats.map((s) => Number(s.value)), [52, 37, 29, 27, 16, 29]);
+  assert.equal(watchog.ivs.HP, 12);
+  assert.equal(watchog.nature, "Modest");
+  const trial = await client.analysis(run.id, { step, conditions: {
+    opponents: { 0: { details: { nature: "Modest", "Atk IV": "0" } } },
+  } });
+  assert.equal(trial.opponents[0].nature, "Modest");
+  assert.deepEqual(trial.opponents[0].ivs, { ...herdier.ivs, Atk: 0 });
+  assert.deepEqual(trial.opponents[1], watchog);
+  assert.notDeepEqual(trial.matchups[0].take, base.matchups[0].take);
+  assert.deepEqual((await client.analysis(run.id, { step })).opponents, base.opponents);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis uses individual summary stats for hits and planned turns without editing the party", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "emerald" });

@@ -160,7 +160,7 @@ export function megaForme(species: string, item: string | undefined, rules: Rule
   const stone = item && Generations.get(rules.gen).items.get(toID(item))?.megaStone;
   return stone ? Object.entries(stone).find(([base]) => toID(base) === toID(species))?.[1] : undefined;
 }
-// Trainers from Gen V on, and in the remakes since, have IVs that no open source lists.
+// Use the highest possible IV for trainer sets without known values.
 export const unlistedIV = 31;
 export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const d = input.details;
@@ -181,11 +181,14 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
   let model: Pokemon | undefined;
+  // Black and White's trainer sets specify every IV and nature and use zero EVs.
+  let exact = trainer && rules.group === groups.black;
   if (entry && types.every((t) => gen.types.get(toID(t))?.name === t)) {
     const ivs: Partial<StatsTable> = {},
       evs: Partial<StatsTable> = {};
     for (const [i, name] of modernStats.entries()) {
       const iv = numeric(d?.[(name + " IV") as keyof Details], 31);
+      if (iv === undefined) exact = false;
       // Gen II uses DVs. Store them in the calculator's IV representation.
       ivs[keys[i]] = iv ?? (rules.gen === 2 ? (i === 1 ? 18 : 16) : trainer ? unlistedIV : 15);
       evs[keys[i]] = numeric(d?.[(name + " EV") as keyof Details], 252) ?? 0;
@@ -199,6 +202,7 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
     const ability = rules.gen >= 3 && named ? gen.abilities.get(toID(named))?.name : undefined;
     const item = d?.item ? gen.items.get(toID(d.item))?.name : undefined;
     const nature = rules.gen >= 3 && d?.nature ? gen.natures.get(toID(d.nature))?.name : undefined;
+    if (!nature) exact = false;
     model = new (recorderFor(rules.engine))(gen, entry.name, {
       level: input.level,
       ivs,
@@ -224,7 +228,7 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
       return { value: raw, estimate: false };
     }
     return model
-      ? { value: String(model.rawStats[key]), estimate: true }
+      ? { value: String(model.rawStats[key]), estimate: !exact }
       : { value: "—", estimate: false };
   });
   return { model, types, stats };

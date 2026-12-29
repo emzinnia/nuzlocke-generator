@@ -614,7 +614,7 @@ export function analysisPanel(
         current.textContent = name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value) ? " → " + now : "";
         for (const [control, kind] of [[iv, "IV"], [ev, "EV"]] as const) {
           const used = self.model?.[kind === "IV" ? "ivs" : "evs"][modelKeys[name]];
-          set(control, stat.estimate ? String(used ?? "") : "");
+          set(control, self.details?.[`${name} Stat`] ? "" : String(used ?? ""));
           control.placeholder = "—";
           control.dataset.changed = String(tweak.details?.[`${name} ${kind}`] !== undefined);
         }
@@ -627,7 +627,8 @@ export function analysisPanel(
       else if (unlistedIVs(before ?? self))
         source.textContent = (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others.";
       else if (hack) source.textContent = "IVs and EVs from " + games[rules.hack!].name + ".";
-      else source.textContent = "IVs from the game." + (rules.gen > 2 && !self.details?.nature ? " Natures aren’t known." : "");
+      else if (before?.details?.nature) source.textContent = "IVs and nature from the game.";
+      else source.textContent = "IVs from the game." + (rules.gen > 2 ? " Natures aren’t known." : "");
     }
     corners.append(box);
     return paint;

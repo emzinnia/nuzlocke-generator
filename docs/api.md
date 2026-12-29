@@ -266,7 +266,15 @@ matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chanc
 - A Pokémon’s `moves` list the `stages` they change, such as `{ self: { Atk: 2 } }` for Swords Dance or `{ foe: { Def: -2 } }` for Screech. Pass them back as `boosts`.
 - `ko` counts uses of the move. It is null when a KO takes more than nine uses or can’t be worked out. `chance` is left out when it’s only possible.
 - `double` in the response says which rules it used.
-- `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
+- `nature` and `ivs` report known values, including any trial changes. `ivs` maps stat names to numbers and omits unknown values. `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
+
+For a guided Black or White run, the trainer's IVs and nature come from [the games' trainer data](battle-analysis.md#black-and-white). The resulting stats have `estimate: false`. Both APIs use the same values.
+
+```js
+const { opponents } = await api.analysis(run.id, { step: "Lenora" });
+opponents.map(m => [m.species, m.nature, m.ivs.HP]);
+// [["Herdier", "Adamant", 6], ["Watchog", "Modest", 12]]
+```
 
 **Stats from the summary screen.** Pass any of `HP Stat`, `Atk Stat`, `Def Stat`, `SpA Stat`, `SpD Stat` and `Spe Stat` in the member's `details` as whole numbers from 1 to 999 written as strings. Gen I uses `SpA Stat` for Special. Use maximum HP for `HP Stat` and the percentage remaining for `hp`. The same input works with `window.nuzlocke.v1.analysis(input)`.
 

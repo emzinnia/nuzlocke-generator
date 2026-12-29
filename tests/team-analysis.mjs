@@ -303,6 +303,39 @@ test("Analysis tries items, hazards and stages without changing the run", async 
   assert.equal(await saved(), before);
 });
 
+test("Black Analysis shows the trainer's own nature and IVs and Reset restores them", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Lenora");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const theirs = panel.locator(".corner").last();
+  const nature = theirs.getByLabel("Nature");
+  const hp = theirs.getByLabel("HP IV");
+  await nature.waitFor();
+  assert.match(await theirs.locator(".iv-source").innerText(), /IVs and nature from the game/);
+  assert.equal(await theirs.locator(".stat-reading").first().innerText(), "52");
+  assert.equal(await nature.inputValue(), "Adamant");
+  assert.equal(await hp.inputValue(), "6");
+  await nature.selectOption("Modest");
+  await hp.fill("31");
+  await hp.blur();
+  await panel.locator(".foe").nth(1).click();
+  assert.equal(await nature.inputValue(), "Modest");
+  assert.equal(await hp.inputValue(), "12");
+  await panel.locator(".foe").first().click();
+  assert.equal(await hp.inputValue(), "31");
+  await panel.getByRole("button", { name: "Reset" }).click();
+  const [herdier] = await p.evaluate(async () => (await window.nuzlocke.v1.analysis({ step: "Lenora" })).opponents);
+  assert.equal(await nature.inputValue(), herdier.nature);
+  assert.equal(await hp.inputValue(), String(herdier.ivs.HP));
+  assert.equal(herdier.assumedIVs, undefined);
+  await panel.getByLabel("Analysis opponent").selectOption("N · N’s Castle");
+  assert.equal(await nature.inputValue(), "Timid");
+  assert.equal(await hp.inputValue(), "30");
+});
+
 test("Analysis accepts cartridge stats in summary order and restores recorded values and estimates", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

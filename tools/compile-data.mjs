@@ -7,6 +7,7 @@ const read = path => JSON.parse(readFileSync(`data/${path}.json`, "utf8"));
 const types = read("battle/types");
 const matchups = read("battle/matchups");
 const species = read("core/species");
+const natures = new Set(read("core/natures").filter((nature) => nature !== "None"));
 const red = read("games/red/battle-data");
 for (const name of read("core/pokemon")) {
   assert(Object.hasOwn(species, name), `Missing species: ${name}`);
@@ -88,12 +89,15 @@ for (const game of Object.keys(games)) {
       if (!row) continue;
       const party = sets[name]?.[key];
       assert.equal(row.length, party?.length, `${game}: ${name} ${key} IVs`);
-      row.forEach((iv, i) => {
-        if (iv === null) return;
+      row.forEach((entry, i) => {
+        if (entry === null) return;
+        // Black and White supply [IV, nature]. Older sources give only the IV spread.
+        const [iv, knownNature] = Array.isArray(entry) ? entry : [entry];
+        if (Array.isArray(entry)) assert(entry.length === 2 && natures.has(knownNature), `${game}: ${name} nature ${knownNature}`);
         const each = typeof iv === "number" ? [iv] : iv.split("/").map(Number);
         assert((each.length === 1 || each.length === 6) && each.every((n) => Number.isInteger(n) && n >= 0 && n <= 31), `${game}: ${name} IV ${iv}`);
         const [moves, ability = "", item = "", forme = "", nature = ""] = party[i];
-        party[i] = [moves, ability, item, forme, nature, iv];
+        party[i] = [moves, ability, item, forme, knownNature ?? nature, iv];
       });
     }
 }
