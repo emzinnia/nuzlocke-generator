@@ -3,7 +3,7 @@ import type { Trainer, TrainerKey } from "./trainer.ts";
 import { isDead, type Box } from "./box.ts";
 import { maxEntries, validCause, type Entry } from "./journey.ts";
 import { isDetail, validDetail, validLink, type DetailKey, type Details } from "./profile.ts";
-import { validName, isLevel, isSlot, slotTaken, openPartySlot } from "./utils/pokemon.ts";
+import { validName, isLevel, isSlot, maxPartySize, partyLimit, slotTaken, openPartySlot } from "./utils/pokemon.ts";
 import type { Game, CustomGame } from "./games.ts";
 import type { Rules } from "./rulesets.ts";
 import type { Theme } from "./themes/theme.ts";
@@ -34,6 +34,8 @@ export type Member = (typeof team)[number] & {
   versions: Record<RosterField, string> & Partial<Record<DetailKey | "cause", string>>;
 };
 export type Run = {
+  partySize?: number;
+  partyVersion?: string;
   journal?: Entry[];
   id: string;
   title: string;
@@ -87,7 +89,7 @@ export function valid(edit: Edit) {
   if (edit.field === "species") return !!edit.runId && validName(v);
   if (edit.field === "name") return validName(v);
   if (edit.field === "level") return isLevel(v);
-  return edit.field === "slot" && (isSlot(v) || v === "party" || isUUID(v));
+  return edit.field === "slot" && (isSlot(v, edit.runId ? maxPartySize : undefined) || v === "party" || isUUID(v));
 }
 
 export function isUUID(id: unknown): id is string {
@@ -118,9 +120,9 @@ export function occupied(run: Run, edit: Edit) {
   }
   if (edit.field !== "slot") return false;
   if (edit.value === "party")
-    return !memberById(run, edit.member)?.slot && !openPartySlot(run.members);
+    return !memberById(run, edit.member)?.slot && !openPartySlot(run.members, run.partySize);
   if (typeof edit.value === "string") return !run.boxes.some((box) => box.id === edit.value);
-  return slotTaken(run.members, edit.value, edit.member);
+  return edit.value > partyLimit(run) || slotTaken(run.members, edit.value, edit.member);
 }
 
 export function locationOf(member: Member) {
@@ -178,7 +180,7 @@ export function apply(run: Run, edit: Edit) {
     // Numeric positions still replay historical edits. New moves target the party as a whole.
     delete m.box;
     if (edit.value === "party") {
-      if (!m.slot) m.slot = openPartySlot(run.members);
+      if (!m.slot) m.slot = openPartySlot(run.members, run.partySize);
     } else if (typeof edit.value === "string") {
       m.slot = 0;
       m.box = edit.value;

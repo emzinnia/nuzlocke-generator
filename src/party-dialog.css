@@ -1,0 +1,72 @@
+#picker summary #party-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 0;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+  height: 26px;
+  max-width: none;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#picker summary #party-size:hover { background: var(--selected); border-color: var(--selected-line); }
+#party-size::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16z' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#party-dialog {
+  width: min(424px, 100% - 24px);
+  padding: var(--pad);
+  max-height: 90dvh;
+}
+#party-dialog form { display: grid; gap: 14px; }
+.party-limit, .party-limit > div, .party-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.party-limit { justify-content: space-between; flex-wrap: wrap; }
+.party-limit label { font-weight: 550; }
+.party-limit button { width: 36px; padding: 0; font-size: 18px; }
+#party-limit {
+  width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+#party-limit::-webkit-inner-spin-button { appearance: none; }
+.party-presets { flex-wrap: wrap; }
+.party-presets button { flex: 1 0 32px; padding-inline: 7px; font-size: 13px; }
+.party-presets button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
+#party-dialog :is(p, output) { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+#party-help { color: var(--muted); }
+#party-overflow { min-width: 0; }
+#party-overflow label { display: flex; align-items: center; gap: 12px; }
+#party-overflow select { flex: 1; min-width: 0; }
+#party-overflow ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 4px 10px;
+  max-height: 28dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#party-overflow li { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; font-size: 13px; }
+#party-overflow img { width: 34px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+#party-dialog .form-actions { margin: 0; display: flex; justify-content: flex-end; gap: 8px; }

@@ -8,7 +8,7 @@ import { stats, type DetailKey, type Details } from "./profile.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { trainerFields, type TrainerKey } from "./trainer.ts";
 import { valuesBase, type Added, type Update, type UpdateParts } from "./update.ts";
-import { searchKey } from "./utils/pokemon.ts";
+import { partyLimit, searchKey } from "./utils/pokemon.ts";
 
 // Works out what a newer save changes in a run that's already here. Pokémon are matched by what
 // stays the same as they grow, so a run made by hand or from an older save works too.
@@ -73,7 +73,7 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
     return boxes.at(-1)!.id;
   }
 
-  const party = saved.filter((s) => s.slot).sort((a, b) => a.slot - b.slot).filter((s) => !pairs.has(s.id) || !buried(pairs.get(s.id)!));
+  const party = saved.filter((s) => s.slot).sort((a, b) => a.slot - b.slot).filter((s) => !pairs.has(s.id) || !buried(pairs.get(s.id)!)).slice(0, partyLimit(run));
   const slots = new Map(party.map((s, i) => [s.id, i + 1]));
   const inParty = new Set(party.map((s) => pairs.get(s.id)?.id));
   const samePlaces = party.every((s) => pairs.get(s.id)?.slot) && run.members.filter((m) => m.slot).every((m) => inParty.has(m.id));

@@ -76,6 +76,8 @@ Run edits and their reversals sync through the same offline queue. Undo skips ch
 
 Widen the sidebar to see two boxes side by side and paired stat columns. Party and spreadsheet rows always use the full width.
 
+Click the count beside **Party** to change the limit for this run. Choose 1–30 Pokémon, with six as the default. The preview lists anyone who would move to storage in party order. Choose a box and select **Move and save**. Undo restores their exact slots and the old limit together. Making room leaves boxed Pokémon where they are. The party size travels with shared runs, copies and [.nuz saves](docs/save-format.md).
+
 The shield beside **Party** opens **Team types**: how much each type hurts every party member, and your best hit back. Take someone out and bring in a boxed Pokémon to see what changes. Nothing moves until you select **Use this team**.
 
 **Areas**, beside the Timeline heading, lists every encounter area in your game with what you caught or missed there. Hide places you won’t use, or add your own. It works for custom games too.
@@ -106,7 +108,7 @@ For a ROM hack, type a custom species in **Add New Pokémon** or **Info**. Sugge
 
 Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** stars the name in the portrait and **Hide in result** omits that member from the preview and PNG while preserving its slot. Other details stay with the save.
 
-Choose **Add New Pokémon** above the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless its six slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
+Choose **Add New Pokémon** above the roster. Search by name or National Pokédex number, pick a destination and select a species. New catches start at level 1 and open for editing. The destination defaults to Party unless all its slots are full, then it defaults to the first box. Each catch keeps its own nickname, level and location, even for repeated species.
 
 **Evolve** appears beside the level controls only when the species has a known evolution. A single evolution happens immediately. For branching evolutions, pick a sprite from the dropdown. You can always use **Info → Species** to enter a different evolution. Nicknames, levels and locations carry over.
 

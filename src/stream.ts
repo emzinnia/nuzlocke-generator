@@ -1,6 +1,6 @@
 import { displayMember } from "./game-schema.ts";
 import { ApiError, object, streamActions } from "./api.ts";
-import { partySize } from "./utils/pokemon.ts";
+import { partyLimit, partySize } from "./utils/pokemon.ts";
 import { classic, fonts, isTheme, type Theme } from "./themes/theme.ts";
 import { xml } from "./themes/xml.ts";
 import { initial, type Run, type Member } from "./run.ts";
@@ -52,7 +52,7 @@ export function validateStream(input: unknown): StreamConfig {
 
 // Resolve only the visible slots. Test always uses the bundled demo party.
 export function slots(run: Run, sample = false) {
-  const members: (Member | null)[] = Array(partySize).fill(null);
+  const members: (Member | null)[] = Array(sample ? partySize : partyLimit(run)).fill(null);
   const roster = sample ? initial().members : run.members;
   for (const member of roster)
     if (member.slot && !member.details?.hidden)
@@ -77,11 +77,17 @@ export function streamImage(
   images: (Picture | null)[],
 ) {
   const { layout, names, levels, tiles, transparent, theme: t } = config;
-  const { width, height, columns } = layouts[layout];
+  const { width, height, columns: usual } = layouts[layout];
   const side = layout === "side",
     big = layout === "break";
-  const gap = Math.round(t.gap * (side ? 0.6 : big ? 1.4 : 1));
-  const size = big ? 54 : side ? 44 : 34;
+  // Keep the OBS source dimensions stable. Fit larger parties in additional tracks.
+  const count = members.length;
+  const columns = count <= partySize ? Math.min(usual, count) :
+    side ? Math.ceil(count / 10) : big ? Math.ceil(Math.sqrt(count * 1.5)) : Math.ceil(count / Math.ceil(count / 10));
+  const rows = Math.ceil(count / columns);
+  const scale = Math.min(1, usual / columns, (partySize / usual) / rows);
+  const gap = Math.round(t.gap * (side ? 0.6 : big ? 1.4 : 1) * scale);
+  const size = Math.round((big ? 54 : side ? 44 : 34) * scale);
   const outline = tiles ? "none" : "0 2px 5px " + t.card + ",0 0 3px " + t.card;
   const cards = members
     .map((m, i) => {
@@ -106,12 +112,12 @@ export function streamImage(
       <style>
       * { box-sizing:border-box; min-width:0; min-height:0 }
       .party { display:grid; width:100%; height:100%; padding:${gap}px; gap:${gap}px;
-        grid-template-columns:repeat(${columns},1fr); grid-template-rows:repeat(${partySize / columns},1fr);
+        grid-template-columns:repeat(${columns},1fr); grid-template-rows:repeat(${rows},1fr);
         background:${transparent ? "transparent" : t.background}; color:${t.ink};
         font:700 ${size}px/1.2 ${fonts[t.font]}; text-shadow:${outline} }
       .slot { display:flex; flex-direction:${side ? "row" : "column"}; align-items:center; justify-content:center;
-        overflow:hidden; padding:${side ? 8 : 14}px; border-radius:${t.radius}px;
-        ${tiles ? "background:" + t.card + ";border-" + (side ? "left" : "bottom") + ":7px solid " + t.accent : ""} }
+        overflow:hidden; padding:${Math.round((side ? 8 : 14) * scale)}px; border-radius:${t.radius}px;
+        ${tiles ? "background:" + t.card + ";border-" + (side ? "left" : "bottom") + ":" + Math.round(7 * scale) + "px solid " + t.accent : ""} }
       img { width:${side && (names || levels) ? "31%" : "100%"}; height:100%; object-fit:contain; flex:1 }
       .sprite { image-rendering:pixelated }
       .art { border-radius:${t.radius}px }

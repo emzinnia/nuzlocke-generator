@@ -1,3 +1,4 @@
+import { canResize } from "./party.ts";
 import { splitForm } from "./journey.ts";
 import { strictIssue } from "./game-schema.ts";
 import { memberById } from "./positions.ts";
@@ -107,6 +108,7 @@ export async function session(
       const conflict = snapshot.pending.find((e) => e.conflict);
       for (const edit of [...snapshot.pending, ...edits]) {
         if (edit.conflict || strictIssue(run, edit)) continue;
+        if ("action" in edit && edit.action === "partySize" && !canResize(run, edit)) continue;
         if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }
@@ -433,7 +435,7 @@ export async function session(
           s.pending = s.pending.filter((e) => !("member" in e) || !gone.has(e.member));
           return;
         }
-        if ("action" in first && first.action === "reverse") {
+        if ("action" in first && (first.action === "reverse" || first.action === "partySize")) {
           s.pending.shift();
           return;
         }

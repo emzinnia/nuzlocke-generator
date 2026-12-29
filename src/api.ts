@@ -13,7 +13,8 @@ import type { Place } from "./game-save.ts";
 import { valuesBase } from "./update.ts";
 import type { TrainerKey } from "./trainer.ts";
 import type { Patch } from "./reverse.ts";
-import { validName, wellFormed } from "./utils/pokemon.ts";
+import { resizeBase } from "./party.ts";
+import { isPartySize, maxPartySize, partyLimit, partyMembers, validName, wellFormed } from "./utils/pokemon.ts";
 
 export class ApiError extends Error {
   constructor(message: string, status = 400) {
@@ -44,6 +45,7 @@ export const actions = {
   style: ["style"],
   package: ["name"],
   trainer: ["key", "value"],
+  partySize: ["size", "boxId"],
   box: ["name", "boxId", "style", "assign"],
   add: ["species", "level", "destination", "name", "details"],
   set: ["member", "field", "value", "link"],
@@ -88,6 +90,7 @@ export function fromSave(save: Save, title = save.title): Create {
     strict: save.strict,
     rules: save.rules,
     trainer: save.trainer,
+    partySize: save.partySize,
     copy: {
       members: save.members.map(({ id, name, level, species, slot, box, details }) => ({
         id,
@@ -167,7 +170,7 @@ export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, lo
   return { ...summary, ...(command && { command }) };
 }
 export function newRun(input: unknown) {
-  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "starterProfile", "guided", "strict"]);
+  object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "starterProfile", "guided", "strict", "partySize"]);
   const { game = "red", customGame, starter, guided } = input;
   if (!isGame(game)) throw new ApiError("Unknown game.", 422);
   const choice = { game, customGame } as GameChoice;
@@ -180,6 +183,7 @@ export function newRun(input: unknown) {
     title: input.title === undefined ? gameTitle(game, choice.customGame) : input.title,
     strict: input.strict,
     trainer: input.trainer,
+    partySize: input.partySize,
     rules: input.rules,
   } as Create;
   if (customGame && starter !== undefined)
@@ -258,6 +262,7 @@ export function nextRun(run: Run, input: unknown) {
   const change = newRun({
     // Strict mode carries over unless set, and isn't available in a custom game.
     ...(run.strict && !options.customGame && { strict: true }),
+    partySize: run.partySize,
     ...options,
     ...(options.customGame === undefined && { guided: true }),
     ...(run.rules && { rules: structuredClone(run.rules) }),
@@ -337,6 +342,16 @@ export function command(
       if (run.deleted === (kind === "delete"))
         throw new ApiError("Run is already in that state.", 409);
       return submit({});
+    case "partySize": {
+      const { size, boxId } = input;
+      if (!isPartySize(size)) throw new ApiError("Choose a party size from 1 to " + maxPartySize + ".", 422);
+      if (size === partyLimit(run)) throw new ApiError("Party size is unchanged.", 409);
+      const overflow = partyMembers(run.members).length > size;
+      if (overflow && boxId === undefined) throw new ApiError("Choose a box for the remaining Pokémon.", 422);
+      if (!overflow && boxId !== undefined) throw new ApiError("Everyone fits. Omit boxId.", 422);
+      if (boxId !== undefined && !run.boxes.some((b) => b.id === boxId)) throw new ApiError("Unknown box.", 404);
+      return submit({ base: resizeBase(run, size, boxId as string | undefined) });
+    }
     case "add": {
       const destination = input.destination === undefined ? "party" : input.destination;
       if (destination !== "party" && !run.boxes.some((b) => b.id === destination))
@@ -360,6 +375,8 @@ export function command(
       if (typeof field !== "string") throw new ApiError("Expected a field name.");
       if (field === "number") throw new ApiError("Dex number follows species.", 422);
       let value = input.value;
+      if (field === "slot" && typeof value === "number" && value > partyLimit(run))
+        throw new ApiError("That slot exceeds the party size.", 422);
       if (kind === "evolve") {
         const possible = availableEvolutions(run, m);
         value = input.species === undefined && possible.length === 1 ? possible[0] : input.species;

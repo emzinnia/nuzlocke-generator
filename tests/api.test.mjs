@@ -13,6 +13,44 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("party size is shared, retryable and revision-checked across resize, restore and copy", async (t) => {
+  const { client, post, restart, get } = await fixture(t);
+  assert.deepEqual((await client.catalog()).partySize, { min: 1, max: 30, default: 6 });
+  const path = "/runs/red/commands";
+  let run = await client.get("red");
+  const body = { action: "partySize", revision: run.revision };
+  for (const size of [0, 31, 1.5, "7", null]) {
+    await post(path, { ...body, size }, 422);
+    await post("/runs", { partySize: size }, 422);
+  }
+  await post(path, { ...body, size: 2 }, 422);
+  await post(path, { ...body, size: 3, boxId: "unknown" }, 404);
+  await post(path, { ...body, size: 12, boxId: "0" }, 422);
+  await post(path, { ...body, size: 6 }, 409);
+  const size = { ...body, size: 9 };
+  const key = crypto.randomUUID();
+  const result = await post(path, size, 200, key);
+  assert.equal((await post(path, size, 200, key)).id, result.id);
+  await post(path, size, 409);
+  run = result.run;
+  for (const species of ["Oddish", "Squirtle", "Mew"]) ({ run } = await client.command(run, { action: "add", species }));
+  assert.equal(run.members.at(-1).slot, 9);
+  assert.equal((await client.roster("red")).partySize, 9);
+  const party = run.members.map((m) => m.id);
+  assert.equal((await client.types("red", { party })).members.length, 9);
+  assert.equal((await client.analysis("red", { step: "Brock", party })).party.length, 9);
+  const data = await client.exportRun("red");
+  assert.equal((await client.importRun(data)).run.partySize, 9);
+  assert.equal((await client.command(run, { action: "copy" })).run.partySize, 9);
+  const shrink = await client.command(run, { action: "partySize", size: 1, boxId: "0" });
+  assert.equal(shrink.run.members.filter((m) => m.slot).length, 1);
+  const undo = await client.command(shrink.run, { action: "reverse", ref: shrink.id });
+  assert.equal(undo.run.partySize, 9);
+  assert.deepEqual(undo.run.members, run.members);
+  await restart();
+  assert.equal((await get("/runs/red")).partySize, 9);
+});
+
 test("winning teams preserve battle species, party order, losses and older wins through export", async (t) => {
   const { client, post } = await fixture(t);
   let { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott" });
@@ -431,7 +469,9 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   });
   assert.equal(later.rules.gen, 9);
   assert.equal((await get(path + "/roster")).gen, 9);
+  await send("partySize", { size: 9 });
   const copied = await send("copy", { title: "Attempt 2" });
+  assert.equal(copied.run.partySize, 9);
   assert.equal(copied.run.trainer.id, "00129");
   assert.equal(copied.run.members[0].versions.level, "");
   const bytes = new Uint8Array(await (await request(path + "/export")).arrayBuffer());

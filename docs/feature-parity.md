@@ -2,9 +2,9 @@
 
 **19 December 2026** · [Live generator](https://www.nuzlocke-generator.com/) **1.26.0 Dondozo** · v2 **2.0.0-beta.31** at `3ad50eb4`
 
-**20 December 2026** · Updated Q05 for v2 **2.0.0-beta.38**. Other rows retain their original audit scope.
+**28 December 2026** · B02 checked on **2.0.0-beta.141**. Totals reflect the individual rows below, which were reviewed at different revisions.
 
-**35 of 136 capabilities are complete (26%).** Another 47 have partial support and 54 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
+**86 of 136 capabilities are complete (63%).** Another 41 have partial support and 9 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
 
 **Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save can import it, and take a run back. The image can add the trainer, badges, boxes, the fallen, a record and rules. Production’s templates and uploaded images still need 1.26.0.
 
@@ -26,20 +26,20 @@ These priorities are recommendations. A missing feature may warrant an explicit 
 | Area | Full | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | [S · Saves and recovery](#saves-and-recovery) | 4 | 3 | 2 | 9 |
-| [D · Exchange and migration](#exchange-and-migration) | 1 | 1 | 12 | 14 |
-| [G · Game and rules](#game-and-rules) | 4 | 3 | 1 | 8 |
-| [T · Trainer and checkpoints](#trainer-and-checkpoints) | 3 | 3 | 3 | 9 |
-| [B · Party and boxes](#party-and-boxes) | 5 | 0 | 5 | 10 |
-| [P · Pokémon details](#pokémon-details) | 9 | 9 | 2 | 20 |
-| [L · Encounter checklist](#encounter-checklist) | 0 | 2 | 4 | 6 |
-| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 1 | 1 | 4 | 6 |
-| [A · Type matchups and team planning](#type-matchups-and-team-planning) | 0 | 4 | 1 | 5 |
+| [D · Exchange and migration](#exchange-and-migration) | 12 | 2 | 0 | 14 |
+| [G · Game and rules](#game-and-rules) | 6 | 1 | 1 | 8 |
+| [T · Trainer and checkpoints](#trainer-and-checkpoints) | 6 | 3 | 0 | 9 |
+| [B · Party and boxes](#party-and-boxes) | 8 | 1 | 1 | 10 |
+| [P · Pokémon details](#pokémon-details) | 14 | 6 | 0 | 20 |
+| [L · Encounter checklist](#encounter-checklist) | 5 | 1 | 0 | 6 |
+| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 5 | 1 | 0 | 6 |
+| [A · Type matchups and team planning](#type-matchups-and-team-planning) | 4 | 1 | 0 | 5 |
 | [I · Images and uploads](#images-and-uploads) | 0 | 3 | 2 | 5 |
-| [R · Result content and layout](#result-content-and-layout) | 2 | 4 | 9 | 15 |
-| [Y · Templates and style controls](#templates-and-style-controls) | 0 | 10 | 1 | 11 |
-| [N · Run statistics](#run-statistics) | 0 | 1 | 6 | 7 |
-| [E · Editor, export and help](#editor-export-and-help) | 6 | 3 | 2 | 11 |
-| **All areas** | 35 | 47 | 54 | 136 |
+| [R · Result content and layout](#result-content-and-layout) | 7 | 7 | 1 | 15 |
+| [Y · Templates and style controls](#templates-and-style-controls) | 2 | 8 | 1 | 11 |
+| [N · Run statistics](#run-statistics) | 5 | 2 | 0 | 7 |
+| [E · Editor, export and help](#editor-export-and-help) | 8 | 2 | 1 | 11 |
+| **All areas** | 86 | 41 | 9 | 136 |
 
 [Deployed flags](#what-production-actually-enables) · [v2 additions](#v2-additions-outside-the-score) · [Update instructions](#keeping-the-comparison-current)
 
@@ -164,7 +164,7 @@ v2 · [locations.ts](../src/locations.ts), [box.ts](../src/box.ts), [roster-drag
 | ID | Production workflow | Status | v2 behavior and remaining work |
 | --- | --- | --- | --- |
 | B01 | Organize Team, Boxed, Dead and Champs | Full | One Party and named boxes support all four roles. Create Champs as needed. Export behavior is scored separately. |
-| B02 | Allow team sizes beyond the usual six | Missing | Full parties route new additions to storage. Extra Team-style boxes do not add active slots. |
+| B02 | Allow team sizes beyond the usual six | Full | [Choose 1–30 slots](../README.md#roster) beside Party. Review overflow, choose a box and undo the whole move. [Browser checks](../tests/team-party-size.mjs) cover sync, offline reload and images. |
 | B03 | Add named storage with an inherited role | Full | Create an empty box or create one while moving a Pokémon. Up to 250 boxes. |
 | B04 | Choose a box wallpaper | Full | Ten built-in backgrounds and custom image URLs are available. |
 | B05 | Collapse and expand individual roster groups | Full | Disclosure controls work on Party and named boxes. |

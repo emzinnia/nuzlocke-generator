@@ -8,6 +8,7 @@ import "./team-library.mjs";
 import "./team-games.mjs";
 import "./team-themes.mjs";
 import "./team-roster.mjs";
+import "./team-party-size.mjs";
 import "./team-layout.mjs";
 import "./team-spreadsheet.mjs";
 import "./team-evolution.mjs";

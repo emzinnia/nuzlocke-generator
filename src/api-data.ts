@@ -1,6 +1,6 @@
 import { learnedMoves } from "./learned-moves.ts";
 import { catchMoves } from "./level-moves.ts";
-import { validName, isLevel } from "./utils/pokemon.ts";
+import { maxPartySize, partyLimit, partySize, validName, isLevel } from "./utils/pokemon.ts";
 import { resultEvents } from "./result-events.ts";
 import { journalText } from "./journal.ts";
 import { routeOf } from "./route.ts";
@@ -50,6 +50,7 @@ export function catalog() {
     fieldGroups,
     typeColors: { ...typeColors },
     stream: { layouts, defaults: streamDefaults() },
+    partySize: { min: 1, max: maxPartySize, default: partySize },
     spreadsheet: { fields: sheetFields, directions: ["asc", "desc"] },
     species,
     evolutions: nextSpecies,
@@ -94,6 +95,7 @@ export function roster(run: Run) {
   const schema = schemaFor(run);
   return {
     gen,
+    partySize: partyLimit(run),
     ...(schema && { schema }),
     species: (schema?.species ?? species).map((name) => ({
       name,

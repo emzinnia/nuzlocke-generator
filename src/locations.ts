@@ -1,4 +1,5 @@
 import { wallpapers, styles, validStyle, type BoxStyle } from "./box.ts";
+import { partyDialog } from "./party-dialog.ts";
 import { rosterDrag } from "./roster-drag.ts";
 import { memberPosition } from "./positions.ts";
 import { sheetControls } from "./sheet-controls.ts";
@@ -18,6 +19,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   const picker = document.querySelector<HTMLElement>("#picker")!;
   const addBox = document.querySelector<HTMLButtonElement>("#add-box")!;
   const sheet = sheetControls(picker, reorder);
+  const party = partyDialog(client);
   const select = document.querySelector<HTMLSelectElement>("#slot")!;
   const form = document.querySelector<HTMLFormElement>("#box-form")!;
   const background = form.querySelector<HTMLSelectElement>("#box-background")!;
@@ -61,7 +63,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   let run: Run, member: Member;
 
   function move(destination: string, source = member, base = source.versions.slot) {
-    if (destination === "party" && !openPartySlot(run.members)) return false;
+    if (destination === "party" && !openPartySlot(run.members, run.partySize)) return false;
     return client().change({
       id: crypto.randomUUID(),
       runId: run.id,
@@ -273,12 +275,14 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     }
     const previous = run;
     run = next;
+    party.show(run);
     member = selected;
     addBox.disabled = run.boxes.length >= maxBoxes;
     // Keep selection, drag targets and folded boxes intact across ordinary edits.
     if (
       previous?.id !== run.id ||
       previous.deleted !== run.deleted ||
+      previous.partySize !== run.partySize ||
       locationsChanged ||
       (previous.boxes !== run.boxes &&
         JSON.stringify(previous.boxes) !== JSON.stringify(run.boxes))
@@ -301,7 +305,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
         const row = document.createElement("details");
         row.open = !folded.has(id);
         row.dataset.location = id;
-        if (id === "party" && !openPartySlot(run.members)) row.classList.add("full");
+        if (id === "party" && !openPartySlot(run.members, run.partySize)) row.classList.add("full");
         row.setAttribute("role", "group");
         row.setAttribute("aria-label", name);
         row.classList.toggle("empty", !members.length);
@@ -320,6 +324,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
           types.dataset.tooltip = "Team types";
           types.setAttribute("aria-label", "Team types");
           types.setAttribute("aria-haspopup", "dialog");
+          if (!run.deleted) summary.append(party.trigger(members.length));
           summary.append(types);
         }
         if (id !== "party" && !run.deleted) {
@@ -361,11 +366,11 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
       picker.dataset.selection = member.id + locationOf(member);
       buttons.get(member.id)!.closest("details")!.open = true;
     }
-    const full = !member.slot && !openPartySlot(run.members);
-    const party = select.options[0];
-    if (party.disabled !== full) {
-      party.disabled = full;
-      party.text = full ? "Party (full)" : "Party";
+    const full = !member.slot && !openPartySlot(run.members, run.partySize);
+    const option = select.options[0];
+    if (option.disabled !== full) {
+      option.disabled = full;
+      option.text = full ? "Party (full)" : "Party";
     }
     select.value = locationOf(member);
   }

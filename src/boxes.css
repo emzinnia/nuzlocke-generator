@@ -202,7 +202,7 @@
   min-height: 50px;
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
-/* A full party always keeps its six positions. Storage shares the row in wide panels. */
+/* Parties wrap after six places. Storage shares the row in wide panels. */
 @container roster (min-width: 360px) {
   /* One cell the size of the button, so the sprite scales within it instead of
      the row growing to the sprite's own height and spilling past the outline. */

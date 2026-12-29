@@ -101,7 +101,8 @@ test("damaged and unusual runs still convert to something valid", () => {
     const file = convertV1(JSON.stringify(state), readV1).runs[0].file;
     assert.equal(importRun(file).copy.members.length, run.change.copy.members.length);
   }
-  assert.equal(read(cases[2]).runs[0].boxed, 3);
+  assert.equal(read(cases[2]).runs[0].boxed, 0);
+  assert.equal(read(cases[2]).runs[0].change.partySize, 9);
   assert.equal(read(cases[4]).runs[0].game, "Unbound");
   for (const text of ["", "{", "[]", "4", "{}", '{"hello":1}', '{"pokemon":[{"species":"Pid'])
     assert.throws(() => readV1(text), /isn’t/);

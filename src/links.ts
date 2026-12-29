@@ -1,6 +1,7 @@
 // Soul Link compares two runs. Nothing here writes to either one, so a pair is
 // always up to date: undo a death and its prompt goes away on both sides.
 import { guideLog, journeyFor } from "./journey.ts";
+import { partyLimit } from "./utils/pokemon.ts";
 import { bench } from "./bench.ts";
 import { carriedOver, caughtArea } from "./areas.ts";
 import { isChamps, isDead } from "./box.ts";
@@ -119,7 +120,7 @@ export function withPartnerNames(run: Run, other?: Run): Run {
 }
 // The party of the other run, in the same columns as the partners in this one.
 export function partyBeside(run: Run, other: Run) {
-  const columns: (Member | undefined)[] = Array(6).fill(undefined);
+  const columns: (Member | undefined)[] = Array(Math.max(partyLimit(run), partyLimit(other))).fill(undefined);
   const placed = new Set<string>();
   for (const m of run.members) {
     const partner = m.slot ? partnerOf(run, m, other) : undefined;
@@ -145,7 +146,7 @@ export function duoRows(run: Run, other: Run): Row[] {
   const seen = (m?: Member) => (m && !m.details?.hidden ? m : undefined);
   const [...columns] = partyBeside(run, other);
   // Beside a full party, someone still alive takes the place of a loss.
-  for (const extra of columns.splice(6)) {
+  for (const extra of columns.splice(Math.max(partyLimit(run), partyLimit(other)))) {
     const lost = columns.findIndex((m) => m && fallen(other, m));
     if (lost >= 0) columns[lost] = extra;
   }

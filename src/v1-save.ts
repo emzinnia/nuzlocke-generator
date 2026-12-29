@@ -13,7 +13,7 @@ import { classicRules, type Rules } from "./rulesets.ts";
 import { maxBoxes } from "./save.ts";
 import { ownIcon, pictureName, validPicture, writePictures, type Picture } from "./pictures.ts";
 import { multilineTrainer, trainerFields, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
-import { cut, maxLevel, maxName, maxRoster, partySize, searchKey } from "./utils/pokemon.ts";
+import { cut, maxLevel, maxName, maxRoster, maxPartySize, partySize, searchKey } from "./utils/pokemon.ts";
 
 // Reads nuzlocke.json from the original generator. A backup holds the open run and every
 // other saved one. Each becomes its own run, with notes on whatever changed or didn't fit.
@@ -333,7 +333,7 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
       seen.add(kind);
     });
     const { from, id, species, level, status } = source;
-    const place = status === "Team" && slot < partySize ? ++slot : 0;
+    const place = status === "Team" && slot < maxPartySize ? ++slot : 0;
     if (status === "Team" && !place) overflow.push(source.name);
     const box = place ? undefined : byStatus.get(status);
     const cause = clean(from.causeOfDeath, maxCause);
@@ -378,7 +378,7 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
       ...(Object.keys(details).length && { details }),
     };
   });
-  if (overflow.length) notes.push(`A party holds six, so ${listed(overflow)} moved to ${boxes[0].name}.`);
+  if (overflow.length) notes.push(`A party holds up to ${maxPartySize}, so ${listed(overflow)} moved to ${boxes[0].name}.`);
   if (unlogged) notes.push(unlogged === 1 ? "1 catch had no met level, so its area still looks open in the timeline." : unlogged + " catches had no met level, so their areas still look open in the timeline.");
   for (const [text, count] of warnings) notes.push(text + " (" + plural(count, "Pokémon", "Pokémon") + ").");
 
@@ -443,6 +443,7 @@ export function convert(state: Fields, badgeNote = "Badge from your v1 save"): C
     ...choice,
     ...(rules && { rules }),
     ...(Object.keys(trainer).length && { trainer }),
+    ...(slot > partySize && { partySize: slot }),
     copy: { members, boxes, journal: entries, activity: [] },
   };
   if (!validChange(change)) throw Error("Something in this run isn’t valid, so it was left alone.");

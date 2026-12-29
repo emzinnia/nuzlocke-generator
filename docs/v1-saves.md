@@ -7,7 +7,7 @@ In the original generator, select **Export Data** and download `nuzlocke.json`. 
 | From v1 | Here |
 | --- | --- |
 | Game and custom name | The same game, or a custom game based on it. **None** and unknown games become a custom game with every Pokémon. |
-| Team, Boxed, Dead, Champs and other boxes | Party and boxes in the same order, with backgrounds. A seventh team member moves to the first box. A status without a box gets one. |
+| Team, Boxed, Dead, Champs and other boxes | Party and boxes in the same order, with backgrounds. Parties above six expand to fit up to 30. The preview lists any additional teammates who move to the first box. A status without a box gets one. |
 | Pokémon | Level, nickname, form, gender, ability, nature, item, ball, moves, met details, notes, flags, stats, IVs and EVs. Types are recorded only where you changed them. |
 | Links | The partner's name, in **Linked to** |
 | Causes of death | The log, in the order they died |

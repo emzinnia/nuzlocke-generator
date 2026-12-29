@@ -114,6 +114,7 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 }
 .winners {
   display: flex;
+  flex-wrap: wrap;
   width: 287px;
   margin-left: auto;
   flex: none;

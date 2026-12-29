@@ -1,6 +1,6 @@
 import { artFor } from "./appearance.ts";
 import type { Run } from "./run.ts";
-import { maxRoster, openPartySlot, partyMembers } from "./utils/pokemon.ts";
+import { maxRoster, openPartySlot, partyLimit, partyMembers } from "./utils/pokemon.ts";
 import type { Pasted } from "./showdown.ts";
 import "./showdown-dialog.css";
 
@@ -56,7 +56,7 @@ export function showdownDialog(host: {
     );
     submit.disabled = !found.length;
     submit.textContent = found.length ? `Add ${found.length} Pokémon` : "Add Pokémon";
-    const open = 6 - partyMembers(run.members).length;
+    const open = partyLimit(run) - partyMembers(run.members).length;
     spill.hidden = destination.value !== "party" || found.length <= open;
   }
   text.oninput = destination.onchange = refresh;
@@ -70,7 +70,7 @@ export function showdownDialog(host: {
     const chosen = choice.querySelector("select")!.value;
     choice.close();
     const party = new Option("Party", "party");
-    party.disabled = !openPartySlot(run.members);
+    party.disabled = !openPartySlot(run.members, run.partySize);
     destination.replaceChildren(party, ...run.boxes.map((box) => new Option(box.name, box.id)));
     destination.value = chosen || run.boxes[0].id;
     text.value = "";

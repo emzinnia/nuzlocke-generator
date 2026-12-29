@@ -61,9 +61,10 @@ async function portrait(run: Run, revision: number) {
   const art = strip ? 260 : 300;
   const top = strip ? 44 : 80;
   const pitch = strip ? 430 : 490;
+  const height = 1080 + pitch * Math.max(0, Math.ceil((party.at(-1)?.slot ?? 0) / 3) - 2);
   const regions: Region[] = [];
   const layers: Layer[] = [
-    { id: "paper", kind: "rect", x: 0, y: 0, width: 1440, height: 1080, fill: "#ffffff" },
+    { id: "paper", kind: "rect", x: 0, y: 0, width: 1440, height, fill: "#ffffff" },
   ];
   for (const [index, member] of party.entries()) {
     const image = pictures[index];
@@ -136,8 +137,8 @@ async function portrait(run: Run, revision: number) {
       align: "center",
       fill: "#737881",
     });
-  if (strip) await benchStrip(layers, regions, images, groups);
-  const scene: Scene = { revision, width: 1440, height: 1080, images, layers };
+  if (strip) await benchStrip(layers, regions, images, groups, height - 120);
+  const scene: Scene = { revision, width: 1440, height, images, layers };
   return { scene, regions };
 }
 
@@ -147,8 +148,8 @@ async function benchStrip(
   regions: Region[],
   images: Record<string, Source>,
   list: ReturnType<typeof benchGroups>,
+  y: number,
 ) {
-  const y = 960;
   const step = 58;
   const label = "26px Arial";
   function shorten(name: string, limit: number) {
@@ -344,7 +345,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
           visibleParty(members),
           run.journal,
           theme.sections?.some((name) => name === "boxes" || name === "fallen" || name === "record") && [run.boxes, run.members],
-          duo && [duo.mine, duo.name, duo.run.title, duo.run.game, duo.run.customGame, duo.run.members, duo.run.journal, duo.run.boxes],
+          duo && [run.partySize, duo.run.partySize, duo.mine, duo.name, duo.run.title, duo.run.game, duo.run.customGame, duo.run.members, duo.run.journal, duo.run.boxes],
           // A link set on any Pokémon can pair two in the image.
           duo && run.members.map((m) => [m.id, m.details?.linkedId]),
         ]);

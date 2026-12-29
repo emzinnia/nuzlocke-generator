@@ -3,10 +3,11 @@ import { validStyle, type Box } from "./box.ts";
 import { isGame, validCustomGame, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { validDetails, type Details } from "./profile.ts";
-import { maxName, maxLevel, wellFormed } from "./utils/pokemon.ts";
+import { isPartySize, maxName, maxLevel, maxPartySize, partyLimit, partySize, wellFormed } from "./utils/pokemon.ts";
 import { validEntry, validJournal, type Entry } from "./journey.ts";
 // Portable snapshots contain gameplay data, never sync IDs, receipts or pending changes.
 export type Save = {
+  partySize?: number;
   title: string;
   journal?: Entry[];
   customGame?: CustomGame;
@@ -26,8 +27,9 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 16;
-// Seven byte values are reserved for the first box and party positions.
+export const schema = 17;
+// Schemas through 16 fit six positions and all 250 boxes in one byte.
+// Schema 17 uses a 16-bit location, leaving the first 30 places for the party.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
 const magic = 0x4e5a4c4b; // NZLK
@@ -90,6 +92,7 @@ function checkFields(
   if (save.rules !== undefined) requireValid(save.boxes && validRules(save.rules));
   const boxIds = save.boxes && new Set(save.boxes.map((box) => box.id));
   const ids = new Set<string>();
+  if (save.partySize !== undefined) requireValid(save.boxes && isPartySize(save.partySize));
   let occupied = 0;
   for (const m of save.members) {
     requireValid(
@@ -103,7 +106,7 @@ function checkFields(
         (m.details === undefined || (extended && validDetails(m.details))) &&
         Number.isInteger(m.slot) &&
         m.slot >= 0 &&
-        m.slot <= 6 &&
+        m.slot <= partyLimit(save) &&
         (m.box === undefined || (m.slot === 0 && m.box !== "0" && boxIds?.has(m.box))) &&
         (!m.slot || !(occupied & (1 << m.slot))),
     );
@@ -187,7 +190,11 @@ const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
 // Readers up to version 14 refuse a trainer with these, and reworded rules.
 const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints", "pictures", "types", "moveTypes"] as const).some((key) => save.trainer![key]);
 const hasTeams = (save: Save) => !!save.journal?.some((e) => e.team);
+// A past win or wipe can outlive a change back to the standard six.
+const wide = (save: Save) => save.partySize !== undefined ||
+  !!save.journal?.some((e) => (e.team?.length ?? 0) > partySize || (e.deaths?.length ?? 0) > partySize);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (wide(save)) return 17;
   if (hasTeams(save)) return 16;
   if (newest(save)) return 15;
   if (strictElsewhere(save)) return 14;
@@ -211,9 +218,10 @@ export function encodeSave(save: Save) {
   const strings = [save.title];
   if (save.game !== undefined) strings.push(save.game);
   const boxes = new Map<string, number>();
+  const offsetBox = wide(save) ? maxPartySize : partySize;
   save.boxes?.forEach(({ id, name }, index) => {
     strings.push(id, name);
-    boxes.set(id, index + 6);
+    boxes.set(id, index + offsetBox);
   });
   const members = save.members.every(canonical);
   const events = save.activity.every(canonical);
@@ -237,6 +245,7 @@ export function encodeSave(save: Save) {
     strings.push(
       JSON.stringify({
         details,
+        partySize: save.partySize,
         journal: save.journal,
         customGame: save.customGame,
         strict: save.strict,
@@ -249,7 +258,7 @@ export function encodeSave(save: Save) {
   const ids = (members ? save.members.length : 0) + (events ? save.activity.length : 0);
   const bytes = utf8.encode(strings.join("\0"));
   const out = new Uint8Array(
-    header + (save.boxes ? 1 : 0) + save.members.length * 2 + 16 * ids + bytes.length,
+    header + (save.boxes ? 1 : 0) + save.members.length * (version >= 17 ? 3 : 2) + 16 * ids + bytes.length,
   );
   requireValid(out.length <= maxBytes);
   const view = new DataView(out.buffer);
@@ -262,7 +271,11 @@ export function encodeSave(save: Save) {
   if (save.boxes) out[offset++] = save.boxes.length;
   for (const m of save.members) {
     out[offset++] = m.level;
-    out[offset++] = m.box ? boxes.get(m.box)! : m.slot;
+    const location = m.box ? boxes.get(m.box)! : m.slot;
+    if (version >= 17) {
+      view.setUint16(offset, location, true);
+      offset += 2;
+    } else out[offset++] = location;
   }
   if (members) for (const m of save.members) offset = writeId(out, offset, m.id);
   if (events) for (const e of save.activity) offset = writeId(out, offset, e.id);
@@ -290,7 +303,8 @@ export function decodeSave(bytes: Uint8Array): Save {
   const boxCount = version >= 3 ? bytes[header] : 0;
   if (version >= 3) requireValid(boxCount > 0 && boxCount <= maxBoxes);
   const records = header + (boxCount ? 1 : 0);
-  const idPos = records + count * 2;
+  const offsetBox = version >= 17 ? maxPartySize : partySize;
+  const idPos = records + count * (version >= 17 ? 3 : 2);
   const ids = (m & packed ? count : 0) + (a & packed ? events : 0);
   requireValid(idPos + ids * 16 < bytes.length);
   const metadata = version === 1 ? 1 : 2 + boxCount * 2;
@@ -314,21 +328,23 @@ export function decodeSave(bytes: Uint8Array): Save {
   }
   for (let i = 0; i < count; i++) {
     const level = bytes[offset++];
-    const location = bytes[offset++];
-    requireValid(location <= 6 || location - 6 < boxCount);
+    const location = version >= 17 ? view.getUint16(offset, true) : bytes[offset];
+    offset += version >= 17 ? 2 : 1;
+    requireValid(location <= offsetBox || location - offsetBox < boxCount);
     save.members.push({
       id: id(m),
       species: fields[k++],
       name: fields[k++],
       level,
-      slot: location <= 6 ? location : 0,
+      slot: location <= offsetBox ? location : 0,
     });
-    if (location > 6) save.members[i].box = save.boxes![location - 6].id;
+    if (location > offsetBox) save.members[i].box = save.boxes![location - offsetBox].id;
   }
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 16) === hasTeams(save));
+  requireValid((version === 17) === wide(save));
+  requireValid(version >= 17 || (version === 16) === hasTeams(save));
   requireValid(version >= 16 || (version === 15) === newest(save));
   requireValid(version >= 15 || (version === 14) === strictElsewhere(save));
   requireValid(version >= 14 || (version === 13) === beyondRed(save));
@@ -360,6 +376,7 @@ function decodeTail(save: Save, version: number, json: string) {
         : extra.strict === undefined || ((version === 13 || version >= 15) && extra.strict === true),
     );
     if (extra.strict) save.strict = true;
+    if (extra.partySize !== undefined) save.partySize = extra.partySize;
     if (version < 12) requireValid((version === 11) === (extra.trainer !== undefined));
     if (extra.trainer !== undefined) save.trainer = extra.trainer;
     if (version < 11) requireValid((version === 10) === (extra.boxStyles !== undefined));

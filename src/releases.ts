@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.141",
+    notes: [
+      "Click the count next to Party to set its size from 1 to 30. If you make it smaller, choose where the extra Pokémon go. Undo brings the whole team back.",
+      "New catches, shared runs and team images use your party size. Importing a v1 team larger than six keeps up to 30 Pokémon together.",
+    ],
+  },
+  {
     version: "2.0.0-beta.140",
     notes: [
       "Catch details fill in the ability when a Pokémon has only one in your game. In strict mode, choose from its available abilities with a tap.",

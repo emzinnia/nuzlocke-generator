@@ -1,3 +1,4 @@
+import { canResize, resized, validResize, type Resize } from "./party.ts";
 import { duplicate, canOrder, order, remove } from "./roster-actions.ts";
 import { applyUpdate, updateConflicts, validUpdate, type Update } from "./update.ts";
 import { strictIssue, supportsStrict } from "./game-schema.ts";
@@ -20,7 +21,7 @@ import {
 import { moveBase, validMoves, type MoveValues } from "./moves.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { maxBoxes, validBoxes, validBoxName } from "./save.ts";
-import { maxRoster, validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
+import { isPartySize, partySize, maxRoster, validName, isLevel, isSlot, openPartySlot } from "./utils/pokemon.ts";
 import { gameTitle, isGame, validCustomGame, type Game, type CustomGame } from "./games.ts";
 import { validRules, type Rules } from "./rulesets.ts";
 import { classic, isTheme, type Theme } from "./themes/theme.ts";
@@ -40,6 +41,7 @@ import {
 export { maxRoster };
 
 export type Create = {
+  partySize?: number;
   action: "create";
   id: string;
   title: string;
@@ -61,6 +63,7 @@ export type Create = {
 };
 export type Change =
   | Edit
+  | Resize
   | Reverse
   | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
   | { action: "log"; id: string; runId: string; entry: Entry; name?: string; details?: Details }
@@ -157,6 +160,7 @@ export function validChange(change: Change) {
   )
     return false;
   if (change.action === "create") {
+    if (change.partySize !== undefined && !isPartySize(change.partySize)) return false;
     if (change.trainer !== undefined && !validTrainer(change.trainer)) return false;
     if (change.rules !== undefined && !validRules(change.rules)) return false;
     if (!validTitle(change.title) || (change.game !== undefined && !isGame(change.game)))
@@ -176,7 +180,7 @@ export function validChange(change: Change) {
     const slots = new Set<number>();
     const ids = new Set<string>();
     for (const [i, m] of members.entries()) {
-      if (!m || !isSlot(m.slot) || (m.slot && slots.has(m.slot))) return false;
+      if (!m || !isSlot(m.slot, change.partySize) || (m.slot && slots.has(m.slot))) return false;
       if (m.box !== undefined && (m.slot || m.box === "0" || !boxes?.some((b) => b.id === m.box)))
         return false;
       if (m.details !== undefined && !validDetails(m.details)) return false;
@@ -193,7 +197,7 @@ export function validChange(change: Change) {
       if (ids.has(id)) return false;
       ids.add(id);
       slots.add(m.slot);
-      for (const field of ["name", "level", "slot"] as const) {
+      for (const field of ["name", "level"] as const) {
         if (!valid({ id: change.id, member: id, field, value: m[field], base: "" })) return false;
       }
     }
@@ -215,6 +219,7 @@ export function validChange(change: Change) {
       versions.every((id) => id === "" || uuid(id))
     );
   }
+  if (change.action === "partySize") return validResize(change);
   if (change.action === "update") return validUpdate(change);
   if (change.action === "duplicate") return isUUID(change.id) && memberId(change.member);
   if (change.action === "remove" || change.action === "order") {
@@ -273,6 +278,7 @@ export function validChange(change: Change) {
 export function createRun(change: Create): Run {
   const run = initial();
   run.id = change.id;
+  if (change.partySize && change.partySize !== partySize) run.partySize = change.partySize;
   run.title = change.title;
   run.game = change.game ?? "red";
   if (change.strict) run.strict = true;
@@ -361,6 +367,7 @@ export function conflicts(run: Run, change: Change) {
         return run.boxes.length >= maxBoxes || run.boxes.some((b) => b.id === change.id);
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
+    if (change.action === "partySize") return !canResize(run, change);
     if (change.action === "update") return updateConflicts(run, change);
     if (change.action === "duplicate")
       return run.members.length >= maxRoster || !memberById(run, change.member) || !!memberById(run, change.id);
@@ -398,6 +405,8 @@ export function changedRun(current: Run, change: Change): Run {
       run.journal = structuredClone(current.journal);
   } else if (change.action === "reverse") {
     return reversed(current, change.patch) ?? run;
+  } else if (change.action === "partySize") {
+    return resized(current, change);
   } else if (change.action === "update") {
     return applyUpdate(current, change);
   } else if (change.action === "add" || change.action === "duplicate") {
@@ -427,7 +436,7 @@ export function changedRun(current: Run, change: Change): Run {
   return run;
 }
 
-function applyChange(run: Run, change: Exclude<Change, Reverse | Update>) {
+function applyChange(run: Run, change: Exclude<Change, Reverse | Resize | Update>) {
   if (!("action" in change)) return apply(run, change);
   if (change.action === "moves") {
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])
@@ -451,7 +460,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse | Update>) {
         species,
         name: change.name ?? species,
         level: e.level!,
-        slot: openPartySlot(run.members),
+        slot: openPartySlot(run.members, run.partySize),
         ...((form || change.details) && { details: { ...change.details, ...(form && { form }) } }),
         versions: { name: "", species: "", level: "", slot: "" },
       });
@@ -481,7 +490,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse | Update>) {
     if (memberById(run, change.id)) return;
     const { id, species, destination } = change;
     // A concurrent addition can claim the last party slot. Keep both catches.
-    const slot = destination === "party" ? openPartySlot(run.members) : 0;
+    const slot = destination === "party" ? openPartySlot(run.members, run.partySize) : 0;
     const box = run.boxes.find((b) => b.id === destination)?.id ?? "0";
     run.members.push({
       id,

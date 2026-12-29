@@ -570,6 +570,33 @@
       </form>
       <p id="areas-error" role="alert"></p>
     </dialog>
+    <dialog id="party-dialog" aria-labelledby="party-title">
+      <div class="bar">
+        <h2 id="party-title">Party size</h2>
+        <button type="button" aria-label="Close" class="close" data-tooltip></button>
+      </div>
+      <form>
+        <div class="party-limit">
+          <label for="party-limit">Maximum Pokémon</label>
+          <div>
+            <button type="button" aria-label="Decrease party size">−</button>
+            <input id="party-limit" type="number" inputmode="numeric" min="1" step="1" required autofocus />
+            <button type="button" aria-label="Increase party size">+</button>
+          </div>
+        </div>
+        <div class="party-presets" role="group" aria-label="Party sizes"></div>
+        <p id="party-help">The default is 6. New catches go to the first box when the party is full.</p>
+        <div id="party-overflow" hidden>
+          <label>Move to<select></select></label>
+          <ul></ul>
+        </div>
+        <output aria-live="polite"></output>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="team-types-dialog" aria-labelledby="team-types-title">
       <div class="bar">
         <h2 id="team-types-title">Team types</h2>

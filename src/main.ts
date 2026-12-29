@@ -432,7 +432,7 @@ function shelve(by: 1 | -1) {
   if (!member) return;
   const places = ["party", ...view.run.boxes.map((b) => b.id)];
   const to = places[places.indexOf(locationOf(member)) + by];
-  if (!to || (to === "party" && !openPartySlot(view.run.members))) return;
+  if (!to || (to === "party" && !openPartySlot(view.run.members, view.run.partySize))) return;
   client.change({ id: crypto.randomUUID(), runId: view.run.id, field: "slot", member: member.id, value: to === "0" ? 0 : to, base: member.versions.slot });
   roster.showInBoxes(member.id);
 }

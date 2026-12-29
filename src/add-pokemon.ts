@@ -203,7 +203,7 @@ export function addPokemon(
   dialog.querySelector("button")!.onclick = () => dialog.close();
   let previous = "";
   function destinations(run: Run) {
-    const full = !openPartySlot(run.members);
+    const full = !openPartySlot(run.members, run.partySize);
     const signature = JSON.stringify([full, run.boxes]);
     if (dialog.open && signature === previous) return;
     previous = signature;

@@ -6,6 +6,7 @@ import { partyMembers } from "../utils/pokemon.ts";
 import { benchGroups } from "../bench.ts";
 import { benchIcons, prepareIcon } from "../bench-icons.ts";
 import { cardData, classic, fonts, isRetro, type Theme, type CardField } from "./theme.ts";
+import { duoRows } from "../links.ts";
 import { duoColors, duoMarkup, type Duo } from "./soul-link.ts";
 import { sectionMarkup } from "./sections.ts";
 import { moveTypeFor, typesFor } from "../custom-types.ts";
@@ -194,10 +195,11 @@ const variables = (t: Theme) =>
   `--background:${t.background};--card:${t.card};--ink:${t.ink};--accent:${t.accent};--font:${fonts[t.font]};--gap:${t.gap}px;--radius:${t.radius}px;--width:${t.width}px;--height:${t.height}px;--header:${t.header};--header-ink:${controlColors(t.header!).ink}`;
 async function duoImage(run: Run, t: Theme, duo: Duo) {
   const [black, white] = duoColors(t);
-  t = { ...t, width: 1440, height: 1080 };
+  const height = 1080 + Math.max(0, duoRows(run, duo.run).length - 6) * 150;
+  t = { ...t, width: 1440, height };
   const preset = `@layer preset { .result{${variables(t)};--black:${black};--white:${white}} ${styles}${duoStyles}}`;
   const face = t.font === "Pixel" ? await pixelFont() : "";
-  return svgImage(await duoMarkup(run, duo, t, embed), face + preset, t.css, 1440, 1080);
+  return svgImage(await duoMarkup(run, duo, t, embed), face + preset, t.css, 1440, height);
 }
 async function resultImage(run: Run, theme: Theme) {
   const t = { ...classic, ...theme };
@@ -227,7 +229,7 @@ async function resultImage(run: Run, theme: Theme) {
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
   const { about, above, below } = await sectionMarkup(run, t, embed);
   const aside = !!about && beside(t);
-  const framed = !!(about || above || below);
+  const framed = !!(about || above || below) || (party.at(-1)?.slot ?? 0) > 6;
   const expanded = cards.some((c) => c.expanded);
   const tall = expanded || framed;
   const preset =

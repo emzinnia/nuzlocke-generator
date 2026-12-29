@@ -195,7 +195,7 @@ export function soulLink(options: {
   function possible(run: Run, prompt: Prompt) {
     if (prompt.kind === "types") return false;
     if (prompt.kind === "loss") return canBury(run);
-    if (prompt.kind === "party") return !!openPartySlot(run.members);
+    if (prompt.kind === "party") return !!openPartySlot(run.members, run.partySize);
     return run.boxes.some(storage) || run.boxes.length < maxBoxes;
   }
   // Do what a prompt asks, after checking that it still holds.

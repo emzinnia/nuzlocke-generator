@@ -7,7 +7,7 @@ import { isDetail, validDetails, type DetailKey, type Details } from "./profile.
 import { apply, isUUID, record, valid, type Run } from "./run.ts";
 import { maxBoxes } from "./save.ts";
 import { validTrainerField, type TrainerKey } from "./trainer.ts";
-import { isLevel, isSlot, maxRoster, validName } from "./utils/pokemon.ts";
+import { isLevel, isSlot, maxPartySize, maxRoster, partyLimit, validName } from "./utils/pokemon.ts";
 
 // Many changes to a run as one edit, so they apply, conflict and undo together.
 type Values = Partial<Record<DetailKey, string>> & {
@@ -62,7 +62,7 @@ export function validUpdate(change: Update) {
       );
     }) &&
     added.every((m) =>
-      isUUID(m.id) && validName(m.species) && validName(m.name) && isLevel(m.level) && isSlot(m.slot) &&
+      isUUID(m.id) && validName(m.species) && validName(m.name) && isLevel(m.level) && isSlot(m.slot, maxPartySize) &&
       (m.box === undefined || (!m.slot && isUUID(m.box))) &&
       (m.details === undefined || (validDetails(m.details) && !m.details.linkedId)),
     ) &&
@@ -158,7 +158,7 @@ export function updateConflicts(run: Run, change: Update) {
   const next = applyUpdate(run, change);
   const known = new Set(next.boxes.map((b) => b.id));
   const slots = next.members.map((m) => m.slot).filter(Boolean);
-  if (new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
+  if (slots.some((slot) => slot > partyLimit(next)) || new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
   if (!entries.length && !change.catches?.length && !change.teams?.length) return false;
   for (const { win, team } of change.teams ?? []) {
     const entry = run.journal?.find((e) => e.id === win);

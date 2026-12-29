@@ -2,7 +2,7 @@ import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import type { Change } from "./library.ts";
 import type { Run } from "./run.ts";
 import { validJournal } from "./journey.ts";
-import { maxRoster } from "./utils/pokemon.ts";
+import { maxRoster, partyLimit } from "./utils/pokemon.ts";
 import { maxBoxes } from "./save.ts";
 
 // A reversal carries only touched fields, never a replacement run. Missing
@@ -84,6 +84,9 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     else if (memberById(before, edit.member)?.slot) {
       for (const m of before.members) if (m.slot) member(m.id);
     } else position("members", edit.member);
+  } else if ("action" in edit && edit.action === "partySize") {
+    properties(after, before, ["partySize", "partyVersion"]);
+    for (const m of before.members) if (m.slot) member(m.id);
   } else if ("action" in edit && edit.action === "update") {
     // Boxes come back before the Pokémon in them, and entries after theirs.
     for (const b of edit.boxes ?? []) row("boxes", b.id);
@@ -182,6 +185,7 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
       if (next[section] === run[section]) next[section] = { ...run[section] };
       target = next[section]!;
     }
+    if (key === "partySize") structural = true;
     if (!key || !equal(Reflect.get(target, key), from)) return;
     if (to === null) Reflect.deleteProperty(target, key);
     else Reflect.set(target, key, structuredClone(to));
@@ -198,7 +202,7 @@ export function reversed(run: Run, patch: Patch): Run | undefined {
     if (next.boxes.length > maxBoxes || next.members.length > maxRoster) return;
     for (const m of next.members) {
       if (m.box && !boxes.has(m.box)) return;
-      if (m.slot && slots.has(m.slot)) return;
+      if (m.slot > partyLimit(next) || m.slot && slots.has(m.slot)) return;
       if (m.slot) slots.add(m.slot);
     }
     if (next.journal && !validJournal(next.journal, new Set(next.members.map((m) => m.id)))) return;

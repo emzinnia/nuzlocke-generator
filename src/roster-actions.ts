@@ -49,7 +49,7 @@ export function duplicate(run: Run, source: string, id: string) {
     species,
     name,
     level,
-    slot: slot ? openPartySlot(run.members) : 0,
+    slot: slot ? openPartySlot(run.members, run.partySize) : 0,
     ...(box && { box }),
     ...(Object.keys(copied).length && { details: copied }),
     versions: { name: "", level: "", slot: "", species: "" },

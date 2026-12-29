@@ -22,7 +22,7 @@ import { loadMinds, mindFor, type Mind } from "./battle/ai.ts";
 import { loadEngine } from "./battle/engine.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
 import { ally, planFor } from "./battle/team.ts";
-import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
+import { partyLimit, partyMembers, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
@@ -34,14 +34,14 @@ export function chart(gen: unknown) {
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9) throw new ApiError("Expected generation 1–9.", 422);
   return typeChart(gen as Gen);
 }
-// Type matchups for the party, or for up to six other members. Reads only.
+// Type matchups for the party, or a proposed lineup within the run’s limit. Reads only.
 export function types(run: Run, input: unknown = {}) {
   object(input, ["party", "abilities"]);
   const { party, abilities = true } = input;
   if (typeof abilities !== "boolean") throw new ApiError("Abilities is true or false.", 422);
   if (party === undefined) return teamTypes(run, undefined, abilities);
-  if (!Array.isArray(party) || party.length > 6 || new Set(party).size !== party.length)
-    throw new ApiError("Expected up to six unique member IDs.", 422);
+  if (!Array.isArray(party) || party.length > partyLimit(run) || new Set(party).size !== party.length)
+    throw new ApiError(`Expected up to ${partyLimit(run)} unique member IDs.`, 422);
   const members = party.map((id) => {
     const member = run.members.find((m) => m.id === id);
     if (!member) throw new ApiError("Unknown party member.", 404);
@@ -163,9 +163,9 @@ export function analysis(run: Run, input: unknown) {
   }
   if (
     party !== undefined &&
-    (!Array.isArray(party) || party.length > 6 || new Set(party).size !== party.length)
+    (!Array.isArray(party) || party.length > partyLimit(run) || new Set(party).size !== party.length)
   )
-    throw new ApiError("Expected up to six unique member IDs.");
+    throw new ApiError(`Expected up to ${partyLimit(run)} unique member IDs.`);
   const team = (
     party === undefined
       ? partyMembers(run.members)

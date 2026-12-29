@@ -67,6 +67,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     list: () => request(paths.list),
     get: (id) => request(path(paths.get, id)),
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),
+    // {action: "partySize", size, boxId?} moves any overflow to the named box in one edit.
     command: (run, input, key = crypto.randomUUID()) =>
       request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),

@@ -2,7 +2,7 @@ import data from "../data/generated/journeys.json" with { type: "json" };
 import { familyRoot } from "./evolutions.ts";
 import type { Game } from "./games.ts";
 import type { Run } from "./run.ts";
-import { partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
+import { maxPartySize, partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
 
 type Party = [species: string, level: number][];
 // Branches in the route. "any" paths can be done in any order, "either" paths both lead on, and
@@ -176,7 +176,7 @@ export const validCause = (value: unknown) =>
   typeof value === "string" && value === value.trim() && clean(value, maxCause);
 
 export function validTeam(team: Winner[]) {
-  return Array.isArray(team) && team.length > 0 && team.length <= 6 &&
+  return Array.isArray(team) && team.length > 0 && team.length <= maxPartySize &&
     team.every((m) => m && typeof m === "object" && clean(m.member, 64) && validName(m.species) &&
       (m.form === undefined || clean(m.form, 120)) &&
       (m.gender === undefined || clean(m.gender, 120)) &&
@@ -217,7 +217,7 @@ export function validShape(e: Entry) {
       (e.kind === "death"
         ? e.deaths.length === 1 && e.opponent === undefined && e.note === undefined
         : e.opponent === undefined || clean(e.opponent, 60)) &&
-      e.deaths.length <= 6 &&
+      e.deaths.length <= maxPartySize &&
       new Set(e.deaths).size === e.deaths.length &&
       e.deaths.every((id) => clean(id, 64))
     );

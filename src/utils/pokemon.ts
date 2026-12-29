@@ -10,6 +10,13 @@ export function searchKey(text: string) {
 }
 
 export const partySize = 6;
+export const maxPartySize = 30;
+export function isPartySize(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= maxPartySize;
+}
+export function partyLimit(run: { partySize?: number }) {
+  return run.partySize ?? partySize;
+}
 export const maxRoster = 8192;
 
 // Shortens text without leaving half an emoji at the end, which no file can hold.
@@ -36,8 +43,8 @@ export function isLevel(value: unknown): value is number {
 }
 
 // Slot 0 is the box and can hold more than one Pokémon.
-export function isSlot(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= partySize;
+export function isSlot(value: unknown, limit = partySize): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= limit;
 }
 
 export function partyMembers<T extends { slot: number }>(members: readonly T[]) {
@@ -65,15 +72,15 @@ export function boxedMembers<T extends { slot: number; box?: string }>(members: 
   return boxes;
 }
 
-export function openPartySlot(members: readonly { slot: number }[]) {
-  // Only six positions can be occupied, even in a save with thousands of boxed catches.
+export function openPartySlot(members: readonly { slot: number }[], limit = partySize) {
+  // One bit per place. Even a full 30-member party fits in a 32-bit mask.
   let taken = 0;
   for (const { slot } of members) {
-    if (!slot || !isSlot(slot)) continue;
+    if (!slot || !isSlot(slot, limit)) continue;
     taken |= 1 << (slot - 1);
-    if (taken === (1 << partySize) - 1) return 0;
+    if (taken === (1 << limit) - 1) return 0;
   }
-  for (let i = 1; i <= partySize; i++) if (!(taken & (1 << (i - 1)))) return i;
+  for (let i = 1; i <= limit; i++) if (!(taken & (1 << (i - 1)))) return i;
   return 0;
 }
 

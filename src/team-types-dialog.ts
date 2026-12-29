@@ -3,7 +3,7 @@ import type { Member, Run } from "./run.ts";
 import { typeChart, type Gen } from "./battle/generations.ts";
 import { rosterGen } from "./games.ts";
 import type { Client } from "./sync.ts";
-import { partyMembers } from "./utils/pokemon.ts";
+import { partyLimit, partyMembers } from "./utils/pokemon.ts";
 import { tint } from "./utils/type-color.ts";
 import { candidates, swapMoves, teamTypes, weakSpots, type Row } from "./team-types.ts";
 
@@ -59,7 +59,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
     const rest = [...now, ...candidates(run)].filter((m) => !proposed.includes(m.id));
     boxes.replaceChildren(...rest.map((m) => chip(m, "Bring in", false)));
     if (!rest.length) boxes.append(el("small", "No one else is available."));
-    for (const button of boxes.querySelectorAll("button")) button.disabled = proposed.length >= 6;
+    for (const button of boxes.querySelectorAll("button")) button.disabled = proposed.length >= partyLimit(run);
 
     const spots = weakSpots(next).slice(0, 3);
     summary.textContent = !team.length
@@ -201,7 +201,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
       if (!dialog.open || next === run) return;
       if (next.id !== run.id || next.deleted) return dialog.close();
       const ids = (r: Run) => partyMembers(r.members).map((m) => m.id).join();
-      const moved = ids(run) !== ids(next);
+      const moved = ids(run) !== ids(next) || run.partySize !== next.partySize;
       run = next;
       if (moved) proposed = partyMembers(run.members).map((m) => m.id);
       else proposed = proposed.filter((id) => find(id));

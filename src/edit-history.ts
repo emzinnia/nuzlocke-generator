@@ -37,6 +37,8 @@ function describe(edit: Change) {
       return "member" in edit ? "delete Pokémon" : "delete box";
     case "order":
       return "member" in edit ? "reorder Pokémon" : "reorder boxes";
+    case "partySize":
+      return "change party size";
     case "update":
       return "update from a save";
     case "duplicate":
