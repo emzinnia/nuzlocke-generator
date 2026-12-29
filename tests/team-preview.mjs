@@ -366,8 +366,28 @@ test("Unova victories show leader portraits with the battle note and casualties 
   assert.equal(await history.locator(".event.death").count(), 0);
   assert.equal(await fights.first().locator(".casualty").count(), 0);
   assert.match(await fights.last().innerText(), /Lenora[\s\S]+Basic Badge[\s\S]+Close call[\s\S]+Patrat/);
+  await history.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+  for (const fight of await fights.all()) {
+    const team = fight.locator(".winners");
+    assert.deepEqual(await team.locator("img").evaluateAll(imgs => imgs.map(img => img.alt)), ["Oshawott", "Patrat"]);
+    const a = await team.boundingBox(), b = await fight.locator(".trainer").boundingBox();
+    assert.ok(a.x + a.width <= b.x + 1 && a.y < b.y + b.height);
+  }
+  assert.equal(await history.locator(".summary .badge:not(.unearned)").count(), 2);
   const portraits = await fights.locator(".trainer").evaluateAll(async (images) =>
     Promise.all(images.map(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; })));
   assert.deepEqual(portraits, [[256, 128], [256, 128]]);
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.command({ action: "style", style: {
+      design: "League", aside: "Top", title: true, sections: ["trainer", "badges"],
+      css: ".profile{height:175px;background:#15263a}",
+    } });
+  });
+  const banner = history.locator(".banner");
+  await banner.waitFor();
+  assert.equal(await banner.evaluate(async img => { await img.decode(); return img.naturalHeight; }), 175);
+  assert.equal(await p.evaluate(async () =>
+    (await createImageBitmap(await window.nuzlocke.v1.timelinePng())).width), 1440);
   assert.ok(await history.evaluate((el) => el.scrollWidth === el.clientWidth));
 });

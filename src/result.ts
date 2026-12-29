@@ -262,7 +262,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
   let historyKey = "";
   async function refresh(run: Run) {
     const key = JSON.stringify([run.id, run.title, run.game, run.customGame, run.trainer, run.members,
-      run.journal, run.boxes, run.style?.css.includes("--bw-")]);
+      run.journal, run.boxes, run.style]);
     if (key === historyKey) return;
     historyKey = key;
     try {

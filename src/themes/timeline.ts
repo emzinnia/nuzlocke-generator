@@ -6,7 +6,8 @@ import { fieldSprite } from "../profile-sprites.ts";
 import { redTrainerArt } from "../red/icons.ts";
 import { resultEvents, timelineGroups, type ResultEvent } from "../result-events.ts";
 import type { Run } from "../run.ts";
-import { embed, measure, pixelFont, svgImage } from "./portrait.ts";
+import { badges } from "./sections.ts";
+import { embed, measure, pixelFont, reportBanner, svgImage } from "./portrait.ts";
 import { xml } from "./xml.ts";
 import styles from "./timeline.css?raw";
 
@@ -76,9 +77,18 @@ export async function timelineImage(run: Run) {
     const title = e.opponent || e.step;
     const art = !run.customGame && await versus(run.game, title);
     const detail = join(e.opponent && e.step, e.badge && awardName(e.badge));
+    const team = await Promise.all((e.team ?? []).map(async ({ member, species, form, shiny, gender }) => {
+      const details = { form, shiny, gender };
+      const src = bw?.battleSprite({ species, details }) ?? artFor(species, details).icon;
+      const icon = await prepareIcon(src, false, 48);
+      const name = members.get(member)?.name;
+      const label = xml(name && name !== species ? name + " · " + species : species);
+      return `<img src="${xml(icon.src)}" alt="${label}" title="${label}"/>`;
+    }));
     const losses = await Promise.all(casualties.map((death) => row(death, true)));
     return `<div role="listitem" class="event battle ${e.kind}" data-kind="${e.kind}">
       <div class="match">
+        ${team.length ? `<div class="winners" role="group" aria-label="Winning team">${team.join("")}</div>` : ""}
         <div class="versus">
           ${art && art.bar ? `<img class="speed" alt="" src="${xml(art.bar)}"/>` : ""}
           ${art ? `<img class="trainer" alt="" src="${xml(art.portrait)}"/>` : marks[e.kind]}
@@ -98,11 +108,16 @@ export async function timelineImage(run: Run) {
   const game = gameTitle(run.game, run.customGame);
   const ball = fieldSprite("ball", "Poké Ball");
   const heading = join(run.title !== game && game, run.trainer?.name, run.trainer?.title);
+  const banner = await reportBanner(run).catch(() => undefined);
+  const title = xml(run.title || game);
+  const profile = banner
+    ? `<img class="banner" src="${banner.src}" alt="${title} ${xml(heading)}" width="${banner.width}" height="${banner.height}"/>`
+    : `<div class="summary"><div><h2>${title}</h2>${heading ? `<div class="byline">${xml(heading)}</div>` : ""}</div>
+        ${await badges(run, embed)}</div>`;
   const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result">
+    ${profile}
     <div class="mast">
       <div class="kicker">${ball ? `<img alt="" src="${xml(await embed(ball))}"/>` : ""}Timeline</div>
-      <h2>${xml(run.title || game)}</h2>
-      ${heading ? `<div class="byline">${xml(heading)}</div>` : ""}
       <div class="totals"><span>${caught} caught</span><span>${wins} key ${wins === 1 ? "win" : "wins"}</span><span>${lost} ${lost === 1 ? "death" : "deaths"}</span></div>
     </div>
     ${rows.length ? `<div class="events" role="list">${rows.join("")}</div>` :

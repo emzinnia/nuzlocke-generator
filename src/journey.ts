@@ -1,7 +1,8 @@
 import data from "../data/generated/journeys.json" with { type: "json" };
 import { familyRoot } from "./evolutions.ts";
 import type { Game } from "./games.ts";
-import { validName, isLevel, searchKey } from "./utils/pokemon.ts";
+import type { Run } from "./run.ts";
+import { partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
 
 type Party = [species: string, level: number][];
 // Branches in the route. "any" paths can be done in any order, "either" paths both lead on, and
@@ -110,6 +111,21 @@ export function splitForm(name: string) {
   return species ? { species, form } : { species: name };
 }
 
+export type Winner = { member: string; species: string; form?: string; gender?: string; shiny?: string };
+
+// Snapshot the lineup when submitting a victory, before applying any deaths.
+// Replaying an older edit must not change the journal or its stored inverse.
+export function withWinningTeam(run: Run, entry: Entry): Entry {
+  if (entry.kind !== "win" || entry.opponent) return entry;
+  const team = partyMembers(run.members).map(({ id, species, details: d }) => ({
+    member: id, species,
+    ...(d?.form && { form: d.form }),
+    ...(d?.gender && { gender: d.gender }),
+    ...(d?.shiny && { shiny: d.shiny }),
+  }));
+  return team.length ? { ...entry, team } : entry;
+}
+
 export type Entry = {
   id: string;
   step: string;
@@ -118,6 +134,7 @@ export type Entry = {
   method?: string;
   level?: number;
   opponent?: string;
+  team?: Winner[];
   deaths?: string[];
   causes?: Record<string, string>;
   note?: string;
@@ -131,6 +148,7 @@ const keys = new Set([
   "method",
   "level",
   "opponent",
+  "team",
   "deaths",
   "causes",
   "note",
@@ -143,12 +161,23 @@ export const maxCause = 120;
 export const validCause = (value: unknown) =>
   typeof value === "string" && value === value.trim() && clean(value, maxCause);
 
+export function validTeam(team: Winner[]) {
+  return Array.isArray(team) && team.length > 0 && team.length <= 6 &&
+    team.every((m) => m && typeof m === "object" && clean(m.member, 64) && validName(m.species) &&
+      (m.form === undefined || clean(m.form, 120)) &&
+      (m.gender === undefined || clean(m.gender, 120)) &&
+      (m.shiny === undefined || m.shiny === "1") &&
+      Object.keys(m).every((key) => ["member", "species", "form", "gender", "shiny"].includes(key))) &&
+    new Set(team.map((m) => m.member)).size === team.length;
+}
+
 // The shape of an entry, whatever its game. Saved journals are only held to this,
 // so correcting an encounter table never makes an existing run unreadable.
 export function validShape(e: Entry) {
   if (
     !e ||
     !uuid(e.id) ||
+    (e.team !== undefined && (e.kind !== "win" || !!e.opponent || !validTeam(e.team))) ||
     !clean(e.step, 100) ||
     (e.kind === "death" && e.step !== "Dead") ||
     (e.note !== undefined && !clean(e.note, 240)) ||

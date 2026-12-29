@@ -1,7 +1,7 @@
 import { evolutionLine } from "./evolutions.ts";
 import type { Box } from "./box.ts";
 import { detailIssues, schemaFor } from "./game-schema.ts";
-import { isGuided, journeyFor, splitForm, validEntry, validJournal, type Entry } from "./journey.ts";
+import { isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
 import { apply, isUUID, record, valid, type Run } from "./run.ts";
@@ -23,6 +23,7 @@ export type UpdateParts = {
   members?: { id: string; values: Values; base: string }[];
   added?: Added[];
   entries?: Entry[];
+  teams?: { win: string; team: Winner[] }[];
   catches?: { skip: string; member: string; species: string; method: string; level: number }[];
   trainer?: { key: TrainerKey; value: string; base: string }[];
 };
@@ -32,7 +33,7 @@ export const valuesBase = (run: Run, id: string, values: Values) => {
   const versions: Record<string, string | undefined> = memberById(run, id)?.versions ?? {};
   return Object.keys(values).map((key) => versions[key] ?? "").join(",");
 };
-const lists = ["boxes", "members", "added", "entries", "catches", "trainer"] as const;
+const lists = ["boxes", "members", "added", "entries", "catches", "teams", "trainer"] as const;
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
 const uuidOrNone = (id: string) => id === "" || isUUID(id);
 
@@ -65,6 +66,8 @@ export function validUpdate(change: Update) {
       (m.box === undefined || (!m.slot && isUUID(m.box))) &&
       (m.details === undefined || (validDetails(m.details) && !m.details.linkedId)),
     ) &&
+    unique((change.teams ?? []).map((t) => t.win)) &&
+    (change.teams ?? []).every((t) => isUUID(t.win) && validTeam(t.team)) &&
     unique((change.catches ?? []).flatMap((c) => [c.skip, c.member])) &&
     (change.catches ?? []).every((c) => isUUID(c.skip) && isUUID(c.member) &&
       validName(c.species) && validName(c.method) && isLevel(c.level)) &&
@@ -121,6 +124,13 @@ export function applyUpdate(current: Run, change: Update): Run {
       return { ...entry, id: member, kind: "catch", species, level, method };
     });
   }
+  if (change.teams?.length) {
+    const teams = new Map(change.teams.map((t) => [t.win, t.team]));
+    run.journal = run.journal?.map((e) => {
+      const team = teams.get(e.id);
+      return team && e.kind === "win" && !e.team ? { ...e, team: structuredClone(team) } : e;
+    });
+  }
   if (entries.length) run.journal = [...(run.journal ?? []), ...structuredClone(entries)];
   if (trainer.length) {
     run.trainer = { ...run.trainer };
@@ -149,7 +159,15 @@ export function updateConflicts(run: Run, change: Update) {
   const known = new Set(next.boxes.map((b) => b.id));
   const slots = next.members.map((m) => m.slot).filter(Boolean);
   if (new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
-  if (!entries.length && !change.catches?.length) return false;
+  if (!entries.length && !change.catches?.length && !change.teams?.length) return false;
+  for (const { win, team } of change.teams ?? []) {
+    const entry = run.journal?.find((e) => e.id === win);
+    if (entry?.kind !== "win" || entry.team || entry.opponent) return true;
+    for (const { member, species } of team) {
+      const m = memberById(run, member);
+      if (!m || !evolutionLine(m.species).has(species)) return true;
+    }
+  }
   for (const fix of change.catches ?? []) {
     const member = memberById(run, fix.member);
     const skip = run.journal?.find((e) => e.id === fix.skip);

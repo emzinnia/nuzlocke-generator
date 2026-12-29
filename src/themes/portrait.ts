@@ -257,7 +257,29 @@ export async function svgImage(content: string, preset: string, css: string, wid
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
-  return { image, regions: () => measureRegions(svg, w, h) };
+  return { image, regions: () => measureRegions(svg, w, h),
+    headerBounds: () => measureRegions(svg, w, h, ".profile, .snapshot") };
+}
+
+// Render a top profile with the regular report's own markup, theme and photo.
+// Custom styles stay inside the isolated image, never in the live timeline.
+export async function reportBanner(run: Run) {
+  const t = { ...classic, ...run.style };
+  if (!isRetro(t) || t.aside !== "Top" || !t.title) return;
+  t.sections = t.sections?.filter((section) => section === "trainer" || section === "badges");
+  const { content, columns } = await report(run, t, "", embed, true);
+  const preset = `@layer preset { .result{${variables(t)};--columns:${columns}} ${reportStyles} }`;
+  const face = t.font === "Pixel" ? await pixelFont() : "";
+  const width = t.width!;
+  const { image, headerBounds } = await svgImage(content, face + preset, t.css, width, t.height!);
+  const bounds = await headerBounds();
+  const height = Math.ceil(Math.max(0, ...bounds.map((r) => r.y + r.height)));
+  if (!height || height > image.naturalHeight) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d")!.drawImage(image, 0, 0);
+  return { src: canvas.toDataURL(), width, height };
 }
 
 export async function themedPortrait(run: Run, t: Theme, duo?: Duo) {

@@ -120,7 +120,7 @@ async function photo(src: string) {
   }
 }
 
-export async function report(run: Run, t: Theme, cards: string, embed: Embed) {
+export async function report(run: Run, t: Theme, cards: string, embed: Embed, headerOnly = false) {
   const has = (name: NonNullable<Theme["sections"]>[number]) => t.sections?.includes(name);
   const game = gameName(run);
   const heading = t.title ? `<div class="heading"><span class="game">${xml(game)}</span>${game === run.title ? "" : `<div class="title">${xml(run.title)}</div>`}</div>` : "";
@@ -134,7 +134,7 @@ export async function report(run: Run, t: Theme, cards: string, embed: Embed) {
     + (withTrainer ? list + numbers : "");
   const sidebar = side && !!about;
   const bottom = (t.rules === "Below" ? list : "") + (withTrainer ? "" : numbers);
-  const team = (side ? "" : snapshot) + (t.rules === "Above" ? list : "") +
+  const team = headerOnly ? snapshot : (side ? "" : snapshot) + (t.rules === "Above" ? list : "") +
     `<div class="party">${cards || '<div class="empty">No Pokémon in party</div>'}</div>` + await storage(run, t, embed)
     + (bottom ? `<div class="bottom">${bottom}</div>` : "");
   const columns = Math.max(1, Math.min(t.layout === "Rows" ? 2 : 3,

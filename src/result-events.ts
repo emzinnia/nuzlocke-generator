@@ -14,6 +14,7 @@ export type ResultEvent = {
   method?: string;
   opponent?: string;
   badge?: string;
+  team?: Entry["team"];
   battleId?: string;
   note?: string;
   cause?: string;
@@ -95,7 +96,12 @@ export function resultEvents(run: Run) {
         continue;
       }
       const badge = guide && kind === "win" && !e.opponent ? awardAt(guide, step) : undefined;
-      events.push({ kind, step, note, opponent: e.opponent, badge, battleId: e.id });
+      const team = e.team?.filter(({ member }) => {
+        const m = members.get(member);
+        return m && visible(m);
+      });
+      events.push({ kind, step, note, opponent: e.opponent, badge, battleId: e.id,
+        ...(team?.length && { team }) });
     } else if (kind !== "death") {
       events.push({ kind, step, note });
     }

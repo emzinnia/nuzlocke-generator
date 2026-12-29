@@ -4,6 +4,7 @@ import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
 import type { Details } from "../profile.ts";
 import {
+  withWinningTeam,
   awardAt,
   awardName,
   completes,
@@ -145,7 +146,7 @@ export function journeyGuide(
   }
   function submit(entry: Omit<Entry, "id">, profile?: Pick<CatchProfile, "name" | "details">) {
     const id = crypto.randomUUID();
-    const event = { ...entry, id };
+    const event = withWinningTeam(run, { ...entry, id });
     if (
       !canLog(run, event) ||
       !client().change({ action: "log", id, runId: run.id, entry: event, ...profile })

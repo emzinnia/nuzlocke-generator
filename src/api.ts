@@ -6,7 +6,7 @@ import { isUUID, team, type Run } from "./run.ts";
 import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.ts";
 import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
-import { encounterStep, journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
+import { withWinningTeam, encounterStep, journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
@@ -49,7 +49,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
-  update: ["boxes", "members", "added", "entries", "catches", "trainer"],
+  update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
   remove: ["member", "boxId"],
   order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
@@ -429,7 +429,8 @@ export function command(
       if (!entry || typeof entry !== "object" || "id" in entry)
         throw new ApiError("Supply an entry without an ID.");
       const step = entry.step === "Pinwheel Forest" ? encounterStep(journeyFor(run.game), entry) : entry.step;
-      return submit({ entry: { ...entry, step, id } });
+      if ("team" in entry) throw new ApiError("The winning team is recorded automatically.", 422);
+      return submit({ entry: withWinningTeam(run, { ...entry, step, id }) });
     }
     case "reverse": {
       if (!reversal) throw new ApiError("Use undo or redo in the local editor.");

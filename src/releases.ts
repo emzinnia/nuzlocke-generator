@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.129",
+    notes: [
+      "The timeline now shows your winning party beside each leader and carries your team’s header and badges into the exported image.",
+    ],
+  },
+  {
     version: "2.0.0-beta.128",
     notes: [
       "The API can turn a skipped encounter into a catch for a Pokémon already on your roster, preserving its place in the timeline.",

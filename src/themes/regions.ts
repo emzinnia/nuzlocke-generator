@@ -7,7 +7,7 @@ export type Region = Bounds & { member: string };
 // Pokémon ended up. The frame runs no scripts and loads nothing from the network,
 // which keeps custom CSS as contained as it is in the image.
 const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
-export async function measureRegions(svg: string, width: number, height: number) {
+export async function measureRegions(svg: string, width: number, height: number, selector = "[data-member]") {
   const host = document.createElement("div");
   host.ariaHidden = "true";
   host.style.cssText =
@@ -26,9 +26,9 @@ export async function measureRegions(svg: string, width: number, height: number)
     const page = frame.contentDocument!;
     await page.fonts.ready;
     const origin = page.querySelector("svg")!.getBoundingClientRect();
-    return Array.from(page.querySelectorAll<HTMLElement>("[data-member]"), (el): Region => {
+    return Array.from(page.querySelectorAll<HTMLElement>(selector), (el): Region => {
       const { x, y, width, height } = el.getBoundingClientRect();
-      return { member: el.dataset.member!, x: x - origin.x, y: y - origin.y, width, height };
+      return { member: el.dataset.member ?? "", x: x - origin.x, y: y - origin.y, width, height };
     }).filter((r) => r.width && r.height);
   } finally {
     host.remove();

@@ -26,7 +26,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 15;
+export const schema = 16;
 // Seven byte values are reserved for the first box and party positions.
 export const maxBoxes = 250;
 export const maxBytes = 4 * 1024 * 1024;
@@ -186,7 +186,9 @@ const beyondRed = (save: Save) => !!save.journal?.some((e) => !validEntry(e, "re
 const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
 // Readers up to version 14 refuse a trainer with these, and reworded rules.
 const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints", "pictures", "types", "moveTypes"] as const).some((key) => save.trainer![key]);
+const hasTeams = (save: Save) => !!save.journal?.some((e) => e.team);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (hasTeams(save)) return 16;
   if (newest(save)) return 15;
   if (strictElsewhere(save)) return 14;
   if (beyondRed(save)) return 13;
@@ -326,8 +328,9 @@ export function decodeSave(bytes: Uint8Array): Save {
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 15) === newest(save));
-  requireValid(version === 15 || (version === 14) === strictElsewhere(save));
+  requireValid((version === 16) === hasTeams(save));
+  requireValid(version >= 16 || (version === 15) === newest(save));
+  requireValid(version >= 15 || (version === 14) === strictElsewhere(save));
   requireValid(version >= 14 || (version === 13) === beyondRed(save));
   return save;
 }
@@ -354,7 +357,7 @@ function decodeTail(save: Save, version: number, json: string) {
     requireValid(
       version === 12 || version === 14
         ? extra.strict === true
-        : extra.strict === undefined || ((version === 13 || version === 15) && extra.strict === true),
+        : extra.strict === undefined || ((version === 13 || version >= 15) && extra.strict === true),
     );
     if (extra.strict) save.strict = true;
     if (version < 12) requireValid((version === 11) === (extra.trainer !== undefined));

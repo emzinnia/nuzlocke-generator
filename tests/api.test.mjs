@@ -13,6 +13,42 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("winning teams preserve battle species, party order, losses and older wins through export", async (t) => {
+  const { client, post } = await fixture(t);
+  let { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott" });
+  const starter = run.members[0].id;
+  const send = async (input) => {
+    const result = await client.command(run, input);
+    run = result.run;
+    return result.id;
+  };
+  const patrat = await send({ action: "add", species: "Patrat", level: 14 });
+  await send({ action: "log", entry: { kind: "win", step: "Cilan", deaths: [patrat] } });
+  await send({ action: "evolve", member: starter });
+  const team = [{ member: starter, species: "Oshawott" }, { member: patrat, species: "Patrat" }];
+  assert.deepEqual((await client.journal(run.id)).events.find(e => e.step === "Cilan").team, team);
+  const bytes = await client.exportRun(run.id);
+  assert.equal(new DataView(bytes.buffer, bytes.byteOffset).getUint16(4, true), 16);
+  assert.deepEqual(decodeSave(bytes).journal.at(-1).team, team);
+  await send({ action: "set", member: patrat, field: "hidden", value: "1" });
+  assert.deepEqual((await client.journal(run.id)).events.find(e => e.step === "Cilan").team, team.slice(0, 1));
+  const win = crypto.randomUUID();
+  await send({ action: "update", entries: [{ id: win, kind: "win", step: "Lenora", deaths: [] }] });
+  const path = "/runs/" + run.id + "/commands";
+  const input = { action: "update", revision: run.revision, teams: [{ win, team }] };
+  await post(path, { ...input, teams: [{ win, team: [...team, ...team] }] }, 422);
+  await post(path, { ...input, teams: [{ win, team: [{ member: starter, species: "Patrat" }] }] }, 409);
+  const key = crypto.randomUUID();
+  const result = await post(path, input, 200, key);
+  assert.equal((await post(path, input, 200, key)).id, result.id);
+  await post(path, input, 409);
+  run = result.run;
+  assert.deepEqual(run.journal.at(-1).team, team);
+  await post(path, { ...input, revision: run.revision }, 409);
+  await send({ action: "reverse", ref: result.id });
+  assert.equal(run.journal.at(-1).team, undefined);
+});
+
 test("skips become catches in place for existing members, with retry and undo", async (t) => {
   const { client, post } = await fixture(t);
   let { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
