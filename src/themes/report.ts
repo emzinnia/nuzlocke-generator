@@ -83,7 +83,8 @@ async function storage(run: Run, t: Theme, embed: Embed) {
   for (const [kind, members] of groups) {
     const dead = kind === "fallen";
     if (!members.length || !t.sections?.includes(dead ? "fallen" : "boxes")) continue;
-    const icons = await benchIcons(members, dead, 32);
+    const iconSize = 32;
+    const icons = await benchIcons(members, dead, iconSize);
     const portraits = dead && t.design === "Journey";
     const tiles: string[] = [];
     for (let i = 0; i < icons.length; i += 16) {
@@ -91,8 +92,12 @@ async function storage(run: Run, t: Theme, embed: Embed) {
         const { step, cause } = dead ? lost[i + j] : { step: "", cause: "" };
         const url = portraits && artFor(m.species, m.details).portrait;
         const image = url && await embed(url, 144);
+        // Integer sprite zoom can halve the apparent size across adjacent box tiles.
+        // Let object-fit center each cropped sprite in the same square.
+        const w = kind === "boxed" ? iconSize : width;
+        const h = kind === "boxed" ? iconSize : height;
         const art = image ? `<img class="memorial" src="${xml(image)}"/>` :
-          `<img class="bench-sprite" src="${xml(src)}" style="width:${width}px;height:${height}px"/>`;
+          `<img class="bench-sprite" src="${xml(src)}" style="width:${w}px;height:${h}px"/>`;
         const compact = kind === "champs" || (dead && t.design === "Generations" && !cause && !step);
         const start = dead && m.details?.metLevel;
         const levels = start ? "Levels " + start + "–" + m.level : "Lv. " + m.level;

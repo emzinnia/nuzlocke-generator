@@ -139,3 +139,25 @@ test("custom result CSS follows the gender of a boxed Pokémon", async (t) => {
     assert.deepEqual(await render(""), plain);
   }
 });
+
+test("boxed sprites of different sizes fill equal slots alongside their names", async (t) => {
+  const p = await (await fixture(t)).page();
+  const same = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black" });
+    api.command({ action: "add", species: "Oshawott" });
+    for (const species of ["Pidove", "Darumaka", "Scraggy"])
+      api.command({ action: "add", species, destination: "0" });
+    const theme = api.themes().presets.find((t) => t.design === "League");
+    const draw = async (css) => {
+      const png = await api.png({ ...theme, sections: ["boxes"], css });
+      return new Uint8Array(await png.arrayBuffer());
+    };
+    const actual = await draw("");
+    const fixed = await draw(".boxed .bench-sprite { width: 32px !important; height: 32px !important; object-fit: contain; }");
+    const hidden = await draw(".boxed .bench-sprite { visibility: hidden; }");
+    const matches = (other) => actual.length === other.length && actual.every((v, i) => v === other[i]);
+    return matches(fixed) && !matches(hidden);
+  });
+  assert.ok(same);
+});

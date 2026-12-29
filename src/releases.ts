@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.131",
+    notes: [
+      "Boxed Pokémon icons now fill equally sized spaces beside their names in the team preview and exported image.",
+    ],
+  },
+  {
     version: "2.0.0-beta.130",
     notes: [
       "In Battle analysis, choose how many times moves like Rock Blast hit on either side of a matchup. In Turn by turn, you can pick a different count for each use.",
