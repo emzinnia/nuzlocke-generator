@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.143",
+    notes: [
+      "Classic and Journey now show the last row of large parties in the preview and downloaded image. Rules below the team stay in view too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.142",
     notes: [
       "Use Bulk edit beside search to change levels, details or locations for a selection. Enter +2 to raise every selected level by two.",

@@ -63,7 +63,8 @@
   color: var(--on-type);
   font-size: clamp(16px, calc(4.3cqw / var(--columns)), 24px);
 }
-.art { position: relative; width: 100%; aspect-ratio: 1; }
+/* Keep the measured square even when WebKit loads a portrait into it. */
+.art { position: relative; width: 100%; aspect-ratio: 1; contain: size; }
 .sprite { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius); }
 .photo { object-fit: cover; }
 .pixel, .mini, .item, .ball, .bench-sprite { image-rendering: pixelated; }

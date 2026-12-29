@@ -30,6 +30,16 @@ Cheese	Rattata	21
 
 The first two displayed rows should change. Pressing Enter in the first level moves to the next row’s level. Save and check that Fly and Cheese follow the sort while their underlying party slots stay 1 and 3. Pasting two rows into the last row must leave the draft untouched.
 
+## Check a full party image
+
+Import [Full party review](full-party.nuz) in v2. It opens a separate Red run with 30 Pokémon. In **Style**, try Classic with the Rows layout, then Journey. Check that Lapras and Ditto are fully visible at the bottom of both the preview and the downloaded PNG. To try bulk editing, select everyone and apply `+2`. Ditto should go from level 34 to 36. Undo should return it to 34.
+
+On beta.143 or later, the [party tests](../../tests/team-party-size.mjs) check that the bottom edge of card 30 reaches the PNG in every preset and that the rules under a six-member team fit below the badges and party. This covers a cut-off last row in Classic and an issue specific to Journey in WebKit. With all three Playwright browsers installed, run the following after building.
+
+```sh
+TEST_PARTY_BROWSERS=all node --test tests/team-party-size.mjs
+```
+
 ## Automated coverage
 
 - [Browser tests](../../tests/team-bulk.mjs) cover selection, validation, review, shared undo, stale confirmations, offline reload, conflicts and a 300-member run. That run edits 294 boxed Pokémon and compares CSV order across profiles, undo, redo and reload.

@@ -467,6 +467,11 @@
 .sections:not(.expanded).rows .party {
   grid-auto-rows: minmax(250px, 1fr);
 }
+/* Measurement skips the images. Their intrinsic sizes must not stretch
+   the grid tracks once the actual portraits are drawn. */
+.sections:not(.expanded) .art {
+  contain: size;
+}
 .about {
   display: flex;
   align-items: center;

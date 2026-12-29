@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 
-export async function fixture(t, { quickCatch = false } = {}) {
+export async function fixture(t, { quickCatch = false, engine = chromium } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "red-team-"));
   const path = join(dir, "test.sqlite");
   let url, child;
@@ -45,7 +45,7 @@ export async function fixture(t, { quickCatch = false } = {}) {
     await rm(dir, { recursive: true, force: true });
   });
   await start();
-  browser = await chromium.launch({ channel: "chromium" });
+  browser = await engine.launch(engine === chromium ? { channel: "chromium" } : {});
   const page = async (delay = 0, intercept) => {
     const context = await browser.newContext();
     const p = await context.newPage();

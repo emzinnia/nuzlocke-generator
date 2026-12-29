@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium, firefox, webkit } from "playwright";
 import { fixture, synced } from "./browser-fixture.mjs";
 
 test("party size previews overflow and supports keyboard, cancel, one-step undo and sharing", async (t) => {
@@ -93,3 +95,47 @@ test("extra places survive offline additions, reload, reconnect and both image r
   await synced(b);
   assert.equal(await b.locator("#party-size").innerText(), "8 / 8");
 });
+
+const browsers = process.env.TEST_PARTY_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
+for (const engine of browsers) {
+  test(engine.name() + " includes the last of 30 cards and rules below a standard party", async (t) => {
+    const p = await (await fixture(t, { engine })).page();
+    const sample = await readFile(new URL("../docs/testing/full-party.nuz", import.meta.url));
+    const clipped = await p.evaluate(async (bytes) => {
+      const api = nuzlocke.v1;
+      const failures = [];
+      // Mark the bottom edge without affecting layout. Checking the dimensions
+      // alone misses portraits stretching the rows after measurement.
+      async function check(theme, selector) {
+        const css = selector + ' { position:relative }' + selector +
+          '::after { content:""; position:absolute; bottom:0; left:20%; right:20%; height:8px; background:#ff00ff }';
+        const image = await createImageBitmap(await api.png({ ...theme, css }));
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = Math.min(image.height, 600);
+        const pen = canvas.getContext("2d");
+        pen.drawImage(image, 0, canvas.height - image.height);
+        image.close();
+        const rgba = pen.getImageData(0, 0, canvas.width, canvas.height).data;
+        let pixels = 0;
+        for (let i = 0; i < rgba.length; i += 4)
+          if (rgba[i] === 255 && rgba[i + 1] === 0 && rgba[i + 2] === 255) pixels++;
+        if (pixels < 100) failures.push([theme.design, theme.layout, selector]);
+      }
+
+      const { current, presets } = api.themes();
+      for (const layout of ["Grid", "Rows"])
+        await check({ ...current, layout, sections: ["badges", "rules"] }, ".rules");
+
+      api.importRun(Uint8Array.from(bytes));
+      for (const theme of presets) {
+        for (const layout of theme.design === "Classic" ? ["Grid", "Rows"] : [theme.layout])
+          await check({ ...theme, layout }, '.pokemon[data-slot="30"]');
+      }
+      return failures;
+    }, [...sample]);
+    assert.deepEqual(clipped, []);
+    assert.equal(await p.locator("#party-size").innerText(), "30 / 30");
+    await synced(p);
+  });
+}
