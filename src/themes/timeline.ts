@@ -1,7 +1,7 @@
 import { artFor } from "../appearance.ts";
 import { prepareIcon } from "../bench-icons.ts";
 import { gameTitle, type Game } from "../games.ts";
-import { awardName, journalPlace, splitForm } from "../journey.ts";
+import { awardName, journalPlace, journeyFor, splitForm } from "../journey.ts";
 import { fieldSprite } from "../profile-sprites.ts";
 import { redTrainerArt } from "../red/icons.ts";
 import { resultEvents, timelineGroups, type ResultEvent } from "../result-events.ts";
@@ -76,6 +76,8 @@ export async function timelineImage(run: Run) {
     if (e.kind !== "win" && e.kind !== "loss") return section + await row(e);
     const title = e.opponent || e.step;
     const art = !run.customGame && await versus(run.game, title);
+    // A side battle can share a stop with a story trainer, even a Gym Leader.
+    const side = e.opponent && !art && (run.customGame || !Object.hasOwn(journeyFor(run.game).fights, title));
     const detail = join(e.opponent && journalPlace(run.game, e), e.badge && awardName(e.badge));
     const team = await Promise.all((e.team ?? []).map(async ({ member, species, form, shiny, gender }) => {
       const details = { form, shiny, gender };
@@ -87,7 +89,7 @@ export async function timelineImage(run: Run) {
     }));
     const losses = await Promise.all(casualties.map((death) => row(death, true)));
     return `<div role="listitem" class="event battle ${e.kind}" data-kind="${e.kind}">
-      <div class="match">
+      <div class="match${side ? " side" : ""}">
         <div class="versus">
           ${art && art.bar ? `<img class="speed" alt="" src="${xml(art.bar)}"/>` : ""}
           ${art ? `<img class="trainer" alt="" src="${xml(art.portrait)}"/>` : marks[e.kind]}

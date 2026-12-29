@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.137",
+    notes: [
+      "Side battles get a smaller heading in the timeline and its PNG, keeping the focus on the Pokémon you lost.",
+    ],
+  },
+  {
     version: "2.0.0-beta.136",
     notes: [
       "When you log a battle with another trainer at a story fight, the fallen Pokémon and timeline now show the opponent you entered.",

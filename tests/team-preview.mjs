@@ -346,9 +346,19 @@ test("the result flips locally, follows journal edits and downloads the complete
   await assert.rejects(p.evaluate(() => window.nuzlocke.v1.resultView("unknown")), /Unknown result view/);
 });
 
+async function sizeTimeline(p, width) {
+  await p.setViewportSize({ width, height: 844 });
+  // The split pane updates its width after the viewport changes.
+  await p.waitForFunction(wide => {
+    const size = document.querySelector("#event-sheet").clientWidth;
+    return wide ? size > 655 : size > 250 && size <= 455;
+  }, width > 655);
+}
+
 test("Unova victories show leader portraits with the battle note and casualties together", async (t) => {
   const f = await fixture(t);
   const p = await f.page();
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await p.setViewportSize({ width: 390, height: 844 });
   await p.evaluate(() => {
     const api = window.nuzlocke.v1;
@@ -366,13 +376,12 @@ test("Unova victories show leader portraits with the battle note and casualties 
   assert.equal(await history.locator(".event.death").count(), 0);
   assert.equal(await fights.first().locator(".casualty").count(), 0);
   assert.match(await fights.last().innerText(), /Lenora[\s\S]+Basic Badge[\s\S]+Close call[\s\S]+Patrat/);
-  await history.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   for (const fight of await fights.all()) {
     const team = fight.locator(".winners");
     assert.deepEqual(await team.locator("img").evaluateAll(imgs => imgs.map(img => img.alt)), ["Oshawott", "Patrat"]);
   }
   for (const width of [390, 1440]) {
-    await p.setViewportSize({ width, height: 844 });
+    await sizeTimeline(p, width);
     for (const fight of await fights.all()) {
       const team = await fight.locator(".winners").boundingBox();
       const portrait = await fight.locator(".trainer").boundingBox();
@@ -401,16 +410,18 @@ test("Unova victories show leader portraits with the battle note and casualties 
 
 test("the journal and timeline separate extra battles from the story trainer at that stop", async (t) => {
   const p = await (await fixture(t)).page();
+  await p.emulateMedia({ reducedMotion: "reduce" });
   const step = "N · Nimbasa City";
   const event = await p.evaluate((step) => {
     const api = window.nuzlocke.v1;
     api.create({ game: "black", guided: true, starter: "Oshawott" });
     const id = api.command({ action: "add", species: "Herdier", name: "Monroe" }).id;
-    api.command({ action: "log", entry: { kind: "win", step, deaths: [] } });
+    const other = api.command({ action: "add", species: "Roggenrola" }).id;
+    api.command({ action: "log", entry: { kind: "win", step, deaths: [other] } });
     api.command({ action: "log", entry: { kind: "win", step, opponent: "Lady Colette",
       deaths: [id], causes: { [id]: "Emolga’s Pursuit at Nimbasa City Gym" } } });
     api.resultView("timeline");
-    return api.journal().events.find(e => e.kind === "death");
+    return api.journal().events.find(e => e.kind === "death" && e.member === id);
   }, step);
   assert.equal(event.step, step);
   assert.equal(event.opponent, "Lady Colette");
@@ -419,6 +430,16 @@ test("the journal and timeline separate extra battles from the story trainer at 
   assert.equal(await battle.locator(".opponent strong").innerText(), "Lady Colette");
   assert.equal(await battle.locator(".opponent .facts").innerText(), "Nimbasa City");
   assert.match(await battle.locator(".casualty").innerText(), /Emolga’s Pursuit at Nimbasa City Gym/);
+  const story = p.locator("#result-history .battle").filter({ hasText: "Roggenrola" });
+  const fontSize = (el) => el.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  for (const width of [1440, 320]) {
+    await sizeTimeline(p, width);
+    const header = battle.locator(".match");
+    assert.ok((await header.boundingBox()).height < (await story.locator(".match").boundingBox()).height);
+    assert.ok(await fontSize(battle.locator(".opponent strong")) < await fontSize(story.locator(".opponent strong")));
+    assert.equal(await fontSize(battle.locator(".casualty strong")), await fontSize(story.locator(".casualty strong")));
+    assert.ok(await header.evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
   const log = p.locator("#journey-log [role=listitem]").filter({ hasText: "Monroe" });
   assert.equal(await log.locator("button").textContent(), "Nimbasa City");
   assert.equal(await p.locator("#journey-log button").getByText(step, { exact: true }).count(), 1);
