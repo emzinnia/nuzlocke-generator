@@ -92,10 +92,9 @@ async function storage(run: Run, t: Theme, embed: Embed) {
         const { step, cause } = dead ? lost[i + j] : { step: "", cause: "" };
         const url = portraits && artFor(m.species, m.details).portrait;
         const image = url && await embed(url, 144);
-        // Integer sprite zoom can halve the apparent size across adjacent box tiles.
-        // Let object-fit center each cropped sprite in the same square.
-        const w = kind === "boxed" ? iconSize : width;
-        const h = kind === "boxed" ? iconSize : height;
+        // Fit boxed and fallen sprites into equal squares. Champs keep their integer zoom.
+        const w = kind === "champs" ? width : iconSize;
+        const h = kind === "champs" ? height : iconSize;
         const art = image ? `<img class="memorial" src="${xml(image)}"/>` :
           `<img class="bench-sprite" src="${xml(src)}" style="width:${w}px;height:${h}px"/>`;
         const compact = kind === "champs" || (dead && t.design === "Generations" && !cause && !step);

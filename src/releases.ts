@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.139",
+    notes: [
+      "Fallen Pokémon now use the same consistent icon size as boxed Pokémon in the team preview and PNG.",
+    ],
+  },
+  {
     version: "2.0.0-beta.138",
     notes: [
       "Download your team image, timeline and .nuz save together as a ZIP. Name the checkpoint once and the next numbered download picks up where you left off.",

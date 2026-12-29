@@ -140,7 +140,7 @@ test("custom result CSS follows the gender of a boxed Pokémon", async (t) => {
   }
 });
 
-test("boxed sprites of different sizes fill equal slots alongside their names", async (t) => {
+test("boxed and fallen sprites of different sizes fill equal slots alongside their names", async (t) => {
   const p = await (await fixture(t)).page();
   const same = await p.evaluate(async () => {
     const api = window.nuzlocke.v1;
@@ -148,16 +148,22 @@ test("boxed sprites of different sizes fill equal slots alongside their names", 
     api.command({ action: "add", species: "Oshawott" });
     for (const species of ["Pidove", "Darumaka", "Scraggy"])
       api.command({ action: "add", species, destination: "0" });
+    const dead = api.command({ action: "box", name: "Dead" }).id;
+    for (const species of ["Watchog", "Roggenrola", "Herdier"])
+      api.command({ action: "add", species, destination: dead });
     const theme = api.themes().presets.find((t) => t.design === "League");
     const draw = async (css) => {
-      const png = await api.png({ ...theme, sections: ["boxes"], css });
+      const png = await api.png({ ...theme, sections: ["boxes", "fallen"], css });
       return new Uint8Array(await png.arrayBuffer());
     };
     const actual = await draw("");
-    const fixed = await draw(".boxed .bench-sprite { width: 32px !important; height: 32px !important; object-fit: contain; }");
-    const hidden = await draw(".boxed .bench-sprite { visibility: hidden; }");
     const matches = (other) => actual.length === other.length && actual.every((v, i) => v === other[i]);
-    return matches(fixed) && !matches(hidden);
+    for (const group of [".boxed", ".fallen"]) {
+      const selector = group + " .bench-sprite";
+      if (!matches(await draw(selector + " { width: 32px !important; height: 32px !important; object-fit: contain; }"))) return false;
+      if (matches(await draw(selector + " { visibility: hidden; }"))) return false;
+    }
+    return true;
   });
   assert.ok(same);
 });
