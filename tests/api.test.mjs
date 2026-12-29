@@ -13,6 +13,54 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("bulk edits and box clears use one revision and retry receipt, persist and undo atomically", async (t) => {
+  const { client, post, restart, get } = await fixture(t);
+  const { bulkFields } = await client.catalog();
+  assert.ok(bulkFields.includes("move1") && bulkFields.includes("HP Stat") && !bulkFields.includes("linkedId"));
+  const path = "/runs/red/commands";
+  const run = await client.get("red");
+  const members = ["pikachu", "geodude"];
+  const fill = { action: "bulk", revision: run.revision, members, values: { level: 20, shiny: "1" }, destination: "0" };
+  for (const action of ["bulk", "removeMany"]) {
+    for (const [selection, status] of [[[], 422], [null, 422], [["pikachu", "pikachu"], 422], [["pikachu", "unknown"], 404]])
+      await post(path, { action, revision: run.revision, members: selection }, status);
+  }
+  for (const [values, status] of [[{ level: "1" }, 422], [{ level: 0 }, 422], [{ shiny: true }, 422],
+    [{ name: "" }, 422], [{ gender: "invalid" }, 422], [{ linkedId: "" }, 400], [{ number: "1" }, 400], [{ slot: 3 }, 400]])
+    await post(path, { ...fill, values }, status);
+  await post(path, { ...fill, rows: [] }, 400);
+  await post(path, { ...fill, destination: "unknown" }, 404);
+  await post(path, { action: "removeMany", boxId: "0", members, revision: run.revision }, 400);
+  await post(path, { action: "removeMany", boxId: "0", revision: run.revision }, 409);
+  await post(path, { action: "removeMany", boxId: "party", revision: run.revision }, 404);
+  assert.deepEqual(await client.get("red"), run);
+  const key = crypto.randomUUID();
+  const result = await post(path, fill, 200, key);
+  assert.equal(result.run.revision, run.revision + 1);
+  assert.equal(result.run.members.filter((m) => m.level === 20 && !m.slot && m.details.shiny).length, 2);
+  assert.equal((await post(path, fill, 200, key)).id, result.id);
+  await post(path, fill, 409);
+  await post(path, { ...fill, revision: result.run.revision }, 409);
+  const mixed = await client.command(result.run, { action: "bulk", rows: [
+    { id: "pikachu", values: { name: "Spark" }, destination: "party" },
+    { id: "geodude", values: { notes: "Cave" } },
+  ] });
+  assert.equal(mixed.run.members[3].slot, 4);
+  const clear = { action: "removeMany", revision: mixed.run.revision, boxId: "0" };
+  const receipt = crypto.randomUUID();
+  const removed = await post(path, clear, 200, receipt);
+  assert.equal(removed.run.members.length, 5);
+  assert.deepEqual(removed.run.boxes, run.boxes);
+  await restart();
+  assert.equal((await post(path, clear, 200, receipt)).id, removed.id);
+  await post(path, clear, 409);
+  const back = await post(path, { action: "reverse", ref: removed.id, revision: removed.run.revision });
+  assert.deepEqual(back.run.members, mixed.run.members);
+  const selected = await post(path, { action: "removeMany", members, revision: back.run.revision });
+  assert.equal(selected.run.members.length, 4);
+  assert.deepEqual((await get("/runs/red")).members, selected.run.members);
+});
+
 test("party size is shared, retryable and revision-checked across resize, restore and copy", async (t) => {
   const { client, post, restart, get } = await fixture(t);
   assert.deepEqual((await client.catalog()).partySize, { min: 1, max: 30, default: 6 });
@@ -470,6 +518,9 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   assert.equal(later.rules.gen, 9);
   assert.equal((await get(path + "/roster")).gen, 9);
   await send("partySize", { size: 9 });
+  const extra = await send("add", { species: "Mew" });
+  await send("bulk", { members: [extra.id, member], values: { gift: "1" } });
+  await send("removeMany", { members: [extra.id] });
   const copied = await send("copy", { title: "Attempt 2" });
   assert.equal(copied.run.partySize, 9);
   assert.equal(copied.run.trainer.id, "00129");

@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.142",
+    notes: [
+      "Use Bulk edit beside search to change levels, details or locations for a selection. Enter +2 to raise every selected level by two.",
+      "Edit cells, paste from a spreadsheet and review your changes before saving. In Spreadsheet Mode, double-click a row or press F2.",
+      "Clear a box from its settings or delete selected Pokémon. Check the list before deleting. Undo restores everyone together.",
+    ],
+  },
+  {
     version: "2.0.0-beta.141",
     notes: [
       "Click the count next to Party to set its size from 1 to 30. If you make it smaller, choose where the extra Pokémon go. Undo brings the whole team back.",

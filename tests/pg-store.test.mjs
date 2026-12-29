@@ -1,3 +1,4 @@
+import { command } from "../src/api.ts";
 import { inverse } from "../src/reverse.ts";
 // Several hosted server instances share one Postgres database. These tests
 // open two stores on the same schema to stand in for two instances.
@@ -147,6 +148,11 @@ test("a late edit to a Pokémon deleted elsewhere conflicts, and unknown IDs sta
   const remove = { action: "remove", id: id(), runId: run.id, member, base: versions.slot };
   assert.equal(await a.submit(remove), "accepted");
   assert.equal(await b.submit(late), "conflict");
+  assert.equal(await b.submit({ ...late, id: id(), member: id() }), "invalid");
+  const remaining = a.runs.get(run.id);
+  const members = remaining.members.slice(0, 2).map((m) => m.id);
+  assert.equal(await a.submit(command(remaining, { action: "removeMany", members })), "accepted");
+  assert.equal(await b.submit({ ...late, id: id(), member: members[1] }), "conflict");
   assert.equal(await b.submit({ ...late, id: id(), member: id() }), "invalid");
 });
 

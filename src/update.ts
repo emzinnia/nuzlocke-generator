@@ -1,6 +1,6 @@
 import { evolutionLine } from "./evolutions.ts";
 import type { Box } from "./box.ts";
-import { detailIssues, schemaFor } from "./game-schema.ts";
+import { detailIssues, schemaFor, strictIssue } from "./game-schema.ts";
 import { isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
@@ -10,7 +10,7 @@ import { validTrainerField, type TrainerKey } from "./trainer.ts";
 import { isLevel, isSlot, maxPartySize, maxRoster, partyLimit, validName } from "./utils/pokemon.ts";
 
 // Many changes to a run as one edit, so they apply, conflict and undo together.
-type Values = Partial<Record<DetailKey, string>> & {
+export type Values = Partial<Record<DetailKey, string>> & {
   name?: string;
   species?: string;
   level?: number;
@@ -27,7 +27,22 @@ export type UpdateParts = {
   catches?: { skip: string; member: string; species: string; method: string; level: number }[];
   trainer?: { key: TrainerKey; value: string; base: string }[];
 };
-export type Update = { action: "update"; id: string; runId: string } & UpdateParts;
+export type Update = { action: "update"; id: string; runId: string; bulk?: string } & UpdateParts;
+
+// A reviewed destination may have changed its name or role while offline.
+// Only guard the places the edit uses. Other boxes can change independently.
+export function bulkBase(run: Run, members: NonNullable<Update["members"]>) {
+  const locations = new Set(members.map((m) => m.values.slot).filter((v) => v !== undefined));
+  const destinations = new Map(run.boxes.map((b) => [b.id, b.version]));
+  const versions = [...locations].map((id) => typeof id === "string" ? destinations.get(id) : run.partyVersion);
+  // Never auto-rename a member who gained a species-matching nickname since review.
+  const followsSpecies = members.filter(({ values }) => values.species !== undefined && values.name === undefined)
+    .map(({ id }) => {
+      const m = memberById(run, id);
+      return m && m.name === m.species;
+    });
+  return JSON.stringify([versions, followsSpecies]);
+}
 
 export const valuesBase = (run: Run, id: string, values: Values) => {
   const versions: Record<string, string | undefined> = memberById(run, id)?.versions ?? {};
@@ -41,7 +56,9 @@ export function validUpdate(change: Update) {
   if (!isUUID(change.id) || !isUUID(change.runId) && change.runId !== "red") return false;
   if (!lists.every((key) => change[key] === undefined || (Array.isArray(change[key]) && change[key].every((item) => !!item && typeof item === "object")))) return false;
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
-  if (!lists.some((key) => change[key]?.length) || added.length > maxRoster) return false;
+  if (!lists.some((key) => change[key]?.length) || added.length > maxRoster || members.length > maxRoster) return false;
+  if (change.bulk !== undefined && (typeof change.bulk !== "string" || !members.length ||
+    lists.some((key) => key !== "members" && change[key] !== undefined))) return false;
   if (!unique([...boxes, ...members, ...added].map((x) => x.id)) || !unique(trainer.map((t) => t.key))) return false;
   return (
     boxes.every((b) => isUUID(b.id) && valid({ id: change.id, member: b.id, field: "name", value: b.name, base: "" })) &&
@@ -56,7 +73,7 @@ export function validUpdate(change: Update) {
           (isDetail(field) || ["name", "species", "level", "slot"].includes(field)) &&
           // Links belong to two Pokémon, so they change on their own.
           field !== "linkedTo" &&
-          value !== "party" &&
+          (field !== "slot" || value !== "party") &&
           (field === "slot" && value === "0" || valid({ id: change.id, runId: change.runId, member: id, field, value, base: "" })),
         )
       );
@@ -151,6 +168,7 @@ export function applyUpdate(current: Run, change: Update): Run {
 export function updateConflicts(run: Run, change: Update) {
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
   if (run.deleted) return true;
+  if (change.bulk !== undefined && change.bulk !== bulkBase(run, members)) return true;
   if (members.some((m) => !memberById(run, m.id) || valuesBase(run, m.id, m.values) !== m.base)) return true;
   if (trainer.some((t) => (run.trainerVersions?.[t.key] ?? "") !== t.base)) return true;
   if (added.some((m) => memberById(run, m.id)) || run.members.length + added.length > maxRoster) return true;
@@ -183,6 +201,31 @@ export function updateConflicts(run: Run, change: Update) {
 export function updateIssue(run: Run, change: Update): string | undefined {
   const schema = schemaFor(run);
   if (!schema) return;
+  if (change.bulk !== undefined) {
+    // Check the edited fields against the final row. Swapping moves or EVs can
+    // temporarily exceed the limit, and untouched legacy fields must survive.
+    const next = applyUpdate(run, change);
+    for (const { id, values } of change.members!) {
+      const member = memberById(next, id);
+      const original = memberById(run, id);
+      if (!member || !original) continue;
+      const fields = new Set(Object.keys(values) as (keyof Values)[]);
+      if ((fields.has("species") || fields.has("form") || fields.has("gender")) &&
+          member.details?.ability && schema.fields.includes("ability")) fields.add("ability");
+      for (const field of fields) {
+        if (field === "slot" || field === "name") continue;
+        const value = field === "ability" ? member.details?.ability ?? "" : values[field]!;
+        let state = next;
+        if (isDetail(field) && (field.endsWith(" EV") || field === "form" || field === "gender")) {
+          const details = { ...member.details, [field]: original.details?.[field] };
+          state = { ...next, members: [{ ...member, details }] };
+        }
+        const issue = strictIssue(state, { id: change.id, runId: run.id, member: id, field, value, base: "" });
+        if (issue) return original.name + " · " + issue;
+      }
+    }
+    return;
+  }
   const ids = new Set([...(change.members ?? []), ...(change.added ?? [])].map((m) => m.id));
   for (const m of applyUpdate(run, change).members) {
     if (!ids.has(m.id)) continue;

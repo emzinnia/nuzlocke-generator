@@ -22,7 +22,7 @@
 
 - [ ] Migrate v1 saves with their Pokémon, boxes, trainer details, progress, and styles intact.
 - [x] [Sort spreadsheet columns](../README.md#roster) by name, species or level in either direction.
-- [ ] Search and filter the roster and edit Pokémon in bulk.
+- [x] Search and filter the roster and [edit Pokémon in bulk](../README.md#roster).
 - [ ] Export full run images with boxes, memorials, champions, badges, rules, and statistics.
 - [ ] Import and export Pokémon Showdown teams.
 - [x] Support flexible party sizes and let players reorder Pokémon and manage custom boxes.

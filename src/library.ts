@@ -1,5 +1,5 @@
 import { canResize, resized, validResize, type Resize } from "./party.ts";
-import { duplicate, canOrder, order, remove } from "./roster-actions.ts";
+import { duplicate, canOrder, order, remove, canRemoveMany, removeMany, type RemoveMany } from "./roster-actions.ts";
 import { applyUpdate, updateConflicts, validUpdate, type Update } from "./update.ts";
 import { strictIssue, supportsStrict } from "./game-schema.ts";
 import { validTrainer, validTrainerField, type Trainer, type TrainerKey } from "./trainer.ts";
@@ -64,6 +64,7 @@ export type Create = {
 export type Change =
   | Edit
   | Resize
+  | RemoveMany
   | Reverse
   | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
   | { action: "log"; id: string; runId: string; entry: Entry; name?: string; details?: Details }
@@ -220,6 +221,12 @@ export function validChange(change: Change) {
     );
   }
   if (change.action === "partySize") return validResize(change);
+  if (change.action === "removeMany") {
+    const { members, boxId, base } = change;
+    return Array.isArray(members) && members.length > 0 && members.length <= maxRoster &&
+      members.every(memberId) && new Set(members).size === members.length &&
+      (boxId === undefined || boxId === "0" || isUUID(boxId)) && typeof base === "string";
+  }
   if (change.action === "update") return validUpdate(change);
   if (change.action === "duplicate") return isUUID(change.id) && memberId(change.member);
   if (change.action === "remove" || change.action === "order") {
@@ -368,6 +375,7 @@ export function conflicts(run: Run, change: Change) {
       return run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;
     }
     if (change.action === "partySize") return !canResize(run, change);
+    if (change.action === "removeMany") return !canRemoveMany(run, change);
     if (change.action === "update") return updateConflicts(run, change);
     if (change.action === "duplicate")
       return run.members.length >= maxRoster || !memberById(run, change.member) || !!memberById(run, change.id);
@@ -407,6 +415,8 @@ export function changedRun(current: Run, change: Change): Run {
     return reversed(current, change.patch) ?? run;
   } else if (change.action === "partySize") {
     return resized(current, change);
+  } else if (change.action === "removeMany") {
+    return removeMany(current, change);
   } else if (change.action === "update") {
     return applyUpdate(current, change);
   } else if (change.action === "add" || change.action === "duplicate") {
@@ -436,7 +446,7 @@ export function changedRun(current: Run, change: Change): Run {
   return run;
 }
 
-function applyChange(run: Run, change: Exclude<Change, Reverse | Resize | Update>) {
+function applyChange(run: Run, change: Exclude<Change, Reverse | Resize | Update | RemoveMany>) {
   if (!("action" in change)) return apply(run, change);
   if (change.action === "moves") {
     for (const field of Object.keys(change.values) as (keyof MoveValues)[])

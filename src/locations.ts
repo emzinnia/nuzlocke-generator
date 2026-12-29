@@ -1,4 +1,5 @@
 import { wallpapers, styles, validStyle, type BoxStyle } from "./box.ts";
+import { bulkDialog } from "./bulk-dialog.ts";
 import { partyDialog } from "./party-dialog.ts";
 import { rosterDrag } from "./roster-drag.ts";
 import { memberPosition } from "./positions.ts";
@@ -20,6 +21,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   const addBox = document.querySelector<HTMLButtonElement>("#add-box")!;
   const sheet = sheetControls(picker, reorder);
   const party = partyDialog(client);
+  const bulk = bulkDialog(client, picker, sheet);
   const select = document.querySelector<HTMLSelectElement>("#slot")!;
   const form = document.querySelector<HTMLFormElement>("#box-form")!;
   const background = form.querySelector<HTMLSelectElement>("#box-background")!;
@@ -114,9 +116,13 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
   const boxActions = form.querySelector<HTMLElement>("#box-actions")!;
   const [boxUp, boxDown, boxDelete] = boxActions.querySelectorAll("button");
   const boxNote = boxActions.querySelector("small")!;
+  const clearBox = form.querySelector<HTMLButtonElement>("#clear-box")!;
+  clearBox.onclick = () => bulk.clear(boxSelect.value, close);
   function paintActions(id?: string) {
     const at = run.boxes.findIndex((b) => b.id === id);
     boxActions.hidden = at < 1;
+    clearBox.hidden = at < 0;
+    clearBox.disabled = !run.members.some((m) => locationOf(m) === id);
     boxUp.disabled = at < 2;
     boxDown.disabled = at === run.boxes.length - 1;
     boxDelete.textContent = "Delete box";
@@ -239,7 +245,7 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     form.scrollIntoView({ block: "nearest" });
     input.select();
   }
-  form.querySelector<HTMLButtonElement>('.form-actions [type="button"]')!.onclick = () => close();
+  form.querySelector<HTMLButtonElement>("#box-cancel")!.onclick = () => close();
 
   // Move the actual buttons so keyboard and reading order follow the sort.
   // Selection and drag use member IDs, never presentation indices.
@@ -276,6 +282,8 @@ export function locations(buttons: ReadonlyMap<string, HTMLButtonElement>, clien
     const previous = run;
     run = next;
     party.show(run);
+    bulk.show(run);
+    if (!form.hidden) clearBox.disabled = !run.members.some((m) => locationOf(m) === boxSelect.value);
     member = selected;
     addBox.disabled = run.boxes.length >= maxBoxes;
     // Keep selection, drag targets and folded boxes intact across ordinary edits.

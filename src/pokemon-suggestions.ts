@@ -96,7 +96,7 @@ function recentDates() {
 }
 
 const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run.game).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
-function choices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
+export function pokemonChoices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
   if (schema) {
     if (key === "species" || key === "tradedFor")
@@ -207,7 +207,7 @@ export function pokemonSuggestions(
       continue;
     const list = () => {
       const { run, member, partner } = current();
-      return choices(key, run, member, partner);
+      return pokemonChoices(key, run, member, partner);
     };
     // Badges hold several values: pick them as chips.
     if (key === "badges" && control instanceof HTMLInputElement) {

@@ -70,7 +70,18 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     }
   }
   if ("action" in edit && edit.action === "duplicate") row("members", edit.id, true);
-  else if ("action" in edit && edit.action === "remove") {
+  else if ("action" in edit && edit.action === "removeMany") {
+    // Keep only the affected rows, in their original order, for one-step restoration.
+    const removed = new Set(edit.members);
+    before.members.forEach((m, at) => {
+      if (removed.has(m.id)) parts.push({ table: "members", id: m.id, from: null, to: m, at });
+    });
+    const kept = new Map(after.journal?.map((e) => [e.id, e]));
+    before.journal?.forEach((e, at) => {
+      const from = kept.get(e.id) ?? null;
+      if (from !== e) parts.push({ table: "journal", id: e.id, from, to: e, at });
+    });
+  } else if ("action" in edit && edit.action === "remove") {
     if ("member" in edit) {
       row("members", edit.member, true);
       const kept = new Map(after.journal?.map((e) => [e.id, e]));
@@ -135,14 +146,47 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
   return { parts, ...(activity?.id === edit.id && { activity, remove: true }) };
 }
 
+// Copy each table once when restoring or redoing a multi-row deletion. An
+// unrelated edit survives and any changed row invalidates the entire step.
+function reverseRows(next: Run, parts: Part[]) {
+  for (const table of ["members", "journal"] as const) {
+    const edits = parts.filter((p) => p.table === table);
+    if (!edits.length) continue;
+    const list = next[table] ?? [];
+    const index = new Map(list.map((row) => [row.id, row]));
+    const restore: Part[] = [];
+    for (const part of edits) {
+      const id = part.id!;
+      if (!equal(index.get(id), part.from)) return false;
+      if (part.from === null) restore.push(part);
+      else if (part.to === null) index.delete(id);
+      else index.set(id, structuredClone(part.to) as (typeof list)[number]);
+    }
+    const rows = [];
+    const kept = index.values();
+    for (const part of restore) {
+      while (rows.length < part.at!) {
+        const item = kept.next();
+        if (item.done) break;
+        rows.push(item.value);
+      }
+      rows.push(structuredClone(part.to));
+    }
+    Object.assign(next, { [table]: rows.concat([...kept]) });
+  }
+  return true;
+}
+
 // Work on private copies of affected rows only. A change to a different field
 // survives. Overlapping edits or newly occupied destinations block the whole step.
 export function reversed(run: Run, patch: Patch): Run | undefined {
   if (!patch.parts.length || (run.deleted && !patch.parts.some((p) => p.key === "deleted"))) return;
   const next = { ...run };
-  let structural = false;
+  let structural = patch.parts.every((p) => (p.table === "members" || p.table === "journal") &&
+    !p.key && p.at !== undefined && !!p.id);
+  if (structural && !reverseRows(next, patch.parts)) return;
   const touched = new Set<string>();
-  for (const part of patch.parts) {
+  for (const part of structural ? [] : patch.parts) {
     const { table, id, key, section, from, to } = part;
     let target: object = next;
     if (table) {

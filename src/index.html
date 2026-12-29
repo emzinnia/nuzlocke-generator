@@ -340,6 +340,7 @@
               <input type="search" aria-label="Search your Pokémon" placeholder="Search your Pokémon" autocomplete="off" spellcheck="false" />
               <button type="button" popovertarget="search-help" aria-label="Search help" data-tooltip>?</button>
               <output></output>
+              <button type="button" id="bulk-edit" aria-haspopup="dialog" aria-controls="bulk-dialog">Bulk edit</button>
               <div id="search-help" popover aria-label="Search help">
                 <p>Type a name or species, or look in a field such as type, move, item, ability, nature, box, met or level.</p>
                 <p>Put two together to need both, use | for either, and ! to leave some out. Press Enter to go through the matches.</p>
@@ -359,7 +360,8 @@
                 <small role="status"></small>
               </div>
               <div class="form-actions">
-                <button type="button">Cancel</button>
+                <button type="button" id="clear-box" aria-haspopup="dialog" hidden>Clear box…</button>
+                <button type="button" id="box-cancel">Cancel</button>
                 <button type="submit" class="primary">Create box</button>
               </div>
             </form>
@@ -569,6 +571,53 @@
         <button>Add</button>
       </form>
       <p id="areas-error" role="alert"></p>
+    </dialog>
+    <dialog id="bulk-dialog" aria-labelledby="bulk-title">
+      <div class="bar">
+        <h2 id="bulk-title">Bulk edit</h2>
+        <button type="button" aria-label="Close" class="close" data-tooltip></button>
+      </div>
+      <div id="bulk-editor">
+        <div class="bulk-filters">
+          <input type="search" id="bulk-search" placeholder="Search your Pokémon" aria-label="Filter Pokémon" autocomplete="off" spellcheck="false" />
+          <select id="bulk-location" aria-label="Filter by location"></select>
+          <select id="bulk-columns" aria-label="Columns"></select>
+        </div>
+        <div id="bulk-tool" role="group" aria-label="Apply to selection">
+          <div class="bulk-selection">
+            <output id="bulk-count"></output>
+            <button id="bulk-deselect">Deselect</button>
+          </div>
+          <select id="bulk-field" aria-label="Field to change"></select>
+          <input id="bulk-value" aria-label="New value" autocomplete="off" />
+          <select id="bulk-choice" aria-label="New value" hidden></select>
+          <button id="bulk-apply">Apply</button>
+          <button id="bulk-remove">Delete…</button>
+        </div>
+        <div id="bulk-grid">
+          <table aria-label="Edit Pokémon">
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="bulk-empty" hidden>No matching Pokémon</p>
+        </div>
+        <div id="bulk-nav">
+          <div><button id="bulk-prev" aria-label="Previous page">‹</button>
+            <span id="bulk-range"></span>
+            <button id="bulk-next" aria-label="Next page">›</button></div>
+          <span id="bulk-hint">Edit cells directly or select rows to apply a change. Paste from a spreadsheet with Ctrl or ⌘ + V.</span>
+        </div>
+      </div>
+      <div id="bulk-review" hidden>
+        <p></p>
+        <ul></ul>
+      </div>
+      <p id="bulk-message" role="alert"></p>
+      <div class="form-actions">
+        <button id="bulk-summary" hidden></button>
+        <button id="bulk-cancel">Cancel</button>
+        <button id="bulk-save" class="primary">Save changes</button>
+      </div>
     </dialog>
     <dialog id="party-dialog" aria-labelledby="party-title">
       <div class="bar">

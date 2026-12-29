@@ -459,6 +459,42 @@ editor.spreadsheet({}); // Restore slot and box order.
 
 Unknown keys and repeated HTTP parameters return 400. Invalid fields or directions, including a direction without a field, return 422. A missing run returns 404. The browser throws errors with the same `status` for invalid options and preserves the prior view.
 
+## Bulk editing
+
+Send one `bulk` or `removeMany` command to `POST /runs/:id/commands` with a current `revision` and an `Idempotency-Key`. The [JavaScript client](#javascript-client) supplies both. Use IDs from the same run snapshot or from a [spreadsheet](#spreadsheet-order) or search at that revision. The editor calls `window.nuzlocke.v1.command(input)` with the same fields, supports offline writes, and returns a detached `{id, run}` immediately. The browser’s `undo()` and `redo()` each apply to the whole batch.
+
+```js
+import { createClient } from "./api/client.mjs";
+const api = createClient();
+const { run: start } = await api.create({ game: "red", starter: "Squirtle", guided: true });
+const { run: pair, id: bird } = await api.command(start, { action: "add", species: "Pidgey", level: 4 });
+const found = await api.search(pair.id, "box:party level<=10");
+if (found.revision !== pair.revision) throw Error("Refresh the roster before editing.");
+const { run: raised } = await api.command(pair, {
+  action: "bulk", members: found.members, values: { level: "+2", gift: "1" },
+});
+const { run: edited } = await api.command(raised, {
+  action: "bulk", rows: [
+    { id: bird, values: { name: "Pip", level: 10 }, destination: "0" },
+    { id: raised.members[0].id, values: { notes: "Starter", gift: "" } },
+  ],
+});
+const clear = await api.command(edited, { action: "removeMany", boxId: "0" });
+const restored = await api.command(clear.run, { action: "reverse", ref: clear.id });
+console.log(restored.run.members.map(({ name, level }) => [name, level]));
+```
+
+**Apply one change** with `members` (a nonempty list of distinct member IDs) and `values`, `destination` or both. **Edit individual rows** with `rows: [{id, values?, destination?}]` instead. The app turns pasted cells into these rows. Use each ID only once. Omitted fields stay unchanged. Identical values are skipped.
+
+- `GET /catalog` lists `bulkFields`. The run's `roster().schema` further restricts fields in Strict mode. Names and species are nonempty strings of up to 32 characters. Changing species updates a default nickname unless you supply a nickname.
+- `level` accepts an integer from 1–255 (1–100 in Strict mode) or a signed integer string such as `"+2"` or `"-1"` relative to each Pokémon. An out-of-range result rejects the entire edit. Detail values are strings. Send `"1"` for true flags and `""` to clear a flag or optional detail. Gender accepts `Male`, `Female`, `Genderless` or `""`.
+- `destination` accepts `"party"`, `"0"` for the first box, or a box UUID. Members already there keep their places. The command frees outgoing party slots first, then fills open positions in request order. All incoming Pokémon must fit. Use [partySize](#party-size) to make room.
+- `removeMany` takes either `members` or one `boxId`, including `"0"`. It removes the selected Pokémon or everyone in that box, preserving the box. Their catches and losses leave the journal. Existing victory snapshots remain. To delete a box and keep its occupants, use `remove` with `boxId`.
+
+HTTP returns 200 with `{status, id, revision, run}`. A retry with the same key and body returns the original edit ID. History records a bulk field edit as `update` and a deletion as `removeMany`. An overlapping field edit, a changed destination or an outdated box membership can block an offline write. Other players’ unrelated changes survive.
+
+Expect 400 for mixed request forms or unknown fields, 404 for missing members or boxes, 409 for a stale revision, a full party, an empty box or an unchanged batch, and 422 for invalid levels, details, duplicate IDs or empty selections. If the edit or its undo exceeds 4 MiB, the command returns 413. Reduce the selection or number of fields and try again.
+
 ## OBS party source
 
 Each run can publish one independent local [Browser Source](https://obsproject.com/kb/browser-source). The link stays with that run. Closing the editor is fine while the server is running. Keep the URL private. Its fragment authorizes a viewer to receive released images on this computer. The viewer origin serves only its page, script and read-only WebSocket. It has no editor API or library sync. The trusted editor API can still administer all local sources.
@@ -758,6 +794,8 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
 | update | Any of `members`, `added`, `boxes`, `entries`, `catches`, `teams` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 through the party size or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
+| bulk | `members` with `values` or `destination`, or a list of `rows`. See [bulk editing](#bulk-editing). |
+| removeMany | `members` or `boxId`. Deletes the selected Pokémon or clears a box in one reversible edit. See [bulk editing](#bulk-editing). |
 | duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
 | remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
 | order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |

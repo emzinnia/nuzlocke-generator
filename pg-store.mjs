@@ -409,7 +409,9 @@ async function openWith(pool, { schema, pool: given, checkpointEvery = checkpoin
               if (known.some((r) => r.id === edit.member)) return "conflict";
               const { rows } = await client.query(
                 `SELECT 1 FROM edits WHERE run=$1 AND (body::json->>'action'='remove'
-                 AND body::json->>'member'=$2 OR body::json->>'action'='update' AND strpos(body, $2) > 0) LIMIT 1`,
+                 AND body::json->>'member'=$2
+                 OR body::json->>'action'='removeMany' AND (body::jsonb->'members') ? $2
+                 OR body::json->>'action'='update' AND strpos(body, $2) > 0) LIMIT 1`,
                 [current.id, edit.member],
               );
               return rows.length ? "conflict" : "invalid";

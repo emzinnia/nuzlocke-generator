@@ -39,8 +39,10 @@ function describe(edit: Change) {
       return "member" in edit ? "reorder Pokémon" : "reorder boxes";
     case "partySize":
       return "change party size";
+    case "removeMany":
+      return edit.boxId ? "clear box" : "delete " + edit.members.length + " Pokémon";
     case "update":
-      return "update from a save";
+      return edit.bulk !== undefined ? "edit " + edit.members!.length + " Pokémon" : "update from a save";
     case "duplicate":
       return "copy Pokémon";
     case "add":

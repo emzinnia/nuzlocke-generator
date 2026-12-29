@@ -98,6 +98,8 @@ export function openRun(path) {
   // An edit to a Pokémon someone deleted needs review. One to an unknown ID is a mistake.
   const removed = db.prepare(`SELECT 1 FROM edits WHERE ${subject} = ?
     AND (json_extract(body, '$.action') = 'remove' AND json_extract(body, '$.member') = ?2
+      OR json_extract(body, '$.action') = 'removeMany'
+        AND EXISTS (SELECT 1 FROM json_each(edits.body, '$.members') WHERE value = ?2)
       OR json_extract(body, '$.action') = 'update' AND instr(body, ?2)) LIMIT 1`);
   // Authorize only the exact inverse of an accepted operation. Persist it in
   // the same transaction so offline undo still works after server restart.

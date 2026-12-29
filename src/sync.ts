@@ -1,3 +1,5 @@
+import { canRemoveMany } from "./roster-actions.ts";
+import { updateConflicts } from "./update.ts";
 import { canResize } from "./party.ts";
 import { splitForm } from "./journey.ts";
 import { strictIssue } from "./game-schema.ts";
@@ -109,6 +111,8 @@ export async function session(
       for (const edit of [...snapshot.pending, ...edits]) {
         if (edit.conflict || strictIssue(run, edit)) continue;
         if ("action" in edit && edit.action === "partySize" && !canResize(run, edit)) continue;
+        if ("action" in edit && edit.action === "removeMany" && !canRemoveMany(run, edit)) continue;
+        if ("action" in edit && edit.action === "update" && edit.bulk !== undefined && updateConflicts(run, edit)) continue;
         if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }
@@ -435,7 +439,7 @@ export async function session(
           s.pending = s.pending.filter((e) => !("member" in e) || !gone.has(e.member));
           return;
         }
-        if ("action" in first && (first.action === "reverse" || first.action === "partySize")) {
+        if ("action" in first && (first.action === "reverse" || first.action === "partySize" || first.action === "removeMany")) {
           s.pending.shift();
           return;
         }

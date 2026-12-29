@@ -22,20 +22,66 @@ export function remove(run: Run, change: Remove) {
   }
   const member = memberById(run, change.member);
   if (!member) return;
-  run.members = run.members.filter((m) => m !== member);
+  removeMembers(run, new Set([member.id]));
+  record(run, change.id, "Deleted " + member.name);
+}
+
+export type RemoveMany = {
+  action: "removeMany";
+  id: string;
+  runId: string;
+  members: string[];
+  boxId?: string;
+  base: string;
+};
+
+// Deleting a row also deletes edits to every one of its fields. Compare all
+// their versions, plus any catches and losses that would be removed with it.
+export function removalBase(run: Run, members: string[], boxId?: string) {
+  const ids = new Set(members);
+  const box = run.boxes.find((b) => b.id === boxId);
+  const versions = members.map((id) => {
+    const member = memberById(run, id);
+    return member && Object.entries(member.versions).filter(([, v]) => v).sort();
+  });
+  const entries = run.journal?.filter((entry) =>
+    entry.kind === "catch" && ids.has(entry.id) || entry.deaths?.some((id) => ids.has(id)));
+  return JSON.stringify([box?.version, versions, entries ?? []]);
+}
+
+export function canRemoveMany(run: Run, { members, boxId, base }: RemoveMany) {
+  if (run.deleted || members.some((id) => !memberById(run, id))) return false;
+  if (boxId !== undefined) {
+    if (!run.boxes.some((b) => b.id === boxId)) return false;
+    const ids = new Set(members);
+    if (run.members.some((m) => (locationOf(m) === boxId) !== ids.has(m.id))) return false;
+  }
+  return removalBase(run, members, boxId) === base;
+}
+
+export function removeMany(current: Run, change: RemoveMany) {
+  const run = { ...current, activity: current.activity.slice() };
+  removeMembers(run, new Set(change.members));
+  const box = run.boxes.find((b) => b.id === change.boxId);
+  const count = change.members.length + " Pokémon";
+  record(run, change.id, box ? "Cleared " + box.name + " · " + count : "Deleted " + count);
+  return run;
+}
+
+function removeMembers(run: Run, ids: Set<string>) {
+  run.members = run.members.filter((m) => !ids.has(m.id));
   // The log can't mention a Pokémon that isn't there. Its catch goes, which opens the area again,
   // and it leaves any fight it fell in.
   run.journal = run.journal?.flatMap((entry) => {
-    if (entry.kind === "catch" && entry.id === member.id) return [];
-    if (!entry.deaths?.includes(member.id)) return [entry];
+    if (entry.kind === "catch" && ids.has(entry.id)) return [];
+    if (!entry.deaths?.some((id) => ids.has(id))) return [entry];
     const { deaths, causes, ...rest } = entry;
-    const others = deaths.filter((id) => id !== member.id);
+    const others = deaths.filter((id) => !ids.has(id));
     if (!others.length) return entry.kind === "death" ? [] : [{ ...rest, deaths: [] }];
-    const left = Object.entries(causes ?? {}).filter(([id]) => id !== member.id);
+    const left = Object.entries(causes ?? {}).filter(([id]) => !ids.has(id));
     return [{ ...rest, deaths: others, ...(left.length && { causes: Object.fromEntries(left) }) }];
   });
   if (!run.journal) delete run.journal;
-  record(run, change.id, "Deleted " + member.name);
 }
 
 export function duplicate(run: Run, source: string, id: string) {

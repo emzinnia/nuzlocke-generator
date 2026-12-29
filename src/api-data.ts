@@ -1,3 +1,4 @@
+import { bulkFields } from "./api-bulk.ts";
 import { learnedMoves } from "./learned-moves.ts";
 import { catchMoves } from "./level-moves.ts";
 import { maxPartySize, partyLimit, partySize, validName, isLevel } from "./utils/pokemon.ts";
@@ -40,6 +41,7 @@ export function catalog() {
     portraits,
     details,
     flags,
+    bulkFields: [...bulkFields],
     styles,
     wallpapers,
     ruleLabels,

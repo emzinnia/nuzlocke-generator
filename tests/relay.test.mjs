@@ -7,6 +7,7 @@ import { once, on } from "node:events";
 import { createServer } from "node:http";
 import { WebSocket } from "ws";
 import { createClient } from "../api/client.mjs";
+import { advance } from "../src/publication.ts";
 import { attach, closeRevoked, ownerProtocol, shareProtocol } from "../server.mjs";
 import { database, postgres, redis } from "./database.mjs";
 
@@ -68,6 +69,34 @@ async function sees(peer, names) {
     if (JSON.stringify(m.people.map((p) => p.name).sort()) === JSON.stringify(names)) return m;
   }
 }
+
+test("party resize, a bulk move, clearing a box and undo each publish a single usable delta", { skip }, async (t) => {
+  const { servers: [a, b], connect } = await cluster(t);
+  const api = createClient(a.origin + "/api/v1", { key: key() });
+  const { run } = await api.create({ title: "Roster relay", game: "red", guided: true, starter: "Squirtle" });
+  const { secret } = await api.changeAccess(run.id, { action: "invite", role: "viewer", label: "Guest" });
+  const guest = connect(b, shareProtocol + secret);
+  let received = (await guest.next((m) => m.scope)).others[0];
+  guest.send("nuzlocke.edits.v1");
+  await sees(guest, ["Guest"]);
+  async function send(input) {
+    const result = await api.command(received, input);
+    const { delta } = await guest.next((m) => m.id === result.id);
+    assert.equal(delta.previous, received.revision);
+    received = advance(received, delta);
+    assert.deepEqual(received, result.run);
+    return result.id;
+  }
+  await send({ action: "partySize", size: 9 });
+  const added = await send({ action: "add", species: "Pidgey" });
+  await send({ action: "bulk", members: [added, run.members[0].id], destination: "0", values: { level: "+2" } });
+  const boxed = received.members;
+  assert.ok(boxed.every((m) => m.slot === 0));
+  const clear = await send({ action: "removeMany", boxId: "0" });
+  assert.equal(received.members.length, 0);
+  await send({ action: "reverse", ref: clear });
+  assert.deepEqual(received.members, boxed);
+});
 
 test("edits, presence and revocation cross instances", { skip }, async (t) => {
   const {

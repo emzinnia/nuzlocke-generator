@@ -1,3 +1,4 @@
+import { command } from "../src/api.ts";
 import { inverse } from "../src/reverse.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -308,6 +309,11 @@ test("a late edit to a deleted Pokémon conflicts, even after a restart, while u
   run = openRun(path);
   assert.equal(run.state.members.length, 5);
   assert.equal(run.submit(edit("level", 9, "pikachu")), "conflict");
+  assert.equal(run.submit(command(run.state, { action: "removeMany", members: ["geodude", "pidgey"] })), "accepted");
+  run.close();
+  run = openRun(path);
+  assert.equal(run.submit(edit("level", 9, "geodude")), "conflict");
+  assert.equal(run.submit(edit("level", 9, crypto.randomUUID())), "invalid");
 });
 
 test("a late edit to a Pokémon an undone update had added conflicts", (t) => {

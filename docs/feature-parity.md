@@ -2,9 +2,9 @@
 
 **19 December 2026** · [Live generator](https://www.nuzlocke-generator.com/) **1.26.0 Dondozo** · v2 **2.0.0-beta.31** at `3ad50eb4`
 
-**28 December 2026** · B02 checked on **2.0.0-beta.141**. Totals reflect the individual rows below, which were reviewed at different revisions.
+**28 December 2026** · B02 checked on **2.0.0-beta.141**. B09 and Q04 checked on **2.0.0-beta.142**. Totals reflect the individual rows below, which were reviewed at different revisions.
 
-**86 of 136 capabilities are complete (63%).** Another 41 have partial support and 9 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
+**88 of 136 capabilities are complete (65%).** Another 40 have partial support and 8 are missing. This counts user workflows equally. Use this percentage for feature coverage only. Effort and release readiness depend on the gaps that affect each user.
 
 **Can a current user switch today?** Someone starting a new run can choose any of the 41 named games, apply a ruleset, record catches and export a party image. Someone bringing a production save can import it, and take a run back. The image can add the trainer, badges, boxes, the fallen, a record and rules. Production’s templates and uploaded images still need 1.26.0.
 
@@ -29,17 +29,17 @@ These priorities are recommendations. A missing feature may warrant an explicit 
 | [D · Exchange and migration](#exchange-and-migration) | 12 | 2 | 0 | 14 |
 | [G · Game and rules](#game-and-rules) | 6 | 1 | 1 | 8 |
 | [T · Trainer and checkpoints](#trainer-and-checkpoints) | 6 | 3 | 0 | 9 |
-| [B · Party and boxes](#party-and-boxes) | 8 | 1 | 1 | 10 |
+| [B · Party and boxes](#party-and-boxes) | 9 | 1 | 0 | 10 |
 | [P · Pokémon details](#pokémon-details) | 14 | 6 | 0 | 20 |
 | [L · Encounter checklist](#encounter-checklist) | 5 | 1 | 0 | 6 |
-| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 5 | 1 | 0 | 6 |
+| [Q · Roster search and bulk editing](#roster-search-and-bulk-editing) | 6 | 0 | 0 | 6 |
 | [A · Type matchups and team planning](#type-matchups-and-team-planning) | 4 | 1 | 0 | 5 |
 | [I · Images and uploads](#images-and-uploads) | 0 | 3 | 2 | 5 |
 | [R · Result content and layout](#result-content-and-layout) | 7 | 7 | 1 | 15 |
 | [Y · Templates and style controls](#templates-and-style-controls) | 2 | 8 | 1 | 11 |
 | [N · Run statistics](#run-statistics) | 5 | 2 | 0 | 7 |
 | [E · Editor, export and help](#editor-export-and-help) | 8 | 2 | 1 | 11 |
-| **All areas** | 86 | 41 | 9 | 136 |
+| **All areas** | 88 | 40 | 8 | 136 |
 
 [Deployed flags](#what-production-actually-enables) · [v2 additions](#v2-additions-outside-the-score) · [Update instructions](#keeping-the-comparison-current)
 
@@ -171,7 +171,7 @@ v2 · [locations.ts](../src/locations.ts), [box.ts](../src/box.ts), [roster-drag
 | B06 | Move Pokémon between party and storage by dragging or editing status | Full | Drag onto a group or choose Location. Empty boxes accept drops. |
 | B07 | Reorder Pokémon or set an explicit position | Full | Drag between neighbors or press Alt with an arrow key. The party keeps the slots it fills. |
 | B08 | Reorder whole boxes | Partial | Edit box has Move up and Move down. No drag handle, and the first box stays first. |
-| B09 | Clear a box in one action | Missing | No bulk removal action. |
+| B09 | Clear a box in one action | Full | **Edit box → Clear box…** lists the Pokémon in any box, including the first. One undo restores their order, catches and losses. [Shared tests](../tests/team-bulk.mjs) cover changes during confirmation and offline. |
 | B10 | Delete a custom box after confirmation | Full | Edit box deletes after a confirmation. Its Pokémon move to the first box. |
 
 ### Pokémon details
@@ -229,7 +229,7 @@ v2 · [locations.ts](../src/locations.ts), [add-pokemon.ts](../src/add-pokemon.t
 | Q01 | Search the existing roster and see matches in boxes | Full | Matches stay lit in their boxes with a count, and Enter steps through them. The search isn't remembered after a reload. |
 | Q02 | Filter by fields, flags and numerical ranges | Full | Fields cover identity, form, gender, types, Tera, moves, item, ability, nature, game, flags, status, notes, level and met level. v2 has no characteristic field. |
 | Q03 | Combine search terms with logic, grouping and wildcards | Full | Adjacent terms, OR, NOT, parentheses, quotes, ranges and wildcards. Mistakes are explained and leave everyone visible. |
-| Q04 | View a spreadsheet and edit cells across members | Partial | Spreadsheet Mode changes the presentation of the picker. Editing stays in the selected Pokémon panel. |
+| Q04 | View a spreadsheet and edit cells across members | Full | [Bulk edit](testing/bulk-editing.md) supports direct cell edits, rectangular paste, Shift-click, applying changes to filtered rows and review before saving. Double-click a spreadsheet row or press F2. |
 | Q05 | Sort the spreadsheet by field in either direction | Full | [Spreadsheet Mode](../README.md#roster) sorts by name, species or level within each group. [Browser tests](../tests/team.browser.mjs) cover 300 catches, offline and live edits, keyboard use, reset, reload and unchanged saves and PNGs. |
 | Q06 | Download the roster as CSV | Full | **Menu → Download as CSV**, with a column for each detail in use. |
 

@@ -1,5 +1,5 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
-import { createRun, validChange, validCatchDetails, conflicts, maxRoster, type Change, type Create } from "./library.ts";
+import { changedRun, createRun, validChange, validCatchDetails, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
 import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
@@ -8,21 +8,18 @@ import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { withWinningTeam, encounterStep, journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
-import { decodeSave, encodeSave, type Save } from "./save.ts";
+import { decodeSave, encodeSave, maxBytes, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
-import { valuesBase } from "./update.ts";
+import { valuesBase, type Update } from "./update.ts";
+import type { RemoveMany } from "./roster-actions.ts";
 import type { TrainerKey } from "./trainer.ts";
-import type { Patch } from "./reverse.ts";
+import { inverse, type Patch } from "./reverse.ts";
 import { resizeBase } from "./party.ts";
 import { isPartySize, maxPartySize, partyLimit, partyMembers, validName, wellFormed } from "./utils/pokemon.ts";
+import { ApiError, object } from "./api-input.ts";
+import { bulkEdit, bulkRemoval } from "./api-bulk.ts";
 
-export class ApiError extends Error {
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-  status: number;
-}
+export { ApiError, object };
 
 export const streamActions = [
   "configure",
@@ -52,6 +49,8 @@ export const actions = {
   moves: ["member", "moves"],
   duplicate: ["member"],
   update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
+  bulk: ["members", "values", "destination", "rows"],
+  removeMany: ["members", "boxId"],
   remove: ["member", "boxId"],
   order: ["member", "boxId", "before"],
   evolve: ["member", "species"],
@@ -59,15 +58,6 @@ export const actions = {
   reverse: ["ref"],
 } as const;
 
-export function object(
-  value: unknown,
-  fields: readonly string[],
-): asserts value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new ApiError("Expected a JSON object.");
-  const extra = Object.keys(value).find((k) => !fields.includes(k));
-  if (extra !== undefined) throw new ApiError("Unknown field: " + extra);
-}
 function checked<T extends Change>(change: T, run?: Run): T {
   if (!validChange(change))
     throw new ApiError(
@@ -77,6 +67,20 @@ function checked<T extends Change>(change: T, run?: Run): T {
   const issue = run && strictIssue(run, change);
   if (issue) throw new ApiError(issue, 422);
   if (run && conflicts(run, change)) throw new ApiError("The change conflicts with this run.", 409);
+  return change;
+}
+
+// A short fill request can fan out into thousands of edits. Both directions
+// must fit one sync frame or the offline queue could never make progress.
+function checkedBatch(run: Run, change: Update | RemoveMany) {
+  const fits = (part: object) => {
+    if (new TextEncoder().encode(JSON.stringify(part)).length > maxBytes)
+      throw new ApiError("This edit or its undo exceeds 4 MiB. Select fewer Pokémon or fields.", 413);
+  };
+  fits(change);
+  checked(change, run);
+  const patch = inverse(run, changedRun(run, change), change);
+  fits({ action: "reverse", id: change.id, runId: run.id, ref: change.id, patch });
   return change;
 }
 
@@ -394,6 +398,10 @@ export function command(
       };
       return checked(edit as Change, run);
     }
+    case "bulk":
+      return checkedBatch(run, bulkEdit(run, input, id));
+    case "removeMany":
+      return checkedBatch(run, bulkRemoval(run, input, id));
     case "update": {
       const list = (value: unknown) => {
         if (value === undefined) return [];

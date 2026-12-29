@@ -92,7 +92,14 @@ Select the grid button beside **Add box** to open **Spreadsheet Mode**. Select *
 
 Ties keep their party slot or box order. Rows follow edits, including offline changes and updates from other editors. The sort lasts until you reset it or reload the tab. Switch to **Box Mode** to see the original order at any time. Sorting leaves party slots, undo history, saves and the result image unchanged.
 
-The [spreadsheet testing guide](docs/testing/spreadsheet-sorting.md) includes a sample run, expected row orders and desktop and mobile screenshots.
+Select **Bulk edit** beside search to edit several Pokémon together. Your current search and spreadsheet sort carry over. In Spreadsheet Mode, double-click a row or focus it and press F2 to start at that Pokémon.
+
+- Edit a cell directly, press Enter to move down a row, or paste a rectangle of tab-separated values. Switch **Basics** to **Moves**, **Stats**, **Encounter** or another group to edit more columns. The grid keeps your drafts when you switch groups, filters or pages.
+- Tick individual rows, Shift-click a range, or use **All** for every match across pages. The selection count includes rows hidden by a new filter. Choose a field and **Apply**. For **Level**, enter `20` to set everyone to level 20, `+2` to raise each by two or `-1` to lower each by one. Choose **Move to** to change locations.
+- **Review** shows the old and new values. **Save changes** commits the whole draft as one edit. A full party or an invalid value blocks the entire save. The draft stays open for corrections. Saved edits also work offline.
+- Use **Delete…** for selected Pokémon. To empty a box and keep its name, position and wallpaper, open its pencil and choose **Clear box…**. Review the list before confirming. Deleting Pokémon removes their catches and losses. Undo brings them back together. **Delete box** moves the Pokémon into the first box instead.
+
+The [spreadsheet testing guide](docs/testing/spreadsheet-sorting.md) includes a sample run, expected row orders and desktop and mobile screenshots. See [bulk editing checks](docs/testing/bulk-editing.md) for selection, paste, undo and shared changes.
 
 When someone edits a name, level or sprite, only the affected roster buttons refresh. Each editor keeps their own selection. A change to the party, box layout or species rebuilds those groups.
 
