@@ -2,7 +2,7 @@ import "./catch-dialog.css";
 import natures from "../data/core/natures.json" with { type: "json" };
 import { find } from "./editor-dom.ts";
 import { gameName } from "./games.ts";
-import { detailIssues, memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
+import { catchAbilities, detailIssues, schemaFor, schemaMoves } from "./game-schema.ts";
 import { catchMoves } from "./level-moves.ts";
 import { movePatch } from "./moves.ts";
 import { type Details, limit, validDetails } from "./profile.ts";
@@ -58,7 +58,7 @@ export function askCatch({ run, species, form, level, levels, skip, save }: Enco
   const gender = sheet.querySelector<HTMLFieldSetElement>(".gender")!;
   const selectedGender = () => (sheet.elements.namedItem("gender") as RadioNodeList).value;
   gender.disabled = gender.hidden = !!schema && !schema.fields.includes("gender");
-  const keys = ["ability", "nature", "ball", "shiny"] as const;
+  const keys = ["nature", "ball", "shiny"] as const;
   for (const key of keys) {
     const input = field(key);
     input.disabled = !!schema && !schema.fields.includes(key);
@@ -69,9 +69,35 @@ export function askCatch({ run, species, form, level, levels, skip, save }: Enco
   const options = (id: string, list: string[]) =>
     find("#catch-" + id).replaceChildren(...list.map((value) => new Option(value, value)));
   options("balls", suggestions?.balls ?? []);
+  const ability = sheet.querySelector<HTMLInputElement>("input[list=catch-abilities]")!;
+  const toggles = find<HTMLFieldSetElement>("#catch-ability-options");
+  const buttons = toggles.querySelector("div")!;
+  buttons.replaceChildren();
+  let editedAbility = false;
+  ability.oninput = () => { editedAbility = true; };
   function suggest() {
     const member = { species, details: { form, gender: selectedGender() } };
-    options("abilities", suggestions ? memberAbilities(suggestions, member) : []);
+    const { choices, ability: single } = catchAbilities(suggestions, member);
+    const strictChoices = !!schema && choices.length > 0;
+    toggles.disabled = toggles.hidden = !strictChoices;
+    ability.closest("label")!.hidden = ability.disabled = strictChoices || (!!schema && !schema.fields.includes("ability"));
+    if (strictChoices) {
+      const previous = toggles.querySelector<HTMLInputElement>(":checked")?.value;
+      const selected = previous !== undefined && (!previous || choices.includes(previous)) ? previous : single;
+      buttons.replaceChildren(...[...choices, ""].map(value => {
+        const label = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "ability";
+        radio.value = value;
+        radio.checked = value === selected;
+        label.append(radio, value || "Unknown");
+        return label;
+      }));
+    } else {
+      options("abilities", choices);
+      if (!editedAbility) ability.value = single;
+    }
     options("moves", suggestions ? schemaMoves(suggestions, member).map((m) => m.value) : []);
   }
   suggest();
@@ -128,7 +154,7 @@ export function askCatch({ run, species, form, level, levels, skip, save }: Enco
     const at = Number(number.value);
     const details: Details = movePatch(undefined, moves.map((m) => m.value.trim()).filter(Boolean));
     const data = new FormData(sheet);
-    for (const key of ["gender", ...keys] as const) {
+    for (const key of ["gender", "ability", ...keys] as const) {
       const value = data.get(key)?.toString().trim();
       if (value) details[key] = value;
     }

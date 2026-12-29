@@ -9,7 +9,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
-import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedMoves } from "./api-data.ts";
+import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
@@ -257,6 +257,7 @@ export function editorApi({
     keepStorage,
     catalog: () => structuredClone(catalog()),
     learnedMoves: (input: unknown) => moveOffers(run(), input),
+    catchAbilities: (input: unknown) => suggestedAbilities(run(), input),
     catchMoves: (input: unknown) => suggestedMoves(run(), input),
     catchPrompt(enabled?: boolean) {
       if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);

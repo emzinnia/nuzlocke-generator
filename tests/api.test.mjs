@@ -1218,3 +1218,21 @@ test("journal events filter routine battles and skips without changing entries o
   assert.match(markdown, /Cheren/);
   assert.deepEqual(events.map((e) => e.step), ["Starter", "Lenora"]);
 });
+
+test("catch abilities use the run's game, form and gender without guessing between options", async (t) => {
+  const { client, request } = await fixture(t);
+  const { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott" });
+  const path = "/runs/" + run.id + "/catch-abilities?";
+  assert.deepEqual(await client.catchAbilities(run.id, { species: "Yamask" }), { choices: ["Mummy"], ability: "Mummy" });
+  assert.deepEqual(await client.catchAbilities(run.id, { species: "Sandile" }),
+    { choices: ["Intimidate", "Moxie", "Anger Point"], ability: "" });
+  const sword = await client.create({ game: "sword" });
+  assert.deepEqual(await client.catchAbilities(sword.run.id, { species: "Yamask", form: "Galarian" }),
+    { choices: ["Wandering Spirit"], ability: "Wandering Spirit" });
+  assert.deepEqual((await client.catchAbilities(sword.run.id, { species: "Indeedee", gender: "Female" })).choices,
+    ["Own Tempo", "Synchronize", "Psychic Surge"]);
+  const red = await client.create({ game: "red" });
+  assert.deepEqual(await client.catchAbilities(red.run.id, { species: "Pidgey" }), { choices: [], ability: "" });
+  assert.equal((await request(path + "species=Yamask&gender=Bad")).status, 422);
+  assert.equal((await request(path + "species=Yamask&species=Sandile")).status, 400);
+});

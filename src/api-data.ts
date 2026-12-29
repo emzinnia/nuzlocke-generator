@@ -5,7 +5,7 @@ import { resultEvents } from "./result-events.ts";
 import { journalText } from "./journal.ts";
 import { routeOf } from "./route.ts";
 import { typeColors } from "./utils/type-color.ts";
-import { schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
+import { catchAbilities, schemaFor, schemaMoves, strictGames } from "./game-schema.ts";
 import { games, rosterGen, type Game } from "./games.ts";
 import { ruleLabels, classicRules, maxWording, packages } from "./rulesets.ts";
 import { flags, labels } from "./profile.ts";
@@ -55,13 +55,25 @@ export function catalog() {
     evolutions: nextSpecies,
   };
 }
-export function suggestedMoves(run: Run, input: unknown) {
-  object(input, ["species", "level", "form", "gender"]);
-  const { species, level, form, gender } = input;
+function catchSubject({ species, form, gender }: Record<string, unknown>) {
   if (gender !== undefined && gender !== "Male" && gender !== "Female" && gender !== "Genderless")
     throw new ApiError("Invalid gender.", 422);
   if (!validName(species) || (form !== undefined && !validName(form)))
     throw new ApiError("Invalid species or form.", 422);
+  return { species, form, gender };
+}
+
+export function suggestedAbilities(run: Run, input: unknown) {
+  object(input, ["species", "form", "gender"]);
+  const { species, form, gender } = catchSubject(input);
+  const schema = schemaFor({ game: run.game, customGame: run.customGame, strict: true });
+  return catchAbilities(schema, { species, details: { form, gender } });
+}
+
+export function suggestedMoves(run: Run, input: unknown) {
+  object(input, ["species", "level", "form", "gender"]);
+  const { species, form, gender } = catchSubject(input);
+  const { level } = input;
   if (!isLevel(level) || (run.strict && level > 100)) throw new ApiError("Invalid level.", 422);
   return catchMoves(run, species, level, form, gender);
 }

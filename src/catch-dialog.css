@@ -18,8 +18,31 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 12px;
 }
-#catch-dialog .gender {
+#catch-dialog .segments, .catch-extras {
   grid-column: 1 / -1;
+}
+#catch-ability-options > div {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: auto;
+}
+#catch-ability-options label {
+  min-height: var(--control-height);
+  padding: 4px;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#catch-ability-options:not([hidden]) + .catch-extras {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+@media (max-width: 400px) {
+  #catch-ability-options:not([hidden]) + .catch-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #catch-ability-options:not([hidden]) + .catch-extras .flag { grid-column: 1 / -1; }
+  #catch-ability-options > div:has(:nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 #catch-dialog .flag {
   align-self: end;

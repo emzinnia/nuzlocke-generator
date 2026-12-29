@@ -241,6 +241,11 @@ export function memberAbilities(schema: Schema, member: Pick<Member, "species" |
   return listed(schema.abilities, key) ?? listed(schema.abilities, member.species) ?? [];
 }
 
+export function catchAbilities(schema: Schema | undefined, member: Pick<Member, "species" | "details">) {
+  const choices = schema ? [...new Set(memberAbilities(schema, member))] : [];
+  return { choices, ability: choices.length === 1 ? choices[0] : "" };
+}
+
 // Values worked out from others, so nobody can enter them.
 export function derived(schema: Schema, key: string, d: Details = {}) {
   if (!derivedFields[schema.gen]?.some((field) => field === key)) return;

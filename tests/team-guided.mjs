@@ -532,6 +532,8 @@ test("optional catch prompt saves a guided encounter offline as a single edit", 
   const dialog = p.locator("#catch-dialog");
   await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
   assert.ok(await dialog.locator("fieldset.gender").isHidden());
+  assert.ok(await dialog.locator("#catch-ability-options").isHidden());
+  assert.ok(await dialog.locator("input[list=catch-abilities]").isHidden());
   await dialog.locator("#catch-cancel").click();
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.length), 0);
   await p.getByRole("button", { name: "Choose Charmander", exact: true }).click();
@@ -660,4 +662,56 @@ test("Skip for now keeps Nacrene fossils open across reloads and a later catch",
   assert.deepEqual(await state(), { area: "caught", skipped: false, count: 2 });
   await step.selectOption("Nacrene City");
   assert.ok(await skip.isHidden());
+});
+
+test("catch abilities fill Mummy, preserve strict choices and allow free edits", async (t) => {
+  const p = await (await fixture(t)).page();
+  const dialog = p.locator("#catch-dialog");
+  const group = dialog.getByRole("group", { name: "Ability" });
+  const ability = name => group.getByRole("radio", { name, exact: true });
+  const open = async species => {
+    await p.locator("#stop").selectOption("Relic Castle");
+    await p.getByRole("button", { name: "Catch " + species, exact: true }).click();
+    await dialog.waitFor();
+  };
+  const start = strict => p.evaluate(strict => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, strict, starter: "Oshawott" });
+    return api.catchAbilities({ species: "Yamask" });
+  }, strict);
+  await p.setViewportSize({ width: 320, height: 640 });
+  assert.deepEqual(await start(true), { choices: ["Mummy"], ability: "Mummy" });
+  await open("Sandile");
+  assert.ok(await ability("Unknown").isChecked());
+  assert.ok(await dialog.locator("input[list=catch-abilities]").isHidden());
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await ability("Moxie").check();
+  await dialog.getByRole("radio", { name: "Female", exact: true }).check();
+  assert.ok(await ability("Moxie").isChecked());
+  await dialog.locator("[type=submit]").click();
+  await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1).details.ability), "Moxie");
+  await start(true);
+  await open("Yamask");
+  assert.ok(await ability("Mummy").isChecked());
+  assert.equal(await ability("Moxie").count(), 0);
+  await dialog.getByRole("radio", { name: "Female", exact: true }).check();
+  await dialog.locator("[name=level]").selectOption("19");
+  await dialog.locator("[type=submit]").click();
+  await synced(p);
+  const caught = await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1));
+  assert.equal(caught.species, "Yamask");
+  assert.equal(caught.details.ability, "Mummy");
+  assert.equal(caught.details.move4, "Hex");
+
+  await start(false);
+  await open("Yamask");
+  const field = dialog.getByRole("combobox", { name: "Ability" });
+  assert.equal(await field.inputValue(), "Mummy");
+  await field.fill("Custom");
+  await dialog.getByRole("radio", { name: "Male", exact: true }).check();
+  assert.equal(await field.inputValue(), "Custom");
+  await dialog.locator("#catch-cancel").click();
+  await open("Sandile");
+  assert.equal(await field.inputValue(), "");
 });

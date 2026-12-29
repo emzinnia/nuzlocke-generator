@@ -409,7 +409,7 @@
               <small id="strict-error" role="status" hidden></small>
               <div id="profile">
                 <label id="cause-field">Cause of death<input id="cause" autocomplete="off" /></label>
-                <fieldset class="gender" id="gender"></fieldset>
+                <fieldset class="gender segments" id="gender"></fieldset>
               </div>
             </form>
           </div>
@@ -1216,11 +1216,17 @@
         <div class="catch-fields">
           <label>Nickname<input name="nickname" autofocus></label>
           <label id="catch-level">Level</label>
-          <fieldset class="gender"></fieldset>
-          <label>Nature<select name="nature"><option value="">Unknown</option></select></label>
-          <label>Ability<input name="ability" list="catch-abilities" placeholder="Unknown"></label>
-          <label>Poké Ball<input name="ball" list="catch-balls" placeholder="Unknown"></label>
-          <label id="catch-shiny">Shiny<input type="checkbox" name="shiny" value="1"></label>
+          <fieldset class="gender segments"></fieldset>
+          <fieldset class="segments" id="catch-ability-options" hidden>
+            <legend>Ability</legend>
+            <div></div>
+          </fieldset>
+          <div class="catch-fields catch-extras">
+            <label>Nature<select name="nature"><option value="">Unknown</option></select></label>
+            <label>Ability<input name="ability" list="catch-abilities" placeholder="Unknown"></label>
+            <label>Poké Ball<input name="ball" list="catch-balls" placeholder="Unknown"></label>
+            <label id="catch-shiny">Shiny<input type="checkbox" name="shiny" value="1"></label>
+          </div>
         </div>
         <datalist id="catch-abilities"></datalist>
         <datalist id="catch-balls"></datalist>

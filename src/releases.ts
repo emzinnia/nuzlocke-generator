@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.140",
+    notes: [
+      "Catch details fill in the ability when a Pokémon has only one in your game. In strict mode, choose from its available abilities with a tap.",
+    ],
+  },
+  {
     version: "2.0.0-beta.139",
     notes: [
       "Fallen Pokémon now use the same consistent icon size as boxed Pokémon in the team preview and PNG.",

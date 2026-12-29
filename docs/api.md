@@ -109,6 +109,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/csv | The roster as CSV text: the party, then each box, with a column for every detail in use. |
 | GET /runs/:id/spreadsheet | [Spreadsheet rows](#spreadsheet-order) for the party and each box. Optional query `?by=level&direction=desc`. |
 | GET /runs/:id/learned-moves | Supply a `member` ID and `from` (previous level or `evolution`) for newly available moves. |
+| GET /runs/:id/catch-abilities | Supply `species` and optional `form` and `gender` for the catch dialog’s ability choices and default. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
 | GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
@@ -679,13 +680,17 @@ const { run } = await api.create({
 });
 const species = "Pidgey", level = 3;
 const moves = await api.catchMoves(run.id, { species, level });
+const { ability } = await api.catchAbilities(run.id, { species });
 const details = Object.fromEntries(moves.map((move, i) => ["move" + (i + 1), move]));
+if (ability) details.ability = ability;
 const result = await api.command(run, {
   action: "log", name: "Breeze", details,
   entry: { kind: "catch", step: "Route 1", method: "Grass", species, level },
 });
 console.log(result.run.members.at(-1));
 ```
+
+`catchAbilities` returns `{choices, ability}`. The catch dialog selects the sole ability, such as Mummy for Yamask in Black. With multiple choices, `ability` is an empty string until you choose one. Strict mode offers the listed abilities and Unknown. Free edit keeps the text field. Games without abilities, custom games and unknown species return an empty list and an empty string. Pass the base species and optionally its form and gender (Male, Female or Genderless). Invalid names or gender return 422. Repeated or unknown parameters return 400. The lookup is read-only. Include your choice in `details.ability` to save it.
 
 `catchMoves` reads the most recent distinct level-up moves through the given level in learning order. It returns an empty array for missing data, including unsupported forms and custom games. Pass a base species and optional separate form. Invalid names or levels (1–255, up to 100 in strict mode) return 422. Repeated or unknown query fields return 400.
 
@@ -862,6 +867,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `catchPrompt(enabled?)` | Get or set the local **Ask for details on catch** boolean. Other values throw 422. |
 | `learnedMoves({ member, from })` | Same move choices as HTTP for the open run, including offline. |
+| `catchAbilities({ species, form?, gender? })` | Same ability choices and default as HTTP, using the open run even while offline. |
 | `catchMoves({ species, level, form?, gender? })` | Same suggestions as HTTP, using the open run even while offline. |
 | `appearance(mode?)` | Get or set `light`, `dark` or `system` on this device. |
 | `shortcuts(keys?)` | List this device’s keyboard shortcuts as `{id, name, key, default}`. Pass `{next: "X", search: ""}` to change or turn off some and return the rest to their defaults, or `{}` to reset all. Letters are uppercase, with `Shift+` before shifted ones. A shared or unusable key throws 422. |
