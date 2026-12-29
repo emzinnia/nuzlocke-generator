@@ -242,10 +242,14 @@ export type ResultFace = "team" | "timeline";
 export async function downloadPortrait(run: Run, theme: Theme, duo?: Duo, face: ResultFace = "team") {
   // Freeze the local team at click time, independent of scroll and preview zoom.
   const blob = face === "timeline" ? await timelinePng(run) : await portraitPng(run, theme, duo);
+  downloadFile(blob, face === "timeline" ? "nuzlocke-timeline.png" : "pokemon-red-team.png");
+}
+
+export function downloadFile(blob: Blob, filename: string) {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
-  link.download = face === "timeline" ? "nuzlocke-timeline.png" : "pokemon-red-team.png";
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

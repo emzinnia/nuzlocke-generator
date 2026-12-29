@@ -133,7 +133,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       showGame(gameButton, run);
     get("main").hidden = run.deleted;
     get("#empty").hidden = !run.deleted;
-    get("#save-run").disabled = get("#next-game").disabled = get("#export-run").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
+    get("#save-run").disabled = get("#next-game").disabled = get("#export-run").disabled = get("#export-checkpoint").disabled = get("#export-csv").disabled = get("#export-v1").disabled = run.deleted;
     get("#switch span").textContent = run.deleted ? "Nuzlockes" : run.title;
     document.title = (run.deleted ? "Nuzlockes" : run.title) + " · Nuzlocke Generator";
     if (library.open) paint();

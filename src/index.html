@@ -34,6 +34,7 @@
           <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
           <button id="next-game" aria-haspopup="dialog">Start next game…</button>
           <button id="save-run">Save <kbd></kbd></button>
+          <button id="export-checkpoint" aria-haspopup="dialog" aria-controls="checkpoint-export" disabled>Download checkpoint…</button>
           <button id="export-run" disabled>Export save…</button>
           <button id="export-csv">Download as CSV</button>
           <button id="export-v1" aria-haspopup="dialog">Export for v1…</button>
@@ -459,6 +460,8 @@
               <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
             </svg>
           </button>
+          <button id="download-checkpoint" type="button" aria-label="Download checkpoint ZIP" aria-haspopup="dialog"
+            aria-controls="checkpoint-export" data-tooltip="Download team, timeline and save as ZIP">ZIP</button>
         </div>
         <span id="export-error" role="alert" hidden>PNG download failed. Try again.</span>
       </section>
@@ -904,6 +907,28 @@
         <div class="form-actions">
           <button type="button">Copy</button>
           <button class="primary" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="checkpoint-export" aria-labelledby="checkpoint-heading">
+      <form>
+        <div class="bar">
+          <h2 id="checkpoint-heading">Download checkpoint</h2>
+          <button class="close" type="button" aria-label="Close" data-tooltip></button>
+        </div>
+        <label>Checkpoint name
+          <input type="text" maxlength="64" autocomplete="off" spellcheck="false" autofocus required />
+          <span aria-hidden="true">.zip</span>
+        </label>
+        <dl>
+          <dt>Team image</dt><dd></dd>
+          <dt>Timeline</dt><dd></dd>
+          <dt>Run save</dt><dd></dd>
+        </dl>
+        <p role="alert"></p>
+        <div class="form-actions">
+          <button type="button">Cancel</button>
+          <button type="submit" class="primary">Download ZIP</button>
         </div>
       </form>
     </dialog>

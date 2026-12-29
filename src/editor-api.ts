@@ -13,6 +13,7 @@ import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, read
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
+import { checkpointZip, nextCheckpointName } from "./checkpoint-export.ts";
 import { encodeSave } from "./save.ts";
 import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { timelinePng } from "./themes/timeline.ts";
@@ -238,6 +239,8 @@ export function editorApi({
     stats: () => runStats(run()),
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),
+    nextCheckpointName: () => nextCheckpointName(run().id),
+    checkpointZip: (name: string) => checkpointZip(name, run(), shown(), style.current, links.duo(run())),
     // Restore points kept in this browser, newest first.
     backups: (id?: string) => backup.store.list(id),
     backup: async (id = run().id) => structuredClone((await backup.store.now(lookup(id))) ?? null),

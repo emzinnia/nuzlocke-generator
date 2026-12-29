@@ -1,5 +1,6 @@
 import { learnDialog } from "./learn-dialog.ts";
 import { areasDialog } from "./areas-dialog.ts";
+import { checkpointDialog } from "./checkpoint-export.ts";
 import { checkpointsDialog } from "./checkpoints-dialog.ts";
 import { typesDialog } from "./types-dialog.ts";
 import "./team-types.css";
@@ -531,6 +532,7 @@ session(
         keep: () => keepConflict,
       }),
     };
+    checkpointDialog(() => view.run.id, window.nuzlocke.v1.checkpointZip);
     if (!secret) {
       sharePanel(() => view, changes, !hosted, links);
       // OBS sources run on the owner's own machine, so a hosted page has none.

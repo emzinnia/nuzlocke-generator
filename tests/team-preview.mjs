@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { unzipSync } from "fflate";
 import { readFile } from "node:fs/promises";
 import { fixture } from "./browser-fixture.mjs";
 
@@ -443,4 +445,78 @@ test("the journal and timeline separate extra battles from the story trainer at 
   const log = p.locator("#journey-log [role=listitem]").filter({ hasText: "Monroe" });
   assert.equal(await log.locator("button").textContent(), "Nimbasa City");
   assert.equal(await p.locator("#journey-log button").getByText(step, { exact: true }).count(), 1);
+});
+
+test("one offline checkpoint download contains both full images and the same portable save", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 715 });
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#zoom-in").click();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.command({ action: "set", member: "pidgey", field: "name", value: "Local edit" });
+    api.resultView("timeline");
+  });
+  const dialog = p.getByRole("dialog", { name: "Download checkpoint" });
+  const name = dialog.getByRole("textbox");
+  await p.locator("#download-checkpoint").click();
+  assert.equal(await name.inputValue(), "01");
+  await name.fill("../unsafe");
+  const download = dialog.getByRole("button", { name: "Download ZIP" });
+  assert.ok(await download.isDisabled());
+  await name.fill("009");
+  const files = ["009-team.png", "009-timeline.png", "009.nuz"];
+  assert.deepEqual(await dialog.locator("dd").allTextContents(), files);
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  const [file] = await Promise.all([p.waitForEvent("download"), name.press("Enter")]);
+  assert.equal(file.suggestedFilename(), "009.zip");
+  const archive = unzipSync(await readFile(await file.path()));
+  assert.deepEqual(Object.keys(archive), files);
+  const hashes = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const bytes = [await (await api.png()).arrayBuffer(), await (await api.timelinePng()).arrayBuffer(), api.exportRun()];
+    return Promise.all(bytes.map(async data =>
+      Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data))).join()));
+  });
+  assert.deepEqual(files.map(f => [...createHash("sha256").update(archive[f]).digest()].join()), hashes);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.resultView()), "timeline");
+  await p.getByRole("button", { name: "Menu", exact: true }).click();
+  await p.locator("#export-checkpoint").click();
+  assert.equal(await name.inputValue(), "010");
+  await dialog.getByText("Cancel").click();
+  const imported = await p.evaluate(bytes => {
+    const api = window.nuzlocke.v1;
+    const run = api.importRun(new Uint8Array(bytes), "Restored").run;
+    return [run.members.some(m => m.name === "Local edit"), api.nextCheckpointName()];
+  }, [...archive["009.nuz"]]);
+  assert.deepEqual(imported, [true, "01"]);
+});
+
+test("checkpoint ZIP API validates filenames and freezes the run before rendering", async (t) => {
+  const p = await (await fixture(t)).page();
+  const result = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const rejected = [];
+    for (const bad of ["", "   ", "../file", "A\\B", "aux", "a".repeat(65), 1]) {
+      try { await api.checkpointZip(bad); } catch (error) { rejected.push(error.status); }
+    }
+    const bytes = api.exportRun();
+    const pending = api.checkpointZip("  Élite 04  ");
+    api.command({ action: "set", member: "pidgey", field: "name", value: "Later" });
+    const file = await pending;
+    const archive = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.readAsDataURL(file);
+    });
+    return { rejected, bytes: [...bytes], archive, name: file.name, type: file.type, next: api.nextCheckpointName() };
+  });
+  assert.deepEqual(result.rejected, Array(7).fill(422));
+  assert.equal(result.name, "Élite 04.zip");
+  assert.equal(result.type, "application/zip");
+  assert.equal(result.next, "01");
+  const files = unzipSync(Buffer.from(result.archive, "base64"));
+  assert.deepEqual([...files["Élite 04.nuz"]], result.bytes);
 });

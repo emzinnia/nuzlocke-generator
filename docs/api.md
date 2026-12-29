@@ -813,6 +813,8 @@ overlay.theme.accent = editor.catalog().games.red.color;
 editor.setTheme({...editor.themes().current, detail:"{trainerName} · {species}"});
 const image = await editor.png(); // PNG Blob
 const save = editor.exportRun();  // Uint8Array with pending local edits
+const checkpoint = await editor.checkpointZip("01"); // File named 01.zip
+const archiveBytes = await checkpoint.arrayBuffer();
 await editor.save();              // IndexedDB write barrier
 ```
 
@@ -830,6 +832,8 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |
+| `await checkpointZip(name)` | Render a ZIP File from the active run at call time, including offline edits. For `"01"`, `01.zip` contains `01-team.png`, `01-timeline.png` and `01.nuz` using the same exports as `png()`, `timelinePng()` and `exportRun()`. Both full images are included regardless of the visible side and zoom. Pass a filename stem of 1–64 characters after trimming. Empty names, reserved device names, path separators, invalid filename characters and trailing dots give a 422 error. This browser operation neither downloads the file nor changes the suggested name. |
+| `nextCheckpointName()` | Read the name suggested by Download checkpoint for this run on this device. It starts at `"01"`. Starting a numbered download in the UI advances it with leading zeros preserved. Other names leave it unchanged. |
 | `save()`, `exportRun()` | Await a boolean indicating local persistence, or read portable bytes. |
 | `sync()`, `subscribe(listener)` | Read status, connected count, `people`, confirmed server snapshot, pending conflict and `canKeep`. Each person has `id`, `name`, `role` (`owner`, `editor` or `viewer`), `icon` and `shiny` once they chose a Pokémon, `self` on your own connection and, for owners, the guest's `run` and `share`. Listeners run on editor run or sync updates, including presence. Call the returned function to unsubscribe. |
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |

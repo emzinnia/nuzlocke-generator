@@ -399,6 +399,43 @@ h3 {
   height: 16px;
   border-left: 1px solid var(--line);
 }
+#tools #download-checkpoint {
+  font-size: 12px;
+  font-weight: 650;
+}
+#checkpoint-export {
+  width: min(400px, 100% - 24px);
+  padding: var(--pad);
+}
+#checkpoint-export label { position: relative; }
+#checkpoint-export input { padding-right: 44px; }
+#checkpoint-export input::selection { background: var(--primary); color: var(--on-primary); }
+#checkpoint-export label span {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  line-height: var(--control-height);
+  font-size: 14px;
+}
+#checkpoint-export dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 12px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  font-size: 13px;
+}
+#checkpoint-export dt { color: var(--muted); }
+#checkpoint-export dd {
+  margin: 0;
+  text-align: right;
+  font: 12px/1.55 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+#checkpoint-export [role="alert"] { color: var(--danger); font-size: 13px; }
+#checkpoint-export [role="alert"]:empty { display: none; }
 #export-error {
   position: absolute;
   bottom: 60px;
@@ -1209,6 +1246,9 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   max-width: 720px;
   margin: auto;
   box-shadow: 0 1px 4px var(--shadow);
+}
+@media (max-width: 350px) {
+  #tools button { width: 32px; }
 }
 #result.flipped #viewport { transform: perspective(1600px) rotateY(180deg); }
 #result.flipped #result-history { transform: perspective(1600px) rotateY(0deg); }

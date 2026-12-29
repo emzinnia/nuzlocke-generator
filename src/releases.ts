@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.138",
+    notes: [
+      "Download your team image, timeline and .nuz save together as a ZIP. Name the checkpoint once and the next numbered download picks up where you left off.",
+    ],
+  },
+  {
     version: "2.0.0-beta.137",
     notes: [
       "Side battles get a smaller heading in the timeline and its PNG, keeping the focus on the Pokémon you lost.",
