@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.145",
+    notes: [
+      "Team images grow to fit Rules and Stats styled with custom CSS. Fit to view keeps the bottom of the image above the toolbar.",
+    ],
+  },
+  {
     version: "2.0.0-beta.144",
     notes: [
       "The API can move a death to its place in the timeline if you logged it late. The Pokémon, cause of death and other events stay intact.",

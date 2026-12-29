@@ -171,8 +171,8 @@ export function pixelFont() {
   })();
 }
 
-// Size the trusted preset with the browser's own text wrapping. Custom CSS
-// is applied only inside the static image, never in the editor document.
+// Size the trusted preset with the browser's own text wrapping. Never put
+// custom CSS in the editor document, even in a closed shadow root.
 export function measure(content: string, css: string) {
   const host = document.createElement("div");
   host.style.cssText =
@@ -209,8 +209,7 @@ async function resultImage(run: Run, theme: Theme) {
   if (isRetro(t)) {
     const { content, columns } = await report(run, t, cards.map((c) => c.markup).join(""), embed);
     const preset = `@layer preset { .result{${variables(t)};--columns:${columns}} ${reportStyles} }`;
-    const height = Math.max(t.height!, measure(content, preset));
-    return svgImage(content, face + preset + `@layer preset{.result{min-height:${height}px}}`, t.css, t.width!, height);
+    return fittedImage(content, preset, face, t, ".result");
   }
   // Champs, boxed and fallen Pokémon: one quiet line of sprites under the team.
   const groups = await Promise.all(
@@ -244,18 +243,37 @@ async function resultImage(run: Run, theme: Theme) {
     <div class="party">${cards.map((c) => c.markup).join("") || '<div class="empty">No Pokémon in party</div>'}</div>${strip}${below}`;
   const content = `<div xmlns="http://www.w3.org/1999/xhtml" class="result ${t.design.toLowerCase()} ${t.layout.toLowerCase()}${expanded ? " expanded" : ""}${framed ? " sections" : ""}${upright(t) ? " upright" : ""}${aside ? " aside-" + t.aside!.toLowerCase() : ""}" data-game="${xml(game)}" data-title="${xml(run.title)}" data-count="${party.length}">
     ${top && t.band ? `<div class="band">${top}</div>` : top}${aside ? `<div class="beside">${about}<div class="team">${team}</div></div>` : team}</div>`;
-  const height = tall ? Math.max(t.height!, measure(content, preset)) : t.height!;
-  // Text rarely ends on a whole pixel. Fill the image to its last row.
-  const fill = tall ? preset + `@layer preset{.result.${expanded ? "expanded" : "sections"}{min-height:${height}px}}` : preset;
-  return svgImage(content, face + fill, t.css, t.width!, height);
+  if (tall) return fittedImage(content, preset, face, t, expanded ? ".result.expanded" : ".result.sections");
+  return svgImage(content, face + preset, t.css, t.width!, t.height!);
 }
-export async function svgImage(content: string, preset: string, css: string, width: number, height: number, density = 1) {
+
+async function fittedImage(content: string, preset: string, face: string, t: Theme, selector: string) {
+  const width = t.width!;
+  let height = Math.max(t.height!, measure(content, preset));
+  // Fill fractional rows to the edge of the exported image.
+  const fill = () => face + preset + `@layer preset{${selector}{min-height:${height}px}}`;
+  if (t.css.trim()) {
+    // Custom fonts, spacing and wrapping can push the footer past the preset.
+    // Use the same scriptless, offline frame as hit testing, with the embedded art and fonts.
+    const { svg, w, h } = svgSource(content, fill(), t.css, width, height, 1);
+    const [box] = await measureRegions(svg, w, h, ".result");
+    if (box) height = Math.max(height, Math.ceil(box.height * height / h));
+  }
+  return svgImage(content, fill(), t.css, width, height);
+}
+
+function svgSource(content: string, preset: string, css: string, width: number, height: number, density: number) {
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(density, 10000 / height);
   const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">
     <style>${xml(preset)}</style><style>${xml(css)}</style>
     <foreignObject width="${width}" height="${height}">${content}</foreignObject></svg>`;
+  return { svg, w, h };
+}
+
+export async function svgImage(content: string, preset: string, css: string, width: number, height: number, density = 1) {
+  const { svg, w, h } = svgSource(content, preset, css, width, height, density);
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();

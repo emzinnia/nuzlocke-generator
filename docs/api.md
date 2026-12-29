@@ -660,7 +660,7 @@ await api.command(updated.run, { action: "style", style: { photo } });
 | `rules` | `Below` or `Above` the team, or with the `Trainer` |
 | `band`, `header` | Whether the header has a color of its own, and which. Its text turns black or white to suit. |
 | `moves` | `Line`, `List` or `Colors`, which uses the run’s [types](#custom-types) |
-| `width`, `height` | 1,080–2,400 and 720–2,400 pixels. The height is the least the image can be. It grows for its content. |
+| `width`, `height` | 1,080–2,400 and 720–2,400 pixels. Height sets a minimum. Reports and expanded teams grow to fit their content, including custom CSS spacing and text wrapping. The saved height stays the same. |
 
 An image more than 1.15 times as tall as it is wide has two columns. In custom CSS, target `.band`, `.beside`, `.move[data-type]` or `.upright`.
 

@@ -98,6 +98,48 @@ test("extra places survive offline additions, reload, reconnect and both image r
 
 const browsers = process.env.TEST_PARTY_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
 for (const engine of browsers) {
+  test(engine.name() + " fits custom Rules and Stats in the preview and PNG without changing the saved height", async (t) => {
+    const p = await (await fixture(t, { engine })).page();
+    const { heights, saved } = await p.evaluate(async () => {
+      const api = window.nuzlocke.v1;
+      const heights = [];
+      for (const [design, selector] of [["Classic", ".rules"], ["League", ".bottom"]]) {
+        const theme = api.themes().presets.find(t => t.design === design);
+        const css = `
+          header { display:none }
+          ${selector} { position:relative; padding-top:960px; font-size:32px }
+          ${selector}::after { content:""; position:absolute; bottom:0; left:30%; right:30%; height:8px; background:#ff00ff }
+        `;
+        api.setTheme({ ...theme, height: 720, sections: ["rules", "record"], css });
+        const image = await createImageBitmap(await api.png());
+        const canvas = document.createElement("canvas");
+        canvas.width = 1;
+        canvas.height = image.height;
+        const pen = canvas.getContext("2d");
+        pen.drawImage(image, -Math.floor(image.width / 2), 0);
+        const pixels = pen.getImageData(0, 0, 1, image.height).data;
+        const marker = pixels.some((v, i) => i % 4 === 0 && v === 255 && pixels[i + 1] === 0 && pixels[i + 2] === 255);
+        heights.push([design, image.height, marker]);
+        image.close();
+      }
+      return { heights, saved: api.themes().current.height };
+    });
+    assert.equal(saved, 720);
+    for (const [design, height, marker] of heights)
+      assert.ok(height > 960 && marker, design + " loses the bottom of its footer at " + height + "px");
+    await p.waitForFunction(h => document.querySelector('canvas[data-design="League"]')?.height === h, heights[1][1]);
+    for (const [width, height] of [[1360, 880], [800, 900], [390, 844]]) {
+      await p.setViewportSize({ width, height });
+      await p.locator("#zoom-reset").click();
+      const canvas = await p.locator("#stage canvas").boundingBox();
+      const tools = await p.locator("#tools").boundingBox();
+      assert.ok(canvas.y + canvas.height + 4 <= tools.y, "Fit covers the footer at " + width + "px");
+      assert.ok(canvas.y >= 0 && tools.y + tools.height <= height, "Fit needs page scrolling at " + width + "px");
+    }
+    assert.ok(await p.locator("header").first().isVisible());
+    await synced(p);
+  });
+
   test(engine.name() + " includes the last of 30 cards and rules below a standard party", async (t) => {
     const p = await (await fixture(t, { engine })).page();
     const sample = await readFile(new URL("../docs/testing/full-party.nuz", import.meta.url));

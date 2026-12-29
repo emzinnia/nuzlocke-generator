@@ -337,8 +337,9 @@ h3 {
   flex: 1;
   display: flex;
   container-type: size;
-  padding: clamp(20px, 3vw, 44px);
-  padding-bottom: 46px;
+  /* Fit the canvas above the floating controls, including their bottom inset. */
+  --image-padding: clamp(20px, 3vw, 44px);
+  padding: var(--image-padding) var(--image-padding) 60px;
   overflow: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -511,7 +512,16 @@ ol {
     border-right: none;
   }
   #viewport {
-    padding: 22px 22px 46px;
+    --image-padding: 22px;
+  }
+}
+/* On tablets the roster still sits beside the image. A long roster should
+   scroll independently instead of pushing the image controls below the fold. */
+@media (min-width: 641px) and (max-width: 900px) {
+  #details {
+    max-height: calc(100dvh - var(--bar-height));
+    overflow: auto;
+    scrollbar-width: thin;
   }
 }
 @media (max-width: 640px) {
@@ -547,9 +557,9 @@ ol {
     border-bottom: 1px solid var(--line);
   }
   #viewport {
-    padding: 16px 16px 44px;
+    --image-padding: 16px;
     flex: none;
-    height: min(calc(75vw + 36px), 330px);
+    height: min(calc(75vw + 52px), 346px);
   }
   #tools {
     bottom: 10px;
