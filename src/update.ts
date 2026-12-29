@@ -1,6 +1,7 @@
+import { evolutionLine } from "./evolutions.ts";
 import type { Box } from "./box.ts";
 import { detailIssues, schemaFor } from "./game-schema.ts";
-import { isGuided, journeyFor, validJournal, type Entry } from "./journey.ts";
+import { isGuided, journeyFor, splitForm, validEntry, validJournal, type Entry } from "./journey.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
 import { apply, isUUID, record, valid, type Run } from "./run.ts";
@@ -22,6 +23,7 @@ export type UpdateParts = {
   members?: { id: string; values: Values; base: string }[];
   added?: Added[];
   entries?: Entry[];
+  catches?: { skip: string; member: string; species: string; method: string; level: number }[];
   trainer?: { key: TrainerKey; value: string; base: string }[];
 };
 export type Update = { action: "update"; id: string; runId: string } & UpdateParts;
@@ -30,7 +32,7 @@ export const valuesBase = (run: Run, id: string, values: Values) => {
   const versions: Record<string, string | undefined> = memberById(run, id)?.versions ?? {};
   return Object.keys(values).map((key) => versions[key] ?? "").join(",");
 };
-const lists = ["boxes", "members", "added", "entries", "trainer"] as const;
+const lists = ["boxes", "members", "added", "entries", "catches", "trainer"] as const;
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
 const uuidOrNone = (id: string) => id === "" || isUUID(id);
 
@@ -63,6 +65,9 @@ export function validUpdate(change: Update) {
       (m.box === undefined || (!m.slot && isUUID(m.box))) &&
       (m.details === undefined || (validDetails(m.details) && !m.details.linkedId)),
     ) &&
+    unique((change.catches ?? []).flatMap((c) => [c.skip, c.member])) &&
+    (change.catches ?? []).every((c) => isUUID(c.skip) && isUUID(c.member) &&
+      validName(c.species) && validName(c.method) && isLevel(c.level)) &&
     entries.every((e) => e.kind !== "death") &&
     validJournal(entries, new Set([...members, ...added].map((m) => m.id).concat(entries.filter((e) => e.kind === "catch").map((e) => e.id)))) &&
     trainer.every((t) => validTrainerField(t.key, t.value) && typeof t.base === "string" && uuidOrNone(t.base))
@@ -106,6 +111,16 @@ export function applyUpdate(current: Run, change: Update): Run {
       ...(details && Object.keys(details).length && { details: { ...details } }),
       versions: { name: "", level: "", slot: "", species: "" },
     });
+  // Replace the skip in place. A catch shares its ID with its existing roster member.
+  if (change.catches?.length) {
+    const fixes = new Map(change.catches.map((c) => [c.skip, c]));
+    run.journal = run.journal?.map((entry) => {
+      const fix = fixes.get(entry.id);
+      if (!fix || entry.kind !== "skip") return entry;
+      const { member, species, level, method } = fix;
+      return { ...entry, id: member, kind: "catch", species, level, method };
+    });
+  }
   if (entries.length) run.journal = [...(run.journal ?? []), ...structuredClone(entries)];
   if (trainer.length) {
     run.trainer = { ...run.trainer };
@@ -134,7 +149,14 @@ export function updateConflicts(run: Run, change: Update) {
   const known = new Set(next.boxes.map((b) => b.id));
   const slots = next.members.map((m) => m.slot).filter(Boolean);
   if (new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
-  if (!entries.length) return false;
+  if (!entries.length && !change.catches?.length) return false;
+  for (const fix of change.catches ?? []) {
+    const member = memberById(run, fix.member);
+    const skip = run.journal?.find((e) => e.id === fix.skip);
+    const caught = next.journal?.find((e) => e.id === fix.member);
+    if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run.game) ||
+      !evolutionLine(member.species).has(splitForm(fix.species).species)) return true;
+  }
   if (!isGuided(run) || !entries.every((e) => journeyFor(run.game).known.has(e.step))) return true;
   return !validJournal(next.journal!, new Set(next.members.map((m) => m.id)));
 }

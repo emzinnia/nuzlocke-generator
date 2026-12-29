@@ -49,7 +49,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
-  update: ["boxes", "members", "added", "entries", "trainer"],
+  update: ["boxes", "members", "added", "entries", "catches", "trainer"],
   remove: ["member", "boxId"],
   order: ["member", "boxId", "before"],
   evolve: ["member", "species"],

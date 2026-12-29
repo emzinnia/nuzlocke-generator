@@ -88,6 +88,10 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     // Boxes come back before the Pokémon in them, and entries after theirs.
     for (const b of edit.boxes ?? []) row("boxes", b.id);
     for (const m of [...(edit.members ?? []), ...(edit.added ?? [])]) member(m.id);
+    for (const { skip, member } of edit.catches ?? []) {
+      row("journal", skip, true);
+      row("journal", member, true);
+    }
     for (const e of edit.entries ?? []) row("journal", e.id);
     for (const section of ["trainer", "trainerVersions"] as const)
       properties(after[section] ?? {}, before[section] ?? {}, (edit.trainer ?? []).map((t) => t.key), { section });

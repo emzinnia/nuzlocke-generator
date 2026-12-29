@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.128",
+    notes: [
+      "The API can turn a skipped encounter into a catch for a Pokémon already on your roster, preserving its place in the timeline.",
+    ],
+  },
+  {
     version: "2.0.0-beta.127",
     notes: [
       "Move swaps now show type icons. Tap × to mark the move you want to forget, then pick a replacement or undo the mark.",

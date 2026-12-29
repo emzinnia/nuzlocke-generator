@@ -13,6 +13,41 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("skips become catches in place for existing members, with retry and undo", async (t) => {
+  const { client, post } = await fixture(t);
+  let { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const send = async (input) => {
+    const result = await client.command(run, input);
+    run = result.run;
+    return result.id;
+  };
+  const member = await send({ action: "add", species: "Watchog", name: "Adams", level: 20 });
+  const skip = await send({ action: "log", entry: { kind: "skip", step: "Route 1", note: "First catch" } });
+  await send({ action: "log", entry: { kind: "win", step: "Lenora", deaths: [member] } });
+  const before = run;
+  const fix = { skip, member, species: "Patrat", method: "Walk", level: 2 };
+  const path = "/runs/" + run.id + "/commands";
+  const input = { action: "update", revision: run.revision, catches: [fix] };
+  for (const bad of [{ level: 99 }, { species: "Lillipup" }, { skip: crypto.randomUUID() }])
+    await post(path, { ...input, catches: [{ ...fix, ...bad }] }, 409);
+  await post(path, { ...input, catches: [{ ...fix, level: 0 }] }, 422);
+  const key = crypto.randomUUID();
+  const ok = await post(path, input, 200, key);
+  assert.equal((await post(path, input, 200, key)).id, ok.id);
+  await post(path, input, 409);
+  run = ok.run;
+  assert.deepEqual(run.members, before.members);
+  assert.equal(run.journal[1].id, member);
+  assert.equal(run.journal[1].note, "First catch");
+  assert.equal(run.journal[1].kind, "catch");
+  assert.deepEqual(run.journal[2], before.journal[2]);
+  assert.match((await client.journal(run.id)).markdown, /Caught Patrat.*Adams/);
+  const undo = await send({ action: "reverse", ref: ok.id });
+  assert.deepEqual(run.journal, before.journal);
+  await send({ action: "reverse", ref: undo });
+  assert.deepEqual(run.journal, ok.run.journal);
+});
+
 test("move offers span all levels, omit known moves and use the current game's evolution data", async (t) => {
   const { client, request } = await fixture(t);
   let { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott",
