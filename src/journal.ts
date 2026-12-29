@@ -1,6 +1,6 @@
 import { checkpointsFor } from "./checkpoints.ts";
 import { games } from "./games.ts";
-import { awardAt, awardName, isCarriedDeath, isGuided, journeyFor, type Entry } from "./journey.ts";
+import { awardAt, awardName, isCarriedDeath, isGuided, journalPlace, journeyFor, type Entry } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { memberLabel, partyMembers } from "./utils/pokemon.ts";
 
@@ -46,7 +46,8 @@ export function journalText(run: Run) {
   const lines = ["# " + title, "", facts.map(plain).join(" · ")];
   let place: string | undefined;
   for (const e of log) {
-    if (e.step !== place) lines.push("", "## " + plain((place = e.step)), "");
+    const heading = journalPlace(run.game, e) ?? "Battle";
+    if (heading !== place) lines.push("", "## " + plain((place = heading)), "");
     const caught = e.kind === "catch" ? run.members.find((m) => m.id === e.id) : undefined;
     const name = caught && caught.name !== e.species && caught.name ? " · “" + caught.name + "”" : "";
     lines.push("- " + plain(((e.kind === "catch" ? "Caught " : "") + summary(e, run) + name).replaceAll("\n", " · ")));

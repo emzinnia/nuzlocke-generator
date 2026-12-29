@@ -398,3 +398,28 @@ test("Unova victories show leader portraits with the battle note and casualties 
   assert.equal(await p.evaluate(async () =>
     (await createImageBitmap(await window.nuzlocke.v1.timelinePng())).width), 1440);
 });
+
+test("the journal and timeline separate extra battles from the story trainer at that stop", async (t) => {
+  const p = await (await fixture(t)).page();
+  const step = "N · Nimbasa City";
+  const event = await p.evaluate((step) => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, starter: "Oshawott" });
+    const id = api.command({ action: "add", species: "Herdier", name: "Monroe" }).id;
+    api.command({ action: "log", entry: { kind: "win", step, deaths: [] } });
+    api.command({ action: "log", entry: { kind: "win", step, opponent: "Lady Colette",
+      deaths: [id], causes: { [id]: "Emolga’s Pursuit at Nimbasa City Gym" } } });
+    api.resultView("timeline");
+    return api.journal().events.find(e => e.kind === "death");
+  }, step);
+  assert.equal(event.step, step);
+  assert.equal(event.opponent, "Lady Colette");
+  const battle = p.locator("#result-history .battle").filter({ hasText: "Monroe" });
+  await battle.waitFor();
+  assert.equal(await battle.locator(".opponent strong").innerText(), "Lady Colette");
+  assert.equal(await battle.locator(".opponent .facts").innerText(), "Nimbasa City");
+  assert.match(await battle.locator(".casualty").innerText(), /Emolga’s Pursuit at Nimbasa City Gym/);
+  const log = p.locator("#journey-log [role=listitem]").filter({ hasText: "Monroe" });
+  assert.equal(await log.locator("button").textContent(), "Nimbasa City");
+  assert.equal(await p.locator("#journey-log button").getByText(step, { exact: true }).count(), 1);
+});

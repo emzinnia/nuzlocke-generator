@@ -71,3 +71,19 @@ test("boxes list who they hold in box order, and the fallen go by when they were
   run.boxes.at(-1).style = { background: "stars", inheritFrom: "Dead" };
   assert.deepEqual(names(), ["Boxed", "Graveyard"]);
 });
+
+test("a custom opponent at a story battle gets their own casualties", () => {
+  const first = member("Roggenrola", 0), second = member("Herdier", 0);
+  const step = "N · Nimbasa City";
+  const run = {
+    game: "black", boxes: [], members: [first, second],
+    journal: [
+      { kind: "win", step, deaths: [first.id], causes: { [first.id]: "Psybeam" } },
+      { kind: "win", step, opponent: "Lady Colette", deaths: [second.id], causes: { [second.id]: "Pursuit" } },
+    ],
+  };
+  assert.deepEqual(lostMembers(run).map(({ member, step, cause }) => [member.name, step, cause]), [
+    ["Roggenrola", "N · Nimbasa City", "Psybeam"],
+    ["Herdier", "Lady Colette", "Pursuit"],
+  ]);
+});

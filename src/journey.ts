@@ -145,6 +145,14 @@ export type Entry = {
   causes?: Record<string, string>;
   note?: string;
 };
+
+// An extra fight can share a guide stop with a story trainer. Only the
+// location part of “Trainer · Place” belongs to the extra fight.
+export function journalPlace(game: Game, { step, opponent }: Pick<Entry, "step" | "opponent">) {
+  if (!opponent || !Object.hasOwn(journeyFor(game).fights, step)) return step;
+  return step.split(" · ").slice(1).join(" · ") || undefined;
+}
+
 export const maxEntries = 2048;
 const keys = new Set([
   "id",

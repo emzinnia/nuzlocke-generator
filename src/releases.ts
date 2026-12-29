@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.136",
+    notes: [
+      "When you log a battle with another trainer at a story fight, the fallen Pokémon and timeline now show the opponent you entered.",
+    ],
+  },
+  {
     version: "2.0.0-beta.135",
     notes: [
       "Battle analysis now uses the IVs and natures from Black 2 and White 2. Challenge Mode keeps each Pokémon’s original stats when its battle level goes up.",

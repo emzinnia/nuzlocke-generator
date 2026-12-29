@@ -12,6 +12,7 @@ import {
   guideLog,
   isGuided,
   isCarriedDeath,
+  journalPlace,
   journeyFor,
   levelCap,
   maxCause,
@@ -546,7 +547,7 @@ export function journeyGuide(
     for (const e of log.filter((e) => !isCarriedDeath(e)).reverse()) {
       const item = document.createElement("div");
       item.role = "listitem";
-      const title = text("button", e.step);
+      const title = text("button", journalPlace(run.game, e) ?? "Battle");
       title.onclick = () => {
         if (e.kind === "death") return select(e.deaths![0]);
         visit(e.step);

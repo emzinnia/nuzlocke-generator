@@ -42,9 +42,8 @@ export function lostMembers(run: Run) {
   return bench(run)
     .fallen.map((member) => {
       const entry = deathFor(run, member.id);
-      return { member, at: entry ? log.indexOf(entry) : Infinity, 
-        // A loss recorded outside a fight has no place, only "Dead".
-        step: entry?.kind === "death" ? undefined : entry?.step, cause: entry?.causes?.[member.id] };
+      const step = entry?.kind === "death" ? undefined : entry?.opponent ?? entry?.step;
+      return { member, at: entry ? log.indexOf(entry) : Infinity, step, cause: entry?.causes?.[member.id] };
     })
     .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at))
     .map(({ member, step, cause }) => ({ member, step, cause }));

@@ -1,7 +1,7 @@
 import { artFor } from "../appearance.ts";
 import { prepareIcon } from "../bench-icons.ts";
 import { gameTitle, type Game } from "../games.ts";
-import { awardName, splitForm } from "../journey.ts";
+import { awardName, journalPlace, splitForm } from "../journey.ts";
 import { fieldSprite } from "../profile-sprites.ts";
 import { redTrainerArt } from "../red/icons.ts";
 import { resultEvents, timelineGroups, type ResultEvent } from "../result-events.ts";
@@ -57,7 +57,7 @@ export async function timelineImage(run: Run) {
     const { kind, step, opponent, species, name } = e;
     const label = kind === "catch" && step === "Starter" ? "Starter" : labels[kind];
     const title = name || species || (kind === "death" ? "Unknown Pokémon" : opponent || step);
-    const place = !nested && (species || opponent || kind === "death" || (kind === "met" && name)) && step !== "Dead" && step !== "Starter" && step;
+    const place = !nested && (species || opponent || kind === "death" || (kind === "met" && name)) && step !== "Dead" && step !== "Starter" && journalPlace(run.game, e);
     const level = e.level ? "Lv. " + e.level : undefined;
     const detail = join(name && species !== name && species, level, place, !nested && kind === "death" && opponent,
       e.method !== "Starter" && e.method);
@@ -76,7 +76,7 @@ export async function timelineImage(run: Run) {
     if (e.kind !== "win" && e.kind !== "loss") return section + await row(e);
     const title = e.opponent || e.step;
     const art = !run.customGame && await versus(run.game, title);
-    const detail = join(e.opponent && e.step, e.badge && awardName(e.badge));
+    const detail = join(e.opponent && journalPlace(run.game, e), e.badge && awardName(e.badge));
     const team = await Promise.all((e.team ?? []).map(async ({ member, species, form, shiny, gender }) => {
       const details = { form, shiny, gender };
       const src = bw?.battleSprite({ species, details }) ?? artFor(species, details).icon;
