@@ -439,7 +439,8 @@ export async function session(
           s.pending = s.pending.filter((e) => !("member" in e) || !gone.has(e.member));
           return;
         }
-        if ("action" in first && (first.action === "reverse" || first.action === "partySize" || first.action === "removeMany")) {
+        if ("action" in first && (first.action === "reverse" || first.action === "partySize" ||
+          first.action === "removeMany" || (first.action === "order" && "deathId" in first))) {
           s.pending.shift();
           return;
         }

@@ -5,6 +5,48 @@ import { fixture, synced } from "./browser-fixture.mjs";
 const party = (p) => p.locator('#picker [data-location="party"] button').evaluateAll((all) => all.map((b) => b.dataset.member));
 const order = ["pidgey", "bulbasaur", "rattata", "pikachu", "butterfree", "geodude"];
 
+test("a late death moves offline, syncs to the other timeline and follows undo and redo", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const { runId, deathId, before } = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, starter: "Oshawott" });
+    const { id: runId, members: [starter] } = api.get();
+    const before = api.command({
+      action: "log", entry: { kind: "catch", step: "Route 1", species: "Patrat", method: "Walk", level: 3 },
+    }).id;
+    api.command({ action: "box", name: "Dead", assign: starter.id });
+    const deathId = api.command({ action: "set", member: starter.id, field: "cause", value: "Tackle" }).id;
+    return { runId, deathId, before };
+  });
+  await synced(p);
+  const other = await f.page();
+  await other.evaluate((id) => {
+    window.nuzlocke.v1.open(id);
+    window.nuzlocke.v1.resultView("timeline");
+  }, runId);
+  const deathAt = async (index) => {
+    const row = other.locator("#result-history [data-kind]").nth(index);
+    await row.getByText("Tackle", { exact: true }).waitFor();
+    assert.equal(await row.getAttribute("data-kind"), "death");
+  };
+  await deathAt(2);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.evaluate((input) => window.nuzlocke.v1.command(input), { action: "order", deathId, before });
+  await p.getByText("Offline · saved here").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.journal().events.map(e => e.kind)), ["catch", "death", "catch"]);
+  await deathAt(2);
+  await p.context().setOffline(false);
+  await synced(p);
+  await deathAt(1);
+  await p.locator("header #undo").click();
+  await deathAt(2);
+  await p.locator("header #redo").click();
+  await deathAt(1);
+});
+
 test("Pokémon copy, delete, reorder and undo in the editor, for everyone on the run", async (t) => {
   const f = await fixture(t);
   const p = await f.page();

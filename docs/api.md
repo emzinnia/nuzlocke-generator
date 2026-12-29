@@ -798,8 +798,25 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | removeMany | `members` or `boxId`. Deletes the selected Pokémon or clears a box in one reversible edit. See [bulk editing](#bulk-editing). |
 | duplicate | `member`. The copy goes beside the original with the same details, except its Soul Link. It takes an open party slot, or the first box. The edit ID becomes the member ID. |
 | remove | `member` or `boxId`. A Pokémon’s catch leaves the log, which opens that area again, and so does its death. A box’s Pokémon move to the first box, which can’t be removed. |
-| order | `member` or `boxId`, and `before`: the ID it should come before, or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. |
+| order | Give one of `member`, `boxId` or `deathId`. Set `before` to the next ID or `null` for last. A Pokémon moves within its own party or box. The party keeps the slots it fills. The first box stays first. A standalone death moves within the journal. |
 | reverse | `ref` is an accepted edit ID in this run. Undo consumes the reference. Reverse the returned edit ID to redo. Overlapping changes can block a reversal. |
+
+To move a death logged late, use the IDs of the death and the following entry from the same run’s `journal`.
+The example places a starter’s death immediately before the Route 1 catch. It preserves the cause, the roster and every other entry.
+
+```js
+const starter = run.journal.find(e => e.kind === "catch" && e.step === "Starter");
+const loss = run.journal.find(e => e.kind === "death" && e.deaths[0] === starter.id);
+const nextCatch = run.journal.find(e => e.kind === "catch" && e.step === "Route 1");
+const input = { action: "order", deathId: loss.id, before: nextCatch.id };
+const moved = await api.command(run, input);
+// To undo, use await api.command(moved.run, { action: "reverse", ref: moved.id }).
+```
+
+The browser accepts the same `input` in `window.nuzlocke.v1.command(input)`. HTTP returns the edit ID and updated run.
+Combining targets returns 400, an unknown source returns 404 and a malformed destination returns 422.
+A stale revision, missing destination, unchanged order or move before the Pokémon’s own catch returns 409.
+Battle casualties stay with the battle. Deaths carried from another game stay outside this timeline. Neither can be moved separately (409).
 
 To correct a skip when the Pokémon already exists, pass `catches` to `update`.
 Each item links a skip entry ID to an existing member ID and supplies the original species, method and level.

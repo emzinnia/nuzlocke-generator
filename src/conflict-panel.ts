@@ -65,6 +65,9 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
   } else if (edit && "action" in edit && edit.action === "duplicate") {
     find("#conflict p").textContent = "This Pokémon can’t be copied. It’s gone, or the roster is full.";
     find("#mine").hidden = true;
+  } else if (edit && "action" in edit && edit.action === "order" && "deathId" in edit) {
+    find("#conflict p").textContent = "The shared timeline changed. Check the order before moving this death again.";
+    find("#mine").hidden = true;
   } else if (edit && "action" in edit && (edit.action === "remove" || edit.action === "order")) {
     const { confirmed } = view;
     const row =

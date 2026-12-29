@@ -102,6 +102,8 @@ export type Change =
   // Before another in the same party or box, or last with null.
   | { action: "order"; id: string; runId: string; member: string; before: string | null; base: string }
   | { action: "order"; id: string; runId: string; boxId: string; before: string | null; base: string }
+  // A standalone death can be recorded late. Its base is the following journal entry, or "" at the end.
+  | { action: "order"; id: string; runId: string; deathId: string; before: string | null; base: string }
   | Update
   | { action: "rename"; id: string; runId: string; title: string; base: string }
   | { action: "delete" | "restore"; id: string; runId: string };
@@ -230,6 +232,10 @@ export function validChange(change: Change) {
   if (change.action === "update") return validUpdate(change);
   if (change.action === "duplicate") return isUUID(change.id) && memberId(change.member);
   if (change.action === "remove" || change.action === "order") {
+    if ("deathId" in change)
+      return change.action === "order" && !("member" in change || "boxId" in change) &&
+        isUUID(change.deathId) && (change.base === "" || isUUID(change.base)) &&
+        (change.before === null || isUUID(change.before));
     if (!(change.base === "" || uuid(change.base)) || "member" in change === "boxId" in change)
       return false;
     const known = "member" in change ? memberId : isUUID;
@@ -381,7 +387,10 @@ export function conflicts(run: Run, change: Change) {
       return run.members.length >= maxRoster || !memberById(run, change.member) || !!memberById(run, change.id);
     if (change.action === "remove" || change.action === "order") {
       if (run.deleted) return true;
-      if (change.action === "order" && !canOrder(run, change)) return true;
+      if (change.action === "order") {
+        if (!canOrder(run, change)) return true;
+        if ("deathId" in change) return false;
+      }
       return "member" in change
         ? memberById(run, change.member)?.versions.slot !== change.base
         : run.boxes.find((b) => b.id === change.boxId)?.version !== change.base;

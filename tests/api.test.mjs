@@ -13,6 +13,51 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("order moves only a standalone death, with a revision, retry receipt, export and undo", async (t) => {
+  const { client, post, get, restart } = await fixture(t);
+  let { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  async function send(input) {
+    const result = await client.command(run, input);
+    run = result.run;
+    return result.id;
+  }
+  const member = run.members[0].id;
+  const before = await send({ action: "log", entry: {
+    kind: "catch", step: "Route 1", species: "Patrat", method: "Walk", level: 3,
+  } });
+  await send({ action: "box", name: "Dead", assign: member });
+  const deathId = await send({ action: "set", member, field: "cause", value: "Tackle" });
+  const [starter, encounter, death] = run.journal;
+  const path = "/runs/" + run.id + "/commands";
+  const body = { action: "order", deathId, before, revision: run.revision };
+  await post(path, { ...body, member }, 400);
+  await post(path, { ...body, boxId: "0" }, 400);
+  await post(path, { ...body, action: "remove" }, 400);
+  await post(path, { ...body, deathId: crypto.randomUUID() }, 404);
+  await post(path, { ...body, before: "not an entry" }, 422);
+  for (const invalid of [{ deathId: before }, { before: member }, { before: null },
+    { before: deathId }, { before: crypto.randomUUID() }])
+    await post(path, { ...body, ...invalid }, 409);
+  const key = crypto.randomUUID();
+  const result = await post(path, body, 200, key);
+  const expected = [starter, death, encounter];
+  assert.deepEqual(result.run, { ...run, revision: run.revision + 1, journal: expected });
+  await post(path, body, 409);
+  run = result.run;
+  const { entries, events } = await client.journal(run.id);
+  assert.deepEqual(entries, expected);
+  assert.deepEqual(events.map(e => e.kind), ["catch", "death", "catch"]);
+  assert.equal(events[1].cause, "Tackle");
+  assert.deepEqual(decodeSave(await client.exportRun(run.id)).journal, expected);
+  const undo = await send({ action: "reverse", ref: result.id });
+  assert.deepEqual(run.journal, [starter, encounter, death]);
+  await send({ action: "reverse", ref: undo });
+  assert.deepEqual(run.journal, expected);
+  await restart();
+  assert.equal((await post(path, body, 200, key)).id, result.id);
+  assert.deepEqual(await get("/runs/" + run.id), run);
+});
+
 test("bulk edits and box clears use one revision and retry receipt, persist and undo atomically", async (t) => {
   const { client, post, restart, get } = await fixture(t);
   const { bulkFields } = await client.catalog();

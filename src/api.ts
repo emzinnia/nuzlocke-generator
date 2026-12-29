@@ -52,7 +52,7 @@ export const actions = {
   bulk: ["members", "values", "destination", "rows"],
   removeMany: ["members", "boxId"],
   remove: ["member", "boxId"],
-  order: ["member", "boxId", "before"],
+  order: ["member", "boxId", "deathId", "before"],
   evolve: ["member", "species"],
   log: ["entry", "name", "details"],
   reverse: ["ref"],
@@ -424,6 +424,14 @@ export function command(
       return submit({ member: member(input.member).id });
     case "remove":
     case "order": {
+      if (kind === "order" && input.deathId !== undefined) {
+        if (input.member !== undefined || input.boxId !== undefined)
+          throw new ApiError("Supply only one of member, boxId or deathId.");
+        const log = run.journal ?? [];
+        const index = log.findIndex((e) => e.id === input.deathId);
+        if (index < 0) throw new ApiError("Unknown journal entry.", 404);
+        return submit({ before: input.before ?? null, base: log[index + 1]?.id ?? "" });
+      }
       if ((input.member === undefined) === (input.boxId === undefined))
         throw new ApiError("Give a member or a boxId.");
       const before = kind === "order" && { before: input.before ?? null };

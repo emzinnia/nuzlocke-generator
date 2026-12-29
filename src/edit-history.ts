@@ -36,6 +36,7 @@ function describe(edit: Change) {
     case "remove":
       return "member" in edit ? "delete Pokémon" : "delete box";
     case "order":
+      if ("deathId" in edit) return "move a death in the timeline";
       return "member" in edit ? "reorder Pokémon" : "reorder boxes";
     case "partySize":
       return "change party size";

@@ -54,6 +54,38 @@ function step(run, input) {
   return next;
 }
 
+test("a standalone death keeps its cause and can move independently of its Pokémon", () => {
+  const run = sample();
+  const [catchEntry, battle, laterCatch, death] = run.journal;
+  death.deaths = [catchEntry.id];
+  death.causes = { [catchEntry.id]: "Critical hit" };
+  const input = { action: "order", deathId: death.id, before: laterCatch.id };
+  const edit = command(run, input);
+  const moved = step(run, input);
+  assert.deepEqual(moved.journal, [catchEntry, battle, death, laterCatch]);
+  assert.deepEqual(moved.members, run.members);
+  assert.deepEqual(moved.boxes, run.boxes);
+  assert.deepEqual(step(moved, { ...input, before: null }).journal, run.journal);
+  const undo = inverse(run, moved, edit);
+  const corrected = structuredClone(moved);
+  corrected.journal[2].causes[catchEntry.id] = "Poison";
+  assert.equal(reversed(corrected, undo).journal.at(-1).causes[catchEntry.id], "Poison");
+
+  const earlier = step(run, { ...input, before: battle.id });
+  assert.ok(conflicts(earlier, edit));
+  assert.equal(reversed(earlier, undo), undefined);
+  assert.ok(conflicts(step(run, { action: "remove", member: laterCatch.id }), edit));
+  assert.ok(conflicts(step(run, { action: "remove", member: catchEntry.id }), edit));
+  assert.ok(!validChange({ ...edit, boxId: boxA }));
+  assert.ok(!validChange({ ...edit, action: "remove", member: catchEntry.id }));
+  assert.ok(!validChange({ ...edit, base: "bad" }));
+  assert.throws(() => command(run, { ...input, before: catchEntry.id }), /conflict/);
+  assert.throws(() => command(run, { ...input, deathId: battle.id }), /conflict/);
+  const carried = { id: id(4), kind: "death", step: "Dead", deaths: [id(4)] };
+  run.journal.unshift(carried);
+  assert.throws(() => command(run, { ...input, deathId: carried.id }), /conflict/);
+});
+
 test("deleting a Pokémon takes its log entries along, and undo returns everything to its place", () => {
   let run = step(sample(), { action: "remove", member: id(5) });
   assert.deepEqual(names(run, boxA), ["Abra"]);

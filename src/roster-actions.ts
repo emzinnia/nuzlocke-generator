@@ -1,4 +1,5 @@
 import type { Change } from "./library.ts";
+import { isCarriedDeath } from "./journey.ts";
 import { memberById } from "./positions.ts";
 import { locationOf, record, type Run } from "./run.ts";
 import { maxRoster, openPartySlot } from "./utils/pokemon.ts";
@@ -104,6 +105,17 @@ export function duplicate(run: Run, source: string, id: string) {
 }
 
 export function canOrder(run: Run, change: Order) {
+  if ("deathId" in change) {
+    const log = run.journal ?? [];
+    const at = log.findIndex((e) => e.id === change.deathId);
+    const death = log[at];
+    if (death?.kind !== "death" || isCarriedDeath(death)) return false;
+    // Reject a concurrent move, a disappearing destination or moving before the Pokémon's catch.
+    if ((log[at + 1]?.id ?? "") !== change.base) return false;
+    const to = change.before === null ? log.length : log.findIndex((e) => e.id === change.before);
+    if (to < 0 || to === at || to === at + 1 || (to < log.length && isCarriedDeath(log[to]))) return false;
+    return to > log.findIndex((e) => e.kind === "catch" && e.id === death.deaths![0]);
+  }
   if ("boxId" in change) {
     const known = (id: string) => id !== "0" && run.boxes.some((b) => b.id === id);
     return known(change.boxId) && change.before !== change.boxId && (change.before === null || known(change.before));
@@ -123,7 +135,8 @@ function moved<T extends { id: string }>(list: T[], id: string, before: string |
 }
 export function order(run: Run, change: Order) {
   if (!canOrder(run, change)) return;
-  if ("boxId" in change) run.boxes = moved(run.boxes, change.boxId, change.before);
+  if ("deathId" in change) run.journal = moved(run.journal!, change.deathId, change.before);
+  else if ("boxId" in change) run.boxes = moved(run.boxes, change.boxId, change.before);
   else if (memberById(run, change.member)!.slot) {
     // The party keeps the slots it fills, and its members trade places in them.
     const party = run.members.filter((m) => m.slot).sort((a, b) => a.slot - b.slot);

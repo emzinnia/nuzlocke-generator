@@ -48,8 +48,11 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
     if (!equal(from, to)) parts.push({ table, id, from, to, ...at });
   }
   // A position is the row that follows. Rows elsewhere in the list can change freely.
-  function position(table: "members" | "boxes", id: string) {
-    const next = (run: Run) => run[table][run[table].findIndex((x) => x.id === id) + 1]?.id ?? null;
+  function position(table: Table, id: string) {
+    const next = (run: Run) => {
+      const rows = run[table] ?? [];
+      return rows[rows.findIndex((x) => x.id === id) + 1]?.id ?? null;
+    };
     const from = next(after),
       to = next(before!);
     if (from !== to) parts.push({ table, id, key: "next", from, to });
@@ -91,7 +94,8 @@ export function inverse(before: Run | undefined, after: Run, edit: Change): Patc
       for (const m of before.members) if (m.box === edit.boxId) member(m.id);
     }
   } else if ("action" in edit && edit.action === "order") {
-    if ("boxId" in edit) position("boxes", edit.boxId);
+    if ("deathId" in edit) position("journal", edit.deathId);
+    else if ("boxId" in edit) position("boxes", edit.boxId);
     else if (memberById(before, edit.member)?.slot) {
       for (const m of before.members) if (m.slot) member(m.id);
     } else position("members", edit.member);
