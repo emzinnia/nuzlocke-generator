@@ -605,7 +605,8 @@
   font-weight: 500;
   text-align: left;
 }
-.stat-table tr:first-child th:nth-child(n + 3) {
+.stat-table tr:first-child th:not(:first-child) {
+  padding-left: 6px;
   text-align: center;
 }
 .stat-table td {
@@ -614,7 +615,29 @@
 .stat-value {
   width: 40%;
   font-weight: 600;
+  text-align: center;
   white-space: nowrap;
+}
+.stat-reading:has(input) {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+.stat-reading:has(input) + b:not(:empty) {
+  display: inline-block;
+  min-width: 48px;
+}
+.stat-reading:has(input):has(+ b:not(:empty)) {
+  width: max(52px, 100% - 48px);
+}
+.stat-reading[data-estimate="true"]:not(:focus-within)::before {
+  content: "≈";
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
 }
 .stat-value b {
   color: var(--muted);
@@ -629,6 +652,14 @@
   text-align: center;
   text-align-last: center;
   appearance: textfield;
+}
+#match-analysis .stat-reading input {
+  font-weight: 600;
+}
+.stat-table input::-webkit-inner-spin-button,
+.stat-table input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 .stat-table[data-trained="false"] :is(th, td):nth-child(n + 3) {
   display: none;

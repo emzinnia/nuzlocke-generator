@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.133",
+    notes: [
+      "Copy your Pokémon’s stats straight from the summary screen into Battle analysis. Enter any values you know and leave the rest estimated. Your run stays unchanged.",
+    ],
+  },
+  {
     version: "2.0.0-beta.132",
     notes: [
       "The timeline now shows each winning team to the right of the trainer portrait in the preview and exported image.",

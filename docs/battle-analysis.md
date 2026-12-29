@@ -12,9 +12,13 @@ Analysis is a calculator. [`src/battle/conditions.ts`](../src/battle/conditions.
 | --- | --- |
 | Field | Weather, terrain, Gravity, Trick Room, critical hits and double battles |
 | Side | Stealth Rock, Spikes, Reflect, Light Screen, Aurora Veil, Tailwind and Helping Hand |
-| Pokémon | HP, status, stat stages, Tera, level, moves, hit counts, held item, ability, nature, IVs and EVs |
+| Pokémon | HP, status, stat stages, Tera, level, moves, hit counts, held item, ability, nature, stats, IVs and EVs |
 
-Only what a generation has is offered. Changing a nature, an IV, an EV or a level estimates all of that Pokémon's stats, because recorded ones belong to the old values. A damage range covers one use of a move. The chance to KO also counts hazards, items, status and weather between uses. Changes to the opponents and the field last until you pick another fight, and changes to your party until you open another Nuzlocke.
+In **Matchups**, copy any stats you know from your Pokémon's summary screen into **Value**. Use maximum HP and adjust the HP slider for damage already taken. Press Enter to move down the column. The ≈ symbol marks estimates. A number after an arrow includes battle effects.
+
+Each value you enter overrides the estimate for that stat, even when you try a different nature. Clear it to go back to the recorded value or estimate. Editing an IV or EV also returns that row to the calculator. Changing nature, training or level sets aside stats saved on the run because those numbers belong to the old values. **Reset** clears all trials and restores the run's values.
+
+Only what a generation has is offered. A damage range covers one use of a move. The chance to KO also counts hazards, items, status and weather between uses. Changes to the opponents and the field last until you pick another fight. Party changes last until you change the battle rules or open another Nuzlocke.
 
 - Gen I uses the Red mechanics in src/red/battle.ts, including one Special stat. Yellow uses its own level-up moves.
 - ROM hacks can bring [their own calculator](rom-hacks.md). It loads the first time a run needs it.

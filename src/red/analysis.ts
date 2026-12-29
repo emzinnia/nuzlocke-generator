@@ -14,7 +14,7 @@ import { defaultVariant, isGuided, journeyFor, variants } from "../journey.ts";
 import { moveChoices, moveID } from "../move-catalog.ts";
 import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
 import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
-import type { DetailKey } from "../profile.ts";
+import { stats as summaryStats, type DetailKey } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { releases } from "../releases.ts";
 import { called, el, factorText, formeName, hitPicker, hitText, icon, range, tag, title, type Hit } from "../battle/parts.ts";
@@ -202,11 +202,13 @@ export function analysisPanel(
       return { ...t, hits };
     }, id);
   }
-  function setDetail(who: Who, name: DetailKey, value: string) {
+  function setDetail(who: Who, name: DetailKey, value: string, clear?: DetailKey) {
     const was = recorded(who)?.details?.[name] ?? "";
     change(who, (t) => {
       const details = { ...t.details };
-      if (value === was) delete details[name];
+      if (clear) delete details[clear];
+      // A typed stat can equal the recorded value even after trying a different nature.
+      if (name.endsWith(" Stat") ? !value : value === was) delete details[name];
       else details[name] = value;
       return { ...t, details };
     });
@@ -374,12 +376,38 @@ export function analysisPanel(
 
     const stats = el("table", "", "stat-table");
     const head = el("tr");
-    head.append(...["Stat", "", "IV", "EV"].map((name) => el("th", name)));
-    const statRows = modernStats.map((name) => {
+    head.append(...["Stat", "Value", "IV", "EV"].map((name) => el("th", name)));
+    const statRows = modernStats.map((name, index) => {
       const line = el("tr");
       const label = el("th", name);
       label.scope = "row";
       const value = el("td", "", "stat-value");
+      const reading = el("span", "", "stat-reading");
+      const current = el("b");
+      const raw = who === "party" ? el("input") : undefined;
+      if (raw) {
+        raw.type = "number";
+        raw.inputMode = "numeric";
+        raw.min = "1";
+        raw.max = "999";
+        raw.onfocus = () => raw.select();
+        raw.oninput = () => {
+          if (raw.validity.valid) setDetail(who, `${name} Stat`, raw.value ? String(raw.valueAsNumber) : "");
+        };
+        raw.onblur = () => {
+          const value = mon(who)?.stats[index]?.value;
+          raw.value = value === "—" ? "" : value ?? "";
+        };
+        raw.onkeydown = (e) => {
+          if (e.key !== "Enter" || e.isComposing) return;
+          e.preventDefault();
+          const next = line.nextElementSibling?.querySelector<HTMLInputElement>(":scope:not([hidden]) .stat-reading input");
+          if (next) next.focus();
+          else raw.blur();
+        };
+        reading.append(raw);
+      }
+      value.append(reading, current);
       const number = (kind: "IV" | "EV", max: number) => {
         const input = el("input");
         input.type = "number";
@@ -388,7 +416,7 @@ export function analysisPanel(
         input.ariaLabel = `${name} ${kind}`;
         input.onchange = () => {
           const typed = input.value === "" ? "" : String(Math.max(0, Math.min(max, Math.round(input.valueAsNumber || 0))));
-          setDetail(who, `${name} ${kind}`, typed || (recorded(who)?.details?.[`${name} ${kind}`] ?? ""));
+          setDetail(who, `${name} ${kind}`, typed || (recorded(who)?.details?.[`${name} ${kind}`] ?? ""), `${name} Stat`);
         };
         return input;
       };
@@ -400,9 +428,9 @@ export function analysisPanel(
         return cell;
       });
       line.append(label, value, ...cells);
-      return { name, line, label, value, iv, ev };
+      return { name, line, label, reading, raw, current, iv, ev };
     });
-    stats.append(head, ...statRows.map((r) => r.line));
+    stats.append(head);
     const source = el("small", "", "iv-source");
     // Stat stages sit by the attacks they change.
     const stages = el("div", "", "stages");
@@ -563,16 +591,27 @@ export function analysisPanel(
       tera.holder.dataset.changed = String(!!tweak.tera);
 
       const trained = rules.gen > 1;
-      stats.dataset.trained = String(trained);
-      for (const [i, { name, line, label, value, iv, ev }] of statRows.entries()) {
+      if (stats.dataset.trained !== String(trained)) {
+        stats.dataset.trained = String(trained);
+        // Match the summary screen without changing the calculator's stat order.
+        const order = trained ? summaryStats : modernStats;
+        stats.append(...order.map((name) => statRows[modernStats.indexOf(name)].line));
+      }
+      for (const [i, { name, line, label, reading, raw, current, iv, ev }] of statRows.entries()) {
         const stat = self.stats[i];
         line.hidden = !stat;
         if (!stat) continue;
         label.textContent = self.statNames[i];
         const n = tweak.boosts?.[name as BoostStat] ?? 0;
-        value.replaceChildren((stat.estimate ? "≈" : "") + stat.value);
+        if (raw) {
+          raw.ariaLabel = `Your ${self.statNames[i]} stat`;
+          set(raw, stat.value === "—" ? "" : stat.value);
+          raw.placeholder = "—";
+          raw.dataset.changed = String(tweak.details?.[`${name} Stat`] !== undefined);
+          reading.dataset.estimate = String(stat.estimate);
+        } else reading.textContent = (stat.estimate ? "≈" : "") + stat.value;
         const now = name === "Spe" ? speed(self, field, field[who]) : Math.floor(Number(stat.value) * boostFactor(n));
-        if (name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value)) value.append(el("b", " → " + now));
+        current.textContent = name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value) ? " → " + now : "";
         for (const [control, kind] of [[iv, "IV"], [ev, "EV"]] as const) {
           const used = self.model?.[kind === "IV" ? "ivs" : "evs"][modelKeys[name]];
           set(control, stat.estimate ? String(used ?? "") : "");
@@ -581,16 +620,14 @@ export function analysisPanel(
         }
       }
       const hack = rules.hack && hackOf(rules.hack);
-      const read = self.stats.some((s) => !s.estimate);
-      source.textContent =
-        rules.gen === 1
-          ? who === "opponents" && scout.story ? "Stats from the game." : read ? "Uses the stats you recorded." : "Stats estimated from species and level."
-          : who === "opponents" && scout.story
-            ? !unlistedIVs(before ?? self) || rules.gen === 2
-              ? hack ? "IVs and EVs from " + games[rules.hack!].name + "." : "IVs from the game." + (rules.gen > 2 && !self.details?.nature ? " Natures aren’t known." : "")
-              : (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others."
-            : read ? "Uses the stats you recorded where there are any." : "IVs you haven’t recorded count as average.";
-
+      if (who === "party")
+        source.textContent = "Enter summary stats and max HP. Clear a value to restore it." + (trained ? "" : " Other stats are estimated from species and level.");
+      else if (!trained) source.textContent = scout.story ? "Stats from the game." : "Stats estimated from species and level.";
+      else if (!scout.story) source.textContent = "IVs you haven’t recorded count as average.";
+      else if (unlistedIVs(before ?? self))
+        source.textContent = (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others.";
+      else if (hack) source.textContent = "IVs and EVs from " + games[rules.hack!].name + ".";
+      else source.textContent = "IVs from the game." + (rules.gen > 2 && !self.details?.nature ? " Natures aren’t known." : "");
     }
     corners.append(box);
     return paint;

@@ -303,6 +303,107 @@ test("Analysis tries items, hazards and stages without changing the run", async 
   assert.equal(await saved(), before);
 });
 
+test("Analysis accepts cartridge stats in summary order and restores recorded values and estimates", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Summary stats" });
+    api.command({ action: "add", species: "Swampert", level: 46,
+      details: { "HP Stat": "161", move1: "Surf", move2: "Rock Blast" } });
+    api.command({ action: "add", species: "Breloom", level: 38 });
+  });
+  await synced(p);
+  const saved = () => p.evaluate(() => window.nuzlocke.v1.get());
+  const before = await saved();
+  await p.locator("#stop").selectOption("Winona");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const mine = panel.locator(".corner").first();
+  const fields = mine.locator(".stat-reading input:visible");
+  const stat = (name) => mine.getByLabel("Your " + name + " stat");
+  const hp = stat("HP"), atk = stat("Atk");
+  await hp.waitFor();
+  assert.deepEqual(await fields.evaluateAll((all) => all.map((el) => el.ariaLabel)),
+    ["HP", "Atk", "Def", "SpA", "SpD", "Spe"].map((name) => "Your " + name + " stat"));
+  assert.equal(await panel.locator(".corner").last().locator(".stat-reading input").count(), 0);
+  assert.equal(await hp.inputValue(), "161");
+  const original = await atk.inputValue();
+  const [surf, rock] = await mine.locator(".move-impact").allInnerTexts();
+  await hp.focus();
+  await p.keyboard.type("180");
+  await hp.press("Enter");
+  assert.ok(await atk.evaluate((el) => document.activeElement === el));
+  await p.keyboard.type("210");
+  assert.equal(await mine.locator(".health output").innerText(), "180/180");
+  assert.equal(await mine.locator(".move-impact").first().innerText(), surf);
+  assert.ok(parseFloat(await mine.locator(".move-impact").nth(1).innerText()) > parseFloat(rock) * 1.5);
+  assert.equal(await mine.getByLabel("Atk IV").inputValue(), "");
+  await stat("Spe").fill("12");
+  assert.match(await panel.locator(".turn-order").innerText(), /12/);
+  await mine.getByLabel("Raise Atk").click();
+  assert.equal(await atk.inputValue(), "210");
+  assert.match(await mine.locator(".stat-value b").nth(1).innerText(), /→ 315/);
+  for (const width of [1600, 651, 320]) {
+    await p.setViewportSize({ width, height: 740 });
+    assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.ok(await fields.evaluateAll((all) => all.every(el => el.clientWidth >= 42 && el.scrollWidth <= el.clientWidth)));
+  }
+  await panel.locator(".ally").nth(1).click();
+  assert.notEqual(await atk.inputValue(), "210");
+  await panel.locator(".ally").first().click();
+  assert.equal(await atk.inputValue(), "210");
+  await panel.getByLabel("Analysis opponent").selectOption("Wattson");
+  assert.equal(await atk.inputValue(), "210");
+  await hp.fill("");
+  await hp.blur();
+  assert.equal(await hp.inputValue(), "161");
+  await atk.fill("1000");
+  await atk.blur();
+  assert.equal(await atk.inputValue(), "210");
+  await mine.getByLabel("Atk IV").fill("31");
+  await mine.getByLabel("Atk IV").blur();
+  assert.notEqual(await atk.inputValue(), "210");
+  assert.equal(await stat("Spe").inputValue(), "12");
+  const check = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const member = api.get().members.find((m) => m.species === "Swampert");
+    const { party: [mine] } = await api.analysis({ step: "Wattson", party: [member.id],
+      conditions: { party: { [member.id]: { details: { "Atk IV": "31", "Spe Stat": "12" } } } } });
+    return mine.stats[mine.statNames.indexOf("Atk")];
+  });
+  assert.deepEqual(check, { value: await atk.inputValue(), estimate: true });
+  await panel.getByRole("button", { name: "Reset" }).click();
+  assert.equal(await hp.inputValue(), "161");
+  assert.equal(await atk.inputValue(), original);
+  assert.deepEqual((await saved()).members, before.members);
+});
+
+test("Gen I Analysis edits a single Special stat offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  await synced(p);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#stop").selectOption("Brock");
+  await p.locator("#analysis").click();
+  const mine = p.locator("#match-analysis .corner").first();
+  const special = mine.getByLabel("Your Spc stat");
+  await special.waitFor();
+  assert.equal(await mine.locator(".stat-table input:visible").count(), 5);
+  const move = mine.getByLabel("Your move 1");
+  await move.fill("Surf");
+  await move.blur();
+  const impact = mine.locator(".move-impact").first();
+  const plain = parseFloat(await impact.innerText());
+  await special.fill("150");
+  await special.press("Enter");
+  assert.equal(await special.inputValue(), "150");
+  assert.ok(parseFloat(await impact.innerText()) > plain);
+  await special.fill("");
+  await special.blur();
+  assert.equal(parseFloat(await impact.innerText()), plain);
+});
+
 test("Analysis gives each variable move its own count on either side without changing the run", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

@@ -211,6 +211,37 @@ test("v1 discovery matches shared commands and recognizes every advertised endpo
   assert.equal((await request("/runs/red/unknown")).status, 404);
 });
 
+test("analysis uses individual summary stats for hits and planned turns without editing the party", async (t) => {
+  const { client, post } = await fixture(t);
+  const made = await client.create({ game: "emerald" });
+  const { run } = await client.command(made.run, { action: "add", species: "Swampert", level: 46,
+    details: { move1: "Strength", move2: "Surf", "HP Stat": "161" } });
+  const id = run.members.at(-1).id;
+  const opponents = [{ species: "Snorlax", level: 50, details: { move1: "Strength" } }];
+  const plain = await client.analysis(run.id, { party: [id], opponents });
+  const input = {
+    party: [id], opponents,
+    conditions: { party: { [id]: { hp: 75, details: { "HP Stat": "180", "Atk Stat": "222", "Def Stat": "185", "Spe Stat": "12" } } } },
+    fight: { turns: [{ party: { [id]: { move: "Strength" } }, opponents: { 0: { move: null } } }] },
+  };
+  const result = await client.analysis(run.id, input);
+  const [mine] = result.party;
+  const [{ deal, take }] = result.matchups;
+  assert.deepEqual(mine.stats[mine.statNames.indexOf("Atk")], { value: "222", estimate: false });
+  assert.equal(mine.stats[mine.statNames.indexOf("SpA")].estimate, true);
+  assert.ok(deal[0].damage.min > plain.matchups[0].deal[0].damage.max);
+  assert.deepEqual(deal[1].damage, plain.matchups[0].deal[1].damage);
+  assert.equal(take[0].damage.hp, 180);
+  assert.ok(take[0].damage.max < plain.matchups[0].take[0].damage.min);
+  const { after, steps } = result.fight.turns[0];
+  assert.deepEqual([after.party[0].max, after.party[0].hp], [180, 135]);
+  assert.equal(steps.find((s) => s.side === "party").speed, 12);
+  input.conditions.party[id].details["HP Stat"] = 180;
+  await post("/runs/" + run.id + "/analysis", input, 422);
+  assert.deepEqual(plain.party[0].stats[0], { value: "161", estimate: false });
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis accepts per-move counts on either side and a separate count for a planned turn", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "scarlet" });

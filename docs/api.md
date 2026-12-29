@@ -268,6 +268,20 @@ matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chanc
 - `double` in the response says which rules it used.
 - `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
 
+**Stats from the summary screen.** Pass any of `HP Stat`, `Atk Stat`, `Def Stat`, `SpA Stat`, `SpD Stat` and `Spe Stat` in the member's `details` as whole numbers from 1 to 999 written as strings. Gen I uses `SpA Stat` for Special. Use maximum HP for `HP Stat` and the percentage remaining for `hp`. The same input works with `window.nuzlocke.v1.analysis(input)`.
+
+```js
+const input = {
+  party: [member.id],
+  opponents: [{ species: "Snorlax", level: 50 }],
+  conditions: { party: { [member.id]: { hp: 75, details: { "HP Stat": "178", "Atk Stat": "125" } } } },
+};
+const { party: [mine] } = await api.analysis(run.id, input);
+mine.stats[mine.statNames.indexOf("Atk")]; // { value: "125", estimate: false }
+```
+
+Supplied values take precedence over IVs, EVs and nature for that calculation. Omit a stat to use its saved value or estimate. A numeric JSON value instead of a string returns 422. These trials leave the run unchanged.
+
 **Multi-hit moves.** On either side, `hits` maps move names to whole numbers. Each entry applies to one Pokémon across matchups, doubles and planned turns. Use the same input with `window.nuzlocke.v1.analysis(input)` in the editor.
 
 ```js
