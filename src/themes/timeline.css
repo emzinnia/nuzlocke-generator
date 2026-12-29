@@ -115,6 +115,7 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 .winners {
   display: flex;
   width: 287px;
+  margin-left: auto;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -131,15 +132,15 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 @container (max-width: 655px) {
   .winners { width: 128px; flex-wrap: wrap; gap: 0; padding: 4px; }
   .winners img { width: 38px; height: 35px; }
-  .winners + .versus { width: 112px; }
+  .match:has(.winners) .versus { width: 112px; }
 }
 @container (max-width: 455px) {
   .match:has(.winners) { flex-wrap: wrap; justify-content: center; }
-  .winners { width: 50%; max-width: 154px; }
+  .winners { width: 50%; max-width: 154px; margin-left: 0; }
   .winners img { width: 33%; max-width: 44px; }
-  .winners + .versus { width: 48%; max-width: 148px; }
-  .winners ~ .opponent { width: 100%; padding-top: 0; text-align: center; }
-  .winners ~ .opponent .lead { justify-content: center; }
+  .match:has(.winners) .versus { width: 48%; max-width: 148px; }
+  .match:has(.winners) .opponent { order: 1; width: 100%; padding-top: 0; text-align: center; }
+  .match:has(.winners) .opponent .lead { justify-content: center; }
 }
 .versus {
   display: grid;
@@ -153,7 +154,6 @@ h2 { font: 38px/1 var(--pixel); margin: 1px 0 4px; text-shadow: 2px 2px #051528;
 }
 .versus img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
 .versus .speed { object-fit: fill; mask-image: linear-gradient(to right, black 65%, transparent); }
-.winners + .versus .speed { mask-image: linear-gradient(to right, transparent, black 28% 65%, transparent); }
 .versus:not(:has(img)) { width: 52px; }
 .opponent { padding: 10px 14px; min-width: 0; }
 .opponent strong { font-size: 30px; }

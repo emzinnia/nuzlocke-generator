@@ -370,8 +370,16 @@ test("Unova victories show leader portraits with the battle note and casualties 
   for (const fight of await fights.all()) {
     const team = fight.locator(".winners");
     assert.deepEqual(await team.locator("img").evaluateAll(imgs => imgs.map(img => img.alt)), ["Oshawott", "Patrat"]);
-    const a = await team.boundingBox(), b = await fight.locator(".trainer").boundingBox();
-    assert.ok(a.x + a.width <= b.x + 1 && a.y < b.y + b.height);
+  }
+  for (const width of [390, 1440]) {
+    await p.setViewportSize({ width, height: 844 });
+    for (const fight of await fights.all()) {
+      const team = await fight.locator(".winners").boundingBox();
+      const portrait = await fight.locator(".trainer").boundingBox();
+      assert.ok(team.x >= portrait.x + portrait.width - 1);
+      assert.ok(team.y < portrait.y + portrait.height && portrait.y < team.y + team.height);
+    }
+    assert.ok(await history.evaluate((el) => el.scrollWidth === el.clientWidth));
   }
   assert.equal(await history.locator(".summary .badge:not(.unearned)").count(), 2);
   const portraits = await fights.locator(".trainer").evaluateAll(async (images) =>
@@ -389,5 +397,4 @@ test("Unova victories show leader portraits with the battle note and casualties 
   assert.equal(await banner.evaluate(async img => { await img.decode(); return img.naturalHeight; }), 175);
   assert.equal(await p.evaluate(async () =>
     (await createImageBitmap(await window.nuzlocke.v1.timelinePng())).width), 1440);
-  assert.ok(await history.evaluate((el) => el.scrollWidth === el.clientWidth));
 });

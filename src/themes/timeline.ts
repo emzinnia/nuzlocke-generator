@@ -88,7 +88,6 @@ export async function timelineImage(run: Run) {
     const losses = await Promise.all(casualties.map((death) => row(death, true)));
     return `<div role="listitem" class="event battle ${e.kind}" data-kind="${e.kind}">
       <div class="match">
-        ${team.length ? `<div class="winners" role="group" aria-label="Winning team">${team.join("")}</div>` : ""}
         <div class="versus">
           ${art && art.bar ? `<img class="speed" alt="" src="${xml(art.bar)}"/>` : ""}
           ${art ? `<img class="trainer" alt="" src="${xml(art.portrait)}"/>` : marks[e.kind]}
@@ -97,6 +96,7 @@ export async function timelineImage(run: Run) {
           <div class="lead"><b>${labels[e.kind]}</b><strong>${xml(title)}</strong></div>
           ${detail ? `<div class="facts">${xml(detail)}</div>` : ""}
         </div>
+        ${team.length ? `<div class="winners" role="group" aria-label="Winning team">${team.join("")}</div>` : ""}
       </div>
       ${e.note ? `<div class="comment">${xml(e.note)}</div>` : ""}
       ${losses.join("")}
