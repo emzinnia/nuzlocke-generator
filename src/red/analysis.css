@@ -1054,6 +1054,23 @@
   }
 }
 
+/* Keep the linked save's starter legible alongside long rematch names. */
+@media (max-width: 1160px) {
+  .memory-link .analysis-toolbar {
+    flex-wrap: wrap;
+  }
+  .memory-link #close-analysis {
+    margin-left: auto;
+  }
+  .memory-link .battle-select {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .memory-link #analysis-opponent {
+    flex: 1 1 auto;
+  }
+}
 @media (max-width: 650px) {
   #match-analysis {
     width: calc(100% - 22px);
@@ -1072,6 +1089,21 @@
     flex: 1;
     min-width: 0;
     font-size: 12px;
+  }
+  .memory-link .battle-select select {
+    --select-arrow-space: 23px;
+    --select-icon-inset: 5px;
+    background-position: right 4px center;
+    padding-inline-start: 7px;
+    gap: 4px;
+    font-size: clamp(11px, 3.45vw, 12px);
+  }
+  .memory-link #analysis-opponent {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .memory-link #analysis-starter {
+    flex: 1.75;
   }
   #close-analysis {
     margin-left: auto;

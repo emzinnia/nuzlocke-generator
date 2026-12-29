@@ -91,13 +91,18 @@ for (const game of Object.keys(games)) {
       assert.equal(row.length, party?.length, `${game}: ${name} ${key} IVs`);
       row.forEach((entry, i) => {
         if (entry === null) return;
-        // Black and White supply [IV, nature]. Older sources give only the IV spread.
-        const [iv, knownNature] = Array.isArray(entry) ? entry : [entry];
-        if (Array.isArray(entry)) assert(entry.length === 2 && natures.has(knownNature), `${game}: ${name} nature ${knownNature}`);
+        // Gen V supplies [IV, nature] and, in Challenge Mode, the level before the boost.
+        const [iv, knownNature, statLevel] = Array.isArray(entry) ? entry : [entry];
+        if (Array.isArray(entry)) {
+          const challenge = name.includes(" · Challenge Mode") && (game === "black-2" || game === "white-2");
+          assert(entry.length === (challenge ? 3 : 2) && natures.has(knownNature), `${game}: ${name} nature ${knownNature}`);
+          if (challenge) assert(Number.isInteger(statLevel) && statLevel > 0 && statLevel < trainers[name][key][i][1], `${game}: ${name} stat level ${statLevel}`);
+        }
         const each = typeof iv === "number" ? [iv] : iv.split("/").map(Number);
         assert((each.length === 1 || each.length === 6) && each.every((n) => Number.isInteger(n) && n >= 0 && n <= 31), `${game}: ${name} IV ${iv}`);
-        const [moves, ability = "", item = "", forme = "", nature = ""] = party[i];
+        const [moves, ability = "", item = "", forme = "", nature = "", evs = ""] = party[i];
         party[i] = [moves, ability, item, forme, knownNature ?? nature, iv];
+        if (statLevel !== undefined) party[i].push(evs, statLevel);
       });
     }
 }

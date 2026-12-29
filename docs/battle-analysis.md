@@ -18,7 +18,21 @@ node --test tests/black-white-trainers.test.mjs
 
 The [Black](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/black.us/files.sha1#L98-L99) and [White](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/white.us/files.sha1#L98-L99) manifests identify the same two archives. The importer verifies them and matches teams by species, level and, where needed, trainer class. A missing or ambiguous match stops generation.
 
-The [party creation routine](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/asm/unk_0201FC1C.s#L13198-L13993) scales each difficulty byte to `floor(difficulty × 31 / 255)`. It seeds a new sequence with trainer ID, species number, level and difficulty, then advances it once per trainer class number. The upper 16 bits modulo 25 give the nature. The last step assigns Jolly to N's Reshiram and Timid to his Zekrom explicitly. Black 2 and White 2 use different trainer data and aren't included.
+The [party creation routine](https://github.com/squiddonaut/pokeblack/blob/67d91a78b16caccbd4fbecdddf8a74c823d208a6/asm/unk_0201FC1C.s#L13198-L13993) scales each difficulty byte to `floor(difficulty × 31 / 255)`. It seeds a new sequence with trainer ID, species number, level and difficulty, then advances it once per trainer class number. The upper 16 bits modulo 25 give the nature. The last step assigns Jolly to N's Reshiram and Timid to his Zekrom explicitly.
+
+## Black 2 and White 2
+
+Each game has 134 guided team variants covering 562 Pokémon slots, including starter choices, Multi Battles and rematches. Analysis uses the [trainer parties](https://github.com/fuddlesworth/pokebw2/tree/0d9be105b563c48dbff260a1e8d2e127f91ae35b/res/trainers/data) and [field scripts](https://github.com/fuddlesworth/pokebw2/tree/0d9be105b563c48dbff260a1e8d2e127f91ae35b/res/field/scripts) from [fuddlesworth/pokebw2 at 0d9be10](https://github.com/fuddlesworth/pokebw2/tree/0d9be105b563c48dbff260a1e8d2e127f91ae35b). To rebuild the checked-in tables, use that checkout. No ROM is needed.
+
+```sh
+node tools/black-white-2-trainers.mjs /path/to/pokebw2
+npm run data:compile
+node --test tests/black-white-trainers.test.mjs
+```
+
+[TrainerUtil_LoadParty and TrainerUtil_SetupPkm](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/src/pml/pml_trainer_tool.c#L618-L805) use the same IV formula and [random sequence](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/lib/nitro/include/nitro/math.h#L24-L39) as the first pair. In the sequels N's dragons follow the ordinary nature calculation. Each side of a trainer pair has its own trainer ID. The importer checks species and level for every slot, including repeated species, and writes the results in guide order. The Route 1 and Route 5 Memory Link variants refer to the starter from the linked Black or White run.
+
+Challenge Mode can select a different team. The game [adds the area's level boost](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/src/system/battle/battle_setup.c#L463-L493) after [creating the party](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/src/field/event/event_battle.c#L284-L286). Changing the [level field](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/src/pml/pml_pokemon_tool.c#L1876-L1904) leaves the calculated stats intact. Those entries in `ivs.json` store `[IV, nature, statLevel]`. The battle level still determines level-based damage. For example, [Cheren's Challenge Mode Patrat](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/res/trainers/data/leader_cheren_2.json) has 30 IVs, a Bold nature and 34 HP at its original Lv. 11. It battles at Lv. 12.
 
 ## Trying conditions
 

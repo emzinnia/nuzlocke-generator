@@ -336,6 +336,66 @@ test("Black Analysis shows the trainer's own nature and IVs and Reset restores t
   assert.equal(await hp.inputValue(), "30");
 });
 
+test("White 2 Analysis shows the correct IVs, nature and level for each Challenge Mode slot", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "white-2", guided: true, starter: "Tepig" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Cheren");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const theirs = panel.locator(".corner").last();
+  const hp = theirs.getByLabel("HP IV");
+  const source = theirs.locator(".iv-source");
+  const opponent = panel.getByLabel("Analysis opponent");
+  assert.equal(await hp.inputValue(), "6");
+  assert.doesNotMatch(await source.innerText(), /Challenge Mode/);
+  const step = "Cheren · Challenge Mode";
+  await opponent.selectOption(step);
+  const team = await p.evaluate(async (step) => (await window.nuzlocke.v1.analysis({ step })).opponents, step);
+  assert.equal(team.length, 3);
+  for (const [slot, mon] of team.entries()) {
+    await panel.locator(".foe").nth(slot).click();
+    assert.equal(await hp.inputValue(), "30");
+    assert.equal(await theirs.getByLabel("Nature").inputValue(), mon.nature);
+    assert.equal(await theirs.locator(".stat-reading").first().innerText(), mon.stats[0].value);
+    assert.ok((await source.innerText()).includes(`Stats use Lv. ${mon.statLevel}`));
+  }
+  await opponent.selectOption("N · N’s Castle");
+  assert.match(await panel.locator(".fighter").last().innerText(), /Reshiram/);
+  assert.doesNotMatch(await source.innerText(), /Challenge Mode/);
+});
+
+test("the Memory Link starter selects the right White 2 rematch stats in the guide and Analysis", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 760 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "white-2", guided: true, starter: "Tepig" }));
+  await synced(p);
+  const step = "Bianca · Route 1 rematch";
+  await p.locator("#stop").selectOption(step);
+  const preview = p.locator("#stage-info").getByLabel("Memory Link starter");
+  assert.equal(await preview.inputValue(), "Tepig");
+  await preview.selectOption("Snivy");
+  assert.match(await p.locator("#stage-info").innerText(), /Samurott/);
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const starter = panel.getByLabel("Memory Link starter");
+  assert.equal(await starter.inputValue(), "Snivy");
+  const hp = panel.locator(".corner").last().getByLabel("HP IV");
+  assert.equal(await hp.inputValue(), "30");
+  await starter.selectOption("Oshawott");
+  assert.equal(await hp.inputValue(), "24");
+  const opponent = panel.getByLabel("Analysis opponent");
+  await opponent.selectOption("Cheren · Route 5 rematch · Challenge Mode");
+  assert.equal(await starter.inputValue(), "Oshawott");
+  assert.ok(await panel.locator(".analysis-toolbar").evaluate((el) =>
+    [el, ...el.querySelectorAll("select:not([hidden])")].every((s) => s.scrollWidth <= s.clientWidth)));
+  await panel.locator(".foe").nth(1).click();
+  assert.match(await panel.locator(".fighter").last().innerText(), /Simisear/);
+  await opponent.selectOption("Hugh · Aspertia City");
+  assert.ok(await panel.getByLabel("Analysis starter").isHidden());
+  assert.match(await panel.locator(".fighter").last().innerText(), /Oshawott/);
+});
+
 test("Analysis accepts cartridge stats in summary order and restores recorded values and estimates", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

@@ -10,7 +10,7 @@ import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
 import { games, hackOf, type Game } from "../games.ts";
 import { hitRange, koChance, moveInfo, multiplier, opponentTeam, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
-import { defaultVariant, isGuided, journeyFor, variants } from "../journey.ts";
+import { defaultVariant, isGuided, journeyFor, usesLinkedStarter, variants } from "../journey.ts";
 import { moveChoices, moveID } from "../move-catalog.ts";
 import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
 import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
@@ -118,12 +118,14 @@ export function analysisPanel(
   // Offer the parties this fight can have, keeping the current choice where it still applies.
   function listVariants(step: string) {
     const options = variants(journeyFor(run.game), step);
+    const linked = usesLinkedStarter(run.game, step);
+    starter.ariaLabel = linked ? "Memory Link starter" : "Analysis starter";
     const previous = starter.value;
-    starter.replaceChildren(...options.map((name) => new Option("With " + name, name)));
+    starter.replaceChildren(...options.map((name) => new Option((linked ? "Memory Link · " : "With ") + name, name)));
     if (options.length)
       starter.value = options.includes(previous)
         ? previous
-        : defaultVariant(journeyFor(run.game), step)!;
+        : options.find((name) => name === fixedStarter) ?? defaultVariant(journeyFor(run.game), step)!;
     return options;
   }
   // A new opponent starts from a clear field. What was tried on the party stays.
@@ -627,7 +629,9 @@ export function analysisPanel(
       else if (unlistedIVs(before ?? self))
         source.textContent = (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others.";
       else if (hack) source.textContent = "IVs and EVs from " + games[rules.hack!].name + ".";
-      else if (before?.details?.nature) source.textContent = "IVs and nature from the game.";
+      else if (before?.details?.nature)
+        source.textContent = "IVs and nature from the game." +
+          (self.statLevel ? ` Stats use Lv. ${self.statLevel} before the boost.` : "");
       else source.textContent = "IVs from the game." + (rules.gen > 2 ? " Natures aren’t known." : "");
     }
     corners.append(box);
@@ -937,7 +941,9 @@ export function analysisPanel(
     const step = opponent.value;
     const guided = isGuided(run) && scout.story;
     const choices = guided ? listVariants(step) : [];
-    const known = !!fixedStarter && choices.includes(fixedStarter);
+    const linked = guided && usesLinkedStarter(run.game, step);
+    const known = !!fixedStarter && choices.includes(fixedStarter) && !linked;
+    dialog.classList.toggle("memory-link", linked);
     const face = guided ? trainerSprite(step) : undefined;
     opponent.hidden = !guided;
     portrait.hidden = !face;
@@ -992,6 +998,7 @@ export function analysisPanel(
       opponent.value = step;
       const options = listVariants(step);
       starter.value = options.find((name) => name === preview) ??
+        options.find((name) => name === knownStarter) ??
         defaultVariant(journeyFor(run.game), step) ??
         "";
     }

@@ -23,7 +23,7 @@ import { loadEngine } from "./battle/engine.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
 import { ally, planFor } from "./battle/team.ts";
 import { partyMembers, validName, isLevel } from "./utils/pokemon.ts";
-import { defaultVariant, isGuided, journeyFor, progress, variants } from "./journey.ts";
+import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
 import { games } from "./games.ts";
@@ -122,9 +122,10 @@ export function analysis(run: Run, input: unknown) {
     const { starters, fights } = journey;
     const options = typeof step === "string" ? variants(journey, step) : [];
     const picked = progress(journey, run.journal ?? []).starter;
-    // The run's own starter decides the party where it can. Some fights turn on another choice.
+    const recorded = picked && (!options.length || options.includes(picked)) ? picked : undefined;
+    const linked = typeof step === "string" && usesLinkedStarter(run.game, step);
     const starter =
-      (picked && (!options.length || options.includes(picked)) ? picked : input.starter) ??
+      (linked ? input.starter ?? recorded : recorded ?? input.starter) ??
       defaultVariant(journey, String(step)) ??
       starters[0];
     if (
@@ -196,6 +197,7 @@ export function analysis(run: Run, input: unknown) {
     return {
       species,
       level,
+      ...(mon.statLevel && { statLevel: mon.statLevel }),
       name,
       ...(forme && { forme }),
       ...(ability && { ability }),

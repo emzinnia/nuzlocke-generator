@@ -15,7 +15,7 @@ import { layouts, streamDefaults } from "./stream.ts";
 import { styles, wallpapers } from "./box.ts";
 import { presets, fieldGroups } from "./themes/theme.ts";
 import { nextSpecies } from "./evolutions.ts";
-import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, variants } from "./journey.ts";
+import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, usesLinkedStarter, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import { mapOf, mapsFor } from "./area-map.ts";
@@ -176,6 +176,7 @@ export function guide(run: Run) {
         encounters: journey.encounters[step],
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
         ...(options.length && {
+          ...(usesLinkedStarter(run.game, step) && { memoryLink: true }),
           variants: Object.fromEntries(options.map((key) => [key, teamAt(journey, step, key)])),
         }),
       };

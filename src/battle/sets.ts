@@ -12,6 +12,7 @@ type Row = [
   nature?: string,
   ivs?: Spread,
   evs?: Spread,
+  statLevel?: number,
 ];
 const spread = (value: Spread | undefined) =>
   value === undefined || value === ""
@@ -32,7 +33,7 @@ export function setsAt(game: Game, step: string, choice?: string) {
     : choice && Object.hasOwn(fight, choice)
       ? fight[choice]
       : Object.values(fight)[0];
-  return rows.map(([moves, ability, item, forme, nature, ivs, evs]) => ({
+  return rows.map(([moves, ability, item, forme, nature, ivs, evs, statLevel]) => ({
     moves,
     ability: ability || undefined,
     item: item || undefined,
@@ -40,5 +41,6 @@ export function setsAt(game: Game, step: string, choice?: string) {
     nature: nature || undefined,
     ivs: spread(ivs),
     evs: spread(evs),
+    statLevel,
   }));
 }

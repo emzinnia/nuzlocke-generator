@@ -264,6 +264,31 @@ for (const game of ["gold", "silver", "crystal"])
     if (f.who === "Silver" && f.location === "Victory Road" && f.choice === "Cyndaquil")
       f.team.find(([name]) => name === "Magneton")[1] = 34;
 
+// Corrections from pokebw2/res/trainers/data. In Route 5's Memory Link
+// teams (709–711), move the whole monkey slot, including its set.
+for (const game of ["black-2", "white-2"]) {
+  for (const hard of [false, true]) {
+    const rematches = games[game].filter((f) => f.who === "Cheren" && f.location === "Route 5" && f.hard === hard);
+    const monkeys = new Map(rematches.flatMap((f) => f.team.map((m) => [m[0], m])));
+    for (const f of rematches) {
+      const name = { Snivy: "Simipour", Tepig: "Simisage", Oshawott: "Simisear" }[f.choice];
+      const i = f.team.findIndex(([species]) => species.startsWith("Simi"));
+      if (i < 0 || !monkeys.has(name)) throw Error("Unknown Route 5 team for " + f.choice);
+      f.team[i] = monkeys.get(name);
+    }
+  }
+  for (const { who, team, hard } of games[game])
+    for (const mon of team) {
+      const [name] = mon;
+      const set = sets.get(mon);
+      if (who === "Colress" && name === "Rotom") set.forme = "Rotom-Wash";
+      if (who === "Hugh" && name === "Unfezant") set.ability = "Big Pecks";
+      if (who === "Cheren" && hard && ["Patrat", "Pidove", "Lillipup"].includes(name))
+        set.moves = set.moves.filter((move) => !["Detect", "Growl", "Helping Hand"].includes(move));
+      if (who === "Burgh" && name === "Swadloon") set.moves = set.moves.filter((move) => move !== "Protect");
+    }
+}
+
 // Bosses without a trainer are standalone Pokémon on their location's page.
 for (const title of pages) {
   const trial = places.test(title) && !/Titan|Rogue/.test(title);

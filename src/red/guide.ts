@@ -19,6 +19,7 @@ import {
   progress,
   splitForm,
   teamAt,
+  usesLinkedStarter,
   variants,
   type Entry,
   type Journey,
@@ -140,8 +141,9 @@ export function journeyGuide(
   // Prefer the run's starter, then the previewed choice, among the parties a fight can have.
   function party(at: string) {
     const options = variants(journey, at);
-    const fixed = starter && options.includes(starter) ? starter : undefined;
-    const choice = fixed ?? options.find((name) => name === preview) ?? defaultVariant(journey, at);
+    const recorded = options.find((name) => name === starter);
+    const fixed = usesLinkedStarter(run.game, at) ? undefined : recorded;
+    const choice = fixed ?? options.find((name) => name === preview) ?? recorded ?? defaultVariant(journey, at);
     return { options: fixed ? [] : options, choice: choice ?? "", team: teamAt(journey, at, choice) };
   }
   function submit(entry: Omit<Entry, "id">, profile?: Pick<CatchProfile, "name" | "details">) {
@@ -167,8 +169,9 @@ export function journeyGuide(
     const { options: choices, choice: current, team } = party(step);
     function starterPicker() {
       const choice = document.createElement("select");
-      choice.ariaLabel = "Preview starter";
-      for (const s of choices) choice.add(new Option(/ /.test(s) ? s : "With " + s, s));
+      const linked = usesLinkedStarter(run.game, step);
+      choice.ariaLabel = linked ? "Memory Link starter" : "Preview starter";
+      for (const s of choices) choice.add(new Option(linked ? "Memory Link · " + s : / /.test(s) ? s : "With " + s, s));
       choice.value = current;
       choice.onchange = () => {
         preview = choice.value;

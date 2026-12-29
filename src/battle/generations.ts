@@ -99,7 +99,7 @@ export function laterMove(name: string, rules: Rules) {
 
 export const modernStats = ["HP", "Atk", "Def", "Spe", "SpA", "SpD"] as const;
 const keys: StatID[] = ["hp", "atk", "def", "spe", "spa", "spd"];
-type Input = { species: string; level: number; details?: Details; forme?: string };
+type Input = { species: string; level: number; statLevel?: number; details?: Details; forme?: string };
 function numeric(text: string | undefined, max: number) {
   if (!text || !/^\d+$/.test(text) || Number(text) > max) return;
   return Number(text);
@@ -181,8 +181,8 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
   let model: Pokemon | undefined;
-  // Black and White's trainer sets specify every IV and nature and use zero EVs.
-  let exact = trainer && rules.group === groups.black;
+  // Both Unova pairs supply every trainer IV and nature and use zero EVs.
+  let exact = trainer && (rules.group === groups.black || rules.group === groups["black-2"]);
   if (entry && types.every((t) => gen.types.get(toID(t))?.name === t)) {
     const ivs: Partial<StatsTable> = {},
       evs: Partial<StatsTable> = {};
@@ -197,14 +197,14 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
       ivs.spd = ivs.spa;
       evs.spd = evs.spa;
     }
-    // A changed forme has its own ability.
-    const named = (forme && forme.abilities?.[0]) || d?.ability;
+    // Mega Evolution and Ultra Burst have their own abilities.
+    const named = (rules.gen > 5 && forme && forme.abilities?.[0]) || d?.ability;
     const ability = rules.gen >= 3 && named ? gen.abilities.get(toID(named))?.name : undefined;
     const item = d?.item ? gen.items.get(toID(d.item))?.name : undefined;
     const nature = rules.gen >= 3 && d?.nature ? gen.natures.get(toID(d.nature))?.name : undefined;
     if (!nature) exact = false;
     model = new (recorderFor(rules.engine))(gen, entry.name, {
-      level: input.level,
+      level: input.statLevel ?? input.level,
       ivs,
       evs,
       ability,
@@ -212,6 +212,9 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
       nature,
       overrides: { ...entry, types: types as Pokemon["types"] },
     });
+    // Black 2 and White 2 apply the Challenge Mode boost after calculating
+    // stats. Moves and damage formulas still use the higher battle level.
+    if (input.statLevel !== undefined) model.level = input.level;
     // Do not guess a species' first ability when it hasn't been entered.
     model.ability = ability;
   }

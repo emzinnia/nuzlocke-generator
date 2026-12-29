@@ -80,7 +80,7 @@ export function moveInfo(name: string, rules: Rules = battleRules("red")) {
       : "Physical";
   return { ...move, kind };
 }
-type Input = { species: string; level: number; name?: string; details?: Details; forme?: string };
+type Input = { species: string; level: number; statLevel?: number; name?: string; details?: Details; forme?: string };
 export function combatant(input: Input, trainer = false, rules: Rules = battleRules("red")) {
   const { level, details: d } = input;
   const entry = species.get(searchKey(input.species));
@@ -160,7 +160,7 @@ export function opponentTeam(step: string, starter: string, game: Game = "red", 
   const gear = kanto ? [] : setsAt(game, step, starter);
   return teamAt(journeyFor(game), step, starter).map(({ species, level }, i) => {
     const { form, ...input } = { ...splitForm(species), level };
-    const { moves = [], ability, item, forme, nature, ivs, evs } = gear[i] ?? {};
+    const { moves = [], ability, item, forme, nature, ivs, evs, statLevel } = gear[i] ?? {};
     const spread = (list: number[] | undefined, column: "IV" | "EV") =>
       Object.fromEntries((list ?? []).map((n, at) => [modernStats[at] + " " + column, String(n)]));
     const details: Details = {
@@ -176,7 +176,12 @@ export function opponentTeam(step: string, starter: string, game: Game = "red", 
     const entry = tweaked({ ...input, ...(Object.keys(details).length && { details }) }, tweak);
     const held = entry.details?.item;
     const mon = combatant(
-      { ...entry, forme: (held === item ? forme : undefined) ?? (rules.gen > 5 ? megaForme(input.species, held, rules) : undefined) },
+      {
+        ...entry,
+        ...(statLevel && entry.level === level && { statLevel }),
+        // Rotom's appliance is independent of its held item.
+        forme: rules.gen <= 5 ? forme : (held === item ? forme : undefined) ?? megaForme(input.species, held, rules),
+      },
       true,
       rules,
     );

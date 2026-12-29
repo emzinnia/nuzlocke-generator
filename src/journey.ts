@@ -81,6 +81,12 @@ export function variants({ fights }: Journey, step: string) {
   const fight = Object.hasOwn(fights, step) ? fights[step] : undefined;
   return fight && !Array.isArray(fight) ? Object.keys(fight) : [];
 }
+// These two rematches use the starter from the linked Black or White save.
+// The current run can supply an initial preview but cannot lock that choice.
+export const usesLinkedStarter = (game: Game, step: string) =>
+  (game === "black-2" || game === "white-2") &&
+  (step.startsWith("Bianca · Route 1 rematch") || step.startsWith("Cheren · Route 5 rematch"));
+
 // Before a choice is known, show the party that answers the first starter.
 export function defaultVariant(journey: Journey, step: string): string | undefined {
   const options = variants(journey, step);

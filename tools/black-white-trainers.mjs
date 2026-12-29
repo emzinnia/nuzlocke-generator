@@ -3,31 +3,17 @@
 // Only the derived IV and nature of each Pokémon in a guided battle go into the editor.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import dex from "../data/core/pokemon.json" with { type: "json" };
-
-// Nature IDs in the games, in contrast to the alphabetized editor menu.
-const natures = [
-  "Hardy", "Lonely", "Brave", "Adamant", "Naughty",
-  "Bold", "Docile", "Relaxed", "Impish", "Lax",
-  "Timid", "Hasty", "Serious", "Jolly", "Naive",
-  "Modest", "Mild", "Quiet", "Bashful", "Rash",
-  "Calm", "Gentle", "Sassy", "Careful", "Quirky",
-];
+import { unovaStats, writeTrainerStats } from "./unova-trainers.mjs";
 
 export function trainerStats(id, trainerClass, species, level, difficulty) {
-  // FUN_0202A4B4 scales one byte into all six IVs, then builds the personality
-  // from a fresh seed for this Pokémon. Each iteration keeps all 64 bits.
-  const iv = Math.floor(difficulty * 31 / 255);
-  let seed = BigInt(id + species + level + difficulty);
-  for (let i = 0; i < trainerClass; i++)
-    seed = BigInt.asUintN(64, seed * 0x5d588b656c078965n + 0x269ec3n);
-  // FUN_0202A9F4 discards the low byte (gender and ability) before taking
-  // the remainder. N's Reshiram and Zekrom have explicit nature IDs.
-  const high = Number(trainerClass ? seed >> 48n : seed);
-  const nature = id === 586 && species === 643 ? 13 : id === 587 && species === 644 ? 10 : high % 25;
-  return [iv, natures[nature]];
+  const [iv, nature] = unovaStats(id, trainerClass, species, level, difficulty);
+  // Only Black and White override the nature for N's two dragons (FUN_0202A9F4).
+  if (id === 586 && species === 643) return [iv, "Jolly"];
+  if (id === 587 && species === 644) return [iv, "Timid"];
+  return [iv, nature];
 }
 
 // Both versions list these same archives in their files.sha1 manifests.
@@ -89,14 +75,6 @@ function match(available, step, party) {
 if (import.meta.main) {
   if (!process.argv[2]) throw Error("Give the path to the pokeblack checkout.");
   const available = trainers(process.argv[2]);
-  for (const game of ["black", "white"]) {
-    const path = `data/games/${game}`;
-    const fights = JSON.parse(readFileSync(path + "/trainers.json", "utf8"));
-    const lines = Object.entries(fights).map(([step, choices]) => {
-      const rows = Object.entries(choices).map(([key, party]) => [key, match(available, step, party)]);
-      const fight = Array.isArray(choices) ? rows.map(([, party]) => party) : Object.fromEntries(rows);
-      return `  ${JSON.stringify(step)}: ${JSON.stringify(fight)}`;
-    });
-    writeFileSync(path + "/ivs.json", "{\n" + lines.join(",\n") + "\n}\n");
-  }
+  for (const game of ["black", "white"])
+    writeTrainerStats(game, (step, _, party) => match(available, step, party));
 }

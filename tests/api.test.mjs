@@ -235,6 +235,51 @@ test("Black analysis reports known trainer IVs and natures and applies trials to
   assert.deepEqual(await client.get(run.id), run);
 });
 
+test("Black 2 analysis exposes Challenge Mode's original stat level and honors trial changes", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run } = await client.create({ game: "black-2", guided: true, starter: "Oshawott" });
+  const [normal] = (await client.analysis(run.id, { step: "Cheren" })).opponents;
+  assert.equal(normal.ivs.HP, 6);
+  assert.equal(normal.statLevel, undefined);
+  const step = "Cheren · Challenge Mode";
+  const base = await client.analysis(run.id, { step });
+  const [patrat, pidove] = base.opponents;
+  assert.deepEqual([patrat.level, patrat.statLevel, patrat.nature], [12, 11, "Bold"]);
+  assert.deepEqual(patrat.ivs, { HP: 30, Atk: 30, Def: 30, Spe: 30, SpA: 30, SpD: 30 });
+  assert.equal(patrat.assumedIVs, undefined);
+  assert.deepEqual(patrat.stats[0], { value: "34", estimate: false });
+  const trial = await client.analysis(run.id, { step, conditions: {
+    opponents: { 0: { details: { "HP IV": "0" } }, 2: { level: 15 } },
+  } });
+  assert.equal(trial.opponents[0].stats[0].value, "30");
+  assert.equal(trial.opponents[0].statLevel, 11);
+  assert.deepEqual(trial.opponents[1], pidove);
+  assert.equal(trial.opponents[2].statLevel, undefined);
+  assert.equal(trial.opponents[2].stats[0].value, "43");
+  await post("/runs/" + run.id + "/analysis", { step, conditions: { opponents: { 0: { statLevel: 10 } } } }, 400);
+  assert.deepEqual((await client.analysis(run.id, { step })).opponents, base.opponents);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
+test("Black 2 Memory Link can use the previous save's starter without changing Hugh's team", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run } = await client.create({ game: "black-2", guided: true, starter: "Tepig" });
+  const { steps } = await client.guide(run.id);
+  assert.equal(steps.filter((s) => s.memoryLink).length, 4);
+  const step = "Bianca · Route 1 rematch";
+  const preview = steps.find((s) => s.step === step);
+  assert.equal(preview.memoryLink, true);
+  assert.deepEqual(preview.opponents, preview.variants.Tepig);
+  assert.equal((await client.analysis(run.id, { step })).opponents[0].ivs.HP, 24);
+  const { opponents } = await client.analysis(run.id, { step, starter: "Snivy" });
+  assert.deepEqual(opponents.map((m) => m.species), preview.variants.Snivy.map((m) => m.species));
+  assert.equal(opponents[0].ivs.HP, 30);
+  await post("/runs/" + run.id + "/analysis", { step, starter: "Mudkip" }, 422);
+  const hugh = await client.analysis(run.id, { step: "Hugh · Aspertia City", starter: "Snivy" });
+  assert.equal(hugh.opponents[0].species, "Oshawott");
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis uses individual summary stats for hits and planned turns without editing the party", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "emerald" });

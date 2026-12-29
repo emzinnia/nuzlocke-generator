@@ -77,11 +77,11 @@ test("one use sums its strikes in ranges, rolls and KO estimates", async () => {
 });
 
 test("trainers have the IVs their game gives them", async () => {
-  for (const game of ["emerald", "gold", "heartgold", "platinum", "black-2", "xd"]) await loadEngine(game);
+  for (const game of ["emerald", "gold", "heartgold", "platinum", "x", "xd"]) await loadEngine(game);
   assert.deepEqual(opponentTeam("Roxanne", "Mudkip", "emerald").map((m) => m.model.ivs.atk), [12, 12, 24]);
   assert.ok(opponentTeam("Falkner", "", "heartgold").every((m) => m.model.ivs.hp === 6));
   assert.ok(!opponentTeam("Falkner", "", "heartgold").some(unlistedIVs));
-  const unknown = opponentTeam("Cheren", "", "black-2");
+  const unknown = opponentTeam("Viola", "", "x");
   assert.equal(unknown.length, 2);
   assert.ok(unknown.every((m) => unlistedIVs(m) && m.model.ivs.hp === 31));
 });

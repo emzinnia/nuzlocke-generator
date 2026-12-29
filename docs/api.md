@@ -268,12 +268,30 @@ matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chanc
 - `double` in the response says which rules it used.
 - `nature` and `ivs` report known values, including any trial changes. `ivs` maps stat names to numbers and omits unknown values. `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
 
-For a guided Black or White run, the trainer's IVs and nature come from [the games' trainer data](battle-analysis.md#black-and-white). The resulting stats have `estimate: false`. Both APIs use the same values.
+In guided [Black and White](battle-analysis.md#black-and-white) and [Black 2 and White 2](battle-analysis.md#black-2-and-white-2) runs, both APIs return the trainer's own IVs and nature. The resulting stats have `estimate: false`.
 
 ```js
 const { opponents } = await api.analysis(run.id, { step: "Lenora" });
 opponents.map(m => [m.species, m.nature, m.ivs.HP]);
 // [["Herdier", "Adamant", 6], ["Watchog", "Modest", 12]]
+```
+
+In Black 2 and White 2, `level` is the battle level. For Challenge Mode opponents, `statLevel` gives the original level used to calculate stats. A trial with a different `conditions.opponents[slot].level` uses that level for both and omits `statLevel`. This field is read-only. Sending it in a trial returns 400 for an unknown field.
+
+```js
+const input = { step: "Cheren · Challenge Mode" };
+const { opponents: [patrat] } = await api.analysis(run.id, input);
+// In the editor, use await window.nuzlocke.v1.analysis(input).
+[patrat.level, patrat.statLevel, patrat.ivs.HP, patrat.nature, patrat.stats[0].value];
+// [12, 11, 30, "Bold", "34"]
+```
+
+The Black 2 and White 2 guide marks Bianca's Route 1 and Cheren's Route 5 rematches with `memoryLink: true`. For those steps, pass the linked Black or White save's `starter` to choose a team from `variants`, even if this run has a recorded starter. Omitting it previews this run's starter, or the first variant if none is recorded. Hugh still follows this run's starter. The choice only affects the preview.
+
+```js
+const linked = { step: "Bianca · Route 1 rematch", starter: "Snivy" };
+const bianca = await api.analysis(run.id, linked);
+bianca.opponents[0].ivs.HP; // 30, versus 24 with Tepig or Oshawott
 ```
 
 **Stats from the summary screen.** Pass any of `HP Stat`, `Atk Stat`, `Def Stat`, `SpA Stat`, `SpD Stat` and `Spe Stat` in the member's `details` as whole numbers from 1 to 999 written as strings. Gen I uses `SpA Stat` for Special. Use maximum HP for `HP Stat` and the percentage remaining for `hp`. The same input works with `window.nuzlocke.v1.analysis(input)`.

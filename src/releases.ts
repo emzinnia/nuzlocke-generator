@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.135",
+    notes: [
+      "Battle analysis now uses the IVs and natures from Black 2 and White 2. Challenge Mode keeps each Pokémon’s original stats when its battle level goes up.",
+      "For Bianca and Cheren’s Memory Link rematches, choose the starter from your linked Black or White save.",
+    ],
+  },
+  {
     version: "2.0.0-beta.134",
     notes: [
       "Black and White trainers now use the IVs and natures their games give them in Battle analysis, including rival teams, Gym Leaders and rematches.",
