@@ -683,7 +683,7 @@ stop(); // stop listening for snapshots
 t.disconnect(); // stop reading the game
 ```
 
-`startLive` takes one of the two loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
+`startLive` takes one of the three loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For mGBA use a [paired reader](#local-mgba-reader). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
 
 ```js
 const t = window.nuzlocke.v1.tracking;
@@ -713,6 +713,38 @@ if (review.hasChanges && !review.candidates.length && !review.warnings.length) {
 - A frame requires the complete nonempty `party` in slot order, up to this run's party size. Optional fields are `game` (run game ID), `bench` (up to 1,024 known boxed Pokémon), `location`, `opponent`, `badges` (count or array of one-based badge positions), `time` (hours:minutes with optional seconds), `wipe` (boolean) and `missed` (area names).
 - Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
 - Bad input returns 400 or 422. A different source, a paused connection or a pending review can block an operation with 409. An offline client can push its own frames. External connections require a running source. Reading a frame never contacts a URL from its data.
+
+### Local mGBA reader
+
+```js
+const t = window.nuzlocke.v1.tracking;
+const reader = t.mgbaScript(); // optional port, default 47391
+const link = document.createElement("a");
+link.download = reader.fileName;
+link.href = URL.createObjectURL(new Blob([reader.script], { type: "text/plain" }));
+link.click();
+setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+// After loading the downloaded script in mGBA, with this tab still open
+t.startLive({ source: "mgba", port: reader.port, token: reader.token });
+```
+
+`mgbaScript(port?)` returns `{ script, fileName, token, port }` bound to the current page origin. Each script has a different private 32-character lowercase hex token. Use it only with the matching local script. An invalid port, token, extra player or source run, or unsupported game is rejected (422). Once started, observe `state().live.network` or subscribe for pairing errors and game or trainer changes. This connector requires a supported [English game](tracking.md#mgba) on the same machine.
+
+For a one-off comparison while the script is running, use the same local reader and pass a normalized frame to the existing review API. The local script allows its own origin and host, preflight and authenticated GET requests only.
+
+```js
+const response = await fetch("http://127.0.0.1:" + reader.port + "/v1/party", {
+  headers: { Authorization: "Bearer " + reader.token },
+  redirect: "error", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"
+});
+if (response.ok) {
+  const { frame, player } = await t.readMGBA(await response.json());
+  const preview = t.readLive({ frame });
+  console.log(player, preview.candidates);
+}
+```
+
+`readMGBA(packet)` checks the current game and trainer, then returns `{ frame, player, run, label }`. The five-digit trainer ID is the player and the game key is the source run. The local packet has `game`, `count` (1–6), `data` (hex party block of 404 bytes for Gen I, 428 for Gen II or 100 per occupied slot for Gen III), `badges` (flag bits) and `trainerId` (0–65535). The reader skips eggs. Mismatched runs return 409 and malformed or incomplete parties are rejected. HTTP 503 from the script means to wait for gameplay and a party. HTTP 403 means to check the site, port and pairing code. Keep the script, raw party and token local. Only the normalized frame is needed for `POST /runs/:id/live`.
 
 ## OBS party source
 

@@ -15,6 +15,20 @@ Save inside a Gym after earning the badge to put [that party on the timeline](ga
 
 Read the [supported game formats](game-saves.md). A save can miss a faint if you heal before saving. The file is read-only. The watcher uses two matching background reads to avoid an in-progress write. It stops when you close the tab, switch runs or change games.
 
+## mGBA
+
+Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). The reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.
+
+1. Start the game in mGBA and get a Pokémon. Open the matching run in **Game → Connect game → mGBA**. Keep the default port **47391** unless something else uses it.
+2. Choose **Download mGBA script**. This fills in a private pairing code and saves `nuzlocke-mgba.lua`. Keep the file and mGBA console off your stream. Each download uses a fresh code and pairs with the site that issued it.
+3. In mGBA choose **Tools → Scripting → File → Load script** and open that file. Keep the game playing. If the port is in use, stop the previous reader or download a new script for another port.
+4. Pick the death setting, choose **Connect mGBA** and allow local network access when asked. Check the trainer ID, HP, moves, badges and proposed changes. Apply the first snapshot to start tracking.
+5. **Pause** and **Disconnect** stop browser reads. To reconnect after closing the tab, use the same site, port and pairing code from the mGBA console. Close the script or quit mGBA to stop the local listener.
+
+The script reads party data, trainer ID and badge flags. It has no game controls or save writes. The browser checks about three times per second and waits for two matching samples. An empty party, an egg or a skipped reading never records a death. The game may update party HP only after switching or leaving battle. A fast heal, a paused emulator, turbo or a background tab can hide a faint. Use a save file to reconcile PC boxes. An unexpected trainer or game change stops updates until you check it.
+
+The reader uses the [mGBA scripting interface](https://github.com/mgba-emu/mgba/blob/0.10.5/res/scripts/socketserver.lua) and [cartridge identifiers](https://github.com/mgba-emu/mgba/blob/master/res/scripts/demos/pokemon.lua). Published RAM symbols come from the pret projects for [Red](https://github.com/pret/pokered/tree/symbols), [Yellow](https://github.com/pret/pokeyellow/tree/symbols), [Gold](https://github.com/pret/pokegold/tree/symbols), [Crystal](https://github.com/pret/pokecrystal/tree/symbols), [Ruby](https://github.com/pret/pokeruby/tree/symbols), [Emerald](https://github.com/pret/pokeemerald/tree/symbols) and [FireRed](https://github.com/pret/pokefirered/tree/symbols).
+
 ## souldew
 
 [souldew](https://github.com/souldewapp/souldew) is a separate Pokémon tracker. Its read-only [stream API v1](https://github.com/souldewapp/souldew/blob/main/docs/STREAM_API.md) sends the current party and reports changes while you play.
@@ -42,4 +56,4 @@ If a Pokémon faints twice, the source later reports a death, or you heal or rel
 
 ## What leaves this device
 
-In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.
+In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew or mGBA port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.

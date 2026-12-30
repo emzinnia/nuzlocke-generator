@@ -11,7 +11,7 @@ const rows = (x: unknown) => Array.isArray(x) ? x.map(obj) : [];
 const text = (x: unknown) => typeof x === "string" && x.trim() ? x.trim() : undefined;
 const keyOf = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) ? String(x) : text(x);
 const yes = (x: unknown) => x === true || x === 1;
-export const labels = { souldew: "souldew", pokelink: "PokéLink", custom: "Local app" };
+export const labels = { souldew: "souldew", pokelink: "PokéLink", mgba: "mGBA", custom: "Local app" };
 export type SourceKind = keyof typeof labels;
 export type LinkSettings = {
   source: SourceKind; port?: number; token?: string; run?: string; player?: string;

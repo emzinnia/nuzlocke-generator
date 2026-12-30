@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { fixture, synced } from "./browser-fixture.mjs";
+import { packet } from "./mgba-fixture.mjs";
+
+test("pair mGBA, review a stable faint and stop at a different trainer", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ title: "Local", game: "ruby", guided: true }));
+  await synced(p);
+  await p.locator("#game-tab").click();
+  await p.locator("#connect-game").click();
+  const d = p.locator("#tracking");
+  await d.getByRole("button", { name: "mGBA", exact: true }).click();
+  const origin = new URL(p.url()).origin;
+  let next = packet("ruby");
+  let token, count = 0;
+  const server = createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Cache-Control");
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
+    if (req.method === "OPTIONS") return res.end();
+    assert.equal(req.url, "/v1/party");
+    assert.equal(req.headers.origin, origin);
+    assert.equal(req.headers.authorization, "Bearer " + token);
+    assert.equal(req.headers.cookie, undefined);
+    const body = JSON.stringify(next);
+    count++;
+    res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) });
+    res.end(body);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const port = server.address().port;
+  await d.getByLabel("Local port").fill(String(port));
+  await d.getByRole("button", { name: "Connect mGBA" }).click();
+  await d.getByText(/Download the script first/).waitFor();
+  const download = p.waitForEvent("download");
+  await d.getByRole("button", { name: "Download mGBA script" }).click();
+  const file = await download;
+  const script = await readFile(await file.path(), "utf8");
+  token = await d.getByLabel("Pairing code").inputValue();
+  assert.equal(file.suggestedFilename(), "nuzlocke-mgba.lua");
+  assert.ok(script.includes('local origin = "' + origin + '"') && script.includes('local token = "' + token + '"'));
+  assert.ok(script.includes("local port = " + port + "\n"));
+  const equivalent = await p.evaluate(async (data) => {
+    const a = window.nuzlocke.v1.tracking;
+    const item = a.mgbaScript(20123);
+    const { frame, player } = await a.readMGBA(data);
+    return [item.port, item.token, player, a.readLive({ frame }).battles, frame.party[0].hp];
+  }, next);
+  assert.notEqual(equivalent[1], token);
+  assert.deepEqual(equivalent.slice(2), ["00123", ["Roxanne", "Wattson"], 209]);
+  await d.getByRole("button", { name: "Connect mGBA" }).click();
+  await d.getByText("Apply changes", { exact: true }).click();
+  await synced(p);
+  assert.ok(count >= 2);
+  const bytes = Buffer.from(next.data, "hex");
+  bytes.writeUInt16LE(0, 86);
+  next = { ...next, data: bytes.toString("hex") };
+  await d.getByText(/Fainted · 209 → 0 HP/).waitFor();
+  await d.locator(".tracking-loss input[type=checkbox]").check();
+  await d.getByRole("button", { name: "Confirm 1 death" }).click();
+  await synced(p);
+  next = { ...next, trainerId: 456 };
+  await d.getByText(/Game or player changed/).waitFor();
+  const result = await p.evaluate((token) => {
+    const a = window.nuzlocke.v1, run = a.get(), s = a.tracking.state();
+    return [s.live.player, s.losses, run.members.filter((m) => m.slot).length, run.journal.flatMap((e) => e.deaths ?? []).length,
+      JSON.stringify([s, run, localStorage, sessionStorage]).includes(token)];
+  }, token);
+  assert.deepEqual(result, ["00123", 1, 5, 1, false]);
+  await d.getByText("Disconnect").click();
+});

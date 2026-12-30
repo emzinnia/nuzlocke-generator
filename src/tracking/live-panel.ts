@@ -1,9 +1,12 @@
 import { element } from "../save-preview.ts";
+import { downloadFile } from "../result.ts";
 import type { Tracker } from "./controller.ts";
+import { portDefault } from "./mgba-script.ts";
+import { supportsMGBA } from "./mgba.ts";
 import { labels, type LinkSettings } from "./sources.ts";
 
 type State = ReturnType<Tracker["api"]["state"]>;
-type Method = "save" | "souldew" | "pokelink";
+type Method = "save" | "mgba" | "souldew" | "pokelink";
 type Button = (text: string, click: () => unknown, style?: string) => HTMLButtonElement;
 
 function field(label: string, control: HTMLElement) {
@@ -12,13 +15,13 @@ function field(label: string, control: HTMLElement) {
   return node;
 }
 
-export function methodPicker(api: Tracker["api"], button: Button) {
+export function methodPicker({ api, current }: Tracker, button: Button) {
   let method: Method = "save";
   function tabs(parent: HTMLElement, render: () => void) {
     const bar = element("div", "tracking-tabs");
     bar.role = "group";
     bar.ariaLabel = "Game connection";
-    for (const key of ["save", "souldew", "pokelink"] as const) {
+    for (const key of ["save", "mgba", "souldew", "pokelink"] as const) {
       const tab = button(key === "save" ? "Save file" : labels[key], () => {
         method = key;
         render();
@@ -30,18 +33,24 @@ export function methodPicker(api: Tracker["api"], button: Button) {
     parent.append(bar);
   }
   function form(s: State) {
-    const source = method === "pokelink" ? "pokelink" : "souldew";
+    const source = method === "save" ? "souldew" : method;
     const dew = source === "souldew";
+    const mgba = source === "mgba";
     const panel = element("section", "tracking-source tracking-live-form");
     const heading = element("h3", "", "Connect " + labels[source]);
-    const hint = element("p", "", dew ?
+    if (mgba && !supportsMGBA(current()!.run)) {
+      panel.append(heading, element("p", "", "The current run uses a different game. mGBA supports the original English GB, GBC and GBA games from Red through Emerald, including FireRed and LeafGreen. Try the Save file tab for DS games."));
+      return panel;
+    }
+    const hint = element("p", "", mgba ?
+      "Follow the party and badges in an English game. Open your game in mGBA, then load the downloaded file under Tools → Scripting → File → Load script." : dew ?
       "Open Stream → Open API in souldew. Enable the token for a website, then enter it here. The current run will stay paired to this tab." :
       "Use the port from your local PokéLink browser source. Choose a username for multiplayer. Supports classic Socket.IO overlays.");
     const port = element("input", "");
     port.type = "number";
     port.min = "1024";
     port.max = "65535";
-    port.value = dew ? "47390" : "3000";
+    port.value = mgba ? String(portDefault) : dew ? "47390" : "3000";
     const user = element("input", "");
     user.autocomplete = "off";
     user.placeholder = "Single player";
@@ -51,10 +60,26 @@ export function methodPicker(api: Tracker["api"], button: Button) {
     token.type = "password";
     token.autocomplete = "off";
     token.spellcheck = false;
-    token.placeholder = "From souldew’s Stream page";
+    token.placeholder = mgba ? "Filled on download" : "From souldew’s Stream page";
     const grid = element("div", "tracking-grid");
-    grid.append(field("Local port", port), dew ? field("Player slot", slot) : field("Username", user));
-    panel.append(heading, hint, grid);
+    grid.append(field("Local port", port), mgba ? field("Pairing code", token) : dew ? field("Player slot", slot) : field("Username", user));
+    panel.append(heading, hint);
+    if (mgba) {
+      const help = element("p", "tracking-help", "Keep this read-only script private. To reconnect later, paste the code from the mGBA console.");
+      const download = button("Download mGBA script", () => {
+        const reader = api.mgbaScript(port.valueAsNumber);
+        downloadFile(new Blob([reader.script], { type: "text/plain;charset=utf-8" }), reader.fileName);
+        token.value = reader.token;
+        help.textContent = "Pairing code filled in. Load " + reader.fileName + " in mGBA and keep the game running, then connect below. Keep this file private.";
+        help.role = "status";
+      });
+      port.oninput = () => {
+        token.value = "";
+        help.textContent = "Download a script for this port or enter the pairing code from the running script.";
+      };
+      panel.append(download, help);
+    }
+    panel.append(grid);
     if (dew) panel.append(field("API token", token));
     const deaths = element("select", "");
     deaths.add(new Option("Review each possible loss", "review"));
@@ -69,7 +94,10 @@ export function methodPicker(api: Tracker["api"], button: Button) {
     const details = element("p", "tracking-help", "Automatic losses need a reported death or a drop from positive to zero HP. The first frame, uncertain matches and wipes always wait for review.");
     const start = button("Connect " + labels[source], () => {
       const settings: LinkSettings = { source, port: port.valueAsNumber };
-      if (dew) {
+      if (mgba) {
+        if (!/^[a-f0-9]{32}$/i.test(token.value.trim())) throw Error("Download the script first or paste its pairing code from mGBA.");
+        settings.token = token.value.trim().toLowerCase();
+      } else if (dew) {
         settings.player = slot.value;
         if (token.value.trim()) settings.token = token.value.trim();
       } else if (user.value.trim()) settings.player = user.value.trim();

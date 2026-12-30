@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.161",
+    notes: [
+      "Connect mGBA directly from Game. Download your private, read-only script and follow your party, HP and badges in the original English GB, GBC and GBA games.",
+      "Check the first party and choose how to handle faints. The reader waits for two matching samples, skips eggs and stops if your trainer changes.",
+    ],
+  },
+  {
     version: "2.0.0-beta.160",
     notes: [
       "The JavaScript client’s info() call now returns the app version and supported commands on the hosted site.",

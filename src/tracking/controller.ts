@@ -3,6 +3,8 @@ import type { GameSave, Place } from "../game-save.ts";
 import type { Client, View } from "../sync.ts";
 import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
+import { createScript } from "./mgba-script.ts";
+import { readMGBA, supportsMGBA } from "./mgba.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
 import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
 import type { Loss } from "./command.ts";
@@ -330,6 +332,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const { run } = view();
     const settings = linkOptions(input);
     if (pending) throw new ApiError("Finish the current review first.", 409);
+    if (settings.source === "mgba" && !supportsMGBA(run)) throw new ApiError("Choose a supported GB, GBC or GBA game.", 422);
     stop();
     source = {
       run: run.id, game: run.game, version: run.gameVersion, file: labels[settings.source],
@@ -351,6 +354,12 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     current, updates, reading: () => source?.reading,
     api: {
       state, connect, configure, refresh: reviewAgain, startLive, push,
+      mgbaScript: (port?: number) => createScript(location.origin, port),
+      readMGBA: async (packet: unknown) => {
+        const run = view().run;
+        const info = await readMGBA(run, structuredClone(packet));
+        return { ...info, frame: validateFrame(run, info.frame) };
+      },
       readLive: (input: unknown) => structuredClone(readLive(view().run, input)),
       subscribe(listener: (s: ReturnType<typeof state>) => void) {
         const fn = () => listener(state());

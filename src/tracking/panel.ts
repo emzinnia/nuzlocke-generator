@@ -71,7 +71,7 @@ export function trackingPanel(tracker: Tracker) {
     );
     return section;
   }
-  const methods = methodPicker(api, button);
+  const methods = methodPicker(tracker, button);
   function choose(s: State) {
     methods.tabs(body, () => render(api.state()));
     if (methods.live) {

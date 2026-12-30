@@ -37,6 +37,7 @@ import "./team-areas.mjs";
 import "./team-game-save.mjs";
 import "./team-tracking.mjs";
 import "./team-live.mjs";
+import "./team-mgba.mjs";
 import "./team-checkpoints.mjs";
 import "./team-rules.mjs";
 import "./team-v1-text.mjs";
