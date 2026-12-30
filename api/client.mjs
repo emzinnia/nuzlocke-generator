@@ -49,7 +49,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       if (key) options.headers["Idempotency-Key"] = key;
       options.body = binary ? input : JSON.stringify(input);
     }
-    const response = await fetch(root + route, options);
+    // The route index calls the root "/", but the hosted rewrite matches /api/v1 exactly.
+    const response = await fetch(route === "/" ? root : root + route, options);
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new NuzlockeError(response.status, body.error ?? response.statusText, key);

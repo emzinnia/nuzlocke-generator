@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.160",
+    notes: [
+      "The JavaScript client’s info() call now returns the app version and supported commands on the hosted site.",
+    ],
+  },
+  {
     version: "2.0.0-beta.159",
     notes: [
       "Start a Renegade Platinum 1.3.0 run in Complete or Classic. Follow the route through Sinnoh, preview rival teams and League lineups, and check encounter rates by time of day.",

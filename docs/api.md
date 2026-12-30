@@ -6,7 +6,9 @@ Runs belong to an owner. On a **local server**, the machine running it is the ow
 
 ## JavaScript client
 
-Use `api/client.mjs` from the checkout or copy the standalone ES module from `GET /client.js`. It uses standard fetch. In the editor origin, import it from `/api/v1/client.js` and pass `location.origin + "/api/v1"` as the base. For Node, the default base is the local Portless URL.
+Use `await api.info()` to check the release and supported commands. For a direct HTTP request, send `GET /api/v1` without a trailing slash.
+
+Use `api/client.mjs` from the checkout or copy the standalone ES module from `GET /client.js`. On the hosted site, downloading the module also requires the owner key. In the local editor, import it from `/api/v1/client.js` and pass `location.origin + "/api/v1"` as the base. For Node, the default base is the local Portless URL.
 
 ```js
 import { createClient } from "./api/client.mjs";

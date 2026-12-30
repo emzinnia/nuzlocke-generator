@@ -369,6 +369,7 @@ async function fixture(t) {
   }
   return {
     client: createClient(base),
+    nextRequest: () => once(http, "request"),
     request,
     get,
     post,
@@ -380,8 +381,10 @@ async function fixture(t) {
 }
 
 test("v1 discovery matches shared commands and recognizes every advertised endpoint", async (t) => {
-  const { client, request } = await fixture(t);
+  const { client, request, nextRequest } = await fixture(t);
+  const discovery = nextRequest();
   const info = await client.info();
+  assert.equal((await discovery)[0].url, "/api/v1", "the hosted root only matches without a trailing slash");
   assert.deepEqual(info.actions, actions);
   assert.deepEqual(info.streamActions, streamActions);
   assert.equal(info.routes.length, Object.keys(client).length + 2); // docs and client.js
