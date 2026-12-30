@@ -1785,6 +1785,40 @@ test("tracking previews are read-only and a confirmed death is one revision, ret
   assert.deepEqual(undone.journal, run.journal);
 });
 
+test("save and live match choices revise a preview before a guarded loss, retry and undo", async (t) => {
+  const { client, post } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/yellow.sav.gz", import.meta.url)));
+  const { run } = await client.importRun((await client.readGameSave(bytes)).file);
+  const boxes = { 12: "Dead" };
+  const first = await client.readTrackedSave(run.id, bytes, { boxes });
+  const hit = first.identities.find((m) => m.box === 12);
+  const changed = await client.readTrackedSave(run.id, bytes, { boxes, matches: { [hit.row]: "new" } });
+  assert.notEqual(first.candidates[0].member, changed.candidates[0].member);
+  assert.equal(changed.command.added[0].id, changed.candidates[0].member);
+  assert.deepEqual(await client.get(run.id), run);
+  await assert.rejects(client.readTrackedSave(run.id, bytes, { matches: { 9999: "new" } }), { status: 422 });
+  const { run: r } = await client.create({ game: "black", guided: true, starter: "Oshawott", starterProfile: { name: "Poppy" } });
+  const id = r.members[0].id;
+  const frame = { party: [{ key: "water", species: "Dewott", name: "River", level: 18, hp: 0, maxHp: 53 }] };
+  const draft = await client.readLive(r.id, { frame });
+  assert.equal(draft.identities[0].check, true);
+  assert.deepEqual(draft.matchOptions.Dewott, [id]);
+  const plan = await client.readLive(r.id, { frame, matches: { 1: id } });
+  assert.equal(plan.candidates[0].member, id);
+  assert.deepEqual(plan.bindings, { water: id });
+  assert.deepEqual(plan.added, []);
+  await post("/runs/" + r.id + "/live", { frame, matches: { 1: hit.member } }, 422);
+  const edit = { ...plan.command, deaths: [{ member: id, cause: "Retaliate" }] };
+  const saved = await client.command(r, edit, "correct-match");
+  assert.deepEqual(saved.run.members.map((m) => [m.name, m.species]), [["Poppy", "Dewott"]]);
+  assert.equal(saved.run.journal.at(-1).causes[id], "Retaliate");
+  assert.equal((await client.command(r, edit, "correct-match")).id, saved.id);
+  await assert.rejects(client.command(saved.run, draft.command), { status: 409 });
+  const restored = await client.command(saved.run, { action: "reverse", ref: saved.id });
+  assert.deepEqual(restored.run.members, r.members);
+  assert.deepEqual(restored.run.journal, r.journal);
+});
+
 test("team screen text and reviewed rows preview one reversible, retryable change without storing HP", async (t) => {
   const { client, post } = await fixture(t);
   const { run } = await client.create({ game: "violet", guided: true, starter: "Sprigatito" });

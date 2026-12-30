@@ -5,6 +5,7 @@ import { platinumHacks } from "../hack-save.ts";
 import { games } from "../games.ts";
 import type { Run } from "../run.ts";
 import { requireTrainer, review, type Links } from "./review.ts";
+import { matchChoices, type Choices } from "./matches.ts";
 
 export function boxChoices(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
@@ -32,7 +33,7 @@ export async function trackedSave(run: Run, bytes: Uint8Array) {
   return save;
 }
 
-export function reviewSave(run: Run, save: GameSave, boxes: Record<number, Place>, links?: Links) {
+export function reviewSave(run: Run, save: GameSave, boxes: Record<number, Place>, links?: Links, choices?: Choices) {
   requireTrainer(run, save.trainer, save.trainerId);
   // A mapped graveyard is evidence for review. Keep the ordinary storage destination
   // in the underlying plan so an unchecked suggestion cannot kill a Pokémon.
@@ -41,15 +42,16 @@ export function reviewSave(run: Run, save: GameSave, boxes: Record<number, Place
   if (!change.copy?.members.some((m) => m.slot)) throw new ApiError("No party found. Try again after saving with a Pokémon in your party.", 422);
   const result = review(run, { change, badgesUnknown: save.badgesRead === false, signals: signals.map((s) => ({
     ...s, reason: s.box && boxes[s.box] === "Dead" ? "In PC Box " + s.box + " · mapped to Dead" : s.hp === 0 ? "Saved at 0 HP" : undefined,
-  })) }, links);
+  })) }, links, choices);
   if (save.warnings) result.preview.warnings.push(...save.warnings);
   return { ...result, change };
 }
 
 export async function readTrackedSave(run: Run, bytes: Uint8Array, options: unknown = {}) {
-  object(options, ["boxes"]);
+  object(options, ["boxes", "matches"]);
   const boxes = boxChoices(options.boxes ?? {});
+  const choices = options.matches === undefined ? undefined : matchChoices(options.matches);
   const save = await trackedSave(run, bytes);
-  const { preview } = reviewSave(run, save, boxes);
+  const { preview } = reviewSave(run, save, boxes, undefined, choices);
   return { ...preview, boxes: save.boxes, trainer: save.trainer, trainerId: save.trainerId };
 }

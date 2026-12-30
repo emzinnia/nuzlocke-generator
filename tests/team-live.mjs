@@ -14,6 +14,55 @@ async function page(t) {
   return p;
 }
 
+test("correcting an evolved teammate keeps the journal and queued heal through offline approval", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.setViewportSize({ width: 360, height: 790 });
+  const [id, member] = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const r = a.create({ title: "Black", game: "black", guided: true, starter: "Oshawott",
+      starterProfile: { name: "Poppy" } }).run;
+    return [r.id, r.members[0].id];
+  });
+  await synced(p);
+  const other = await f.page();
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), id);
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const d = p.locator("#tracking");
+  const original = await p.evaluate(() => {
+    const t = window.nuzlocke.v1.tracking;
+    t.startLive({ source: "custom" });
+    const mon = { key: "starter", species: "Dewott", name: "River", level: 18, hp: 0, maxHp: 53 };
+    const next = { key: "second", species: "Pidove", level: 10 };
+    const s = t.push({ party: [mon, next] });
+    t.push({ party: [next, { ...mon, hp: 53 }] });
+    return s.pending.id;
+  });
+  await d.getByLabel("Match River", { exact: false }).selectOption(member);
+  assert(await d.getByRole("button", { name: "Apply changes" }).isDisabled());
+  assert(await d.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await d.getByRole("button", { name: "Review matches" }).click();
+  const preview = await p.evaluate(() => window.nuzlocke.v1.tracking.state().pending);
+  assert.notEqual(preview.id, original);
+  assert.equal(preview.candidates[0].member, member);
+  assert.deepEqual(preview.added, ["Pidove"]);
+  assert.equal(await d.locator(".tracking-alias").innerText(), "In run · Poppy");
+  await d.locator(".tracking-loss input[type=checkbox]").check();
+  await d.getByLabel("Cause of death for Poppy").fill("Retaliate");
+  await d.getByRole("button", { name: "Confirm 1 death" }).click();
+  await p.waitForFunction(() => window.nuzlocke.v1.tracking.state().live.queued === 0);
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.runReport().deaths === 1);
+  assert.deepEqual(await other.evaluate((member) => {
+    const r = window.nuzlocke.v1.get(), m = r.members.find((p) => p.id === member);
+    return [r.members.length, m.name, m.species, m.level, m.slot, r.journal.at(-1).causes[member]];
+  }, member), [2, "Poppy", "Dewott", 18, 0, "Retaliate"]);
+});
+
 test("souldew pairs to one run and player with a private header, records a faint and pins reconnects", async (t) => {
   const p = await page(t);
   const token = "fake-for-local-test";
@@ -153,6 +202,20 @@ test("waiting frames and a pause keep the live loss form intact, including focus
   await d.getByRole("button", { name: "Confirm 1 death", exact: true }).click();
   await synced(p);
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.runReport().memorial.map((m) => m.cause)), ["Rock Slide"]);
+});
+
+test("the live review shows both slot moves when a pair switches places", async (t) => {
+  const p = await page(t);
+  await p.evaluate(() => {
+    const t = window.nuzlocke.v1.tracking;
+    t.configure({ automatic: false });
+    t.startLive({ source: "custom" });
+    const party = [{ key: "a", species: "Oshawott", level: 8 }, { key: "b", species: "Pidove", level: 7 }];
+    t.apply(t.push({ party }).pending.id);
+    t.push({ party: party.reverse() });
+  });
+  const changes = p.locator("#tracking .tracking-changes .save-difference");
+  assert.deepEqual(await changes.allTextContents(), ["Pidove · Party slot 2 → 1", "Oshawott · Party slot 1 → 2"]);
 });
 
 test("live wipe review records one selected death offline and shares the team on reconnect", async (t) => {

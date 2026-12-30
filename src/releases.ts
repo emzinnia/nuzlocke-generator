@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.180",
+    notes: [
+      "Correct matches before applying a save or live reading. Keep a Pokémon’s nickname and history through evolutions, or choose a separate record for a second catch.",
+      "Check possible duplicates before automatic progress can add them. A corrected match updates the suggested loss too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.179",
     notes: [
       "Import an English Odyssey 4.1.1 save in Normal, Hard or Picnic. Check your team, all 14 PC boxes and later changes in Connect game. This experimental reader leaves gender and story progress to you.",

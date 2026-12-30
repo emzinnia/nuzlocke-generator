@@ -8,6 +8,7 @@ import { validDetail, type Details } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { isLevel, partyLimit, searchKey, validName } from "../utils/pokemon.ts";
 import { review, type Links, type Signal } from "./review.ts";
+import { matchChoices, type Choices } from "./matches.ts";
 
 // Only data that the game exposes. Keys identify individual Pokémon, not party positions.
 // Current HP, battle observations and source keys never go in a shared run.
@@ -75,7 +76,7 @@ function catchAt(run: Run, m: LiveMon, id: string, places: Map<string, string>):
   return { id, step, kind: "catch", level, species: match?.species ?? species, method: match?.method ?? "Other" };
 }
 
-export function liveReview(run: Run, frame: Frame, links: Links, previous?: Frame) {
+export function liveReview(run: Run, frame: Frame, links: Links, previous?: Frame, choices?: Choices) {
   const signals: Signal[] = [];
   const journal: Entry[] = [];
   const old = new Map(previous?.party.map((m) => [m.key, m]));
@@ -90,7 +91,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     const id = crypto.randomUUID();
     const { key, species, level, hp, maxHp } = m;
     const before = old.get(key);
-    const dropped = hp === 0 && before?.hp !== undefined && before.hp > 0 && familyRoot(before.species) === familyRoot(species);
+    const dropped = hp === 0 && before?.hp !== undefined && before.hp > 0 && familyRoot(before.species, run) === familyRoot(species, run);
     const reason = m.dead ? "Death reported by the game tracker" : dropped ? "Fainted · " + before!.hp + " → 0 HP" :
       hp === 0 ? "Observed at 0 HP" : frame.wipe && i < frame.party.length ? "Wipe reported · check this Pokémon" : undefined;
     signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause });
@@ -130,7 +131,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     ...(run.customGame && { customGame: run.customGame }),
     copy: { members, boxes: [{ id: "0", name: "Boxed" }], journal, activity: [] },
   };
-  const result = review(run, { change, signals, partyOnly: true }, links);
+  const result = review(run, { change, signals, partyOnly: true }, links, choices);
   // Include already earned badges on the live party card without changing the edit.
   change.copy!.journal = [...(run.journal ?? []).filter((e) => e.kind === "win"), ...(result.plan.parts?.entries ?? [])];
   const { warnings, battles } = result.preview;
@@ -148,7 +149,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
 // A stateless counterpart for agents. Carry returned keys forward after the edit
 // is accepted. Never retain keys belonging to a different source, player or run.
 export function readLive(run: Run, input: unknown) {
-  object(input, ["frame", "previous", "bindings"]);
+  object(input, ["frame", "previous", "bindings", "matches"]);
   const frame = validateFrame(run, input.frame);
   const previous = input.previous === undefined ? undefined : validateFrame(run, input.previous);
   const bindings = input.bindings ?? {};
@@ -159,6 +160,7 @@ export function readLive(run: Run, input: unknown) {
     if (!clean(key, 128) || typeof id !== "string" || !ids.delete(id)) invalid("Invalid or duplicate live binding.");
     links.set(key, id);
   }
-  const { preview, links: next } = liveReview(run, frame, links, previous);
+  const choices = input.matches === undefined ? undefined : matchChoices(input.matches);
+  const { preview, links: next } = liveReview(run, frame, links, previous, choices);
   return { ...preview, bindings: Object.fromEntries(next) };
 }

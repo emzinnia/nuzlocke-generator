@@ -30,6 +30,42 @@ async function prepare(p) {
   return run;
 }
 
+test("PC box loss matches can be split or reset without touching the cartridge run", async (t) => {
+  const p = await (await fixture(t)).page();
+  const r = await prepare(p);
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const before = await p.evaluate(async () => {
+    const t = window.nuzlocke.v1.tracking;
+    await t.connect(window.source);
+    return (await t.refresh({ 12: "Dead" })).pending;
+  });
+  const d = p.locator("#tracking");
+  const openMatches = async () => {
+    const panel = d.locator(".tracking-matches");
+    if (!await panel.evaluate((el) => el.open)) await panel.locator("summary").click();
+  };
+  await openMatches();
+  await d.getByLabel("Find a Pokémon or location").fill("Charcoal");
+  assert.equal(await d.getByLabel("Match Charcoal").count(), 2);
+  await d.getByLabel("Match Charcoal · PC Box 12 · row 11", { exact: true }).selectOption("new");
+  await d.getByRole("button", { name: "Review matches" }).click();
+  await p.waitForFunction((id) => window.nuzlocke.v1.tracking.state().pending?.id !== id, before.id);
+  const split = await p.evaluate(() => window.nuzlocke.v1.tracking.state().pending);
+  assert.deepEqual(split.added, ["Charcoal"]);
+  assert.notEqual(split.candidates[0].member, before.candidates[0].member);
+  await openMatches();
+  await d.getByRole("button", { name: "Reset to automatic" }).click();
+  await d.getByRole("button", { name: "Review matches" }).click();
+  await p.waitForFunction((id) => window.nuzlocke.v1.tracking.state().pending?.id !== id, split.id);
+  const [same, count] = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    return [a.tracking.state().pending.candidates[0].member, a.get().members.length];
+  });
+  assert.equal(same, before.candidates[0].member);
+  assert.equal(count, r.members.length);
+});
+
 test("Game tracking reviews a cartridge dump, records a confirmed loss offline and syncs one undo", async (t) => {
   const f = await fixture(t);
   const p = await f.page();

@@ -732,7 +732,7 @@ if (result.hasChanges || confirmed.length) {
 }
 ```
 
-`POST /runs/:id/track` accepts an octet stream and optional JSON `boxes` query with the same destinations as `/save`. The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. A [Gym team](#game-saves) requires both the badge and a save inside that Gym. The watcher never counts a missing Pokémon as dead or revives a fallen team member.
+`POST /runs/:id/track` accepts an octet stream and optional JSON query parameters `boxes` (same destinations as `/save`) and [`matches`](#correct-a-match). The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. A [Gym team](#game-saves) requires both the badge and a save inside that Gym. The watcher never counts a missing Pokémon as dead or revives a fallen team member.
 
 Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss belongs to the optional `battle` or stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
 
@@ -754,10 +754,32 @@ await t.check();
 t.disconnect();
 ```
 
-- `await t.readSave(bytes, { boxes }?)` previews without connecting. `await t.connect(bytes, fileName?)` checks a single dump using the browser's remembered box choices. A new dump can follow an accepted or skipped review. With a handle, the tab watches automatically until disconnected or closed. Switching runs or games disconnects.
+- `await t.readSave(bytes, { boxes?, matches? }?)` previews without connecting. `await t.connect(bytes, fileName?)` checks a single dump using the browser's remembered box choices. A new dump can follow an accepted or skipped review. With a handle, the tab watches automatically until disconnected or closed. Switching runs or games disconnects.
 - `t.state()` returns a detached snapshot of `connected`, `watching`, `paused`, `busy`, `error`, `options` and, when connected, the run ID, file name, trainer, trainer ID, last successful change time in milliseconds, update and death counts, box choices, PC list and party. A pending review adds `pending.id`, `pending.stale` and the preview fields. No handle or file bytes are returned.
 - `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
 - `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
+
+### Correct a match
+
+Save and live previews include `identities` and `matchOptions`. Each identity lists an incoming `row` (one-based), `species`, `name`, `level`, `slot`, `check` and, when available, PC `box`, met `area`, loss `reason`, matched `member` ID and explicit `choice`. Rows with no potential match and no choice can be omitted. Inspect rows with `check: true` before enabling automatic updates. `matchOptions[species]` lists eligible member IDs for that species and its earlier stages in this run. An absent list is empty. Fallen members cannot be revived.
+
+```js
+// The player decided the flagged row is a second catch.
+const t = window.nuzlocke.v1.tracking;
+const { pending } = t.state();
+const row = pending?.identities.find(m => m.check);
+if (row && !pending.stale) {
+  const choices = Object.fromEntries(pending.identities.filter(m => m.choice).map(m => [m.row, m.choice]));
+  choices[row.row] = "new"; // or an ID from pending.matchOptions[row.species]
+  const { pending: revised } = await t.rematch(pending.id, choices);
+  console.log(revised.id, revised.changed, revised.added, revised.candidates);
+  // Check the revised candidates before calling t.apply(revised.id, confirmed).
+}
+```
+
+`await t.rematch(id, matches)` replaces all choices for the pending reading. An empty object restores automatic matching. It returns a new state and review ID without editing the run. Only accepting the review remembers unique source identifiers for this connection. Refreshing the reading or changing PC destinations clears unaccepted choices. Recheck battle and loss decisions after any change. Missing or stale review IDs return 409.
+
+For stateless reads supply `matches` as a JSON query parameter on `POST /runs/:id/track` or in the JSON body of `POST /runs/:id/live`. For example, call `await api.readTrackedSave(run.id, bytes, { boxes, matches: { 1: "new" } })` or `await api.readLive(run.id, { frame, matches: { 1: run.members[0].id } })`. The same options work with `t.readSave` and `t.readLive`. Reuse row numbers only with the exact same input and box mapping. Review and submit only the revised command. Carry forward only its accepted live bindings. Invalid rows, unrelated or duplicate targets and more than 64 choices return 422.
 
 ### Team image
 
@@ -821,7 +843,7 @@ const state = t.push(frame); // returns a detached snapshot
 console.log(state.pending?.command);
 ```
 
-`POST /runs/:id/live`, `await api.readLive(run.id, input)` and `t.readLive(input)` are read-only. Supply `{ frame, previous?, bindings? }`. The result has the same party, change lists, candidates, battles, warnings, hasChanges and command as the [save review](#review-a-snapshot), plus `bindings` mapping source keys to member IDs. After accepting the command, carry these bindings and the previous frame forward for that player and run. Clear previous HP on disconnect. The browser session does this automatically.
+`POST /runs/:id/live`, `await api.readLive(run.id, input)` and `t.readLive(input)` are read-only. Supply `{ frame, previous?, bindings?, matches? }`. See [Correct a match](#correct-a-match) for row choices. The result has the same party, change lists, candidates, battles, warnings, hasChanges and command as the [save review](#review-a-snapshot), plus `bindings` mapping source keys to member IDs. After accepting the command, carry these bindings and the previous frame forward for that player and run. Clear previous HP on disconnect. The browser session does this automatically.
 
 ```js
 const review = await api.readLive(run.id, { frame });

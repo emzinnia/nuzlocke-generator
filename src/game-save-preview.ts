@@ -100,6 +100,8 @@ export function changePreview(run: Run, { changed, missing, parts }: SaveUpdate)
     info.append(element("strong", "save-who", name));
     if (values.species) info.append((name === old.species ? "" : " · " + old.species) + " → " + values.species);
     if (values.level) info.append(` · Lv. ${old.level} → ${values.level}`);
+    if (old.slot && typeof values.slot === "number" && values.slot && values.slot !== old.slot)
+      info.append(` · Party slot ${old.slot} → ${values.slot}`);
     if ("item" in values) info.append(" · " + (values.item ? "holds " + values.item : "holds nothing"));
     if (moves && (moves.learned.length || moves.forgotten.length)) info.append(moveSummary(moves));
     row.append(previewIcon({ ...old, ...values, details: { ...old.details, ...values } }), info);

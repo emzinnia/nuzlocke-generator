@@ -1,6 +1,7 @@
 import { liveSummary, methodPicker } from "./live-panel.ts";
 import { battlePanel } from "./battle-panel.ts";
 import { screenPanel } from "./screen-panel.ts";
+import { matchPanel } from "./match-panel.ts";
 import { games, hackOf } from "../games.ts";
 import { showHiddenStats, statNames } from "../hidden-stats.ts";
 import { changePreview } from "../game-save-preview.ts";
@@ -177,6 +178,8 @@ export function trackingPanel(tracker: Tracker) {
         ({ member, ...(cause && { cause }), ...(!entry && step && { step }) }));
       return api.apply(p.id, losses, entry);
     }, "primary");
+    if (p.identities.length)
+      result.root.before(matchPanel(run, p, apply, (matches) => api.rematch(p.id, matches)));
     function label() {
       const battle = result.value();
       for (const b of selection) b.hidden = !!battle;
@@ -274,6 +277,11 @@ export function trackingPanel(tracker: Tracker) {
       const card = savePreview(createRun(reading.change), false, reading.preview.badgesRead);
       card.querySelectorAll(".save-slot").forEach((slot, i) => {
         const m = s.party?.[i];
+        const incoming = reading.change.copy?.members.find((row) => row.slot === m?.slot);
+        if (m?.name && incoming && m.name !== incoming.name) {
+          const name = element("small", "tracking-alias", "In run · " + m.name);
+          slot.querySelector(".save-level")?.before(name);
+        }
         if (m?.fallen) {
           slot.classList.add("tracking-fallen");
           slot.append(element("span", "tracking-memorial", "Dead"));

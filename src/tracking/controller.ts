@@ -6,6 +6,7 @@ import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { readMGBA, supportsMGBA } from "./mgba.ts";
 import { readScreen } from "./screen.ts";
+import { matchChoices, type Choices } from "./matches.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
 import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
 import type { Battle, Loss } from "./command.ts";
@@ -99,11 +100,10 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   }
   function accept(id: string, deaths: Loss[] = [], battle?: Battle) {
     const s = needSource();
-    if (!s.reading || !pending || pending !== id) throw new ApiError("Review the current update.", 409);
+    checkReview(s, id);
     const v = view();
     if (v.conflict) throw new ApiError("Resolve the pending conflict first.", 409);
     const { preview, links } = s.reading;
-    if (preview.command.base !== trackingBase(v.run)) throw new ApiError("The run changed. Refresh the review first.", 409);
     if (!Array.isArray(deaths) || deaths.some((loss) => !preview.candidates.some((c) => c.member === loss?.member)))
       throw new ApiError("Only confirm deaths shown in this review.", 422);
     let editId: string | undefined;
@@ -130,7 +130,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     for (const id of s.ignored) if (!evidence.has(id)) s.ignored.delete(id);
     preview.candidates = options.deaths === "manual" ? [] : preview.candidates.filter((c) => !s.ignored.has(c.member));
     s.reading = reading;
-    if (!force && !preview.hasChanges && !preview.candidates.length) {
+    if (!force && !preview.hasChanges && !preview.candidates.length && !preview.identities.some((r) => r.check)) {
       s.links = reading.links;
       return;
     }
@@ -141,11 +141,18 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (!force && options.automatic && (!preview.candidates.length || safe) && !preview.warnings.length && !view().conflict)
       accept(pending, preview.candidates.map(({ member, cause }) => ({ member, ...(cause && { cause }) })));
   }
-  async function reviewAgain(boxes?: Record<number, Place>, remember = false) {
+  function checkReview(s: Source, id: string): asserts s is Source & { reading: Reading } {
+    if (s !== source || !s.reading || !pending || id !== pending)
+      throw new ApiError("Review the current update.", 409);
+    if (s.reading.preview.command.base !== trackingBase(view().run))
+      throw new ApiError("The run changed. Refresh the review first.", 409);
+  }
+  async function reviewAgain(boxes?: Record<number, Place>, remember = false, matches?: { id: string; choices: Choices }) {
     const s = needSource();
+    if (matches) checkReview(s, matches.id);
     if (s.live?.active) {
       const { active, previous } = s.live;
-      offer(s, previewLive(s, active, previous), true);
+      offer(s, previewLive(s, active, previous, matches?.choices), true);
       error = "";
       notify();
       return state();
@@ -154,13 +161,14 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const save = s.save;
     const [{ reviewSave, boxChoices }, { gameSaveBoxes }] = await Promise.all([import("./save.ts"), import("../game-save-boxes.ts")]);
     if (s !== source || !compatible(s) || s.save !== save) throw new ApiError("The source changed.", 409);
+    if (matches) checkReview(s, matches.id);
     if (boxes !== undefined) {
       const next = { ...s.boxes, ...boxChoices(boxes) };
       if (remember) gameSaveBoxes(save, boxes);
       s.boxes = next;
       s.ignored.clear();
     }
-    offer(s, reviewSave(view().run, save, s.boxes, s.links), true);
+    offer(s, reviewSave(view().run, save, s.boxes, s.links, matches?.choices), true);
     error = "";
     notify();
     return state();
@@ -279,8 +287,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     }
     present(s, sample);
   }
-  function previewLive(s: Source, info: Sample, previous?: Frame) {
-    const reading = liveReview(view().run, info.frame, s.links, previous);
+  function previewLive(s: Source, info: Sample, previous?: Frame, choices?: Choices) {
+    const reading = liveReview(view().run, info.frame, s.links, previous, choices);
     if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
     else if (info.resumed) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
     return reading;
@@ -373,7 +381,9 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   return {
     current, updates, reading: () => source?.reading,
     api: {
-      state, connect, configure, refresh: reviewAgain, startLive, push,
+      state, connect, configure, startLive, push,
+      refresh: (boxes?: Record<number, Place>, remember = false) => reviewAgain(boxes, remember),
+      rematch: async (id: string, choices: Choices) => reviewAgain(undefined, false, { id, choices: matchChoices(choices) }),
       mgbaScript: (port?: number) => createScript(location.origin, port),
       readMGBA: async (packet: unknown) => {
         const run = view().run;

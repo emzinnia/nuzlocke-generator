@@ -7,6 +7,7 @@ import { deathFor, locationOf, type Run } from "../run.ts";
 import { planUpdate } from "../save-update.ts";
 import { searchKey } from "../utils/pokemon.ts";
 import { trackCommand } from "./command.ts";
+import { matchPlan, type Choices } from "./matches.ts";
 
 export type Signal = SaveSignal & { reason?: string; cause?: string; confirmed?: boolean };
 export type Candidate = {
@@ -23,29 +24,20 @@ function seconds(value = "") {
 
 // Only unique source IDs may bind a Pokémon across observations. Earlier games
 // don't have a PID and use the existing DV, nickname and met-location matcher.
-export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: Observation, links: Links = new Map()) {
+export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: Observation, links: Links = new Map(), choices: Choices = {}) {
   const rows = change.copy!.members;
   const warnings = new Set<string>();
-  const known = new Map<string, string>();
-  const next = new Map(links);
-  const counts = new Map<string, number>();
+  const { known, next, mayMatch, keys, describe } = matchPlan(run, rows, signals, links, choices);
   const members = new Map(run.members.map((m) => [m.id, m]));
-  for (const { key } of signals) if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  for (const { id, key } of signals) {
-    if (!key || counts.get(key) !== 1) continue;
-    const member = links.get(key);
-    if (member && members.has(member)) known.set(id, member);
-  }
-  const reserved = new Set(links.values());
-  const distinct = new Set(signals.filter((s) => s.key && counts.get(s.key) === 1).map((s) => s.id));
   const matches = new Map<string, string>();
   const ambiguous = new Set<string>();
   const plan = planUpdate(run, change, {
-    known, partyOnly,
-    mayMatch: (saved, member) => !distinct.has(saved) || !reserved.has(member),
-    matched(saved, member, uncertain) {
+    known, partyOnly, mayMatch,
+    matched(saved, member, tied) {
       matches.set(saved, member);
-      if (uncertain) ambiguous.add(member);
+      // The last Pokémon in a tie can look unique only because another
+      // was already chosen. Protect every possible target of that choice.
+      if (tied) for (const m of tied) ambiguous.add(m.id);
     },
   });
   const { parts, ...summary } = plan;
@@ -57,7 +49,8 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: 
     const signal = source.get(row.id!)!;
     const member = matches.get(row.id!) ?? row.id!;
     const old = members.get(member);
-    if (signal.key && counts.get(signal.key) === 1) next.set(signal.key, member);
+    const key = keys.get(row.id!);
+    if (key) next.set(key, member);
     const name = old && searchKey(old.name) !== searchKey(old.species) ? old.name : row.name;
     const species = row.species!;
     const level = row.level;
@@ -72,8 +65,12 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: 
       member, name, species, level, reason: signal.reason, confirmed: !!signal.confirmed, ...(signal.cause && { cause: signal.cause }),
     });
   }
-  const uncertain = [...new Set([...plan.changed.map((c) => c.id), ...candidates.map((c) => c.member)])]
-    .filter((id) => ambiguous.has(id)).map((id) => members.get(id)!.name);
+  // Only a stable key can carry a guess over to a later faint. Unchanged
+  // unkeyed PC duplicates shouldn't interrupt every play-time update.
+  const affected = new Set([...plan.changed.map((c) => c.id), ...candidates.map((c) => c.member)]);
+  for (const [id, member] of matches) if (keys.has(id)) affected.add(member);
+  for (const id of ambiguous) if (!affected.has(id)) ambiguous.delete(id);
+  const uncertain = [...new Set([...ambiguous].map((id) => members.get(id)!.name))];
   if (uncertain.length) warnings.add("Several Pokémon could match " + uncertain.slice(0, 3).join(", ") + ". Check their details before applying.");
   if (!partyOnly) {
     if (seconds(change.trainer?.time) < seconds(run.trainer?.time)) warnings.add("Play time went backwards. Check that this is your latest save.");
@@ -86,6 +83,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: 
   }
   const battles = (parts?.entries ?? []).filter((e) => e.kind === "win" || e.kind === "loss").map((e) => e.step);
   const preview = {
+    ...describe(matches, ambiguous, warnings),
     ...summary, party, candidates, warnings: [...warnings], battles,
     ...(badgesUnknown && { badgesRead: false as const }),
     hasChanges: !!parts,

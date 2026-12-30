@@ -65,6 +65,16 @@ The reader can raise a level. It keeps existing names, species, locations and sl
 
 The first image loads about 7 MB from this site. The browser can cache those files for offline reads. The screenshot and its text stay in this tab. Only changes you accept sync with the run. The reader uses [Tesseract.js-core 7.0.0](https://github.com/naptha/tesseract.js-core/tree/acffef2b66eb44a31df297e11d905f4b39001068) and the [English integer model](https://github.com/naptha/tessdata/tree/gh-pages/4.0.0_best_int) packaged as `@tesseract.js-data/eng` 1.0.0. This software is based in part on the work of the Independent JPEG Group. See the [licenses and component credits](../src/public/licenses/party-reader.txt).
 
+## Match Pokémon
+
+If a name changed in the game or two Pokémon look alike, open **Match Pokémon** in a save or live review. The tracker opens the list for you when a guess could affect a change, a possible death or a future match. Choose PC box destinations first.
+
+1. Find the incoming Pokémon by name, species or location. Check its party slot, PC box and level. The menu shows the proposed match in your run.
+2. Choose the same Pokémon at its current or earlier evolution stage. For example, match a Dewott named River to the Oshawott you named Poppy here. Poppy keeps the nickname and catch history you gave it. Select **Keep as a new Pokémon** for a second catch. You can swap two matches, but each record can appear only once.
+3. Choose **Review matches** to recalculate the party, changes and possible deaths. This clears any battle and loss selections. Check the new suggestions before applying. To undo your choices before applying, use **Reset to automatic** and review again.
+
+The run stays unchanged until you apply. A confirmed match follows a unique game identifier through party swaps during this connection. Older games and duplicate identifiers may need another check. A recorded death stays on that Pokémon. **Skip** leaves your previous matches intact.
+
 ## Battle results
 
 During a review, open **Add a battle result**. Between updates, **Review party** opens the same controls for a live connection. Select **Won**, **Lost** or **Wiped out**. Choose a guide battle, or choose **Other opponent** and enter a location and name. Check the suggested opponent. Add a note and select only the deaths you want to count. The battle, confirmed losses and any changes to your party are one edit. Use **Undo** to reverse them together.

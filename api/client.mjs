@@ -33,8 +33,11 @@ export class NuzlockeError extends Error {
     this.key = key;
   }
 }
-const saveQuery = ({ boxes, ...options } = {}) =>
-  "?" + new URLSearchParams({ ...options, ...(boxes && { boxes: JSON.stringify(boxes) }) });
+const saveQuery = ({ boxes, matches, ...options } = {}) =>
+  "?" + new URLSearchParams({
+    ...options, ...(boxes && { boxes: JSON.stringify(boxes) }),
+    ...(matches !== undefined && { matches: JSON.stringify(matches) }),
+  });
 // On a hosted server, pass { key } with the owner key; it is sent as a bearer token.
 export function createClient(base = "https://v2.nuzlocke-generator.localhost/api/v1", { key: ownerKey } = {}) {
   const auth = ownerKey ? { Authorization: "Bearer " + ownerKey } : {};

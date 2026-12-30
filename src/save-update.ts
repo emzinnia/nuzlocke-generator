@@ -47,10 +47,10 @@ export type Matching = {
   // Verified source IDs take precedence over nicknames and family guesses.
   known?: Map<string, string>;
   mayMatch?: (saved: string, member: string) => boolean;
-  matched?: (saved: string, member: string, ambiguous: boolean) => void;
+  matched?: (saved: string, member: string, tied?: Member[]) => void;
   partyOnly?: boolean;
 };
-function match(members: Member[], saved: Saved[], game: Run["game"], options?: Matching) {
+function match(members: Member[], saved: Saved[], game: Run, options?: Matching) {
   const pairs = new Map<string, Member>();
   const free = new Set(members);
   const family = (species: string) => searchKey(familyRoot(species, game));
@@ -61,7 +61,7 @@ function match(members: Member[], saved: Saved[], game: Run["game"], options?: M
     if (!m || !free.has(m)) continue;
     pairs.set(s.id, m);
     free.delete(m);
-    options.matched?.(s.id, m.id, false);
+    options.matched?.(s.id, m.id);
   }
   function pass(same: (m: Member, s: Saved) => boolean) {
     for (const s of saved) {
@@ -69,13 +69,17 @@ function match(members: Member[], saved: Saved[], game: Run["game"], options?: M
       const candidates = [...free].filter((m) => family(m.species) === family(s.species) && same(m, s) && (options?.mayMatch?.(s.id, m.id) ?? true));
       const m = candidates.find((o) => o.species === s.species) ?? candidates[0];
       if (!m) continue;
-      options?.matched?.(s.id, m.id, candidates.length > 1);
+      options?.matched?.(s.id, m.id, candidates.length > 1 ? candidates : undefined);
       pairs.set(s.id, m);
       free.delete(m);
     }
   }
   const possible = (m: Member, s: Saved) => !differs(ivs(m.details), ivs(s.details)) && !differs(nickname(m), nickname(s));
-  pass((m, s) => !!ivs(m.details) && ivs(m.details) === ivs(s.details));
+  // Several catches can have the same IVs, especially in games with
+  // perfect stats. Pair exact nicknames before using the remaining IVs.
+  const sameIVs = (m: Member, s: Saved) => !!ivs(m.details) && ivs(m.details) === ivs(s.details);
+  pass((m, s) => !!nickname(m) && nickname(m) === nickname(s) && sameIVs(m, s));
+  pass(sameIVs);
   pass((m, s) => !!nickname(m) && nickname(m) === nickname(s) && !differs(ivs(m.details), ivs(s.details)));
   pass((m, s) => !!metAt(m.details) && metAt(m.details) === metAt(s.details) && possible(m, s));
   pass((m, s) => m.species === s.species && m.level === s.level && possible(m, s));
@@ -91,7 +95,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   const saved = members as Saved[];
   // The fallen from an earlier game were never in this save.
   const past = new Set(run.journal?.filter(isCarriedDeath).map((e) => e.id));
-  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved, run.game, options);
+  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved, run, options);
   const boxes: NonNullable<UpdateParts["boxes"]> = [];
   const recorded = new Set(options ? run.journal?.flatMap((e) => e.deaths ?? []) : []);
   const buried = (m: Member) => recorded.has(m.id) || (!m.slot && run.boxes.some((b) => b.id === locationOf(m) && isDead(b)));

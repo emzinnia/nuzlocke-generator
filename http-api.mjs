@@ -255,6 +255,10 @@ export function apiMiddleware(
         throw new ApiError("Send boxes as JSON.", 422);
       }
       if (resource === "track") {
+        if (options.matches !== undefined) {
+          try { options.matches = JSON.parse(options.matches); }
+          catch { throw new ApiError("Send matches as JSON.", 422); }
+        }
         const { readTrackedSave } = await import("./src/tracking/save.ts");
         return reply(res, await readTrackedSave(run(), bytes, options));
       }
