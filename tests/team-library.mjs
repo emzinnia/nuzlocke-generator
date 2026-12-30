@@ -240,6 +240,9 @@ test("a portable file restores an independent run and rejects damaged input", as
     .click();
   await named(p, "Original");
   await load(bytes);
+  await p.locator("#run-preview .save-slot").getByText("Sparrow", { exact: true }).waitFor();
+  assert.equal(await p.locator("#run-preview .save-slot").count(), 6);
+  assert.equal(await p.locator("#run-preview .save-trainer").innerText(), "Emerald");
   await titleRun(p, "Restored");
   await named(p, "Sparrow");
   assert.equal(await p.locator("#game-version").innerText(), "Emerald");

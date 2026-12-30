@@ -21,16 +21,27 @@ console.log(next.next, next.nextBoss, next.cap);
 
 Pass the latest returned run to each `command(run, input, key?)`. The client supplies its revision. Methods `create(options, key?)`, `command` and `importRun(bytes, key?)` generate a unique key per call by default. Pass your own persisted key to retry after a network error. `NuzlockeError` exposes the HTTP `status` and `key` on server rejection. Other methods are `info()`, `catalog()`, `list()`, `get(id)`, `history(id, after?)`, `guide(id)`, `roster(id)`, `analysis(id, input)` and `exportRun(id)`. Files use `Uint8Array`.
 
+<a id="save-previews"></a>**Preview a save.** Read a portable `.nuz` file without creating a run. The browser method runs entirely on the device.
+
+```js
+const preview = await api.previewRun(await readFile("black.nuz"));
+console.table(preview.party);
+console.log(preview.checkpoints.filter((mark) => mark.earned).map((mark) => mark.name));
+```
+
+`previewRun(bytes)` returns `{title, game, gameName, trainer, party, boxed, checkpoints}`. The game ID and display name can differ for a custom game. `trainer` includes `name` and `time` when known. The party is in slot order, with `name`, `species`, `level`, `types` and sprite `details` (form, shiny, egg, sprite and gender when present). `boxed` counts all Pokémon outside the party. Each checkpoint includes its `name` and `earned` status, as in [checkpoints](#checkpoints). Invalid or unsupported files return 422. The same summary appears as `preview` on each run read from a v1 backup and on a game save after box choices.
+
 <a id="game-saves"></a>**Saves from the games.** Read one, choose where its PC boxes go, then import it:
 
 ```js
 const bytes = await readFile("ruby.sav");
 const { boxes } = await api.readGameSave(bytes, { fileName: "ruby.sav" });
+for (const box of boxes) console.log(box.number, box.members.map((m) => m.name));
 const { file } = await api.readGameSave(bytes, { game: "ruby", boxes: { 1: "Dead", 2: "own" } });
 const { run } = await api.importRun(file);
 ```
 
-`game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a `file`, and `boxes` as `{number, count, names}`. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
+`game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a [preview](#save-previews), a `file`, and `boxes` as `{number, count, names, members}`. Each source box keeps its first three species in `names` and all Pokémon in order in `members` with `name`, `species`, `level` and sprite `details`. Even skipped boxes appear here. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
 The import dialog remembers PC box choices in this browser. Both API readers still use `Boxed` for omitted choices. In the editor, pass the remembered choices explicitly or override any of them for just one read.
 
@@ -45,10 +56,11 @@ To update a run from a newer save, read what changes and send the command it giv
 
 ```js
 const { changed, added, missing, command } = await api.readSaveUpdate(run.id, bytes, { boxes: { 1: "Dead" } });
+for (const member of changed) if (member.moves) console.log(member.name, member.moves);
 if (command) ({ run } = await api.command(run, command));
 ```
 
-`changed` lists `{id, name, changes}`, and `added` and `missing` are names. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
+`changed` lists `{id, name, changes, moves?}`, and `added` and `missing` are names. When move fields change, `moves` contains `learned` and `forgotten` arrays of names after the run’s rules are applied. Both are empty for a reorder or an alternate spelling. The command still applies those edits. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
 
 <a id="v1-saves"></a>**Saves from the original generator.** One backup can hold many runs, so read it first and import the ones you want:
 
@@ -104,6 +116,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
+| POST /import/preview | Send raw `.nuz` bytes as `application/octet-stream` for a [preview](#save-previews). Creates nothing. |
 | POST /import | Send raw `.nuz` bytes as `application/octet-stream` to create an independent run. |
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
@@ -958,6 +971,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | Method | Behavior |
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
+| `previewRun(bytes)` | [Preview a portable save](#save-previews) locally. Pass a `Uint8Array`. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
 | `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |

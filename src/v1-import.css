@@ -1,9 +1,3 @@
-#v1-import {
-  width: min(520px, calc(100vw - 24px));
-  max-height: calc(100dvh - 40px);
-  padding: var(--pad);
-  overflow: auto;
-}
 #v1-import ul {
   margin: 0;
   padding: 0;
@@ -34,10 +28,19 @@
   margin: 2px 0 0;
   padding: 0;
 }
-#v1-runs label small {
-  display: block;
-  color: var(--muted);
-  font-weight: 400;
+#v1-runs .save-preview {
+  margin: 10px 0 0 26px;
+}
+#v1-runs label:has(input:not(:checked)) + .save-preview {
+  opacity: .56;
+}
+@media (max-width: 430px) {
+  #v1-import .bar h2 {
+    white-space: normal;
+  }
+  #v1-runs .save-preview {
+    margin-left: 0;
+  }
 }
 #v1-runs details {
   margin: 6px 0 0 26px;

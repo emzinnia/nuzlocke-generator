@@ -1,5 +1,6 @@
 import "./v1-import.css";
 import "./game-save.css";
+import { savePreview } from "./save-preview.ts";
 import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
@@ -308,6 +309,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       mode
     ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
+    get<HTMLElement>("#run-preview").replaceChildren(...(mode === "import" ? [savePreview(run!)] : []));
     chosen.hidden = !starting;
     get("#champs-field").hidden = !next;
     if (next) champChoices(run!);
@@ -429,6 +431,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     form.showModal();
     if (deleting) get("#cancel-run").focus();
     else title.select();
+    if (mode === "import") form.scrollTop = 0;
   }
 
   function dismissMenu() {

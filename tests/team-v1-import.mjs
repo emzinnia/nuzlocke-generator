@@ -25,6 +25,9 @@ test("a v1 backup shows its runs, and imports the chosen ones beside existing on
   await dialog.getByText("Run 2 can’t be imported.").waitFor();
   assert.equal(await dialog.getByLabel("Folder").isVisible(), false);
   assert.match(await dialog.innerText(), /1 in party · 1 in boxes/);
+  assert.deepEqual(await dialog.locator(".save-slot img").evaluateAll((icons) => icons.map((img) => img.alt)), ["Pidgey", "Taillow"]);
+  assert.equal(await dialog.locator(".save-slot .save-level").first().innerText(), "Lv. 12");
+  assert.equal(await dialog.locator(".save-badges").first().getByAltText("Boulder Badge", { exact: true }).count(), 1);
   // Each name sits beside its checkbox, inside the dialog.
   assert.ok(await dialog.locator("#v1-runs label").evaluateAll((all) => all.every((l) => {
     const [box, name] = [...l.children].map((c) => c.getBoundingClientRect());
@@ -53,6 +56,7 @@ test("a v1 backup shows its runs, and imports the chosen ones beside existing on
   await p.context().setOffline(true);
   const api = await p.evaluate(async (text) => {
     const { runs } = await window.nuzlocke.v1.readV1(text);
+    if (runs[0].preview.party[0].species !== "Taillow") throw Error("Wrong v1 preview");
     return window.nuzlocke.v1.importRun(runs[0].file).run.game;
   }, JSON.stringify(run("Emerald", "Taillow")));
   assert.equal(api, "emerald");

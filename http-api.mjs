@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, previewRun, readUpdate } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
@@ -209,10 +209,11 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = ["/import", "/import/v1", "/import/game"].includes(path) || resource === "save";
+    const binary = ["/import", "/import/preview", "/import/v1", "/import/game"].includes(path) || resource === "save";
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
+    if (path === "/import/preview") return reply(res, previewRun(bytes));
     if (path === "/import/v1") {
       const { readV1 } = await import("./src/v1-save.ts");
       let text;

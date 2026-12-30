@@ -3,7 +3,7 @@ const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
   info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog", typeChart: "/type-chart",
-  list: runs, create: runs, importRun: "/import", readV1: "/import/v1", readGameSave: "/import/game", get: run,
+  list: runs, create: runs, importRun: "/import", previewRun: "/import/preview", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
   learnedMoves: run + "/learned-moves",
@@ -14,7 +14,7 @@ const paths = {
   partner: run + "/partner", readSaveUpdate: run + "/save",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "readV1", "readGameSave", "readSaveUpdate", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -114,6 +114,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     // Type matchups for the party, or for { party: [member IDs], abilities }.
     types: (id, input = {}) => request(path(paths.types, id), input),
     analysis: (id, input) => request(path(paths.analysis, id), input),
+    previewRun: (bytes) => request(paths.previewRun, bytes),
     importRun: (bytes, key = crypto.randomUUID()) => request(paths.importRun, bytes, key),
     // Text of a nuzlocke.json from the original generator. Pass each run's file to importRun.
     readV1: async (text) => {

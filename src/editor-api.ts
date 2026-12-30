@@ -2,7 +2,7 @@ import { catchPrompt } from "./catch-dialog.ts";
 import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
-import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, readUpdate } from "./api.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, previewRun, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -203,6 +203,7 @@ export function editorApi({
       changes.addEventListener("change", listener);
       return () => changes.removeEventListener("change", listener);
     },
+    previewRun,
     importRun: (bytes: Uint8Array, title?: string) => apply(importRun(bytes, title)),
     // Import each run's `file` with importRun. Nothing is created here.
     async readV1(text: string) {

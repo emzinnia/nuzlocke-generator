@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.152",
+    notes: [
+      "Preview your party, levels and badges before importing a save. Open any PC box to see who’s inside. When updating a run, see which moves each Pokémon learned or forgot.",
+    ],
+  },
+  {
     version: "2.0.0-beta.151",
     notes: [
       "Black and White now put Cheren’s battle on Route 7 after Skyla, before you enter Twist Mountain.",

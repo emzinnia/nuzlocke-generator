@@ -1,10 +1,9 @@
 #game-save {
-  width: min(520px, calc(100vw - 24px));
-  max-height: calc(100dvh - 40px);
-  padding: var(--pad);
-  overflow: auto;
-  scroll-padding-block: 60px 72px;
   font-size: 13px;
+}
+/* Focus starts on the heading so a short viewport opens at the top of the file. */
+#game-save-heading:focus {
+  outline: none;
 }
 #game-save fieldset {
   display: flex;
@@ -13,14 +12,14 @@
   margin: 0 0 14px;
   padding: 0;
   border: 0;
+  min-width: 0;
 }
 #game-save legend {
   padding: 0;
   margin-bottom: 6px;
   color: var(--muted);
 }
-#game-save fieldset label,
-#game-save-memory label {
+#game-save fieldset label, #game-save-memory label {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -28,111 +27,310 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-#game-save input[type="radio"],
-#game-save-remember {
+#game-save input[type="radio"], #game-save-remember {
   flex: none;
   width: 16px;
   height: 16px;
   min-height: 0;
   margin: 0;
+  accent-color: var(--focus);
 }
 #game-save .choices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-#game-save-summary {
-  margin: 14px 0 0;
-  font-size: 14px;
-  font-weight: 600;
+#game-save:not(.updating) .choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#game-save-summary:not(:empty) {
+  margin-bottom: 18px;
 }
 #game-save-error {
   margin: 14px 0 0;
-  color: light-dark(#9d3829, #ffab9c);
+  color: var(--danger);
 }
-#game-save p:empty,
-#game-save [hidden] {
+#game-save p:empty, #game-save [hidden] {
   display: none;
 }
-#game-save-places > label,
-#game-save-boxes label {
+#game-save-places {
+  --destination: 132px;
+  container-type: inline-size;
+}
+.save-places-title, .save-places-title label, #game-save-memory {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  color: var(--text);
+  gap: 10px;
 }
-#game-save-places > label {
-  margin-top: 14px;
+.save-places-title {
+  margin-top: 16px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-  font-weight: 600;
+}
+.save-places-title > strong, #game-save-changes > summary {
+  font-size: 14px;
+  font-weight: 650;
 }
 #game-save-places select {
   flex: none;
-  width: 130px;
+  width: var(--destination);
   margin: 0;
   font-weight: 400;
 }
-#game-save-boxes {
-  max-height: min(320px, 40dvh);
+#game-save-boxes, #game-save-notes {
   margin: 0;
   padding: 0;
   overflow: auto;
   list-style: none;
+  overflow-wrap: anywhere;
 }
-#game-save-boxes li {
-  padding: 6px 0;
+#game-save-boxes {
+  max-height: min(350px, 42dvh);
+  scroll-padding-block: 8px;
+}
+.save-box-row {
+  position: relative;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
-#game-save-boxes label > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.save-box-row select {
+  position: absolute;
+  right: 0;
+  top: 8px;
+}
+.save-box-row[data-place="Dead"], .save-place[data-place="Dead"] {
+  --place: var(--danger);
+}
+.save-box-row[data-place="Champs"], .save-place[data-place="Champs"] {
+  --place: var(--pending);
+}
+.save-box-row:is([data-place="Dead"], [data-place="Champs"]) select {
+  color: var(--place);
+  background-color: color-mix(in srgb, var(--place) 9%, var(--field));
+  border-color: color-mix(in srgb, var(--place) 42%, var(--border));
+}
+.save-box-row[data-place="skip"] .save-box-heading {
+  color: var(--muted);
+}
+.save-box-row[data-place="skip"] .save-box-strip img {
+  opacity: .5;
+  filter: grayscale(1);
+}
+.save-box-heading {
+  --reserved: calc(var(--destination) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  margin-right: var(--reserved);
+  cursor: pointer;
   white-space: nowrap;
 }
-#game-save-boxes small {
-  margin-left: 10px;
+.save-box-heading::-webkit-details-marker {
+  display: none;
+}
+.save-box-heading::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--muted);
+  mask: var(--chevron) center / contain no-repeat;
+  transform: rotate(-90deg);
+}
+.save-box[open] .save-box-heading::before {
+  transform: none;
+}
+.save-box-heading:hover .save-box-name {
+  text-decoration: underline;
+}
+.save-box-heading:focus-visible, .save-box-row select:focus-visible {
+  outline-offset: -2px;
+}
+.save-box-count, .save-place {
+  font-size: 12px;
+  padding: 1px 6px;
+  color: var(--place, var(--muted));
+  background: color-mix(in srgb, var(--place, var(--muted)) 12%, var(--surface));
+  border-radius: 5px;
+}
+.save-box-strip {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+  gap: 6px;
+  margin-left: 4px;
+}
+#game-save img {
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.save-box-strip img {
+  min-width: 0;
+  width: 32px;
+  height: 28px;
+}
+.save-contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  padding: 10px;
+  background: var(--subtle);
+  border-radius: 8px;
+  list-style: none;
+}
+.save-occupant {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.save-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.save-identity strong {
+  white-space: normal;
+}
+.save-species {
+  display: block;
+  font-size: 12px;
   color: var(--muted);
 }
 #game-save-memory {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   margin-top: 12px;
 }
 #game-save-memory small {
   color: var(--muted);
 }
-#game-save-notes {
-  max-height: 200px;
-  overflow: auto;
-  margin: 0;
-  padding: 4px 0 0 16px;
-  line-height: 1.45;
+#game-save-changes {
+  margin-top: 16px;
 }
-#game-save details {
-  margin-top: 14px;
-}
-#game-save summary {
-  color: var(--muted);
+#game-save-changes > summary {
   cursor: pointer;
+}
+#game-save-counts {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 6px;
+}
+#game-save-review {
+  margin-right: auto;
+}
+#game-save-notes {
+  margin-top: 8px;
+}
+.save-change {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.save-change > img, .save-occupant img {
+  flex: none;
+  width: 32px;
+  height: 30px;
+}
+.save-difference, .save-note {
+  color: var(--muted);
+}
+.save-difference strong, .save-moves {
+  color: var(--text);
+}
+.save-moves {
+  display: block;
+  margin-top: 2px;
+}
+.save-moves.several span {
+  display: block;
+}
+.save-added {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--success) 14%, var(--surface));
+  border-radius: 4px;
+}
+.save-added, .save-learned {
+  color: light-dark(#30663a, #92d1a0);
+}
+.save-forgot {
+  color: var(--muted);
+}
+.save-place {
+  flex: none;
+  max-width: 30%;
+  margin-left: auto;
+}
+.save-extra > summary {
+  cursor: pointer;
+}
+.save-extra ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.save-note {
+  margin: 6px 0;
+  line-height: 1.45;
 }
 #game-save form > label {
   display: block;
   margin-top: 14px;
 }
-#game-save .form-actions {
-  position: sticky;
-  bottom: calc(-1 * var(--pad));
-  margin: 12px 0 calc(-1 * var(--pad));
-  padding: 10px 0 var(--pad);
-  background: var(--surface);
-  flex-wrap: wrap;
+@media (min-width: 920px) {
+  #game-save-review {
+    display: none;
+  }
+  #game-save.updating {
+    --save-width: 990px;
+  }
+  #game-save.updating .save-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  #game-save.updating #game-save-changes {
+    margin: 0;
+    padding-left: 22px;
+    border-left: 1px solid var(--line);
+  }
+  #game-save.updating #game-save-boxes {
+    max-height: clamp(132px, 100dvh - 610px, 300px);
+  }
+  #game-save.updating #game-save-notes {
+    max-height: clamp(250px, 100dvh - 405px, 500px);
+  }
+}
+@container (max-width: 435px) {
+  .save-box-heading {
+    flex-wrap: wrap;
+    gap: 12px 4px;
+    padding-top: 8px;
+  }
+  .save-box-strip {
+    /* The strip gets its own line. Keep the heading clear of the destination picker. */
+    flex: 0 0 calc(100% + var(--reserved));
+    margin-left: 0;
+  }
+  .save-places-title {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .save-places-title label {
+    margin-left: auto;
+  }
 }
 @media (max-width: 360px) {
+  #game-save:not(.updating) .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
   #game-save .form-actions button {
     padding-inline: 8px;
   }

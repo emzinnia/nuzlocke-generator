@@ -62,7 +62,11 @@ test("New Nuzlocke starts a run from a v1, v2 or game save", async (t) => {
   assert(await picker.isVisible());
   // Then a v2 one works.
   await picker.locator("input[type=file]").setInputFiles({ name: "older.nuz", mimeType: "application/octet-stream", buffer: v2() });
-  await p.getByRole("dialog", { name: "Import Nuzlocke" }).getByRole("button", { name: "Import" }).click();
+  const portable = p.getByRole("dialog", { name: "Import Nuzlocke" });
+  await portable.getByText("Emerald", { exact: true }).waitFor();
+  assert.equal(await portable.locator(".save-totals").innerText(), "0 in party · 6 in boxes");
+  assert.equal(await portable.locator(".save-party").count(), 0);
+  await portable.getByRole("button", { name: "Import" }).click();
   await p.waitForFunction(() => window.nuzlocke.v1.get().title === "Older run");
   assert.equal(await title(), "Older run");
   await synced(p);

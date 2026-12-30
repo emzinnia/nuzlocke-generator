@@ -15,10 +15,13 @@ const names = new Map(Object.entries(awards).map(([path, url]) => [path.slice(".
 export const iconNames = [...names.keys()];
 export const checkpointIcon = (name = defaultIcon, trainer?: Trainer) =>
   pictureFor(name, trainer) ?? names.get(name) ?? names.get(defaultIcon)!;
-export function sprite(name: string, details?: Details) {
+export function spriteSource(name: string, details?: Details) {
   const { species, form } = splitForm(name);
+  return artFor(species, form ? { form, ...details } : details).icon;
+}
+export function sprite(name: string, details?: Details) {
   const image = new Image();
-  image.src = artFor(species, form ? { form, ...details } : details).icon;
+  image.src = spriteSource(name, details);
   image.alt = "";
   return image;
 }

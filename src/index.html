@@ -796,6 +796,7 @@
     <dialog id="run-form" aria-labelledby="run-action">
       <form>
         <div class="bar"><h2 id="run-action"></h2></div>
+        <div id="run-preview"></div>
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
         <label hidden>Folder<select id="run-folder"></select></label>
@@ -1033,40 +1034,48 @@
     <dialog id="game-save" aria-labelledby="game-save-heading">
       <form>
         <div class="bar">
-          <h2 id="game-save-heading">Import a game save</h2>
+          <h2 id="game-save-heading" tabindex="-1" autofocus>Import a game save</h2>
           <button class="close" type="button" aria-label="Close" data-tooltip></button>
         </div>
-        <fieldset id="game-save-mode" hidden>
-          <legend>Add this save as</legend>
-          <label><input type="radio" name="save-mode" value="new" /> A new run</label>
-          <label><input type="radio" name="save-mode" value="update" /> <span></span></label>
-        </fieldset>
-        <div class="choices">
-          <label>Game <select id="game-save-game"></select></label>
-          <label>Title <input id="game-save-name" maxlength="64" autocomplete="off" /></label>
-        </div>
-        <p id="game-save-summary"></p>
-        <p id="game-save-error" role="alert"></p>
-        <div id="game-save-places">
-          <label>Put every box in
-            <select id="game-save-all">
-              <option value="" disabled hidden>Choose…</option>
-              <option>Boxed</option>
-              <option>Dead</option>
-              <option>Champs</option>
-              <option value="own">Its own box</option>
-              <option value="skip">Leave out</option>
-            </select>
-          </label>
-          <ul id="game-save-boxes" tabindex="-1" aria-label="Boxes in the save"></ul>
-          <div id="game-save-memory">
-            <label><input type="checkbox" id="game-save-remember" /> <span></span></label>
-            <small>Saved</small>
+        <div id="game-save-summary"></div>
+        <div class="save-options">
+          <div class="save-settings">
+            <fieldset id="game-save-mode" hidden>
+              <legend>Add this save as</legend>
+              <label><input type="radio" name="save-mode" value="new" /> A new run</label>
+              <label><input type="radio" name="save-mode" value="update" /> <span></span></label>
+            </fieldset>
+            <div class="choices">
+              <label>Game <select id="game-save-game"></select></label>
+              <label>Title <input id="game-save-name" maxlength="64" autocomplete="off" /></label>
+            </div>
+            <p id="game-save-error" role="alert"></p>
+            <div id="game-save-places">
+              <div class="save-places-title"><strong>PC boxes</strong><label>Put every box in
+                <select id="game-save-all">
+                  <option value="" disabled hidden>Choose…</option>
+                  <option>Boxed</option>
+                  <option>Dead</option>
+                  <option>Champs</option>
+                  <option value="own">Its own box</option>
+                  <option value="skip">Leave out</option>
+                </select>
+              </label></div>
+              <ul id="game-save-boxes" tabindex="-1" aria-label="Boxes in the save"></ul>
+              <div id="game-save-memory">
+                <label><input type="checkbox" id="game-save-remember" /> <span></span></label>
+                <small>Saved</small>
+              </div>
+            </div>
           </div>
+          <details id="game-save-changes">
+            <summary>What changes <span id="game-save-counts"></span></summary>
+            <ul id="game-save-notes" tabindex="0"></ul>
+          </details>
         </div>
-        <details><summary>What changes</summary><ul id="game-save-notes"></ul></details>
         <label hidden>Folder <select id="game-save-folder"></select></label>
         <div class="form-actions">
+          <button type="button" id="game-save-review" aria-controls="game-save-changes">Review</button>
           <button type="button">Cancel</button>
           <button class="primary" type="submit">Import</button>
         </div>

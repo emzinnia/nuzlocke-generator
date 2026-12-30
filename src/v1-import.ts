@@ -1,4 +1,5 @@
-import type { Change, Create } from "./library.ts";
+import { createRun, type Change, type Create } from "./library.ts";
+import { savePreview } from "./save-preview.ts";
 import type { Run } from "./run.ts";
 import { readV1, type Converted } from "./v1-save.ts";
 
@@ -40,9 +41,8 @@ export function importV1(text: string, host: Host) {
       box.onchange = count;
       picks.push([box, run]);
       const name = el("span", run.title);
-      name.append(el("small", `${run.game} · ${run.party} in party · ${run.boxed} in boxes`));
       label.append(box, name);
-      row.append(label);
+      row.append(label, savePreview(createRun(run.change), runs.length > 1));
       if (run.notes.length) {
         const details = el("details");
         details.open = runs.length === 1;
@@ -75,5 +75,6 @@ export function importV1(text: string, host: Host) {
     if (first) host.open(first);
   };
   dialog.showModal();
-  (runs.length ? submit : cancel).focus();
+  (runs.length ? submit : cancel).focus({ preventScroll: true });
+  dialog.scrollTop = 0;
 }

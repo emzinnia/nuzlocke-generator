@@ -1,5 +1,9 @@
 import { openGameSave, saveGames, type GameSave, type Place } from "./game-save.ts";
 import { gameSaveBoxes } from "./game-save-boxes.ts";
+import { boxContents, changePreview } from "./game-save-preview.ts";
+import { element, savePreview, totals } from "./save-preview.ts";
+import { sourceBoxes } from "./save-summary.ts";
+import { createRun } from "./library.ts";
 import { games, type Game } from "./games.ts";
 import { planUpdate, sameTrainer, updateChange, type SaveUpdate } from "./save-update.ts";
 import type { Run } from "./run.ts";
@@ -9,29 +13,13 @@ import type { Host } from "./v1-import.ts";
 const labels: Record<Place, string> = { Boxed: "Boxed", Dead: "Dead", Champs: "Champs", own: "Its own box", skip: "Leave out" };
 const option = (value: string, text: string) => new Option(text, value);
 
-const some = (names: string[]) => names.slice(0, 12).join(", ") + (names.length > 12 ? ` and ${names.length - 12} more` : "");
-function describe({ changed, added, missing, parts }: SaveUpdate) {
-  const minor = changed.filter((c) => c.changes[0] === "details").map((c) => c.name);
-  const major = changed.filter((c) => c.changes[0] !== "details");
-  return [
-    ...(added.length ? ["New: " + some(added) + "."] : []),
-    ...major.slice(0, 40).map((c) => c.name + ": " + c.changes.join(", ") + "."),
-    ...(major.length > 40 ? [major.length - 40 + " more change too."] : []),
-    ...(minor.length ? ["Smaller details: " + some(minor) + "."] : []),
-    ...(parts?.entries?.length ? [parts.entries.length + (parts.entries.length === 1 ? " new entry" : " new entries") + " in the timeline."] : []),
-    ...(parts?.trainer?.length ? ["Trainer details, such as money and time played."] : []),
-    ...(missing.length ? ["Not in the save, or left out, so kept as they are: " + some(missing) + "."] : []),
-    ...(parts ? [] : ["This run already matches the save."]),
-  ];
-}
-
 // Shows what a save from the games holds, and where each PC box should go, before adding a run.
 export async function importGame(bytes: Uint8Array, fileName: string, host: Host, warn: (message: string) => void) {
   const dialog = document.querySelector<HTMLDialogElement>("#game-save")!;
   const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>("#game-save-" + id)!;
   const [game, title, folder] = [part<HTMLSelectElement>("game"), part<HTMLInputElement>("name"), part<HTMLSelectElement>("folder")];
   const [summary, error, list, notes, all] = [part("summary"), part("error"), part("boxes"), part("notes"), part<HTMLSelectElement>("all")];
-  const [cancel, submit] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
+  const [review, cancel, submit] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
   let save: GameSave | undefined;
   let found: Converted | undefined;
   const memory = part("memory"), remember = part<HTMLInputElement>("remember");
@@ -48,7 +36,32 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   let plan: SaveUpdate | undefined;
   let chosen = false;
   title.value = "";
-  (notes.parentElement as HTMLDetailsElement).open = false;
+  const changes = part<HTMLDetailsElement>("changes");
+  changes.open = false;
+  // Activating a sticky button can itself scroll the dialog. Use the action displayed
+  // to the player, not the scroll position at the instant of the click.
+  let back = false;
+  const reviewLabel = () => {
+    if (!dialog.open || review.hidden) return;
+    back = changes.open && dialog.scrollTop > 0 && (
+      changes.getBoundingClientRect().top <= dialog.getBoundingClientRect().top + 72 ||
+      dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 1
+    );
+    const label = back ? "Back" : "Review";
+    if (review.textContent !== label) review.textContent = label;
+  };
+  dialog.onscroll = reviewLabel;
+  changes.ontoggle = reviewLabel;
+  review.onclick = () => {
+    if (back) {
+      dialog.scrollTop = 0;
+      part("heading").focus({ preventScroll: true });
+      return;
+    }
+    changes.open = true;
+    changes.querySelector("summary")!.focus({ preventScroll: true });
+    changes.scrollIntoView({ block: "start" });
+  };
 
   function actions() {
     // A box can already be in the right place, especially for fallen Pokémon.
@@ -66,19 +79,29 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     if (!chosen) (run && found && sameTrainer(run, found.change) ? onto : fresh).checked = true;
     const updating = !!run && onto.checked;
     // What an update does matters more than what an import leaves out.
-    if (updating && !plan) (notes.parentElement as HTMLDetailsElement).open = true;
+    if (updating && !plan) changes.open = true;
+    if (!updating && plan) changes.open = false;
+    dialog.classList.toggle("updating", updating);
     plan = updating ? planUpdate(run!, found!.change) : undefined;
     actions();
     title.parentElement!.hidden = updating;
     folder.parentElement!.hidden = updating || !host.folder.any();
     dialog.querySelector<HTMLElement>("#game-save-places")!.hidden = !save?.boxes.length;
-    const lines = plan ? describe(plan) : (found?.notes ?? []);
-    notes.parentElement!.hidden = !lines.length;
+    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).map((note) => element("li", "save-note", note));
+    changes.hidden = !rows.length;
+    review.hidden = !plan?.parts;
+    part("counts").textContent = plan ? [
+      plan.added.length && plan.added.length + " new",
+      plan.changed.length && plan.changed.length + " changed",
+    ].filter(Boolean).join(" · ") : "";
+    notes.replaceChildren(...rows);
+    notes.scrollTop = 0;
     if (!found) return;
-    const { trainer } = found.change;
     title.placeholder = found.title;
-    summary.textContent = [trainer?.name, `${found.party} in party`, `${found.boxed} in boxes`, trainer?.time && trainer.time + " played"].filter(Boolean).join(" · ");
-    notes.replaceChildren(...lines.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
+    if (!summary.childElementCount) summary.append(savePreview(createRun(found.change)));
+    summary.querySelector(".save-totals")!.textContent = totals(found.party, found.boxed);
+    for (const select of list.querySelectorAll("select")) select.parentElement!.dataset.place = select.value;
+    reviewLabel();
   }
   async function open(choice?: Game) {
     const turn = ++reading;
@@ -102,11 +125,8 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     game.value = save?.game ?? choice ?? "";
     all.value = "";
     list.replaceChildren(
-      ...(save?.boxes ?? []).map(({ number, count, names }) => {
-        const row = document.createElement("li");
-        const label = document.createElement("label");
-        const text = document.createElement("span");
-        text.append("Box " + number, Object.assign(document.createElement("small"), { textContent: `${count} · ${names.join(", ")}${count > names.length ? "…" : ""}` }));
+      ...(save ? sourceBoxes(save) : []).map(({ number, members }) => {
+        const row = element("li", "save-box-row");
         const select = document.createElement("select");
         select.setAttribute("aria-label", "Box " + number + " goes to");
         select.append(...(Object.keys(labels) as Place[]).map((place) => option(place, labels[place])));
@@ -116,8 +136,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
           all.value = "";
           show();
         };
-        label.append(text, select);
-        row.append(label);
+        row.append(boxContents("Box " + number, members), select);
         return row;
       }),
     );
@@ -166,5 +185,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     host.open(change.id);
   };
   dialog.showModal();
-  (save ? submit : game).focus();
+  if (!save) game.focus();
+  dialog.scrollTop = 0;
+  reviewLabel();
 }

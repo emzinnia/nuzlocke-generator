@@ -10,6 +10,7 @@ import { withWinningTeam, encounterStep, journeyFor, maxEntries, splitForm, type
 import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
 import { decodeSave, encodeSave, maxBytes, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
+import { saveSummary, sourceBoxes } from "./save-summary.ts";
 import { valuesBase, type Update } from "./update.ts";
 import type { RemoveMany } from "./roster-actions.ts";
 import type { TrainerKey } from "./trainer.ts";
@@ -120,6 +121,10 @@ export function importRun(bytes: Uint8Array, title?: string) {
   }
   return checked(fromSave(save, title));
 }
+export function previewRun(bytes: Uint8Array) {
+  if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+  return saveSummary(createRun(importRun(bytes)));
+}
 // Each run in a nuzlocke.json from the original generator, as a .nuz file ready to import.
 // The caller supplies the reader, so nothing loads it until there's such a file.
 export function convertV1(text: string, read: typeof import("./v1-save.ts").readV1) {
@@ -130,7 +135,10 @@ export function convertV1(text: string, read: typeof import("./v1-save.ts").read
     throw new ApiError((error as Error).message, 422);
   }
   return {
-    runs: found.runs.map(({ change, ...run }) => ({ ...run, file: encodeSave(createRun(change)) })),
+    runs: found.runs.map(({ change, ...run }) => {
+      const converted = createRun(change);
+      return { ...run, preview: saveSummary(converted), file: encodeSave(converted) };
+    }),
     skipped: found.skipped,
   };
 }
@@ -157,16 +165,16 @@ export async function parseGameSave(bytes: Uint8Array, input: unknown, load: () 
 export async function convertGame(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
   const { save, boxes } = await parseGameSave(bytes, input, load);
   const { change, game: name, ...run } = save.read(boxes);
-  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: save.boxes, file: encodeSave(createRun(change)) };
+  const converted = createRun(change);
+  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: sourceBoxes(save), preview: saveSummary(converted), file: encodeSave(converted) };
 }
 // What a newer save changes in a run that's already here, and the command that does it.
 export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>, plan: typeof import("./save-update.ts").planUpdate) {
   if (run.customGame) throw new ApiError("A custom game can’t be updated from a save.", 422);
   const { game } = (input ?? {}) as { game?: unknown };
-  const found = await convertGame(bytes, { ...(input as object), game: game ?? run.game }, load);
-  if (found.game !== run.game) throw new ApiError("This save is from another game than the run.", 422);
-  const save = decodeSave(found.file);
-  const { parts, ...summary } = plan(run, fromSave(save) as Create);
+  const { save, boxes } = await parseGameSave(bytes, { ...(input as object), game: game ?? run.game }, load);
+  if (save.game !== run.game) throw new ApiError("This save is from another game than the run.", 422);
+  const { parts, ...summary } = plan(run, save.read(boxes).change);
   const { members, trainer, ...rest } = parts ?? {};
   // Bases come from the run when the command is sent.
   const command = parts && {

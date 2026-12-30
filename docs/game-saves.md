@@ -14,6 +14,8 @@ Paired versions can save alike. A game's name in the file name settles it, and y
 
 ## What comes over
 
+Check the trainer, play time, badges and party at the top of the preview. Select a PC box to see every Pokémon inside, with nicknames, species and levels. You can still inspect boxes set to **Leave out**. The count at the top follows your choices.
+
 - Party and boxed Pokémon: species, nickname, level, moves, item, ball, ability, nature, gender, shininess, friendship, stats, IVs and EVs, as far as each generation stores them
 - Where and at what level each was met, from Crystal on. Those mark areas as used in the timeline.
 - Trainer name, ID, money and time played
@@ -30,6 +32,8 @@ Change any dropdown to replace a choice. For a one-time change, uncheck **Rememb
 ## Updating a run
 
 Open the run, then import a newer save from the same game. Choose **Changes to** the run, check the list, and select **Update**. It's already chosen when the trainer's name and ID match. The whole update is one step to undo.
+
+On small screens, select **Review** to jump to **What changes**, then **Back** to return to the box choices. The list shows new Pokémon, evolutions, level changes and moves between the party and boxes. A single move replacement appears as **Brick Break → Retaliate**. When several moves change, the list separates learned and forgotten moves. Reordering moves or using a different spelling still updates the run without counting as a learned move.
 
 Pokémon are matched within their evolution family by IVs, then nickname, then where and at what level they were met, then species and level, and last by being the only one of their family on both sides. Two with different IVs or different nicknames never match, unless the IVs agree.
 

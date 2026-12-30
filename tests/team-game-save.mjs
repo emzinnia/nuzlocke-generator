@@ -16,7 +16,10 @@ test("a save from the game becomes a run, with each PC box where it's sent", asy
   const input = p.locator("#save-file");
   await input.setInputFiles(save("red"));
   const dialog = p.getByRole("dialog", { name: "Import a game save" });
-  await dialog.getByText("RoC · 6 in party · 161 in boxes").waitFor();
+  await dialog.getByText("6 in party · 161 in boxes").waitFor();
+  assert.match(await dialog.locator(".save-trainer").innerText(), /RoC/);
+  assert.equal(await dialog.locator(".save-badges img:not(.unearned)").count(), 8);
+  assert.deepEqual(await dialog.locator(".save-slot strong").allTextContents(), ["Charizard", "Nidoking", "Pikachu", "Sandslash", "Blastoise", "Venusaur"]);
   assert.equal(await dialog.getByRole("combobox", { name: "Game", exact: true }).inputValue(), "red");
   assert.equal(await dialog.getByLabel("Folder").isVisible(), false);
   // Red and Blue save alike, so the game can be changed without losing the boxes chosen.
@@ -29,6 +32,7 @@ test("a save from the game becomes a run, with each PC box where it's sent", asy
   // A game with another kind of save says so, and nothing can be imported.
   await dialog.getByRole("combobox", { name: "Game", exact: true }).selectOption("Emerald");
   await dialog.getByRole("alert").getByText("isn’t the right size for Emerald").waitFor();
+  assert.equal(await dialog.locator(".save-preview, .save-box-row").count(), 0);
   assert.equal(await dialog.getByRole("button", { name: "Import", exact: true }).isDisabled(), true);
   await dialog.getByRole("combobox", { name: "Game", exact: true }).selectOption("Blue");
   await dialog.getByLabel("Box 1 goes to").selectOption("Dead");
@@ -64,6 +68,46 @@ test("a save from the game becomes a run, with each PC box where it's sent", asy
     return { game: run.game, boxes: run.boxes.map((b) => b.name) };
   }, [...save("ruby").buffer]);
   assert.deepEqual(api, { game: "ruby", boxes: ["Boxed", "Dead", "Box 1"] });
+});
+
+test("a full PC stays browsable on mobile even when boxes are left out", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 568 });
+  const file = save("black");
+  const before = await p.evaluate(() => window.nuzlocke.v1.list());
+  await p.locator("#save-file").setInputFiles(file);
+  const dialog = p.locator("#game-save");
+  await dialog.getByText("6 in party · 659 in boxes").waitFor();
+  const preview = await p.evaluate(async (data) => {
+    const api = window.nuzlocke.v1;
+    const { file, boxes, preview } = await api.readGameSave(Uint8Array.from(data));
+    return { boxes, preview, portable: api.previewRun(file) };
+  }, [...file.buffer]);
+  assert.deepEqual(preview.portable, preview.preview);
+  assert.equal(await dialog.locator(".save-box-row").count(), 24);
+  assert.deepEqual(await dialog.locator(".save-slot strong").allTextContents(), preview.preview.party.map((m) => m.name));
+  await dialog.getByLabel("Put every box in").selectOption("skip");
+  await dialog.getByText("6 in party · 0 in boxes").waitFor();
+  const box = dialog.locator(".save-box").first();
+  assert.equal(await box.locator(".save-more").innerText(), "+24");
+  await box.locator("summary").press("Enter");
+  await box.locator(".save-occupant").last().waitFor();
+  assert.deepEqual(await box.locator(".save-occupant strong").allTextContents(), preview.boxes[0].members.map((m) => m.name));
+  await p.waitForFunction(() => [...document.querySelectorAll("#game-save img")].every((img) => img.complete && img.naturalWidth > 0));
+  assert.ok(await dialog.evaluate((d) => [d, ...d.querySelectorAll("ul, ol, .save-options")].every((el) => el.scrollWidth <= el.clientWidth)));
+  const last = dialog.locator(".save-box").last();
+  await last.locator("summary").click();
+  await last.locator(".save-occupant").first().waitFor();
+  assert.equal(await last.locator(".save-occupant").count(), 5);
+  assert.ok(await last.locator(".save-occupant").first().evaluate((el) => {
+    const box = el.closest("#game-save-boxes").getBoundingClientRect();
+    return el.getBoundingClientRect().bottom <= box.bottom;
+  }));
+  assert.equal(await dialog.getByLabel("Box 24 goes to").inputValue(), "skip");
+  await dialog.getByLabel("Box 24 goes to").selectOption("Dead");
+  await dialog.getByText("6 in party · 5 in boxes").waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.list()), before);
 });
 
 test("game saves remember PC destinations after import and update, with one-time overrides", async (t) => {
@@ -110,6 +154,11 @@ test("game saves remember PC destinations after import and update, with one-time
   await open();
   assert.deepEqual(await values(), ["own", "Dead"]);
   assert.ok(await remember.isChecked());
+  // A long list of additions has a compact preview and still allows inspecting every row.
+  const changes = dialog.locator("#game-save-notes");
+  assert.equal(await changes.locator(".save-new").count(), 6);
+  await changes.getByText("21 more new Pokémon").click();
+  await changes.locator(".save-new").nth(26).waitFor();
   await submit("Update");
   const before = await p.evaluate(() => window.nuzlocke.v1.get());
   const dead = before.boxes.find((b) => b.name === "Dead").id;
@@ -199,7 +248,8 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
   const dialog = p.getByRole("dialog", { name: "Import a game save" });
   await input.setInputFiles(save("ruby"));
   // Nothing open here is from Ruby, so it can only be a new run.
-  await dialog.getByText("Noky · 6 in party").waitFor();
+  await dialog.getByText("6 in party · 27 in boxes").waitFor();
+  assert.match(await dialog.locator(".save-trainer").innerText(), /Noky/);
   assert.equal(await dialog.getByRole("radio").first().isVisible(), false);
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await p.waitForFunction(() => window.nuzlocke.v1.get().game === "ruby");
@@ -218,6 +268,7 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
     const api = window.nuzlocke.v1;
     const [a, b, c] = api.get().members;
     api.command({ action: "set", member: a.id, field: "level", value: 12 });
+    api.command({ action: "set", member: a.id, field: "move1", value: "Splash" });
     api.command({ action: "set", member: b.id, field: "name", value: "Mine" });
     api.command({ action: "remove", member: c.id });
     return { ids: [a.id, b.id], gone: c.name, count: api.get().members.length };
@@ -225,7 +276,24 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
   await synced(p);
   await input.setInputFiles(save("ruby"));
   await dialog.getByText("Lv. 12 → 60").waitFor();
-  await dialog.getByText("New: " + before.gone).waitFor();
+  await dialog.locator(".save-new").getByText(before.gone, { exact: true }).waitFor();
+  assert.equal(await dialog.locator(".save-moves").innerText(), "Splash → Recover");
+  const moves = await p.evaluate(async (data) => {
+    const result = await window.nuzlocke.v1.readSaveUpdate(Uint8Array.from(data));
+    return result.changed.find((c) => c.moves)?.moves;
+  }, [...save("ruby").buffer]);
+  assert.deepEqual(moves, { learned: ["Recover"], forgotten: ["Splash"] });
+  await p.setViewportSize({ width: 375, height: 720 });
+  await dialog.getByRole("button", { name: "Review", exact: true }).click();
+  const back = dialog.getByRole("button", { name: "Back", exact: true });
+  await back.waitFor();
+  assert.ok(await dialog.locator(".save-moves").evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    return bounds.top > 0 && bounds.bottom < document.querySelector("#game-save .form-actions").getBoundingClientRect().top;
+  }));
+  await back.click();
+  assert.equal(await dialog.evaluate((d) => d.scrollTop), 0);
+  await p.setViewportSize({ width: 1280, height: 900 });
   await dialog.getByRole("button", { name: "Update", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await synced(p);

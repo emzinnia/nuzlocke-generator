@@ -3,7 +3,8 @@ import { familyRoot } from "./evolutions.ts";
 import { detailIssues } from "./game-schema.ts";
 import { completes, guideLog, isCarriedDeath, isGuided, journeyFor } from "./journey.ts";
 import type { Create } from "./library.ts";
-import { moveList, movePatch } from "./moves.ts";
+import { moveID } from "./move-catalog.ts";
+import { moveKeys, moveList, movePatch } from "./moves.ts";
 import { stats, type DetailKey, type Details } from "./profile.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { trainerFields, type TrainerKey } from "./trainer.ts";
@@ -12,8 +13,24 @@ import { partyLimit, searchKey } from "./utils/pokemon.ts";
 
 // Works out what a newer save changes in a run that's already here. Pokémon are matched by what
 // stays the same as they grow, so a run made by hand or from an older save works too.
-export type SaveUpdate = { changed: { id: string; name: string; changes: string[] }[]; added: string[]; missing: string[]; parts?: UpdateParts };
+type MoveChanges = { learned: string[]; forgotten: string[] };
+export type SaveUpdate = {
+  changed: { id: string; name: string; changes: string[]; moves?: MoveChanges }[];
+  added: string[];
+  missing: string[];
+  parts?: UpdateParts;
+};
 type Saved = NonNullable<Create["copy"]>["members"][number] & { id: string; species: string };
+
+// Match by move, not slot. A cartridge can reorder moves and use older spellings.
+function compareMoves(before: Details, after: Details): MoveChanges {
+  const key = (move: string) => moveID(move) || move;
+  const old = moveList(before);
+  const current = moveList(after);
+  const had = new Set(old.map(key));
+  const has = new Set(current.map(key));
+  return { learned: current.filter((m) => !had.has(key(m))), forgotten: old.filter((m) => !has.has(key(m))) };
+}
 
 // These follow the game. Anything else is only filled in where it's empty.
 const growing: DetailKey[] = ["item", "ability", "friendship", ...stats.flatMap((s): DetailKey[] => [`${s} Stat`, `${s} EV`])];
@@ -84,6 +101,7 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
   function update(m: Member, s?: Saved) {
     const values: NonNullable<UpdateParts["members"]>[number]["values"] = {};
     const changes: string[] = [];
+    let moves: MoveChanges | undefined;
     if (s) {
       const have = m.details ?? {};
       const got = s.details ?? {};
@@ -107,7 +125,12 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
         const value = allowed[key] ?? "";
         if (value !== (have[key] ?? "") && (value || !next[key])) (values as Details)[key] = value;
       }
-      if (["move1", "move2", "move3", "move4"].some((key) => key in values)) changes.push("new moves");
+      if (moveKeys.some((key) => key in values)) {
+        // Compare only edits allowed by the run, including cleared extra moves.
+        moves = compareMoves(have, { ...have, ...values });
+        if (moves.learned.length) changes.push("new moves");
+        else if (moves.forgotten.length) changes.push("forgot moves");
+      }
       if ("item" in values) changes.push((values as Details).item ? "holds " + (values as Details).item : "holds nothing");
     }
     const slot = s && slots.get(s.id);
@@ -123,7 +146,7 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
     }
     if (!Object.keys(values).length) return;
     updates.push({ id: m.id, values, base: valuesBase(run, m.id, values) });
-    changed.push({ id: m.id, name: values.name ?? m.name, changes: changes.length ? changes : ["details"] });
+    changed.push({ id: m.id, name: values.name ?? m.name, changes: changes.length ? changes : ["details"], ...(moves && { moves }) });
   }
   for (const s of saved) if (pairs.has(s.id)) update(pairs.get(s.id)!, s);
   // The save's party is the party. Anyone else in it here waits in a box.

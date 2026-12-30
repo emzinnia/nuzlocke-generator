@@ -1130,6 +1130,9 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   const before = (await client.list()).length;
   const { runs, skipped } = await client.readV1(JSON.stringify(state));
   assert.deepEqual([runs.length, skipped.length, runs[0].game, runs[0].party], [1, 1, "FireRed", 1]);
+  assert.deepEqual(await client.previewRun(runs[0].file), runs[0].preview);
+  assert.equal(runs[0].preview.party[0].species, "Pidgey");
+  await assert.rejects(client.previewRun(new Uint8Array(4)), (e) => e.status === 422);
   assert.equal((await client.list()).length, before);
   const { run } = await client.importRun(runs[0].file);
   assert.equal(run.members[0].species, "Pidgey");
@@ -1142,8 +1145,20 @@ test("a save from the games converts over HTTP and imports", async (t) => {
   const bytes = gunzipSync(readFileSync(new URL("./game-saves/ruby.sav.gz", import.meta.url)));
   const found = await client.readGameSave(bytes, { game: "sapphire", boxes: { 1: "Dead" } });
   assert.deepEqual([found.game, found.party, found.boxed, found.trainer.name, found.boxes.length], ["sapphire", 6, 27, "Noky", 2]);
+  assert.deepEqual(await client.previewRun(found.file), found.preview);
+  assert.equal(found.preview.checkpoints.filter((c) => c.earned).length, 8);
+  assert.deepEqual(found.preview.party.map((m) => m.name), ["Arald", "GeorgeR", "LilBertha", "Valt", "Fenra", "LoraLongT"]);
+  const skipped = await client.readGameSave(bytes, { game: "sapphire", boxes: { 1: "skip" } });
+  assert.equal(skipped.preview.boxed, 3);
+  assert.deepEqual(skipped.boxes, found.boxes);
+  for (const box of found.boxes) {
+    assert.equal(box.members.length, box.count);
+    assert.deepEqual(box.names, box.members.slice(0, 3).map((m) => m.species));
+  }
   const { run } = await client.importRun(found.file);
   assert.equal(run.members.filter((m) => m.box === run.boxes.find((b) => b.name === "Dead").id).length, found.boxes[0].count);
+  const asList = ({ species, name, level }) => [species, name, level];
+  assert.deepEqual(found.boxes[0].members.map(asList), run.members.filter((m) => m.box === run.boxes.find((b) => b.name === "Dead").id).map(asList));
   const { entries, events } = await client.journal(run.id);
   assert.equal(entries.filter((e) => e.note === "Badge from your game save").length, 8);
   assert.equal(events.filter((e) => e.badge).length, 8);
@@ -1165,6 +1180,10 @@ test("a newer save updates a run over HTTP as one command", async (t) => {
   const { changed, added, missing, command } = await client.readSaveUpdate(run.id, bytes);
   assert.deepEqual([changed[0].changes, added, missing], [["Lv. 9 → 60"], [second.name], []]);
   ({ run } = await client.command(run, command));
+  ({ run } = await client.command(run, { action: "set", member: first.id, field: "move1", value: "Splash" }));
+  const moves = await client.readSaveUpdate(run.id, bytes);
+  assert.deepEqual(moves.changed[0].moves, { learned: ["Recover"], forgotten: ["Splash"] });
+  ({ run } = await client.command(run, moves.command));
   assert.equal(run.members.find((m) => m.id === first.id).level, 60);
   assert.equal(run.members.filter((m) => m.slot).length, 6);
   assert.equal(run.members.find((m) => m.name === second.name).slot, second.slot);

@@ -97,13 +97,43 @@ test("runs made by hand match by nickname, meeting place or family, never agains
   assert.deepEqual(plan.missing.toSorted(), ["Wurmple", "Zig"]);
 });
 
+test("save previews distinguish move changes from sorting and historical spellings", async () => {
+  const save = (await open("ruby")).read().change;
+  const [order, spelling, swap, several, removed] = save.copy.members;
+  const set = (m, moves) => Object.assign(m.details, { move1: moves[0], move2: moves[1], move3: moves[2], move4: moves[3] });
+  set(order, ["Recover", "Rain Dance", "Surf", "Ice Beam"]);
+  set(spelling, ["Double Slap", "Feint Attack", "High Jump Kick", "Sand Attack"]);
+  set(swap, ["Retaliate", "Payback", "Chip Away", "Swagger"]);
+  set(several, ["Gust", "Roost", "Air Cutter", "Taunt"]);
+  set(removed, ["Tackle", "Growl", "Cut", "Surf"]);
+  const run = createRun(save);
+  set(run.members[0], ["Surf", "Recover", "Ice Beam", "Rain Dance"]);
+  set(run.members[1], ["DoubleSlap", "Faint Attack", "Hi Jump Kick", "Sand-Attack"]);
+  set(run.members[2], ["Payback", "Chip Away", "Brick Break", "Swagger"]);
+  set(run.members[3], ["Gust", "Growl", "Leer", "Quick Attack"]);
+  run.members[4].details.extraMoves = "Fly";
+  const { plan, after } = update(run, save);
+  const diff = (member) => plan.changed.find((c) => c.id === member.id);
+  for (const member of [order, spelling]) {
+    assert.deepEqual(diff(member).changes, ["details"]);
+    assert.deepEqual(diff(member).moves, { learned: [], forgotten: [] });
+  }
+  assert.deepEqual(diff(swap).moves, { learned: ["Retaliate"], forgotten: ["Brick Break"] });
+  assert.deepEqual(diff(several).moves, { learned: ["Roost", "Air Cutter", "Taunt"], forgotten: ["Growl", "Leer", "Quick Attack"] });
+  assert.deepEqual(diff(removed).moves, { learned: [], forgotten: ["Fly"] });
+  assert.equal(after.members[0].details.move1, "Recover");
+  assert.equal(after.members[1].details.move2, "Feint Attack");
+  assert.equal(planUpdate(after, save).parts, undefined);
+});
+
 test("strict runs leave out what their game doesn't allow", async () => {
   const save = (await open("ruby")).read().change;
   const run = { ...createRun(save), strict: true };
   run.members = run.members.map((m, i) => (i ? m : { ...m, level: 5 }));
   const newer = structuredClone(save);
   newer.copy.members[0].details.move1 = "Moonblast";
-  const { after } = update(run, newer);
+  const { plan, after } = update(run, newer);
+  assert.ok(!plan.changed.some((c) => c.moves?.learned.includes("Moonblast")));
   assert.equal(after.members[0].level, 60);
   assert.notEqual(after.members[0].details.move1, "Moonblast");
 });
