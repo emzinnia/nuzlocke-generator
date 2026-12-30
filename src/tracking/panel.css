@@ -178,6 +178,7 @@
   border-radius: 7px;
   background: var(--selected);
 }
+.tracking-live-summary[data-stale] { background: color-mix(in srgb, var(--pending) 12%, var(--surface)); }
 .tracking-live-summary:empty { display: none; }
 .tracking-queued { font-weight: 600; }
 .tracking-live-summary button { margin-left: auto; font-size: 13px; }

@@ -3,6 +3,7 @@
 import { ApiError } from "../api-input.ts";
 import { gameName, games, type GameChoice as RunGame } from "../games.ts";
 import { isLevel, searchKey, validName } from "../utils/pokemon.ts";
+import type { PartyLayout } from "../rom/layout.mjs";
 import type { Frame, LiveMon } from "./frame.ts";
 
 type Json = Record<string, unknown>;
@@ -14,7 +15,7 @@ const yes = (x: unknown) => x === true || x === 1;
 export const labels = { souldew: "souldew", pokelink: "PokéLink", mgba: "mGBA", custom: "Local app" };
 export type SourceKind = keyof typeof labels;
 export type LinkSettings = {
-  source: SourceKind; port?: number; token?: string; run?: string; player?: string;
+  source: SourceKind; port?: number; token?: string; run?: string; player?: string; layout?: PartyLayout;
 };
 export type LiveInfo = { frame: Frame; player: string; run: string; label: string; offline?: boolean };
 

@@ -1,15 +1,16 @@
+import { memoryLayout } from "../rom/layout.mjs";
 import { ApiError } from "../api-input.ts";
 
 export const portDefault = 47391;
 export const compatible = ["red", "blue", "yellow", "gold", "silver", "crystal", "ruby", "sapphire", "emerald", "firered", "leafgreen"] as const;
 export type Supported = typeof compatible[number];
 
-export function createScript(origin: string, port = portDefault) {
+export function createScript(origin: string, port = portDefault, layout?: unknown) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin))
     throw new ApiError("Choose a local port from 1024 to 65535.", 422);
   const token = crypto.randomUUID().replaceAll("-", "");
-  // All substitutions have a restricted alphabet. There are no user-provided addresses,
-  // Lua fragments, game data or hosted API keys in the script.
+  // Only the issuing site, fresh token, validated port and preselected reader.
+  const reader = layout === undefined ? cartridges : memoryReader(layout);
   const script = String.raw`-- Nuzlocke Generator v2 · mGBA local party reader
 -- Keep this script private. Only load it in mGBA on your own computer.
 -- It never writes to the game, saves, files or emulator controls.
@@ -17,58 +18,11 @@ local origin = "${origin}"
 local token = "${token}"
 local port = ${port}
 
--- English cartridges. Party count, start of party, and badge flags.
--- Sources and supported versions are listed in docs/tracking.md.
-local games = {
-  AXVE = {"ruby",     0x03004350, 0x03004360, 0x02025734, 0x1320, 7},
-  AXPE = {"sapphire", 0x03004350, 0x03004360, 0x02025734, 0x1320, 7},
-  BPEE = {"emerald",  0x020244e9, 0x020244ec, 0x03005d8c, 0x137c, 7},
-  BPRE = {"firered",  0x02024029, 0x02024284, 0x03005008, 0x0fe4, 0},
-  BPGE = {"leafgreen",0x02024029, 0x02024284, 0x03005008, 0x0fe4, 0},
-  AAUE = {"gold",    0xda22, 428, 0xd57c, nil, 0xd1a1},
-  AAXE = {"silver",  0xda22, 428, 0xd57c, nil, 0xd1a1},
-  BYTE = {"crystal", 0xdcd7, 428, 0xd857, nil, 0xd47b},
-  ["9f7fdd53"] = {"red",    0xd163, 404, 0xd356, nil, 0xd359},
-  ["d6da8a1a"] = {"blue",   0xd163, 404, 0xd356, nil, 0xd359},
-  ["7d527d62"] = {"yellow", 0xd162, 404, 0xd355, nil, 0xd358},
-}
-
 local function hex(bytes)
   return (bytes:gsub(".", function(c) return string.format("%02x", string.byte(c)) end))
 end
-local function snapshot()
-  if not emu then return nil end
-  local code = (emu:getGameCode() or ""):sub(-4)
-  local layout = games[code]
-  if not layout then layout = games[hex(emu:checksum(C.CHECKSUM.CRC32))] end
-  if not layout then return nil end
-  if layout[3] == 428 then
-    local bank = emu:read8(0xff70)
-    if bank ~= 255 and bank % 8 > 1 then return nil end
-  end
-  local count = emu:read8(layout[2])
-  if count < 1 or count > 6 then return nil end
-  local bytes, badges, trainer
-  if layout[5] then
-    local block = layout[4]
-    local second = 0x02024ea4
-    if block >= 0x03000000 then
-      second = emu:read32(block + 4)
-      block = emu:read32(block)
-    end
-    if block < 0x02000000 or block > 0x0203e000 or second < 0x02000000 or second > 0x0203f000 then return nil end
-    trainer = emu:read16(second + 10)
-    badges = math.floor(emu:read16(block + layout[5]) / (2 ^ layout[6])) % 256
-    bytes = emu:readRange(layout[3], 100 * count)
-  else
-    -- Read through the names so an evolution or move can keep its original ID.
-    trainer = emu:read8(layout[6]) * 256 + emu:read8(layout[6] + 1)
-    bytes = emu:readRange(layout[2], layout[3])
-    badges = emu:read8(layout[4])
-    if layout[3] == 428 then badges = badges + 256 * emu:read8(layout[4] + 1) end
-  end
-  return string.format('{"game":"%s","count":%d,"data":"%s","badges":%d,"trainerId":%d}', layout[1], count, hex(bytes), badges, trainer)
-end
+
+${reader}
 
 local server, err = socket.bind("127.0.0.1", port)
 if not server then console:error("Nuzlocke · port in use. Close the previous reader or choose another port."); return end
@@ -142,5 +96,68 @@ end)
 console:log("Nuzlocke · ready on 127.0.0.1:" .. port .. " for " .. origin)
 console:log("Private pairing code: " .. token)
 `;
-  return { fileName: "nuzlocke-mgba.lua", script, token, port };
+  return { fileName: layout === undefined ? "nuzlocke-mgba.lua" : "nuzlocke-layout.lua", script, token, port };
 }
+
+function memoryReader(profile: unknown) {
+  const { source, address, code, bytes } = memoryLayout(profile);
+  // Only these four constrained values enter Lua. No user names, ID tables
+  // or game definitions. No selection of addresses from a request.
+  return String.raw`-- One read-only GBA ${source.toUpperCase()} window. All offsets are relative to its start.
+local function snapshot()
+  if not emu or emu:getGameCode() ~= "AGB-${code}" then return nil end
+  local bytes = emu:readRange(0x${address.toString(16).padStart(8, "0")}, ${bytes})
+  if not bytes or #bytes ~= ${bytes} then return nil end
+  return string.format('{"source":"${source}","code":"${code}","address":${address},"data":"%s"}', hex(bytes))
+end`;
+}
+
+const cartridges = String.raw`-- English cartridges. Party count, start of party, and badge flags.
+-- Sources and supported versions are listed in docs/tracking.md.
+local games = {
+  AXVE = {"ruby",     0x03004350, 0x03004360, 0x02025734, 0x1320, 7},
+  AXPE = {"sapphire", 0x03004350, 0x03004360, 0x02025734, 0x1320, 7},
+  BPEE = {"emerald",  0x020244e9, 0x020244ec, 0x03005d8c, 0x137c, 7},
+  BPRE = {"firered",  0x02024029, 0x02024284, 0x03005008, 0x0fe4, 0},
+  BPGE = {"leafgreen",0x02024029, 0x02024284, 0x03005008, 0x0fe4, 0},
+  AAUE = {"gold",    0xda22, 428, 0xd57c, nil, 0xd1a1},
+  AAXE = {"silver",  0xda22, 428, 0xd57c, nil, 0xd1a1},
+  BYTE = {"crystal", 0xdcd7, 428, 0xd857, nil, 0xd47b},
+  ["9f7fdd53"] = {"red",    0xd163, 404, 0xd356, nil, 0xd359},
+  ["d6da8a1a"] = {"blue",   0xd163, 404, 0xd356, nil, 0xd359},
+  ["7d527d62"] = {"yellow", 0xd162, 404, 0xd355, nil, 0xd358},
+}
+
+local function snapshot()
+  if not emu then return nil end
+  local code = (emu:getGameCode() or ""):sub(-4)
+  local layout = games[code]
+  if not layout then layout = games[hex(emu:checksum(C.CHECKSUM.CRC32))] end
+  if not layout then return nil end
+  if layout[3] == 428 then
+    local bank = emu:read8(0xff70)
+    if bank ~= 255 and bank % 8 > 1 then return nil end
+  end
+  local count = emu:read8(layout[2])
+  if count < 1 or count > 6 then return nil end
+  local bytes, badges, trainer
+  if layout[5] then
+    local block = layout[4]
+    local second = 0x02024ea4
+    if block >= 0x03000000 then
+      second = emu:read32(block + 4)
+      block = emu:read32(block)
+    end
+    if block < 0x02000000 or block > 0x0203e000 or second < 0x02000000 or second > 0x0203f000 then return nil end
+    trainer = emu:read16(second + 10)
+    badges = math.floor(emu:read16(block + layout[5]) / (2 ^ layout[6])) % 256
+    bytes = emu:readRange(layout[3], 100 * count)
+  else
+    -- Read through the names so an evolution or move can keep its original ID.
+    trainer = emu:read8(layout[6]) * 256 + emu:read8(layout[6] + 1)
+    bytes = emu:readRange(layout[2], layout[3])
+    badges = emu:read8(layout[4])
+    if layout[3] == 428 then badges = badges + 256 * emu:read8(layout[4] + 1) end
+  end
+  return string.format('{"game":"%s","count":%d,"data":"%s","badges":%d,"trainerId":%d}', layout[1], count, hex(bytes), badges, trainer)
+end`;

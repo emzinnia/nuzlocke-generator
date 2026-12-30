@@ -1,12 +1,13 @@
 import { ApiError, object } from "../api-input.ts";
 import type { GameChoice } from "../games.ts";
+import { memoryLayout } from "../rom/layout.mjs";
 import { followMGBA } from "./mgba.ts";
 import { labels, pokelink, souldew, type LinkSettings, type LiveInfo } from "./sources.ts";
 
 type Listener = { receive: (value: LiveInfo) => void; status: (message: string, reset?: boolean) => void };
 const limit = 4 * 1024 * 1024;
 export function linkOptions(input: unknown): LinkSettings {
-  object(input, ["source", "port", "token", "run", "player"]);
+  object(input, ["source", "port", "token", "run", "player", "layout"]);
   const { source, port, token, run, player } = input;
   const valid = (x: unknown, n: number) => x === undefined || (typeof x === "string" && x.length > 0 && x.length <= n && !/[\x00-\x1f]/.test(x));
   if (typeof source !== "string" || !Object.hasOwn(labels, source) ||
@@ -16,9 +17,10 @@ export function linkOptions(input: unknown): LinkSettings {
         (run !== undefined && !/^(current|[a-zA-Z0-9_-]{8})$/.test(String(run))))) ||
       (source === "mgba" && (typeof token !== "string" || !/^[a-f0-9]{32}$/.test(token) || player !== undefined)) ||
       (source !== "souldew" && (run !== undefined || (source !== "mgba" && token !== undefined))) ||
+      (source !== "mgba" && input.layout !== undefined) ||
       (source === "custom" && (player !== undefined || port !== undefined)))
     throw new ApiError("Check the connection type, local port and player.", 422);
-  return { ...input } as LinkSettings;
+  return { ...input, ...(input.layout !== undefined && { layout: memoryLayout(input.layout) }) } as LinkSettings;
 }
 
 export async function streamEvents(stream: ReadableStream<Uint8Array>, receive: (event: string, data: unknown) => void) {

@@ -2078,11 +2078,15 @@ test("the offline layout module reads only selected bytes and the live API accep
   assert.ok(!(await request(path, { method: "POST", body: "no uploads" })).ok);
   const mod = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
   const { partyLayouts } = await client.catalog();
-  assert.deepEqual(partyLayouts, { ...mod.layoutFormat, example: mod.exampleLayout() });
+  assert.deepEqual(partyLayouts, { ...mod.layoutFormat, example: mod.exampleLayout(), memoryExample: mod.exampleMemoryLayout() });
   const { run } = await client.create({ game: "emerald", customGame: { name: "Coast", gen: 4 } });
   const input = mod.exampleLayout();
   input.species[1] = { name: "Eevee", form: "Reef" };
   const { frame } = mod.decodeLayout(mod.exampleSample(), input);
+  const profile = { ...partyLayouts.memoryExample, species: input.species };
+  const packet = { source: "ewram", address: 0x02000100, code: "TEST", data: Buffer.from(mod.exampleSample()).toString("hex") };
+  assert.deepEqual(mod.decodeWindow(packet, profile).frame, frame);
+  assert.throws(() => mod.decodeWindow({ ...packet, address: 2 }, profile), e => e.status === 422);
   const found = await client.readLive(run.id, { frame });
   assert.equal((await client.get(run.id)).members.length, 0);
   const result = await client.command(run, found.command, "layout-party");

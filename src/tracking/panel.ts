@@ -82,13 +82,14 @@ export function trackingPanel(tracker: Tracker) {
     return section;
   }
   const methods = methodPicker(tracker, button);
+  let restored: ReturnType<typeof api.currentLayout>;
   let dispose: (() => void) | undefined;
   function releasePanel() { dispose?.(); dispose = undefined; }
   dialog.addEventListener("close", releasePanel);
   function choose(s: State) {
     methods.tabs(body, () => render(api.state()));
     if (methods.method === "layout") {
-      dispose = layoutPanel(dialog, body, actions, tracker);
+      dispose = layoutPanel(dialog, body, actions, tracker, restored);
       return;
     }
     if (methods.method === "image") {
@@ -241,6 +242,7 @@ export function trackingPanel(tracker: Tracker) {
   let draft: string | undefined;
   function heading(s: State) {
     return s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" :
+      s.live?.layout && s.live.network && s.lastRead ? "Last good party" :
       s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
   }
   function connection(s: State) {
@@ -276,7 +278,11 @@ export function trackingPanel(tracker: Tracker) {
     info.append(element("strong", "", status + " · " + s.file),
       element("small", "", [time, s.trainerId && "ID " + s.trainerId,
         s.applied + (s.applied === 1 ? " update" : " updates"), s.losses + (s.losses === 1 ? " death" : " deaths")].filter(Boolean).join(" · ")));
-    head.append(info, button("Disconnect", api.disconnect));
+    head.append(info, button("Disconnect", () => {
+      restored = api.currentLayout();
+      try { api.disconnect(); }
+      finally { restored = undefined; }
+    }));
     body.append(head);
     if (s.live) body.append(connection(s));
     const reading = tracker.reading();
@@ -310,7 +316,9 @@ export function trackingPanel(tracker: Tracker) {
     else {
       if (s.live) {
         const mode = { review: "Review losses", manual: "Manual deaths", automatic: "Automatic losses" };
-        body.append(element("p", "tracking-help", (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
+        body.append(element("p", "tracking-help", s.live.layout
+          ? "Custom layout · Review progress · " + (s.options.deaths === "manual" ? mode.manual : mode.review)
+          : (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
         if (reading && !s.paused) actions.append(button("Review party", () => api.refresh()));
       } else if (s.layout) {

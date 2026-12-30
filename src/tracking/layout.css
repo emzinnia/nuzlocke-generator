@@ -83,3 +83,24 @@
   .layout-row :is(input, select) { padding-inline: 4px; }
   .layout-preview :is(th, td) { padding-inline: 2px; }
 }
+
+.layout-pair:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.layout-pair strong { font-variant-numeric: tabular-nums; }
+#tracking .layout-pair .maker-group button { flex: 1 1 auto; }
+.layout-pair:empty { display: none; }
+@media (max-width: 530px) {
+  #tracking .layout-editor .layout-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layout-tools button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .layout-tools button { padding-inline: 6px; }
+}

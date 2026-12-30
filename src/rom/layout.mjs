@@ -2,7 +2,8 @@
 // the editor. A layout is numeric data and labels, never executable code.
 export const layoutFormat = Object.freeze({
   format: "nuzlocke.layout", schema: 1, maxBytes: 524288, maxSample: 16777216,
-  maxSlots: 1024, maxParty: 6,
+  maxSlots: 1024, maxParty: 6, maxWindow: 4096,
+  regions: Object.freeze({ ewram: Object.freeze([0x02000000, 0x0203ffff]), iwram: Object.freeze([0x03000000, 0x03007fff]) }),
 });
 const header = { format: layoutFormat.format, schema: layoutFormat.schema };
 export function exampleLayout() {
@@ -15,6 +16,10 @@ export function exampleLayout() {
       hp: { at: 4, width: 2 }, maxHp: { at: 6, width: 2 } },
     species: { 1: "Mudkip", 2: "Lotad", 3: "Wingull" },
   };
+}
+
+export function exampleMemoryLayout() {
+  return { ...exampleLayout(), source: "ewram", code: "TEST", address: 0x02000100 };
 }
 
 export function exampleSample() {
@@ -93,16 +98,27 @@ function disjoint(rows, order) {
 }
 
 export function checkLayout(input) {
-  record(input, ["format", "schema", "name", "version", "platform", "source", "order", "bytes", "count",
+  record(input, ["format", "schema", "name", "version", "platform", "source", "address", "code", "order", "bytes", "count",
     "trainer", "badges", "check", "start", "stride", "limit", "boxes", "fields", "species", "items", "moves"], "layout");
   expect(input.format === header.format && input.schema === header.schema, "Choose a nuzlocke.layout file with schema 1.");
   const name = label(input.name, "the game name", 64);
   const version = label(input.version, "the version");
   const { order, source, platform } = input;
   expect(["GB", "GBC", "GBA", "DS", "Other"].includes(platform), "Choose a platform.");
-  expect(source === "file", "Choose a file layout.");
+  expect(source === "file" || source === "ewram" || source === "iwram", "Choose a file, EWRAM or IWRAM.");
+  const memory = source !== "file";
   expect(order === "le" || order === "be", "Choose little or big endian.");
-  const bytes = integer(input.bytes, 1, layoutFormat.maxSample, "Sample size");
+  const bytes = integer(input.bytes, 1, memory ? layoutFormat.maxWindow : layoutFormat.maxSample, memory ? "Window size" : "Sample size");
+  let region;
+  if (memory) {
+    expect(platform === "GBA", "Select GBA for an mGBA layout.");
+    const [first, last] = layoutFormat.regions[source];
+    const code = input.code;
+    expect(typeof code === "string" && /^[A-Z0-9]{4}$/.test(code), "Use four uppercase letters or digits for the GBA game code.");
+    const address = integer(input.address, first, last, source.toUpperCase() + " start address");
+    expect(address + bytes - 1 <= last, "The window extends past the end of " + source.toUpperCase() + ".");
+    region = { address, code };
+  } else expect(input.address === undefined && input.code === undefined, "Remove the memory address and game code from a file layout.");
   const stride = integer(input.stride, 1, 4096, "Slot size");
   const start = integer(input.start, 0, bytes - 1, "First slot");
   const limit = integer(input.limit, 1, layoutFormat.maxParty, "Maximum party size");
@@ -135,15 +151,38 @@ export function checkLayout(input) {
   const moves = names.some(k => k.startsWith("move") && fields[k]);
   expect(!!fields.item === (input.items !== undefined), "Supply an item field and its item IDs together.");
   expect(moves === (input.moves !== undefined), "Supply move fields and move IDs together.");
-  const result = { ...header, name, version, platform, source, bytes, order, ...main, start, stride, limit,
+  const result = { ...header, name, version, platform, source, ...region, bytes, order, ...main, start, stride, limit,
     ...(boxes && { boxes }), fields, species: lookup(input.species, "species"),
     ...(moves && { moves: lookup(input.moves, "moves") }), ...(fields.item && { items: lookup(input.items, "items") }) };
   expect(new TextEncoder().encode(JSON.stringify(result)).length <= layoutFormat.maxBytes, "The layout exceeds 512 KiB.");
   return result;
 }
 
+export function memoryLayout(input) {
+  const layout = checkLayout(input);
+  expect(layout.source !== "file", "Choose an EWRAM or IWRAM layout for live tracking.");
+  return layout;
+}
+
+// Decode only the authorized region. The script cannot change the profile,
+// select other addresses or attach other fields to a reading.
+export function decodeWindow(packet, rawLayout) {
+  const layout = memoryLayout(rawLayout);
+  record(packet, ["code", "address", "source", "data"], "mGBA packet");
+  expect(packet.code === layout.code && packet.source === layout.source && packet.address === layout.address,
+    "The game or memory window changed. Load the matching mGBA script.");
+  const data = packet.data;
+  expect(typeof data === "string" && data.length === layout.bytes * 2 && /^[a-f\d]+$/i.test(data),
+    "Expected " + layout.bytes + " bytes from mGBA. Check the layout and script.");
+  const bytes = Uint8Array.from({ length: layout.bytes }, (_, i) => Number.parseInt(data.slice(2 * i, 2 * i + 2), 16));
+  return decode(bytes, layout);
+}
+
 export function decodeLayout(bytes, rawLayout) {
-  const layout = checkLayout(rawLayout);
+  return decode(bytes, checkLayout(rawLayout));
+}
+
+function decode(bytes, layout) {
   expect(bytes instanceof Uint8Array && bytes.length === layout.bytes,
     "Expected exactly " + layout.bytes + " bytes for " + layout.name + " " + layout.version + ".");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);

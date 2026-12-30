@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.183",
+    notes: [
+      "Use Connect game → Layout to follow a custom GBA game in mGBA. Set a game code, review the exact memory range and pair this tab with a private, read-only script.",
+      "Check every change before it syncs. Two matching readings are required, a bad reading keeps your last party, and zero HP always leaves the decision to you. Disconnect to edit the layout.",
+    ],
+  },
+  {
     version: "2.0.0-beta.182",
     notes: [
       "Open Connect game → Layout to describe a custom save and check the values read for each teammate. Share the layout as JSON without including the sample or your run.",

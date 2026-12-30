@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { openGameSave } from "../src/game-save.ts";
 import { createRun } from "../src/library.ts";
 import { moveList } from "../src/moves.ts";
+import { exampleLayout, exampleMemoryLayout, exampleSample } from "../src/rom/layout.mjs";
 import { createScript } from "../src/tracking/mgba-script.ts";
 import { readMGBA, supportsMGBA } from "../src/tracking/mgba.ts";
 import { validateFrame, readLive } from "../src/tracking/frame.ts";
@@ -69,4 +70,55 @@ test("mGBA Emerald layout reports an HP transition, does not infer losses from r
   for (const bad of [{ count: 0 }, { count: 7 }, { data: "aa" }, { data: "zz".repeat(600) }, { badges: 256 }, { trainerId: -1 }, { script: "" }])
     await assert.rejects(readMGBA(run, { ...data, ...bad }));
   await assert.rejects(readMGBA({ game: "gold" }, { ...packet("gold"), count: 5 }));
+});
+
+test("a custom mGBA script reads just one declared GBA window without importing any user text", () => {
+  const input = exampleMemoryLayout();
+  const profile = { ...input, name: '"" console:log("no") --', species: { 1: "Hidden" } };
+  const origin = "https://v2.nuzlocke-generator.com";
+  const r = createScript(origin, 3456, profile);
+  assert.equal(r.fileName, "nuzlocke-layout.lua");
+  assert.match(r.script, /"AGB-TEST"/);
+  assert.equal(r.script.match(/emu:read/g).length, 1);
+  assert.match(r.script, /emu:readRange\(0x02000100, 72\)/);
+  assert.match(r.script, /socket.bind\("127\.0\.0\.1", port\)/);
+  assert.match(r.script, /header\("authorization"\)/);
+  assert.match(r.script, /header\("origin"\)/);
+  assert.doesNotMatch(r.script, /games =|Hidden|console:log\("no"\)|emu:write|emu:set|\bio\.|\bos\.|loadstring|socket.connect/);
+  const settings = { source: "mgba", token: r.token, layout: profile };
+  const detached = linkOptions(settings);
+  profile.fields.level.at = 1;
+  assert.equal(detached.layout.fields.level.at, 3);
+  const iwram = { ...exampleMemoryLayout(), source: "iwram", address: "0x03007fb8" };
+  assert.match(createScript(origin, 3456, iwram).script, /emu:readRange\(0x03007fb8, 72\)/);
+  assert.throws(() => linkOptions({ source: "pokelink", layout: iwram }));
+  assert.throws(() => linkOptions({ source: "custom", layout: iwram }));
+  assert.throws(() => linkOptions({ ...settings, layout: exampleLayout() }));
+  assert.throws(() => createScript(origin, 3456, exampleLayout()));
+  for (const patch of [
+    { source: "file" }, { source: "ram" }, { code: "A" }, { code: 'A"B-' }, { code: "ABCD\n" },
+    { code: undefined }, { address: undefined }, { platform: "DS" }, { address: "0x0203ffb9" },
+    { address: 0x01ffffff }, { address: 0x03000000 }, { address: "0x8000000" },
+    { source: "iwram", address: 0x03007fb9 }, { source: "iwram", address: 0x02000000 },
+    { bytes: 4097 }, { bytes: 0 }, { address: 0x04000000 }, { source: "rom" }, { code: ["TEST"] },
+  ]) {
+    const layout = { ...exampleMemoryLayout(), ...patch };
+    assert.throws(() => createScript(origin, 3456, layout), e => e.status === 422);
+    assert.throws(() => linkOptions({ ...settings, layout }), e => e.status === 422);
+  }
+});
+
+test("custom live packets must match their game, region, start, exact length and trainer", async () => {
+  const run = { game: "emerald", trainer: { id: "00007" }, customGame: { name: "Coast", gen: 4 } };
+  const profile = exampleMemoryLayout();
+  const data = Buffer.from(exampleSample()).toString("hex");
+  const input = { source: "ewram", code: "TEST", address: 0x02000100, data };
+  const sample = await readMGBA(run, input, profile);
+  assert.deepEqual([sample.player, sample.run, sample.frame.party[0].hp, sample.frame.bench[0].species],
+    ["7", "TEST", 19, "Wingull"]);
+  assert.equal((await readMGBA(run, input, { ...profile, trainer: undefined })).player, "unknown");
+  await assert.rejects(readMGBA({ ...run, trainer: { id: "4" } }, input, profile), e => e.status === 409);
+  for (const row of [{ source: "iwram" }, { code: "BPRE" }, { data: data.slice(0, -1) }, { data: data + "00" },
+    { data: data.replace("43", "vv") }, { address: 0x02000101 }, { count: 8 }, { data: [data] }])
+    await assert.rejects(readMGBA(run, { ...input, ...row }, profile), e => e.status === 422);
 });

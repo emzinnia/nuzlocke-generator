@@ -5,8 +5,8 @@ import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { readMGBA, supportsMGBA } from "./mgba.ts";
-import { layoutReview, readLayout, type Sample as LayoutSample } from "./layout-source.ts";
-import { checkLayout, exampleLayout, exampleSample } from "../rom/layout.mjs";
+import { checkPlayer, layoutReview, readLayout, type Sample as LayoutSample } from "./layout-source.ts";
+import { checkLayout, exampleLayout, exampleMemoryLayout, exampleSample } from "../rom/layout.mjs";
 import { readScreen } from "./screen.ts";
 import { matchChoices, type Choices } from "./matches.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
@@ -61,6 +61,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         applied: s.applied, losses: s.losses, boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
       }),
       ...(s?.live && { live: {
+        ...(s.live.settings.layout && { layout: true }),
         source: s.live.settings.source, label: s.live.active?.label, player: s.live.active?.player,
         run: s.live.active?.run, location: s.live.active?.frame.location, opponent: s.live.active?.frame.opponent,
         badges: s.live.active?.frame.badges, time: s.live.active?.frame.time, wipe: s.live.active?.frame.wipe,
@@ -321,7 +322,10 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     present(s, sample);
   }
   function previewLive(s: Source, info: Sample, previous?: Frame, choices?: Choices) {
-    const reading = liveReview(view().run, info.frame, s.links, previous, choices);
+    const layout = s.live?.settings.layout;
+    const reading = layout
+      ? layoutReview(view().run, { frame: info.frame, trainerId: layout.trainer ? info.player : undefined, layout }, s.links, choices)
+      : liveReview(view().run, info.frame, s.links, previous, choices);
     if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
     else if (info.resumed) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
     return reading;
@@ -329,6 +333,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   function present(s: Source, info: Sample) {
     const live = s.live!;
     const first = !live.active;
+    if (live.settings.layout?.trainer) checkPlayer(view().run, info.player);
     // Keep a Pokémon’s key as a live party row acquires an encounter record
     // or moves into a box with only the area left to identify it.
     if (live.settings.source === "souldew" && live.active) {
@@ -393,7 +398,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const { run } = view();
     const settings = linkOptions(input);
     if (pending) throw new ApiError("Finish the current review first.", 409);
-    if (settings.source === "mgba" && !supportsMGBA(run)) throw new ApiError("Choose a supported GB, GBC or GBA game.", 422);
+    if (settings.source === "mgba" && !settings.layout && !supportsMGBA(run)) throw new ApiError("Choose a supported GB, GBC or GBA game.", 422);
     stop();
     source = {
       run: run.id, game: run.game, version: run.gameVersion, file: labels[settings.source],
@@ -415,14 +420,15 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     current, updates, reading: () => source?.reading,
     api: {
       state, connect, configure, startLive, push,
-      checkLayout, exampleLayout, exampleSample, connectLayout,
+      checkLayout, exampleLayout, exampleMemoryLayout, exampleSample, connectLayout,
+      currentLayout: () => structuredClone(source?.layout?.layout ?? source?.live?.settings.layout),
       readLayout: (bytes: Uint8Array, layout: unknown) => readLayout(view().run, bytes, layout),
       refresh: (boxes?: Record<number, Place>, remember = false) => reviewAgain(boxes, remember),
       rematch: async (id: string, choices: Choices) => reviewAgain(undefined, false, { id, choices: matchChoices(choices) }),
-      mgbaScript: (port?: number) => createScript(location.origin, port),
-      readMGBA: async (packet: unknown) => {
+      mgbaScript: (port?: number, layout?: unknown) => createScript(location.origin, port, layout),
+      readMGBA: async (packet: unknown, layout?: unknown) => {
         const run = view().run;
-        const info = await readMGBA(run, structuredClone(packet));
+        const info = await readMGBA(run, structuredClone(packet), layout);
         return { ...info, frame: validateFrame(run, info.frame) };
       },
       readLive: (input: unknown) => structuredClone(readLive(view().run, input)),

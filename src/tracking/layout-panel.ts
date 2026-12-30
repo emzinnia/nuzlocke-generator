@@ -1,7 +1,8 @@
 import { action, el, field, group, hint } from "../creator/fields.ts";
 import { gameName } from "../games.ts";
 import { downloadFile } from "../result.ts";
-import { checkLayout, decodeLayout, exampleLayout, exampleSample, layoutFormat, type ByteField, type PartyLayout, type SlotField } from "../rom/layout.mjs";
+import { hexAddress, layoutPair } from "./layout-pair.ts";
+import { checkLayout, decodeLayout, exampleLayout, exampleMemoryLayout, exampleSample, layoutFormat, type ByteField, type PartyLayout, type SlotField } from "../rom/layout.mjs";
 import type { Tracker } from "./controller.ts";
 import "./layout.css";
 
@@ -76,21 +77,44 @@ function slotHeader(box: HTMLElement) {
   box.append(header);
 }
 
-function layoutForm(root: HTMLElement, base: PartyLayout, blank: boolean) {
+function layoutForm(root: HTMLElement, base: PartyLayout, blank: boolean, setup: HTMLButtonElement) {
   const name = value(base.name);
   const version = value(base.version);
   const platform = options(base.platform, ["GB", "GBC", "GBA", "DS", "Other"].map(s => [s]));
+  const source = options(base.source, [["file", "Save file"], ["ewram", "mGBA · EWRAM"], ["iwram", "mGBA · IWRAM"]]);
+  const code = value(base.code);
+  code.placeholder = "TEST";
+  const address = value(base.address && hexAddress(base.address));
   const order = options(base.order, [["le", "Little endian"], ["be", "Big endian"]]);
   const bytes = value(blank ? undefined : base.bytes), start = value(blank ? undefined : base.start);
   const stride = value(blank ? undefined : base.stride), limit = value(base.limit);
   const first = value(blank ? undefined : base.boxes?.start), slots = value(blank ? undefined : base.boxes?.slots);
-  const file = section("File and party", "Use decimal numbers or 0x hex. File offsets start at zero. Leave both PC fields empty for just the party.");
+  const file = section("Source and party", "Use decimal numbers or 0x hex. Offsets start at zero within the file or selected range. Leave both PC fields empty for just the party.");
   file.open = blank;
+  const size = field("File size in bytes", bytes);
+  const memory = el("div");
+  const range = hint("");
+  memory.append(group(field("GBA game code", code), field("Start address", address)), range);
+  function showSource() {
+    const live = source.value !== "file";
+    memory.hidden = setup.hidden = !live;
+    if (live) {
+      platform.value = "GBA";
+      const [first, last] = layoutFormat.regions[source.value as "ewram" | "iwram"];
+      address.placeholder = hexAddress(first);
+      range.textContent = "Choose up to 4,096 bytes within " + hexAddress(first) + "–" + hexAddress(last) + ".";
+    }
+    platform.disabled = live;
+    const label = live ? "Window size in bytes" : "File size in bytes";
+    bytes.ariaLabel = label;
+    size.querySelector("span")!.textContent = label;
+  }
+  source.onchange = () => { showSource(); file.open = true; };
+  showSource();
   file.append(group(field("Platform", platform), field("Byte order", order)),
-    group(field("File size in bytes", bytes), field("Party start", start)),
-    group(field("Bytes per slot", stride), field("Max party", limit)),
+    group(size, field("Party start", start)), group(field("Bytes per slot", stride), field("Max party", limit)),
     group(field("PC start", first), field("PC slots", slots)));
-  const header = section("Header fields", "Offsets from the start of the file. A signature checks a known value. Badge flag 1 starts at the lowest bit.");
+  const header = section("Header fields", "Offsets from the start of the sample. A signature checks a known value. Badge flag 1 starts at the lowest bit.");
   slotHeader(header);
   const count = row(header, "Party count", blank ? undefined : base.count, true);
   const trainer = row(header, "Trainer ID", blank ? undefined : base.trainer);
@@ -106,11 +130,12 @@ function layoutForm(root: HTMLElement, base: PartyLayout, blank: boolean) {
   const species = labels(tables, "Species IDs", blank ? undefined : base.species);
   const items = labels(tables, "Item IDs", blank ? undefined : base.items);
   const moves = labels(tables, "Move IDs", blank ? undefined : base.moves);
-  root.replaceChildren(group(field("Game name", name), field("Version", version)), file, header, slot, tables);
+  root.replaceChildren(group(field("Game name", name), field("Version", version)), field("Data source", source), memory, file, header, slot, tables);
   return () => {
     const signature = check();
     const input = {
-      format: layoutFormat.format, schema: layoutFormat.schema, source: "file", name: name.value.trim(),
+      format: layoutFormat.format, schema: layoutFormat.schema, source: source.value, name: name.value.trim(),
+      ...(source.value !== "file" && { address: address.value.trim(), code: code.value.trim().toUpperCase() }),
       version: version.value.trim(), order: order.value, platform: platform.value, bytes: bytes.value.trim(),
       start: start.value.trim(), stride: stride.value.trim(), limit: limit.value.trim(), count: count(),
       ...(signature || expected.value.trim() ? { check: { ...signature, value: expected.value.trim() } } : {}),
@@ -126,18 +151,20 @@ function layoutForm(root: HTMLElement, base: PartyLayout, blank: boolean) {
   };
 }
 
-export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, actions: HTMLElement, tracker: Tracker) {
+export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, actions: HTMLElement, tracker: Tracker, restored?: PartyLayout) {
   const { api } = tracker;
   const run = tracker.current()!.run;
   const target = [run.id, run.gameVersion].join(":");
   const title = el("div", "", "tracking-intro");
-  title.append(el("h3", "Custom save layout"), hint("For plain records with a fixed slot size. Use a sample from " +
+  title.append(el("h3", "Custom party layout"), hint("Read plain, fixed-size records from a file or mGBA. Choose a layout for " +
     gameName(run) + ". All bytes stay on this device. Only reviewed changes sync."));
   const host = el("div", "", "layout-editor");
   const form = el("div", "", "layout-form");
   const status = el("div", "", "layout-status");
   status.setAttribute("role", "status");
   const preview = el("div", "", "layout-preview");
+  const pairing = el("div", "", "layout-pair");
+  const setup = action("Set up mGBA", () => guard(() => layoutPair(pairing, read(), tracker)));
   const open = el("input"), sample = el("input");
   open.type = sample.type = "file";
   open.ariaLabel = "Layout JSON";
@@ -157,6 +184,7 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
   function clear() {
     serial++;
     checked = undefined;
+    pairing.replaceChildren();
     preview.replaceChildren();
     status.textContent = "";
     review.disabled = true;
@@ -190,7 +218,7 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
       if (m.hp === 0) card.append(el("small", "Check possible loss"));
       team.append(card);
     }
-    const details = section("Decoded bytes", "The file offset, raw bytes and value after applying the mask.");
+    const details = section("Decoded bytes", "The sample offset, raw bytes and value after applying the mask.");
     const table = el("table");
     const header = table.createTHead().insertRow();
     for (const text of ["Field", "Offset", "Bytes", "Value"]) header.append(el("th", text));
@@ -213,10 +241,10 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
     bytes = undefined;
     demo = false;
     clear();
-    read = layoutForm(form, layout, blank);
+    read = layoutForm(form, layout, blank, setup);
   }
-  function example() {
-    load(exampleLayout());
+  function example(live = false) {
+    load(live ? exampleMemoryLayout() : exampleLayout());
     bytes = exampleSample();
     demo = true;
     inspect();
@@ -260,11 +288,16 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
     load({ ...old, name: old.name.slice(0, 57).trimEnd() + " (copy)" });
   };
   const tools = group(action("Start blank", blank), action("Example", () => guard(example)),
+    action("mGBA example", () => guard(() => example(true))),
     action("Open layout…", () => open.click()), action("Duplicate", () => guard(duplicate)),
     action("Download layout", () => guard(save)));
-  host.append(tools, form, open, sample, group(action("Choose sample…", () => sample.click()), refresh), status, preview);
+  const readTools = group(action("Choose sample…", () => sample.click()), refresh, setup);
+  tools.classList.add("layout-tools");
+  readTools.classList.add("layout-tools");
+  host.append(tools, form, open, sample, readTools, status, preview, pairing);
   body.append(title, host);
   actions.append(review);
-  blank();
+  if (restored) load(restored);
+  else blank();
   return () => { serial++; bytes = undefined; };
 }

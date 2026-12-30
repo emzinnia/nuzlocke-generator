@@ -772,7 +772,7 @@ console.table(fields);
 console.log(trainerId, frame.party, frame.bench);
 ```
 
-`checkLayout(input)` returns a detached, normalized layout. `decodeLayout(bytes, input)` accepts Uint8Array and returns `{layout, frame, fields, trainerId?}`. Each header or party field reports `{name, at, hex, value}` with an absolute byte offset. The PC uses the same record format and skips HP. The reader throws with `status: 422` for a malformed layout, bad length or signature, overlapping fields, invalid values, duplicate identities or unknown IDs. A frame can carry `form` on each Pokémon. Use an actual sample and verify the selected run and trainer before sending the frame. Only selected data from the frame goes to the HTTP API.
+`checkLayout(input)` returns a detached, normalized layout. `decodeLayout(bytes, input)` accepts Uint8Array and returns `{layout, frame, fields, trainerId?}`. Each header or party field reports `{name, at, hex, value}` with a byte offset from the start of the sample. The PC uses the same record format and skips HP. The reader throws with `status: 422` for a malformed layout, bad length or signature, overlapping fields, invalid values, duplicate identities or unknown IDs. A frame can carry `form` on each Pokémon. Use an actual sample and verify the selected run and trainer before sending the frame. Only selected data from the frame goes to the HTTP API.
 
 ```js
 // api is a connected client. run is the current run snapshot.
@@ -865,7 +865,7 @@ stop(); // stop listening for snapshots
 t.disconnect(); // stop reading the game
 ```
 
-`startLive` takes one of the three loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For mGBA use a [paired reader](#local-mgba-reader). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
+`startLive` takes one of the three loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For mGBA use a [paired reader](#local-mgba-reader) with an optional [custom layout](#custom-mgba-windows). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
 
 Subscriptions publish waiting counts even while a review is pending. Frames that arrived before a pause keep their place. The first reading after a pause, reconnect or offline party starts a new HP comparison. Losses on that reading need confirmation. Refreshing the review preserves the reconnect warning.
 
@@ -929,7 +929,7 @@ setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 t.startLive({ source: "mgba", port: reader.port, token: reader.token });
 ```
 
-`mgbaScript(port?)` returns `{ script, fileName, token, port }` bound to the current page origin. Each script has a different private 32-character lowercase hex token. Use it only with the matching local script. An invalid port, token, extra player or source run, or unsupported game is rejected (422). Once started, observe `state().live.network` or subscribe for pairing errors and game or trainer changes. This connector requires a supported [English game](tracking.md#mgba) on the same machine.
+`mgbaScript(port?)` returns `{ script, fileName, token, port }` bound to the current page origin. Each script has a different private 32-character lowercase hex token. Use it only with the matching local script. An invalid port, token, extra player or source run, or unsupported game is rejected (422). Once started, observe `state().live.network` or subscribe for pairing errors and game or trainer changes. The built-in reader requires a supported [English game](tracking.md#mgba) on the same machine. For a hack, pass a [custom mGBA window](#custom-mgba-windows).
 
 For a one-off comparison while the script is running, use the same local reader and pass a normalized frame to the existing review API. The local script allows its own origin and host, preflight and authenticated GET requests only.
 
@@ -946,6 +946,37 @@ if (response.ok) {
 ```
 
 `readMGBA(packet)` checks the current game and trainer, then returns `{ frame, player, run, label }`. The five-digit trainer ID is the player and the game key is the source run. The local packet has `game`, `count` (1–6), `data` (hex party block of 404 bytes for Gen I, 428 for Gen II or 100 per occupied slot for Gen III), `badges` (flag bits) and `trainerId` (0–65535). The reader skips eggs. Mismatched runs return 409 and malformed or incomplete parties are rejected. HTTP 503 from the script means to wait for gameplay and a party. HTTP 403 means to check the site, port and pairing code. Keep the script, raw party and token local. Only the normalized frame is needed for `POST /runs/:id/live`.
+
+### Custom mGBA windows
+
+For a custom GBA build, use a [memory layout](party-layouts.md#follow-a-custom-gba-game) in the browser. The layout and credential stay on the local machine. These methods work on community game definitions too. A file layout is valid for file samples only. A memory layout accepts an exact byte sample for preview as well as a paired mGBA session.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+const layout = t.exampleMemoryLayout(); // Synthetic TEST build. Use your own layout in play.
+const preview = t.readLayout(t.exampleSample(), layout);
+console.table(preview.fields);
+const reader = t.mgbaScript(47391, layout);
+// Save reader.script as reader.fileName and load it privately in mGBA as above.
+// Connect only after checking the memory range and game code.
+const first = t.startLive({ source: "mgba", port: reader.port, token: reader.token, layout });
+console.log(first.live.layout, t.currentLayout().address);
+```
+
+`mgbaScript(port?, layout)` uses the same return shape as the built-in reader. The script reads a single EWRAM or IWRAM range on a matching GBA game. `startLive` validates and copies the profile before opening a connection. A layout on any other live source is rejected (422). A live layout sets `state().live.layout` to true. `currentLayout()` returns a detached profile for either an active file layout or a live memory layout, otherwise `undefined`. Credentials, scripts and sample bytes are omitted. `pause()`, `pause(false)` and `disconnect()` control live reads. Updates always wait for review. A disconnect cancels outstanding requests.
+
+The private reader returns `{code, source, address, data}`. The first three values must equal the profile's validated code, region and numeric address. `data` is a hex string with two digits per byte. HTTP 503 means the matching game is unavailable. `await t.readMGBA(packet, layout)` checks the current run, then returns `{frame, player, run, label}`. The source run is the four-character game code. The player is the decimal trainer ID without leading zeros, or `"unknown"` if unmapped. Trainer mismatches return 409. Invalid profiles and packets return 422. Missing or mismatched addresses, incomplete data and unmapped IDs leave the last valid reading in place.
+
+The [standalone reader](#custom-party-layouts) has the same profile and packet validation. `partyLayouts` in the catalog includes the inclusive address pairs under `regions`, `maxWindow` and `memoryExample`. Use `memoryLayout(input)` for a normalized memory profile and `decodeWindow(packet, layout)` for the same shape as `decodeLayout`. A standalone client checks trainer identity itself, waits for two identical decoded observations and reviews each change with the player. Keep the pairing code and raw bytes away from the run server.
+
+```js
+import { memoryLayout, exampleMemoryLayout, exampleSample, decodeWindow } from "./layout-reader.mjs";
+const layout = memoryLayout(exampleMemoryLayout());
+const { code, source, address } = layout;
+const data = Array.from(exampleSample(), n => n.toString(16).padStart(2, "0")).join("");
+const sample = decodeWindow({ code, source, address, data }, layout);
+console.log(sample.trainerId, sample.frame.party.map(m => [m.species, m.level]));
+```
 
 ## Manual events
 

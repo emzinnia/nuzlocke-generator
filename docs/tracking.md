@@ -25,9 +25,11 @@ Read the [supported game formats](game-saves.md). A save can miss a faint if you
 
 For a hack with plain fixed-size records, use **Connect game → Layout**. [Describe a party and test a sample](party-layouts.md) or open a layout JSON from the author. Check the version and decoded bytes before reviewing a change. Choose **Choose next sample…** for another reading in the same session. Updates require review and never write the game file. Use **Disconnect** before changing layouts.
 
+For a GBA hack with documented memory addresses, [pair a custom mGBA layout](party-layouts.md#follow-a-custom-gba-game). Review the exact range before loading its private script. Two matching observations are required. All updates wait for review. Disconnect in the dialog to edit the profile.
+
 ## mGBA
 
-Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). The reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.
+Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). The built-in reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.
 
 1. Start the game in mGBA and get a Pokémon. Open the matching run in **Game → Connect game → mGBA**. Keep the default port **47391** unless something else uses it.
 2. Choose **Download mGBA script**. This fills in a private pairing code and saves `nuzlocke-mgba.lua`. Keep the file and mGBA console off your stream. Each download uses a fresh code and pairs with the site that issued it.

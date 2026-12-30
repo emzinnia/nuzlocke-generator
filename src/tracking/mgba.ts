@@ -1,6 +1,8 @@
 import { ApiError } from "../api-input.ts";
 import { gameName, type GameChoice } from "../games.ts";
 import type { Trainer } from "../trainer.ts";
+import { decodeWindow } from "../rom/layout.mjs";
+import { checkPlayer } from "./layout-source.ts";
 import { compatible, portDefault } from "./mgba-script.ts";
 import type { LinkSettings, LiveInfo } from "./sources.ts";
 
@@ -8,7 +10,18 @@ type Game = GameChoice & { trainer?: Trainer };
 export function supportsMGBA(run: GameChoice) {
   return !run.customGame && compatible.some((game) => game === run.game);
 }
-export async function readMGBA(run: Game, input: unknown): Promise<LiveInfo> {
+export async function readMGBA(run: Game, input: unknown, profile?: unknown): Promise<LiveInfo> {
+  if (profile !== undefined) {
+    try {
+      const { layout, frame, trainerId } = decodeWindow(input, profile);
+      checkPlayer(run, trainerId);
+      const label = layout.name + " · " + layout.version + (trainerId ? " · ID " + trainerId : " · Check trainer");
+      return { frame, player: trainerId ?? "unknown", run: layout.code!, label };
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      throw new ApiError(e instanceof Error ? e.message : "Check the custom layout.", 422);
+    }
+  }
   const { decodeParty } = await import("./mgba-party.ts");
   let result;
   try { result = await decodeParty(input); }
@@ -41,6 +54,8 @@ function wait(signal: AbortSignal) {
 export async function followMGBA(run: Game, settings: LinkSettings, signal: AbortSignal,
   publish: (info: LiveInfo) => void, status: (message: string, reset?: boolean) => void) {
   const url = "http://127.0.0.1:" + (settings.port ?? portDefault) + "/v1/party";
+  const layout = settings.layout;
+  const maxLength = layout ? 2 * layout.bytes + 256 : 2048;
   let previous = "";
   let processed = "";
   let message = "";
@@ -58,27 +73,34 @@ export async function followMGBA(run: Game, settings: LinkSettings, signal: Abor
     if (signal.aborted) return;
     if (response.status === 403) throw new ApiError("Check the pairing code and load the script from this site in mGBA.", 403);
     if (response.status === 503) {
-      waiting("Waiting for a supported English game with a party. Resume play in mGBA.");
+      waiting(layout ? "Waiting for GBA game " + layout.code + ". Check the game and resume play in mGBA." :
+        "Waiting for a supported English game with a party. Resume play in mGBA.");
     } else {
       const size = Number(response.headers.get("content-length"));
       if (response.status !== 200 || !response.headers.get("content-type")?.includes("application/json") ||
-          !Number.isInteger(size) || size < 1 || size > 2048)
+          !Number.isInteger(size) || size < 1 || size > maxLength)
         throw new ApiError("Check the mGBA script and local port.", 400);
       const data = await response.text();
-      if (data === previous && data !== processed) {
-        try {
-          const info = await readMGBA(run, JSON.parse(data));
+      if (signal.aborted) return;
+      try {
+        // A window can contain unrelated counters that change every frame.
+        // Compare just the mapped observations, never unrelated RAM.
+        const info = layout ? await readMGBA(run, JSON.parse(data), layout) : undefined;
+        const key = info ? JSON.stringify([info.player, info.frame]) : data;
+        if (key === previous && key !== processed) {
+          const sample = info ?? await readMGBA(run, JSON.parse(data));
           if (signal.aborted) return;
-          publish(info);
-          processed = data;
+          publish(sample);
+          processed = key;
           message = "";
-        } catch (e) {
-          if (signal.aborted) return;
-          if (!(e instanceof ApiError) || e.status !== 422) throw e;
-          waiting(e.message);
         }
+        previous = key;
+      } catch (e) {
+        if (signal.aborted) return;
+        if (e instanceof SyntaxError) waiting("Waiting for a complete reading from mGBA.");
+        else if (e instanceof ApiError && e.status === 422) waiting(e.message);
+        else throw e;
       }
-      previous = data;
     }
     if (!signal.aborted) await wait(signal);
   }

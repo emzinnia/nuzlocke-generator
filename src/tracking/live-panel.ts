@@ -40,7 +40,7 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
     const panel = element("section", "tracking-source tracking-live-form");
     const heading = element("h3", "", "Connect " + labels[source]);
     if (mgba && !supportsMGBA(current()!.run)) {
-      panel.append(heading, element("p", "", "The current run uses a different game. mGBA supports the original English GB, GBC and GBA games from Red through Emerald, including FireRed and LeafGreen. Try the Save file tab for DS games."));
+      panel.append(heading, element("p", "", "The current run uses a different game. mGBA supports the original English GB, GBC and GBA games from Red through Emerald, including FireRed and LeafGreen. Use Layout for a custom GBA memory window or Save file for DS games."));
       return panel;
     }
     const hint = element("p", "", mgba ?
@@ -115,6 +115,7 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
 export function liveSummary(s: State) {
   const live = s.live!;
   const section = element("div", "tracking-live-summary");
+  if (live.layout && live.network && live.label && !s.paused) section.dataset.stale = "true";
   const info = [live.label, live.location, live.time].filter(Boolean);
   if (live.badges !== undefined) {
     const n = typeof live.badges === "number" ? live.badges : live.badges.length;

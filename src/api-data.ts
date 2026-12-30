@@ -1,4 +1,4 @@
-import { layoutFormat, exampleLayout } from "./rom/layout.mjs";
+import { layoutFormat, exampleLayout, exampleMemoryLayout } from "./rom/layout.mjs";
 import { romReader } from "./rom/integration.ts";
 import { gameDraft } from "./creator/template.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
@@ -43,7 +43,7 @@ export function catalog() {
   return {
     games,
     gameProfile: { ...profileFormat },
-    partyLayouts: { ...layoutFormat, example: exampleLayout() },
+    partyLayouts: { ...layoutFormat, example: exampleLayout(), memoryExample: exampleMemoryLayout() },
     gameDefinitions: { format: "nuzlocke.game", schema: 1, schemas: [1, 2], maxBytes: maxDefinitionBytes, example: exampleGame, dexExample, draft: gameDraft, romReader },
     starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
     gameStarters: Object.fromEntries(
