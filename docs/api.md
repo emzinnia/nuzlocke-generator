@@ -100,7 +100,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
 | GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
-| GET /runs/:id/areas | [Encounter areas](#areas) in route order, with what the run did in each. |
+| GET /runs/:id/areas | [Encounter areas](#areas) in route order, with [local trainers](#area-trainers) and what the run did in each. |
 | GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
@@ -111,7 +111,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/learned-moves | Supply a `member` ID and `from` (previous level or `evolution`) for newly available moves. |
 | GET /runs/:id/catch-abilities | Supply `species` and optional `form` and `gender` for the catch dialog’s ability choices and default. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
-| GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method, [trade requests](#trades) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
+| GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method, [trade requests](#trades), [local trainers](#area-trainers) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
@@ -130,6 +130,31 @@ chapters[0]; // { title: "Brock", badges: ["Boulder"] }
 forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
+```
+
+<a id="area-trainers"></a>**Area trainers.** When a built-in game has opponents at a location, both `guide().steps` and `areas().areas` include a `trainers` array there. Each entry has a unique display `name`, a `team` of `{ species, level }` objects and, for a guided fight, its optional `fight` step key. Teams follow the game and recorded starter. Until a choice is known the preview uses the guide’s default. Ordinary trainers show their initial teams at normal difficulty. The list is a reference and includes opponents you may have already beaten.
+
+```js
+// With the HTTP client and a Pokémon Black run
+const route = (await api.guide(run.id)).steps.find(s => s.step === "Route 7");
+const mikey = route.trainers.find(t => t.name === "Youngster Mikey");
+mikey.team; // [{ species: "Dwebble", level: 30 }, { species: "Simisage", level: 30 }]
+const entry = { step: route.step, kind: "win", opponent: mikey.name, deaths: [] };
+const { run: updated } = await api.command(run, { action: "log", entry });
+```
+
+Use the area’s `step` and supply `opponent` for a side fight. A `win` or `loss` leaves the catch available and does not complete a featured fight or award a badge. To record the featured fight, use its `fight` key as `step` and omit `opponent`. Unlisted opponents are welcome. Empty names and names over 60 characters are invalid (422). Areas with no known opponents and custom areas omit `trainers`. Custom games have no guide (422).
+
+```js
+// In the editor, including offline
+const editor = window.nuzlocke.v1;
+const area = editor.areas().areas.find(a => a.name === "Route 7");
+const choices = area?.trainers ?? [];
+const step = editor.guide().steps.find(s => s.step === area?.name);
+if (step && choices.length) {
+  const entry = { step: step.step, kind: "loss", opponent: choices[0].name, deaths: [] };
+  editor.command({ action: "log", entry });
+}
 ```
 
 <a id="trades"></a>**In-game trades.** `guide()` steps and `areas()` entries for built-in games include `trades` wherever the guide lists a Trade encounter. Look up the Pokémon the player **receives**, including its form. The request applies only to the Trade method. The same species may also appear in the wild. With `gifts: false`, areas omit this field.
@@ -185,7 +210,7 @@ await api.command(run, { action: "update", teams: [
 
 For manual records, a Pokémon’s met location can fill a skipped step with a `met` row. The original species comes from the Pokémon’s evolution line and the encounter table for that location, using the recorded level and method when available. Ambiguous rows omit the species. Unmatched met records and deaths known only from the Dead box appear separately at the end with `unplaced: true`. The original `entries` remain unchanged.
 
-<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Areas with in-game trades also list [what to give](#trades). Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
+<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Areas can include [local trainers](#area-trainers). Areas with in-game trades also list [what to give](#trades). Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
 
 Add or hide areas through `trainer`, one name on each line. Each command replaces the whole list:
 
@@ -813,7 +838,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | set | `member` ID, `field`, `value`, and optional `link` with `linkedTo` (see [Soul Link](#soul-link)). Fields include `name`, `species`, `level` (1–255), `slot`, `cause` and every `catalog.details` key. Set `slot` to a position from 1 through the party size, `"party"` for first available, numeric 0 for the first box or another box UUID. Dex number follows species. Detail strings clear with `""`. Flags use `"1"` or `""`. Neutral gender is `"Genderless"`. Set `cause` after a death or a move to a Dead box. `deathDate` is still accepted for older clients, but the editor no longer shows it. |
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
-| log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a custom fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a [local trainer](#area-trainers) or other side fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
 | update | Any of `members`, `added`, `boxes`, `entries`, `catches`, `teams` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 through the party size or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | bulk | `members` with `values` or `destination`, or a list of `rows`. See [bulk editing](#bulk-editing). |
 | removeMany | `members` or `boxId`. Deletes the selected Pokémon or clears a box in one reversible edit. See [bulk editing](#bulk-editing). |

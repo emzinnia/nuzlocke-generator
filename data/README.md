@@ -20,6 +20,15 @@ Edit the catalogs here, not the archived `reference/` snapshot.
 - `nuzlocke/`: preserve package names and clause positions used by saves.
 - `generated/`: commit outputs, never edit directly. `npm run data:compile` validates species and every game's encounters and parties, and compiles matchups and `journeys.json` before production builds. Run it manually during development. `tools/generation-data.mjs` produces move and species changes; `tools/learnsets.mjs` produces level-up learnsets for battle estimates; `tools/compatibility.mjs` produces every legal move, ability and held item per game for Strict mode. In that file, each species has one entry per game group listing only the moves that change from the group before, at two characters per move, and omitting moves its earlier stages already have. `0` means it isn’t in those games.
 
+### Area trainers
+
+- `node tools/area-trainers.mjs [area-cache.json]` reads public location and Gym tables from [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Unova_Route_7#Trainers). The optional local cache keeps the downloaded wikitext for repeat runs. [Source revisions](area-trainer-sources.json) lists each article used and its revision ID. To inspect a revision, open `https://bulbapedia.bulbagarden.net/w/index.php?oldid=<id>`. Only names, species, levels and the starter condition are imported.
+- `generated/area-trainers.json` groups matching versions by space-separated game IDs. Each area contains `[name, [[species, level], …], optionalStarter]` rows. Ordinary trainers use their initial teams and normal levels. Keep separate opponents who share a class or party. The picker numbers repeated names within each area.
+- `node tools/trainers.mjs [trainer-cache.json]` also writes `generated/fight-areas.json`. Each game maps encounter areas to keys in its own `trainers.json`. This retains the location of a fight such as Misty’s even when the guide label has no location. Named fights supply the lists for Legends: Arceus and Legends: Z-A. Custom games and unlisted locations have no preset opponents.
+- `src/area-trainers.ts` combines both sources for the picker, guide and areas API. A selected opponent uses the existing side-fight log format. No lookups need a network connection.
+
+### Other importers
+
 `node tools/radical-red.mjs <Radical-Red-Pokedex checkout>` rebuilds `hacks/radical-red.json` and both Radical Red games. See [ROM hacks](../docs/rom-hacks.md).
 
 `node tools/encounters.mjs [cache directory]` rebuilds every `encounters.json` except Red's. Wild Pokémon come from PokeAPI through Sword and Shield, with gaps filled from PKHeX, and from PKHeX and Bulbapedia after that. `tools/encounter-fixes.json` corrects Gold, Silver and Crystal against the pret disassemblies. `node tools/trainers.mjs [cache.json]` rebuilds every `trainers.json` and `sets.json` except Red's from Bulbapedia. Blue and Green copy Red's. Edits to the generated files are lost on the next rebuild, so correct the tools instead. PokeAPI and PKHeX are pinned to a commit. Bulbapedia is read live unless a cache is given.

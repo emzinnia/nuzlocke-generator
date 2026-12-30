@@ -4,6 +4,92 @@ import { readFile } from "node:fs/promises";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
 
+test("Log fight previews area trainers offline, keeps edits and saves a side fight after reconnecting", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  const open = async (step) => {
+    await p.locator("#stop").selectOption(step);
+    await p.locator("#fight").click();
+  };
+  const menu = p.locator("#area-trainer");
+  const team = () => p.locator("#versus-team img").evaluateAll((els) => els.map((e) => e.alt));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const trainers = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    const fromMap = () => api.areas().areas.find((a) => a.name === "Route 7").trainers;
+    const fromGuide = () => api.guide().steps.find((s) => s.step === "Route 7").trainers;
+    fromMap()[0].team[0].level = 1;
+    fromGuide().length = 0;
+    return [fromMap(), fromGuide()];
+  });
+  assert.deepEqual(trainers[0], trainers[1]);
+  assert.equal(trainers[0][0].team[0].level, 31);
+  await open("Route 7");
+  assert.ok(await menu.evaluate((el) => el === document.activeElement && el.validity.valueMissing));
+  assert.deepEqual(await menu.locator("option").evaluateAll((opts) => opts.map((o) => o.value)),
+    ["", ...trainers[0].map((t) => t.name), "other"]);
+  assert.ok(await p.locator("#opponent").isHidden());
+  await menu.selectOption("Youngster Mikey");
+  assert.deepEqual(await team(), ["Dwebble", "Simisage"]);
+  assert.deepEqual(await p.locator("#versus-team small").allTextContents(), ["Lv. 30", "Lv. 30"]);
+  await p.locator("#event-note").fill("Almost a wipe");
+  const fallen = p.locator("#fallen input").first();
+  await fallen.check();
+  await p.locator("#causes input").first().fill("Rock Blast");
+  await menu.selectOption("Youngster Parker");
+  assert.deepEqual(await team(), ["Palpitoad", "Scolipede", "Shelmet"]);
+  assert.equal(await p.locator("#event-note").inputValue(), "Almost a wipe");
+  assert.ok(await fallen.isChecked());
+  assert.equal(await p.locator("#causes input").first().inputValue(), "Rock Blast");
+  await fallen.uncheck();
+  await menu.selectOption("other");
+  assert.ok(await p.locator("#opponent").evaluate((el) => el === document.activeElement && el.required));
+  assert.ok(await p.locator("#versus").isHidden());
+  await p.locator("#opponent").fill("Old name");
+  await menu.selectOption("Youngster Parker");
+  await p.locator("#event-dialog [type=submit]").click();
+  await p.getByText("Offline · saved here").waitFor();
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  const entry = await p.evaluate(() => window.nuzlocke.v1.get().journal.at(-1));
+  assert.deepEqual(entry, { id: entry.id, kind: "win", step: "Route 7", opponent: "Youngster Parker", note: "Almost a wipe", deaths: [] });
+  await open("Route 2");
+  assert.equal(await menu.inputValue(), "");
+  assert.ok(await p.locator("#versus").isHidden());
+  await menu.selectOption("Bianca");
+  assert.deepEqual(await team(), ["Lillipup", "Tepig"]);
+  await p.locator("#event-dialog .close").click();
+  await open("Bianca · Route 2");
+  assert.ok(await menu.isHidden());
+  assert.equal(await p.locator("#versus-name").innerText(), "Bianca");
+});
+
+test("Log fight fits a long trainer and a full team on a narrow screen and falls back to manual entry", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 620 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "sun", guided: true, starter: "Rowlet" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Poni Gauntlet");
+  await p.locator("#fight").click();
+  const menu = p.locator("#area-trainer");
+  await menu.selectOption("Veteran Duo Tsunekazu and Nobuko");
+  assert.equal(await p.locator("#versus-team img").count(), 6);
+  for (const el of [menu, p.locator("#event-dialog form")])
+    assert.ok(await el.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  await p.locator("#event-dialog .close").click();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "red", guided: true, starter: "Squirtle" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Route 1");
+  await p.locator("#fight").click();
+  assert.ok(await menu.isHidden());
+  assert.equal(await menu.locator("option").count(), 0);
+  assert.ok(await p.locator("#opponent").evaluate((el) => el === document.activeElement && el.required));
+});
+
 test("Route 7 shows Boldore for the Emolga trade only, including offline", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
@@ -147,6 +233,7 @@ test("guided Red handles mobile onboarding, misses, optional battles and notes",
   await p.locator("#skip").click();
   await p.getByRole("button", { name: "Missed encounter" }).click();
   await p.locator("#fight").click();
+  await p.locator("#area-trainer").selectOption("other");
   await p.locator("#opponent").fill("Youngster");
   const won = p.getByRole("radio", { name: "Won", exact: true });
   assert.ok(await won.isChecked());

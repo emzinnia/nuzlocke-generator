@@ -17,6 +17,8 @@ Radical Red's source code isn't public. It's built on the open [Complete Fire Re
 
 The two were made separately, so they check each other. Every imported opponent whose moves can be matched has the same nature, IVs and EVs in both.
 
+The area trainer picker uses the Pokédex’s [location and team data](https://github.com/JwowSquared/Radical-Red-Pokedex/blob/488a091/data.js). The importer keeps Normal and Hardcore teams separate. It resolves scaling levels at the same stage cap as the guided fights.
+
 Trade requests for both modes come from [Nuzlocke Atlas’s Radical Red 4.1 trade list](https://nuzlockeatlas.com/radical-red/gifts-and-statics/) and the [community’s Route 2 Chillet record](https://www.reddit.com/r/pokemonradicalred/comments/1bm5vwc/known_locations_for_pok%C3%A9mon_added_in_41_so_far/).
 
 ### What to know
@@ -32,6 +34,7 @@ Trade requests for both modes come from [Nuzlocke Atlas’s Radical Red 4.1 trad
 1. Add an entry to `src/games.ts` with a `hack` field. Modes with different teams or caps are separate games that share a hack `id`. IDs are permanent once a run uses them.
 2. Write an importer like `tools/radical-red.mjs`. Read downloads as data and never run them. It writes:
    - `data/games/<game>/encounters.json` and `trainers.json`, as for any game. For each Trade encounter, add the matching request to [`data/trades.json`](../data/README.md).
+   - `area-trainers.json` maps encounter areas to lists of guided fight keys or `[trainer name, [[species, level], …]]` rows. Register the tables in `src/area-trainers.ts`.
    - `sets.json`, one row per Pokémon: `[moves, ability, item, battle forme, nature, IVs, EVs]`, leaving off empty ends.
    - `caps.json`, the level cap at each fight, if the hack sets its own.
    - `data/hacks/<id>.json`, with its moves, items and Pokémon. Forms are named `Vulpix (Alolan)`.

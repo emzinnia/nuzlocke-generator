@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.147",
+    notes: [
+      "Log fight now lists trainers from the selected area. Pick one to see their Pokémon and levels, or choose Other trainer to enter a name.",
+    ],
+  },
+  {
     version: "2.0.0-beta.146",
     notes: [
       "See which Pokémon to give for each in-game trade in the timeline, on the Areas map and when logging a catch.",

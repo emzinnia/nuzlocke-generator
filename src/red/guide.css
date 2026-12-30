@@ -318,6 +318,23 @@ span:has(> .trade-request) {
 #event-dialog form > label {
   margin-top: 14px;
 }
+#area-trainer {
+  width: 100%;
+  min-height: var(--control-height);
+  height: auto;
+  padding-block: 6px;
+}
+#area-trainer,
+#area-trainer option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#area-trainer-field:not([hidden]) ~ #versus {
+  margin-top: 12px;
+}
+#area-trainer-field:not([hidden]) ~ #versus strong {
+  overflow-wrap: anywhere;
+}
 #event-dialog legend {
   font-size: 12px;
   color: var(--muted);

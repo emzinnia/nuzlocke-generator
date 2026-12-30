@@ -13,6 +13,32 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const guide = await client.guide(run.id);
+  const route = guide.steps.find((s) => s.step === "Route 7");
+  const area = async () => (await client.areas(run.id, { gifts: false })).areas.find((a) => a.name === route.step);
+  assert.deepEqual((await area()).trainers, route.trainers);
+  assert.ok(!("trainers" in guide.steps.find((s) => s.step === "Starter")));
+  const mikey = route.trainers.find((t) => t.name === "Youngster Mikey");
+  assert.deepEqual(mikey.team, [{ species: "Dwebble", level: 30 }, { species: "Simisage", level: 30 }]);
+  const entry = { kind: "win", step: route.step, opponent: mikey.name, deaths: [] };
+  const { run: after } = await client.command(run, { action: "log", entry });
+  assert.equal(after.journal.at(-1).opponent, mikey.name);
+  assert.equal((await area()).state, "open");
+  const city = guide.steps.find((s) => s.step === "Striaton City");
+  const leader = city.trainers.find((t) => t.fight === "Cilan");
+  await client.command(after, { action: "log", entry: { ...entry, step: city.step, opponent: leader.name } });
+  const current = await client.guide(run.id);
+  assert.equal(current.next, guide.next);
+  assert.deepEqual(current.earned, []);
+  for (const step of [route.step, city.step, leader.fight])
+    assert.equal(current.steps.find((s) => s.step === step).complete, false);
+  const { run: custom } = await client.create({ game: "black", customGame: { name: "Hack", gen: 5 } });
+  assert.ok((await client.areas(custom.id)).areas.every((a) => !a.trainers));
+});
+
 test("guide and areas show what to give without changing trade levels or requiring a roster match", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });

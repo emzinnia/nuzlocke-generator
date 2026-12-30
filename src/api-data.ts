@@ -21,6 +21,7 @@ import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import { mapOf, mapsFor } from "./area-map.ts";
 import { areaCounts, areasFor } from "./areas.ts";
+import { trainersAt } from "./area-trainers.ts";
 import { checkpointsFor } from "./checkpoints.ts";
 import { customTypes } from "./custom-types.ts";
 import { QueryError, searchRoster } from "./search.ts";
@@ -127,12 +128,15 @@ export function areas(run: Run, input: unknown = {}) {
   const { gifts = true } = input;
   if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
   const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
-  const offers = gifts && isGuided(run) ? journeyFor(run.game).trades : undefined;
+  const journey = isGuided(run) ? journeyFor(run.game) : undefined;
+  const starter = journey && progress(journey, run.journal ?? []).starter;
   // Where each area is drawn, unless it has no fixed spot.
   const areas = list.map((a) => {
     const map = mapOf(run.game, a.name);
-    const trades = !a.custom && offers?.[a.name];
-    return { ...a, ...(map && { map }), ...(trades && { trades: structuredClone(trades) }) };
+    const trades = gifts && !a.custom && journey?.trades[a.name];
+    const trainers = journey && !a.custom ? trainersAt(run.game, a.name, starter) : [];
+    return { ...a, ...(map && { map }), ...(trades && { trades: structuredClone(trades) }),
+      ...(trainers.length && { trainers }) };
   });
   return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run.game)), areas };
 }
@@ -182,6 +186,7 @@ export function guide(run: Run) {
       const { chapter, optional, fork, path } = stops.get(step)!;
       const group = journey.groupOf.get(step)!;
       const options = variants(journey, step);
+      const trainers = trainersAt(run.game, step, preview);
       return {
         step,
         complete: done.has(step),
@@ -192,6 +197,7 @@ export function guide(run: Run) {
         ...(fork !== undefined && { fork, ...(path !== undefined && { path }) }),
         ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
         encounters: journey.encounters[step],
+        ...(trainers.length && { trainers }),
         ...(journey.trades[step] && { trades: journey.trades[step] }),
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
         ...(options.length && {

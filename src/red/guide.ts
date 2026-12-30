@@ -1,4 +1,5 @@
 import { askCatch, catchPrompt, type CatchProfile } from "../catch-dialog.ts";
+import { trainersAt } from "../area-trainers.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
@@ -67,6 +68,7 @@ export function journeyGuide(
   const form = dialog.querySelector("form")!;
   const input = get<HTMLInputElement>("event-note");
   const opponent = get<HTMLInputElement>("opponent");
+  const trainer = get<HTMLSelectElement>("area-trainer");
   const fight = get<HTMLButtonElement>("fight");
   const skip = get<HTMLButtonElement>("skip");
   const toggle = get<HTMLButtonElement>("analysis");
@@ -339,34 +341,65 @@ export function journeyGuide(
     }
   }
 
-  function editFight() {
-    form.reset();
-    get("event-error").textContent = "";
-    const at = step;
-    const opponentName = journey.fights[at] && !done.has(at) ? at : "";
-    const featured = !!opponentName;
-    get("versus").hidden = !featured;
-    get("opponent-field").hidden = featured;
-    opponent.required = !featured;
-    const [name, place] = opponentName.split(" · ");
+  function previewFight(name: string, place: string, enemies: { species: string; level: number }[], story?: string) {
+    get("versus").hidden = !enemies.length;
     get("versus-name").textContent = name;
-    const badge = awardAt(journey, opponentName);
-    get("versus-badge").textContent = badge ? awardName(badge) : (place ?? "");
-    const face = featured ? trainerSprite(run.game, at) : undefined;
+    get("versus-badge").textContent = place;
+    const face = story ? trainerSprite(run.game, story) : undefined;
     get("versus-portrait").replaceChildren(...(face ? [face] : []));
-    const enemies = featured ? party(at).team : [];
     get("versus-team").replaceChildren(
       ...enemies.map((m) => {
         const item = document.createElement("div");
         item.role = "listitem";
         const image = sprite(m.species);
         image.alt = m.species;
+        image.title = m.species;
         const level = text("small", String(m.level));
         level.prepend(text("span", "Lv. "));
         item.append(image, level);
         return item;
       }),
     );
+  }
+
+  function editFight() {
+    form.reset();
+    get("event-error").textContent = "";
+    const at = step;
+    const featured = !!journey.fights[at] && !done.has(at);
+    const choices = trainersAt(run.game, at, starter);
+    trainer.replaceChildren();
+    get("area-trainer-field").hidden = !choices.length;
+    trainer.disabled = !choices.length;
+    trainer.required = choices.length > 0;
+    if (choices.length) {
+      const prompt = new Option(`Choose a trainer · ${at}`, "", true, true);
+      prompt.disabled = true;
+      prompt.hidden = true;
+      trainer.add(prompt);
+      for (const { name } of choices) trainer.add(new Option(name, name));
+      trainer.add(new Option("Other trainer…", "other"));
+    }
+    get("opponent-label").textContent = choices.length ? "Trainer name" : "Opponent";
+    function showOpponent() {
+      const manual = !featured && (!choices.length || trainer.value === "other");
+      get("opponent-field").hidden = !manual;
+      opponent.disabled = !manual;
+      opponent.required = manual;
+      if (featured) {
+        const [name, place] = at.split(" · ");
+        const badge = awardAt(journey, at);
+        previewFight(name, badge ? awardName(badge) : (place ?? ""), party(at).team, at);
+      } else {
+        const picked = choices.find((t) => t.name === trainer.value);
+        previewFight(at, picked?.fight ? "Side fight" : "", picked?.team ?? [], picked?.fight);
+      }
+    }
+    trainer.onchange = () => {
+      showOpponent();
+      if (!opponent.disabled) opponent.focus();
+    };
+    showOpponent();
     const save = form.querySelector<HTMLButtonElement>("[type=submit]")!;
     const won = () => new FormData(form).get("outcome") === "win";
     const describe = () => (save.textContent = won() ? "Save win" : "Save loss");
@@ -433,8 +466,8 @@ export function journeyGuide(
     form.onsubmit = (event) => {
       event.preventDefault();
       const note = input.value.trim();
-      const name = featured ? opponentName : opponent.value.trim();
-      if (!name) return opponent.focus();
+      const name = featured ? at : opponent.disabled ? trainer.value : opponent.value.trim();
+      if (!name) return (opponent.disabled ? trainer : opponent).focus();
       const fallen = rows.filter(({ box }) => box.checked);
       const deaths = fallen.map(({ box }) => box.value);
       const causes = Object.fromEntries(
@@ -459,6 +492,7 @@ export function journeyGuide(
     dialog.showModal();
     form.scrollTop = 0;
     if (featured) form.querySelector<HTMLInputElement>("#outcome input")!.focus();
+    else if (choices.length) trainer.focus();
     else opponent.focus();
   }
   dialog.querySelector("button")!.onclick = () => dialog.close();

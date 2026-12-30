@@ -45,6 +45,19 @@ function checkEntry(game, name, level, max = 100) {
 for (const group of read("trades")) {
   for (const game of group.games) assert(Object.hasOwn(games, game), `Unknown trade game: ${game}`);
 }
+const localTrainers = read("generated/fight-areas");
+for (const game of Object.keys(localTrainers)) assert(Object.hasOwn(games, game), `Unknown fight game: ${game}`);
+const ordinary = {};
+for (const [titles, byArea] of Object.entries(read("generated/area-trainers"))) {
+  for (const game of titles.split(" ")) {
+    assert(Object.hasOwn(games, game) && !hackOf(game), `Unknown area trainer game: ${game}`);
+    const table = ordinary[game] ??= {};
+    for (const [area, rows] of Object.entries(byArea)) {
+      assert(!Object.hasOwn(table, area), `${game}: duplicate trainers at ${area}`);
+      table[area] = rows;
+    }
+  }
+}
 for (const game of Object.keys(games)) {
   const trainers = Object.entries(read(`games/${game}/trainers`));
   assert(trainers.length, `${game}: no trainers`);
@@ -61,6 +74,21 @@ for (const game of Object.keys(games)) {
   }
   const areas = read(`games/${game}/encounters`);
   assert(areas.Starter, `${game}: no starter`);
+  const local = hackOf(game) ? read(`games/${game}/area-trainers`) : localTrainers[game];
+  for (const [area, rows] of [...Object.entries(local), ...Object.entries(ordinary[game] ?? {})]) {
+    assert(Object.hasOwn(areas, area) && rows.length, `${game}: invalid trainer list for ${area}`);
+    for (const row of rows) {
+      if (typeof row === "string") {
+        assert(trainers.some(([step]) => step === row), `${game}: unknown fight ${row}`);
+        continue;
+      }
+      const [name, party, starter] = row;
+      assert(name && name.trim() === name && name.length <= 60 && !/[{}|[\]<>]|&\w+;/.test(name), `${game}: invalid trainer ${name}`);
+      assert(party.length >= 1 && party.length <= 6, `${game}: ${name} at ${area} has ${party.length} members`);
+      for (const [species, level] of party) checkEntry(game, species, level);
+      if (starter !== undefined) assert(Object.hasOwn(areas.Starter.Starter, starter), `${game}: unknown starter ${starter}`);
+    }
+  }
   const trades = tradesFor(game);
   for (const [area, offers] of Object.entries(trades)) {
     assert(areas[area]?.Trade, `${game}: no trades at ${area}`);

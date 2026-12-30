@@ -183,6 +183,15 @@ const learned = (mon) => (id) => {
   return name + " " + hidden[Math.floor((mon.IVs.reduce((sum, iv, i) => sum + (iv % 2) * 2 ** i, 0) * 15) / 63)];
 };
 const relative = Object.fromEntries(Object.entries(dex.scaledLevels).map(([k, v]) => [k, v]));
+const story = new Map(Object.entries(fights).flatMap(([step, ids]) =>
+  (typeof ids === "number" ? [ids] : Object.values(ids)).map((id) => [id, step])));
+const atLevel = (level, cap) => {
+  const value = level <= 100 ? level : cap + relative[level];
+  assert(value >= 1 && value <= 100, level);
+  return value;
+};
+const opponent = (name) => name.replaceAll("PkMnManiac", "Poké Maniac").replaceAll("PkMn", "Pokémon")
+  .replace(/^Swimmer[MF] /, "Swimmer ").replace(/^Pokemaniac /, "Poké Maniac ");
 const mega = (s, item) => (s.evolutions ?? []).find(([how, needs, to]) => how >= 250 && needs === item && battleOnly.test(ids.get(to)?.suffix));
 for (const [m, mode] of ["normal", "hardcore"].entries()) {
   const trainers = {},
@@ -196,8 +205,7 @@ for (const [m, mode] of ["normal", "hardcore"].entries()) {
       caps[name] = cap;
       return t[mode].map((mon) => {
         const s = ids.get(mon.species);
-        const level = mon.level <= 100 ? mon.level : cap + relative[mon.level];
-        assert(level >= 1 && level <= 100, name + " " + mon.level);
+        const level = atLevel(mon.level, cap);
         const item = mon.item ? itemOf(mon.item, s) : "";
         const to = mega(s, mon.item);
         const slots = s.abilities.map((a) => abilityOf(a, s));
@@ -218,10 +226,34 @@ for (const [m, mode] of ["normal", "hardcore"].entries()) {
     trainers[name] = pick("entry");
     sets[name] = pick("set");
   }
+  // Several rooms and stages can share one stop. Refer to a guided fight by
+  // its existing key, so its starter variants stay together.
+  const byArea = {};
+  for (const area of dex.areas) {
+    const place = areaOf(area.name);
+    if (!encounters[place]) continue;
+    for (const id of Object.values(area.trainers ?? {}).flat()) {
+      const rows = byArea[place] ??= [];
+      const step = story.get(id);
+      if (step) {
+        if (step.startsWith("Ghost · ")) continue;
+        if (!rows.includes(step)) rows.push(step);
+        continue;
+      }
+      const t = dex.trainers[id];
+      const cap = stages[t.cap].cap[m];
+      const team = t[mode].map(({ species, level }) => {
+        const mon = ids.get(species);
+        return [battleOnly.test(mon.suffix) ? mon.species : label(species), atLevel(level, cap)];
+      });
+      rows.push([opponent(t.name), team]);
+    }
+  }
   const dir = "data/games/radical-red" + (m ? "-hardcore" : "");
   mkdirSync(dir, { recursive: true });
   const save = (file, data) => writeFileSync(`${dir}/${file}.json`, "{\n" + Object.entries(data).map(([k, v]) => "  " + JSON.stringify(k) + ": " + JSON.stringify(v)).join(",\n") + "\n}\n");
   save("trainers", trainers);
+  save("area-trainers", byArea);
   save("sets", sets);
   save("encounters", encounters);
   save("caps", caps);

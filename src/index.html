@@ -688,12 +688,17 @@
     <dialog id="event-dialog" aria-labelledby="event-title">
       <form>
         <div class="bar"><h2 id="event-title">Log fight</h2><button class="close" type="button" aria-label="Close" data-tooltip></button></div>
+        <label id="area-trainer-field" hidden>Opponent
+          <select id="area-trainer" autocomplete="off"></select>
+        </label>
+        <label id="opponent-field"><span id="opponent-label">Opponent</span>
+          <input id="opponent" maxlength="60" autocomplete="off" placeholder="Who did you fight?" />
+        </label>
         <div id="versus">
           <div id="versus-portrait"></div>
           <div><strong id="versus-name"></strong><small id="versus-badge"></small></div>
-          <div id="versus-team" role="list" aria-label="Opposing team"></div>
+          <div id="versus-team" role="list" aria-label="Opposing team" aria-live="polite" aria-atomic="true"></div>
         </div>
-        <label id="opponent-field">Opponent<input id="opponent" maxlength="60" autocomplete="off" placeholder="Who did you fight?" /></label>
         <fieldset>
           <legend>Result</legend>
           <div id="outcome">

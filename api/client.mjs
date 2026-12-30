@@ -74,6 +74,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     command: (run, input, key = crypto.randomUUID()) =>
       request(path(paths.command, run.id), { ...input, revision: run.revision }, key),
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
+    // Area steps can include trainers[{ name, team, fight? }] for Log fight.
     // On steps with in-game trades, trades[received] says what to give.
     guide: (id) => request(path(paths.guide, id)),
     // The timeline's log: { markdown, entries }
@@ -96,7 +97,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       request(path(paths.controlStream, id), input, key),
     // IDs of the Pokémon matching a search such as "type:water level>=20".
     search: (id, query) => request(path(paths.search, id) + "?q=" + encodeURIComponent(query)),
-    // Encounter areas, trades (unless gifts is false) and what the run did in each.
+    // Encounter areas, trainers, trades (unless gifts is false) and what the run did in each.
     areas: (id, { gifts = true } = {}) => request(path(paths.areas, id) + "?gifts=" + gifts),
     // Badges and the run's own checkpoints.
     checkpoints: (id) => request(path(paths.checkpoints, id)),

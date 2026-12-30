@@ -360,6 +360,41 @@ const identity = (f) =>
 delete games.blue;
 delete games.green;
 const red = await readFile("data/games/red/trainers.json", "utf8");
+// A main fight often has only a name ("Misty") in the guide. Keep its original
+// location too, without changing any of the step names stored in saves.
+const byArea = {};
+async function indexFights(game, fights) {
+  const areas = Object.keys(JSON.parse(await readFile(`data/games/${game}/encounters.json`, "utf8")));
+  const lookup = {
+    "Professor Oak’s Laboratory": "Pallet Town", "Mt. Silver Cave": "Mt. Silver",
+    "Mt. Battle Area 1": "Mt. Battle", "Realgam Colosseum": "Realgam Tower",
+    "Paldea League": "Pokémon League", "Glaseado Gym": "Glaseado Mountain",
+    "Training grounds": "Jubilife Village",
+  };
+  if (game === "colosseum") lookup["Cipher Lab"] = "Shadow Pokémon Lab";
+  if (game === "violet") lookup["Naranja Academy"] = "Uva Academy";
+  if (["gold", "silver", "crystal", "heartgold", "soulsilver"].includes(game))
+    lookup["Cinnabar Gym"] = "Seafoam Islands";
+  const rows = byArea[game] = {};
+  for (const { label, location } of fights) {
+    if (/^(Titan |Totem |Rogue |Ultra Necrozma)/.test(label)) continue;
+    const place = lookup[location] ?? location;
+    const area = areas.find((name) => name === place ||
+      (/ (Gym|Stadium)$/.test(place) && name.replace(/ (City|Town|Island)$/, "") === place.replace(/ (Gym|Stadium)$/, "")));
+    if (area) (rows[area] ??= []).push(label);
+  }
+}
+// Red's hand-kept table uses a few shorter location names.
+const kanto = {
+  Misty: "Cerulean Gym", "Lt. Surge": "Vermilion Gym", Erika: "Celadon Gym", Koga: "Fuchsia Gym",
+  Blaine: "Cinnabar Gym", Giovanni: "Viridian Gym", "Rival · Lab": "Pallet Town",
+  "Rival · Cerulean": "Cerulean City", "Rival · Tower": "Pokémon Tower",
+};
+for (const game of ["red", "blue", "green"]) {
+  await indexFights(game, Object.keys(JSON.parse(red)).map((label) => ({
+    label, location: kanto[label] ?? label.split(" · ")[1]?.replace(/ rematch$/, ""),
+  })));
+}
 for (const game of ["blue", "green"]) {
   await mkdir("data/games/" + game, { recursive: true });
   await writeFile(`data/games/${game}/trainers.json`, red);
@@ -417,6 +452,7 @@ for (const [game, list] of Object.entries(games)) {
     for (const f of unique) out[f.label] = f;
   }
   const sorted = Object.values(out).sort((a, b) => peak(a) - peak(b));
+  await indexFights(game, sorted);
   await mkdir("data/games/" + game, { recursive: true });
   await writeFile(
     `data/games/${game}/trainers.json`,
@@ -445,4 +481,5 @@ for (const [game, list] of Object.entries(games)) {
   );
   console.log(game, sorted.length);
 }
+await writeFile("data/generated/fight-areas.json", table(Object.entries(byArea)));
 if (skipped.length) console.log("Skipped incomplete parties:\n" + skipped.join("\n"));
