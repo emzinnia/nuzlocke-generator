@@ -56,6 +56,20 @@ const choices = await editor.gameSaveBoxes(bytes);
 const preview = await editor.readGameSave(bytes, { boxes: { ...choices, 1: "own" } });
 ```
 
+The browser's [hidden stats preference](game-saves.md#hidden-stats) starts on. Set it before importing or change it later, including offline. Each browser remembers its choice across runs. No command or revision is needed.
+
+```js
+const editor = window.nuzlocke.v1;
+const previous = editor.showHiddenStats();
+editor.showHiddenStats(false);
+const { file } = await editor.readGameSave(bytes);
+const { run } = editor.importRun(file);
+const image = await editor.png();
+editor.showHiddenStats(previous);
+```
+
+When off, the editor hides IVs, EVs and friendship, including in rendered team images and custom card lines. Save matching, battle calculations, HTTP responses, run snapshots and data exports retain the values. For Generations I and II, the existing `"HP IV"`, `"HP EV"` and corresponding stat keys hold DVs and stat experience as decimal strings. The v1 reader also accepts `extraData.dvs` and `extraData.statExp` with `hp`, `attack`, `defense`, `speed` and `special`.
+
 To update a run from a newer save, read what changes and send the command it gives:
 
 ```js
@@ -1215,6 +1229,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await access()`, `await invite(role, label?, key?)`, `await revoke(shareId, key?)` | Owner only. List, create or revoke [invite links](#shared-runs) for the active run. `invite` also returns `url`, the link to send. Set `VITE_SHARE_ORIGIN` when guests reach this Mac by another address. |
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `catchPrompt(enabled?)` | Get or set the local **Ask for details on catch** boolean. Other values throw 422. |
+| `showHiddenStats(enabled?)` | Get or set **Show hidden stats** for this browser. Returns the current boolean (default `true`). Other values throw 422 without changing it. |
 | `learnedMoves({ member, from })` | Same move choices as HTTP for the open run, including offline. |
 | `catchAbilities({ species, form?, gender? })` | Same ability choices and default as HTTP, using the open run even while offline. |
 | `catchMoves({ species, level, form?, gender? })` | Same suggestions as HTTP, using the open run even while offline. |

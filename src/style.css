@@ -60,15 +60,15 @@ dialog {
 }
 #settings {
   width: min(400px, 100% - 32px);
+  max-height: calc(100dvh - 28px);
+  padding: var(--pad);
+  scroll-padding-top: 60px;
 }
 dialog::backdrop {
   background: var(--scrim);
 }
-#settings form {
-  padding: var(--pad);
-}
 #settings label {
-  margin: 0 0 24px;
+  margin: 0 0 18px;
 }
 #releases[open] {
   display: grid;

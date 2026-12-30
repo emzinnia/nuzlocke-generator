@@ -1263,6 +1263,10 @@ test("a save from the games converts over HTTP and imports", async (t) => {
   assert.equal(events.filter((e) => e.badge).length, 8);
   assert.ok(events.every((e) => e.note !== "Badge from your game save"));
   assert.equal((await client.readGameSave(bytes, { fileName: "ruby.sav" })).game, "ruby");
+  const yellow = gunzipSync(readFileSync(new URL("./game-saves/yellow.sav.gz", import.meta.url)));
+  const gameBoy = await client.importRun((await client.readGameSave(yellow)).file);
+  const pikachu = gameBoy.run.members[0].details;
+  assert.deepEqual([pikachu["HP IV"], pikachu["HP EV"], pikachu["HP Stat"]], ["0", "475", "24"]);
   for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
     await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));
   await assert.rejects(client.readGameSave(new Uint8Array(9)), (e) => e.status === 422);

@@ -859,6 +859,7 @@
         <div id="run-preview"></div>
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
+        <div id="run-stats-option"></div>
         <label hidden>Folder<select id="run-folder"></select></label>
         <fieldset id="champs-field" hidden>
           <legend>Who goes on</legend>
@@ -921,6 +922,7 @@
         <ul id="showdown-found" aria-live="polite"></ul>
         <label>Add the team to<select></select></label>
         <small hidden>A full party sends the rest to your first box.</small>
+        <p class="left-out" role="alert" hidden>Copying is blocked. To copy the full team by hand, turn on hidden stats in Settings.</p>
         <div class="form-actions">
           <button type="button" id="copy-showdown">Copy my party</button>
           <button class="primary" type="submit"></button>
@@ -997,6 +999,7 @@
           <button class="close" type="button" aria-label="Close" data-tooltip></button>
         </div>
         <ul id="v1-runs"></ul>
+        <div id="v1-stats-option"></div>
         <label hidden>Folder <select id="v1-folder"></select></label>
         <div class="form-actions">
           <button type="button">Cancel</button>
@@ -1111,6 +1114,7 @@
             </div>
             <small id="game-save-edition" hidden></small>
             <p id="game-save-error" role="alert"></p>
+            <div id="game-save-stats-option"></div>
             <div id="game-save-places">
               <div class="save-places-title"><strong>PC boxes</strong><label>Put every box in
                 <select id="game-save-all">
@@ -1422,6 +1426,10 @@
         <label class="catch-check">
           <input type="checkbox" id="catch-prompt">
           <span>Ask for details on catch<small>Review the nickname, level and suggested moves before adding a Pokémon on this device.</small></span>
+        </label>
+        <label class="catch-check">
+          <input type="checkbox" id="show-hidden-stats" name="showHiddenStats" aria-label="Show hidden stats" aria-describedby="hidden-stats-hint">
+          <span>Show hidden stats<small id="hidden-stats-hint">Show IVs, EVs and friendship for all runs on this device. These values stay in your saves even when hidden.</small></span>
         </label>
         <div class="form-actions">
           <button value="close">Close</button>

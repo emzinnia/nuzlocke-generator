@@ -1,4 +1,5 @@
 import { catchPrompt } from "./catch-dialog.ts";
+import { showHiddenStats } from "./hidden-stats.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
 import { find } from "./editor-dom.ts";
 import credits from "../data/credits.json";
@@ -11,12 +12,19 @@ export function editorDialogs() {
   decorateFlag(find<HTMLLabelElement>("#catch-shiny"), "shiny");
 
   const prompt = find<HTMLInputElement>("#catch-prompt");
+  const stats = find<HTMLInputElement>("#show-hidden-stats");
   find("#settings form").addEventListener("submit", (event) => {
-    if ((event.submitter as HTMLButtonElement)?.value === "save") catchPrompt(prompt.checked);
+    if ((event.submitter as HTMLButtonElement)?.value === "save") {
+      catchPrompt(prompt.checked);
+      showHiddenStats(stats.checked);
+    }
   });
   for (const id of ["settings", "credits"]) {
     find("#open-" + id).onclick = () => {
-      if (id === "settings") prompt.checked = catchPrompt();
+      if (id === "settings") {
+        prompt.checked = catchPrompt();
+        stats.checked = showHiddenStats();
+      }
       find("#menu").hidePopover();
       find("#menu-button").focus();
       find<HTMLDialogElement>("#" + id).showModal();

@@ -23,6 +23,14 @@ The reader recognizes the eleven replacement moves (including Scald in Brine’s
 
 Coverage is partial. Tests use a Platinum container with existing Gen IV records and separate checks of the replacement tables. A real patched save has yet to be verified.
 
+## Hidden stats
+
+**Show hidden stats** is on by default. Select a Pokémon and open **Stats** to see its IVs, EVs and friendship where available. Red through Crystal use DVs and stat experience. Both Special stats share a DV and stat experience in Gold, Silver and Crystal.
+
+Uncheck the box before importing to hide those numbers. The choice applies to all runs in this browser. You can change it in **Menu → Settings** or **Game → Connect game → Save file**. It also appears when importing a v1 or v2 backup that contains hidden stats. Canceling an import leaves your choice alone. If a save already matches the open run, use **Save preferences**.
+
+Your usual battle stats stay visible. Hidden values stay out of the Stats tab, Bulk edit, Battle analysis, team images and the v1 text preview. The editor still uses them to match Pokémon and calculate battles. Backups, data exports and shared runs keep the numbers, so other players can choose for themselves.
+
 ## What comes over
 
 Check the trainer, play time, badges and party at the top of the preview. Select a PC box to see every Pokémon inside, with nicknames, species and levels. You can still inspect boxes set to **Leave out**. The count at the top follows your choices.
@@ -68,7 +76,7 @@ Pokémon that aren't in the save are kept and listed. If one is in the party her
 
 `src/game-save.ts` reads the file with the original generator's parsers, kept in [`vendor/game-saves`](../vendor/game-saves/README.md), then uses the same conversion as [v1 saves](v1-saves.md). It corrects these from the save itself:
 
-- Trainer ID, money, play time and each Pokémon's DVs in generations I and II
+- Trainer ID, money, play time, DVs and stat experience in generations I and II
 - Badges, origin games and which game it is in generation III
 - Levels of boxed Pokémon in generations III and IV
 

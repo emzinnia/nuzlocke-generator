@@ -39,6 +39,16 @@
   display: grid;
   gap: 12px;
 }
+dialog .catch-check.hidden-stats {
+  margin-top: 14px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+dialog .hidden-stats input {
+  min-height: 0;
+  margin-top: 2px;
+  accent-color: var(--focus);
+}
 #game-save:not(.updating) .choices {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

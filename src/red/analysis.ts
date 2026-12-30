@@ -15,6 +15,7 @@ import { moveChoices, moveID } from "../move-catalog.ts";
 import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
 import { autocomplete, type Suggestion } from "../ui/autocomplete.ts";
 import { stats as summaryStats, type DetailKey } from "../profile.ts";
+import { showHiddenStats, statsVisibility } from "../hidden-stats.ts";
 import type { Run } from "../run.ts";
 import { releases } from "../releases.ts";
 import { called, el, factorText, formeName, hitPicker, hitText, icon, range, tag, title, type Hit } from "../battle/parts.ts";
@@ -593,8 +594,9 @@ export function analysisPanel(
       tera.holder.dataset.changed = String(!!tweak.tera);
 
       const trained = rules.gen > 1;
-      if (stats.dataset.trained !== String(trained)) {
-        stats.dataset.trained = String(trained);
+      const showTraining = trained && showHiddenStats();
+      if (stats.dataset.trained !== String(showTraining)) {
+        stats.dataset.trained = String(showTraining);
         // Match the summary screen without changing the calculator's stat order.
         const order = trained ? summaryStats : modernStats;
         stats.append(...order.map((name) => statRows[modernStats.indexOf(name)].line));
@@ -616,12 +618,13 @@ export function analysisPanel(
         current.textContent = name !== "HP" && now !== undefined && Number.isFinite(now) && now !== Number(stat.value) ? " → " + now : "";
         for (const [control, kind] of [[iv, "IV"], [ev, "EV"]] as const) {
           const used = self.model?.[kind === "IV" ? "ivs" : "evs"][modelKeys[name]];
-          set(control, self.details?.[`${name} Stat`] ? "" : String(used ?? ""));
+          set(control, !showTraining || self.details?.[`${name} Stat`] ? "" : String(used ?? ""));
           control.placeholder = "—";
           control.dataset.changed = String(tweak.details?.[`${name} ${kind}`] !== undefined);
         }
       }
       const hack = rules.hack && hackOf(rules.hack);
+      source.hidden = who === "opponents" && trained && !showTraining;
       if (who === "party")
         source.textContent = "Enter summary stats and max HP. Clear a value to restore it." + (trained ? "" : " Other stats are estimated from species and level.");
       else if (!trained) source.textContent = scout.story ? "Stats from the game." : "Stats estimated from species and level.";
@@ -1008,6 +1011,9 @@ export function analysisPanel(
     dialog.showModal();
     content.scrollTop = 0;
   }
+  statsVisibility.addEventListener("change", () => {
+    if (dialog.open) render();
+  });
   return { show, update };
 }
 const modelKeys = { HP: "hp", Atk: "atk", Def: "def", Spe: "spe", SpA: "spa", SpD: "spd" } as const;

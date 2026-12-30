@@ -1,6 +1,7 @@
 import "./v1-import.css";
 import "./game-save.css";
 import { savePreview } from "./save-preview.ts";
+import { hasHiddenStats, showHiddenStats, statsOption } from "./hidden-stats.ts";
 import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
@@ -12,7 +13,7 @@ import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
-import { isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
+import { games, isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
@@ -310,6 +311,9 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     ];
     get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
     get<HTMLElement>("#run-preview").replaceChildren(...(mode === "import" ? [savePreview(run!)] : []));
+    const option = get("#run-stats-option");
+    option.replaceChildren();
+    const stats = mode === "import" && run?.members.some(hasHiddenStats) && statsOption(option, games[run.game].gen);
     chosen.hidden = !starting;
     get("#champs-field").hidden = !next;
     if (next) champChoices(run!);
@@ -390,6 +394,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
             });
         const create = () => {
           if (!client().change(change)) return false;
+          if (stats) showHiddenStats(stats.input.checked);
           form.close();
           choose(change.id);
           if (runFolder.value) {

@@ -1,4 +1,5 @@
 import { command } from "./api.ts";
+import { isHiddenStat, showHiddenStats, statsVisibility } from "./hidden-stats.ts";
 import { artFor } from "./appearance.ts";
 import { choicesFor, Draft, groupsFor, heading, savedValue, type Column } from "./bulk-sheet.ts";
 import { bulkGrid } from "./bulk-grid.ts";
@@ -164,6 +165,7 @@ export function bulkDialog(client: () => Client, picker: HTMLElement, sheet: { a
       detail.append(memberLabel(m));
       if (changes) {
         for (const [key, raw] of Object.entries(changes.get(m.id)!) as [Column, string | number][]) {
+          if (!showHiddenStats() && isHiddenStat(key)) continue;
           const value = key === "slot" && typeof raw === "number" ? "party" : String(raw);
           const show = (raw: string) => choicesFor(draft.run, key)?.find(([id]) => id === raw)?.[1] ?? (raw || "—");
           const line = document.createElement("small");
@@ -244,16 +246,8 @@ export function bulkDialog(client: () => Client, picker: HTMLElement, sheet: { a
       save.click();
     }
   };
-  function open(id?: string, key: Column = "name") {
-    if (trigger.disabled || dialog.open) return;
-    draft = new Draft(run);
-    closing = undefined;
-    sort = sheet.active;
-    selected.clear();
-    search.value = document.querySelector<HTMLInputElement>("#roster-search input")!.value;
-    scope.replaceChildren(new Option("All locations", ""), new Option("Party", "party"),
-      ...run.boxes.map((box) => new Option(box.name, box.id)));
-    groups = groupsFor(run);
+  function showColumns() {
+    groups = groupsFor(draft.run, showHiddenStats());
     columns.replaceChildren(...groups.map((g) => new Option(g.name)));
     const seen = new Set<Column>();
     field.replaceChildren(...groups.map((g) => {
@@ -268,6 +262,22 @@ export function bulkDialog(client: () => Client, picker: HTMLElement, sheet: { a
     field.value = "level";
     filler();
     filter();
+  }
+  statsVisibility.addEventListener("change", () => {
+    if (!dialog.open || closing) return;
+    showColumns();
+    start();
+  });
+  function open(id?: string, key: Column = "name") {
+    if (trigger.disabled || dialog.open) return;
+    draft = new Draft(run);
+    closing = undefined;
+    sort = sheet.active;
+    selected.clear();
+    search.value = document.querySelector<HTMLInputElement>("#roster-search input")!.value;
+    scope.replaceChildren(new Option("All locations", ""), new Option("Party", "party"),
+      ...run.boxes.map((box) => new Option(box.name, box.id)));
+    showColumns();
     start();
     dialog.showModal();
     if (id && !matches.some((m) => m.id === id)) {

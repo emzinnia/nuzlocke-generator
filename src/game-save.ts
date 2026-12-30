@@ -83,26 +83,30 @@ function endNames(b: Uint8Array, format: Format) {
   if (end >= 0) b[at + end] = 0xff;
 }
 
-// Each of the first games' Pokémon has two bytes of DVs. HP's comes from the others' last bits.
+// Five big-endian stat experience values precede the two bytes of DVs.
 const boxStarts = [0x4000, 0x4462, 0x48c4, 0x4d26, 0x5188, 0x55ea, 0x6000, 0x6462, 0x68c4, 0x6d26, 0x7188, 0x75ea];
-function smallDVs(b: Uint8Array, format: Format, p: Record<string, unknown>) {
-  let first: number, second: number;
+function smallStats(b: Uint8Array, format: Format, p: Record<string, unknown>) {
+  let data: Uint8Array;
   if (format === "RBY") {
     // Its place in the party or box says where it's stored. The open box has a newer copy.
     const box = Number(/^PC (\d+)$/.exec(String(p.status))?.[1] ?? 0);
     const index = Number(p.position) / (box || 1) - 1;
     const start = !box ? 0x2f34 : (box - 1 === (b[0x284c] & 15) ? 0x30c0 : boxStarts[box - 1]) + 0x16;
-    const at = start + index * (box ? 33 : 44) + 0x1b;
-    [first, second] = [b[at], b[at + 1]];
+    const at = start + index * (box ? 33 : 44) + 0x11;
+    data = b.subarray(at, at + 12);
   } else {
     // The parser uses the Pokémon's own bytes as its ID.
-    const id = String(p.id);
-    [first, second] = [id.charCodeAt(0x15), id.charCodeAt(0x16)];
+    data = Uint8Array.from(String(p.id).slice(0x0b, 0x17), (c) => c.charCodeAt(0));
   }
-  if (!(first <= 255 && second <= 255)) return;
+  if (data.length !== 12) return;
+  const [first, second] = [data[10], data[11]];
   const [attack, defense, speed, special] = [first >> 4, first & 15, second >> 4, second & 15];
+  // HP comes from the other DVs' last bits. Both Special stats share one value.
   const hp = ((attack & 1) << 3) | ((defense & 1) << 2) | ((speed & 1) << 1) | (special & 1);
-  return { hp, attack, defense, speed, specialAttack: special, specialDefense: special };
+  return {
+    dvs: { hp, attack, defense, speed, special },
+    statExp: { hp: word(data, 0), attack: word(data, 2), defense: word(data, 4), speed: word(data, 6), special: word(data, 8) },
+  };
 }
 
 const kanto = ["Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"];
@@ -208,7 +212,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
         : undefined;
     return {
       ...p,
-      ...(small && { extraData: { ...extra, ivs: smallDVs(bytes, actual, p) } }),
+      ...(small && { extraData: { ...extra, ...smallStats(bytes, actual, p) } }),
       position,
       gameOfOrigin: origin(p),
       // They're the species' own, which v2 already knows.

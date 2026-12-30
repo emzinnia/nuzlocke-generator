@@ -29,6 +29,14 @@ export const firered = () => ({
 });
 const read = (state) => readV1(JSON.stringify(state));
 
+test("v1 Game Boy saves can supply DVs and stat experience with one Special", () => {
+  const extraData = { dvs: { hp: 4, special: 2 }, statExp: { hp: 0, special: 65535 } };
+  const { runs } = read({ game: { name: "Gold" }, pokemon: [{ species: "Fearow", status: "Team", extraData }] });
+  const { details } = runs[0].change.copy.members[0];
+  assert.deepEqual([details["HP IV"], details["SpA IV"], details["SpD IV"]], ["4", "2", "2"]);
+  assert.deepEqual([details["HP EV"], details["SpA EV"], details["SpD EV"]], ["0", "65535", "65535"]);
+});
+
 test("a v1 run keeps its party, boxes, details, log and progress", () => {
   const { runs, skipped } = read(firered());
   assert.deepEqual(skipped, []);

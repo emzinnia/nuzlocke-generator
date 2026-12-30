@@ -9,6 +9,7 @@ import { rosterGroups } from "./spreadsheet.ts";
 import { find } from "./editor-dom.ts";
 import { rosterController } from "./roster-controller.ts";
 import { editorDialogs } from "./editor-dialogs.ts";
+import { initHiddenStats, statsVisibility, visibleMember } from "./hidden-stats.ts";
 import { showConflict } from "./conflict-panel.ts";
 import { derived, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
@@ -74,6 +75,7 @@ find("#style-timeline").onclick = () => {
 };
 
 const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
+initHiddenStats();
 editorDialogs();
 
 const download = find<HTMLButtonElement>("#download");
@@ -227,6 +229,9 @@ function showInEditor(id: string) {
 
 let keepConflict: (() => void) | undefined;
 const changes = new EventTarget();
+statsVisibility.addEventListener("change", () => {
+  if (view) display(view);
+});
 function display(next: View) {
   // The panels stay hidden until their first real render, so nothing jumps into place.
   document.body.removeAttribute("data-loading");
@@ -268,13 +273,14 @@ function display(next: View) {
     level.max = String(schema?.maxLevel ?? maxLevel);
     const partner = links.of(view.run, member);
     profile.show(view.run, member, partner);
+    const displayed = visibleMember(member);
     for (const [key, input] of fields) {
-      const worked = schema && derived(schema, key, member.details);
+      const worked = schema && derived(schema, key, displayed.details);
       const value = worked !== undefined
         ? worked
         : key === "linkedTo" && partner
         ? partner.name
-        : String(fieldValue(view.run, member, key));
+        : String(fieldValue(view.run, displayed, key));
       if (input instanceof HTMLInputElement && input.type === "checkbox")
         input.checked = value === "1";
       else if (document.activeElement !== input && input.value !== value) input.value = value;

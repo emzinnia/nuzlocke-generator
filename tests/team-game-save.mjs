@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { gameFile, unovaSave } from "./gym-save.mjs";
@@ -73,6 +74,177 @@ test("the Gym save preview and timeline show Brycen’s party on import, offline
   await dialog.getByText("already matches the save").waitFor();
   assert.equal(await note.count(), 0);
   await submit("Cancel");
+});
+
+test("hidden stats default on, survive a hidden import and can be revealed without editing the run", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const dialog = p.locator("#game-save");
+  const choice = dialog.getByRole("checkbox", { name: "Show hidden stats", exact: true });
+  const open = async () => {
+    await p.locator("#save-file").setInputFiles(save("ruby"));
+    await dialog.waitFor();
+  };
+  const submit = async (name) => {
+    await dialog.getByRole("button", { name, exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await synced(p);
+  };
+  const pref = () => p.evaluate(() => window.nuzlocke.v1.showHiddenStats());
+  const snapshot = () => p.evaluate(() => window.nuzlocke.v1.get());
+  const field = (key) => p.locator(`#profile [name="${key}"]`);
+  await open();
+  assert.ok(await choice.isChecked());
+  await choice.uncheck();
+  await dialog.getByRole("combobox", { name: "Game", exact: true }).selectOption("Sapphire");
+  assert.equal(await choice.isChecked(), false);
+  await submit("Cancel");
+  assert.equal(await pref(), true);
+
+  await open();
+  await choice.uncheck();
+  await submit("Import");
+  await p.reload();
+  await synced(p);
+  await p.getByRole("tab", { name: "Stats", exact: true }).click();
+  assert.equal(await pref(), false);
+  assert.equal(await field("HP Stat").inputValue(), "209");
+  for (const key of ["HP IV", "Spe EV", "friendship"]) {
+    assert.ok(await field(key).isHidden());
+    assert.equal(await field(key).inputValue(), "");
+  }
+  const run = await snapshot();
+  const d = run.members[0].details;
+  assert.deepEqual([d["HP IV"], d["HP EV"], d.friendship], ["30", "49", "132"]);
+
+  // Matching still sees the IVs. A display change alone never writes to the run.
+  await open();
+  assert.equal(await choice.isChecked(), false);
+  await dialog.getByText("This run already matches the save.").waitFor();
+  assert.ok(await dialog.getByRole("button", { name: "Update" }).isDisabled());
+  const tab = await p.context().newPage();
+  await tab.goto(p.url());
+  await synced(tab);
+  await tab.evaluate(() => window.nuzlocke.v1.showHiddenStats(true));
+  await p.waitForFunction(() => document.querySelector("#game-save-stats-option input").checked);
+  assert.ok(await dialog.getByRole("button", { name: "Update" }).isDisabled());
+  await tab.close();
+  await p.evaluate(() => window.nuzlocke.v1.showHiddenStats(false));
+  assert.equal(await choice.isChecked(), false);
+  await choice.check();
+  await submit("Save preferences");
+  assert.equal(await field("HP IV").inputValue(), "30");
+  assert.equal(await field("HP EV").inputValue(), "49");
+  assert.equal(await field("friendship").inputValue(), "132");
+  assert.deepEqual(await snapshot(), run);
+
+  await p.locator("#menu-button").click();
+  await p.locator("#open-settings").click();
+  const settings = p.locator("#settings");
+  await settings.getByLabel("Show hidden stats").uncheck();
+  await settings.getByRole("button", { name: "Save" }).click();
+  assert.ok(await field("HP IV").isHidden());
+  const other = await f.page();
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), run.id);
+  await other.getByRole("tab", { name: "Stats", exact: true }).click();
+  assert.equal(await other.getByLabel("HP IV", { exact: true }).inputValue(), "30");
+
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  assert.equal(await p.evaluate(() => {
+    try { window.nuzlocke.v1.showHiddenStats("false"); } catch (error) { return error.status; }
+  }), 422);
+  assert.equal(await pref(), false);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.showHiddenStats(true)), true);
+  assert.ok(await field("HP IV").isVisible());
+  assert.deepEqual(await snapshot(), run);
+});
+
+test("hidden stat values stay out of bulk editing, analysis, image fields and the v1 text preview", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.showHiddenStats(false));
+  await p.locator("#save-file").setInputFiles(save("ruby"));
+  await p.locator("#game-save").getByRole("button", { name: "Import", exact: true }).click();
+  await synced(p);
+  await p.locator("#bulk-edit").click();
+  const fields = await p.locator("#bulk-field option").evaluateAll((options) => options.map((o) => o.value));
+  assert.ok(fields.includes("HP Stat"));
+  assert.ok(!fields.some((k) => k === "friendship" || / (IV|EV)$/.test(k)));
+  await p.keyboard.press("Escape");
+  await p.locator("#analysis").click();
+  const analysis = p.locator("#match-analysis");
+  await analysis.locator(".stat-table").first().waitFor();
+  assert.equal(await analysis.getByLabel("HP IV", { exact: true }).filter({ visible: true }).count(), 0);
+  const hp = analysis.getByLabel("Your HP stat");
+  assert.equal(await hp.inputValue(), "209");
+  await p.keyboard.press("Escape");
+
+  // A clipboard failure must not paste the hidden numbers into the editor.
+  await p.locator("#add-pokemon").click();
+  await p.locator("#open-showdown").click();
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(Error("denied")); });
+  await p.locator("#copy-showdown").click();
+  await p.locator("#showdown [role=alert]").waitFor();
+  assert.equal(await p.locator("#showdown textarea").inputValue(), "");
+  assert.match(await p.evaluate(() => window.nuzlocke.v1.writeTeam()), /IVs: 30 HP/);
+  await p.keyboard.press("Escape");
+
+  await p.locator("#menu-button").click();
+  await p.locator("#export-v1").click();
+  const out = p.locator("#v1-text");
+  await out.getByText(/Copies and downloads still include hidden stats/).waitFor();
+  assert.equal(await out.locator("textarea").inputValue(), "");
+  const [download] = await Promise.all([p.waitForEvent("download"), out.getByText("Download nuzlocke.json").click()]);
+  const saved = JSON.parse(readFileSync(await download.path(), "utf8"));
+  assert.equal(saved.pokemon[0].extraData.ivs.hp, 30);
+
+  // Compare the rendered PNGs, including a custom line that names the raw fields.
+  const images = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const render = async (include) => new Uint8Array(await (await api.png({
+      ...api.themes().current,
+      fields: ["nickname", "level", "Stat", ...(include ? ["IV", "EV", "friendship"] : [])],
+      detail: include ? "{HP IV}{friendship}" : "",
+    })).arrayBuffer());
+    const plain = await render(false);
+    const same = (bytes) => plain.length === bytes.length && plain.every((byte, i) => byte === bytes[i]);
+    const hidden = same(await render(true));
+    api.showHiddenStats(true);
+    return [hidden, same(await render(true))];
+  });
+  assert.deepEqual(images, [true, false]);
+});
+
+test("Game Boy imports label DVs and stat experience, and backups share the same local choice", async (t) => {
+  const p = await (await fixture(t)).page();
+  const input = p.locator("#save-file");
+  const dialog = p.locator("#game-save");
+  await input.setInputFiles(save("yellow"));
+  await dialog.getByText(/DVs and stat experience/).waitFor();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await synced(p);
+  await p.getByRole("tab", { name: "Stats", exact: true }).click();
+  assert.equal(await p.getByLabel("HP DV", { exact: true }).inputValue(), "0");
+  assert.equal(await p.getByLabel("HP Stat exp.", { exact: true }).inputValue(), "475");
+  const bytes = await p.evaluate(() => [...window.nuzlocke.v1.exportRun()]);
+  await input.setInputFiles({ name: "yellow.nuz", mimeType: "application/octet-stream", buffer: Buffer.from(bytes) });
+  const portable = p.getByRole("dialog", { name: "Import Nuzlocke" });
+  await portable.getByLabel("Show hidden stats").uncheck();
+  await portable.getByRole("button", { name: "Import" }).click();
+  await synced(p);
+  assert.ok(await p.getByLabel("HP DV", { exact: true }).isHidden());
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].details["HP EV"]), "475");
+
+  const text = await p.evaluate(async () => (await window.nuzlocke.v1.writeV1()).text);
+  await input.setInputFiles({ name: "nuzlocke.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  const v1 = p.locator("#v1-import");
+  const stats = v1.getByLabel("Show hidden stats");
+  assert.equal(await stats.isChecked(), false);
+  await stats.check();
+  await v1.getByRole("button", { name: "Import 1 run" }).click();
+  await synced(p);
+  assert.equal(await p.getByLabel("HP DV", { exact: true }).inputValue(), "0");
+  assert.equal(await p.getByLabel("HP Stat exp.", { exact: true }).inputValue(), "475");
 });
 
 test("a save from the game becomes a run, with each PC box where it's sent", async (t) => {
@@ -333,6 +505,7 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
     const api = window.nuzlocke.v1;
     const [a, b, c] = api.get().members;
     api.command({ action: "set", member: a.id, field: "level", value: 12 });
+    api.command({ action: "set", member: a.id, field: "HP EV", value: "0" });
     api.command({ action: "set", member: a.id, field: "move1", value: "Splash" });
     api.command({ action: "set", member: b.id, field: "name", value: "Mine" });
     api.command({ action: "remove", member: c.id });
@@ -359,22 +532,25 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
   await back.click();
   assert.equal(await dialog.evaluate((d) => d.scrollTop), 0);
   await p.setViewportSize({ width: 1280, height: 900 });
+  await dialog.getByLabel("Show hidden stats").uncheck();
   await dialog.getByRole("button", { name: "Update", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.showHiddenStats()), false);
   const read = (page) => page.evaluate((ids) => {
     const { members } = window.nuzlocke.v1.get();
-    return [members.length, members.find((m) => m.id === ids[0]).level, members.find((m) => m.id === ids[1]).name];
+    const first = members.find((m) => m.id === ids[0]);
+    return [members.length, first.level, first.details["HP EV"], members.find((m) => m.id === ids[1]).name];
   }, before.ids);
-  assert.deepEqual(await read(p), [before.count + 1, 60, "Mine"]);
+  assert.deepEqual(await read(p), [before.count + 1, 60, "49", "Mine"]);
   await p.locator("#undo").click();
   await synced(p);
-  assert.deepEqual(await read(p), [before.count, 12, "Mine"]);
+  assert.deepEqual(await read(p), [before.count, 12, "0", "Mine"]);
   await p.locator("#redo").click();
   await synced(p);
   await p.reload();
   await synced(p);
-  assert.deepEqual(await read(p), [before.count + 1, 60, "Mine"]);
+  assert.deepEqual(await read(p), [before.count + 1, 60, "49", "Mine"]);
   // Someone else on the server has it too.
   const id = await p.evaluate(() => window.nuzlocke.v1.get().id);
   await other.waitForFunction(({ id, ids }) => window.nuzlocke.v1.get(id).members.find((m) => m.id === ids[0]).level === 60, { id, ids: before.ids });
@@ -403,13 +579,17 @@ test("Renegade Platinum prompts for an edition and imports it consistently offli
   assert.equal(await select.inputValue(), "platinum");
   assert.match(await dialog.locator("#game-save-edition").innerText(), /Choose the edition/);
   assert.ok(await dialog.getByText("Renegade Platinum Complete", { exact: true }).count());
+  const stats = dialog.getByLabel("Show hidden stats");
+  await stats.uncheck();
   await select.selectOption("renegade-platinum-classic");
   await dialog.getByText("4 in party · 2 in boxes").waitFor();
+  assert.equal(await stats.isChecked(), false);
   assert.ok(await select.evaluate((el) => el.offsetWidth > 260));
   assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await p.waitForFunction(() => window.nuzlocke.v1.get().game === "renegade-platinum-classic");
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.showHiddenStats()), false);
   const result = await p.evaluate(async (b64) => {
     const api = window.nuzlocke.v1;
     const bytes = Uint8Array.from(atob(b64), (value) => value.charCodeAt(0));

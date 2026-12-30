@@ -2,6 +2,8 @@ import { createRun, type Change, type Create } from "./library.ts";
 import { savePreview } from "./save-preview.ts";
 import type { Run } from "./run.ts";
 import { readV1, type Converted } from "./v1-save.ts";
+import { hasHiddenStats, showHiddenStats, statsOption } from "./hidden-stats.ts";
+import { games } from "./games.ts";
 
 export type Host = {
   add: (change: Create) => unknown;
@@ -23,6 +25,11 @@ export function importV1(text: string, host: Host) {
   const { runs, skipped } = readV1(text);
   const dialog = document.querySelector<HTMLDialogElement>("#v1-import")!;
   const list = dialog.querySelector("#v1-runs")!;
+  const option = dialog.querySelector("#v1-stats-option")!;
+  option.replaceChildren();
+  const game = runs.length === 1 && runs[0].change.game;
+  const stats = runs.some(({ change }) => change.copy?.members.some(hasHiddenStats)) &&
+    statsOption(option, game ? games[game].gen : undefined);
   const folder = dialog.querySelector<HTMLSelectElement>("#v1-folder")!;
   const [cancel, submit] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
   const picks: [HTMLInputElement, Converted][] = [];
@@ -71,6 +78,7 @@ export function importV1(text: string, host: Host) {
       first ??= change.id;
       if (folder.value) host.folder.move(change.id, folder.value);
     }
+    if (first && stats) showHiddenStats(stats.input.checked);
     dialog.close();
     if (first) host.open(first);
   };

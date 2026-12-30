@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.163",
+    notes: [
+      "Choose whether to show IVs, EVs and friendship when you import or watch a save. They’re on by default. You can change this anytime in Settings without importing again.",
+      "Red through Crystal now show stat experience alongside DVs on the Stats tab.",
+    ],
+  },
+  {
     version: "2.0.0-beta.162",
     notes: [
       "Import a Renegade Platinum 1.3.0 save by choosing Complete or Classic under Game. Check the preview, then follow moves, catches and Gym teams from later saves in the same edition.",

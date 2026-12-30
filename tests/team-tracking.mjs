@@ -40,6 +40,10 @@ test("Game tracking reviews a cartridge dump, records a confirmed loss offline a
   await p.locator("#game-tab").click();
   await p.locator("#connect-game").click();
   const dialog = p.locator("#tracking");
+  const stats = dialog.getByRole("checkbox", { name: /Show hidden stats .*DVs and stat experience/ });
+  assert.ok(await stats.isChecked());
+  await stats.uncheck();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.showHiddenStats()), false);
   const [input] = await Promise.all([p.waitForEvent("filechooser"), dialog.getByText("Choose one save…").click()]);
   await input.setFiles({ name: "yellow.sav", mimeType: "application/octet-stream", buffer: bytes });
   await dialog.locator(".tracking-maps summary").click();

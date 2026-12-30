@@ -6,6 +6,7 @@ import { element, savePreview, totals } from "./save-preview.ts";
 import { sourceBoxes } from "./save-summary.ts";
 import { createRun } from "./library.ts";
 import { games, type Game } from "./games.ts";
+import { showHiddenStats, statsOption } from "./hidden-stats.ts";
 import { planUpdate, sameTrainer, updateChange, type SaveUpdate } from "./save-update.ts";
 import type { Run } from "./run.ts";
 import type { Converted } from "./v1-save.ts";
@@ -25,6 +26,8 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   let found: Converted | undefined;
   const memory = part("memory"), remember = part<HTMLInputElement>("remember");
   remember.checked = true;
+  const optionArea = part("stats-option");
+  const stats = statsOption(optionArea);
   let saved: Record<number, Place> = {};
   let edits: Record<number, Place> = {};
   const changedBoxes = () => Object.entries(edits).some(([box, place]) => place !== saved[Number(box)]);
@@ -67,8 +70,10 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   function actions() {
     // A box can already be in the right place, especially for fallen Pokémon.
     const unchanged = !!plan && !plan.parts;
-    submit.textContent = unchanged && shouldRemember() ? "Save box choices" : plan ? "Update" : "Import";
-    submit.disabled = !found || (unchanged && !shouldRemember());
+    const preference = stats.input.checked !== showHiddenStats();
+    const preferencesOnly = unchanged && (preference || shouldRemember());
+    submit.textContent = preferencesOnly ? (preference ? "Save preferences" : "Save box choices") : plan ? "Update" : "Import";
+    submit.disabled = !found || (unchanged && !preferencesOnly);
     memory.querySelector("small")!.hidden = changedBoxes() || !Object.values(saved).some((place) => place !== "Boxed");
   }
   function show() {
@@ -118,6 +123,8 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     // Switching paired versions keeps manual edits, never the other game's defaults.
     if (JSON.stringify(next?.boxes) !== JSON.stringify(save?.boxes)) edits = {};
     save = next;
+    optionArea.hidden = !save;
+    if (save) stats.describe(games[save.game].gen);
     saved = save ? gameSaveBoxes(save) : {};
     memory.hidden = !save?.trainerId;
     remember.disabled = memory.hidden;
@@ -151,7 +158,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     show();
   };
   game.onchange = () => open(game.value as Game);
-  remember.onchange = actions;
+  stats.input.onchange = remember.onchange = actions;
   all.onchange = () => {
     for (const { number } of save?.boxes ?? []) edits[number] = all.value as Place;
     for (const select of list.querySelectorAll("select")) select.value = all.value;
@@ -161,6 +168,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   host.folder.select(folder);
   cancel.onclick = dialog.querySelector<HTMLButtonElement>(".close")!.onclick = () => dialog.close();
   function finish() {
+    showHiddenStats(stats.input.checked);
     dialog.close();
     if (!save || !shouldRemember()) return;
     try {

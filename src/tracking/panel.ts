@@ -1,5 +1,6 @@
 import { liveSummary, methodPicker } from "./live-panel.ts";
 import { games, hackOf } from "../games.ts";
+import { showHiddenStats, statNames } from "../hidden-stats.ts";
 import { changePreview } from "../game-save-preview.ts";
 import { maxCause } from "../journey.ts";
 import { createRun } from "../library.ts";
@@ -65,9 +66,13 @@ export function trackingPanel(tracker: Tracker) {
   }
   function settings(s: State) {
     const section = element("div", "tracking-options");
+    const stats = statNames(games[tracker.current()!.run.game].gen);
+    const visibility = check("Show hidden stats (" + stats + ") on this device", showHiddenStats(), showHiddenStats);
+    visibility.querySelector("input")!.name = "showHiddenStats";
     section.append(
       check("Apply routine progress after the first review", s.options.automatic, (automatic) => api.configure({ automatic })),
       check("Review possible deaths", s.options.deaths !== "manual", (on) => api.configure({ deaths: on ? "review" : "manual" })),
+      visibility,
     );
     return section;
   }

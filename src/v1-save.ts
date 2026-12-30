@@ -127,8 +127,8 @@ const forms: Record<string, string> = {
 };
 const statSources = [
   ["Stat", ["stats", "currentStats"]],
-  ["IV", ["ivs", "IVs"]],
-  ["EV", ["evs", "EVs"]],
+  ["IV", ["ivs", "IVs", "dvs"]],
+  ["EV", ["evs", "EVs", "statExp"]],
 ] as const;
 const statNames = { HP: ["hp", "maxHp"], Atk: ["attack", "atk"], Def: ["defense", "def"], SpA: ["specialAttack", "spAtk", "spa", "special"], SpD: ["specialDefense", "spDef", "spd"], Spe: ["speed", "spe"] };
 
@@ -202,7 +202,8 @@ function readDetails(source: Source, choice: GameChoice, partner: (id: string) =
     const table = places.map((place) => read[place] ?? from[place]).find(isFields) ?? flat;
     if (!table) continue;
     for (const [stat, keys] of Object.entries(statNames)) {
-      const value = keys.map((key) => table[key]).find((v) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v)));
+      const names = stat === "SpD" && column !== "Stat" ? [...keys, "special"] : keys;
+      const value = names.map((key) => table[key]).find((v) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v)));
       if (value !== undefined) set(`${stat} ${column}` as DetailKey, value);
     }
   }

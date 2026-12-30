@@ -1,4 +1,5 @@
 import { catchPrompt } from "./catch-dialog.ts";
+import { showHiddenStats } from "./hidden-stats.ts";
 import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
@@ -273,6 +274,10 @@ export function editorApi({
     catchPrompt(enabled?: boolean) {
       if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);
       return catchPrompt(enabled);
+    },
+    showHiddenStats(enabled?: boolean) {
+      if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);
+      return showHiddenStats(enabled);
     },
     roster: () => structuredClone(roster(run())),
     spreadsheet(options?: unknown) {

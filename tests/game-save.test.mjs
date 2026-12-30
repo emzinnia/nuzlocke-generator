@@ -124,6 +124,23 @@ test("details the older parsers missed are read from the save", async () => {
   assert(red.copy.members.every((m) => m.name !== "NIDORAN"));
   assert.equal(member(red, "Charizard").details.type1, undefined);
 });
+test("Game Boy saves keep DVs and unsigned stat experience for the party and PC", async () => {
+  const stats = (m, col) => ["HP", "Atk", "Def", "Spe", "SpA", "SpD"].map((s) => m.details[s + " " + col]);
+  const yellow = (await openGameSave(file("yellow"))).read().change.copy.members;
+  assert.deepEqual(stats(yellow[0], "IV"), ["0", "10", "14", "14", "10", "10"]);
+  assert.deepEqual(stats(yellow[0], "EV"), ["475", "642", "470", "731", "430", "430"]);
+  assert.deepEqual(stats(yellow.find((m) => !m.slot), "EV"), Array(6).fill("0"));
+  const red = (await openGameSave(file("red"))).read().change.copy.members;
+  assert.deepEqual(stats(red[0], "EV"), Array(6).fill("65535"));
+
+  const gold = await openGameSave(file("gold"));
+  const { change } = gold.observe();
+  const members = decodeSave(encodeSave(createRun(change))).members;
+  assert.deepEqual(stats(members[0], "IV"), ["13", "13", "5", "6", "13", "13"]);
+  assert.deepEqual(stats(members[0], "EV"), ["4687", "63869", "57949", "4767", "42097", "42097"]);
+  assert.equal(members.at(-1).slot, 0);
+  assert.equal(members.at(-1).details["HP EV"], "6792");
+});
 test("the version can be chosen, or read from the file's name", async () => {
   assert.equal((await openGameSave(file("red"), { fileName: "Pokemon Blue.sav" })).game, "blue");
   assert.equal((await openGameSave(file("ruby"), { fileName: "sapphire.srm" })).game, "sapphire");

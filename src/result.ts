@@ -2,6 +2,7 @@ import { showTimeline, timelineImage, timelinePng } from "./themes/timeline.ts";
 import { find } from "./editor-dom.ts";
 import { displayMember } from "./game-schema.ts";
 import { classic, type Theme } from "./themes/theme.ts";
+import { showHiddenStats, visibleMember } from "./hidden-stats.ts";
 import { timelineDefaults } from "./themes/timeline-style.ts";
 import { themedPortrait } from "./themes/portrait.ts";
 import { partyMembers } from "./utils/pokemon.ts";
@@ -221,8 +222,8 @@ async function themedPng(run: Run, theme: Theme, duo?: Duo) {
 }
 
 function displayRun(run: Run) {
-  if (!run.strict) return run;
-  return { ...run, members: run.members.map((m) => (m.slot ? displayMember(run, m) : m)) };
+  if (!run.strict && showHiddenStats()) return run;
+  return { ...run, members: run.members.map((m) => visibleMember(m.slot ? displayMember(run, m) : m)) };
 }
 
 // The Soul Link layout needs a partner. Until there is one, or for a guest who

@@ -1,4 +1,5 @@
 import { artFor } from "./appearance.ts";
+import { hasHiddenStats, showHiddenStats } from "./hidden-stats.ts";
 import type { Run } from "./run.ts";
 import { maxRoster, openPartySlot, partyLimit, partyMembers } from "./utils/pokemon.ts";
 import type { Pasted } from "./showdown.ts";
@@ -16,6 +17,7 @@ export function showdownDialog(host: {
   const destination = dialog.querySelector("select")!;
   const spill = dialog.querySelector("small")!;
   const copy = dialog.querySelector<HTMLButtonElement>("#copy-showdown")!;
+  const error = dialog.querySelector<HTMLElement>("[role=alert]")!;
   const submit = dialog.querySelector<HTMLButtonElement>("[type=submit]")!;
   // The parser's tables load the first time someone opens this.
   let reader: typeof import("./showdown.ts") | undefined;
@@ -23,6 +25,7 @@ export function showdownDialog(host: {
   let runId = "";
 
   function refresh() {
+    error.hidden = true;
     const run = host.run();
     const result = reader?.readTeam(text.value, run) ?? { pokemon: [], skipped: [] };
     const room = maxRoster - run.members.length;
@@ -84,11 +87,17 @@ export function showdownDialog(host: {
   };
   copy.onclick = async () => {
     reader ??= await import("./showdown.ts");
-    const team = reader.writeTeam(partyMembers(host.run().members));
+    const party = partyMembers(host.run().members);
+    const team = reader.writeTeam(party);
+    error.hidden = true;
     try {
       await navigator.clipboard.writeText(team);
       copy.textContent = "Copied";
     } catch {
+      if (!showHiddenStats() && party.some(hasHiddenStats)) {
+        error.hidden = false;
+        return;
+      }
       // Without clipboard access, leave the text selected to copy by hand.
       text.value = team;
       refresh();

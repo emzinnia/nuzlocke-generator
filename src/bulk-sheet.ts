@@ -1,5 +1,6 @@
 import { bulkFields, bulkLevel, type BulkField, type BulkRow } from "./api-bulk.ts";
 import { schemaFor } from "./game-schema.ts";
+import { isHiddenStat } from "./hidden-stats.ts";
 import { flags, isDetail, labels, stats } from "./profile.ts";
 import { fieldValue, locationOf, type Member, type Run } from "./run.ts";
 import { memberById } from "./positions.ts";
@@ -9,7 +10,7 @@ export const heading = (key: Column) => isDetail(key) ? labels[key] :
   { name: "Nickname", species: "Species", level: "Level", slot: "Location" }[key];
 export const flag = (key: Column) => Object.hasOwn(flags, key);
 
-export function groupsFor(run: Run) {
+export function groupsFor(run: Run, showHidden = true) {
   const schema = schemaFor(run);
   const groups: [string, Column[]][] = [
     ["Basics", ["name", "species", "level", "slot", "gender", "shiny", "mvp", "hidden"]],
@@ -24,7 +25,7 @@ export function groupsFor(run: Run) {
   ];
   return groups.flatMap(([name, fields]) => {
     const keys = fields.filter((key) => !isDetail(key) ||
-      (bulkFields.includes(key) && (!schema || schema.fields.includes(key))));
+      ((showHidden || !isHiddenStat(key)) && bulkFields.includes(key) && (!schema || schema.fields.includes(key))));
     return keys.length ? [{ name, keys }] : [];
   });
 }

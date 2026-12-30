@@ -446,6 +446,15 @@
   text-align: center;
   padding-inline: 2px;
 }
+#profile[data-hide-stats] .stat-group {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.stats-hint {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
 #details #conflict {
   max-height: 40dvh;
   overflow: auto;

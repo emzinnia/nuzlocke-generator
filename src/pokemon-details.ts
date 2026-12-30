@@ -1,4 +1,5 @@
 import { derived, displayMember, schemaFor } from "./game-schema.ts";
+import { isHiddenStat, showHiddenStats } from "./hidden-stats.ts";
 import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
@@ -166,6 +167,10 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   }
 
   const tabs = document.createElement("div");
+  const statsHint = document.createElement("small");
+  statsHint.className = "stats-hint";
+  statsHint.textContent = "Hidden stats are off. You can turn them on in Settings.";
+  statsHint.hidden = true;
   tabs.role = "tablist";
   tabs.ariaLabel = "Pokémon information";
   root.append(tabs);
@@ -230,6 +235,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       panel.append(group);
     }
     if (section.title === "Battle") panel.append(moves.root);
+    if (section.title === "Stats") panel.append(statsHint);
     root.append(panel);
     return { tab, panel };
   });
@@ -244,13 +250,19 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
 
   function show(run: Run, member: Member, partner?: Member) {
     const schema = schemaFor(run);
-    if (root.dataset.strict !== schema?.game) {
+    const hidden = !showHiddenStats();
+    const early = !run.customGame && rosterGen(run) < 3;
+    if (root.dataset.strict !== schema?.game || root.hasAttribute("data-hide-stats") !== hidden ||
+        root.hasAttribute("data-early") !== early) {
+      root.toggleAttribute("data-hide-stats", hidden);
+      root.toggleAttribute("data-early", early);
+      statsHint.hidden = !hidden;
       if (schema) root.dataset.strict = schema.game;
       else delete root.dataset.strict;
       const shows = (key: string) => !schema || schema.fields.some((field) => field === key);
       gender.hidden = !shows("gender");
       const statLabel = (label: string) => {
-        if (!schema) return label;
+        if (!schema) return early ? label.replace("IV", "DV").replace("EV", "Stat exp.") : label;
         // The first two generations store one Special DV and one Special experience value.
         if (schema.gen === 1 || (schema.gen === 2 && /^SpA (IV|EV)$/.test(label)))
           label = label.replace("SpA", "Special");
@@ -258,13 +270,14 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
       };
       for (const [key, control] of controls) {
         const worked = !!schema && derived(schema, key) !== undefined;
-        control.parentElement!.hidden = key !== "species" && !shows(key) && !worked;
+        control.parentElement!.hidden = (hidden && isHiddenStat(key)) || (key !== "species" && !shows(key) && !worked);
         if (control.inputMode === "numeric") control.readOnly = worked;
         if (control.inputMode === "numeric") control.ariaLabel = statLabel(key);
       }
       for (const label of root.querySelectorAll<HTMLElement>("[data-stat-label]")) {
-        label.hidden = schema?.gen === 1 && label.dataset.statLabel === "SpD";
-        label.textContent = statLabel(label.dataset.statLabel!);
+        const name = label.dataset.statLabel!;
+        label.hidden = (schema?.gen === 1 && name === "SpD") || (hidden && (name === "IV" || name === "EV"));
+        label.textContent = statLabel(name);
       }
       types.hidden = halves.every(({ control }) => control.parentElement!.hidden);
       for (const row of root.querySelectorAll<HTMLElement>(".profile-row"))

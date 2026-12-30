@@ -2,20 +2,28 @@ import type { Run } from "./run.ts";
 import { importV1 } from "./v1-import.ts";
 import type { Host } from "./v1-import.ts";
 import { writeV1 } from "./v1-write.ts";
+import { hasHiddenStats, showHiddenStats, statsVisibility } from "./hidden-stats.ts";
 
 const dialog = document.querySelector<HTMLDialogElement>("#v1-text")!;
 const field = dialog.querySelector("textarea")!;
 const error = dialog.querySelector<HTMLElement>("[role=alert]")!;
 const [copy, submit] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
 
-function open(title: string, about: string, notes: string[], text: string, action: string, run: () => void) {
+function open(title: string, about: string, notes: string[], text: string, action: string, run: () => void, containsStats = false) {
   dialog.querySelector("h2")!.textContent = title;
-  dialog.querySelector("p")!.textContent = about;
+  function preview() {
+    field.hidden = containsStats && !showHiddenStats();
+    field.value = field.hidden ? "" : text;
+    dialog.querySelector("p")!.textContent = field.hidden
+      ? "This preview is hidden. Copies and downloads still include hidden stats."
+      : about;
+  }
+  preview();
+  if (containsStats) statsVisibility.addEventListener("change", preview);
   dialog.querySelector("ul")!.replaceChildren(
     ...notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })),
   );
   error.textContent = "";
-  field.value = text;
   field.readOnly = !!text;
   copy.hidden = !text;
   copy.textContent = "Copy";
@@ -31,7 +39,10 @@ function open(title: string, about: string, notes: string[], text: string, actio
     run();
   };
   // A whole run can be a lot of text to keep around.
-  dialog.onclose = () => (field.value = "");
+  dialog.onclose = () => {
+    statsVisibility.removeEventListener("change", preview);
+    field.value = "";
+  };
   dialog.showModal();
   field.scrollTop = 0;
   (text ? submit : field).focus();
@@ -44,6 +55,10 @@ export function exportV1(run: Run) {
       await navigator.clipboard.writeText(text);
       copy.textContent = "Copied";
     } catch {
+      if (field.hidden) {
+        error.textContent = "Copying is blocked here. Download the file instead.";
+        return;
+      }
       field.select();
       error.textContent = "Copying is blocked here. The text is selected, so copy it yourself.";
     }
@@ -63,6 +78,7 @@ export function exportV1(run: Run) {
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       dialog.close();
     },
+    run.members.some(hasHiddenStats),
   );
 }
 

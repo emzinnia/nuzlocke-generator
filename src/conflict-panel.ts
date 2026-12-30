@@ -1,4 +1,5 @@
 import { find } from "./editor-dom.ts";
+import { isHiddenStat, showHiddenStats } from "./hidden-stats.ts";
 import { moveBase, moveList } from "./moves.ts";
 import { boxDescription } from "./box.ts";
 import { canOrder } from "./roster-actions.ts";
@@ -119,7 +120,7 @@ export function showConflict(view: View, client: () => Client, reveal: () => voi
   } else if (edit && !("action" in edit)) {
     const current = view.confirmed.members.find((m) => m.id === edit.member)!;
     const label = (v: string | number) =>
-      edit.field === "slot" ? place(view.confirmed, v) : String(v);
+      edit.field === "slot" ? place(view.confirmed, v) : !showHiddenStats() && isHiddenStat(edit.field) ? "Hidden" : String(v);
     const taken = occupied(view.confirmed, edit);
     find("#conflict p").textContent =
       current.species +
