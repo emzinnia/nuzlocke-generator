@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.156",
+    notes: [
+      "Hosted apps can now preview game saves and possible deaths through the API without a routing error.",
+    ],
+  },
+  {
     version: "2.0.0-beta.155",
     notes: [
       "Connect a game from the Game tab to watch your emulator’s save or compare cartridge dumps from Red through White 2. Follow levels, evolutions, moves, catches and badges as you save.",

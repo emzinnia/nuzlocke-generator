@@ -80,6 +80,9 @@ export function apiMiddleware(
       if (!superuser(who)) throw new ApiError("OBS sources are only available locally.", 403);
     };
     const url = new URL(req.url, "http://localhost");
+    // The hosted /api/v1/:path* rewrite appends its capture to the query.
+    // Route from the pathname alone and keep strict validation of caller options.
+    if (hosted) url.searchParams.delete("path");
     const path = url.pathname.slice(prefix.length).replace(/\/$/, "");
     if (url.pathname !== prefix && !url.pathname.startsWith(prefix + "/"))
       throw new ApiError("Unknown API version.", 404);

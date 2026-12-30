@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocket } from "ws";
@@ -562,4 +563,27 @@ test("a Soul Link swaps view links between two owners", async (t) => {
     assert.equal((await client.access(run.id)).link, undefined);
   const fresh = await a.changeAccess(mine.id, { action: "link" });
   assert.equal((await c.changeAccess(other.id, joining(fresh.secret))).status, "accepted");
+});
+
+test("hosted tracking and save requests ignore the rewrite capture without trusting it as a run or option", async (t) => {
+  const { api, origin } = await fixture(t, true);
+  const owner = key();
+  const client = api(owner);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/yellow.sav.gz", import.meta.url)));
+  const { run } = await client.importRun((await client.readGameSave(bytes)).file);
+  async function track(path, as = owner, extra = "") {
+    const url = new URL("/api/v1/" + path, origin());
+    url.searchParams.set("path", "runs/ignored/track");
+    url.searchParams.set("boxes", JSON.stringify({ 12: "Dead" }));
+    if (extra) url.searchParams.set(extra, "1");
+    return fetch(url, { method: "POST", headers: { Authorization: "Bearer " + as, "Content-Type": "application/octet-stream" }, body: bytes });
+  }
+  const path = "runs/" + run.id + "/track";
+  const preview = await track(path);
+  assert.equal(preview.status, 200);
+  assert.equal((await preview.json()).candidates.length, 1);
+  assert.equal((await track(path, key())).status, 404);
+  assert.equal((await track(path, owner, "unknown")).status, 400);
+  assert.equal((await track("import/game")).status, 200);
+  assert.equal((await track("runs/" + run.id + "/save")).status, 200);
 });
