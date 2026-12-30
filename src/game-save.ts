@@ -1,4 +1,5 @@
 import { parseSave, levelFor } from "../vendor/game-saves/index.mjs";
+import { editionNote, platinumHacks, platinumMember } from "./hack-save.ts";
 import { dexNumber } from "./dex.ts";
 import { games, type Game } from "./games.ts";
 import { badgeNotes } from "./journey.ts";
@@ -22,7 +23,7 @@ const formats = {
   B2W2: ["black-2", "white-2"],
 } as const satisfies Record<string, readonly Game[]>;
 export type Format = keyof typeof formats;
-export const saveGames: Game[] = Object.values(formats).flat();
+export const saveGames: Game[] = [...Object.values(formats).flat(), ...platinumHacks];
 export const gymTeamNote = (leader: string) => `The timeline will show this party against ${leader}.`;
 const formatOf = (game: Game) => (Object.keys(formats) as Format[]).find((f) => (formats[f] as readonly Game[]).includes(game));
 
@@ -160,7 +161,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 
 export async function openGameSave(source: Uint8Array, { game, fileName = "" }: { game?: Game; fileName?: string } = {}): Promise<GameSave> {
   const bytes = trim(source);
-  const chosen = game && formatOf(game);
+  const platinum = game !== undefined && platinumHacks.includes(game);
+  const chosen = platinum ? "Platinum" : game && formatOf(game);
   if (game && !chosen) throw Error(games[game].name + " saves can’t be read yet. Red to White 2 can.");
   if (bytes.length < smallSave) throw Error("This file is too small to be a game save.");
   const small = bytes.length < 0x10000;
@@ -169,7 +171,14 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
   if (small !== (format === "RBY" || format === "GS" || format === "Crystal")) throw Error(`This file isn’t the right size for ${games[game!].name}.`);
   if (format && small) endNames(bytes, format);
   const all = Array.from({ length: 32 }, (_, i) => ({ key: i + 1, status: "PC " + (i + 1) }));
-  const found = await parseSave(bytes, format, fileName, all);
+  // The reader can force a format for damaged retail saves. Requiring a
+  // detected layout here prevents a manual hack choice from reinterpreting
+  // unrelated DS data. File names are never proof of a ROM hack or edition.
+  if (platinum && bytes.length !== 0x80000)
+    throw Error("Choose a 512 KiB Platinum save for this edition.");
+  const found = await parseSave(bytes, platinum ? undefined : format, platinum ? "" : fileName, all);
+  if (platinum && found.detectedSaveFormat !== "Platinum")
+    throw Error("This edition requires a Platinum save. Check the game and save file.");
   if (found.error) throw Error("This save couldn’t be read. " + (game ? `It may not be from ${games[game].name}.` : "If you know which game it’s from, choose it."));
   const actual = format ?? (found.detectedSaveFormat as Format);
   const options: readonly Game[] = formats[actual];
@@ -187,7 +196,8 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
   const likely = gen === 3 ? options.toSorted((a, b) => met(b) - met(a))[0] : detected;
   const from = game ?? named ?? likely ?? options[0];
 
-  const pokemon = found.pokemon.map((p, position) => {
+  const pokemon = found.pokemon.map((source, position) => {
+    const p = platinum ? platinumMember(from, source) : source;
     const species = String(p.species);
     const extra = isObject(p.extraData) ? p.extraData : {};
     const nickname = String(p.nickname ?? "");
@@ -271,6 +281,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
     }
     const victory = converted.change.copy?.journal?.find((e) => e.team);
     if (victory) converted.notes.unshift(gymTeamNote(victory.step));
+    if (actual === "Platinum") converted.notes.unshift(editionNote);
     if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
     return converted;
   }

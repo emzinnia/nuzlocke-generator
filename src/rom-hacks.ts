@@ -21,8 +21,8 @@ const radicalRed = {
 
 const renegade = {
   base: "Platinum", version: "1.3.0", by: "Drayano",
-  support: { encounters: "partial", timeline: "yes", analysis: "partial", strict: "partial", save: "no" },
-  notes: "Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
+  support: { encounters: "partial", timeline: "yes", analysis: "partial", strict: "partial", save: "partial" },
+  notes: "Choose the edition when importing a Platinum save. Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
 } as const;
 export const romHacks = {
   "radical-red": {

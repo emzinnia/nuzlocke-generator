@@ -13,6 +13,7 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
+import { platinumFixture } from "./platinum-fixture.mjs";
 import { unovaSave } from "./gym-save.mjs";
 
 test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
@@ -1212,6 +1213,30 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   assert.equal(run.members[0].species, "Pidgey");
   await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
   await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});
+
+test("Renegade Platinum imports, save comparisons and tracking agree on the selected edition", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = platinumFixture();
+  const stock = await client.readGameSave(bytes, { fileName: "Renegade Platinum.sav" });
+  assert.equal(stock.game, "platinum");
+  assert.match(stock.notes[0], /Choose the edition/);
+  for (const game of ["renegade-platinum", "renegade-platinum-classic"]) {
+    const found = await client.readGameSave(bytes, { game });
+    assert.deepEqual([found.game, found.party, found.boxed], [game, 4, 2]);
+    const { run } = await client.importRun(found.file);
+    assert.equal(run.game, game);
+    assert.equal((await client.readSaveUpdate(run.id, bytes)).command, undefined);
+    assert.equal((await client.readTrackedSave(run.id, bytes)).hasChanges, false);
+    const gym = platinumFixture(47);
+    const update = await client.readSaveUpdate(run.id, gym);
+    const tracked = await client.readTrackedSave(run.id, gym);
+    assert.equal(update.command.teams[0].team.length, 4);
+    assert.deepEqual(tracked.command.teams, update.command.teams);
+    await assert.rejects(client.readSaveUpdate(run.id, gym, { game: "platinum" }), (e) => e.status === 422);
+    await assert.rejects(client.readGameSave(unovaSave(), { game }), (e) => e.status === 422);
+    await assert.rejects(client.readTrackedSave(run.id, unovaSave()), (e) => e.status === 422);
+  }
 });
 
 test("a save from the games converts over HTTP and imports", async (t) => {

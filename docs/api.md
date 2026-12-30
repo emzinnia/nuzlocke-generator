@@ -45,6 +45,8 @@ const { run } = await api.importRun(file);
 
 `game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a [preview](#save-previews), a `file`, and `boxes` as `{number, count, names, members}`. Each source box keeps its first three species in `names` and all Pokémon in order in `members` with `name`, `species`, `level` and sprite `details`. Even skipped boxes appear here. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
+For a Renegade Platinum 1.3.0 save, call `await api.readGameSave(bytes, { game: "renegade-platinum" })` for Complete or use `"renegade-platinum-classic"` for Classic. The browser accepts the same options. Omit the key to read a Platinum save as stock Platinum. The filename cannot select a hack. The response includes a note about edition ambiguity. A different save layout returns 422. Both `readSaveUpdate` and tracking use the run's chosen edition. See [save limitations](game-saves.md#renegade-platinum).
+
 The import dialog remembers PC box choices in this browser. Both API readers still use `Boxed` for omitted choices. In the editor, pass the remembered choices explicitly or override any of them for just one read.
 
 ```js

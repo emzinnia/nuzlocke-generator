@@ -42,6 +42,17 @@
 #game-save:not(.updating) .choices {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#game-save-edition {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+@media (max-width: 600px) {
+  #game-save:has(#game-save-edition:not([hidden])) .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 #game-save-summary:not(:empty) {
   margin-bottom: 18px;
 }

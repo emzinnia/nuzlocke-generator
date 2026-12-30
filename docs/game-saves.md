@@ -11,8 +11,17 @@ Open **Menu → Import save…**, or **New Nuzlocke → Upload a save…**, and 
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen | A code in the save, then the version most Pokémon were met in |
 | Diamond, Pearl, Platinum, HeartGold, SoulSilver | The save's layout |
 | Black, White, Black 2, White 2 | The save's layout and version |
+| Renegade Platinum 1.3.0 | Choose Complete or Classic under Game after the reader recognizes Platinum |
 
-Paired versions can save alike. A game's name in the file name settles it, and you can change **Game** yourself. English saves are what this has been tested with. ROM hacks, Japanese Red and Green, and games after White 2 aren't supported.
+Paired versions can save alike. A game's name in the file name settles it, and you can change **Game** yourself. English saves are what this has been tested with. Japanese Red and Green and games after White 2 aren't supported. For ROM hacks, check **Save import** in the game list.
+
+### Renegade Platinum
+
+Use the normal in-game save. An English 512 KiB Platinum save and an emulator file with a short footer are supported. The layout does not identify the patch. The reader defaults to Platinum even if the filename mentions a hack. Select **Renegade Platinum Complete** or **Renegade Platinum Classic** to apply the edition to your preview. Check your party and PC boxes before importing.
+
+The reader recognizes the eleven replacement moves (including Scald in Brine’s slot), renamed items and the Galactic building. Pokémon caught in Platinum count as local. Other origins are preserved. The tracker uses the edition of the open run and checks for a Platinum layout on every read. A file with the same layout from the wrong edition cannot be distinguished. As with stock saves, a met level and place can match several encounter methods. Check time of day manually.
+
+Coverage is partial. Tests use a Platinum container with existing Gen IV records and separate checks of the replacement tables. A real patched save has yet to be verified.
 
 ## What comes over
 

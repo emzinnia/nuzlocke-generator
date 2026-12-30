@@ -6,6 +6,8 @@ The game and the tracker can follow different rules. A faint is evidence. You de
 
 ## Save file
 
+For [Renegade Platinum](game-saves.md#renegade-platinum), choose Complete or Classic in the run before connecting. Both use the Platinum layout. The tracker can reject a different save format but cannot detect which patch you played.
+
 1. For an emulator, save in the game. In desktop Chrome or Edge, choose **Choose save to watch** and pick the file the emulator writes. Keep the tab open. Background tabs can update more slowly.
 2. For a cartridge, copy the latest in-game save onto the computer. Use **Choose one save** each time you bring a dump over. This also works in browsers without a file watcher.
 3. Expand **PC boxes** to choose the destination for each occupied box. A box mapped to **Review as Dead** suggests losses for you to check. These choices are remembered on this device for that trainer.

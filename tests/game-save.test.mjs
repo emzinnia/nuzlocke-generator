@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crc16, gameFile, unovaSave } from "./gym-save.mjs";
+import { platinumFixture } from "./platinum-fixture.mjs";
+import { editionNote, platinumHacks, platinumMember } from "../src/hack-save.ts";
 import { openGameSave } from "../src/game-save.ts";
 import { dexNumber } from "../src/dex.ts";
 import { createRun } from "../src/library.ts";
@@ -155,4 +157,43 @@ test("footers are ignored, and other files are refused", async () => {
   for (const size of [0x8000, 0x20000, 0x80000]) for (const fill of [0, 255]) await assert.rejects(openGameSave(new Uint8Array(size).fill(fill)), Error, size + " " + fill);
   await assert.rejects(openGameSave(file("ruby"), { game: "red" }), /size/);
   await assert.rejects(openGameSave(file("ruby"), { game: "scarlet" }), /can’t be read yet/);
+});
+
+test("Renegade Platinum needs an explicit edition, checks the layout and keeps visitors and Gym parties", async () => {
+  const bytes = platinumFixture(47);
+  const original = bytes.slice();
+  const stock = await openGameSave(bytes, { fileName: "Renegade Platinum Classic.sav" });
+  assert.equal(stock.game, "platinum");
+  assert.ok(stock.read().notes.includes(editionNote));
+  for (const game of platinumHacks) {
+    const save = await openGameSave(Buffer.concat([bytes, Buffer.from("footer")]), { game });
+    const { change, notes } = save.read();
+    assert.ok(notes.includes(editionNote));
+    const run = decodeSave(encodeSave(createRun(change)));
+    assert.equal(run.game, game);
+    assert.equal(run.members.length, 6);
+    assert.deepEqual(run.members.map(m => m.details.origin).slice(0, 2), ["FireRed", "HeartGold"]);
+    assert.deepEqual(run.journal.find(e => e.step === "Roark").team.map(m => m.species), ["Mewtwo", "Onix", "Meganium", "Crobat"]);
+    assert.equal(save.read({ 1: "skip" }).change.copy.members.length, 4);
+    for (const other of [file("heartgold"), file("black"), file("ruby"), new Uint8Array(bytes.length)])
+      await assert.rejects(openGameSave(other, { game, fileName: "Platinum.sav" }), /Platinum/);
+  }
+  assert.deepEqual(bytes, original);
+  await assert.rejects(openGameSave(bytes, { game: "radical-red" }), /can’t be read/);
+});
+
+test("both Platinum patches map all eleven replaced moves before comparing a party", () => {
+  const moves = ["Horn Drill", "Submission", "Constrict", "Barrage", "Twister", "Luster Purge", "Mist Ball",
+    "Sand Tomb", "Volt Tackle", "Brine", "Lunar Dance", "Surf", "Unknown"];
+  const source = { gameOfOrigin: "Platinum", moves, item: "Loot Sack", met: "T.G. Eterna Bldg" };
+  for (const game of platinumHacks) {
+    const local = platinumMember(game, source);
+    assert.deepEqual(local.moves, ["Drill Run", "Play Rough", "Icicle Crash", "Draining Kiss", "Hurricane",
+      "Dazzling Gleam", "Disarming Voice", "Bulldoze", "Wild Charge", "Scald", "Moonblast", "Surf", "Unknown"]);
+    assert.equal(local.item, "Prism Scale");
+    assert.equal(local.met, "Team Galactic Eterna Building");
+    assert.equal(local.gameOfOrigin, game.endsWith("classic") ? "Renegade Platinum Classic" : "Renegade Platinum");
+    assert.equal(platinumMember(game, { gameOfOrigin: "Ruby" }).gameOfOrigin, "Ruby");
+    assert.equal(source.moves[9], "Brine");
+  }
 });

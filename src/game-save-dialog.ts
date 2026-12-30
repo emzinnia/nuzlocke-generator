@@ -1,3 +1,4 @@
+import { editionNote, platinumHacks } from "./hack-save.ts";
 import { openGameSave, saveGames, type GameSave, type Place } from "./game-save.ts";
 import { gameSaveBoxes } from "./game-save-boxes.ts";
 import { boxContents, changePreview } from "./game-save-preview.ts";
@@ -87,7 +88,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     title.parentElement!.hidden = updating;
     folder.parentElement!.hidden = updating || !host.folder.any();
     dialog.querySelector<HTMLElement>("#game-save-places")!.hidden = !save?.boxes.length;
-    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).map((note) => element("li", "save-note", note));
+    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).filter((n) => n !== editionNote).map((note) => element("li", "save-note", note));
     changes.hidden = !rows.length;
     review.hidden = !plan?.parts;
     part("counts").textContent = plan ? [
@@ -121,8 +122,11 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     memory.hidden = !save?.trainerId;
     remember.disabled = memory.hidden;
     memory.querySelector("span")!.textContent = "Remember box choices for " + (save?.trainer || "this trainer");
-    game.replaceChildren(...(save || choice ? [] : [option("", "Choose a game…")]), ...saveGames.map((id) => option(id, games[id].name)));
+    game.replaceChildren(...(save || choice ? [] : [option("", "Choose a game…")]), ...saveGames.map((id) => option(id, id === "renegade-platinum" ? "Renegade Platinum Complete" : games[id].name)));
     game.value = save?.game ?? choice ?? "";
+    const hint = part("edition");
+    hint.hidden = !save || (save.game !== "platinum" && !platinumHacks.includes(save.game));
+    hint.textContent = hint.hidden ? "" : editionNote;
     all.value = "";
     list.replaceChildren(
       ...(save ? sourceBoxes(save) : []).map(({ number, members }) => {

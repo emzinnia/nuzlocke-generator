@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.162",
+    notes: [
+      "Import a Renegade Platinum 1.3.0 save by choosing Complete or Classic under Game. Check the preview, then follow moves, catches and Gym teams from later saves in the same edition.",
+    ],
+  },
+  {
     version: "2.0.0-beta.161",
     notes: [
       "Connect mGBA directly from Game. Download your private, read-only script and follow your party, HP and badges in the original English GB, GBC and GBA games.",

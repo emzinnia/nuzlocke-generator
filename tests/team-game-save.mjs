@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { platinumFixture } from "./platinum-fixture.mjs";
 import { gameFile, unovaSave } from "./gym-save.mjs";
 
 const save = (name, as = name + ".sav") => ({
@@ -383,4 +384,44 @@ test("a newer save updates the open run, as one step to undo", async (t) => {
   await dialog.getByLabel("Title").fill("Second");
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await p.waitForFunction(() => window.nuzlocke.v1.get().title === "Second");
+});
+
+test("Renegade Platinum prompts for an edition and imports it consistently offline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  await p.setViewportSize({ width: 375, height: 800 });
+  const dialog = p.locator("#game-save");
+  // The first visit downloads the import dialog and parser in the service worker.
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 20000 });
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#save-file").setInputFiles({
+    name: "Renegade Platinum Classic.sav", mimeType: "application/octet-stream", buffer: Buffer.from(platinumFixture()),
+  });
+  const select = dialog.locator("#game-save-game");
+  await dialog.waitFor();
+  assert.equal(await select.inputValue(), "platinum");
+  assert.match(await dialog.locator("#game-save-edition").innerText(), /Choose the edition/);
+  assert.ok(await dialog.getByText("Renegade Platinum Complete", { exact: true }).count());
+  await select.selectOption("renegade-platinum-classic");
+  await dialog.getByText("4 in party · 2 in boxes").waitFor();
+  assert.ok(await select.evaluate((el) => el.offsetWidth > 260));
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await p.waitForFunction(() => window.nuzlocke.v1.get().game === "renegade-platinum-classic");
+  const result = await p.evaluate(async (b64) => {
+    const api = window.nuzlocke.v1;
+    const bytes = Uint8Array.from(atob(b64), (value) => value.charCodeAt(0));
+    const { game, preview } = await api.readGameSave(bytes, { game: api.get().game });
+    const update = await api.readSaveUpdate(bytes);
+    const review = await api.tracking.readSave(bytes);
+    return [game, preview.party.length, !!update.command, review.hasChanges, api.get().members.length];
+  }, Buffer.from(platinumFixture()).toString("base64"));
+  assert.deepEqual(result, ["renegade-platinum-classic", 4, false, false, 6]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().game), result[0]);
 });

@@ -13,6 +13,8 @@ The hack’s Pokémon and forms appear in Add Pokémon and the roster API even w
 
 ### Renegade Platinum
 
+[Save import and tracking](game-saves.md#renegade-platinum) support the two editions when chosen explicitly.
+
 Select **Complete** for the custom type and stat changes or **Classic** for the more traditional roster. In Complete, Charizard is Fire/Dragon and can have Levitate. In Classic, it’s Fire/Flying. Both editions add Fairy, replace Brine with Scald and let Haunter evolve into Gengar at level 36.
 
 - The route contains 81 locations plus the starter and 65 guided battles. Sections of a route and cave floors share an encounter. Change **Encounter method** for time, terrain and section. A percentage is the published chance per slot, before any dupes rule. Radar percentages apply to special slots. The min and max are area ranges, so confirm the level at capture. The rods have fixed levels 10, 25 and 50.
