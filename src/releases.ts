@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.185",
+    notes: [
+      "Open ROM hack support in the Game tab to check what your version can read from a save or emulator, which updates need review and what you can export.",
+      "Game files show their own coverage. A custom game never inherits the save reader of its base game.",
+    ],
+  },
+  {
     version: "2.0.0-beta.184",
     notes: [
       "Pair mGBA with an English Radical Red 4.1 run in Normal or Hardcore. The experimental reader checks the game layout and trainer, then shows your party, moves, held items and HP for review.",

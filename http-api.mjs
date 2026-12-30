@@ -4,6 +4,7 @@ import { actions, streamActions, ApiError, command, convertGame, convertV1, impo
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
+import { romHack } from "./src/rom-hack-support.ts";
 import { gameDefinition, previewDefinition } from "./src/game-definition.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
@@ -186,6 +187,7 @@ export function apiMiddleware(
       if (resource === "checkpoints") return reply(res, checkpoints(run()));
       if (resource === "stats") return reply(res, runStats(run()));
       if (resource === "run-report") return reply(res, runReport(run()));
+      if (resource === "rom-hack") return reply(res, romHack(run()));
       if (resource === "game-profile") return reply(res, gameProfile(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));
       if (resource === "csv") {

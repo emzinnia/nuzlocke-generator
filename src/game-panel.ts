@@ -1,3 +1,4 @@
+import { showHackSupport } from "./rom-hack-panel.ts";
 import { schemaFor, supportsStrict } from "./game-schema.ts";
 import { trainerPanel } from "./trainer-panel.ts";
 import { statsPanel } from "./stats-panel.ts";
@@ -235,8 +236,8 @@ export function gamePanel(client: () => Client) {
   }
   function show(next: Run) {
     const switched = run?.id !== next.id;
-    const updated =
-      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict || run.gameVersion !== next.gameVersion || run.game !== next.game;
+    const editionChanged = switched || run.gameVersion !== next.gameVersion || run.game !== next.game;
+    const updated = editionChanged || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict;
     run = next;
     if (switched) activate(tabs[0]);
     document.getElementById("strict-option")!.hidden = !supportsStrict(run);
@@ -266,15 +267,14 @@ export function gamePanel(client: () => Client) {
       : run.customGame
       ? name + " · " + rosterName(run.customGame.gen) + " roster"
       : [region, genName(gen), hack && "v" + hack.version + " by " + hack.by].filter(Boolean).join(" · ");
+    if (editionChanged) showHackSupport(run);
     const reference = document.getElementById("game-reference")!;
     const url = !run.customGame && hack?.reference;
     reference.hidden = !url;
     const link = reference.querySelector("a")!;
     link.hidden = !url;
-    if (url) {
-      reference.querySelector("span")!.textContent = hack.mode + " · " + hack.notes;
-      link.href = url;
-    } else link.removeAttribute("href");
+    if (url) link.href = url;
+    else link.removeAttribute("href");
     edit.textContent = definition ? "Game file…" : run.customGame ? "Edit custom game" : "+ Custom game";
   }
   return { show, roster: () => activate(tabs[0]) };

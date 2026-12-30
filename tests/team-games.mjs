@@ -606,3 +606,53 @@ test("a game file Pokédex stays pinned when Strict mode changes and when a new 
   await synced(p);
   assert.deepEqual(await inspect(), expected);
 });
+
+test("ROM hack support follows the edition on a phone and works offline with a game file", async t => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 700 });
+  const gameTab = p.locator("#game-tab");
+  const panel = p.locator("#hack-support");
+  const open = async () => {
+    await gameTab.click();
+    await panel.locator("summary").click();
+    await panel.locator("dl").waitFor();
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    return panel.innerText();
+  };
+  await gameTab.click();
+  assert.ok(await panel.isHidden());
+  const id = await p.evaluate(() => window.nuzlocke.v1.create({ game: "radical-red-hardcore", guided: true }).id);
+  await synced(p);
+  const red = await open();
+  assert.match(red, /Hardcore · v4\.1/);
+  assert.match(red, /25 PC boxes/);
+  assert.match(red, /Review each/);
+  assert.match(red, /mGBA 0\.10\.5/);
+  assert.deepEqual(await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const report = a.romHack();
+    report.saveInfo.formats.length = 0;
+    report.support.save = "yes";
+    return [a.romHack().saveInfo.formats, a.romHack().support.save];
+  }), [[".sav", ".srm"], "partial"]);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.create(a.previewGameDefinition(a.catalog().gameDefinitions.example).choice);
+  });
+  const file = await open();
+  assert.match(file, /Standard · v1\.0/);
+  assert.match(file, /Connect game → Layout/);
+  assert.doesNotMatch(file, /25 PC|mGBA|\.sav/);
+  assert.deepEqual(await p.evaluate(id => {
+    const a = window.nuzlocke.v1;
+    const report = a.romHack();
+    return [report.source, report.exports.definition, report.support.save, a.romHack(id).liveInfo.adapter];
+  }, id), ["game-file", true, "no", "radical-red-4.1"]);
+  await p.evaluate(() => window.nuzlocke.v1.open("red"));
+  await gameTab.click();
+  assert.ok(await panel.isHidden());
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.romHack()), null);
+});

@@ -14,6 +14,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
+import { romHack } from "./rom-hack-support.ts";
 import { gameDefinition, previewDefinition } from "./game-definition.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./api-data.ts";
 import type { locations } from "./locations.ts";
@@ -283,6 +284,7 @@ export function editorApi({
     runReport: () => runReport(run()),
     compareAttempts: (others = attemptSelection()) => compareAttempts(run(), attemptsLibrary(), { others }),
     attemptSelection,
+    romHack: (id = run().id) => structuredClone(romHack(lookup(id).run)),
     gameProfile(id = current()?.run.id) { return gameProfile(lookup(id).run); },
     previewGameProfile,
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),

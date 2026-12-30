@@ -1,3 +1,4 @@
+import { hackFor, supportLabels } from "./rom-hack-support.ts";
 import { definitionDialog } from "./definition-dialog.ts";
 import { controlColors } from "./utils/color.ts";
 import { searchKey } from "./utils/pokemon.ts";
@@ -10,7 +11,6 @@ import {
   hackOf,
   validCustomGame,
   sameGame,
-  describeGame,
   type Game,
   type Hack,
   type GameChoice,
@@ -53,10 +53,7 @@ function showSupport(button: HTMLButtonElement, hack: Hack) {
   const support = document.createElement("span");
   support.className = "hack-support";
   const statuses = [];
-  for (const [key, label] of [
-    ["encounters", "Encounters"], ["timeline", "Timeline"], ["analysis", "Battle analysis"],
-    ["strict", "Strict mode"], ["save", "Save import"],
-  ] as const) {
+  for (const [key, label] of supportLabels) {
     const value = hack.support[key];
     const status = document.createElement("span");
     status.dataset.support = value;
@@ -66,12 +63,17 @@ function showSupport(button: HTMLButtonElement, hack: Hack) {
     statuses.push(label + " " + (value === "no" ? "unavailable" : value === "yes" ? "supported" : "partial"));
   }
   const note = document.createElement("span");
-  note.textContent = hack.notes;
+  const reading = hack.saveInfo ? [
+    "Choose your edition for experimental save import.",
+    !hack.saveInfo.badges && "Set progress manually.",
+    hack.liveInfo && "Pair mGBA for the party only.",
+  ].filter(Boolean).join(" ") : "";
+  note.textContent = [hack.notes, reading].filter(Boolean).join(" ");
   note.className = "hack-notes";
   summary.append(title, support, note);
   button.classList.add("hack-option");
   button.ariaLabel = button.dataset.name!;
-  button.ariaDescription = [version.textContent, ...statuses, hack.notes].join(". ");
+  button.ariaDescription = [version.textContent, ...statuses, note.textContent].join(". ");
   button.replaceChildren(button.firstElementChild!, summary);
 }
 
@@ -191,16 +193,6 @@ export function gamePicker(
       choices.push({ game: entry.game, customGame: entry.customGame });
     }
     const genOf = (c: GameChoice) => c.customGame?.gen ?? games[c.game].gen;
-    const hackFor = (c: GameChoice): Hack | undefined => {
-      const def = c.customGame?.definition;
-      if (!def) return c.customGame ? undefined : hackOf(c.game);
-      return {
-        id: def.id, version: def.version, mode: def.mode ?? "Community", base: games[c.game].name,
-        by: def.by ?? "Community", notes: describeGame(c),
-        support: { encounters: def.steps.some((s) => "encounters" in s) ? "partial" : "no",
-          timeline: def.steps.length ? "partial" : "no", analysis: "partial", strict: def.dex ? "partial" : "no", save: "no" },
-      };
-    };
     // Hacks follow the original games in their own section, whichever way those are sorted.
     const groupOf = (c: GameChoice) => (hackFor(c) ? generations.length + 1 : genOf(c));
     const filtered = choices.filter((choice) => {

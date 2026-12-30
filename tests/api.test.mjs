@@ -1361,7 +1361,7 @@ test("Radical Red 4.1 previews over HTTP, preserves its mode and guards updates 
     assert.deepEqual(found.preview.checkpoints, []);
     assert.equal(catalog.games[game].hack.saveInfo.boxes, 25);
     assert.deepEqual(catalog.games[game].hack.liveInfo, {
-      emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic",
+      emulator: "mGBA", testedVersion: "0.10.5", adapter: "radical-red-4.1", language: "English", verified: "synthetic",
       tracking: "review", party: true, boxes: false, badges: false,
     });
     const { run: strict } = await client.create({ game, strict: true, guided: true });
@@ -2145,4 +2145,42 @@ test("the HTTP client supplies the offline GBA reader and only receives reviewed
   assert.deepEqual(await client.gameDefinition(run.id), definition);
   assert.deepEqual((await client.roster(run.id)).species[0].types, ["Water", "Ice"]);
   assert.deepEqual(await client.catchMoves(run.id, { species: "Mudkip", level: 5 }), ["Tackle", "Ice Beam"]);
+});
+
+test("ROM hack support is read-only and tied to the selected mode or game file", async t => {
+  const { client } = await fixture(t);
+  assert.equal(await client.romHack("red"), null);
+  const { games, gameDefinitions } = await client.catalog();
+  for (const [game, { hack }] of Object.entries(games)) {
+    if (!hack) continue;
+    const { run } = await client.create({ game, guided: true, title: "Private attempt", trainer: { id: "98765" } });
+    const info = await client.romHack(run.id);
+    assert.deepEqual([info.game, info.name, info.id, info.mode, info.version, info.source],
+      [game, games[game].name, hack.id, hack.mode, hack.version, "built-in"]);
+    assert.equal(info.manual, true);
+    assert.equal(info.saveStates, false);
+    assert.deepEqual(info.exports, { run: true, profile: true, definition: false, gameSave: false });
+    assert.deepEqual(info.support, hack.support);
+    assert.deepEqual(info.liveInfo, hack.liveInfo);
+    assert.deepEqual(info.saveInfo, hack.saveInfo);
+    const save = info.saveInfo;
+    assert.equal(save.verified, "synthetic");
+    assert.deepEqual([save.bytes, save.trailer, save.formats], game.startsWith("renegade-")
+      ? [524288, "footer", [".sav", ".dsv"]] : [131072, "clock", [".sav", ".srm"]]);
+    assert.doesNotMatch(JSON.stringify(info), /Private attempt|98765/);
+    assert.equal((await client.get(run.id)).revision, run.revision);
+  }
+  const simple = await client.create({ game: "emerald", customGame: { name: "Offline", gen: 3 } });
+  assert.equal(await client.romHack(simple.run.id), null);
+  for (const file of [gameDefinitions.example, gameDefinitions.dexExample]) {
+    const { choice } = await client.previewGameDefinition(file);
+    const { run } = await client.create(choice);
+    const info = await client.romHack(run.id);
+    assert.deepEqual([info.name, info.version, info.source, info.exports.definition],
+      [file.name, file.version, "game-file", true]);
+    assert.deepEqual([info.support.save, info.support.strict, info.saveInfo, info.liveInfo],
+      ["no", file.dex ? "partial" : "no", undefined, undefined]);
+    assert.ok(!("steps" in info));
+  }
+  await assert.rejects(client.romHack(crypto.randomUUID()), e => e.status === 404);
 });

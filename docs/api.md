@@ -179,6 +179,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /rom-reader.js | Standalone [local GBA reader](#local-gba-reader) module as JavaScript. `api.romReader()` returns its source text. |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
 | GET /runs/:id/type-chart | `api.runTypeChart(id)` returns `{gen, types, factors}` for this run, including [game file](#community-game-files) matchups. |
+| GET /runs/:id/rom-hack | [ROM hack support](#rom-hack-support) for this game and version, or `null`. |
 | GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
@@ -964,7 +965,7 @@ if (info?.adapter === "radical-red-4.1") {
 }
 ```
 
-For both modes, `liveInfo` gives `{ emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false }`. The session’s `live.preset` equals the adapter. Use `nuzlocke-radical-red-41.lua` with the correct game version. The reader checks two layout markers. HTTP 503 can also mean an incompatible build.
+For both modes, `liveInfo` gives `{ emulator: "mGBA", testedVersion: "0.10.5", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false }`. The session’s `live.preset` equals the adapter. Use `nuzlocke-radical-red-41.lua` with the correct game version. The reader checks two layout markers. HTTP 503 can also mean an incompatible build.
 
 The local packet is `{ game: "radical-red-4.1", count, data, trainerId }` with 1–6 records, 200 hex characters per record and an integer ID from 0 through 65535. Omit `badges`. `readMGBA` returns the chosen run’s game key in `frame.game` and `run`. Wrong adapters or trainer IDs give 409. Invalid, unmapped or all-egg parties give 422. The connected browser session requires review for every proposed edit and loss, even if automatic tracking is enabled. PC and badges are unknown. For a stateless review use `readLive({ frame })` in the browser or `api.readLive(run.id, { frame })` from the client. Omit `previous` and confirm possible losses manually.
 
@@ -1545,6 +1546,24 @@ console.log(result.rules.definition, result.matchups[0].deal[1].damage);
 The current browser run's `await editor.typeChart()` uses the same chart. Pass a generation number to get a standard chart. `editor.roster()` or `await api.roster(run.id)` includes supplied stats, types, local numbers, abilities, moves, level moves, evolutions and forms. The `moves` suggestions carry each move’s type. The complete raw data comes from `gameDefinition`. Catch suggestions, type reports, profiles, move offers, and analysis use the pinned data. In a custom Pokédex battle `rules.definition` gives the file ID and version and `approximation` explains the base mechanics. A missing run returns 404.
 
 Invalid schema versions, extra fields, duplicate stops, unknown locations, invalid levels or rates, and mismatched base games return 422. The normalized definition is limited to 1 MiB. A malformed HTTP body returns 400. A request over the 4 MiB transport limit returns 413. Reading a missing definition returns 404. A stale write returns 409. Custom games without a definition keep their existing behavior.
+
+## ROM hack support
+
+Use `GET /runs/:id/rom-hack`, `await client.romHack(id)` or the editor’s `window.nuzlocke.v1.romHack(id?)` to check the selected version. Omit the browser ID for the open run. A missing run returns 404. Standard and simple custom games return JSON `null`. A game file always gets its own support report, even if its base game has a reader.
+
+```js
+const { run: hardcore } = await client.create({ game: "radical-red-hardcore", guided: true });
+const coverage = await client.romHack(hardcore.id);
+console.log(coverage.name, coverage.mode, coverage.version);
+console.log(coverage.saveInfo.formats, coverage.saveInfo.boxes); // [".sav", ".srm"], 25
+console.log(coverage.liveInfo?.emulator, coverage.liveInfo?.testedVersion); // mGBA, 0.10.5
+console.log(coverage.exports.gameSave); // false
+```
+
+The response combines the coverage fields below with `game` (run’s game key), `name`, `source` (`"built-in"` or `"game-file"`), `manual`, `saveStates` and `exports` flags for `run`, `profile`, `definition` and `gameSave`. The last flag means writing back to the game. An absent `saveInfo` or `liveInfo` means no built-in reader of that kind. User-defined layouts are separate.
+
+- `saveInfo` lists the language, typical `formats` by extension, original size in `bytes` and optional trailer. A `"clock"` adds exactly `maxTrailer` bytes. A `"footer"` can add up to `maxTrailer`. The reader checks the file contents. `selection: "explicit"` requires a game choice. `party` and `badges` are booleans and `boxes` is the number of PC boxes. For repeated saves, `tracking: "review"` requires review. `"supported"` allows automatic routine progress after the initial review.
+- [`liveInfo`](#radical-red-in-mgba) describes the emulator, version tested, available fields and review requirement. For both reader types, `verified: "synthetic"` means test records were used. No private file data, pairing details or trainer data appear in this report.
 
 ## ROM hack coverage
 

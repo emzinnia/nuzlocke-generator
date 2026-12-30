@@ -34,6 +34,52 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+#hack-support {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#hack-support summary {
+  padding: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: inherit;
+}
+#hack-support summary:hover {
+  background: var(--hover);
+}
+#hack-support small {
+  display: block;
+  padding-left: 16px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+#hack-support dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0;
+  background: var(--subtle);
+  padding: 10px;
+  gap: 5px 8px;
+}
+#hack-support dd {
+  text-align: right;
+  font-weight: 600;
+  margin: 0;
+}
+#hack-support p {
+  margin: 10px;
+  color: var(--muted);
+}
+#hack-support strong {
+  display: block;
+  color: var(--text);
+}
 #game-reference {
   margin: 10px 0;
   color: var(--muted);

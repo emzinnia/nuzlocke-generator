@@ -10,10 +10,11 @@ export type Hack = {
   engine?: "radical-red";
   starterPair?: boolean;
   liveInfo?: {
-    emulator: "mGBA"; adapter: "radical-red-4.1"; language: "English"; verified: "synthetic";
+    emulator: "mGBA"; testedVersion: string; adapter: "radical-red-4.1"; language: "English"; verified: "synthetic";
     tracking: "review"; party: true; boxes: false; badges: false;
   };
   saveInfo?: {
+    formats: readonly string[]; trailer: "clock" | "footer"; party: true;
     language: string; bytes: number; maxTrailer: number; boxes: number; badges: boolean;
     selection: "explicit"; tracking: "review" | "supported"; verified: "synthetic";
   };
@@ -23,29 +24,36 @@ export type Hack = {
   notes: string;
 };
 
+const gbaSave = {
+  formats: [".sav", ".srm"], trailer: "clock", party: true, language: "English", bytes: 131072,
+  maxTrailer: 16, badges: false, selection: "explicit", tracking: "review", verified: "synthetic",
+} as const;
+
 const radicalRed = {
   base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red",
   engine: "radical-red",
-  liveInfo: { emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false },
-  saveInfo: { language: "English", bytes: 131072, maxTrailer: 16, boxes: 25, badges: false, selection: "explicit", tracking: "review", verified: "synthetic" },
+  liveInfo: { emulator: "mGBA", testedVersion: "0.10.5", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false },
+  saveInfo: { ...gbaSave, boxes: 25 },
   support: { encounters: "partial", timeline: "yes", analysis: "yes", strict: "yes", save: "partial" },
-  notes: "Raid dens are missing. Choose your rival’s team. Scaling opponents assume you’re at the level cap. Experimental save import reads the party and PC. Pair mGBA for the party only. Set badges manually.",
+  notes: "Raid dens are missing. Choose your rival’s team. Scaling opponents assume you’re at the level cap.",
 } as const;
 
 const renegade = {
   base: "Platinum", version: "1.3.0", by: "Drayano",
-  saveInfo: { language: "English", bytes: 524288, maxTrailer: 4095, boxes: 18, badges: true, selection: "explicit", tracking: "supported", verified: "synthetic" },
+  saveInfo: {
+    formats: [".sav", ".dsv"], trailer: "footer", party: true, language: "English", bytes: 524288,
+    maxTrailer: 4095, boxes: 18, badges: true, selection: "explicit", tracking: "supported", verified: "synthetic",
+  },
   support: { encounters: "partial", timeline: "yes", analysis: "partial", strict: "partial", save: "partial" },
-  notes: "Choose the edition when importing a Platinum save. Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
+  notes: "Platinum saves look alike. Check the edition. Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
 } as const;
 const odyssey = {
   base: "FireRed", version: "4.1.1", by: "PacoScarso_", id: "odyssey",
-  saveInfo: { language: "English", bytes: 131072, maxTrailer: 16, boxes: 14, badges: false, selection: "explicit", tracking: "review", verified: "synthetic" },
+  saveInfo: { ...gbaSave, boxes: 14 },
   starterPair: true, reference: "https://dexdb.io/odyssey/", typeColors: { Aether: "#328d94" },
   support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "partial", save: "partial" },
 } as const;
-const importNote = "Choose your mode for experimental save import. Set progress manually.";
-const odysseyNotes = importNote + " Boss moves and some levels are estimates. Uses the highest level for mixed teams where individual levels are unknown. Custom effects and damage are approximate.";
+const odysseyNotes = "Boss moves and some levels are estimates. Mixed teams use the highest known level when individual levels are missing. Custom effects and damage are approximate.";
 export const romHacks = {
   odyssey: {
     name: "Odyssey", gen: 4, region: "Talrega", sprite: "plusle", color: "#16796f",
@@ -53,7 +61,7 @@ export const romHacks = {
   },
   "odyssey-hard": {
     name: "Odyssey Hard", gen: 4, region: "Talrega", sprite: "mawile", color: "#993a51",
-    hack: { ...odyssey, mode: "Hard", notes: importNote + " Uses the documented Hard teams and stratum caps. Damage uses Gen IV mechanics. Custom effects and abilities are approximate." },
+    hack: { ...odyssey, mode: "Hard", notes: "Uses the documented Hard teams and stratum caps. Damage uses Gen IV mechanics. Custom effects and abilities are approximate." },
   },
   "odyssey-picnic": {
     name: "Odyssey Picnic", gen: 4, region: "Talrega", sprite: "minun", color: "#3971be",

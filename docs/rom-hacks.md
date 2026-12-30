@@ -8,6 +8,19 @@ For other hacks, [open or make a game file](game-definitions.md). Choose **Build
 
 For a save with documented, plain fixed-size records, see [custom party layouts](party-layouts.md). The **Save import** label in the picker describes built-in readers. To follow a live GBA party, [pair a custom mGBA window](party-layouts.md#follow-a-custom-gba-game). A community layout is a separate file and needs its own checks. English Radical Red 4.1 also has an experimental [built-in mGBA reader](tracking.md#radical-red-41) for Normal and Hardcore.
 
+## Check compatibility
+
+Open **Game → ROM hack support** to check the mode and revision in your current run. Manual tracking and a **.nuz** backup work for all of these. Export a game profile to share the setup and a game file to share a community definition. The readers below are experimental and use English in-game saves. Tests use synthetic records. No reader loads an emulator save state or writes a game save.
+
+| Version | File and PC | Later saves | Live preset |
+| --- | --- | --- | --- |
+| Radical Red 4.1 | 128 KiB .sav or .srm · 25 boxes | Review each update, manual badges | mGBA 0.10.5 · party only, review each change |
+| Odyssey 4.1.1 | 128 KiB .sav or .srm · 14 boxes | Review each update, manual stratum progress | None |
+| Renegade Platinum 1.3.0 | 512 KiB .sav or .dsv · 18 boxes | Badges and optional automatic progress after review | None |
+| Community game file | No built-in reader | Use a compatible custom layout | Custom layout only |
+
+The GBA files can include a 16-byte clock. A Platinum file can have a footer under 4 KiB. The catalog lists the tested fields for each version. The [run API](api.md#rom-hack-support) includes the same information for imported game files.
+
 ## Supported
 
 | Hack | Games | Covers |
