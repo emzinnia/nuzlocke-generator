@@ -1,0 +1,144 @@
+import { ApiError, object } from "../api-input.ts";
+import { familyRoot } from "../evolutions.ts";
+import { gameName, type Game } from "../games.ts";
+import { encounterStep, isGuided, journeyFor, progress, splitForm, validCause, type Entry } from "../journey.ts";
+import type { Create } from "../library.ts";
+import { validDetail, type Details } from "../profile.ts";
+import type { Run } from "../run.ts";
+import { isLevel, partyLimit, searchKey, validName } from "../utils/pokemon.ts";
+import { review, type Links, type Signal } from "./review.ts";
+
+// Only data that the game exposes. Keys identify individual Pokémon, not party positions.
+// Current HP, battle observations and source keys never go in a shared run.
+export type LiveMon = {
+  key: string; species: string; name?: string; level: number;
+  hp?: number; maxHp?: number; shiny?: boolean; item?: string; moves?: string[];
+  area?: string; metLevel?: number; dead?: boolean; cause?: string;
+};
+export type Frame = {
+  game?: Game; party: LiveMon[]; bench?: LiveMon[]; badges?: number | number[];
+  location?: string; opponent?: string; missed?: string[]; wipe?: boolean; time?: string;
+};
+const clean = (s: unknown, max = 80): s is string =>
+  typeof s === "string" && s.length > 0 && s.length <= max && s === s.trim() && !/[\u0000-\u001f]/.test(s);
+const small = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) < 10000;
+const invalid = (message: string): never => { throw new ApiError(message, 422); };
+
+export function validateFrame(run: Run, data: unknown): Frame {
+  object(data, ["game", "party", "bench", "location", "opponent", "badges", "missed", "wipe", "time"]);
+  if (data.game !== undefined && data.game !== run.game) invalid("This game doesn’t match " + gameName(run) + ".");
+  const { party, bench, location, opponent, badges, missed, wipe, time } = data;
+  if (!Array.isArray(party) || !party.length || party.length > partyLimit(run)) invalid("Waiting for a complete party that fits this run.");
+  if (bench !== undefined && (!Array.isArray(bench) || bench.length > 1024)) invalid("Invalid box list.");
+  if ((location !== undefined && !clean(location)) || (opponent !== undefined && !clean(opponent)) ||
+    (time !== undefined && (typeof time !== "string" || !/^\d{1,5}:[0-5]\d(:[0-5]\d)?$/.test(time))) ||
+    (wipe !== undefined && typeof wipe !== "boolean") ||
+    (missed !== undefined && (!Array.isArray(missed) || missed.length > 1024 || missed.some((v) => !clean(v)))))
+    invalid("Invalid live game details.");
+  if (badges !== undefined && (Array.isArray(badges)
+    ? badges.length > 32 || badges.some((b) => !small(b) || b < 1 || b > 32) || new Set(badges).size !== badges.length
+    : !small(badges) || Number(badges) > 32)) invalid("Invalid badge count or positions.");
+  const frame = data as Frame;
+  const keys = new Set<string>();
+  for (const m of [...frame.party, ...(frame.bench ?? [])]) {
+    object(m, ["key", "species", "name", "level", "hp", "maxHp", "shiny", "item", "moves", "area", "metLevel", "dead", "cause"]);
+    if (!clean(m.key, 128) || keys.has(m.key) || !validName(m.species) || !isLevel(m.level) ||
+      (m.name !== undefined && !validName(m.name)) || (m.hp !== undefined && (!small(m.hp) || !small(m.maxHp) || !m.maxHp || m.hp > m.maxHp)) ||
+      (m.maxHp !== undefined && m.hp === undefined) || (m.shiny !== undefined && typeof m.shiny !== "boolean") ||
+      (m.dead !== undefined && typeof m.dead !== "boolean") || (m.cause !== undefined && !validCause(m.cause)) ||
+      (m.item !== undefined && !validDetail("item", m.item)) || (m.area !== undefined && !validDetail("met", m.area)) ||
+      (m.metLevel !== undefined && !isLevel(m.metLevel)) ||
+      (m.moves !== undefined && (!Array.isArray(m.moves) || m.moves.length > 4 || m.moves.some((v) => !validDetail("move1", v)))))
+      invalid("Invalid or duplicate live Pokémon. Check identity, HP, level and details.");
+    keys.add(m.key);
+  }
+  return structuredClone(frame);
+}
+
+function catchAt(run: Run, m: LiveMon, id: string): Entry | undefined {
+  if (!isGuided(run) || !m.area || !m.metLevel) return;
+  const journey = journeyFor(run.game);
+  const { species, metLevel: level } = m;
+  const name = encounterStep(journey, { step: m.area, species, level });
+  const step = Object.keys(journey.encounters).find((s) => searchKey(s) === searchKey(name));
+  if (!step) return;
+  const root = familyRoot(species);
+  const found = Object.entries(journey.encounters[step]).flatMap(([method, list]) =>
+    Object.entries(list).filter(([s, levels]) => levels.includes(level) && familyRoot(splitForm(s).species) === root)
+      .map(([s]) => ({ method, species: s })));
+  const exact = found.find((x) => x.species === species);
+  const match = exact ?? (found.length === 1 ? found[0] : undefined);
+  return { id, step, kind: "catch", level, species: match?.species ?? species, method: match?.method ?? "Other" };
+}
+
+export function liveReview(run: Run, frame: Frame, links: Links, previous?: Frame) {
+  const signals: Signal[] = [];
+  const journal: Entry[] = [];
+  const old = new Map(previous?.party.map((m) => [m.key, m]));
+  const mons = [...frame.party, ...(frame.bench ?? [])];
+  const members = mons.map((m, i) => {
+    const id = crypto.randomUUID();
+    const { key, species, level, hp, maxHp } = m;
+    const before = old.get(key);
+    const dropped = hp === 0 && before?.hp !== undefined && before.hp > 0 && familyRoot(before.species) === familyRoot(species);
+    const reason = m.dead ? "Death reported by the game tracker" : dropped ? "Fainted · " + before!.hp + " → 0 HP" : hp === 0 ? "Observed at 0 HP" : undefined;
+    signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause });
+    const details: Details = {
+      ...(m.area && { met: m.area }), ...(m.metLevel && { metLevel: String(m.metLevel) }),
+      ...(m.item && { item: m.item }), ...(m.shiny && { shiny: "1" }),
+      ...Object.fromEntries((m.moves ?? []).map((v, n) => ["move" + (n + 1), v])),
+    };
+    const caught = catchAt(run, m, id);
+    if (caught) journal.push(caught);
+    return { id, name: m.name || species, species, level, slot: i < frame.party.length ? i + 1 : 0, details };
+  });
+  const journey = journeyFor(run.game);
+  const { awards } = progress(journey, run.journal ?? []);
+  const { badges } = frame;
+  if (isGuided(run)) {
+    for (const name of frame.missed ?? []) {
+      const step = Object.keys(journey.encounters).find((s) => s !== "Starter" && searchKey(s) === searchKey(name));
+      if (step) journal.push({ id: crypto.randomUUID(), kind: "miss", step });
+    }
+    if (badges !== undefined) awards.forEach(({ earned, step }, i) => {
+      if (!earned && (Array.isArray(badges) ? badges.includes(i + 1) : i < badges))
+        journal.push({ id: crypto.randomUUID(), kind: "win", step, deaths: [] });
+    });
+  }
+  const change: Create = {
+    action: "create", id: crypto.randomUUID(), title: run.title, game: run.game,
+    ...(run.customGame && { customGame: run.customGame }),
+    copy: { members, boxes: [{ id: "0", name: "Boxed" }], journal, activity: [] },
+  };
+  const result = review(run, { change, signals, partyOnly: true }, links);
+  // Include already earned badges on the live party card without changing the edit.
+  change.copy!.journal = [...(run.journal ?? []).filter((e) => e.kind === "win"), ...(result.plan.parts?.entries ?? [])];
+  const { warnings, battles } = result.preview;
+  if (previous?.time && frame.time) {
+    const elapsed = (time: string) => time.split(":").slice(0, 2).reduce((v, n) => v * 60 + Number(n), 0);
+    if (elapsed(previous.time) > elapsed(frame.time)) warnings.push("Play time went backwards. Check for a reset or rewind.");
+  }
+  if (battles.length && typeof badges === "number") warnings.push("Only a badge count was reported. Check the proposed wins in guide order.");
+  if (badges !== undefined && (Array.isArray(badges) ? badges.length : badges) < awards.filter((a) => a.earned).length)
+    warnings.push("Fewer badges than before. Check for a reset or rewind.");
+  if (frame.wipe || frame.party.every((m) => m.hp === 0)) warnings.push("Possible wipe. Confirm individual losses before continuing.");
+  return { ...result, change };
+}
+
+// A stateless counterpart for agents. Carry returned keys forward after the edit
+// is accepted. Never retain keys belonging to a different source, player or run.
+export function readLive(run: Run, input: unknown) {
+  object(input, ["frame", "previous", "bindings"]);
+  const frame = validateFrame(run, input.frame);
+  const previous = input.previous === undefined ? undefined : validateFrame(run, input.previous);
+  const bindings = input.bindings ?? {};
+  if (typeof bindings !== "object" || Array.isArray(bindings)) invalid("Supply a map of game keys to member IDs.");
+  const links: Links = new Map();
+  const ids = new Set(run.members.map((m) => m.id));
+  for (const [key, id] of Object.entries(bindings)) {
+    if (!clean(key, 128) || typeof id !== "string" || !ids.delete(id)) invalid("Invalid or duplicate live binding.");
+    links.set(key, id);
+  }
+  const { preview, links: next } = liveReview(run, frame, links, previous);
+  return { ...preview, bindings: Object.fromEntries(next) };
+}

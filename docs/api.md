@@ -114,6 +114,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
+| POST /runs/:id/live | Preview a [live game frame](#live-game-sources) as JSON. No writes or network connections. |
 | POST /runs/:id/track | Compare a game save with the run and review death candidates. [Game tracking](#game-tracking). |
 | POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
@@ -653,6 +654,52 @@ t.disconnect();
 - `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
 - `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
 
+### Live game sources
+
+Read the [setup guide](tracking.md) for supported protocols and limits. The owner can make a local connection in the browser. Connection options never go to the hosted API.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+t.configure({ automatic: true, deaths: "review" });
+const stop = t.subscribe(({ pending, live, error }) => console.log(pending?.id, live?.location, error));
+t.startLive({ source: "souldew", port: 47390, token: myLocalToken, player: "p1" });
+// Alternatively use t.startLive({ source: "pokelink", port: 3000, player: "Blue" }).
+// After inspecting a pending review use t.apply(id, losses) or t.skip(id).
+stop(); // stop listening for snapshots
+t.disconnect(); // stop reading the game
+```
+
+`startLive` takes one of the two loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+t.startLive({ source: "custom" });
+const frame = { game: "black", party: [
+  { key: "my-starter", species: "Oshawott", level: 12, hp: 32, maxHp: 32 },
+  { key: "my-pidove", species: "Pidove", name: "Pip", level: 10,
+    hp: 24, maxHp: 24, area: "Route 3", metLevel: 10 }
+] };
+const state = t.push(frame); // returns a detached snapshot
+console.log(state.pending?.command);
+```
+
+`POST /runs/:id/live`, `await api.readLive(run.id, input)` and `t.readLive(input)` are read-only. Supply `{ frame, previous?, bindings? }`. The result has the same party, change lists, candidates, battles, warnings, hasChanges and command as the [save review](#review-a-snapshot), plus `bindings` mapping source keys to member IDs. After accepting the command, carry these bindings and the previous frame forward for that player and run. Clear previous HP on disconnect. The browser session does this automatically.
+
+```js
+const review = await api.readLive(run.id, { frame });
+if (review.hasChanges && !review.candidates.length && !review.warnings.length) {
+  const saved = await api.command(run, review.command);
+  const later = structuredClone(frame);
+  later.party[1].hp = 0;
+  const next = await api.readLive(saved.run.id, { frame: later, previous: frame, bindings: review.bindings });
+  console.log(next.candidates);
+}
+```
+
+- A frame requires the complete nonempty `party` in slot order, up to this run's party size. Optional fields are `game` (run game ID), `bench` (up to 1,024 known boxed Pokémon), `location`, `opponent`, `badges` (count or array of one-based badge positions), `time` (hours:minutes with optional seconds), `wipe` (boolean) and `missed` (area names).
+- Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
+- Bad input returns 400 or 422. A different source, a paused connection or a pending review can block an operation with 409. An offline client can push its own frames. External connections require a running source. Reading a frame never contacts a URL from its data.
+
 ## OBS party source
 
 Each run can publish one independent local [Browser Source](https://obsproject.com/kb/browser-source). The link stays with that run. Closing the editor is fine while the server is running. Keep the URL private. Its fragment authorizes a viewer to receive released images on this computer. The viewer origin serves only its page, script and read-only WebSocket. It has no editor API or library sync. The trusted editor API can still administer all local sources.
@@ -1076,7 +1123,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
 | `await gameSaveBoxes(bytes, options?)` | Read or update [remembered PC box destinations](game-saves.md#remembering-pc-boxes) in this browser, keyed by game and trainer. Returns a fresh number-to-destination map for occupied boxes. Accepts the same `game` and `fileName` hints as `readGameSave`. Pass `boxes` to change specific destinations. Use `"Boxed"` to reset one. Invalid or absent boxes and writes without a trainer ID throw 422. A storage write failure throws 507. |
-| `tracking` | [Watch a save, compare a dump and review possible deaths](#game-tracking) in this tab. |
+| `tracking` | [Watch a save, connect a live source and review possible deaths](#game-tracking) in this tab. |
 | `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |

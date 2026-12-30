@@ -1,3 +1,4 @@
+import { liveSummary, methodPicker } from "./live-panel.ts";
 import { games } from "../games.ts";
 import { changePreview } from "../game-save-preview.ts";
 import { maxCause } from "../journey.ts";
@@ -66,11 +67,17 @@ export function trackingPanel(tracker: Tracker) {
     const section = element("div", "tracking-options");
     section.append(
       check("Apply routine progress after the first review", s.options.automatic, (automatic) => api.configure({ automatic })),
-      check("Review possible deaths", s.options.deaths === "review", (on) => api.configure({ deaths: on ? "review" : "manual" })),
+      check("Review possible deaths", s.options.deaths !== "manual", (on) => api.configure({ deaths: on ? "review" : "manual" })),
     );
     return section;
   }
+  const methods = methodPicker(api, button);
   function choose(s: State) {
+    methods.tabs(body, () => render(api.state()));
+    if (methods.live) {
+      body.append(methods.form(s), element("p", "tracking-help", "Connect only to an app you trust on this computer. Connection details stay in this tab. Accepted changes sync with the run."));
+      return;
+    }
     const run = tracker.current()!.run;
     const name = run.customGame?.name ?? games[run.game].name;
     const supported = !run.customGame && games[run.game].gen <= 5;
@@ -136,7 +143,7 @@ export function trackingPanel(tracker: Tracker) {
     const apply = button("", () => api.apply(p.id, [...decisions.values()]), "primary");
     function label() {
       apply.textContent = decisions.size ? "Confirm " + decisions.size + (decisions.size > 1 ? " deaths" : " death") + (p.hasChanges ? " & apply" : "") :
-        p.hasChanges ? "Apply changes" : p.candidates.length ? "Keep alive" : s.watching && !s.applied ? "Start watching" : "Done";
+        p.hasChanges ? "Apply changes" : p.candidates.length ? "Keep alive" : s.live ? "Start tracking" : s.watching && !s.applied ? "Start watching" : "Done";
     }
     if (p.candidates.length) {
       const section = element("section", "tracking-losses");
@@ -189,17 +196,23 @@ export function trackingPanel(tracker: Tracker) {
     if (!s.connected) return choose(s);
     const head = element("section", "tracking-head");
     const info = element("div", "");
-    const status = s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" : s.watching ? "Watching" : "Save checked";
+    const status = s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" : s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
     const time = s.lastRead && new Date(s.lastRead).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     info.append(element("strong", "", status + " · " + s.file),
       element("small", "", [time, s.trainerId && "ID " + s.trainerId, s.applied + " updates", s.losses + " deaths"].filter(Boolean).join(" · ")));
     head.append(info, button("Disconnect", api.disconnect));
     body.append(head);
+    if (s.live) body.append(liveSummary(s));
     const reading = tracker.reading();
     if (reading) {
       const card = savePreview(createRun(reading.change));
       card.querySelectorAll(".save-slot").forEach((slot, i) => {
         const m = s.party?.[i];
+        if (m?.fallen) {
+          slot.classList.add("tracking-fallen");
+          slot.append(element("span", "tracking-memorial", "Dead"));
+          return;
+        }
         if (m?.hp === undefined || !m.maxHp) return;
         const bar = element("span", "tracking-hp");
         bar.ariaLabel = m.hp + " of " + m.maxHp + " HP";
@@ -214,7 +227,12 @@ export function trackingPanel(tracker: Tracker) {
     }
     if (s.pending) review(s, s.pending);
     else {
-      body.append(settings(s));
+      if (s.live) {
+        const mode = { review: "Review losses", manual: "Manual deaths", automatic: "Automatic losses" };
+        body.append(element("p", "tracking-help", (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
+        actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
+        if (reading && !s.paused) actions.append(button("Review party", () => api.refresh()));
+      } else body.append(settings(s));
       if (s.watching) {
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
         if (!s.paused) {
@@ -222,7 +240,7 @@ export function trackingPanel(tracker: Tracker) {
           check.disabled = s.busy;
           actions.append(check);
         }
-      } else actions.append(button("Choose next save…", pickFile, "primary"));
+      } else if (!s.live) actions.append(button("Choose next save…", pickFile, "primary"));
     }
   }
   function show() {
@@ -235,8 +253,11 @@ export function trackingPanel(tracker: Tracker) {
   tracker.updates.addEventListener("change", () => {
     const s = api.state();
     badge.hidden = !s.connected;
-    const label = s.error ? "Check connection" : s.pending ? "Review changes" : s.paused ? "Tracking paused" : s.watching ? "Watching save" : "Save checked";
-    badge.dataset.state = s.error ? "error" : s.pending || s.paused ? "pending" : "connected";
+    const live = s.live && (s.live.network ? s.live.network.startsWith("Waiting") ? "Connecting…" : "Check connection"
+      : "Live · " + (s.live.location ?? s.file));
+    const label = s.error ? "Check connection" : s.pending ? "Review changes" : s.paused ? "Tracking paused"
+      : live ?? (s.watching ? "Watching save" : "Save checked");
+    badge.dataset.state = s.error || s.live?.network ? "error" : s.pending || s.paused ? "pending" : "connected";
     const count = s.pending?.candidates.length;
     badge.textContent = label + (count ? " · " + count + (count === 1 ? " possible loss" : " possible losses") : "");
     open.querySelector("span")!.textContent = s.connected ? label : "Connect game";

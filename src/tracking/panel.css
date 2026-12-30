@@ -127,3 +127,55 @@
   border-radius: 5px;
   background: linear-gradient(to right, var(--health) var(--hp), var(--border) var(--hp));
 }
+.tracking-tabs {
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tracking-tabs button {
+  background: transparent;
+  font-weight: 550;
+  border: 1px solid transparent;
+  padding-inline: 4px;
+  color: var(--muted);
+}
+.tracking-tabs button[aria-pressed=true] {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.tracking-source.tracking-live-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.tracking-live-form > .primary {
+  align-self: end;
+  margin-top: 4px;
+}
+.tracking-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(94px, 1fr) minmax(0, 2fr);
+}
+.tracking-field { display: grid; gap: 4px; }
+.tracking-field > * { width: 100%; }
+.tracking-live-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--selected);
+}
+.tracking-live-summary:empty { display: none; }
+.tracking-wipe { color: var(--danger); }
+.tracking-fallen img { filter: grayscale(1); opacity: .72; }
+.tracking-memorial { color: var(--danger); font-weight: 650; font-size: 11px; display: block; }
+#tracking-status, #connect-game { overflow-wrap: anywhere; min-height: var(--control-height); height: auto; }

@@ -2,14 +2,22 @@ import { ApiError, command, object } from "../api.ts";
 import type { GameSave, Place } from "../game-save.ts";
 import type { Client, View } from "../sync.ts";
 import { trackingBase } from "../update.ts";
+import { connection, linkOptions } from "./connection.ts";
+import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
+import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
 import type { Loss } from "./command.ts";
 import type { Links } from "./review.ts";
 import type { reviewSave } from "./save.ts";
 
 type FileSource = { getFile(): Promise<File> };
-type Options = { automatic: boolean; deaths: "review" | "manual" };
+type Options = { automatic: boolean; deaths: "review" | "manual" | "automatic" };
 type Reading = ReturnType<typeof reviewSave>;
+type Live = {
+  settings: LinkSettings; close?: () => void; active?: LiveInfo; previous?: Frame; resumed: boolean;
+  queued: LiveInfo[]; skipped?: string; network: string;
+};
 type Source = {
+  live?: Live;
   run: string; game: string; version: string; handle?: FileSource; file: string;
   bytes?: Uint8Array; writing?: Uint8Array; save?: GameSave; reading?: Reading;
   boxes: Record<number, Place>; links: Links; ignored: Set<string>;
@@ -44,12 +52,19 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         run: s.run, file: s.file, trainer: s.save?.trainer, trainerId: s.save?.trainerId, lastRead: s.lastRead,
         applied: s.applied, losses: s.losses, boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
       }),
+      ...(s?.live && { live: {
+        source: s.live.settings.source, label: s.live.active?.label, player: s.live.active?.player,
+        run: s.live.active?.run, location: s.live.active?.frame.location, opponent: s.live.active?.frame.opponent,
+        badges: s.live.active?.frame.badges, time: s.live.active?.frame.time, wipe: s.live.active?.frame.wipe,
+        offline: s.live.active?.offline, queued: s.live.queued.length, network: s.live.network,
+      } }),
       ...(s?.reading && pending && { pending: { id: pending, stale, ...s.reading.preview } }),
     });
   }
   function stop() {
     ++epoch;
     clearInterval(timer);
+    source?.live?.close?.();
     source = undefined;
     paused = busy = false;
     pending = undefined;
@@ -68,7 +83,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   function configure(input: Partial<Options>) {
     object(input, ["automatic", "deaths"]);
     const next = { ...options, ...input };
-    if (typeof next.automatic !== "boolean" || !["review", "manual"].includes(next.deaths))
+    if (typeof next.automatic !== "boolean" || !["review", "manual", "automatic"].includes(next.deaths))
       throw new ApiError("Choose how to track changes and deaths.", 422);
     options = next;
     notify();
@@ -94,16 +109,19 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       editId = edit.id;
       s.applied++;
       s.losses += deaths.length;
+      for (const m of preview.party) if (deaths.some((loss) => loss.member === m.member)) m.fallen = true;
     }
     s.lastBase = trackingBase(view().run);
     s.links = links;
     pending = undefined;
     error = "";
     notify();
+    drain(s);
     return { id: editId, ...state() };
   }
   function offer(s: Source, reading: Reading, force: boolean) {
     const { preview } = reading;
+    force ||= !s.lastBase;
     const evidence = new Set(preview.candidates.map((c) => c.member));
     for (const id of s.ignored) if (!evidence.has(id)) s.ignored.delete(id);
     preview.candidates = options.deaths === "manual" ? [] : preview.candidates.filter((c) => !s.ignored.has(c.member));
@@ -115,11 +133,19 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (s.lastBase && s.lastBase !== preview.command.base)
       preview.warnings.push("Your run was edited since the last sync. Check the changes before applying.");
     pending = crypto.randomUUID();
-    if (!force && options.automatic && !preview.candidates.length && !preview.warnings.length && !view().conflict)
-      accept(pending);
+    const safe = s.live && options.deaths === "automatic" && preview.candidates.every((c) => c.confirmed);
+    if (!force && options.automatic && (!preview.candidates.length || safe) && !preview.warnings.length && !view().conflict)
+      accept(pending, preview.candidates.map(({ member, cause }) => ({ member, ...(cause && { cause }) })));
   }
   async function reviewAgain(boxes?: Record<number, Place>, remember = false) {
     const s = needSource();
+    if (s.live?.active) {
+      const { active, previous } = s.live;
+      offer(s, liveReview(view().run, active.frame, s.links, previous), true);
+      error = "";
+      notify();
+      return state();
+    }
     if (!s.save || busy) throw new ApiError("Wait for the file to finish loading.", 409);
     const save = s.save;
     const [{ reviewSave, boxChoices }, { gameSaveBoxes }] = await Promise.all([import("./save.ts"), import("../game-save-boxes.ts")]);
@@ -137,6 +163,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   }
   async function check(provided?: Uint8Array, manual = true) {
     const s = needSource();
+    if (s.live) throw new ApiError("This source sends live updates.", 409);
     if (busy || pending || paused) return state();
     const before = s.bytes;
     const issue = error;
@@ -199,7 +226,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (!bytes && typeof (input as FileSource)?.getFile !== "function") throw new ApiError("Choose a file or a read-only file handle.", 422);
     if (typeof fileName !== "string") throw new ApiError("Choose a valid game save.", 422);
     if (source && pending) throw new ApiError("Finish or skip the current review before connecting another save.", 409);
-    const last = bytes && !source?.handle && source && compatible(source) ? source : undefined;
+    const last = bytes && !source?.handle && !source?.live && source && compatible(source) ? source : undefined;
     stop();
     source = last ?? { run: run.id, game: run.game, version: run.gameVersion, boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0, file: fileName };
     if (bytes) source.file = fileName;
@@ -212,10 +239,124 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     await check(bytes);
     return state();
   }
+  function fingerprint(frame: Frame) {
+    // Coalesce ordinary HP changes while a review is open. Keep transitions to
+    // and from zero, evolution, new party members, badges and battle changes.
+    return JSON.stringify({ ...frame, time: undefined, party: frame.party.map(({ hp, maxHp: _, ...m }) => ({ ...m, fainted: hp === 0 })) });
+  }
+  function receive(s: Source, info: LiveInfo) {
+    const live = s.live;
+    if (!live || paused || source !== s || !compatible(s)) return;
+    const run = view().run;
+    info.frame = validateFrame(run, info.frame);
+    live.network = "";
+    error = "";
+    if (pending) {
+      const queue = live.queued;
+      if (queue.length && fingerprint(queue.at(-1)!.frame) === fingerprint(info.frame)) queue[queue.length - 1] = info;
+      else if (queue.length < 64) queue.push(info);
+      else {
+        live.close?.();
+        paused = true;
+        error = "Tracking paused after 64 waiting changes. Finish reviewing before resuming.";
+        notify();
+      }
+      return;
+    }
+    const first = !live.active;
+    // Keep a Pokémon’s key as a live party row acquires an encounter record
+    // or moves into a box with only the area left to identify it.
+    if (live.settings.source === "souldew" && live.active) {
+      const before = [...live.active.frame.party, ...(live.active.frame.bench ?? [])];
+      const after = [...info.frame.party, ...(info.frame.bench ?? [])];
+      for (const m of after) {
+        if (!m.area || after.filter((other) => other.area === m.area).length !== 1) continue;
+        const matches = before.filter((other) => other.area === m.area && other.species === m.species && other.name === m.name);
+        if (matches.length !== 1 || ![m.key, matches[0].key].some((k) => k.startsWith("area-"))) continue;
+        if (!after.some((other) => other !== m && other.key === matches[0].key)) m.key = matches[0].key;
+      }
+    }
+    const previous = live.resumed ? undefined : live.active?.frame;
+    const hold = live.resumed;
+    live.resumed = false;
+    live.active = info;
+    live.previous = previous;
+    s.lastRead = Date.now();
+    if (previous && JSON.stringify(previous) === JSON.stringify(info.frame) && !hold && s.reading) {
+      notify();
+      return;
+    }
+    const reading = liveReview(run, info.frame, s.links, previous);
+    if (live.skipped && live.skipped === fingerprint(info.frame)) return;
+    live.skipped = undefined;
+    if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
+    if (hold) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
+    offer(s, reading, first || (hold && !!reading.preview.candidates.length));
+    notify();
+  }
+  function drain(s: Source) {
+    if (!s.live?.queued.length) return;
+    queueMicrotask(() => {
+      if (s !== source || paused || pending || !s.live) return;
+      const info = s.live.queued.shift();
+      if (!info) return;
+      try { receive(s, info); }
+      catch (e) { error = errorText(e); notify(); }
+      if (!pending) drain(s);
+    });
+  }
+  function listen(s: Source) {
+    const live = s.live!;
+    if (live.settings.source === "custom") return;
+    live.network = "Waiting for game data…";
+    live.close = connection(view().run, live.settings, {
+      receive(info) {
+        if (s !== source || paused) return;
+        const pinned = live.active;
+        if (pinned && (pinned.run !== info.run || pinned.player !== info.player))
+          throw new ApiError("Source changed. Reconnect to switch runs.", 409);
+        try { receive(s, info); }
+        catch (e) { error = errorText(e); notify(); }
+      },
+      status(message, reset) {
+        if (s !== source || paused) return;
+        live.network = message;
+        if (reset) live.resumed = true;
+        if (!pending) notify();
+      },
+    });
+  }
+  function startLive(input: LinkSettings) {
+    const { run } = view();
+    const settings = linkOptions(input);
+    if (pending) throw new ApiError("Finish the current review first.", 409);
+    stop();
+    source = {
+      run: run.id, game: run.game, version: run.gameVersion, file: labels[settings.source],
+      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0,
+      live: { settings, resumed: false, queued: [], network: "" },
+    };
+    listen(source);
+    notify();
+    return state();
+  }
+  function push(frame: Frame) {
+    const s = needSource();
+    if (!s.live || s.live.settings.source !== "custom") throw new ApiError("Start a local app connection first.", 409);
+    if (paused) throw new ApiError("Resume tracking before sending updates.", 409);
+    receive(s, { frame: structuredClone(frame), run: s.run, player: "p1", label: "Local app" });
+    return state();
+  }
   return {
     current, updates, reading: () => source?.reading,
     api: {
-      state, connect, configure, refresh: reviewAgain,
+      state, connect, configure, refresh: reviewAgain, startLive, push,
+      readLive: (input: unknown) => structuredClone(readLive(view().run, input)),
+      subscribe(listener: (s: ReturnType<typeof state>) => void) {
+        const fn = () => listener(state());
+        updates.addEventListener("change", fn);
+        return () => updates.removeEventListener("change", fn);
+      },
       check: async () => { await check(); return state(); },
       apply(id: string, deaths: Loss[] = []) {
         const s = needSource();
@@ -225,17 +366,24 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         return result;
       },
       skip(id: string) {
-        needSource();
+        const s = needSource();
         if (!pending || id !== pending) throw new ApiError("Review the current update.", 409);
+        if (s.live?.active) s.live.skipped = fingerprint(s.live.active.frame);
         pending = undefined;
+        drain(s);
         error = "";
         notify();
         return state();
       },
       pause(value = true) {
-        needSource();
+        const s = needSource();
         if (typeof value !== "boolean") throw new ApiError("Supply true or false.", 422);
+        if (paused === value) return state();
         paused = value;
+        if (s.live) {
+          if (paused) s.live.close?.();
+          else { s.live.resumed = true; listen(s); drain(s); }
+        }
         ++epoch;
         busy = false;
         notify();

@@ -1515,3 +1515,32 @@ test("tracking previews are read-only and a confirmed death is one revision, ret
   assert.deepEqual(undone.members, run.members);
   assert.deepEqual(undone.journal, run.journal);
 });
+
+test("live frames plan roster, encounter and HP changes, with a retryable loss and no private source data", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", starter: "Oshawott", guided: true });
+  const frame = { party: [
+    { key: "starter-key", species: "Oshawott", level: 12, hp: 30, maxHp: 30 },
+    { key: "route-key", name: "Pip", species: "Pidove", level: 10, hp: 25, maxHp: 25, area: "Route 3", metLevel: 10 },
+  ] };
+  const first = await client.readLive(run.id, { frame });
+  assert.equal(first.candidates.length, 0);
+  assert.equal(first.command.entries[0].step, "Route 3");
+  const saved = await client.command(run, first.command);
+  assert(!JSON.stringify(saved.run).includes("starter-key"));
+  const later = structuredClone(frame);
+  later.party[1].hp = 0;
+  const preview = await client.readLive(run.id, { frame: later, previous: frame, bindings: first.bindings });
+  const member = preview.candidates[0].member;
+  assert.equal(member, first.bindings["route-key"]);
+  assert.equal(preview.candidates[0].confirmed, true);
+  assert.equal((await client.get(run.id)).revision, saved.run.revision);
+  const edit = { ...preview.command, deaths: [{ member }] };
+  const key = crypto.randomUUID();
+  const death = await client.command(saved.run, edit, key);
+  assert.equal((await client.command(saved.run, edit, key)).id, death.id);
+  assert.deepEqual(death.run.journal.at(-1).deaths, [member]);
+  await assert.rejects(client.command(saved.run, edit), (e) => e.status === 409);
+  await assert.rejects(client.readLive(run.id, { frame, bindings: { invalid: "unknown" } }), (e) => e.status === 422);
+  await assert.rejects(client.readLive(run.id, { frame: { ...frame, party: [] } }), (e) => e.status === 422);
+});

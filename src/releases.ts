@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.157",
+    notes: [
+      "Connect souldew or a classic PokéLink browser source from Game to follow your party as you play. Choose your player and review the first update before syncing.",
+      "Review faints with HP changes and reported causes, record confirmed losses automatically or log them yourself. Wipes and uncertain updates wait for review.",
+    ],
+  },
+  {
     version: "2.0.0-beta.156",
     notes: [
       "Hosted apps can now preview game saves and possible deaths through the API without a routing error.",

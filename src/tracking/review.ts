@@ -64,7 +64,7 @@ export function review(run: Run, { change, signals, partyOnly }: Observation, li
     const buried = old && (fallen.has(locationOf(old)) || !!deathFor(run, member));
     if (row.slot) {
       party.push({ member, name, species, level, slot: row.slot, hp: signal.hp, maxHp: signal.maxHp, fallen: !!buried });
-      if (buried) warnings.add(name + " is already recorded as dead. The game can’t revive them here.");
+      if (buried && !signal.reason) warnings.add(name + " is already recorded as dead. The game can’t revive them here.");
     }
     if (buried) continue;
     if (old && old.level > level) warnings.add("Some levels went down. This may be an older save.");

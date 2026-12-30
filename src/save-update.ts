@@ -152,7 +152,10 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
     }
     const slot = s && slots.get(s.id);
     if (slot) {
-      if (!samePlaces && m.slot !== slot) values.slot = slot;
+      if ((!samePlaces || options?.partyOnly) && m.slot !== slot) {
+        values.slot = slot;
+        if (m.slot && options?.partyOnly) changes.push("party slot " + slot);
+      }
       if (!m.slot) changes.push("joined the party");
     } else if (!buried(m)) {
       const target = s ? boxFor(s.box) : usual;

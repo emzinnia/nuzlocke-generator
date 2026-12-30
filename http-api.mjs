@@ -247,6 +247,10 @@ export function apiMiddleware(
       const found = await convertGame(bytes, options, load);
       return reply(res, { ...found, file: Buffer.from(found.file).toString("base64") });
     }
+    if (resource === "live") {
+      const { readLive } = await import("./src/tracking/frame.ts");
+      return reply(res, readLive(run(), data));
+    }
     if (resource === "showdown") {
       object(data, ["text"]);
       if (typeof data.text !== "string") throw new ApiError("Supply the team as text.", 422);
