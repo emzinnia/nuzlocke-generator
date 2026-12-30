@@ -7,6 +7,7 @@ import { maxBytes, encodeSave } from "./src/save.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { runReport } from "./src/report/history.ts";
+import { gameProfile, previewGameProfile } from "./src/game-profiles/profile.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
@@ -179,6 +180,7 @@ export function apiMiddleware(
       if (resource === "checkpoints") return reply(res, checkpoints(run()));
       if (resource === "stats") return reply(res, runStats(run()));
       if (resource === "run-report") return reply(res, runReport(run()));
+      if (resource === "game-profile") return reply(res, gameProfile(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));
       if (resource === "csv") {
         const { rosterCsv } = await import("./src/csv.ts");
@@ -219,6 +221,7 @@ export function apiMiddleware(
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
     if (path === "/import/preview") return reply(res, previewRun(bytes));
+    if (path === "/game-profile") return reply(res, previewGameProfile(data));
     if (path === "/import/v1") {
       const { readV1 } = await import("./src/v1-save.ts");
       let text;

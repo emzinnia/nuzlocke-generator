@@ -32,6 +32,7 @@
         <div id="menu" popover>
           <button id="browse" aria-haspopup="dialog" autofocus>Nuzlockes</button>
           <button id="new-run" aria-haspopup="dialog">New Nuzlocke</button>
+          <button id="profiles-menu" type="button" aria-controls="game-profiles" aria-haspopup="dialog" hidden>Game profiles…</button>
           <button id="next-game" aria-haspopup="dialog">Start next game…</button>
           <button id="save-run">Save <kbd></kbd></button>
           <button id="export-checkpoint" aria-haspopup="dialog" aria-controls="checkpoint-export" disabled>Download checkpoint…</button>
@@ -354,6 +355,7 @@
               <label><span id="exp-share-label">Exp. Share</span><input id="trainer-expShareStatus" placeholder="Unspecified"></label>
             </div>
             <button id="edit-types" type="button" aria-haspopup="dialog" aria-controls="custom-types">Types and moves…</button>
+            <button id="profiles-game" type="button" aria-controls="game-profiles" aria-haspopup="dialog" hidden>Game profiles…</button>
             <button id="next-game-tab" type="button" aria-haspopup="dialog">Start next game…</button>
             <h2 id="rules-heading">Ruleset</h2>
             <select id="ruleset-package" aria-label="Ruleset package"></select>
@@ -602,6 +604,48 @@
         <label>Level<input id="scout-level" type="number" min="1" max="255" /></label>
       </div>
       <div class="analysis-content"></div>
+    </dialog>
+    <dialog id="game-profiles" aria-labelledby="profiles-name">
+      <div class="bar">
+        <h2 id="profiles-name">Game profiles</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <p>Share a game setup or start a fresh run from a community profile. Your current run stays intact.</p>
+      <div class="profiles-actions">
+        <button id="profiles-load" type="button">Open profile…</button>
+        <input id="profiles-file" type="file" accept=".json,application/json" hidden>
+        <button id="profiles-current" type="button">Use current setup</button>
+        <button id="profiles-reset" type="button">Start blank</button>
+      </div>
+      <div id="profiles-preview">
+        <img alt="" width="56" height="56">
+        <div><strong></strong><small></small></div>
+      </div>
+      <div class="profiles-fields">
+        <label>Based on<select id="profiles-base"></select></label>
+        <label>Custom game name<input id="profiles-title" type="text" autocomplete="off" placeholder="Leave blank for the base game" maxlength="48"></label>
+        <label>Roster<select id="profiles-gen"></select></label>
+        <label>Party size<input id="profiles-size" type="number" min="1" max="30"></label>
+        <label>Level cap<input id="profiles-cap" type="number" placeholder="Optional" min="1" max="255"></label>
+        <label>Ruleset<select id="profiles-rules"></select></label>
+        <label><span>Encounter areas</span><textarea id="profiles-areas" rows="4" placeholder="One area per line"></textarea></label>
+        <label><span>Checkpoints</span><textarea id="profiles-marks" rows="4" placeholder="One name per line, optionally followed by | icon"></textarea></label>
+      </div>
+      <div class="profiles-options">
+        <label><input type="checkbox" id="profiles-include">Include original areas</label>
+        <label><input type="checkbox" id="profiles-strict">Strict mode</label>
+      </div>
+      <details id="profiles-more">
+        <summary>Other settings</summary>
+        <label>Hidden areas<textarea id="profiles-hidden" rows="2" placeholder="One area per line"></textarea></label>
+        <div id="profiles-extra"></div>
+      </details>
+      <p id="profiles-privacy">Profiles include the listed settings. Trainer details, Pokémon, progress, images and notes stay out.</p>
+      <div id="profiles-message" role="status"></div>
+      <div class="profiles-actions">
+        <button id="profiles-export" type="button">Download profile</button>
+        <button id="profiles-create" class="primary" type="button">Start new run</button>
+      </div>
     </dialog>
     <dialog id="run-report" aria-labelledby="report-name">
       <div class="bar">

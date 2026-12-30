@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.168",
+    notes: [
+      "Use Game profiles under Menu or Game to build and share a setup. Pick a base game or name a custom game, then specify its roster generation, party size, cap, rules, encounter areas and checkpoints.",
+      "Open a community JSON profile to review its contents and start a separate run, even offline. Your Pokémon, trainer details, notes, images and earned progress stay out of the download.",
+    ],
+  },
+  {
     version: "2.0.0-beta.167",
     notes: [
       "Open Stream to show badges, the level cap, deaths, the latest catch and the last loss in OBS. Choose which events get alerts and delay live updates by up to two minutes.",

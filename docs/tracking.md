@@ -73,6 +73,14 @@ Open **Game → Run report** or **Trainer → View report**. The report uses you
 - **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses.
 - **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
 
+## Share a game setup
+
+Open **Menu → Game profiles** or **Game → Game profiles**. Start with your current setup, choose **Start blank**, or use **Open profile** for a community JSON file. The preview shows the game and how many encounter areas and checkpoints will appear. **Start new run** leaves the original untouched.
+
+For a listed game, leave the custom name blank to keep its built-in guide. For a hack with a different roster or map, enter a name and choose its roster generation. Turn off **Include original areas** if you want only your list. Enter one place per line. Each checkpoint can have a built-in icon, for example `East Cup | champion-ribbon`. Use **Other settings** to inspect rules, custom types and moves before sharing.
+
+**Download profile** saves settings only. Review area names, checkpoints, types and moves before sending the file. Pokémon, trainer details, notes, artwork, earned progress, and connections stay out. A profile cannot add executable readers, ROM data or a new damage engine. See the [profile format and example](api.md#game-profiles).
+
 ## Stream your run
 
 Open **Menu → Stream**. Choose the party layout and the progress you want your audience to see. Leave Nicknames off to show only species in the last catch and last loss. The report and overlay use the same badge corrections, guide cap and death count. The most recent catch and loss come from the timeline. Unordered Dead box placements count toward deaths only.

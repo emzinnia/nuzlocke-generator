@@ -119,7 +119,8 @@ test("Every modal header reaches the edges and stays in view while scrolling", a
         dialog.close();
         return result;
       }));
-    assert.equal(dialogs.length, 31);
+    assert.equal(dialogs.length, 32);
+    assert.ok(dialogs.some(({ id }) => id === "game-profiles"));
     assert.ok(dialogs.some(({ id }) => id === "run-report"));
     assert.ok(dialogs.some(({ id }) => id === "tracking"));
     assert.ok(dialogs.some(({ id }) => id === "bulk-dialog"));

@@ -4,6 +4,50 @@ import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, card, titleRun } from "./team-helpers.mjs";
 
+test("a game profile previews on mobile, exports settings and starts a clean run offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 366, height: 710 });
+  await p.click("#menu-button");
+  await p.click("#profiles-menu");
+  const modal = p.locator("#game-profiles");
+  const data = {
+    format: "nuzlocke-game-profile", version: 1, game: "emerald",
+    customGame: { name: "Cloudbreak", gen: 7 }, baseAreas: false,
+    areas: ["Cove", "Summit"], checkpoints: [{ name: "Gale" }], levelCap: 16,
+  };
+  const open = (json) => modal.locator("#profiles-file").setInputFiles({
+    name: "community.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(json)),
+  });
+  await open({ ...data, script: "alert(0)" });
+  await modal.getByText(/Unknown field/).waitFor();
+  assert(await p.locator("#profiles-create").isDisabled());
+  await open(data);
+  await modal.getByText(/2 areas/).waitFor();
+  assert(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await modal.locator("#profiles-size").fill("4");
+  const [file] = await Promise.all([p.waitForEvent("download"), p.click("#profiles-export")]);
+  const { readFile } = await import("node:fs/promises");
+  const profile = JSON.parse(await readFile(await file.path(), "utf8"));
+  assert.equal(profile.partySize, 4);
+  assert.deepEqual(profile.areas, data.areas);
+  await p.context().setOffline(true);
+  await p.click("#profiles-create");
+  await modal.waitFor({ state: "hidden" });
+  const read = () => p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    return [a.gameProfile(), a.get().members.length, a.get("red").members.length, a.runReport().next.cap, a.areas().total];
+  });
+  assert.deepEqual(await read(), [profile, 0, 6, 16, 2]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await read(), [profile, 0, 6, 16, 2]);
+  await p.click("#game-tab");
+  await p.click("#profiles-game");
+  await modal.getByText("Cloudbreak", { exact: true }).waitFor();
+});
+
 test("new run filters and sorts all nine generations and preserves a draft on game changes", async (t) => {
   const p = await (await fixture(t, { quickCatch: true })).page();
   await p.locator("#menu-button").click();

@@ -13,6 +13,7 @@ import { flags, labels } from "./profile.ts";
 import { trainerFields, portraits } from "./trainer.ts";
 import { team, type Run } from "./run.ts";
 import { layouts, streamDefaults } from "./stream.ts";
+import { profileFormat } from "./game-profiles/profile.ts";
 import { styles, wallpapers } from "./box.ts";
 import { presets, fieldGroups, fonts, maxThemeCss } from "./themes/theme.ts";
 import { densities, headers, palettes, timelineDefaults, timelineLayouts, timelineParts, timelineWidths } from "./themes/timeline-style.ts";
@@ -34,6 +35,7 @@ export function catalog() {
   const { number: _, ...details } = labels;
   return {
     games,
+    gameProfile: { ...profileFormat },
     starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
     gameStarters: Object.fromEntries(
       (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),

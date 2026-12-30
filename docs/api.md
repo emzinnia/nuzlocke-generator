@@ -172,6 +172,8 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
+| GET /runs/:id/game-profile | [Share the setup](#game-profiles) without the playthrough. |
+| POST /game-profile | Validate a profile and preview the options for a new run. |
 | POST /runs/:id/commands | One atomic edit with `revision`, `action` and the corresponding fields below. |
 | GET, POST /runs/:id/access | [List, create or revoke invite links](#shared-runs) for one run. |
 
@@ -795,6 +797,31 @@ if (response.ok) {
 ```
 
 `readMGBA(packet)` checks the current game and trainer, then returns `{ frame, player, run, label }`. The five-digit trainer ID is the player and the game key is the source run. The local packet has `game`, `count` (1–6), `data` (hex party block of 404 bytes for Gen I, 428 for Gen II or 100 per occupied slot for Gen III), `badges` (flag bits) and `trainerId` (0–65535). The reader skips eggs. Mismatched runs return 409 and malformed or incomplete parties are rejected. HTTP 503 from the script means to wait for gameplay and a party. HTTP 403 means to check the site, port and pairing code. Keep the script, raw party and token local. Only the normalized frame is needed for `POST /runs/:id/live`.
+
+## Game profiles
+
+The browser methods `gameProfile(id?)` and `previewGameProfile(profile)` work offline. The standalone client has the same methods with a required run ID on export. The first reads `GET /runs/:id/game-profile`. The second sends the profile itself to `POST /game-profile`. Both are read only. The profile starts a new run only when you pass the returned `create` options to the usual create method.
+
+```js
+const profile = {
+  format: "nuzlocke-game-profile", version: 1,
+  game: "emerald", customGame: { name: "Cloudbreak", gen: 6 },
+  partySize: 4, levelCap: 16, baseAreas: false, areas: ["Harbor", "Summit"],
+  checkpoints: [{ name: "Gale", icon: "champion-ribbon" }],
+  types: [{ name: "Wind", color: "#527cab" }],
+  moves: [{ name: "Gust", type: "Wind" }], rules: { enabled: ["first", "faint", "caps"] }
+};
+const plan = await api.previewGameProfile(profile);
+console.log(plan.name, plan.areas, plan.checkpoints);
+const { run } = await api.create(plan.create);
+const exported = await api.gameProfile(run.id);
+console.log(JSON.stringify(exported, null, 2));
+```
+
+- Required fields are the format, version and a `game` ID from the catalog. The catalog’s `gameProfile` also gives the browser file limit in bytes. A listed game keeps its built-in guide and may use `strict: true`. A custom game needs a `customGame` name of up to 48 characters and integer roster `gen` from 1 through 9. It uses the base artwork and has no built-in guide or strict mode.
+- Optional integers are `partySize` (1–30, default 6) and `levelCap` (1–255). With `baseAreas` true by default, `areas` adds to the base list. Set it false to use only the listed places. `hiddenAreas` excludes named places in either case. Use strings up to 80 characters each. `checkpoints` accepts objects with a name up to 60 characters and an optional icon key. All start unearned. Automatic badges stay with the built-in game.
+- `types` and `moves` use the same records as the custom types endpoint. `rules` accepts `enabled` and optionally `preset` with known name and clause indices. Defaults are the classic rules. Personal notes, wording, trainer details, pictures, source connections, team and timeline are excluded.
+- A successful preview returns the normalized `profile`, display `name`, visible `areas` and `checkpoints` as name lists, and detached `create` options. Lists use the normal trainer field limits. Extra keys and malformed objects return 400. Unsupported versions, duplicate names and invalid options return 422. Reading an unknown run returns 404. Use the usual idempotency key for creation retries.
 
 ## OBS party source
 

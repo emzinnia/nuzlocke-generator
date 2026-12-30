@@ -1,0 +1,74 @@
+#profiles-game { margin-top: 8px }
+#game-profiles {
+  width: min(650px, 100% - 24px);
+  max-height: 92dvh;
+  padding: var(--pad);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#game-profiles p, #game-profiles small, #profiles-more {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#game-profiles p { margin: 12px 0 }
+.profiles-actions, .profiles-options, #profiles-preview:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profiles-actions button { font-size: 13px; }
+#profiles-create, #profiles-reset { margin-left: auto }
+#profiles-preview {
+  padding: 8px 12px;
+  margin: 16px 0;
+  background: color-mix(in srgb, var(--profile-color) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--profile-color) 36%, var(--line));
+  border-radius: 10px;
+}
+#profiles-preview img { image-rendering: pixelated; object-fit: contain }
+#profiles-preview div { flex: 1; min-width: 0 }
+#profiles-preview strong { display: block; font-size: 17px; }
+.profiles-fields {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  margin-top: 14px;
+}
+.profiles-fields label { grid-column: span 4; min-width: 0 }
+.profiles-fields label:nth-child(n+3):nth-child(-n+5) { grid-column: span 2 }
+.profiles-fields label:nth-child(6) { grid-column: span 2 }
+#game-profiles :is(input:not([type]), input[type=number], input[type=text], select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+#game-profiles textarea {
+  display: block;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--field);
+  padding: 8px var(--control-inset);
+  font-family: inherit;
+  line-height: 1.45;
+  color: var(--text);
+  resize: vertical;
+  min-height: 54px;
+}
+.profiles-options { margin: 12px 0; gap: 12px 20px; }
+.profiles-options label { display: flex; align-items: center; gap: 6px; cursor: pointer }
+#game-profiles .profiles-options input { width: 16px; height: 16px; padding: 0; margin: 0; flex: none }
+#game-profiles .profiles-options label:has(:disabled) { color: var(--disabled); cursor: default }
+#profiles-more summary { cursor: pointer; color: var(--text); font-weight: 600; }
+#profiles-more[open] summary, #profiles-more label { margin-bottom: 10px; }
+#profiles-extra p { margin: 4px 0 10px; }
+#game-profiles #profiles-privacy { margin: 14px 0; font-size: 12px; }
+#profiles-message:not(:empty) { margin: 12px 0; color: var(--accent); font-weight: 600 }
+@media (max-width: 540px) {
+  .profiles-fields label:nth-child(6), .profiles-fields label:nth-child(n+3):nth-child(-n+5) { grid-column: span 4 }
+  .profiles-fields label:nth-child(-n+2), .profiles-fields label:nth-child(n+7) { grid-column: 1/-1 }
+  .profiles-actions button { flex: auto; font-size: 12px; padding-inline: 8px }
+}

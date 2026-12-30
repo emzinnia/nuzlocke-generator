@@ -397,6 +397,30 @@ test("v1 discovery matches shared commands and recognizes every advertised endpo
   assert.equal((await request("/runs/red/unknown")).status, 404);
 });
 
+test("game profiles travel over HTTP without private fields and start an independent revisioned run", async (t) => {
+  const { client, post } = await fixture(t);
+  const { gameProfile: { format, version } } = await client.catalog();
+  const before = await client.list();
+  const profile = {
+    format, version, game: "emerald", customGame: { name: "Cloudbreak", gen: 6 },
+    partySize: 4, baseAreas: false, areas: ["Harbor", "Summit"], checkpoints: [{ name: "Gale" }],
+  };
+  await post("/game-profile", { ...profile, trainer: { id: "Private" } }, 400);
+  await post("/game-profile", { ...profile, version: 999 }, 422);
+  const preview = await client.previewGameProfile(profile);
+  assert.deepEqual(preview.areas, profile.areas);
+  assert.deepEqual(await client.list(), before);
+  const created = await client.create(preview.create, "from-profile");
+  const retry = await client.create(preview.create, "from-profile");
+  assert.equal(created.run.id, retry.run.id);
+  const { run } = await client.command(created.run, { action: "trainer", key: "name", value: "Private" });
+  const copy = await client.gameProfile(run.id);
+  assert.deepEqual(copy, preview.profile);
+  assert.doesNotMatch(JSON.stringify(copy), /Private|revision|journal/);
+  assert.equal((await client.areas(run.id)).total, 2);
+  assert.equal((await client.checkpoints(run.id)).checkpoints[0].earned, false);
+});
+
 test("Black analysis reports known trainer IVs and natures and applies trials to that one slot", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
