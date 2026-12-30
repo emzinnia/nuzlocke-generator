@@ -2,6 +2,7 @@ import { askCatch, catchPrompt, type CatchProfile } from "./catch-dialog.ts";
 import { dexLimits, genName } from "./games.ts";
 import { availableEvolutions, schemaFor } from "./game-schema.ts";
 import names from "../data/core/pokemon.json" with { type: "json" };
+import { definitionDex } from "./definition-dex.ts";
 import { hackData } from "./hacks.ts";
 import { artFor } from "./appearance.ts";
 import { dexIndex, rosterNames } from "./dex.ts";
@@ -55,13 +56,14 @@ function evolutionMenu(evolve: (species: string) => void) {
   );
 
   return (run: Run, member?: Member) => {
-    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, member?.details?.form, run.game, run.strict]);
+    const key = JSON.stringify([run.id, run.deleted, member?.id, member?.species, member?.details?.form, run.game, run.gameVersion, run.strict]);
     if (previous === key) return;
     previous = key;
     dismiss();
     const options = member ? availableEvolutions(run, member) : [];
     const methods = member && hackData(run.game)?.evolutions?.(member.species, member.details?.form);
-    const hint = (name: string) => methods?.find(([target]) => target === name)?.[1];
+    const evolutions = member && definitionDex(run)?.row(member.species, member.details?.form)?.evolutions;
+    const hint = (name: string) => evolutions?.find((e) => e.species === name)?.method ?? methods?.find(([target]) => target === name)?.[1];
     const branch = options.length > 1;
     button.hidden = !options.length;
     button.popoverTargetElement = branch ? menu : null;
@@ -225,7 +227,7 @@ export function addPokemon(
     runId = run.id;
     gameVersion = run.gameVersion;
     const gen = run.customGame?.gen;
-    species = rosterNames(run.game, schemaFor(run)).map((name) => ({ name, key: searchKey(name), number: dexIndex(name, run.game) }));
+    species = rosterNames(run, schemaFor(run)).map((name) => ({ name, key: searchKey(name), number: dexIndex(name, run) }));
     scope.hidden = !gen || dexLimits[gen - 1] >= names.length;
     includeAll.checked = false;
     if (gen) scope.querySelector("span")!.textContent = "Include Pokémon after " + genName(gen);

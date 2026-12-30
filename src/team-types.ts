@@ -51,7 +51,7 @@ export type Row = {
 // How a party takes and deals each type. For the current party unless given other members.
 export function teamTypes(run: Run, team: Member[] = partyMembers(run.members), withAbilities = true) {
   const gen = rosterGen(run);
-  const rules = battleRules(run.game, gen as Parameters<typeof battleRules>[1]);
+  const rules = battleRules(run, gen as Parameters<typeof battleRules>[1]);
   const mons = team.map((m) => ally(run, m, rules));
   const rows = typeList(rules.gen, rules.hack).map((type): Row => {
     const factors = mons.map((m) => {

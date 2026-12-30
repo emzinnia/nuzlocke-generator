@@ -7,7 +7,8 @@ import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokem
 import { artFor } from "../appearance.ts";
 import { combatant, standing } from "../red/battle.ts";
 import type { Run } from "../run.ts";
-import { hackData } from "../hacks.ts";
+import { rosterNames } from "../dex.ts";
+import { schemaFor } from "../game-schema.ts";
 import { isGuided, journeyFor } from "../journey.ts";
 import names from "../../data/core/pokemon.json" with { type: "json" };
 
@@ -29,7 +30,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   for (let i = 1; i <= generations.length; i++) generation.add(new Option(genName(i), String(i)));
 
   function setRules() {
-    rules = battleRules(run.game, Number(generation.value) as Gen);
+    rules = battleRules(run, Number(generation.value) as Gen);
     game.textContent = genName(rules.gen);
   }
   generation.onchange = () => {
@@ -43,7 +44,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   };
   source.onchange = refresh;
   autocomplete(species, () =>
-    rules.hack ? hackData(rules.hack)!.names.map((value) => ({ value, icon: artFor(value).icon })) :
+    rules.hack ? rosterNames(run, schemaFor({ ...run, strict: true })).map((value) => ({ value, icon: artFor(value).icon })) :
     Array.from(Generations.get(rules.gen).species, (entry) => {
       const value = catalog.get(entry.id) ?? String(entry.name);
       return { value, icon: artFor(value).icon };
@@ -75,7 +76,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
         level.value = String(partyMembers(run.members)[0]?.level ?? 5);
         source.value = "";
       }
-      generation.hidden = isGuided(run);
+      generation.hidden = isGuided(run) || !!run.customGame?.definition;
       game.hidden = !isGuided(run);
       generation.value = String(games[run.game].gen);
       if (run.customGame && !run.customGame.definition) {

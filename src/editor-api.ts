@@ -1,6 +1,5 @@
 import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
-import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { runReport } from "./report/history.ts";
 import { gameProfile, previewGameProfile } from "./game-profiles/profile.ts";
@@ -303,8 +302,9 @@ export function editorApi({
       return types(snapshot, input);
     },
     async typeChart(gen?: number) {
-      const { chart } = await import("./api-analysis.ts");
-      return chart(gen ?? rosterGen(run()), gen === undefined && !run().customGame ? run().game : undefined);
+      const snapshot = run();
+      const { chart, runChart } = await import("./api-analysis.ts");
+      return gen === undefined ? runChart(snapshot) : chart(gen);
     },
     async analysis(input: unknown) {
       const snapshot = run();

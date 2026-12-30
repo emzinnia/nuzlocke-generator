@@ -559,3 +559,49 @@ test("game files refresh story battles for the same base game and handle a route
     await panel.getByLabel("Close analysis").click();
   }
 });
+
+test("a game file Pokédex stays pinned when Strict mode changes and when a new form is caught offline", async t => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.click("#menu-button");
+  await p.click("#new-run");
+  await p.click("#open-definition");
+  await p.click("#definition-dex-example");
+  await p.click("#definition-preview .definition-dex summary");
+  const dex = p.locator("#definition-preview .definition-dex");
+  assert.match(await dex.innerText(), /Glimfin.*Lumaray.*Eevee \(Reef\)/s);
+  assert.ok(await p.locator("#game-definition").evaluate(d => d.scrollWidth <= d.clientWidth + 1));
+  await p.click("#definition-apply");
+  await p.click('#starters [value="glimfin"]');
+  await p.click("#confirm-run");
+  await synced(p);
+  await p.click("#game-tab");
+  await p.check("#strict-mode");
+  await synced(p);
+  assert.match(await p.locator("#strict-description").innerText(), /Prism Isles/);
+  const inspect = () => p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    const chart = await a.typeChart();
+    const result = await a.analysis({ step: "Mira" });
+    return [a.get().strict, a.gameDefinition().id, a.roster().species.length,
+      chart.factors[chart.types.indexOf("Electric")][chart.types.indexOf("Prism")],
+      result.matchups[0].deal[1].damage.max, result.party[0].types,
+      a.catchMoves({ species: "Glimfin", level: 8 }), a.gameProfile().strict];
+  });
+  const expected = [true, "prism-isles", 5, 0, 12, ["Water", "Prism"], ["Tackle", "Prism Burst", "Water Gun"], true];
+  assert.deepEqual(await inspect(), expected);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.getByRole("button", { name: "Catch Eevee (Reef)", exact: true }).click();
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator("#guide").waitFor();
+  assert.deepEqual(await inspect(), expected);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[1].details.form), "Reef");
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await inspect(), expected);
+});

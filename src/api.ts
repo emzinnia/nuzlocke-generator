@@ -289,8 +289,8 @@ export function nextRun(run: Run, input: unknown) {
   const lost = fallen.filter((m) => chosen.has(m.id));
   const trainer = trainerIdentity(run.trainer);
   const change = newRun({
-    // Strict mode carries over unless set, and isn't available in a custom game.
-    ...(run.strict && !options.customGame && { strict: true }),
+    // Carry strict mode across when the next game has a roster.
+    ...(run.strict && (!options.customGame || (options.customGame as GameChoice["customGame"])?.definition?.dex) && { strict: true }),
     partySize: run.partySize,
     ...options,
     ...(options.customGame === undefined && { guided: true }),

@@ -124,7 +124,7 @@ export function journeyFor(input: GameInput) {
   return journey;
 }
 // A name and roster alone give no information about a hack's route.
-export const isGuided = (run: Pick<GameChoice, "customGame">) => !run.customGame || !!run.customGame.definition;
+export const isGuided = (run: Pick<GameChoice, "customGame">) => !run.customGame || !!run.customGame.definition?.steps.length;
 export const awardName = (badge: string) => (/ (Z|Stratum)$/.test(badge) ? badge : badge + " Badge");
 // Older saves already contain these exact journal notes.
 export const badgeNotes = { game: "Badge from your game save", v1: "Badge from your v1 save" };

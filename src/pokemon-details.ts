@@ -251,7 +251,7 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
   function show(run: Run, member: Member, partner?: Member) {
     const schema = schemaFor(run);
     const hidden = !showHiddenStats();
-    const early = !run.customGame && rosterGen(run) < 3;
+    const early = (!run.customGame || !!run.customGame.definition?.dex) && rosterGen(run) < 3;
     if (root.dataset.strict !== schema?.game || root.hasAttribute("data-hide-stats") !== hidden ||
         root.hasAttribute("data-early") !== early) {
       root.toggleAttribute("data-hide-stats", hidden);
@@ -289,9 +289,9 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
     for (const option of options) option.checked = option.value === value;
     // Preserve earlier free-form entries until the user explicitly replaces or clears them.
     legacy.textContent = options.some((option) => option.checked) ? "" : " · " + value;
-    dex.textContent = dexNumber(species, run.game, details.form);
+    dex.textContent = dexNumber(species, run, details.form);
     dex.hidden = !dex.textContent;
-    const [first, second] = typesIn(run.game, species, rosterGen(run), details.form);
+    const [first, second] = typesIn(run, species, rosterGen(run), details.form);
     const caught = run.journal?.find((e) => e.kind === "catch" && e.id === member.id);
     const defaults: Details = {
       type1: first,

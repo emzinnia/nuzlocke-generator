@@ -86,7 +86,7 @@ export function typesDialog(client: () => Client) {
     if (focus && !dialog.contains(document.activeElement))
       [...dialog.querySelectorAll<HTMLElement>("li :is(button, input, select)")].find((el) => el.ariaLabel === focus)?.focus();
   }
-  autocomplete(newMove, () => movesIn(run.game, rosterGen(run)), false);
+  autocomplete(newMove, () => movesIn(run, rosterGen(run)), false);
   // Start a type from the games at its own color.
   newType.oninput = () => {
     error.textContent = "";

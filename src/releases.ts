@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.172",
+    notes: [
+      "Try Prism Isles from Open game file. Game files can now add Pokémon and forms, change stats, moves and evolutions, and define types and matchups.",
+      "Turn on Strict mode to use a game file’s roster, moves and abilities. Its type chart and battle estimates stay with that run. A file can also supply just a Pokédex for manual tracking.",
+    ],
+  },
+  {
     version: "2.0.0-beta.171",
     notes: [
       "Start a new Generationlocke game with a fresh death count. Earlier losses keep their original details in storage and stay out of this game’s report and stream.",

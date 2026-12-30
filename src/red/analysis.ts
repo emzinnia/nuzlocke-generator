@@ -624,7 +624,7 @@ export function analysisPanel(
           control.dataset.changed = String(tweak.details?.[`${name} ${kind}`] !== undefined);
         }
       }
-      const hack = rules.hack && hackOf(rules.hack);
+      const hack = typeof rules.hack === "string" ? hackOf(rules.hack) : undefined;
       source.hidden = who === "opponents" && trained && !showTraining;
       if (who === "party")
         source.textContent = "Enter summary stats and max HP. Clear a value to restore it." + (trained ? "" : " Other stats are estimated from species and level.");
@@ -632,7 +632,8 @@ export function analysisPanel(
       else if (!scout.story) source.textContent = "IVs you haven’t recorded count as average.";
       else if (unlistedIVs(before ?? self))
         source.textContent = (run.game === "platinum" ? "The game rolls these IVs at random." : "This game’s trainer IVs aren’t published.") + " These are the highest they could be, so try others.";
-      else if (hack) source.textContent = "IVs and EVs from " + games[rules.hack!].name + ".";
+      else if (hack && typeof rules.hack === "string") source.textContent = "IVs and EVs from " + games[rules.hack].name + ".";
+      else if (typeof rules.hack === "object") source.textContent = "IVs and EVs from the game file.";
       else if (before?.details?.nature)
         source.textContent = "IVs and nature from the game." +
           (self.statLevel ? ` Stats use Lv. ${self.statLevel} before the boost.` : "");
@@ -981,7 +982,7 @@ export function analysisPanel(
     report.href = reportLink();
     paintBoard();
     defenseSides.replaceChildren(...(a ? [defenses(a)] : []), defenses(b));
-    const hack = scout.rules.hack && hackOf(scout.rules.hack);
+    const hack = typeof scout.rules.hack === "string" ? hackOf(scout.rules.hack) : undefined;
     note.textContent =
       (run.customGame?.definition ? "Estimates use the base game’s battle mechanics. " : "") +
       (run.game.startsWith("legends-") || run.game.startsWith("lets-go-") || ["xd", "colosseum"].includes(run.game) ? "Standard generation approximation. " : "") +

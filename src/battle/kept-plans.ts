@@ -22,7 +22,7 @@ type Known = Parameters<typeof readFightPlan>[1];
 // Custom games can switch battle generations. Keep their plans readable
 // with the full move catalog, then use the selected rules when playing them.
 export function planRoster({ members, game, customGame }: Run): Known {
-  return { party: members.map((m) => m.id), opponents: 6, rules: battleRules(game, customGame ? 9 : undefined) };
+  return { party: members.map((m) => m.id), opponents: 6, rules: battleRules({ game, customGame }, customGame && !customGame.definition ? 9 : undefined) };
 }
 export function checkPlans(list: unknown, known: Known): KeptPlan[] {
   if (!Array.isArray(list) || list.length > most) throw new ApiError(`Expected up to ${most} plans.`, 422);

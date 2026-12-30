@@ -26,7 +26,7 @@ import { partyLimit, partyMembers, validName, isLevel } from "./utils/pokemon.ts
 import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
-import { games, isGame, hackOf } from "./games.ts";
+import { games, isGame, hackOf, rosterGen } from "./games.ts";
 import { teamTypes } from "./team-types.ts";
 
 // Every type against every other, in any generation.
@@ -37,6 +37,10 @@ export function chart(gen: unknown, game?: unknown) {
   }
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9) throw new ApiError("Expected generation 1–9.", 422);
   return typeChart(gen as Gen);
+}
+export function runChart(run: Run) {
+  if (run.customGame?.definition?.dex) return typeChart(games[run.game].gen, run);
+  return chart(rosterGen(run), run.customGame ? undefined : run.game);
 }
 // Type matchups for the party, or a proposed lineup within the run’s limit. Reads only.
 export function types(run: Run, input: unknown = {}) {
@@ -116,7 +120,7 @@ export function analysis(run: Run, input: unknown) {
   const { step, opponents, party, gen = games[run.game].gen } = input;
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9)
     throw new ApiError("Expected generation 1–9.");
-  const rules = battleRules(run.game, gen as Gen);
+  const rules = battleRules(run, gen as Gen);
   const { field: asked = {}, party: mine = {}, opponents: theirs = {} } = readConditions(input.conditions, rules);
   let targets: Combatant[];
   let field = asked;
@@ -288,9 +292,11 @@ export function analysis(run: Run, input: unknown) {
   }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;
-  const hack = rules.hack && hackOf(rules.hack);
+  const hack = typeof rules.hack === "string" ? hackOf(rules.hack) : undefined;
+  const definition = typeof rules.hack === "object" ? rules.hack.customGame?.definition : undefined;
   return {
-    rules,
+    rules: definition ? { gen: rules.gen, za: rules.za, group: rules.group, engine: rules.engine,
+      definition: { id: definition.id, version: definition.version } } : rules,
     ...(run.customGame?.definition && { approximation: "Estimates use the base game’s battle mechanics." }),
     ...(hack?.support.analysis === "partial" && { approximation: hack.notes }),
     party: team.map(describe),

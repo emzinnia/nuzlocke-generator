@@ -34,6 +34,7 @@ export function gamePanel(client: () => Client) {
         runId: run.id,
         id: crypto.randomUUID(),
         game: run.game,
+        ...(run.customGame && { customGame: run.customGame }),
         base: run.gameVersion,
         strict: strict.checked,
       })
@@ -235,13 +236,13 @@ export function gamePanel(client: () => Client) {
   function show(next: Run) {
     const switched = run?.id !== next.id;
     const updated =
-      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict || run.game !== next.game;
+      switched || run.rulesVersion !== next.rulesVersion || run.strict !== next.strict || run.gameVersion !== next.gameVersion || run.game !== next.game;
     run = next;
     if (switched) activate(tabs[0]);
     document.getElementById("strict-option")!.hidden = !supportsStrict(run);
     strict.checked = !!run.strict;
     document.getElementById("strict-description")!.textContent =
-      "Only show options available in " + games[run.game].name.replace(/!$/, "") + ".";
+      "Only show options available in " + (run.customGame?.name ?? games[run.game].name).replace(/!$/, "") + ".";
     showTrainer(next);
     showStats(next);
     const current = run.rules ?? classicRules;

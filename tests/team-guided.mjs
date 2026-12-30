@@ -753,8 +753,13 @@ test("optional catch prompt saves a guided encounter offline as a single edit", 
   await p.locator("#picker [data-species=Pidgey]").waitFor();
   await p.context().setOffline(false);
   await synced(p);
-  await other.waitForFunction(() => window.nuzlocke.v1.get().members.some((m) => m.name === "Breeze"));
+  // Offline catch, undo and redo can arrive in separate frames. Reading after
+  // the first catch can land on the undo, when Charmander is the last member.
+  const revision = await p.evaluate(() => window.nuzlocke.v1.get().revision);
+  await other.waitForFunction((revision) => window.nuzlocke.v1.get().revision >= revision, revision);
   const run = await other.evaluate(() => window.nuzlocke.v1.get());
+  assert.equal(run.members.at(-1).name, "Breeze");
+  assert.equal(run.members.at(-1).species, "Pidgey");
   assert.equal(run.members.at(-1).details.move1, "Gust");
   assert.equal(run.journal.at(-1).level, 2);
   assert.equal(run.journal.at(-1).id, run.members.at(-1).id);

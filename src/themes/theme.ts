@@ -305,11 +305,11 @@ export function readTheme(input: unknown): Theme | undefined {
 export function cardData(run: Run, m: Member, detail: string, fields: CardField[] = []) {
   const d = m.details ?? {};
   const gen = rosterGen(run);
-  const base = typesIn(run.game, m.species, gen, d.form);
+  const base = typesIn(run, m.species, gen, d.form);
   const type1 = d.type1 || base[0];
   const type2 = d.type2 || base[1];
   const types = [...new Set([type1, type2].filter((t) => t && t !== "None"))].join(" / ");
-  const dex = dexNumber(m.species, run.game, d.form);
+  const dex = dexNumber(m.species, run, d.form);
   const caught = run.journal?.find((e) => e.kind === "catch" && e.id === m.id);
   const selected = new Set(fields);
   const values: Record<string, string | undefined> = {

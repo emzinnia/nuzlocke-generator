@@ -142,6 +142,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
+| GET /runs/:id/type-chart | `api.runTypeChart(id)` returns `{gen, types, factors}` for this run, including [game file](#community-game-files) matchups. |
 | GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
@@ -1121,9 +1122,9 @@ const result = await api.command(run, {
 console.log(result.run.members.at(-1));
 ```
 
-`catchAbilities` returns `{choices, ability}`. The catch dialog selects the sole ability, such as Mummy for Yamask in Black. With multiple choices, `ability` is an empty string until you choose one. Strict mode offers the listed abilities and Unknown. Free edit keeps the text field. Games without abilities, custom games and unknown species return an empty list and an empty string. Pass the base species and optionally its form and gender (Male, Female or Genderless). Invalid names or gender return 422. Repeated or unknown parameters return 400. The lookup is read-only. Include your choice in `details.ability` to save it.
+`catchAbilities` returns `{choices, ability}`. The catch dialog selects the sole ability, such as Mummy for Yamask in Black. With multiple choices, `ability` is an empty string until you choose one. Strict mode offers the listed abilities and Unknown. Free edit keeps the text field. Games without abilities, custom games without a Pokédex and unknown species return an empty list and an empty string. Pass the base species and optionally its form and gender (Male, Female or Genderless). Invalid names or gender return 422. Repeated or unknown parameters return 400. The lookup is read-only. Include your choice in `details.ability` to save it.
 
-`catchMoves` reads the most recent distinct level-up moves through the given level in learning order. It returns an empty array for missing data, including unsupported forms and custom games. Pass a base species and optional separate form. Invalid names or levels (1–255, up to 100 in strict mode) return 422. Repeated or unknown query fields return 400.
+`catchMoves` reads the most recent distinct level-up moves through the given level in learning order. It returns an empty array for missing data, including unsupported forms and custom games without a Pokédex. Pass a base species and optional separate form. Invalid names or levels (1–255, up to 100 in strict mode) return 422. Repeated or unknown query fields return 400.
 
 Use `name` for a nickname and `details` for optional string fields `gender` (Male, Female or Genderless), `nature`, `ability`, `ball`, `shiny` ("1") and `move1` through `move4`. Omit empty fields. For a guided starter, create and next accept `starterProfile: { name, details }` with the same optional fields. The encounter determines the form. A manual `add` accepts these fields alongside its level and destination. The entire catch is one edit. Invalid profiles, strict mode violations or profiles on other log entries return 422. A stale revision returns 409. Retry with the original idempotency key.
 
@@ -1228,7 +1229,7 @@ Example for a guided catch after reading the run and the guide.
 
 ## Community game files
 
-`GET /catalog` includes `gameDefinitions` with `format`, `schema`, `maxBytes` and a working `example`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other summary fields are counts.
+`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example` and `dexExample`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
 
 ```js
 import { createClient } from "./api/client.mjs";
@@ -1258,6 +1259,20 @@ editor.create({ ...choice, starter: "Treecko" });
 console.log(editor.guide().cap, editor.areas().maps);
 const json = JSON.stringify(editor.gameDefinition(), null, 2);
 ```
+
+Schema 2 requires a `dex` object. See [the fields, inheritance rules and limits](game-definitions.md#pokédex). The summary adds `dex: {mode, species, forms, moves, types}`. Counts describe the supplied rows. With `mode: "only"` Strict mode limits catches to those listed. With `"extend"` the base game supplies its remaining species. Free editing includes extra names from the shared catalog. For manual tracking, supply empty arrays for both `starters` and `steps` and omit the starter on create. Guide requests then return 422.
+
+```js
+const { dexExample } = (await api.catalog()).gameDefinitions;
+const { choice, summary } = await api.previewGameDefinition(dexExample);
+const { run } = await api.create({ ...choice, strict: true, starter: "Glimfin" });
+const { types, factors } = await api.runTypeChart(run.id);
+console.log(summary.dex, factors[types.indexOf("Prism")][types.indexOf("Rock")]); // 2
+const result = await api.analysis(run.id, { step: "Mira" });
+console.log(result.rules.definition, result.matchups[0].deal[1].damage);
+```
+
+The current browser run's `await editor.typeChart()` uses the same chart. Pass a generation number to get a standard chart. `editor.roster()` or `await api.roster(run.id)` includes supplied stats, types, local numbers, abilities, moves, level moves, evolutions and forms. The `moves` suggestions carry each move’s type. The complete raw data comes from `gameDefinition`. Catch suggestions, type reports, profiles, move offers, and analysis use the pinned data. In a custom Pokédex battle `rules.definition` gives the file ID and version and `approximation` explains the base mechanics. A missing run returns 404.
 
 Invalid schema versions, extra fields, duplicate stops, unknown locations, invalid levels or rates, and mismatched base games return 422. The normalized definition is limited to 1 MiB. A malformed HTTP body returns 400. A request over the 4 MiB transport limit returns 413. Reading a missing definition returns 404. A stale write returns 409. Custom games without a definition keep their existing behavior.
 

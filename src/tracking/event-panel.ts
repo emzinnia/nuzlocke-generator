@@ -39,12 +39,12 @@ function catchFields(run: Run, where: HTMLSelectElement, fields: HTMLElement) {
   const rules = (run.rules ?? classicRules).enabled;
   const past = carriedOver(run);
   const owned = new Map(run.members.filter((m) => rules.includes("dupeChamps") || !past(m))
-    .map((m) => [familyRoot(m.species, run.game), m.species]));
+    .map((m) => [familyRoot(m.species, run), m.species]));
   const name = text("Catch nickname", 32, "Optional");
   const species = text("Caught species"), level = number("Catch level"), method = text("Encounter method", 60, "Other");
   const suggestions = element("datalist", "");
   suggestions.id = "event-species";
-  for (const s of rosterNames(run.game, schemaFor(run))) suggestions.append(new Option(s, s));
+  for (const s of rosterNames(run, schemaFor(run))) suggestions.append(new Option(s, s));
   species.setAttribute("list", suggestions.id);
   const grid = element("div", "event-grid");
   const hint = element("div", "event-catch-hint");
@@ -59,7 +59,7 @@ function catchFields(run: Run, where: HTMLSelectElement, fields: HTMLElement) {
     const [caught, at] = active();
     if (!caught.value.trim()) return;
     const mon = splitForm(caught.value.trim());
-    const duplicate = rules.includes("dupes") && owned.get(familyRoot(mon.species, run.game));
+    const duplicate = rules.includes("dupes") && owned.get(familyRoot(mon.species, run));
     const offer = methods.value && encounterMethod(methods.value, journey.trades[where.value]).offers?.[caught.value];
     const rate = methods.value && journey.rates?.[where.value]?.[methods.value]?.[caught.value];
     const label = [offer && tradeLabel(offer), rate && rate + "% encounter rate",

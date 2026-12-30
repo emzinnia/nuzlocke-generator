@@ -136,3 +136,17 @@
     font-size: 13px;
   }
 }
+
+#definition-preview .definition-dex ul {
+  list-style: none;
+  padding: 0 12px;
+  margin: 0 0 10px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+#definition-preview .definition-dex li + li {
+  border-top: 1px solid var(--border);
+}
+#definition-preview .definition-dex {
+  margin-bottom: 8px;
+}

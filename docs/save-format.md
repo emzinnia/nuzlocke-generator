@@ -1,10 +1,10 @@
 # Portable Nuzlocke files
 
-The beta writes **NZLK schema 19** for a pinned game definition, **schema 18** for explicit wipes or a party recorded on a loss or extra battle, **schema 17** for nonstandard party sizes or past lineups and losses over six, **schema 16** for runs with recorded winning teams, **schema 15** for runs with a level cap, stats of their own, added or hidden areas, checkpoints or reworded rules, **schema 14** for strict runs beyond Red, **schema 13** for other guided runs beyond Red, **schema 12** for strict Red runs, **schema 11** for trainer data, **schema 10** for styled boxes, **schema 9** for unchecked custom rules, **schema 8** for ruleset packages, **schema 7** for custom games or edited rules without packages, **schema 6** for member details, longer nicknames or levels above 100, **schema 5** for runs with death causes, **schema 4** for other guided Red runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
+The beta writes **NZLK schema 20** for a game file with a Pokédex, **schema 19** for a pinned route, **schema 18** for explicit wipes or a party recorded on a loss or extra battle, **schema 17** for nonstandard party sizes or past lineups and losses over six, **schema 16** for runs with recorded winning teams, **schema 15** for runs with a level cap, stats of their own, added or hidden areas, checkpoints or reworded rules, **schema 14** for strict runs beyond Red, **schema 13** for other guided runs beyond Red, **schema 12** for strict Red runs, **schema 11** for trainer data, **schema 10** for styled boxes, **schema 9** for unchecked custom rules, **schema 8** for ruleset packages, **schema 7** for custom games or edited rules without packages, **schema 6** for member details, longer nicknames or levels above 100, **schema 5** for runs with death causes, **schema 4** for other guided Red runs and **schema 3** for other runs with boxes in `.nuz` files. App versions and file versions are independent. Keep the schema 1 reader and its fixed byte fixture when adding later versions. Dispatch on the header before parsing a payload, migrate older versions into the current model in memory, and reject unknown versions or flags. Never overwrite the source file.
 
 The snapshot contains a title, a game version, named boxes, members in roster order, up to 12 recent edits and an optional guided journal. It omits collaboration metadata, such as server revisions, pending edit IDs, deletion state and field versions. Timeline entries retain their identifiers. Multiple members may share a species. A member ID identifies a specific Pokémon.
 
-Schema 19 keeps schema 18’s binary layout, including the 16-bit location even for parties of six. It requires a [community definition](game-definitions.md) in `customGame.definition`. Its base matches `game`, its name matches `customGame.name` and the base generation matches `customGame.gen`. The reader checks the full object. A simple custom game with only a name and generation continues to use the earliest compatible format.
+Schema 20 stores a schema 2 game file with a validated `dex` and optional Strict mode. Schema 19 requires a schema 1 game file without a Pokédex. Both use schema 18’s binary layout, including the 16-bit location even for parties of six. Each requires a [community definition](game-definitions.md) in `customGame.definition`. Its base matches `game`, its name matches `customGame.name` and the base generation matches `customGame.gen`. The reader checks the full object. A simple custom game with only a name and generation continues to use the earliest compatible format.
 
 Schema 18 keeps schema 17’s binary layout. A loss may include `wipe: true` to distinguish a confirmed wipe from another loss. A loss or an extra battle may include the same `team` list as a guided win. These additions select schema 18 only when present. Editing or re-exporting a run without them still selects its earliest compatible schema.
 
@@ -19,19 +19,19 @@ All integers are unsigned and little-endian. Text is strict UTF-8. The maximum f
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 4 | ASCII NZLK |
-| 4 | 2 | Schema version, 1 through 19 |
+| 4 | 2 | Schema version, 1 through 20 |
 | 6 | 2 | Reserved, must be zero |
 | 8 | 4 | Total byte length including header |
 | 12 | 4 | CRC-32 (IEEE) of bytes 16 through EOF |
 | 16 | 2 | Member count, up to 8,192, plus packed-ID bit |
 | 18 | 2 | Activity count, up to 12, plus packed-ID bit |
-| 20 | 1 in schemas 3–19 | Box count (1–250) |
+| 20 | 1 in schemas 3–20 | Box count (1–250) |
 | 20 in schemas 1–2, 21 in schemas 3–16 | 2 per member | Level (1–100, or 1–255 from schema 6) then location (0 for first box, 1–6 for party order, 7–255 for additional boxes) |
-| 21 in schemas 17–19 | 3 per member | Level (1–255), then a 16-bit location as above |
+| 21 in schemas 17–20 | 3 per member | Level (1–255), then a 16-bit location as above |
 
 Bit 15 in each count independently marks a packed column of IDs. These columns follow the numeric records, first members then activity. A packed column holds 16 bytes per canonical lowercase UUID in displayed hex order. Other IDs remain text. The remaining bytes are NUL-separated fields with no terminator. They contain the title, the game ID from schema 2 onward, the box table from schema 3 onward, then each member’s optional text ID, species and nickname, then each activity’s optional text ID and description. Schemas 4 and 5 end with the journal field. Empty fields and control characters are invalid. The checksum detects accidental damage and provides no authentication.
 
-Schemas 3–19 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. Through schema 16 the second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
+Schemas 3–20 store each box as two text fields, ID and name, in display order. The first ID is `0`, followed by unique lowercase UUIDs. A box name occupies up to 32 UTF-16 code units. Through schema 16 the second box has location 7, the third 8 and so on. References outside the table are invalid. A rename keeps the ID. Empty boxes survive round trips. Older files open with one default box named Box 1.
 
 Schema 2 uses the stable lowercase ID from [the game catalog](../src/games.ts), such as `red` or `black-2`. Unknown games are rejected before creating a run. Schema 1 files omit the game field. They still round-trip with the original codec layout and open as Red in the editor.
 

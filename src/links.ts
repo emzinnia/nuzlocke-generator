@@ -180,7 +180,7 @@ export const canBury = (run: Run) => run.boxes.some(isDead) || run.boxes.length 
 const stored = (run: Run, m: Member) =>
   !m.slot && run.boxes.some((b) => b.id === (m.box ?? "0") && !isDead(b) && !isChamps(b));
 export function primaryType(run: Run, m: Member) {
-  return m.details?.type1 || typesIn(run.game, m.species, rosterGen(run), m.details?.form)[0];
+  return m.details?.type1 || typesIn(run, m.species, rosterGen(run), m.details?.form)[0];
 }
 // Areas where this player lost their encounter and has no other catch.
 function missedAreas(run: Run) {

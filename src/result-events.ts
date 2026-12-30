@@ -24,8 +24,8 @@ export type ResultEvent = {
 
 // Manual records can outlive an evolution. Only use an encounter table when
 // it identifies one possible stage at this location, level and method.
-function metSpecies(m: Member, guide: Journey | undefined, step: string, level?: number) {
-  const line = evolutionLine(m.species, guide?.game);
+function metSpecies(run: Run, m: Member, guide: Journey | undefined, step: string, level?: number) {
+  const line = evolutionLine(m.species, run);
   if (line.size === 1) return m.species;
   if (!guide || !Object.hasOwn(guide.encounters, step)) return;
   const candidates = new Set<string>();
@@ -68,7 +68,7 @@ export function resultEvents(run: Run) {
       const level = Number(d.metLevel) || undefined;
       const group = met.get(step) ?? [];
       group.push({ kind: "met", member: m.id, name: m.name, step, level, method: d.method,
-        species: metSpecies(m, guide, step, level) });
+        species: metSpecies(run, m, guide, step, level) });
       met.set(step, group);
     }
     if (!m.slot && dead.has(m.box ?? "0") && !deaths.has(m.id))

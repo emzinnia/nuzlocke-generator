@@ -1,4 +1,5 @@
 import { games, hackOf, isGame, type Game, type GameChoice } from "./games.ts";
+import { checkDex, checkRoster, type DefinitionDex } from "./definition-dex.ts";
 import { byteSize, expect, fields, label, labels, list, unique, within } from "./definition-validation.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import { ApiError } from "./api-input.ts";
@@ -39,7 +40,8 @@ export type DefinitionMap = {
 };
 export type GameDefinition = {
   format: "nuzlocke.game";
-  schema: 1;
+  schema: 1 | 2;
+  dex?: DefinitionDex;
   id: string;
   name: string;
   version: string;
@@ -137,8 +139,10 @@ function checkMaps(maps: unknown, areas: Set<string>) {
 // The same validator runs before preview, editing, storing, syncing and opening a portable save.
 export function checkDefinition(value: unknown): asserts value is GameDefinition {
   fields(value, "Definition", ["format", "schema", "id", "name", "version", "base", "by", "region", "mode",
-    "notes", "starters", "steps", "maps"]);
-  expect(value.format === "nuzlocke.game" && value.schema === 1, "Choose a nuzlocke.game definition with schema 1.");
+    "notes", "starters", "steps", "maps", "dex"]);
+  expect(value.format === "nuzlocke.game" && (value.schema === 1 || value.schema === 2),
+    "Choose a nuzlocke.game definition with schema 1 or 2.");
+  expect((value.schema === 2) === ("dex" in value), "Use schema 2 with a Pokédex or schema 1 without one.");
   expect(isGame(value.base) && !hackOf(value.base), "Choose a standard base game.");
   label(value.id, "game ID", 64);
   expect(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value.id), "Use lowercase letters, numbers and single hyphens for the game ID.");
@@ -146,14 +150,17 @@ export function checkDefinition(value: unknown): asserts value is GameDefinition
   label(value.version, "version");
   for (const name of ["by", "region", "mode", "notes"])
     if (name in value) label(value[name], name, name === "notes" ? 480 : 64);
-  list(value.starters, "Starters", 64);
+  const custom = value.schema === 2;
+  if (custom) checkDex(value.dex, games[value.base].gen, value.base);
+  list(value.starters, "Starters", 64, custom ? 0 : 1);
   const starters = new Set<string>();
   for (const entry of value.starters) {
     fields(entry, "Starter", ["species", "level"]);
     checkStarter(entry, "Starter");
     unique(starters, searchKey(String(entry.species)), "starter");
   }
-  list(value.steps, "Guide steps", 768);
+  list(value.steps, "Guide steps", 768, custom ? 0 : 1);
+  expect(!!value.steps.length === !!value.starters.length, "Include both starters and guide steps, or leave both empty.");
   const areas = new Set<string>();
   const badges = new Set<string>();
   const seen = new Set(["starter", "dead"]);
@@ -189,6 +196,7 @@ export function checkDefinition(value: unknown): asserts value is GameDefinition
   }
   for (const area of locations) expect(areas.has(area), "Unknown trainer location “" + area + "”.");
   if ("maps" in value) checkMaps(value.maps, areas);
+  if (custom) checkRoster(value as GameDefinition, games[value.base].gen);
   byteSize(value);
 }
 
@@ -205,6 +213,13 @@ export function previewDefinition(value: unknown) {
   return {
     choice,
     summary: {
+      ...(definition.dex && { dex: {
+        mode: definition.dex.mode,
+        species: definition.dex.species?.filter((s) => !s.form).length ?? 0,
+        forms: definition.dex.species?.filter((s) => s.form).length ?? 0,
+        moves: definition.dex.moves?.length ?? 0,
+        types: definition.dex.types?.length ?? 0,
+      } }),
       starters: starters.map((m) => m.species),
       areas: steps.filter((s) => "encounters" in s).length,
       trainers: steps.filter((s) => "trainer" in s).length,

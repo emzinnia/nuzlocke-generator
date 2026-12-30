@@ -54,7 +54,7 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
     return {
       format: source.format, version: source.version, game,
       ...(title && { customGame: source.customGame?.definition ? source.customGame : { name: title, gen: Number(gen.value) } }),
-      ...(strict.checked && !title && { strict: true }),
+      ...(strict.checked && !strict.disabled && { strict: true }),
       partySize: Number(size.value), ...(cap.value && { levelCap: Number(cap.value) }),
       baseAreas: listed.checked, areas: lines(areas), hiddenAreas: lines(hidden),
       checkpoints: lines(marks).map((s) => {
@@ -71,7 +71,7 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
     checked = undefined;
     message.textContent = "";
     gen.disabled = name.disabled || !name.value.trim();
-    strict.disabled = !!name.value.trim();
+    strict.disabled = !!name.value.trim() && !source.customGame?.definition?.dex;
     if (strict.disabled) strict.checked = false;
     if (gen.disabled) gen.value = String(games[base.value as Game].gen);
     const draft = settings();

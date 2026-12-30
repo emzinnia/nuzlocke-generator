@@ -3,7 +3,7 @@
 Use a **game file** to give a ROM hack its own guided route. You can build it locally and send it to a friend without including either player’s Nuzlocke.
 
 1. In **New Nuzlocke**, choose **Open game file…**. While editing a run, open **Game**, choose the current game and then **Open game file…**.
-2. Pick a `.game.json` file or **Try an example**. [Quartz Coast](../data/example.game.json) covers two starters, fishing, a trade and a double battle.
+2. Pick a `.game.json` file. **Example route** opens [Quartz Coast](../data/example.game.json), with two starters, fishing, a trade and a double battle. **Example Pokédex** opens [Prism Isles](../data/example.dex.game.json) with two new species, a new form and a type chart.
 3. Check the base game, edition and version. Expand **Route** to see the order, wild Pokémon, team levels and badges. To change the file, open **Edit JSON** and then **Check and preview**.
 4. Choose **Use game**. On a new run you can choose a starter or leave it open. On an existing run, switching games keeps the team and history. A completed step with the same name still counts. Use a new run for a fresh playthrough.
 5. To share the game, choose **Game → Game file… → Download JSON**. This file contains the definition only. Export a `.nuz` file to include your playthrough.
@@ -16,7 +16,7 @@ Use a UTF-8 JSON object, up to 1 MiB. Game files describe data. Omit images, URL
 
 | Field | Meaning |
 | --- | --- |
-| `format`, `schema` | `"nuzlocke.game"` and `1` |
+| `format`, `schema` | `"nuzlocke.game"` and `1` for a route or `2` for a Pokédex with an optional route |
 | `id` | A stable name up to 64 characters using lowercase ASCII letters, digits and single hyphens |
 | `name`, `version` | Display title up to 48 characters and revision string up to 32 characters |
 | `base` | A standard game key such as `emerald`. Supplies the mascot, color and battle generation |
@@ -24,6 +24,7 @@ Use a UTF-8 JSON object, up to 1 MiB. Game files describe data. Omit images, URL
 | `starters` | 1–64 distinct `{species, level}` entries |
 | `steps` | 1–768 encounters or trainer battles in play order. The editor adds the initial starter choice. Reserve the names Starter and Dead |
 | `maps` | Optional list of up to twelve route diagrams |
+| `dex` | Required in schema 2. Use empty `starters` and `steps` lists together for manual tracking |
 
 Use English species names, including forms as in `Vulpix (Alolan)`. A species and its optional form together can use up to 32 characters. Use levels 1–100. A free edit can record a Pokémon the calculator doesn’t know. It may have no sprite, moves or damage estimate.
 
@@ -81,11 +82,46 @@ Each diagram has a `name`, integer `width` (4–48), integer `height` (4–40) a
 }
 ```
 
+## Pokédex
+
+Choose a Gen II or later base. Use schema 2 and add `dex` with a `mode` of `"extend"` to change selected rows or `"only"` for a closed roster. Open **Game → Strict mode** to limit the species list and check moves and abilities. Free editing keeps the extra species and data but also accepts other names. You can switch modes without clearing Pokémon. A route must reference Pokémon and forms in its effective roster.
+
+A minimal file for an altered starter in manual tracking looks like this.
+
+```json
+{
+  "format": "nuzlocke.game", "schema": 2, "id": "lake", "name": "Lake",
+  "version": "1.0", "base": "platinum", "starters": [], "steps": [],
+  "dex": {
+    "mode": "extend",
+    "species": [{ "name": "Piplup", "types": ["Water", "Ice"] }]
+  }
+}
+```
+
+[Prism Isles](../data/example.dex.game.json) shows a complete small roster with a guide. Each section below is optional except for `species` in a closed roster. Supply at least one section.
+
+| Section | Entries and limits |
+| --- | --- |
+| `species` | Up to 2,400 Pokémon or forms. Use `name`, an optional separate `form` and optional local `number` (1–99,999). Include the base species for every form. The local number is for display and search. Artwork uses the species name. |
+| `moves` | Up to 1,500 entries with `name`, `type`, `category` (Physical, Special or Status), `power` (0–999, zero for Status), `accuracy` (0–100, zero for always hits) and `pp` (1–64). |
+| `types` | Up to 20 entries with `name` and a six-digit hex `color`, such as `#a065bd`. New types start neutral. |
+| `matchups` | Up to 1,600 unique pairs with `attack`, `defense` and numeric `factor` (0, 0.5, 1 or 2). Each affects just one direction. Existing pairs inherit the generation chart. |
+| `items` | Up to 2,000 extra held item names. |
+
+### Pokémon rows
+
+- Use the normal English spelling for known Pokémon. New species need `types` (one or two type names) and `baseStats` with `hp`, `atk`, `def`, `spa`, `spd` and `spe`, each 1–255. Supply both for backports whose original types or stats differ from your game. Types that are missing from the base chart need an entry in `dex.types`.
+- `abilities` supplies up to eight choices where the game has abilities. `moves` lists up to 1,000 learnable moves. `levelMoves` holds up to 512 `{level, move}` rows in level order (0–100). They count in addition to `moves`. Level zero can offer a move on evolution. Catch suggestions take the last four distinct moves available at that level.
+- `evolutions` has up to 32 `{species, method?}` entries. Give a short requirement such as “Level 16” or “Trade holding a Metal Coat”. The method is a hint. Evolution loops and references to missing species are rejected.
+- Known species inherit omitted fields from the base game. A declared form inherits omitted overrides from its species. A supplied list replaces the matching list. Use empty lists to drop inherited entries. Specify every form in a closed roster and reference it in a route as `Eevee (Reef)`.
+- The battle calculator uses the chosen generation’s mechanics. A custom name by itself cannot implement a new ability, item effect, secondary effect or damage formula. Use the type chart, stats and powers as estimates. Species with no known sprite can use the editor’s normal artwork options.
+
 ## Compatibility
 
-A game definition supplies the guide. It does not establish the layout of a cartridge save or live emulator memory. Strict mode, reading a game save and live tracking are unavailable for these files. Unverified moves and changes to the damage formula can give different results in game. Keep your own copies of published definitions.
+Game files describe world and battle data. They cannot identify the layout of a cartridge save or live emulator memory, so save import and live tracking are unavailable for these files. Unverified moves and changes to the damage formula can give different results in game. Keep your own copies of published definitions.
 
-The [API](api.md#community-game-files) accepts the same data. A portable save with a definition uses [NZLK schema 19](save-format.md). Earlier versions of the editor may ask you to update. The original generator’s `nuzlocke.json` can represent the custom game’s name and the tracker’s ordinary fields. Keep the game file and the `.nuz` archive to retain the custom route.
+The [API](api.md#community-game-files) accepts the same data. A portable save with a definition uses [NZLK schema 19 for routes or 20 for Pokédex files](save-format.md). Earlier versions of the editor may ask you to update. The original generator’s `nuzlocke.json` can represent the custom game’s name and the tracker’s ordinary fields. Keep the game file and the `.nuz` archive to retain the custom route.
 
 ### Sharing a setup
 

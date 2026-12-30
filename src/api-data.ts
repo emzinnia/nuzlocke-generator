@@ -1,3 +1,5 @@
+import dexExample from "../data/example.dex.game.json" with { type: "json" };
+import { definitionDex } from "./definition-dex.ts";
 import exampleGame from "../data/example.game.json" with { type: "json" };
 import { maxDefinitionBytes } from "./definition-validation.ts";
 import { bulkFields } from "./api-bulk.ts";
@@ -38,7 +40,7 @@ export function catalog() {
   return {
     games,
     gameProfile: { ...profileFormat },
-    gameDefinitions: { format: "nuzlocke.game", schema: 1, maxBytes: maxDefinitionBytes, example: exampleGame },
+    gameDefinitions: { format: "nuzlocke.game", schema: 1, schemas: [1, 2], maxBytes: maxDefinitionBytes, example: exampleGame, dexExample },
     starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
     gameStarters: Object.fromEntries(
       (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),
@@ -107,30 +109,35 @@ export function roster(run: Run) {
   const gen = rosterGen(run);
   const schema = schemaFor(run);
   const hack = hackData(run.game);
+  const dex = definitionDex(run);
   return {
     gen,
     partySize: partyLimit(run),
     ...(schema && { schema }),
-    species: rosterNames(run.game, schema).map((name) => {
+    species: rosterNames(run, schema).map((name) => {
       const record = hack?.record(name);
-      const forms = hack?.hasStats && hack.forms(name).map((form) => ({
+      const local = dex?.row(name);
+      const forms = dex ? (dex.forms.get(name) ?? []).map((form) => ({
+        ...dex.row(name, form), name: form, number: dexIndex(name, run, form), types: typesIn(run, name, gen, form),
+      })) : hack?.hasStats && hack.forms(name).map((form) => ({
         name: form,
-        number: dexIndex(name, run.game, form),
-        types: typesIn(run.game, name, gen, form),
+        number: dexIndex(name, run, form),
+        types: typesIn(run, name, gen, form),
         baseStats: hack.record(name + " (" + form + ")")!.baseStats,
         abilities: hack.abilityChoices(name, form),
         evolutions: hack.evolutions?.(name, form).map(([species, method]) => ({ species, ...(method && { method }) })),
       }));
       return {
+        ...local,
         name,
-        number: dexIndex(name, run.game),
-        types: typesIn(run.game, name, gen),
+        number: dexIndex(name, run),
+        types: typesIn(run, name, gen),
         ...(record && { baseStats: record.baseStats }),
         ...(forms && forms.length > 0 && { forms }),
         ...(hack?.evolutions && record && { evolutions: hack.evolutions(name).map(([species, method]) => ({ species, ...(method && { method }) })) }),
       };
     }),
-    moves: schema ? schemaMoves(schema) : movesIn(run.game, gen),
+    moves: schema ? schemaMoves(schema) : movesIn(run, gen),
   };
 }
 export function readSheetSort(input: unknown): SheetSort | null {

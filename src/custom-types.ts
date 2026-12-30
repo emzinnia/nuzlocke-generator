@@ -1,3 +1,4 @@
+import { definitionDex } from "./definition-dex.ts";
 import { moveTypeIn } from "./hacks.ts";
 import { moveID } from "./move-catalog.ts";
 import { hackOf, rosterGen } from "./games.ts";
@@ -49,7 +50,7 @@ export function nameIssue(name: string, taken: string[], id: (name: string) => s
 
 // Every type to choose from in this run, with its color.
 export function typesFor(run: Run): Record<string, string> {
-  const all: Record<string, string> = { ...typeColors, ...(!run.customGame && hackOf(run.game)?.typeColors) };
+  const all: Record<string, string> = { ...typeColors, ...(!run.customGame && hackOf(run.game)?.typeColors), ...definitionDex(run)?.palette };
   for (const { name, color } of readTypes(run.trainer)) {
     const known = Object.keys(all).find((t) => searchKey(t) === searchKey(name));
     all[known ?? name] = color;
@@ -57,5 +58,5 @@ export function typesFor(run: Run): Record<string, string> {
   return all;
 }
 export const moveTypeFor = (run: Run, name: string) =>
-  readMoveTypes(run.trainer).find((m) => moveID(m.name) === moveID(name))?.type ?? moveTypeIn(run.game, name, rosterGen(run));
+  readMoveTypes(run.trainer).find((m) => moveID(m.name) === moveID(name))?.type ?? moveTypeIn(run, name, rosterGen(run));
 export const customTypes = (run: Run) => ({ types: readTypes(run.trainer), moves: readMoveTypes(run.trainer) });

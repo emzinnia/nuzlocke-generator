@@ -197,6 +197,10 @@ export function apiMiddleware(
         const { writeTeam } = await import("./src/showdown.ts");
         return reply(res, { text: writeTeam(partyMembers(run().members)) });
       }
+      if (resource === "type-chart") {
+        const { runChart } = await import("./src/api-analysis.ts");
+        return reply(res, runChart(run()));
+      }
       if (resource === "game-definition") return reply(res, gameDefinition(run()));
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "journal") return reply(res, journal(run()));

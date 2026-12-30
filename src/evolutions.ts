@@ -1,14 +1,9 @@
-import type { Game } from "./games.ts";
+import { baseGame, type Game, type GameInput } from "./games.ts";
 import { hackData } from "./hacks.ts";
-import evolutions from "../data/core/evolutions.json" with { type: "json" };
+import { nextSpecies } from "./evolution-tables.ts";
+import { definitionDex } from "./definition-dex.ts";
 
-// Fill missing lines in the archived table without changing the source snapshot.
-export const nextSpecies: Record<string, string[]> = {
-  ...evolutions,
-  Bonsly: ["Sudowoodo"],
-  Poipole: ["Naganadel"],
-  Poltchageist: ["Sinistcha"],
-};
+export { nextSpecies };
 
 export function evolutionOptions(species: string, game?: Game) {
   const local = game && hackData(game)?.evolutions;
@@ -42,8 +37,8 @@ const previous = new Map<string, string>();
 for (const [from, next] of Object.entries(nextSpecies))
   for (const to of next) if (!previous.has(to)) previous.set(to, from);
 // Follow only the line leading to this species, excluding sibling branches.
-export function evolutionLine(species: string, game?: Game) {
-  const parents = (game && hackData(game)?.parents) ?? previous;
+export function evolutionLine(species: string, game?: GameInput) {
+  const parents = definitionDex(game)?.parents ?? (game && hackData(baseGame(game))?.parents) ?? previous;
   const line = new Set<string>();
   let stage: string | undefined = species;
   while (stage && !line.has(stage)) {
@@ -53,8 +48,8 @@ export function evolutionLine(species: string, game?: Game) {
   return line;
 }
 
-export function familyRoot(species: string, game?: Game) {
-  const parents = (game && hackData(game)?.parents) ?? previous;
+export function familyRoot(species: string, game?: GameInput) {
+  const parents = definitionDex(game)?.parents ?? (game && hackData(baseGame(game))?.parents) ?? previous;
   const seen = new Set<string>();
   let current = species;
   while (parents.has(current) && !seen.has(current)) {

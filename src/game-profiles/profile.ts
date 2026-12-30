@@ -78,8 +78,8 @@ export function previewGameProfile(input: unknown) {
     if (!custom || !validCustomGame(custom, game)) return fail("Check the game file, name and roster generation.");
     choice.customGame = custom;
   }
-  if (typeof baseAreas !== "boolean" || (strict !== undefined && typeof strict !== "boolean") || (strict && customGame))
-    return fail("Check the area and strict mode options. Strict mode needs a listed game.");
+  if (typeof baseAreas !== "boolean" || (strict !== undefined && typeof strict !== "boolean") || (strict && customGame && !choice.customGame?.definition?.dex))
+    return fail("Check the area and strict mode options. Strict mode needs a listed game or a game file with a Pokédex.");
   if (!isPartySize(size)) return fail("Choose a party size from 1 to 30.");
   if (levelCap !== undefined && (typeof levelCap !== "number" || !Number.isInteger(levelCap) || levelCap < 1 || levelCap > 255))
     return fail("Choose a level cap from 1 to 255 or leave it blank.");

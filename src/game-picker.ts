@@ -197,7 +197,8 @@ export function gamePicker(
       return {
         id: def.id, version: def.version, mode: def.mode ?? "Community", base: games[c.game].name,
         by: def.by ?? "Community", notes: describeGame(c),
-        support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "no", save: "no" },
+        support: { encounters: def.steps.some((s) => "encounters" in s) ? "partial" : "no",
+          timeline: def.steps.length ? "partial" : "no", analysis: "partial", strict: def.dex ? "partial" : "no", save: "no" },
       };
     };
     // Hacks follow the original games in their own section, whichever way those are sorted.

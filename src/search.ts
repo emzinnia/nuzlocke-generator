@@ -99,7 +99,7 @@ function reader(run: Run, name: string): (m: Member) => (string | undefined)[] {
   return (m) => [m.details?.[text[name]]];
 }
 export function memberTypes(run: Run, { species, details }: Member, gen = rosterGen(run)) {
-  const [first, second] = typesIn(run.game, species, gen, details?.form);
+  const [first, second] = typesIn(run, species, gen, details?.form);
   const types = [details?.type1 || first, details?.type2 || second];
   return [...new Set(types.filter((t): t is string => !!t && t !== "None"))];
 }

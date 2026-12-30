@@ -1,3 +1,5 @@
+import { definitionDex, fullName } from "./definition-dex.ts";
+import type { GameDefinition } from "./game-definition.ts";
 import type { Change } from "./library.ts";
 import { games, hackOf, type Game, type GameChoice } from "./games.ts";
 import type { Run, Member } from "./run.ts";
@@ -212,12 +214,54 @@ function gameSchema(game: Game) {
   if (!schema) built.set(game, (schema = build(game)));
   return schema;
 }
+// Extend the base game's compatibility lists without modifying its shared tables.
+// With a closed roster only the named species and forms are available.
+const customized = new WeakMap<GameDefinition, Schema>();
+const customRules = new WeakMap<Schema, GameChoice>();
+function definedSchema(def: GameDefinition, choice: GameChoice) {
+  const cached = customized.get(def);
+  if (cached) return cached;
+  const { dex, rows, names, row: effective } = definitionDex(choice)!;
+  const base = gameSchema(def.base);
+  const extend = dex.mode === "extend";
+  const species = [...new Set([...(extend ? base.species : []), ...names])];
+  const present = new Set(species);
+  const learnsets: Record<string, string[]> = extend ? { ...base.learnsets } : {};
+  const abilities: Record<string, string[]> = extend ? { ...base.abilities } : {};
+  const evolutions: Record<string, string[]> = {};
+  for (const name of species)
+    evolutions[name] = (base.evolutions[name] ?? []).filter((target) => present.has(target));
+  for (const original of rows) {
+    const row = effective(original.name, original.form)!;
+    const key = fullName(row);
+    const known = base.learnsets[key] ?? base.learnsets[row.name] ?? [];
+    const levels = (row.levelMoves ?? []).map(({ move }) => move);
+    learnsets[key] = [...new Set([...(row.moves ?? known), ...levels])].sort();
+    const list = row.abilities ?? base.abilities?.[key] ?? base.abilities?.[row.name];
+    if (list) abilities[key] = list;
+    if (!row.form && row.evolutions) evolutions[key] = row.evolutions.map(({ species }) => species);
+  }
+  const { encounters } = journeyFor(choice);
+  const schema = {
+    ...base, species, learnsets, evolutions,
+    ...(base.abilities && { abilities }),
+    ...(base.items && { items: [...new Set([...base.items, ...(dex.items ?? [])])].sort() }),
+    methods: [...new Set([...Object.values(encounters).flatMap((m) => Object.keys(m)), ...base.methods])],
+    locations: def.steps.length ? Object.keys(encounters).filter((name) => name !== "Starter") : base.locations,
+  };
+  customRules.set(schema, { game: choice.game, customGame: choice.customGame });
+  customized.set(def, schema);
+  return schema;
+}
+
 export const strictGames = Object.keys(games) as Game[];
 export function supportsStrict(choice: GameChoice) {
-  return !choice.customGame;
+  return !choice.customGame || !!choice.customGame.definition?.dex;
 }
 export function schemaFor(run: GameChoice & { strict?: boolean }) {
-  return run.strict && supportsStrict(run) ? gameSchema(run.game) : undefined;
+  if (!run.strict || !supportsStrict(run)) return;
+  const def = run.customGame?.definition;
+  return def ? definedSchema(def, run) : gameSchema(run.game);
 }
 
 // Typed Hidden Powers, such as "Hidden Power Fire", are one move.
@@ -268,6 +312,12 @@ export function displayMember(run: Run, member: Member): Member {
   return { ...member, details };
 }
 export function availableEvolutions(run: Run, { species, details }: Pick<Member, "species" | "details">) {
+  const dex = definitionDex(run);
+  if (dex) {
+    const custom = dex.row(species, details?.form)?.evolutions;
+    if (custom) return custom.map((e) => e.species);
+    if (dex.graph.has(species) || run.strict) return evolutionsOf(dex.graph.get(species) ?? [], details?.form);
+  }
   const local = hackData(run.game)?.evolutions;
   if (local) return local(species, details?.form).map(([name]) => name);
   const schema = schemaFor(run);
@@ -285,7 +335,7 @@ export function schemaMoves(schema: Schema, member?: Pick<Member, "species" | "d
     : [...new Set(Object.values(learnsets).flat())].sort();
   return list
     .flatMap((name) => (name === "Hidden Power" ? [name, ...typedHiddenPowers] : [name]))
-    .map((name) => ({ value: name, hint: moveTypeIn(game, name, gen) }));
+    .map((name) => ({ value: name, hint: moveTypeIn(customRules.get(schema) ?? game, name, gen) }));
 }
 export function hpDV(d: Details) {
   const values = [d["Atk IV"], d["Def IV"], d["Spe IV"], d["SpA IV"]];
@@ -297,7 +347,8 @@ function inRange(s: string, min: number, max: number) {
 }
 // Some titles already end in punctuation, such as Let’s Go, Pikachu!
 const sentence = (text: string) => text + (/[!?.]$/.test(text) ? "" : ".");
-const inGame = (text: string, { game }: Schema) => sentence(text + " in " + games[game].name);
+const titleFor = (schema: Schema) => customRules.get(schema)?.customGame?.name ?? games[schema.game].name;
+const inGame = (text: string, schema: Schema) => sentence(text + " in " + titleFor(schema));
 
 export function moveIssue(run: Run, member: Member, list: string[]) {
   const schema = schemaFor(run);
@@ -322,7 +373,10 @@ export function moveIssue(run: Run, member: Member, list: string[]) {
 const regional = /^(alolan|galarian|hisuian|paldean)/i;
 function formIssue(schema: Schema, member: Member, form: string) {
   const { gen, game } = schema;
+  const custom = definitionDex(customRules.get(schema));
+  if (custom && learnKey(schema, member.species, { form }) !== member.species) return;
   const wrong =
+    custom?.dex.mode === "only" ||
     (regional.test(form) &&
       learnKey(schema, member.species, { form }) === member.species) ||
     (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za" && hackOf(game)?.engine !== "radical-red") ||
@@ -334,7 +388,7 @@ function formIssue(schema: Schema, member: Member, form: string) {
 export function strictIssue(run: Run, change: Change): string | undefined {
   const schema = schemaFor(run);
   if (!schema) return;
-  const { name: title } = games[schema.game];
+  const title = titleFor(schema);
   const missing = sentence("Choose a Pokémon available in " + title);
   if ("action" in change) {
     if (change.action === "log" && change.entry.kind === "catch" && change.details) {

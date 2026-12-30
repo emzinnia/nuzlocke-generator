@@ -1,0 +1,77 @@
+{
+  "format": "nuzlocke.game",
+  "schema": 2,
+  "id": "prism-isles",
+  "name": "Prism Isles",
+  "base": "platinum",
+  "version": "1.0",
+  "region": "Glasswater",
+  "notes": "A small Pokédex for trying Strict mode. Prism attacks hit Steel twice as hard. Test Glimfin against Mira’s Onix.",
+  "dex": {
+    "mode": "only",
+    "types": [{ "name": "Prism", "color": "#a065bd" }],
+    "matchups": [
+      { "attack": "Prism", "defense": "Steel", "factor": 2 },
+      { "attack": "Prism", "defense": "Rock", "factor": 2 },
+      { "attack": "Electric", "defense": "Prism", "factor": 0 },
+      { "attack": "Prism", "defense": "Water", "factor": 0.5 }
+    ],
+    "items": ["Glass Scale"],
+    "moves": [
+      { "name": "Prism Burst", "type": "Prism", "category": "Special", "power": 50, "accuracy": 95, "pp": 15 }
+    ],
+    "species": [
+      {
+        "name": "Glimfin",
+        "number": 1,
+        "types": ["Water", "Prism"],
+        "baseStats": { "hp": 48, "atk": 43, "def": 47, "spa": 65, "spd": 53, "spe": 58 },
+        "abilities": ["Torrent"],
+        "levelMoves": [
+          { "level": 1, "move": "Tackle" },
+          { "level": 4, "move": "Prism Burst" },
+          { "level": 8, "move": "Water Gun" }
+        ],
+        "evolutions": [{ "species": "Lumaray", "method": "Level 16" }]
+      },
+      {
+        "name": "Lumaray",
+        "number": 2,
+        "types": ["Water", "Prism"],
+        "baseStats": { "hp": 77, "atk": 60, "def": 65, "spa": 94, "spd": 86, "spe": 82 },
+        "abilities": ["Torrent", "Swift Swim"],
+        "moves": ["Tackle", "Prism Burst", "Water Gun", "Surf"],
+        "levelMoves": [{ "level": 16, "move": "Aqua Ring" }]
+      },
+      { "name": "Onix", "number": 3 },
+      { "name": "Steelix", "number": 4 },
+      { "name": "Eevee", "number": 5, "evolutions": [] },
+      {
+        "name": "Eevee",
+        "form": "Reef",
+        "number": 6,
+        "types": ["Prism"],
+        "abilities": ["Adaptability"],
+        "moves": ["Prism Burst", "Tackle"],
+        "levelMoves": [{ "level": 1, "move": "Prism Burst" }]
+      }
+    ]
+  },
+  "starters": [{ "species": "Glimfin", "level": 5 }],
+  "steps": [
+    {
+      "area": "Seaglass Cove",
+      "encounters": [
+        { "method": "Grass", "species": "Eevee (Reef)", "levels": [4, 5], "rate": 40 },
+        { "method": "Grass", "species": "Onix", "levels": [3, 4], "rate": 60 }
+      ]
+    },
+    {
+      "trainer": "Mira",
+      "area": "Seaglass Cove",
+      "badge": "Mirror",
+      "cap": 10,
+      "team": [{ "species": "Onix", "level": 10, "moves": ["Tackle", "Rock Throw"] }]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { localGeneration, localChart } from "./local-generation.ts";
 import { moveID, moveName, moveType } from "../move-catalog.ts";
-import { games, hackOf, type Game } from "../games.ts";
+import { definitionDex } from "../definition-dex.ts";
+import { games, hackOf, baseGame, type Game, type GameInput } from "../games.ts";
 import { hackData } from "../hacks.ts";
 import { Generations, toID as calcID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
 import type { Chance, Side, Situation } from "./conditions.ts";
@@ -22,14 +23,17 @@ export type Gen = (typeof games)[Game]["gen"];
 // Use standard generation mechanics for spin-offs. Z-A estimates come from Scarlet and Violet.
 const groups: Record<Game, number> = { ...versionGroups, "legends-za": 25 };
 const defaults = [0, 1, 3, 5, 8, 11, 15, 17, 20, 25];
-export function battleRules(game: Game, gen: Gen = games[game].gen) {
+export function battleRules(input: GameInput, gen: Gen = games[baseGame(input)].gen) {
+  const game = baseGame(input);
+  const own = games[game].gen === gen && definitionDex(input);
+  const hack = own ? own.choice : games[game].gen === gen && hackOf(game) ? game : undefined;
   return {
     gen,
     za: game === "legends-za" && gen === 9,
     group: games[game].gen === gen ? groups[game] : defaults[gen],
     // Kept to a name, so rules stay plain data.
     engine: (games[game].gen === gen ? (hackOf(game)?.engine ?? "standard") : "standard") as EngineName,
-    ...(games[game].gen === gen && hackOf(game) && { hack: game }),
+    ...(hack && { hack }),
   };
 }
 export type Rules = ReturnType<typeof battleRules>;
@@ -52,17 +56,17 @@ function moveDetails(name: string, group: number) {
   return { pp: Number(pp), accuracy: Number(accuracy) };
 }
 export function levelMoves(name: string, level: number, rules: Rules, form?: string) {
-  if (rules.hack) return catchMoves({ game: rules.hack }, name, level, form);
+  if (rules.hack) return catchMoves(typeof rules.hack === "string" ? { game: rules.hack } : rules.hack, name, level, form);
   return levelUpMoves(name, level, rules.gen, rules.group, defaults[rules.gen]);
 }
-export function typeList(gen: Gen, game?: Game) {
+export function typeList(gen: Gen, game?: GameInput) {
   const chart = localChart(game);
   if (chart) return Object.keys(chart).sort();
   return Array.from(Generations.get(gen).types, (t) => String(t.name))
     .filter((t) => t !== "???" && t !== "Stellar")
     .sort();
 }
-export function typeFactor(gen: Gen, attack: string, defense: string[], game?: Game) {
+export function typeFactor(gen: Gen, attack: string, defense: string[], game?: GameInput) {
   const local = localChart(game);
   if (local) {
     if (!Object.hasOwn(local, attack) || !defense.length) return;
@@ -83,7 +87,7 @@ export function typeFactor(gen: Gen, attack: string, defense: string[], game?: G
   return factor;
 }
 // The whole chart: what each type, down the side, does to each type along the top.
-export function typeChart(gen: Gen, game?: Game) {
+export function typeChart(gen: Gen, game?: GameInput) {
   const types = typeList(gen, game);
   return { gen, types, factors: types.map((attack) => types.map((type) => typeFactor(gen, attack, [type], game) ?? 1)) };
 }
@@ -91,18 +95,19 @@ export function laterMove(name: string, rules: Rules) {
   const { Move } = engineFor(rules.engine);
   const gen = generation(rules);
   const info = calcMove(rules, moveID(name));
-  const own = rules.hack && hackData(rules.hack)?.move(name);
+  const own = typeof rules.hack === "string" && hackData(rules.hack)?.move(name);
+  const custom = definitionDex(rules.hack)?.moves.get(moveID(name));
   if (!info) return;
   const move = new Move(gen, info.name, { overrides: info });
   const kind = ["Guillotine", "Horn Drill", "Fissure", "Sheer Cold"].includes(move.name)
     ? "OHKO"
     : move.category;
   return {
-    name: moveName(move.name, rules.gen),
-    type: (own ? undefined : moveType(move.name, rules.gen, rules.za)) ?? String(move.type),
+    name: custom?.name ?? moveName(move.name, rules.gen),
+    type: custom?.type ?? (own ? undefined : moveType(move.name, rules.gen, rules.za)) ?? String(move.type),
     power: move.bp,
     kind,
-    ...(own ? { pp: own[1], accuracy: own[2] } : moveDetails(name, rules.group)),
+    ...(custom ? { pp: custom.pp, accuracy: custom.accuracy } : own ? { pp: own[1], accuracy: own[2] } : moveDetails(name, rules.group)),
   };
 }
 
@@ -181,9 +186,11 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
     ?.replace(/^(Alola|Hisuia|Paldea)n\b/, (_, place) => place.replace("Hisuia", "Hisui"))
     .replace(/^Galarian\b/, "Galar")
     .replace(/^Female$/, "F");
+  const exactForm = d?.form && definitionDex(rules.hack)?.row(input.species, d.form)?.form;
   const form =
     region &&
-    (calcSpecies(rules, key + searchKey(region)) ??
+    ((exactForm ? calcSpecies(rules, key + searchKey(exactForm)) : undefined) ??
+      calcSpecies(rules, key + searchKey(region)) ??
       calcSpecies(rules, key + searchKey(region) + "combat"));
   const forme = input.forme ? calcSpecies(rules, input.forme) : undefined;
   // Aegislash is only listed by stance. "Both" attacks as Blade and defends as Shield.

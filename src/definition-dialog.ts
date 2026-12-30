@@ -1,3 +1,5 @@
+import dexExample from "../data/example.dex.game.json" with { type: "json" };
+import { fullName } from "./definition-dex.ts";
 import example from "../data/example.game.json" with { type: "json" };
 import { games, genName, type GameChoice } from "./games.ts";
 import { previewDefinition, type GameDefinition } from "./game-definition.ts";
@@ -27,7 +29,7 @@ function preview(container: HTMLElement, { choice, summary }: ReturnType<typeof 
     item.append(element("dt", name), element("dd", String(value)));
     counts.append(item);
   }
-  container.append(counts, element("h4", "Starters"),
+  if (def.steps.length) container.append(counts, element("h4", "Starters"),
     element("p", def.starters.map(({ species, level }) => species + " Lv. " + level).join(" · ")));
   const route = element("details", "");
   const list = element("ol", "");
@@ -46,7 +48,36 @@ function preview(container: HTMLElement, { choice, summary }: ReturnType<typeof 
     list.append(row);
   }
   route.append(element("summary", "Route · " + def.steps.length + " stops"), list);
-  container.append(route, element("p", "Battle estimates use " + game.name + " mechanics. Game saves and live tracking are unavailable."));
+  if (def.steps.length) container.append(route);
+  else container.append(element("p", "No guided route. Add catches and locations as you play."));
+  if (summary.dex && def.dex) {
+    const dex = element("details", "");
+    dex.className = "definition-dex";
+    const { species, forms, moves, types } = summary.dex;
+    const label = summary.dex.mode === "only" ? "Listed species only" : "Changes to " + game.name;
+    const count = (n: number, unit: string) => n + " " + unit + (n === 1 ? "" : "s");
+    dex.append(element("summary", "Pokédex · " + label),
+      element("p", [species + " species", count(forms, "form"), count(moves, "move"), count(types, "type")].join(" · ")));
+    const rows = element("ul", "");
+    for (const mon of (def.dex.species ?? []).slice(0, 100)) {
+      const row = element("li", "");
+      row.append(element("strong", (mon.number ? "#" + mon.number + " " : "") + fullName(mon)));
+      if (mon.types) row.append(element("span", mon.types.join(" / ")));
+      if (mon.abilities?.length) row.append(element("small", mon.abilities.join(" · ")));
+      for (const next of mon.evolutions ?? [])
+        row.append(element("small", "→ " + [next.species, next.method].filter(Boolean).join(" · ")));
+      rows.append(row);
+    }
+    dex.append(rows);
+    if (species + forms > 100) dex.append(element("p", "Showing the first 100 entries."));
+    for (const move of def.dex.moves?.slice(0, 100) ?? [])
+      dex.append(element("p", [move.name, move.type, move.category, move.power && move.power + " power", move.pp + " PP"]
+        .filter(Boolean).join(" · ")));
+    for (const { attack, defense, factor } of def.dex.matchups?.slice(0, 100) ?? [])
+      dex.append(element("div", attack + " → " + defense + " ×" + factor));
+    container.append(dex, element("p", "Strict mode is available in Game."));
+  }
+  container.append(element("p", "Battle estimates use " + game.name + " mechanics. Game saves and live tracking are unavailable."));
 }
 
 export function definitionDialog(initial: GameDefinition | undefined, select: (choice: GameChoice) => void) {
@@ -119,6 +150,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
       if (serial === generation && dialog.open) trouble(error);
     }
   };
+  get("#definition-dex-example").onclick = () => load(dexExample);
   get("#definition-example").onclick = () => load(example);
   get("#definition-check").onclick = check;
   source.oninput = reset;

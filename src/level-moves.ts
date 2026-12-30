@@ -1,5 +1,6 @@
 import data from "../data/generated/learnsets.json" with { type: "json" };
 import red from "../data/games/red/battle-data.json" with { type: "json" };
+import { definitionDex } from "./definition-dex.ts";
 import { versionGroups } from "./compatibility.ts";
 import { games, type GameChoice } from "./games.ts";
 import { hackData } from "./hacks.ts";
@@ -51,8 +52,15 @@ export function originalMoves(name: string, level: number) {
 // These choices can become saved data. Never borrow the calculator's fallback generation.
 export function levelSchedule(
   { game, customGame }: GameChoice, species: string, level: number, form?: string, gender?: string,
-) {
-  if (customGame) return [];
+): LevelMove[] {
+  if (customGame) {
+    const dex = definitionDex({ game, customGame });
+    if (!dex) return [];
+    const row = dex.row(species, form);
+    if (row?.levelMoves) return row.levelMoves.filter((m) => m.level <= level);
+    const base = levelSchedule({ game }, species, level, form, gender);
+    return row?.moves ? base.filter((m) => row.moves!.includes(m.move)) : base;
+  }
   const hack = hackData(game);
   if (hack) return hack.levelSchedule(species, level, form);
   const group = versionGroups[game];

@@ -25,7 +25,7 @@ import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import { journeyFor, splitForm, teamAt } from "../journey.ts";
-import { baseGame, definitionOf, type Game, type GameInput } from "../games.ts";
+import { baseGame, definitionOf, type GameInput } from "../games.ts";
 
 const species = new Map(
   Object.entries(data.species).map(([name, entry]) => [searchKey(name), entry]),
@@ -60,7 +60,7 @@ const championMoves: Record<string, string> = {
   Charizard: "Fire Blast",
 };
 
-export function multiplier(attack: string, defense: string[], gen: Gen = 1, game?: Game) {
+export function multiplier(attack: string, defense: string[], gen: Gen = 1, game?: GameInput) {
   if (gen !== 1) return typeFactor(gen, attack, defense, game);
   if (!types.includes(attack) || !defense.length || defense.some((t) => !types.includes(t))) return;
   return typeFactor(gen, attack, defense, game);
@@ -157,7 +157,7 @@ export function opponentTeam(step: string, starter: string, input: GameInput = "
   // Blue and Green share Red's trainers, whose moves follow their levels apart from one each.
   const game = baseGame(input);
   const kanto = !definitionOf(input) && (game === "red" || game === "blue" || game === "green");
-  const rules = battleRules(game);
+  const rules = battleRules(input);
   const gear = kanto ? [] : setsAt(input, step, starter);
   return teamAt(journeyFor(input), step, starter).map(({ species, level }, i) => {
     const { form, ...input } = { ...splitForm(species), level };

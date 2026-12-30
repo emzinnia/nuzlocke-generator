@@ -1845,3 +1845,28 @@ test("game definitions preview, pin, export and switch with ordinary revision, r
   assert.deepEqual(await client.gameDefinition(restored.run.id), updated);
   assert.equal((await client.guide(restored.run.id)).next, "Quartz Pier");
 });
+
+test("a game file Pokédex exposes its own roster, strict catch choices and type chart over HTTP", async (t) => {
+  const { client, post } = await fixture(t);
+  const { gameDefinitions: { dexExample, schemas } } = await client.catalog();
+  assert.deepEqual(schemas, [1, 2]);
+  await post("/game-definitions/preview", { ...dexExample, dex: { mode: "only" } }, 422);
+  const { choice, summary } = await client.previewGameDefinition(dexExample);
+  assert.deepEqual(summary.dex, { mode: "only", species: 5, forms: 1, moves: 1, types: 1 });
+  const { run } = await client.create({ ...choice, strict: true, starter: "Glimfin" });
+  const roster = await client.roster(run.id);
+  assert.equal(roster.species[0].number, 1);
+  assert.equal(roster.species[4].forms[0].name, "Reef");
+  assert.equal(roster.species[0].baseStats.spa, 65);
+  assert.deepEqual(await client.catchMoves(run.id, { species: "Glimfin", level: 5 }), ["Tackle", "Prism Burst"]);
+  assert.equal((await client.catchAbilities(run.id, { species: "Glimfin" })).ability, "Torrent");
+  const chart = await client.runTypeChart(run.id);
+  assert.equal(chart.factors[chart.types.indexOf("Prism")][chart.types.indexOf("Rock")], 2);
+  assert.ok(!(await client.typeChart({ game: "platinum" })).types.includes("Prism"));
+  assert.equal((await client.analysis(run.id, { step: "Mira" })).matchups[0].deal[1].damage.min, 8);
+  await assert.rejects(client.runTypeChart(crypto.randomUUID()), e => e.status === 404);
+  await assert.rejects(client.command(run, { action: "add", species: "Bulbasaur" }), e => e.status === 422);
+  const { run: grown } = await client.command(run, { action: "evolve", member: run.members[0].id });
+  assert.equal(grown.members[0].species, "Lumaray");
+  assert.deepEqual((await client.gameProfile(run.id)).customGame.definition, dexExample);
+});

@@ -1,5 +1,6 @@
 import data from "../data/generated/hacks.json" with { type: "json" };
-import { hackOf, type Game, type Hack } from "./games.ts";
+import { definitionDex } from "./definition-dex.ts";
+import { baseGame, hackOf, type Game, type Hack, type GameInput } from "./games.ts";
 import { speciesTypes } from "./species-types.ts";
 import { moveChoices, moveID, moveType } from "./move-catalog.ts";
 import type { Details } from "./profile.ts";
@@ -91,10 +92,18 @@ export function hackData(game: Game) {
   return found;
 }
 // Usual types for a Pokémon in this game, before any the player entered.
-export const typesIn = (game: Game, name: string, gen: number, form?: Details["form"]) =>
-  hackData(game)?.types(name, form) ?? speciesTypes(name, gen, form);
+export const typesIn = (game: GameInput, name: string, gen: number, form?: Details["form"]) =>
+  definitionDex(game)?.row(name, form)?.types ?? hackData(baseGame(game))?.types(name, form) ?? speciesTypes(name, gen, form);
 // A move's type in this game, and every move to suggest for it.
-export const moveTypeIn = (game: Game, name: string, gen: number) =>
-  hackData(game)?.move(name)?.[0] ?? moveType(name, gen, game === "legends-za" && gen === 9);
-export const movesIn = (game: Game, gen: number) =>
-  hackData(game)?.moves ?? moveChoices(gen, game === "legends-za" && gen === 9);
+export const moveTypeIn = (game: GameInput, name: string, gen: number) =>
+  definitionDex(game)?.moves.get(moveID(name))?.type ?? hackData(baseGame(game))?.move(name)?.[0] ??
+    moveType(name, gen, baseGame(game) === "legends-za" && gen === 9);
+export function movesIn(game: GameInput, gen: number) {
+  const dex = definitionDex(game);
+  const stock = hackData(baseGame(game))?.moves ?? moveChoices(gen, baseGame(game) === "legends-za" && gen === 9);
+  if (!dex?.moves.size) return stock;
+  return [
+    ...[...dex.moves.values()].map(({ name, type }) => ({ value: name, hint: type })),
+    ...stock.filter((m) => !dex.moves.has(moveID(m.value))),
+  ];
+}
