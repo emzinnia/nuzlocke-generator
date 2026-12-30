@@ -32,6 +32,15 @@ const { run } = await api.importRun(file);
 
 `game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a `file`, and `boxes` as `{number, count, names}`. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
+The import dialog remembers PC box choices in this browser. Both API readers still use `Boxed` for omitted choices. In the editor, pass the remembered choices explicitly or override any of them for just one read.
+
+```js
+const editor = window.nuzlocke.v1;
+await editor.gameSaveBoxes(bytes, { boxes: { 3: "Dead" } });
+const choices = await editor.gameSaveBoxes(bytes);
+const preview = await editor.readGameSave(bytes, { boxes: { ...choices, 1: "own" } });
+```
+
 To update a run from a newer save, read what changes and send the command it gives:
 
 ```js
@@ -951,6 +960,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
+| `await gameSaveBoxes(bytes, options?)` | Read or update [remembered PC box destinations](game-saves.md#remembering-pc-boxes) in this browser, keyed by game and trainer. Returns a fresh number-to-destination map for occupied boxes. Accepts the same `game` and `fileName` hints as `readGameSave`. Pass `boxes` to change specific destinations. Use `"Boxed"` to reset one. Invalid or absent boxes and writes without a trainer ID throw 422. A storage write failure throws 507. |
 | `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |

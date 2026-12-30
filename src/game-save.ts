@@ -30,6 +30,7 @@ export type SavedBox = { number: number; count: number; names: string[] };
 export type GameSave = {
   game: Game;
   trainer: string;
+  trainerId: string;
   boxes: SavedBox[];
   read: (to?: Record<number, Place>) => Converted;
 };
@@ -230,5 +231,5 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
     if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
     return converted;
   }
-  return { game: from, trainer: String(trainer.name ?? ""), boxes, read };
+  return { game: from, trainer: String(trainer.name ?? ""), trainerId: String(trainer.id ?? ""), boxes, read };
 }

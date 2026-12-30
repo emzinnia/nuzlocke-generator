@@ -539,7 +539,8 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
         if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
         const { importGame } = await import("./game-save-dialog.ts");
-        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, fresh ? { ...host(), current: () => undefined } : host());
+        const target = fresh ? { ...host(), current: () => undefined } : host();
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, target, showError);
         return true;
       }
       // A renamed v1 save still starts like the JSON it is.

@@ -134,9 +134,7 @@ export function convertV1(text: string, read: typeof import("./v1-save.ts").read
     skipped: found.skipped,
   };
 }
-// A save from the games themselves, as a .nuz file ready to import. `boxes` says where each
-// PC box goes, by its number. The rest go to Boxed.
-export async function convertGame(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
+export async function parseGameSave(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
   object(input, ["game", "fileName", "boxes"]);
   const { game, fileName = "", boxes = {} } = input;
   const { openGameSave, places } = await load();
@@ -152,7 +150,13 @@ export async function convertGame(bytes: Uint8Array, input: unknown, load: () =>
   } catch (error) {
     throw new ApiError((error as Error).message, 422);
   }
-  const { change, game: name, ...run } = save.read(boxes as Record<number, Place>);
+  return { save, boxes: boxes as Record<number, Place> };
+}
+// A save from the games themselves, as a .nuz file ready to import. `boxes` says where each
+// PC box goes, by its number. The rest go to Boxed.
+export async function convertGame(bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>) {
+  const { save, boxes } = await parseGameSave(bytes, input, load);
+  const { change, game: name, ...run } = save.read(boxes);
   return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: save.boxes, file: encodeSave(createRun(change)) };
 }
 // What a newer save changes in a run that's already here, and the command that does it.

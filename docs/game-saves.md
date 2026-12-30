@@ -19,7 +19,13 @@ Paired versions can save alike. A game's name in the file name settles it, and y
 - Trainer name, ID, money and time played
 - Badges, as the win that awards each one
 
-A save doesn't know what fainted for good. Send the box you keep them in to **Dead**.
+A save doesn't know what fainted for good. Send the box you keep them in to **Dead**. For example, if Box 1 holds catches and Box 2 holds fallen Pokémon, leave Box 1 on **Boxed** and set Box 2 to **Dead**.
+
+### Remembering PC boxes
+
+After **Import** or **Update**, this browser remembers your choices by game, trainer name and trainer ID. A different file name works too. Each PC box keeps its destination by number, even if it’s empty for a while. New boxes start on **Boxed**.
+
+Change any dropdown to replace a choice. For a one-time change, uncheck **Remember box choices** before you submit. Canceling leaves your choices alone. If the run already matches, **Save box choices** stores the new defaults without editing the run. To reset the boxes shown, choose **Put every box in → Boxed** and save.
 
 ## Updating a run
 

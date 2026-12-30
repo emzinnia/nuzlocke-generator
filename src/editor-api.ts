@@ -2,7 +2,7 @@ import { catchPrompt } from "./catch-dialog.ts";
 import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
 import { partyMembers } from "./utils/pokemon.ts";
-import { ApiError, command, convertGame, convertV1, importRun, newRun, object, readUpdate } from "./api.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -212,6 +212,12 @@ export function editorApi({
     // The open run as nuzlocke.json text for the original generator, with notes on what stays behind.
     async writeV1() {
       return (await import("./v1-write.ts")).writeV1(run());
+    },
+    async gameSaveBoxes(bytes: Uint8Array, options: object = {}) {
+      if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
+      const { gameSaveBoxes } = await import("./game-save-boxes.ts");
+      const { save, boxes } = await parseGameSave(bytes, options, () => import("./game-save.ts"));
+      return gameSaveBoxes(save, boxes);
     },
     // A save from Red to White 2. Import its `file` with importRun. Nothing is created here.
     readGameSave: async (bytes: Uint8Array, options: object = {}) => {

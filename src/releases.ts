@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.149",
+    notes: [
+      "When you import a game save, this browser remembers where each PC box goes for that trainer. Change any box or uncheck Remember box choices for a one-time override.",
+    ],
+  },
+  {
     version: "2.0.0-beta.148",
     notes: [
       "Log fight shows each trainer’s Pokémon beside their name so you can find a battle by the team you remember.",
