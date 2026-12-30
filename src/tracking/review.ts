@@ -14,7 +14,7 @@ export type Candidate = {
   member: string; species: string; name: string; level: number; reason: string; cause?: string; confirmed: boolean;
 };
 export type Links = Map<string, string>;
-export type Observation = { change: Create; signals: Signal[]; partyOnly?: boolean; badgesUnknown?: boolean };
+export type Observation = { change: Create; signals: Signal[]; partyOnly?: boolean; badgesUnknown?: boolean; boxesUnknown?: boolean };
 
 function seconds(value = "") {
   if (!/^\d+:\d\d(:\d\d)?$/.test(value)) return NaN;
@@ -24,7 +24,7 @@ function seconds(value = "") {
 
 // Only unique source IDs may bind a Pokémon across observations. Earlier games
 // don't have a PID and use the existing DV, nickname and met-location matcher.
-export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: Observation, links: Links = new Map(), choices: Choices = {}) {
+export function review(run: Run, { change, signals, partyOnly, badgesUnknown, boxesUnknown }: Observation, links: Links = new Map(), choices: Choices = {}) {
   const rows = change.copy!.members;
   const warnings = new Set<string>();
   const { known, next, mayMatch, keys, describe } = matchPlan(run, rows, signals, links, choices);
@@ -41,6 +41,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: 
     },
   });
   const { parts, ...summary } = plan;
+  if (plan.excluded) warnings.add("Strict mode excluded details for " + plan.excluded.length + " Pokémon. Check the list before applying.");
   const candidates: Candidate[] = [];
   const party = [];
   const source = new Map(signals.map((s) => [s.id, s]));
@@ -86,6 +87,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: 
     ...describe(matches, ambiguous, warnings),
     ...summary, party, candidates, warnings: [...warnings], battles,
     ...(badgesUnknown && { badgesRead: false as const }),
+    ...(boxesUnknown && { boxesRead: false as const }),
     hasChanges: !!parts,
     command: trackCommand(run, parts),
   };

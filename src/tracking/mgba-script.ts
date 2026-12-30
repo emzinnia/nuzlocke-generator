@@ -5,12 +5,13 @@ export const portDefault = 47391;
 export const compatible = ["red", "blue", "yellow", "gold", "silver", "crystal", "ruby", "sapphire", "emerald", "firered", "leafgreen"] as const;
 export type Supported = typeof compatible[number];
 
-export function createScript(origin: string, port = portDefault, layout?: unknown) {
+export function createScript(origin: string, port = portDefault, layout?: unknown, adapter?: "radical-red-4.1") {
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin))
     throw new ApiError("Choose a local port from 1024 to 65535.", 422);
   const token = crypto.randomUUID().replaceAll("-", "");
   // Only the issuing site, fresh token, validated port and preselected reader.
-  const reader = layout === undefined ? cartridges : memoryReader(layout);
+  const red = adapter === "radical-red-4.1" && layout === undefined;
+  const reader = red ? radicalRed : layout === undefined ? cartridges : memoryReader(layout);
   const script = String.raw`-- Nuzlocke Generator v2 · mGBA local party reader
 -- Keep this script private. Only load it in mGBA on your own computer.
 -- It never writes to the game, saves, files or emulator controls.
@@ -96,7 +97,8 @@ end)
 console:log("Nuzlocke · ready on 127.0.0.1:" .. port .. " for " .. origin)
 console:log("Private pairing code: " .. token)
 `;
-  return { fileName: layout === undefined ? "nuzlocke-mgba.lua" : "nuzlocke-layout.lua", script, token, port };
+  const fileName = red ? "nuzlocke-radical-red-41.lua" : layout === undefined ? "nuzlocke-mgba.lua" : "nuzlocke-layout.lua";
+  return { fileName, script, token, port };
 }
 
 function memoryReader(profile: unknown) {
@@ -111,6 +113,22 @@ local function snapshot()
   return string.format('{"source":"${source}","code":"${code}","address":${address},"data":"%s"}', hex(bytes))
 end`;
 }
+
+// English Radical Red 4.1. The two table pointers identify the published
+// layout much more narrowly than the cartridge code shared by FireRed hacks.
+// No ROM bytes, enemy team, PC, save block or badges leave the emulator.
+const radicalRed = String.raw`-- Radical Red 4.1 · party only
+local function snapshot()
+  if not emu or (emu:getGameCode() or ""):sub(1, 4) ~= "AGB-" then return nil end
+  if emu:read32(0x080da23c) ~= 0x09148bf0 or emu:read32(0x09148930) ~= 0x02029318 then return nil end
+  local count = emu:read8(0x02024029)
+  if count < 1 or count > 6 then return nil end
+  local block = emu:read32(0x0300500c)
+  if block < 0x02000000 or block > 0x0203f000 or block % 4 ~= 0 then return nil end
+  local trainer = emu:read16(block + 10)
+  local party = emu:readRange(0x02024284, 100 * count)
+  return string.format('{"game":"radical-red-4.1","count":%d,"data":"%s","trainerId":%d}', count, hex(party), trainer)
+end`;
 
 const cartridges = String.raw`-- English cartridges. Party count, start of party, and badge flags.
 -- Sources and supported versions are listed in docs/tracking.md.

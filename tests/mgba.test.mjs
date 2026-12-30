@@ -8,6 +8,7 @@ import { createScript } from "../src/tracking/mgba-script.ts";
 import { readMGBA, supportsMGBA } from "../src/tracking/mgba.ts";
 import { validateFrame, readLive } from "../src/tracking/frame.ts";
 import { linkOptions } from "../src/tracking/connection.ts";
+import { party, redFixture } from "./cfru-fixture.mjs";
 import { cartridge, packet } from "./mgba-fixture.mjs";
 
 test("the private mGBA reader binds only loopback, with a new token per origin-scoped download", () => {
@@ -121,4 +122,46 @@ test("custom live packets must match their game, region, start, exact length and
   for (const row of [{ source: "iwram" }, { code: "BPRE" }, { data: data.slice(0, -1) }, { data: data + "00" },
     { data: data.replace("43", "vv") }, { address: 0x02000101 }, { count: 8 }, { data: [data] }])
     await assert.rejects(readMGBA(run, { ...input, ...row }, profile), e => e.status === 422);
+});
+
+test("mGBA has a private 4.1 reader for the two Radical Red modes with a build check and no PC or badge claims", async () => {
+  const red = { game: "radical-red", trainer: { id: "7" } };
+  const reader = createScript("http://localhost", 47391, undefined, "radical-red-4.1");
+  assert.equal(reader.fileName, "nuzlocke-radical-red-41.lua");
+  assert.match(reader.script, /0x080da23c.*0x09148bf0/);
+  assert.match(reader.script, /0x09148930.*0x02029318/);
+  assert.match(reader.script, /emu:readRange\(0x02024284, 100 \* count\)/);
+  assert.doesNotMatch(reader.script, /0x0202402c|badges":|emu:write|emu:set|socket.connect/);
+  assert.equal(supportsMGBA(red), true);
+  assert.equal(supportsMGBA({ ...red, customGame: { name: "Other", gen: 4 } }), false);
+  assert.equal(supportsMGBA({ game: "odyssey" }), false);
+  const data = Buffer.alloc(300);
+  party(data, 0, { id: 1375, pid: 10100 });
+  party(data, 100, { id: 1, pid: 9821, nickname: "BULBASAUR", moves: [33] });
+  party(data, 200, { id: 1, pid: 9856 });
+  data[275] |= 0x40; // Egg
+  const input = { game: "radical-red-4.1", count: 3, data: data.toString("hex"), trainerId: 7 };
+  for (const game of ["radical-red", "radical-red-hardcore"]) {
+    const { frame, player, run } = await readMGBA({ ...red, game }, input);
+    assert.deepEqual([player, run, frame.game, frame.badges, frame.bench], ["00007", game, game, undefined, undefined]);
+    assert.deepEqual(frame.party.map(m => [m.species, m.name]), [["Chillet", "FROST"], ["Bulbasaur", "Bulbasaur"]]);
+    assert.deepEqual(frame.party[0].moves, ["Tackle", "Thunderbolt", "Hypnosis", "Smite"]);
+    const save = await openGameSave(redFixture(), { game });
+    const { change, signals } = save.observe();
+    const saved = createRun(change);
+    assert.deepEqual([frame.party[0].area, frame.party[0].metLevel, frame.party[0].level, frame.party[0].hp],
+      [saved.members[0].details.met, 3, saved.members[0].level, signals[0].hp]);
+    validateFrame(saved, frame);
+  }
+  await assert.rejects(readMGBA(red, packet("firered")), e => e.status === 409);
+  await assert.rejects(readMGBA({ game: "firered" }, input));
+  await assert.rejects(readMGBA({ ...red, trainer: { id: "00008" } }, input), e => e.status === 409);
+  for (const patch of [{ data: input.data.slice(2) }, { data: "zz".repeat(300) }, { count: 1 }, { trainerId: -1 },
+    { count: 2, data: input.data.slice(0, 200).repeat(2) }, { count: 1, data: input.data.slice(-200) }])
+    await assert.rejects(readMGBA(red, { ...input, ...patch }), e => e.status === 422);
+  for (const offset of [32, 34, 44, 86]) {
+    const bad = Buffer.from(data);
+    bad.writeUInt16LE(0xffff, offset);
+    await assert.rejects(readMGBA(red, { ...input, data: bad.toString("hex") }), e => e.status === 422);
+  }
 });

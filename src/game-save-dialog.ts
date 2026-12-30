@@ -95,7 +95,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     title.parentElement!.hidden = updating || (modified && !save);
     folder.parentElement!.hidden = updating || !host.folder.any();
     dialog.querySelector<HTMLElement>("#game-save-places")!.hidden = !save?.boxes.length;
-    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).filter((n) => n !== editionNote && !save?.warnings?.includes(n)).map((note) => element("li", "save-note", note));
+    const rows = plan ? changePreview(run!, plan, stats.input.checked) : (found?.notes ?? []).filter((n) => n !== editionNote && !save?.warnings?.includes(n)).map((note) => element("li", "save-note", note));
     changes.hidden = !rows.length;
     review.hidden = !plan?.parts;
     part("counts").textContent = plan ? [
@@ -167,7 +167,11 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     show();
   };
   game.onchange = () => open(game.value as Game);
-  stats.input.onchange = remember.onchange = actions;
+  remember.onchange = actions;
+  stats.input.onchange = () => {
+    actions();
+    if (plan?.excluded && run) notes.replaceChildren(...changePreview(run, plan, stats.input.checked));
+  };
   all.onchange = () => {
     for (const { number } of save?.boxes ?? []) edits[number] = all.value as Place;
     for (const select of list.querySelectorAll("select")) select.value = all.value;

@@ -104,12 +104,15 @@ When off, the editor hides IVs, EVs and friendship, including in rendered team i
 To update a run from a newer save, read what changes and send the command it gives:
 
 ```js
-const { changed, added, missing, command } = await api.readSaveUpdate(run.id, bytes, { boxes: { 1: "Dead" } });
+const { changed, added, missing, excluded, command } = await api.readSaveUpdate(run.id, bytes, { boxes: { 1: "Dead" } });
 for (const member of changed) if (member.moves) console.log(member.name, member.moves);
+for (const row of excluded ?? []) console.log(row.member, row.name, row.fields);
 if (command) ({ run } = await api.command(run, command));
 ```
 
 `changed` lists `{id, name, changes, moves?}`, and `added` and `missing` are names. When move fields change, `moves` contains `learned` and `forgotten` arrays of names after the run’s rules are applied. Both are empty for a reorder or an alternate spelling. The command still applies those edits. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
+
+When Strict mode filters incoming details, `readSaveUpdate`, `readTrackedSave` and `readLive` can include `excluded`, an array of `{ member, name, fields }`. Each entry gives the Pokémon’s ID, display name and excluded field values (for example `{ move2: "Smite" }`). The browser equivalents return the same values. Honor the player’s hidden stats setting when displaying them. Reorders and spellings are still handled by the move comparison above.
 
 **Gym teams.** A save inside a Gym with its badge earned includes the party on that win in `readGameSave`’s portable file. Its `notes` name the leader. Both `readSaveUpdate` and `readTrackedSave` return the saved party in `command.entries[].team` for a new win or `command.teams[]` as `{win, team}` for an existing win missing its team. Each snapshot uses save order and the run’s member IDs, including Pokémon added by the same command. Existing teams stay intact. A save outside the Gym or without its badge supplies no team. The browser readers follow the same rules.
 
@@ -171,7 +174,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
-| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?, saveInfo?, liveInfo?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /layout-reader.js | Standalone [custom party layout reader](#custom-party-layouts). `api.layoutReader()` returns its JavaScript source. |
 | GET /rom-reader.js | Standalone [local GBA reader](#local-gba-reader) module as JavaScript. `api.romReader()` returns its source text. |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
@@ -881,7 +884,7 @@ const state = t.push(frame); // returns a detached snapshot
 console.log(state.pending?.command);
 ```
 
-`POST /runs/:id/live`, `await api.readLive(run.id, input)` and `t.readLive(input)` are read-only. Supply `{ frame, previous?, bindings?, matches? }`. See [Correct a match](#correct-a-match) for row choices. The result has the same party, change lists, candidates, battles, warnings, hasChanges and command as the [save review](#review-a-snapshot), plus `bindings` mapping source keys to member IDs. After accepting the command, carry these bindings and the previous frame forward for that player and run. Clear previous HP on disconnect. The browser session does this automatically.
+`POST /runs/:id/live`, `await api.readLive(run.id, input)` and `t.readLive(input)` are read-only. Supply `{ frame, previous?, bindings?, matches? }`. See [Correct a match](#correct-a-match) for row choices. The result has the same party, change lists, candidates, battles, warnings, hasChanges and command as the [save review](#review-a-snapshot), plus `bindings` mapping source keys to member IDs. If the frame omits `bench`, `boxesRead: false` means the PC is unknown. A supplied empty `bench` represents an empty bench. Save and connection previews can also report `badgesRead: false` when progress is unknown. After accepting the command, carry these bindings and the previous frame forward for that player and run. Clear previous HP on disconnect. The browser session does this automatically.
 
 ```js
 const review = await api.readLive(run.id, { frame });
@@ -929,7 +932,7 @@ setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 t.startLive({ source: "mgba", port: reader.port, token: reader.token });
 ```
 
-`mgbaScript(port?)` returns `{ script, fileName, token, port }` bound to the current page origin. Each script has a different private 32-character lowercase hex token. Use it only with the matching local script. An invalid port, token, extra player or source run, or unsupported game is rejected (422). Once started, observe `state().live.network` or subscribe for pairing errors and game or trainer changes. The built-in reader requires a supported [English game](tracking.md#mgba) on the same machine. For a hack, pass a [custom mGBA window](#custom-mgba-windows).
+`mgbaScript(port?)` returns `{ script, fileName, token, port }` bound to the current page origin. Each script has a different private 32-character lowercase hex token. Use it only with the matching local script. An invalid port, token, extra player or source run, or unsupported game is rejected (422). Once started, observe `state().live.network` or subscribe for pairing errors and game or trainer changes. The built-in reader requires a supported [English game](tracking.md#mgba) on the same machine. English Radical Red 4.1 has a built-in preset. For another GBA hack, pass a [custom mGBA window](#custom-mgba-windows).
 
 For a one-off comparison while the script is running, use the same local reader and pass a normalized frame to the existing review API. The local script allows its own origin and host, preflight and authenticated GET requests only.
 
@@ -946,6 +949,24 @@ if (response.ok) {
 ```
 
 `readMGBA(packet)` checks the current game and trainer, then returns `{ frame, player, run, label }`. The five-digit trainer ID is the player and the game key is the source run. The local packet has `game`, `count` (1–6), `data` (hex party block of 404 bytes for Gen I, 428 for Gen II or 100 per occupied slot for Gen III), `badges` (flag bits) and `trainerId` (0–65535). The reader skips eggs. Mismatched runs return 409 and malformed or incomplete parties are rejected. HTTP 503 from the script means to wait for gameplay and a party. HTTP 403 means to check the site, port and pairing code. Keep the script, raw party and token local. Only the normalized frame is needed for `POST /runs/:id/live`.
+
+### Radical Red in mGBA
+
+Open a Normal or Hardcore run before calling `mgbaScript`. Use the same download, pairing and one-off example above. The run selects the script. To check availability before connecting, use the HTTP client’s `(await api.catalog()).games[game].hack?.liveInfo` or the browser catalog.
+
+```js
+const editor = window.nuzlocke.v1;
+const game = editor.get().game;
+const info = editor.catalog().games[game]?.hack?.liveInfo;
+if (info?.adapter === "radical-red-4.1") {
+  console.log(info.language, info.tracking, info.verified);
+  console.log(editor.tracking.state().live?.preset);
+}
+```
+
+For both modes, `liveInfo` gives `{ emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false }`. The session’s `live.preset` equals the adapter. Use `nuzlocke-radical-red-41.lua` with the correct game version. The reader checks two layout markers. HTTP 503 can also mean an incompatible build.
+
+The local packet is `{ game: "radical-red-4.1", count, data, trainerId }` with 1–6 records, 200 hex characters per record and an integer ID from 0 through 65535. Omit `badges`. `readMGBA` returns the chosen run’s game key in `frame.game` and `run`. Wrong adapters or trainer IDs give 409. Invalid, unmapped or all-egg parties give 422. The connected browser session requires review for every proposed edit and loss, even if automatic tracking is enabled. PC and badges are unknown. For a stateless review use `readLive({ frame })` in the browser or `api.readLive(run.id, { frame })` from the client. Omit `previous` and confirm possible losses manually.
 
 ### Custom mGBA windows
 

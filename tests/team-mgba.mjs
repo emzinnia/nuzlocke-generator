@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { party } from "./cfru-fixture.mjs";
 import { packet } from "./mgba-fixture.mjs";
 
 test("pair mGBA, review a stable faint and stop at a different trainer", async (t) => {
@@ -74,4 +75,85 @@ test("pair mGBA, review a stable faint and stop at a different trainer", async (
   }, token);
   assert.deepEqual(result, ["00123", 1, 5, 1, false]);
   await d.getByText("Disconnect").click();
+});
+
+test("Radical Red Hardcore pairs the 4.1 script, reviews Chillet and keeps a possible loss alive", async t => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 365, height: 780 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "radical-red-hardcore", guided: true, strict: true }));
+  await synced(p);
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const d = p.locator("#tracking");
+  const button = name => d.getByRole("button", { name, exact: true });
+  await button("mGBA").click();
+  await d.getByText(/Experimental · English Radical Red 4.1/).waitFor();
+  assert.equal(await d.getByLabel("Apply routine progress", { exact: false }).count(), 0);
+  const origin = new URL(p.url()).origin;
+  const b = Buffer.alloc(100);
+  party(b, 0, { id: 1375, pid: 10100 });
+  let trainerId = 7, token, waiting = true;
+  const packet = () => ({ game: "radical-red-4.1", count: 1, trainerId, data: b.toString("hex") });
+  const server = createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Cache-Control");
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
+    if (req.method === "OPTIONS") return res.end();
+    assert.equal(req.url, "/v1/party");
+    assert.equal(req.headers.authorization, "Bearer " + token);
+    assert.equal(req.headers.cookie, undefined);
+    const body = JSON.stringify(waiting ? {} : packet());
+    res.writeHead(waiting ? 503 : 200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) });
+    res.end(body);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const port = server.address().port;
+  await d.getByLabel("Local port").fill(String(port));
+  const [file] = await Promise.all([p.waitForEvent("download"), button("Download mGBA script").click()]);
+  assert.equal(file.suggestedFilename(), "nuzlocke-radical-red-41.lua");
+  token = await d.getByLabel("Pairing code").inputValue();
+  const script = await readFile(await file.path(), "utf8");
+  assert.ok(script.includes(token) && script.includes("0x09148bf0"));
+  const api = await p.evaluate(async packet => {
+    const a = window.nuzlocke.v1;
+    const t = a.tracking;
+    const { frame, player } = await t.readMGBA(packet);
+    return [t.mgbaScript().fileName, player, frame.game, frame.party[0].species, frame.party[0].moves[3], a.get().members.length];
+  }, packet());
+  assert.deepEqual(api, [file.suggestedFilename(), "00007", "radical-red-hardcore", "Chillet", "Smite", 0]);
+  await button("Connect mGBA").click();
+  await d.getByText(/Waiting for English Radical Red/).waitFor();
+  waiting = false;
+  await d.getByText("Move 4 · Smite", { exact: true }).waitFor();
+  await d.getByText("1 in party · PC not read").waitFor();
+  assert.match(await d.locator(".save-excluded").innerText(), /Strict mode left out/);
+  assert.doesNotMatch(await d.locator(".save-excluded").innerText(), /Thunderbolt/);
+  await button("Apply changes").click();
+  await synced(p);
+  await p.evaluate(() => window.nuzlocke.v1.tracking.configure({ automatic: true, deaths: "automatic" }));
+  b[84] = 13;
+  await button("Apply changes").waitFor();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].level), 12);
+  await button("Apply changes").click();
+  b[86] = 0;
+  b[84] = 14;
+  await d.getByText(/Observed at 0 HP/).waitFor();
+  assert.equal(await d.locator(".tracking-loss input[type=checkbox]").isChecked(), false);
+  await button("Apply changes").click();
+  await synced(p);
+  trainerId = 8;
+  await d.getByText(/Game or player changed/).waitFor();
+  assert.deepEqual(await p.evaluate(token => {
+    const a = window.nuzlocke.v1;
+    const s = a.tracking.state();
+    const r = a.get();
+    return [s.live.preset, s.live.player, s.losses, r.members[0].level, r.members[0].details.move2, r.members[0].details.move4,
+      JSON.stringify([r, s, localStorage]).includes(token), r.journal.some(e => e.kind === "win")];
+  }, token), ["radical-red-4.1", "00007", 0, 14, "Thunderbolt", undefined, false, false]);
+  await button("Disconnect").click();
+  await p.reload();
+  await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].level), 14);
 });

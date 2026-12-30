@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fixture, synced } from "./browser-fixture.mjs";
-import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
+import { odysseyFixture, redFixture, seal, sectorAt } from "./cfru-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { gameFile, unovaSave } from "./gym-save.mjs";
 
@@ -705,4 +705,39 @@ test("Odyssey imports a starter pair and Battle Bond offline and keeps Hard on r
     return [r.game, r.members[2].species, r.members[4].details.form, r.members[5].details.ability,
       r.boxes.some(b => b.name === "Box 14"), r.journal[1].step, r.journal.some(e => e.step === "Fibernia")];
   }), ["odyssey-hard", "Yggdreon", "Battle Bond", "Levitate", true, "Starter partner", false]);
+});
+
+test("strict exclusions keep hidden stats private until revealed in the save review", async t => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "radical-red", strict: true, guided: true });
+    api.command({ action: "add", species: "Chillet", level: 6 });
+    api.showHiddenStats(false);
+  });
+  await synced(p);
+  const bytes = redFixture({ pc: false, count: 1 });
+  const base = sectorAt(1);
+  bytes[base + 56 + 56] = 254; // HP EV exceeds the per-stat maximum.
+  seal(bytes, base, 1);
+  const dialog = p.locator("#game-save");
+  await p.locator("#save-file").setInputFiles({
+    name: "party.sav", mimeType: "application/octet-stream", buffer: Buffer.from(bytes),
+  });
+  await dialog.waitFor();
+  await dialog.locator("#game-save-game").selectOption("radical-red");
+  await dialog.locator('[name="save-mode"][value="update"]').check();
+  const stats = dialog.getByLabel("Show hidden stats");
+  const hidden = dialog.getByText("HP EV · Hidden", { exact: true });
+  await hidden.waitFor();
+  assert.doesNotMatch(await dialog.locator("#game-save-notes").innerText(), /254/);
+  await stats.check();
+  await dialog.getByText("HP EV · 254", { exact: true }).waitFor();
+  await stats.uncheck();
+  await hidden.waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  assert.deepEqual(await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    return [api.get().members[0].level, api.showHiddenStats()];
+  }), [6, false]);
 });

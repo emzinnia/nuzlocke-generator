@@ -1,5 +1,7 @@
 import { isChamps, isDead } from "./box.ts";
 import { gymTeamNote } from "./game-save.ts";
+import { isHiddenStat, showHiddenStats } from "./hidden-stats.ts";
+import { labels, type DetailKey } from "./profile.ts";
 import type { Run } from "./run.ts";
 import { element, previewIcon, type PreviewMember } from "./save-preview.ts";
 import type { SaveUpdate } from "./save-update.ts";
@@ -51,7 +53,7 @@ function moveSummary({ learned, forgotten }: NonNullable<Changed["moves"]>) {
   return line;
 }
 
-export function changePreview(run: Run, { changed, missing, parts }: SaveUpdate) {
+export function changePreview(run: Run, { changed, missing, parts, excluded }: SaveUpdate, showStats = showHiddenStats()) {
   const rows: HTMLLIElement[] = [];
   const win = parts?.teams?.[0]?.win;
   const victory = parts?.entries?.find((e) => e.team) ?? (win && run.journal?.find((e) => e.id === win));
@@ -83,6 +85,13 @@ export function changePreview(run: Run, { changed, missing, parts }: SaveUpdate)
     rest.append(details);
     rows.push(rest);
   }
+  group(excluded ?? [], "Pokémon with details excluded by Strict mode", ({ name, fields }) => {
+    const row = element("li", "save-note save-excluded");
+    row.append(element("strong", "", name + " · Strict mode left out"));
+    for (const [key, value] of Object.entries(fields))
+      row.append(element("div", "", labels[key as DetailKey] + " · " + (!showStats && isHiddenStat(key) ? "Hidden" : value)));
+    return row;
+  });
   group(parts?.added ?? [], "new Pokémon", (member) => {
     const row = element("li", "save-change save-new");
     const info = element("div", "save-difference");
@@ -128,6 +137,6 @@ export function changePreview(run: Run, { changed, missing, parts }: SaveUpdate)
     if (key === "money" || key === "time") note.append(" · ", from ? from + " → " : "", value);
     rows.push(note);
   }
-  if (!parts) rows.push(element("li", "save-note", "This run already matches the save."));
+  if (!parts) rows.push(element("li", "save-note", excluded ? "No other changes to apply." : "This run already matches the save."));
   return rows;
 }

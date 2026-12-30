@@ -18,6 +18,7 @@ export type SaveUpdate = {
   changed: { id: string; name: string; changes: string[]; moves?: MoveChanges }[];
   added: string[];
   missing: string[];
+  excluded?: { member: string; name: string; fields: Details }[];
   parts?: UpdateParts;
 };
 type Saved = NonNullable<Create["copy"]>["members"][number] & { id: string; species: string };
@@ -117,6 +118,21 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   const samePlaces = party.every((s) => pairs.get(s.id)?.slot) && run.members.filter((m) => m.slot).every((m) => inParty.has(m.id));
   const updates: NonNullable<UpdateParts["members"]> = [];
   const changed: SaveUpdate["changed"] = [];
+  const excluded: NonNullable<SaveUpdate["excluded"]> = [];
+  function allowedDetails(s: Saved, proposed: Details, member?: Member) {
+    const { details, issues } = detailIssues(run, s.species, s.level, proposed);
+    if (issues.length) {
+      // Report only fields arriving in this observation. Older manual data
+      // and values already identical to the run are not newly excluded.
+      const fields: Details = {};
+      for (const key of Object.keys(s.details ?? {}) as DetailKey[]) {
+        const value = s.details![key];
+        if (value && proposed[key] === value && !details[key] && member?.details?.[key] !== value) fields[key] = value;
+      }
+      if (Object.keys(fields).length) excluded.push({ member: member?.id ?? s.id, name: member?.name ?? s.name, fields });
+    }
+    return details;
+  }
   const place = (id: string) => [...run.boxes, ...boxes].find((b) => b.id === id)!.name;
 
   function update(m: Member, s?: Saved) {
@@ -141,7 +157,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
       for (const key of growing) if (got[key] !== undefined) next[key] = got[key];
       if (have.item && !got.item && (got.friendship || got.ability)) next.item = "";
       for (const [key, value] of Object.entries(got) as [DetailKey, string][]) if (!kept.has(key) && !next[key]) next[key] = value;
-      const allowed = detailIssues(run, s.species, s.level, Object.fromEntries(Object.entries(next).filter(([, v]) => v))).details;
+      const allowed = allowedDetails(s, Object.fromEntries(Object.entries(next).filter(([, v]) => v)), m);
       for (const key of Object.keys(next) as DetailKey[]) {
         const value = allowed[key] ?? "";
         if (value !== (have[key] ?? "") && (value || !next[key])) (values as Details)[key] = value;
@@ -179,7 +195,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   const added = saved.filter((s) => !pairs.has(s.id)).map((s): Added => {
     const slot = slots.get(s.id) ?? 0;
     const box = slot ? undefined : boxFor(s.box);
-    const { details } = detailIssues(run, s.species, s.level, s.details ?? {});
+    const details = allowedDetails(s, s.details ?? {});
     return { id: s.id, species: s.species, name: s.name, level: s.level, slot, ...(box && box !== "0" && { box }), ...(Object.keys(details).length && { details }) };
   });
 
@@ -222,6 +238,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   };
   return {
     changed,
+    ...(excluded.length && { excluded }),
     added: added.map((m) => m.name),
     missing: missing.filter((m) => !options?.partyOnly || m.slot).map((m) => m.name),
     ...(Object.keys(parts).length && { parts }),

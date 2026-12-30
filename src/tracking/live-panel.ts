@@ -2,7 +2,7 @@ import { element } from "../save-preview.ts";
 import { downloadFile } from "../result.ts";
 import type { Tracker } from "./controller.ts";
 import { portDefault } from "./mgba-script.ts";
-import { supportsMGBA } from "./mgba.ts";
+import { preset, supportsMGBA } from "./mgba.ts";
 import { labels, type LinkSettings } from "./sources.ts";
 
 type State = ReturnType<Tracker["api"]["state"]>;
@@ -37,13 +37,15 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
     const source = method === "save" || method === "image" || method === "layout" ? "souldew" : method;
     const dew = source === "souldew";
     const mgba = source === "mgba";
+    const red = mgba && preset(current()!.run);
     const panel = element("section", "tracking-source tracking-live-form");
     const heading = element("h3", "", "Connect " + labels[source]);
     if (mgba && !supportsMGBA(current()!.run)) {
       panel.append(heading, element("p", "", "The current run uses a different game. mGBA supports the original English GB, GBC and GBA games from Red through Emerald, including FireRed and LeafGreen. Use Layout for a custom GBA memory window or Save file for DS games."));
       return panel;
     }
-    const hint = element("p", "", mgba ?
+    const hint = element("p", "", red ?
+      "Experimental · English Radical Red 4.1. Use the script for this version. It checks the build and reads the party and trainer ID. Use a save for PC boxes. Set badges manually." : mgba ?
       "Follow the party and badges in an English game. Open your game in mGBA, then load the downloaded file under Tools → Scripting → File → Load script." : dew ?
       "Open Stream → Open API in souldew. Enable the token for a website, then enter it here. The current run will stay paired to this tab." :
       "Use the port from your local PokéLink browser source. Choose a username for multiplayer. Supports classic Socket.IO overlays.");
@@ -84,15 +86,17 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
     if (dew) panel.append(field("API token", token));
     const deaths = element("select", "");
     deaths.add(new Option("Review each possible loss", "review"));
-    deaths.add(new Option("Automatically record confirmed losses", "automatic"));
+    if (!red) deaths.add(new Option("Automatically record confirmed losses", "automatic"));
     deaths.add(new Option("Log deaths myself", "manual"));
-    deaths.value = s.options.deaths;
+    deaths.value = red && s.options.deaths === "automatic" ? "review" : s.options.deaths;
     const auto = element("input", "");
     auto.type = "checkbox";
-    auto.checked = s.options.automatic;
+    auto.checked = !red && s.options.automatic;
     const option = element("label", "tracking-option");
     option.append(auto, "Apply routine progress after the first review");
-    const details = element("p", "tracking-help", "Automatic losses need a reported death or a drop from positive to zero HP. The first frame, uncertain matches and wipes always wait for review.");
+    const details = element("p", "tracking-help", red
+      ? "Load the script in mGBA under Tools → Scripting → File → Load script. Every update waits for review. A faint is yours to confirm."
+      : "Automatic losses need a reported death or a drop from positive to zero HP. The first frame, uncertain matches and wipes always wait for review.");
     const start = button("Connect " + labels[source], () => {
       const settings: LinkSettings = { source, port: port.valueAsNumber };
       if (mgba) {
@@ -106,7 +110,7 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
       api.startLive(settings);
       token.value = "";
     }, "primary");
-    panel.append(field("Deaths", deaths), option, details, start);
+    panel.append(field("Deaths", deaths), ...(red ? [] : [option]), details, start);
     return panel;
   }
   return { tabs, form, get method() { return method; } };
@@ -115,7 +119,7 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
 export function liveSummary(s: State) {
   const live = s.live!;
   const section = element("div", "tracking-live-summary");
-  if (live.layout && live.network && live.label && !s.paused) section.dataset.stale = "true";
+  if ((live.layout || live.preset) && live.network && live.label && !s.paused) section.dataset.stale = "true";
   const info = [live.label, live.location, live.time].filter(Boolean);
   if (live.badges !== undefined) {
     const n = typeof live.badges === "number" ? live.badges : live.badges.length;

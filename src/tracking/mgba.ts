@@ -1,5 +1,5 @@
 import { ApiError } from "../api-input.ts";
-import { gameName, type GameChoice } from "../games.ts";
+import { gameName, hackOf, type GameChoice } from "../games.ts";
 import type { Trainer } from "../trainer.ts";
 import { decodeWindow } from "../rom/layout.mjs";
 import { checkPlayer } from "./layout-source.ts";
@@ -7,8 +7,11 @@ import { compatible, portDefault } from "./mgba-script.ts";
 import type { LinkSettings, LiveInfo } from "./sources.ts";
 
 type Game = GameChoice & { trainer?: Trainer };
+export function preset(run?: GameChoice) {
+  return run && !run.customGame ? hackOf(run.game)?.liveInfo : undefined;
+}
 export function supportsMGBA(run: GameChoice) {
-  return !run.customGame && compatible.some((game) => game === run.game);
+  return !!preset(run) || !run.customGame && compatible.some((game) => game === run.game);
 }
 export async function readMGBA(run: Game, input: unknown, profile?: unknown): Promise<LiveInfo> {
   if (profile !== undefined) {
@@ -22,9 +25,9 @@ export async function readMGBA(run: Game, input: unknown, profile?: unknown): Pr
       throw new ApiError(e instanceof Error ? e.message : "Check the custom layout.", 422);
     }
   }
-  const { decodeParty } = await import("./mgba-party.ts");
+  const { decodeParty, decodeRadicalParty } = await import("./mgba-party.ts");
   let result;
-  try { result = await decodeParty(input); }
+  try { result = preset(run) ? decodeRadicalParty(input, run.game) : await decodeParty(input); }
   catch (e) {
     if (e instanceof ApiError) throw e;
     throw new ApiError("Waiting for stable party data.", 422);
@@ -32,7 +35,8 @@ export async function readMGBA(run: Game, input: unknown, profile?: unknown): Pr
   const { frame, trainerId } = result;
   if (!supportsMGBA(run) || frame.game !== run.game)
     throw new ApiError("This game doesn’t match " + gameName(run) + ". Open the correct run.", 409);
-  if (run.trainer?.id && run.trainer.id !== trainerId)
+  if (preset(run)) checkPlayer(run, trainerId);
+  else if (run.trainer?.id && run.trainer.id !== trainerId)
     throw new ApiError("Different trainer ID. Open the correct run or switch saves.", 409);
   return { frame, run: frame.game, player: trainerId, label: gameName(run) + " · ID " + trainerId };
 }
@@ -74,6 +78,7 @@ export async function followMGBA(run: Game, settings: LinkSettings, signal: Abor
     if (response.status === 403) throw new ApiError("Check the pairing code and load the script from this site in mGBA.", 403);
     if (response.status === 503) {
       waiting(layout ? "Waiting for GBA game " + layout.code + ". Check the game and resume play in mGBA." :
+        preset(run) ? "Waiting for English Radical Red 4.1. Check the version and resume play with a party." :
         "Waiting for a supported English game with a party. Resume play in mGBA.");
     } else {
       const size = Number(response.headers.get("content-length"));

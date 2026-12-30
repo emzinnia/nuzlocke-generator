@@ -5,7 +5,7 @@ import { battlePanel } from "./battle-panel.ts";
 import { screenPanel } from "./screen-panel.ts";
 import { matchPanel } from "./match-panel.ts";
 import { games, hackOf } from "../games.ts";
-import { showHiddenStats, statNames } from "../hidden-stats.ts";
+import { showHiddenStats, statNames, statsVisibility } from "../hidden-stats.ts";
 import { changePreview } from "../game-save-preview.ts";
 import { maxCause } from "../journey.ts";
 import { createRun } from "../library.ts";
@@ -234,7 +234,7 @@ export function trackingPanel(tracker: Tracker) {
       body.append(section);
     }
     const changes = element("ul", "tracking-changes");
-    if (p.hasChanges || !p.candidates.length) changes.append(...changePreview(tracker.current()!.run, reading.plan));
+    if (p.hasChanges || p.excluded || !p.candidates.length) changes.append(...changePreview(tracker.current()!.run, reading.plan));
     if (changes.childElementCount) body.append(changes);
     label();
     actions.append(button("Skip", () => api.skip(p.id)), apply);
@@ -242,7 +242,7 @@ export function trackingPanel(tracker: Tracker) {
   let draft: string | undefined;
   function heading(s: State) {
     return s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" :
-      s.live?.layout && s.live.network && s.lastRead ? "Last good party" :
+      (s.live?.layout || s.live?.preset) && s.live.network && s.lastRead ? "Last good party" :
       s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
   }
   function connection(s: State) {
@@ -287,7 +287,7 @@ export function trackingPanel(tracker: Tracker) {
     if (s.live) body.append(connection(s));
     const reading = tracker.reading();
     if (reading) {
-      const card = savePreview(createRun(reading.change), false, reading.preview.badgesRead);
+      const card = savePreview(createRun(reading.change), false, reading.preview.badgesRead, reading.preview.boxesRead);
       card.querySelectorAll(".save-slot").forEach((slot, i) => {
         const m = s.party?.[i];
         const incoming = reading.change.copy?.members.find((row) => row.slot === m?.slot);
@@ -316,8 +316,8 @@ export function trackingPanel(tracker: Tracker) {
     else {
       if (s.live) {
         const mode = { review: "Review losses", manual: "Manual deaths", automatic: "Automatic losses" };
-        body.append(element("p", "tracking-help", s.live.layout
-          ? "Custom layout · Review progress · " + (s.options.deaths === "manual" ? mode.manual : mode.review)
+        body.append(element("p", "tracking-help", s.live.layout || s.live.preset
+          ? (s.live.preset ? "Party only" : "Custom layout") + " · Review progress · " + (s.options.deaths === "manual" ? mode.manual : mode.review)
           : (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
         if (reading && !s.paused) actions.append(button("Review party", () => api.refresh()));
@@ -355,6 +355,12 @@ export function trackingPanel(tracker: Tracker) {
     dialog.scrollTop = 0;
   }
   open.onclick = badge.onclick = show;
+  statsVisibility.addEventListener("change", () => {
+    const list = dialog.open && body.querySelector(".tracking-changes");
+    const plan = tracker.reading()?.plan;
+    const run = tracker.current()?.run;
+    if (list && plan?.excluded && run) list.replaceChildren(...changePreview(run, plan));
+  });
   tracker.updates.addEventListener("change", () => {
     const s = api.state();
     badge.hidden = !s.connected;

@@ -29,7 +29,7 @@ For a GBA hack with documented memory addresses, [pair a custom mGBA layout](par
 
 ## mGBA
 
-Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). The built-in reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.
+Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). For English Radical Red 4.1, see [the version-specific steps](#radical-red-41). The standard reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.
 
 1. Start the game in mGBA and get a Pokémon. Open the matching run in **Game → Connect game → mGBA**. Keep the default port **47391** unless something else uses it.
 2. Choose **Download mGBA script**. This fills in a private pairing code and saves `nuzlocke-mgba.lua`. Keep the file and mGBA console off your stream. Each download uses a fresh code and pairs with the site that issued it.
@@ -40,6 +40,15 @@ Use the desktop version with [Lua scripting and socket support](https://mgba.io/
 The script reads party data, trainer ID and badge flags. It has no game controls or save writes. The browser checks about three times per second and waits for two matching samples. An empty party, an egg or a skipped reading never records a death. The game may update party HP only after switching or leaving battle. A fast heal, a paused emulator, turbo or a background tab can hide a faint. Use a save file to reconcile PC boxes. An unexpected trainer or game change stops updates until you check it.
 
 The reader uses the [mGBA scripting interface](https://github.com/mgba-emu/mgba/blob/0.10.5/res/scripts/socketserver.lua) and [cartridge identifiers](https://github.com/mgba-emu/mgba/blob/master/res/scripts/demos/pokemon.lua). Published RAM symbols come from the pret projects for [Red](https://github.com/pret/pokered/tree/symbols), [Yellow](https://github.com/pret/pokeyellow/tree/symbols), [Gold](https://github.com/pret/pokegold/tree/symbols), [Crystal](https://github.com/pret/pokecrystal/tree/symbols), [Ruby](https://github.com/pret/pokeruby/tree/symbols), [Emerald](https://github.com/pret/pokeemerald/tree/symbols) and [FireRed](https://github.com/pret/pokefirered/tree/symbols).
+
+### Radical Red 4.1
+
+1. Choose the matching **Normal** or **Hardcore** run for English 4.1. Check the version in the game. The reader checks two [layout markers](rom-hacks.md#radical-red-live-party). It cannot distinguish the modes.
+2. In **Game → Connect game → mGBA**, download `nuzlocke-radical-red-41.lua`. Load that private script in mGBA using the steps above. Choose **Connect mGBA** and check the trainer and party before accepting.
+3. Review each change. Check the species, form, level, HP, held item and moves. Eggs are skipped. If Strict mode filters out a detail, the review lists it. Keep hidden stats off to hide the numbers. Confirm each loss yourself or choose **Log deaths myself**.
+4. Use a [game save](game-saves.md#radical-red) for PC boxes. Set badges manually. Disconnect and close the script when done.
+
+The experimental reader was checked with synthetic party records running in mGBA 0.10.5. A real patched game remains unverified. If a reading fails, check that the game is running with at least one hatched Pokémon, the version matches and your trainer ID is correct. Your last accepted party stays in the run.
 
 ## souldew
 

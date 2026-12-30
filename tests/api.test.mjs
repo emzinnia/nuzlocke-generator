@@ -1316,6 +1316,7 @@ test("Odyssey reviews all three modes over HTTP without overwriting starters or 
   for (const game of ["odyssey", "odyssey-hard", "odyssey-picnic"]) {
     assert.equal(games[game].hack.support.save, "partial");
     assert.equal(games[game].hack.saveInfo.boxes, 14);
+    assert.equal(games[game].hack.liveInfo, undefined);
     const found = await client.readGameSave(bytes, { game });
     assert.deepEqual([found.game, found.party, found.boxed, found.preview.badgesRead], [game, 3, 3, false]);
     assert.deepEqual(found.boxes.map(box => box.number), [2, 4, 14]);
@@ -1359,6 +1360,21 @@ test("Radical Red 4.1 previews over HTTP, preserves its mode and guards updates 
     assert.equal(found.preview.badgesRead, false);
     assert.deepEqual(found.preview.checkpoints, []);
     assert.equal(catalog.games[game].hack.saveInfo.boxes, 25);
+    assert.deepEqual(catalog.games[game].hack.liveInfo, {
+      emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic",
+      tracking: "review", party: true, boxes: false, badges: false,
+    });
+    const { run: strict } = await client.create({ game, strict: true, guided: true });
+    const changed = await client.readLive(strict.id, { frame: {
+      party: [{ key: "c", name: "FROST", species: "Chillet", level: 12, moves: ["Thunderbolt", "Smite"] }],
+    } });
+    assert.deepEqual(changed.excluded, [{ name: "FROST", member: changed.command.added[0].id, fields: { move2: "Smite" } }]);
+    assert.equal(changed.boxesRead, false);
+    assert.match(changed.warnings.join(" "), /Strict mode/);
+    assert.deepEqual(changed.command.added[0].details, { move1: "Thunderbolt" });
+    const filtered = await client.readSaveUpdate(strict.id, bytes);
+    assert.equal(filtered.excluded.find(row => row.name === "FROST").fields.move4, "Smite");
+    assert.deepEqual((await client.get(strict.id)).members, strict.members);
     assert.match(found.notes.join(" "), /20–22/);
     const { run } = await client.importRun(found.file);
     assert.equal(run.game, game);
@@ -2088,6 +2104,7 @@ test("the offline layout module reads only selected bytes and the live API accep
   assert.deepEqual(mod.decodeWindow(packet, profile).frame, frame);
   assert.throws(() => mod.decodeWindow({ ...packet, address: 2 }, profile), e => e.status === 422);
   const found = await client.readLive(run.id, { frame });
+  assert.equal(found.boxesRead, undefined);
   assert.equal((await client.get(run.id)).members.length, 0);
   const result = await client.command(run, found.command, "layout-party");
   assert.equal(result.run.members.find(m => m.species === "Eevee").details.form, "Reef");

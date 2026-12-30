@@ -194,6 +194,9 @@ test("strict runs leave out what their game doesn't allow", async () => {
   assert.ok(!plan.changed.some((c) => c.moves?.learned.includes("Moonblast")));
   assert.equal(after.members[0].level, 60);
   assert.notEqual(after.members[0].details.move1, "Moonblast");
+  const row = plan.excluded.find(row => row.member === run.members[0].id);
+  assert.equal(row.fields.move1, "Moonblast");
+  assert.ok(!JSON.stringify(plan.parts).includes("Moonblast"));
 });
 
 test("malformed updates are refused", async () => {

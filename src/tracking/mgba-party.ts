@@ -1,5 +1,6 @@
 import { ApiError, object } from "../api-input.ts";
 import { games, type Game } from "../games.ts";
+import { radicalParty } from "../rom/cfru.ts";
 import { openGameSave } from "../game-save.ts";
 import { moveList } from "../moves.ts";
 import type { Frame, LiveMon } from "./frame.ts";
@@ -33,6 +34,32 @@ function partySave(game: Supported, count: number, data: Uint8Array) {
   }
   return bytes;
 }
+export function decodeRadicalParty(input: unknown, game: Game) {
+  object(input, ["game", "count", "data", "trainerId", "badges"]);
+  const { count, data, trainerId } = input;
+  if (input.game !== "radical-red-4.1")
+    throw new ApiError("Load the Radical Red 4.1 script for this run.", 409);
+  if (Object.hasOwn(input, "badges") || typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 6 ||
+      typeof data !== "string" || data.length !== count * 200 || !/^[0-9a-f]+$/i.test(data) ||
+      typeof trainerId !== "number" || !Number.isInteger(trainerId) || trainerId < 0 || trainerId > 65535)
+    throw new ApiError("Waiting for a complete Radical Red party.", 422);
+  let rows;
+  try { rows = radicalParty(Uint8Array.from(data.match(/../g)!, x => parseInt(x, 16))); }
+  catch (e) { throw new ApiError(e instanceof Error ? e.message : "Check the game and version.", 422); }
+  if (!rows.length) throw new ApiError("Waiting for a party with a hatched Pokémon.", 422);
+  const party: LiveMon[] = rows.map(m => {
+    const { currentHp: hp, maxHp } = m.extraData.stats!;
+    const name = m.nickname.toUpperCase() === m.species.toUpperCase() ? m.species : m.nickname;
+    return {
+      key: m.id, species: m.species, level: m.level, hp, maxHp,
+      ...(name && { name }), ...(m.forme && { form: String(m.forme) }), ...(m.item && { item: m.item }),
+      ...(m.shiny && { shiny: true }), ...(m.moves.length && { moves: m.moves }),
+      ...(m.met && { area: m.met }), ...(m.metLevel && { metLevel: m.metLevel }),
+    };
+  });
+  return { frame: { game, party } as Frame, trainerId: String(trainerId).padStart(5, "0") };
+}
+
 export type PartyPacket = { game: Supported; count: number; data: string; badges: number; trainerId: number };
 export async function decodeParty(packet: unknown) {
   object(packet, ["game", "count", "data", "badges", "trainerId"]);

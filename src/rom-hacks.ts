@@ -9,6 +9,10 @@ export type Hack = {
   mode: string;
   engine?: "radical-red";
   starterPair?: boolean;
+  liveInfo?: {
+    emulator: "mGBA"; adapter: "radical-red-4.1"; language: "English"; verified: "synthetic";
+    tracking: "review"; party: true; boxes: false; badges: false;
+  };
   saveInfo?: {
     language: string; bytes: number; maxTrailer: number; boxes: number; badges: boolean;
     selection: "explicit"; tracking: "review" | "supported"; verified: "synthetic";
@@ -22,9 +26,10 @@ export type Hack = {
 const radicalRed = {
   base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red",
   engine: "radical-red",
+  liveInfo: { emulator: "mGBA", adapter: "radical-red-4.1", language: "English", verified: "synthetic", tracking: "review", party: true, boxes: false, badges: false },
   saveInfo: { language: "English", bytes: 131072, maxTrailer: 16, boxes: 25, badges: false, selection: "explicit", tracking: "review", verified: "synthetic" },
   support: { encounters: "partial", timeline: "yes", analysis: "yes", strict: "yes", save: "partial" },
-  notes: "Raid dens are missing. Choose your rival’s team. Scaling opponents assume you’re at the level cap. Experimental save import reads the party and PC. Set badges manually.",
+  notes: "Raid dens are missing. Choose your rival’s team. Scaling opponents assume you’re at the level cap. Experimental save import reads the party and PC. Pair mGBA for the party only. Set badges manually.",
 } as const;
 
 const renegade = {

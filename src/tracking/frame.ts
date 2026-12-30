@@ -133,7 +133,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     ...(run.customGame && { customGame: run.customGame }),
     copy: { members, boxes: [{ id: "0", name: "Boxed" }], journal, activity: [] },
   };
-  const result = review(run, { change, signals, partyOnly: true }, links, choices);
+  const result = review(run, { change, signals, partyOnly: true, boxesUnknown: frame.bench === undefined }, links, choices);
   // Include already earned badges on the live party card without changing the edit.
   change.copy!.journal = [...(run.journal ?? []).filter((e) => e.kind === "win"), ...(result.plan.parts?.entries ?? [])];
   const { warnings, battles } = result.preview;

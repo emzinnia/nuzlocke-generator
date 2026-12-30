@@ -119,6 +119,18 @@ function member(b: Uint8Array, index: number, { data, notes, odyssey }: Source, 
   };
 }
 
+// The verified 4.1 party records have the same 100-byte format in RAM
+// and in the save's party section. Empty or damaged observations must wait.
+export function radicalParty(data: Uint8Array) {
+  if (!data.length || data.length > 600 || data.length % 100) throw Error("Check the Radical Red party size.");
+  const notes = new Set<string>();
+  const source = { data: radicalRed, notes, odyssey: false };
+  const rows = Array.from({ length: data.length / 100 }, (_, i) => member(data.subarray(i * 100, (i + 1) * 100), i, source)!);
+  if (notes.size || new Set(rows.map(m => m.id)).size !== rows.length)
+    throw Error("Check the Radical Red revision, item and move IDs, and party identities.");
+  return rows.filter(m => !m.egg);
+}
+
 export function looksModified(bytes: Uint8Array) {
   const set = cfruSections(bytes);
   if (!set) return false;

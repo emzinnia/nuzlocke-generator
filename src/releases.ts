@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.184",
+    notes: [
+      "Pair mGBA with an English Radical Red 4.1 run in Normal or Hardcore. The experimental reader checks the game layout and trainer, then shows your party, moves, held items and HP for review.",
+      "You decide which updates and losses to record. Use a save file for the PC and set badges manually.",
+      "When Strict mode leaves out a move or another detail, the update preview lists the Pokémon and excluded values.",
+    ],
+  },
+  {
     version: "2.0.0-beta.183",
     notes: [
       "Use Connect game → Layout to follow a custom GBA game in mGBA. Set a game code, review the exact memory range and pair this tab with a private, read-only script.",

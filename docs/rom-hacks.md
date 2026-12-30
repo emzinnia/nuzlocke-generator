@@ -6,7 +6,7 @@ The hack’s Pokémon and forms appear in Add Pokémon and the roster API even w
 
 For other hacks, [open or make a game file](game-definitions.md). Choose **Build a game** in the picker to create a route, map and Pokédex without editing JSON. Two examples show how the data works. For English GBA hacks with the original Emerald, FireRed or LeafGreen layouts, try the experimental [local GBA reader](rom-data.md). A game file travels with your run. A simple **+ Custom game** also works when you just need a title and roster.
 
-For a save with documented, plain fixed-size records, see [custom party layouts](party-layouts.md). The **Save import** label in the picker describes built-in readers. To follow a live GBA party, [pair a custom mGBA window](party-layouts.md#follow-a-custom-gba-game). A community layout is a separate file and needs its own checks. The listed hacks do not include verified live memory presets.
+For a save with documented, plain fixed-size records, see [custom party layouts](party-layouts.md). The **Save import** label in the picker describes built-in readers. To follow a live GBA party, [pair a custom mGBA window](party-layouts.md#follow-a-custom-gba-game). A community layout is a separate file and needs its own checks. English Radical Red 4.1 also has an experimental [built-in mGBA reader](tracking.md#radical-red-41) for Normal and Hardcore.
 
 ## Supported
 
@@ -75,6 +75,12 @@ Rebuild the separate cartridge lookup with the Radical Red Pokédex checkout abo
 node tools/radical-red.mjs /path/to/Radical-Red-Pokedex --save-table /path/to/radicalRed41Data.json /path/to/PKMN_save_editor.html
 node --test tests/cfru.test.mjs
 ```
+
+### Radical Red live party
+
+Use [the script for 4.1](tracking.md#radical-red-41) on desktop mGBA. The local reader checks two values from [the section and PC tables](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/romre/CFRU_IMPLEMENTATION_PLAN.md) before each sample. The word at `0x080DA23C` must point to `0x09148BF0` and the table at `0x09148930` must start with `0x02029318`. These checks reduce the risk of interpreting another FireRed hack as Radical Red. They cannot prove the exact build or difficulty.
+
+The [CFRU RAM symbols](https://github.com/Skeli789/Complete-Fire-Red-Upgrade/blob/b637a27898b14e25dd24d0f69a3e302f0069deb8/BPRE.ld), [party observations](https://github.com/Diving-Fish/pokemon-nuzlocke-tracker/blob/83ec319184676c156c66e8268a7a92ffadb71d56/adapters/radical-red/party_export.lua) and [independent save comparison](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/backend/tools/radical_red_game_validation.py) document the party in memory. Read the count at `0x02024029`, up to six 100-byte records at `0x02024284` and the public trainer ID at offset 10 from the checked second save block pointer at `0x0300500C`. The browser uses the save reader’s species, form, move and item tables. Tests cover synthetic party records, including a local pairing with mGBA 0.10.5. A playthrough on a real patched game remains unverified.
 
 ### What to know
 

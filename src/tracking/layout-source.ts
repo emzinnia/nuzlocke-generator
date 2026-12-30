@@ -9,7 +9,7 @@ import type { Links } from "./review.ts";
 export type Sample = Omit<LayoutSample, "fields">;
 export function checkPlayer(run: { trainer?: Trainer }, trainerId?: string) {
   const id = run.trainer?.id;
-  if (trainerId && id && id.replace(/^0+(?=.)/, "") !== trainerId)
+  if (trainerId && id && id.replace(/^0+(?=.)/, "") !== trainerId.replace(/^0+(?=.)/, ""))
     throw new ApiError("Different trainer ID. Check the layout and open the correct run.", 409);
 }
 export function readLayout(run: Run, bytes: Uint8Array, layout: unknown) {

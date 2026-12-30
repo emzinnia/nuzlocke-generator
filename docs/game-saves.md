@@ -35,7 +35,7 @@ The experimental reader covers the trainer name, ID and time, up to six party me
 
 The reader checks all 14 sections in each copy. It never joins part of an incomplete save with another copy. The records of boxes 20–22 are shared between the copies, with no independent integrity check. If there is a newer damaged save, the previous complete copy can open as a **new run only**, leaving out those shared boxes. Save again in the game to update an existing run. A file with no complete copy, an invalid party or an unknown species stops before import.
 
-[Connect game](tracking.md) compares later saves for the selected mode. Check the review before applying any changes. A faint or a box mapped to Dead is a possible loss. You decide which Pokémon died. The reader never writes back to the game. It has been tested with synthetic records in every PC slot, including records crossing sector boundaries. A real patched save remains unverified.
+[Connect game](tracking.md) compares later saves for the selected mode. Check the review before applying any changes. A faint or a box mapped to Dead is a possible loss. You decide which Pokémon died. The reader never writes back to the game. It has been tested with synthetic records in every PC slot, including records crossing sector boundaries. A real patched save remains unverified. The separate [mGBA reader](tracking.md#radical-red-41) covers the party while the game is running.
 
 ### Renegade Platinum
 
