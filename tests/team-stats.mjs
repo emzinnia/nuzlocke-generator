@@ -2,6 +2,62 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 
+test("attempt picks stay local, react to other editors and start a clean attempt offline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const [first, current] = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const game = { game: "emerald", guided: true, starter: "Treecko" };
+    const first = a.create({ ...game, title: "Practice" }).run;
+    a.create({ ...game, title: "Backup" });
+    const active = a.create({ ...game, title: "Challenge", trainer: { levelCap: "44", notes: "Private" } }).run;
+    return [first.id, active.id];
+  });
+  await synced(p);
+  const other = await f.page();
+  await other.evaluate(([first, current]) => {
+    const a = window.nuzlocke.v1;
+    a.open(current);
+    if (a.attemptSelection().length) throw Error("Another browser's choices");
+    a.open(first);
+  }, [first, current]);
+  await p.setViewportSize({ width: 360, height: 775 });
+  await p.click("#game-tab");
+  await p.click("#game-report");
+  await p.click("#report-attempts");
+  const r = p.locator("#run-report");
+  await r.getByLabel(/Practice/).check();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.attemptSelection()), [first]);
+  await other.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.command({ action: "event", event: { kind: "battle", result: "wipe", step: "Brawly",
+      deaths: [{ member: a.get().members[0].id, cause: "Arm Thrust" }] } });
+  });
+  await synced(other);
+  await r.getByText("Arm Thrust", { exact: true }).waitFor();
+  assert.equal(await r.locator(".attempt-results").getByText("Backup").count(), 0);
+  await r.getByText("Start a fresh attempt", { exact: true }).click();
+  await r.getByLabel("New run name").fill("Try again");
+  await r.getByLabel("Starter", { exact: true }).selectOption("Mudkip");
+  assert(await r.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await r.getByRole("button", { name: "Create attempt" }).click();
+  await r.waitFor({ state: "hidden" });
+  const before = await p.evaluate(() => {
+    const a = window.nuzlocke.v1, run = a.get();
+    return [run.title, run.members.map((m) => m.species), run.trainer?.levelCap ?? null, a.attemptSelection(), a.compareAttempts().totals.deaths];
+  });
+  assert.deepEqual(before, ["Try again", ["Mudkip"], null, [current, first], 1]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.attemptSelection()), [current, first]);
+  await other.waitForFunction(() => window.nuzlocke.v1.list().some((r) => r.title === "Try again"));
+  assert.deepEqual(await other.evaluate(() => window.nuzlocke.v1.attemptSelection()), []);
+});
+
 test("a Generationlocke keeps past deaths in storage and starts the next report at zero", async (t) => {
   const p = await (await fixture(t)).page();
   const ids = await p.evaluate(() => {

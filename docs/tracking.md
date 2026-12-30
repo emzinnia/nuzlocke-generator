@@ -85,6 +85,9 @@ Open **Game → Run report** or **Trainer → View report**. The report uses you
 - **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses. In a Generationlocke, Pokémon lost in earlier games stay in their boxes. The report and stream count only this game’s losses.
 - **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
 - **Events** lists the journal newest first, including notes and checkpoints. Filter by event type or search a location, nickname, opponent or cause.
+- **Attempts** compares this run with earlier runs of the same game. Choose one save per attempt. The browser remembers your choices. See which fights cost the most runs or teammates, your most common recorded causes of death, badge records and longest streak of wins without a death. Wipes are counted only when recorded. Completed counts the runs that won their guide’s final required fight.
+
+Use **Attempts → Start a fresh attempt** to keep the game setup, enabled rules, party size and custom locations. Choose a starter or leave the party empty. The new run starts with no earned checkpoints, inherited losses, trainer notes or manual cap. The earlier run stays saved. The new run’s comparison includes the runs you selected. Only the owner can compare runs.
 
 ## Share a game setup
 

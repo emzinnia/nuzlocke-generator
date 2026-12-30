@@ -548,7 +548,7 @@ session(
     if (!secret) trackingPanel(tracker);
     window.nuzlocke = {
       v1: editorApi({
-        tracking: tracker.api, capture,
+        tracking: tracker.api, capture, guest: !!secret,
         shortcuts: keys, library, style, result, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,
@@ -559,6 +559,7 @@ session(
       sharePanel(() => view, changes, !hosted, links);
       streamPanel(() => view, style, changes, capture);
       eventPanel(() => view?.run, window.nuzlocke.v1.command, changes);
+      find<HTMLButtonElement>("#report-attempts").hidden = false;
       gameProfiles(() => view?.run, window.nuzlocke.v1.create);
       find<HTMLButtonElement>("#share-button").disabled = false;
     }

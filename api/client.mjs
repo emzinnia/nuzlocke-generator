@@ -8,6 +8,7 @@ const paths = {
   exportRun: run + "/export", history: run + "/history",
   learnedMoves: run + "/learned-moves",
   gameProfile: run + "/game-profile", previewGameProfile: "/game-profile",
+  compareAttempts: run + "/attempts",
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
   runTypeChart: run + "/type-chart",
@@ -17,7 +18,7 @@ const paths = {
   partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track", readLive: run + "/live",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["compareAttempts", "previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -114,6 +115,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     // Average levels, causes of death, types and the run's own stats.
     stats: (id) => request(path(paths.stats, id)),
     runReport: (id) => request(path(paths.runReport, id)),
+    compareAttempts: (id, others = []) => request(path(paths.compareAttempts, id), { others }),
     gameProfile: (id) => request(path(paths.gameProfile, id)),
     previewGameProfile: (profile) => request(paths.previewGameProfile, profile),
     csv: (id) => request(path(paths.csv, id)),

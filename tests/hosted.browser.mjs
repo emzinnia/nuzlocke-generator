@@ -63,6 +63,20 @@ test("a new hosted owner with no runs goes online and saves its first run", asyn
     (body.runs ?? body).map((r) => r.id),
     [id],
   );
+  // A comparison offers only this owner's compatible attempts. Asking for
+  // another owner's run explicitly has the same response as a missing ID.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(url);
+  await other.locator("#status", { hasText: /^Synced$/ }).waitFor();
+  const foreign = await other.evaluate(() => window.nuzlocke.v1.create({ title: "Private", starter: "Squirtle" }).id);
+  await other.locator("#status", { hasText: /^Synced$/ }).waitFor();
+  const compare = (others) => fetch(url + "/api/v1/runs/" + id + "/attempts", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({ others }),
+  });
+  assert.deepEqual((await (await compare([])).json()).choices, []);
+  assert.equal((await compare([foreign])).status, 404);
+  assert.equal((await compare([crypto.randomUUID()])).status, 404);
 });
 
 test("hosted owners can capture a local window without publishing a URL or leaking drafts", async (t) => {

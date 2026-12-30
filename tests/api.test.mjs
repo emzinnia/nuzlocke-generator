@@ -1783,6 +1783,35 @@ test("manual events guard stale requests and retry or undo a custom loss and tea
   assert.equal((await client.runReport(run.id)).events.length, 1);
 });
 
+test("an attempt comparison is private, read only and returns a clean retry template", async (t) => {
+  const { client, post } = await fixture(t);
+  const create = { game: "emerald", guided: true, starter: "Mudkip" };
+  const { run } = await client.create({ ...create, title: "First", trainer: { levelCap: "30", notes: "Private" } });
+  const { run: next } = await client.create({ ...create, title: "Again" });
+  const { run: lost } = await client.command(next, { action: "event", event: {
+    kind: "battle", result: "wipe", step: "Brawly", deaths: [{ member: next.members[0].id, cause: "Arm Thrust" }],
+  } });
+  const before = await client.list();
+  const result = await client.compareAttempts(run.id, [lost.id]);
+  assert.equal(result.totals.deaths, 1);
+  assert.equal(result.opponents[0].name, "Brawly");
+  assert.equal(result.attempts[1].wipes, 1);
+  assert.equal(result.totals.attempts, 2);
+  assert.deepEqual(await client.list(), before);
+  assert.deepEqual(await client.get(run.id), run);
+  assert.doesNotMatch(JSON.stringify(result), /Private/);
+  await post("/runs/" + run.id + "/attempts", { others: [lost.id, lost.id] }, 422);
+  await post("/runs/" + run.id + "/attempts", { others: [crypto.randomUUID()] }, 404);
+  const options = { ...result.retry.create, title: "Fresh", starter: "Treecko" };
+  const fresh = await client.create(options, "new-attempt");
+  assert.equal((await client.create(options, "new-attempt")).run.id, fresh.run.id);
+  assert.equal(fresh.run.trainer?.levelCap, undefined);
+  assert.equal((await client.runReport(fresh.run.id)).deaths, 0);
+  await client.command(lost, { action: "delete" });
+  assert.deepEqual((await client.compareAttempts(run.id)).choices.map((a) => a.id), [fresh.run.id]);
+  await assert.rejects(client.compareAttempts(run.id, [lost.id]), { status: 404 });
+});
+
 test("run report is a read-only account of battles, wipes and encounters", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });

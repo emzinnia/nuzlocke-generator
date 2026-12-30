@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.175",
+    notes: [
+      "Compare selected runs of the same game in Run report → Attempts. See your most badges, longest deathless streak, frequent causes of death and fights with the most wipes.",
+      "Start a fresh attempt from the comparison. Keep your game setup and rules, choose a starter and leave the earlier run intact. This browser remembers your selection.",
+    ],
+  },
+  {
     version: "2.0.0-beta.174",
     notes: [
       "Build a ROM hack game file in the picker. Add starters, wild encounters, trades and trainer teams, then tap a grid to place areas on a map.",

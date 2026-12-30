@@ -98,7 +98,10 @@
   .report-row .report-icons { grid-column: 2 / -1; max-width: 100%; }
   .report-row .report-icons img { width: 30px; height: 30px; }
   #report-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #report-tabs button:last-child { grid-column: 1/-1; }
+  #report-tabs:has(#report-attempts[hidden]) button[value=events] { grid-column: 1/-1; }
   #report-facts strong { font-size: 17px; }
   #run-report #report-facts small { font-size: 11px; }
+}
+@media (min-width: 576px) {
+  #report-tabs:has(#report-attempts:not([hidden])) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

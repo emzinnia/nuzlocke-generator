@@ -1,0 +1,37 @@
+#run-report.comparing :is(#report-event, .report-awards) { display: none; }
+#run-report.comparing #report-facts { margin-block: 10px; }
+#run-report.comparing #report-facts small { font-size: 11px; }
+#run-report.comparing .report-footer { justify-content: space-between; }
+.attempt-choice {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-size: 14px;
+}
+.attempt-choice summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.attempt-choice[open] summary { margin-bottom: 10px; }
+.attempt-choice > input { width: 100%; margin: 10px 0 0; }
+.attempt-choice > button { font-size: 12px; margin-top: 8px; }
+.attempt-options { max-height: 180px; overflow: auto; margin-top: 7px; }
+.attempt-options label { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 9px; margin: 0; font-size: 14px; }
+.attempt-options label + label { border-top: 1px solid var(--line); }
+.attempt-options label:has(:checked) { background: var(--selected); }
+.attempt-options input { margin: 0; width: 17px; height: 17px; flex: none; }
+.attempt-results { margin: 15px 0; }
+.attempt-records { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+.attempt-records article { background: var(--subtle); border-radius: 9px; padding: 11px 13px; }
+.attempt-records h4 { font-size: 13px; }
+.attempt-records strong { color: var(--accent); font-size: 22px; }
+#run-report .attempt-results > h4 { margin: 12px 0 3px; color: var(--muted); font-size: 13px; }
+.attempt-row { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; align-items: center; padding: 9px 0; }
+.attempt-row + .attempt-row { border-top: 1px solid var(--line); }
+.attempt-numbers { font-variant-numeric: tabular-nums; }
+.attempt-form:not([hidden]) { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.attempt-form label:not([hidden]) { flex: 1 1 150px; margin: 0; display: grid; gap: 3px; min-width: 0; }
+.attempt-form input, .attempt-form select { width: 100%; }
+#run-report .attempt-error:not(:empty) { color: var(--danger); margin-top: 8px; }
+@media (max-width: 460px) {
+  #run-report.comparing #report-facts small { font-size: 10px; }
+  .attempt-row .attempt-numbers { width: 100%; }
+  .attempt-form > button { width: 100%; }
+}

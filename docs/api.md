@@ -161,6 +161,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
 | GET /runs/:id/run-report | [Run report](#run-report) with party, badges, level cap, fights, deaths and encounters. |
+| POST /runs/:id/attempts | [Compare selected attempts](#compare-attempts) and preview a fresh run. Owner only, read only. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
 | GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
@@ -362,6 +363,25 @@ const { over, causes } = await api.stats(run.id);
 ```
 
 The browser API has `stats()`.
+
+<a id="compare-attempts"></a>**Compare attempts.** Send `{}` or `{ others: [run IDs] }` to `POST /runs/:id/attempts`. The named run is always included first. Choose one save per attempt. A copy only counts if you select it.
+
+```js
+const solo = await api.compareAttempts(run.id);
+console.log(solo.choices); // other active runs of this edition
+const earlier = solo.choices.find(r => r.title === "Attempt 1");
+const report = await api.compareAttempts(run.id, earlier ? [earlier.id] : []);
+console.log(report.totals, report.records.streak, report.opponents, report.causes);
+// When the player explicitly wants a fresh attempt, pass retry.create to
+// api.create with a title and optionally one of retry.starters.
+// await api.create({ ...report.retry.create, title: "New attempt" }, crypto.randomUUID())
+```
+
+`choices` lists eligible IDs, titles and visible starters. `attempts` gives each selected run’s badges, checkpoints, next boss, wins, wipes, longest deathless streak (`best`), catches, deaths and guide completion. `totals` counts attempts, finishes, catches (`caught`), deaths and wipes. Only the guide’s completion fight counts as a finish. `records` includes `badges`, `streak` and `wins`, each with a `value` and all tied `runs` above zero. `opponents` groups fights with losses by step and opponent and ranks them by wipes and then deaths. `causes` groups recorded causes ignoring case and straight vs curly apostrophes. `summary` is the text used by Copy summary.
+
+`retry` returns a clean game profile as `create` options without the manual cap, plus `starters`. If the setup cannot become a profile, it returns `error` instead. The read never creates a run. The usual owner, retry-key and validation rules apply to the separate create request. Use active runs from one game. Custom names and generations must match and any pinned game data must be identical. Unknown fields return 400, missing, deleted or inaccessible additional runs 404, a deleted base 409 and duplicate or incompatible choices 422.
+
+In the owner’s editor, `window.nuzlocke.v1.compareAttempts(others?)` works offline for the open run. The default is its saved selection. Pass `[]` for the current run only. `attemptSelection()` reads the additional IDs remembered on this device. `attemptSelection(ids)` sets them and returns a copy. A bad selection throws 422, unavailable storage throws 507 on write, and guests cannot compare or change preferences (403). The UI saves a new attempt’s selection by passing the previous comparison’s IDs to this method after creation. Folder membership and shared data stay unchanged.
 
 <a id="run-report"></a>**Run report.** `GET /runs/:id/run-report` returns the same read-only snapshot as **Game → Run report**. It takes no options. A missing or inaccessible run returns 404. The browser method also works offline.
 

@@ -8,12 +8,13 @@ import { gameDefinition, previewDefinition } from "./src/game-definition.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { runReport } from "./src/report/history.ts";
+import { compareAttempts } from "./src/report/attempts.ts";
 import { gameProfile, previewGameProfile } from "./src/game-profiles/profile.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
 import { describePairs, describePrompts } from "./src/links.ts";
-import { superuser, visible } from "./access.mjs";
+import { owned, superuser, visible } from "./access.mjs";
 
 const prefix = "/api/v1";
 const endpoints = new Set(routes.map((route) => route.split("?")[0]));
@@ -226,6 +227,10 @@ export function apiMiddleware(
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
+    if (resource === "attempts") {
+      if (who.role !== "owner") throw new ApiError("Only the owner can compare attempts.", 403);
+      return reply(res, compareAttempts(run(), owned(db, who), data));
+    }
     if (path === "/game-definitions/preview") return reply(res, previewDefinition(data));
     if (path === "/import/preview") return reply(res, previewRun(bytes));
     if (path === "/game-profile") return reply(res, previewGameProfile(data));

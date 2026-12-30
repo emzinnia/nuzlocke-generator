@@ -2,6 +2,7 @@ import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
 import { runStats } from "./run-stats.ts";
 import { runReport } from "./report/history.ts";
+import { compareAttempts, otherAttempts } from "./report/attempts.ts";
 import { gameProfile, previewGameProfile } from "./game-profiles/profile.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, previewRun, readUpdate } from "./api.ts";
@@ -34,6 +35,7 @@ import type { BackupPanel } from "./backup-panel.ts";
 import { keepStorage, storageState } from "./backups.ts";
 
 type Editor = {
+  guest: boolean;
   capture?: import("./stream-window.ts").Capture;
   tracking: import("./tracking/controller.ts").Tracker["api"];
   client: Client;
@@ -113,6 +115,7 @@ function setupBoxesHeight() {
 }
 
 export function editorApi({
+  guest,
   capture,
   tracking,
   client,
@@ -138,6 +141,28 @@ export function editorApi({
     const view = library.views.get(id);
     if (!view) throw new ApiError("Unknown run.", 404);
     return view;
+  }
+  function attemptsLibrary() {
+    if (guest) throw new ApiError("Only the owner can compare attempts.", 403);
+    return Array.from(library.views.values(), (v) => v.run);
+  }
+  function attemptSelection(others?: string[]) {
+    const available = new Set(otherAttempts(run(), attemptsLibrary()).map((r) => r.id));
+    const key = "nuzlocke-attempts-v1/" + run().id;
+    if (others === undefined) {
+      try {
+        const ids = JSON.parse(localStorage.getItem(key) ?? "[]");
+        if (Array.isArray(ids)) return [...new Set<string>(ids.filter((id) => available.has(id)))];
+      } catch { /* Unavailable or corrupted preferences should not hide the report. */ }
+      return [];
+    }
+    if (!Array.isArray(others) || new Set(others).size !== others.length || others.some((id) => !available.has(id)))
+      throw new ApiError("Select one copy per attempt of this game.", 422);
+    try {
+      if (others.length) localStorage.setItem(key, JSON.stringify(others));
+      else localStorage.removeItem(key);
+    } catch { throw new ApiError("Could not save the selection in this browser.", 507); }
+    return [...others];
   }
   // Only detached snapshots cross the API boundary, in either direction.
   function apply(edit: Change) {
@@ -254,6 +279,8 @@ export function editorApi({
     customTypes: () => ownTypes(run()),
     stats: () => runStats(run()),
     runReport: () => runReport(run()),
+    compareAttempts: (others = attemptSelection()) => compareAttempts(run(), attemptsLibrary(), { others }),
+    attemptSelection,
     gameProfile(id = current()?.run.id) { return gameProfile(lookup(id).run); },
     previewGameProfile,
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),

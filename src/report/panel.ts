@@ -5,10 +5,12 @@ import type { Run } from "../run.ts";
 import { element, previewIcon } from "../save-preview.ts";
 import { searchKey } from "../utils/pokemon.ts";
 import { runReport, type RunReport } from "./history.ts";
+import { attemptPanel } from "./attempt-panel.ts";
 import "./report.css";
 
 const categories = {
   overview: [],
+  attempts: [],
   battles: [["", "All battles"], ["win", "Wins"], ["loss", "Losses"], ["wipe", "Wipes"], ["costly", "With deaths"]],
   deaths: [["", "All deaths"], ["known", "With cause"], ["unknown", "No cause"], ["undated", "Order unknown"]],
   areas: [["", "All areas"], ["caught", "Caught"], ["missed", "Missed"], ["open", "Open"]],
@@ -89,10 +91,13 @@ export function reportPanel() {
   const rows = get("#report-rows"), count = get("#report-count"), tools = get("#report-tools");
   const search = get<HTMLInputElement>("input"), filter = get<HTMLSelectElement>("select");
   const more = element("button", "report-more", "Show more");
+  const comparison = attemptPanel(dialog, rows, facts, count);
   let run: Run, report: RunReport, section: Section = "overview", limit = 40;
   function paint() {
+    tools.hidden = section === "overview" || section === "attempts";
+    if (section === "attempts") return comparison.show(run);
+    comparison.leave();
     rows.replaceChildren();
-    tools.hidden = section === "overview";
     if (section === "overview") {
       rows.append(overview(report));
       count.textContent = "Based on recorded events";
@@ -164,7 +169,9 @@ export function reportPanel() {
     count.textContent = Math.min(limit, total) + " of " + total + (section === "areas" ? " areas" : " · Newest first");
   }
   function choose(next: Section) {
+    const comparing = section === "attempts";
     section = next;
+    if (comparing && next !== "attempts") refresh();
     for (const b of tabs) b.ariaPressed = String(b.value === section);
     search.value = "";
     search.placeholder = section === "events" ? "Find an event" : section === "areas" ? "Find an area" :
@@ -210,8 +217,9 @@ export function reportPanel() {
   more.onclick = () => { limit += 40; paint(); };
   get(".close").onclick = () => dialog.close();
   get("#report-copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(report.summary); count.textContent = "Summary copied"; }
-    catch { count.textContent = report.summary; }
+    const text = section === "attempts" ? comparison.summary() : report.summary;
+    try { await navigator.clipboard.writeText(text); count.textContent = "Summary copied"; }
+    catch { count.textContent = text; }
   };
   return (next: Run) => {
     if (dialog.open && run?.id !== next.id) dialog.close();
