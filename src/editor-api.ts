@@ -1,3 +1,4 @@
+import { inspectGameRom } from "./rom/integration.ts";
 import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
 import { runStats } from "./run-stats.ts";
@@ -303,6 +304,7 @@ export function editorApi({
     keepStorage,
     catalog: () => structuredClone(catalog()),
     previewGameDefinition: previewDefinition,
+    readGameRom: inspectGameRom,
     gameDefinition: () => gameDefinition(run()),
     learnedMoves: (input: unknown) => moveOffers(run(), input),
     catchAbilities: (input: unknown) => suggestedAbilities(run(), input),

@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.176",
+    notes: [
+      "Read a local GBA file in Open game file to start a Pokédex from English Emerald, FireRed or LeafGreen tables. This experimental reader shows which tables it found and flags incompatible layouts.",
+      "Review the entries, set the hack name and version, then download or use the game. The original file and fingerprint stay on your device.",
+    ],
+  },
+  {
     version: "2.0.0-beta.175",
     notes: [
       "Compare selected runs of the same game in Run report → Attempts. See your most badges, longest deathless streak, frequent causes of death and fights with the most wipes.",

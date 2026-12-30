@@ -141,6 +141,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| GET /rom-reader.js | Standalone [local GBA reader](#local-gba-reader) module as JavaScript. `api.romReader()` returns its source text. |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
 | GET /runs/:id/type-chart | `api.runTypeChart(id)` returns `{gen, types, factors}` for this run, including [game file](#community-game-files) matchups. |
 | GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
@@ -1249,9 +1250,39 @@ Example for a guided catch after reading the run and the guide.
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
 
+## Local GBA reader
+
+Choose a [supported English cartridge layout](rom-data.md) and keep the game on the caller's device. `GET /rom-reader.js` supplies the same dependency-free module used by the editor. `GET /catalog` supplies `gameDefinitions.romReader` with `minBytes`, `maxBytes`, `layouts` and a `dictionary` of familiar spellings for species, abilities and moves. No endpoint accepts a ROM. On Node 24, save the module from your trusted server and review it before importing it.
+
+```js
+import { writeFile } from "node:fs/promises";
+await writeFile("rom-reader.mjs", await api.romReader(), { flag: "wx" });
+```
+
+```js
+import { readFile } from "node:fs/promises";
+import { readGameRom } from "./rom-reader.mjs";
+const { romReader } = (await api.catalog()).gameDefinitions;
+const result = await readGameRom(await readFile("./my-game.gba"), romReader.dictionary);
+console.log(result.base, result.revision, result.warnings);
+console.log(result.definition.dex.species[0]);
+```
+
+In the editor, pass a `Uint8Array` to `await editor.readGameRom(bytes, options)`. It uses the built-in dictionary and validates the draft. For example, with an input file from a local file picker:
+
+```js
+const bytes = new Uint8Array(await file.arrayBuffer());
+const result = await window.nuzlocke.v1.readGameRom(bytes, { evolutions: false });
+console.log(window.nuzlocke.v1.previewGameDefinition(result.definition).summary);
+```
+
+The optional last argument accepts `levels` and `evolutions`. Omit a field for automatic offsets, pass `false` to skip, or pass a four-byte-aligned integer file position (e.g. `0x32937c` for Emerald level moves). Both interfaces return a promise for `{base, code, revision, fingerprint, addresses, warnings, definition}`. The fingerprint is a lowercase SHA-256 hex string. The addresses are the accepted byte offsets. A failed optional auto-detection gives a warning and omits the table. Invalid arguments, failed header or core table checks and invalid explicit offsets reject with `status: 422`. Web Crypto requires HTTPS or localhost in a browser.
+
+Review the resulting schema 2 object and give it a stable ID, name and version. Only send `result.definition` to `api.previewGameDefinition()` if you want to share those tables with the server. Use the returned choice in a normal run creation or game change. A preview is read-only.
+
 ## Community game files
 
-`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example`, `dexExample` and the blank builder `draft`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
+`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example`, `dexExample`, `romReader` and the blank builder `draft`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
 
 ```js
 import { createClient } from "./api/client.mjs";

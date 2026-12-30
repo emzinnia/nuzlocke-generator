@@ -12,6 +12,7 @@ const paths = {
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
   runTypeChart: run + "/type-chart",
+  romReader: "/rom-reader.js",
   gameDefinition: run + "/game-definition", previewGameDefinition: "/game-definitions/preview",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", runReport: run + "/run-report", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
@@ -59,7 +60,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       const body = await response.json().catch(() => ({}));
       throw new NuzlockeError(response.status, body.error ?? response.statusText, key);
     }
-    if (response.headers.get("content-type")?.startsWith("text/csv")) return response.text();
+    if (/^text\/(csv|javascript)\b/.test(response.headers.get("content-type"))) return response.text();
     return response.headers.get("content-type")?.startsWith("application/octet-stream")
       ? new Uint8Array(await response.arrayBuffer())
       : response.json();
@@ -67,6 +68,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
   return {
     info: () => request(paths.info),
     catalog: () => request(paths.catalog),
+    romReader: () => request(paths.romReader),
     // What each type does to each other type.
     typeChart: ({ gen = 9, game } = {}) => request(paths.typeChart + (game === undefined ? "?gen=" + gen : "?game=" + encodeURIComponent(game))),
     list: () => request(paths.list),

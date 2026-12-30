@@ -13,6 +13,7 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
+import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { unovaSave } from "./gym-save.mjs";
 
@@ -1918,4 +1919,30 @@ test("game builder template produces the same route and pinned data over HTTP", 
   assert.deepEqual(await client.gameDefinition(run.id), draft);
   assert.equal((await client.guide(run.id)).cap, 10);
   assert.equal((await client.catalog()).gameDefinitions.draft.name, "");
+});
+
+test("the HTTP client supplies the offline GBA reader and only receives reviewed game data", async t => {
+  const { client, request } = await fixture(t);
+  const { gameDefinitions: { romReader } } = await client.catalog();
+  assert.equal(romReader.minBytes, 16 * 1024 * 1024);
+  assert.equal(romReader.maxBytes, 32 * 1024 * 1024);
+  const res = await request("/rom-reader.js");
+  assert.match(res.headers.get("content-type"), /javascript/);
+  const source = await client.romReader();
+  assert.equal(source, await res.text());
+  assert.equal(source, readFileSync(new URL("../src/rom/reader.mjs", import.meta.url), "utf8"));
+  const r = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+  assert.deepEqual(r.layouts, romReader.layouts);
+  const before = await client.list();
+  const { definition, warnings, fingerprint } = await r.readGameRom(cartridge(), romReader.dictionary);
+  assert.deepEqual(warnings, []);
+  const { choice, summary } = await client.previewGameDefinition(definition);
+  assert.equal(summary.dex.species, 386);
+  assert.deepEqual(await client.list(), before);
+  assert.ok(!(await request("/rom-reader.js", { method: "POST", body: "no uploads" })).ok);
+  const { run } = await client.create({ ...choice, strict: true });
+  assert.ok(!JSON.stringify(run).includes(fingerprint));
+  assert.deepEqual(await client.gameDefinition(run.id), definition);
+  assert.deepEqual((await client.roster(run.id)).species[0].types, ["Water", "Ice"]);
+  assert.deepEqual(await client.catchMoves(run.id, { species: "Mudkip", level: 5 }), ["Tackle", "Ice Beam"]);
 });

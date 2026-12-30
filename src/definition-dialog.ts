@@ -1,3 +1,4 @@
+import { romPicker } from "./rom/panel.ts";
 import { buildGame } from "./creator/editor.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
 import { fullName } from "./definition-dex.ts";
@@ -97,8 +98,14 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   const save = get("#definition-export");
   let choice: GameChoice | undefined;
   let generation = 0;
+  const clearRom = romPicker(dialog, () => generation, () => {
+    reset();
+    source.value = "";
+    details.open = false;
+  }, load);
   function reset() {
     generation++;
+    clearRom();
     result.replaceChildren();
     choice = undefined;
     make.textContent = "Build a game";
@@ -148,6 +155,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   }
   make.onclick = () => {
     generation++;
+    clearRom();
     const initialGame = choice?.customGame?.definition;
     maker.hidden = false;
     dialog.dataset.building = "";

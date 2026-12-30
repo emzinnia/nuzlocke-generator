@@ -10,6 +10,8 @@ Use a **game file** to give a ROM hack its own guided route. You can build it lo
 
 The preview stays in this browser. Choosing the game stores the complete definition with the run. It travels to collaborators and works offline. No file path or server lookup is needed. Later edits only affect the selected run. Give a changed edition a new `version` before sharing it. Keep step names stable when updating a playthrough.
 
+For a hack that keeps the English Emerald, FireRed or LeafGreen tables, you can also [read a local GBA file](rom-data.md) to start with the species, abilities and moves in your game.
+
 ## Build a game
 
 The editor works offline. A draft stays in this window. Download a copy after a successful preview to keep a work in progress. You can also open a published file or an example and change its version. **Cancel** takes you back to the last preview. If you have made edits, choose **Keep editing** or **Discard draft**.

@@ -1,0 +1,36 @@
+#definition-rom {
+  margin-bottom: 10px;
+}
+#definition-rom .rom-read-status:not(:empty) {
+  background: var(--hover);
+  border-radius: 9px;
+  margin: 6px 0 0;
+  padding: 10px;
+  font-size: 13px;
+}
+#definition-rom p.rom-warning {
+  background: light-dark(#fff1db, #49321a);
+  color: light-dark(#7c3711, #ffcf9b);
+  border-radius: 6px;
+  padding: 8px;
+}
+#definition-rom .maker-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+#definition-rom label {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+#definition-rom .maker-label input {
+  width: 100%;
+  min-width: 0;
+}
+#definition-rom .maker-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
