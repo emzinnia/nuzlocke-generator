@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.165",
+    notes: [
+      "Open Run report under Game or Trainer to see your party against the next level cap, how many encounter areas you’ve caught and which battles cost the most lives.",
+      "Search each battle attempt, recorded team and cause of death. Filter to missed encounters, losses or wipes, or copy a short progress summary.",
+    ],
+  },
+  {
     version: "2.0.0-beta.164",
     notes: [
       "Record a win, loss or wipe when reviewing your game. Add the opponent, a note and the party you used, then confirm only the deaths that count. One Undo reverses the whole update.",

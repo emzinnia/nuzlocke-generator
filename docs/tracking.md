@@ -64,6 +64,15 @@ A live source can also identify the party when exactly one badge flag turns on b
 
 If a Pokémon faints twice, the source later reports a death, or you heal or reload the game, an already recorded death stays recorded once. Use **Undo** to reverse the entire update. A review made stale by another edit must be refreshed. When reviewing a live party, later transitions wait in order. After 64 waiting changes the connection pauses so you can catch up.
 
+## Run report
+
+Open **Game → Run report** or **Trainer → View report**. The report uses your existing timeline, badges and roster, including manual entries. It updates with each edit and Undo. **Copy summary** puts a short progress update on your clipboard.
+
+- **Overview** shows badges, active party levels, the next guide opponent, encounter success rate and fights with the most recorded deaths or retries. Your level cap takes priority over the guide’s suggestion.
+- **Battles** shows the team from each recorded fight, including who died. Search an opponent and filter to see their attempts, losses or wipes. Attempts count fights in this run. Wipes count only when you mark them.
+- **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses.
+- **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
+
 ## What leaves this device
 
 In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew or mGBA port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.

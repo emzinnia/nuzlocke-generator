@@ -6,6 +6,7 @@ import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
+import { runReport } from "./src/report/history.ts";
 import { releases } from "./src/releases.ts";
 
 import { routes } from "./api/client.mjs";
@@ -177,6 +178,7 @@ export function apiMiddleware(
       if (resource === "custom-types") return reply(res, ownTypes(run()));
       if (resource === "checkpoints") return reply(res, checkpoints(run()));
       if (resource === "stats") return reply(res, runStats(run()));
+      if (resource === "run-report") return reply(res, runReport(run()));
       if (resource === "search") return reply(res, search(run(), url.searchParams.get("q") ?? undefined));
       if (resource === "csv") {
         const { rosterCsv } = await import("./src/csv.ts");

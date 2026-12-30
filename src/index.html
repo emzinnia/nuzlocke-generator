@@ -310,7 +310,10 @@
               <button id="edit-checkpoints" type="button" aria-haspopup="dialog" aria-label="Edit checkpoints">Edit</button>
             </div>
             <div id="checkpoint-strip"></div>
-            <h3 id="run-stats-title">Run stats</h3>
+            <div class="run-stats-heading">
+              <h3 id="run-stats-title">Run stats</h3>
+              <button type="button" id="view-run-report" aria-controls="run-report" aria-haspopup="dialog">View report</button>
+            </div>
             <dl id="run-stats" aria-labelledby="run-stats-title"></dl>
             <label>Level cap<input id="trainer-levelCap" inputmode="numeric" placeholder="None" autocomplete="off"></label>
             <label>Your stats<textarea id="trainer-stats" rows="4" placeholder="Wipes: 2&#10;Favorite: Pip"></textarea><small>One on each line, as Label: value. They join Record in the image.</small></label>
@@ -327,12 +330,15 @@
               <span id="game-base"></span>
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
             </div>
-            <button type="button" id="connect-game" aria-haspopup="dialog" aria-controls="tracking" hidden>
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 12a8 8 0 0 1 14-5l2 2m0-5v5h-5M20 12a8 8 0 0 1-14 5l-2-2m0 5v-5h5"/><circle cx="12" cy="12" r="2"/>
-              </svg>
-              <span>Connect game</span>
-            </button>
+            <div class="game-reports">
+              <button type="button" id="connect-game" aria-haspopup="dialog" aria-controls="tracking" hidden>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 12a8 8 0 0 1 14-5l2 2m0-5v5h-5M20 12a8 8 0 0 1-14 5l-2-2m0 5v-5h5"/><circle cx="12" cy="12" r="2"/>
+                </svg>
+                <span>Connect game</span>
+              </button>
+              <button type="button" id="game-report" aria-controls="run-report" aria-haspopup="dialog">Run report</button>
+            </div>
             <label id="strict-option" hidden>
               <input type="checkbox" id="strict-mode" aria-describedby="strict-description" />
               <span>Strict mode<small id="strict-description">Only show options available in Red.</small></span>
@@ -592,6 +598,29 @@
         <label>Level<input id="scout-level" type="number" min="1" max="255" /></label>
       </div>
       <div class="analysis-content"></div>
+    </dialog>
+    <dialog id="run-report" aria-labelledby="report-name">
+      <div class="bar">
+        <h2 id="report-name">Run report</h2>
+        <button class="close" type="button" aria-label="Close" data-tooltip autofocus></button>
+      </div>
+      <div id="report-heading"></div>
+      <div id="report-facts"></div>
+      <div id="report-tabs" role="group" aria-label="Report section">
+        <button type="button" value="overview">Overview</button>
+        <button type="button" value="battles">Battles</button>
+        <button type="button" value="deaths">Deaths</button>
+        <button type="button" value="areas">Encounters</button>
+      </div>
+      <div id="report-tools" hidden>
+        <input type="search" aria-label="Search report" autocomplete="off" placeholder="Find a Pokémon or opponent">
+        <select aria-label="Show records"></select>
+      </div>
+      <section id="report-rows" aria-label="Run details"></section>
+      <div class="report-footer">
+        <span id="report-count" role="status"></span>
+        <button type="button" id="report-copy">Copy summary</button>
+      </div>
     </dialog>
     <dialog id="areas" aria-labelledby="areas-title">
       <div class="bar">

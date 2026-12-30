@@ -35,3 +35,49 @@ test("run stats follow edits, and custom stats reach other tabs, undo and the im
   await p.waitForFunction(() => window.nuzlocke.v1.stats().custom.length === 2);
   assert.equal(await hash(), withStats);
 });
+
+test("run report explains a wipe, filters the memorial and reacts to undo at phone width", async (t) => {
+  const p = await (await fixture(t)).page();
+  const data = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.create({ game: "black", starter: "Oshawott", title: "Report", guided: true });
+    const tracker = a.tracking;
+    tracker.startLive({ source: "custom" });
+    const party = [{ key: "a", species: "Oshawott", level: 17, hp: 40, maxHp: 40 },
+      { key: "b", name: "Pip", species: "Pidove", hp: 12, maxHp: 28, level: 13, area: "Route 3", metLevel: 10 }];
+    tracker.apply(tracker.push({ party, badges: [], missed: ["Route 2"] }).pending.id);
+    const review = tracker.push({ party, badges: [], wipe: true }).pending;
+    tracker.apply(review.id, [{ member: review.party[1].member, cause: "Retaliate" }], { result: "wipe", step: "Lenora" });
+    tracker.disconnect();
+    const copy = a.runReport();
+    copy.memorial[0].name = "Changed";
+    return a.runReport();
+  });
+  assert.equal(data.deaths, 1);
+  assert.equal(data.memorial[0].name, "Pip");
+  assert.equal(data.encounters.percent, 50);
+  await synced(p);
+  await p.getByRole("tab", { name: "Game", exact: true }).click();
+  await p.getByRole("button", { name: "Run report", exact: true }).click();
+  const modal = p.locator("#run-report");
+  await modal.getByText("Deaths and retries").waitFor();
+  await modal.getByRole("button", { name: "Battles", exact: true }).click();
+  await modal.getByLabel("Show records").selectOption("wipe");
+  await modal.getByText("Lenora", { exact: true }).waitFor();
+  assert.equal(await modal.locator(".report-icons img.fallen").count(), 1);
+  await p.setViewportSize({ width: 338, height: 672 });
+  for (const section of ["Overview", "Encounters", "Battles", "Deaths"]) {
+    await modal.getByRole("button", { name: section, exact: true }).click();
+    assert(await modal.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  }
+  await modal.getByLabel("Search report").fill("retaliate");
+  await modal.getByText("Pip · Pidove").waitFor();
+  await p.evaluate(() => window.nuzlocke.v1.undo());
+  await modal.getByText("No matching records.").waitFor();
+  await modal.getByLabel("Search report").fill("");
+  await modal.getByText("No deaths recorded.").waitFor();
+  await modal.getByRole("button", { name: "Close" }).click();
+  await p.getByRole("tab", { name: "Trainer", exact: true }).click();
+  await p.getByText("View report", { exact: true }).click();
+  await modal.getByText("1 of 2 caught").waitFor();
+});

@@ -1,10 +1,13 @@
 import type { Run } from "./run.ts";
+import { reportPanel } from "./report/panel.ts";
 import { runStats } from "./run-stats.ts";
 
 export function statsPanel() {
   const list = document.querySelector<HTMLElement>("#run-stats")!;
+  const report = reportPanel();
   let shown = "";
   return (run: Run) => {
+    report(run);
     const { average, levels, cap, over, causes, types, shiny } = runStats(run);
     const count = ({ name, count }: { name: string; count: number }) => `${name} (${count})`;
     const rows = [

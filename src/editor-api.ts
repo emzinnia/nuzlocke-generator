@@ -2,6 +2,7 @@ import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
 import { rosterGen } from "./games.ts";
 import { runStats } from "./run-stats.ts";
+import { runReport } from "./report/history.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, previewRun, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
@@ -249,6 +250,7 @@ export function editorApi({
     checkpoints: () => checkpoints(run()),
     customTypes: () => ownTypes(run()),
     stats: () => runStats(run()),
+    runReport: () => runReport(run()),
     csv: async () => (await import("./csv.ts")).rosterCsv(run()),
     exportRun: () => encodeSave(run()),
     nextCheckpointName: () => nextCheckpointName(run().id),

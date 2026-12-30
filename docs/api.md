@@ -157,6 +157,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/areas | [Encounter areas](#areas) in route order, with [local trainers](#area-trainers) and what the run did in each. |
 | GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
+| GET /runs/:id/run-report | [Run report](#run-report) with party, badges, level cap, fights, deaths and encounters. |
 | GET /runs/:id/stats | [Run stats](#stats): average levels, the level cap, causes of death, types and custom stats. |
 | GET /runs/:id/search?q= | [Search](#search) a run’s Pokémon. Returns `{revision, total, members}` with matching IDs. |
 | GET /runs/:id/v1 | `{text, notes}`: the run as [`nuzlocke.json`](v1-saves.md#going-back) for the original generator, and what it can’t hold. `writeV1` in both clients. |
@@ -356,6 +357,22 @@ const { over, causes } = await api.stats(run.id);
 ```
 
 The browser API has `stats()`.
+
+<a id="run-report"></a>**Run report.** `GET /runs/:id/run-report` returns the same read-only snapshot as **Game → Run report**. It takes no options. A missing or inaccessible run returns 404. The browser method also works offline.
+
+```js
+const report = await api.runReport(run.id);
+// In the editor use window.nuzlocke.v1.runReport()
+console.log(report.summary, report.next.over);
+const wipeAttempts = report.fights.battles.filter(b => b.result === "wipe");
+const lost = report.memorial.filter(m => m.cause?.includes("Poison"));
+const open = report.encounters.areas.filter(a => a.state === "open");
+```
+
+- `summary` is the copyable text. `party` lists visible members in slot order. `badges` has earned and total counts with manual corrections. `next` includes the next guide boss, effective cap, suggested and manual caps and the active party members over the effective cap. Unavailable caps and bosses are null.
+- `fights` counts wins, losses, explicit wipes, wins without a recorded death (`clean`), the current such streak and its best length. Losses include wipes. A loss or recorded death breaks a streak. `opponents` groups attempts by step and optional opponent, sorted by deaths, wipes and attempts. `battles` lists the newest first, with attempt number, result, casualties and causes, notes and any recorded team. The member IDs distinguish teammates after a rename or evolution.
+- `deaths` counts distinct visible losses, including Dead box members without journal entries. `memorial` lists newest first, followed by those of unknown order (`recorded: false`). Levels are current roster values.
+- `encounters` follows the same visible areas and gift rules as `areas`. It includes total, caught, missed and open counts, `areas` in guide order and `percent`, rounded from caught / (caught + missed) or null if none are resolved. Search by name, species, step, cause or opponent in the returned rows. Hidden Pokémon are omitted.
 
 <a id="types"></a>**Team types.** Send `{}` for the party, or `{"party": [member IDs]}` to try a lineup up to the run’s party size. `abilities` (default true) counts recorded abilities such as Levitate. Returns `gen`, `members` and one row per attacking type: `factors` in member order (`null` when unknown), counts of `weak`, `resist` and `immune`, and `best`, the team's strongest hit on that type as `{member, move, factor}`. Members without recorded moves use likely level-up moves and have `estimatedMoves: true`. To save a swap, send `set` commands for `slot`.
 

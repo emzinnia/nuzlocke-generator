@@ -10,7 +10,7 @@ const paths = {
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
-  areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
+  areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", runReport: run + "/run-report", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track", readLive: run + "/live",
   access: run + "/access", changeAccess: run + "/access",
 };
@@ -106,6 +106,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     customTypes: (id) => request(path(paths.customTypes, id)),
     // Average levels, causes of death, types and the run's own stats.
     stats: (id) => request(path(paths.stats, id)),
+    runReport: (id) => request(path(paths.runReport, id)),
     csv: (id) => request(path(paths.csv, id)),
     // { text, notes }: nuzlocke.json for the original generator, and what it can't hold.
     writeV1: (id) => request(path(paths.writeV1, id)),

@@ -1668,3 +1668,21 @@ test("tracking a wipe preserves the battle party, retries once and undoes deaths
   assert.deepEqual(restored.members, run.members);
   assert.deepEqual(restored.journal, run.journal);
 });
+
+test("run report is a read-only account of battles, wipes and encounters", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const preview = await client.readLive(run.id, { frame: {
+    party: [{ key: "a", species: "Oshawott", level: 14, hp: 0, maxHp: 40 }], missed: ["Route 2"], wipe: true,
+  } });
+  const { run: after } = await client.command(run, { ...preview.command,
+    battle: { result: "wipe", step: "Cilan" }, deaths: [{ member: preview.party[0].member, cause: "Cut" }] });
+  const report = await client.runReport(run.id);
+  assert.equal(report.fights.battles[0].result, "wipe");
+  assert.deepEqual([report.encounters.missed, report.encounters.percent], [1, 0]);
+  assert.equal(report.memorial[0].cause, "Cut");
+  assert.equal(report.fights.opponents[0].deaths, 1);
+  assert.equal(report.next.boss, "Cilan");
+  assert.equal((await client.get(run.id)).revision, after.revision);
+  await assert.rejects(client.runReport(crypto.randomUUID()), (e) => e.status === 404);
+});
