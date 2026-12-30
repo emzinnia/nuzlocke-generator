@@ -76,3 +76,13 @@ export function redBoxes(b: Uint8Array, { sections: s, recovered }: SectionSet) 
     bytes: bytes.subarray(n * row, (n + 1) * row),
   })) : []);
 }
+
+// Odyssey keeps all 14 boxes in the ordinary storage stream. Each
+// 80-byte record can straddle two sections, including the short final one.
+export function odysseyBoxes({ sections: s }: SectionSet) {
+  const row = 30 * 80;
+  const bytes = stream([s[5].subarray(4), ...s.slice(6, 13), s[13].subarray(0, 964)], 14 * row);
+  return Array.from({ length: 14 }, (_, n) => ({
+    number: n + 1, bytes: bytes.subarray(n * row, (n + 1) * row),
+  }));
+}

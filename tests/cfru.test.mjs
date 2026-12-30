@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openGameSave } from "../src/game-save.ts";
-import { levelAt, readRedSave } from "../src/rom/cfru.ts";
+import { levelAt, readGbaHack } from "../src/rom/cfru.ts";
 import { cfruSections } from "../src/rom/sections.ts";
 import { createRun } from "../src/library.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 import { trackedSave, reviewSave } from "../src/tracking/save.ts";
-import { redFixture, sectorAt } from "./cfru-fixture.mjs";
+import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { gameFile } from "./gym-save.mjs";
 
 const game = "radical-red";
@@ -69,7 +69,7 @@ test("Radical Red joins all 750 PC positions including cross-section records and
 
 test("CFRU slot ordering handles wrap, checks every section and keeps shared boxes out of recovered data", async () => {
   for (const index of [0, 0x80000000, 0xffffffff]) {
-    const fresh = readRedSave(redFixture({ index }));
+    const fresh = readGbaHack(redFixture({ index }), game);
     assert.equal(fresh.pokemon[0].level, 12);
     assert.equal(fresh.recovered, false);
   }
@@ -89,7 +89,7 @@ test("CFRU slot ordering handles wrap, checks every section and keeps shared box
   for (const field of [0xff4, 0xff6, 0xff8, 0xffc]) {
     const b = redFixture();
     for (const n of [0, 1]) b[sectorAt(5, n) + field] ^= 1;
-    assert.throws(() => readRedSave(b), /14 section/);
+    assert.throws(() => readGbaHack(b, game), /14 section/);
   }
 });
 
@@ -120,4 +120,59 @@ test("native experience curves honor each level boundary even with truncated div
   assert.equal(levelAt(3, 134), 4);
   assert.equal(levelAt(3, 135), 5);
   assert.equal(levelAt(0, 999), 9);
+});
+
+test("Odyssey keeps the two starters distinct and maps forms, moves and both ability slots in every mode", async () => {
+  const bytes = odysseyFixture();
+  const original = bytes.slice();
+  await assert.rejects(openGameSave(bytes, { fileName: "Odyssey Hard.sav" }), /Choose the hack/);
+  for (const game of ["odyssey", "odyssey-hard", "odyssey-picnic"]) {
+    const save = await openGameSave(Buffer.concat([bytes, Buffer.alloc(16)]), { game });
+    const { change, notes } = save.read();
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /Odyssey 4.1.1/);
+    assert.deepEqual(save.boxes.map(b => b.number), [2, 4, 14]);
+    const run = decodeSave(encodeSave(createRun(change)));
+    assert.equal(run.game, game);
+    assert.deepEqual(run.journal.slice(0, 2).map(e => [e.step, e.method, e.species, e.level]),
+      [["Starter", "Starter", "Plusle", 5], ["Starter partner", "Gift", "Minun", 5]]);
+    assert.ok(!run.journal.some(e => e.step === "Fibernia" || e.kind === "win"));
+    assert.deepEqual(run.members.map(m => [m.species, m.details.form, m.details.ability]), [
+      ["Plusle", undefined, "Plus"], ["Minun", undefined, "Minus"], ["Yggdreon", undefined, "Marvel Scale"],
+      ["Farfetch'd", "Galar", "Scrappy"], ["Plusle", "Battle Bond", "Abyss Grace"], ["Probopass", undefined, "Levitate"],
+    ]);
+    assert.equal(run.members[2].details.move4, "Rock Hammer");
+    assert.equal(run.members[2].details.gender, undefined);
+    const reverse = await openGameSave(odysseyFixture({ reverse: true, secondAbility: false }), { game });
+    const other = createRun(reverse.read().change);
+    assert.equal(other.members[2].details.ability, "Radiance");
+    assert.deepEqual(other.journal.slice(0, 2).map(e => e.species), ["Minun", "Plusle"]);
+    assert.equal(save.read({ 2: "skip", 4: "skip" }).boxed, 1);
+  }
+  assert.deepEqual(bytes, original);
+});
+
+test("Odyssey joins 420 ordinary records and keeps a damaged slot separate", async () => {
+  const game = "odyssey";
+  const b = odysseyFixture({ slots: Array.from({ length: 420 }, (_, i) => i) });
+  const save = await openGameSave(b, { game });
+  assert.deepEqual(save.boxes.map(box => box.count), Array(14).fill(30));
+  const { change, signals } = save.observe();
+  for (let n = 0; n < 420; n++) {
+    assert.equal(signals[3 + n].box, 1 + Math.floor(n / 30));
+    assert.ok(signals[3 + n].key.endsWith("-" + (451 + n)));
+  }
+  const run = decodeSave(encodeSave(createRun(change)));
+  assert.equal(run.members.length, 423);
+  b[sectorAt(13) + 963] ^= 128;
+  const backup = await openGameSave(b, { game });
+  assert.equal(backup.read().boxed, 420);
+  assert.equal(backup.read().change.copy.members[2].level, 6);
+  assert.match(backup.importOnly, /incomplete/);
+  assert.doesNotMatch(backup.warnings.join(" "), /20–22/);
+  await assert.rejects(trackedSave(run, b), e => e.status === 422);
+  for (const id of [0, 275, 276, 412, 65535])
+    await assert.rejects(openGameSave(odysseyFixture({ id }), { game }), /unknown species/);
+  await assert.rejects(openGameSave(redFixture(), { game }), /unknown species/);
+  await assert.rejects(openGameSave(odysseyFixture(), { game: "radical-red" }), /unknown species/);
 });

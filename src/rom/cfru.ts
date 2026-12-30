@@ -1,11 +1,13 @@
-import { cfruSections, half, pageSize, redBoxes, word } from "./sections.ts";
+import { cfruSections, half, odysseyBoxes, pageSize, redBoxes, word } from "./sections.ts";
 import type { Game } from "../games.ts";
+import odyssey from "../../data/save-ids/odyssey.json" with { type: "json" };
 import radicalRed from "../../data/save-ids/radical-red.json" with { type: "json" };
 
-export const gbaEditions: Game[] = ["radical-red", "radical-red-hardcore"];
+export const gbaEditions: Game[] = ["radical-red", "radical-red-hardcore", "odyssey", "odyssey-hard", "odyssey-picnic"];
 export class EditionRequired extends Error {}
 export const chooseEdition = "This looks like a modified FireRed save. Choose the hack and mode you played. The save alone can’t identify them.";
-export const redNote = "Experimental Radical Red 4.1 import. Check the mode, team and PC. Set badges manually.";
+const odysseyNote = "Experimental Odyssey 4.1.1 import. Check the mode, team, abilities and PC. Set gender and progress manually.";
+const redNote = "Experimental Radical Red 4.1 import. Check the mode, team and PC. Set badges manually.";
 export const recoveryNote = "The newest save is incomplete. Only the previous complete save can be imported as a new run. Finish saving in the game before updating.";
 const auxiliary = "Boxes 20–22 share storage across both saves and have no independent checksum. Check those Pokémon before importing.";
 const natures = [
@@ -64,8 +66,8 @@ function compactMoves(b: Uint8Array) {
   return Array.from({ length: 4 }, (_, i) => Math.floor(packed / 2 ** (10 * i)) % 1024);
 }
 
-type Source = { data: Tables; notes: Set<string> };
-function member(b: Uint8Array, index: number, { data, notes }: Source, box?: number) {
+type Source = { data: Tables; notes: Set<string>; odyssey: boolean };
+function member(b: Uint8Array, index: number, { data, notes, odyssey }: Source, box?: number) {
   const compact = b.length === 58;
   const party = b.length === 100;
   const pos = (box ? "Box " + box + " · slot " : "Party slot ") + (index + 1);
@@ -95,14 +97,17 @@ function member(b: Uint8Array, index: number, { data, notes }: Source, box?: num
   const meet = half(b, compact ? 52 : 70);
   const where = b[compact ? 51 : 69];
   const met = data.locations[where - 88];
-  const ability = flags >>> 31 ? hidden : (pid & 1) && other ? other : standard;
+  // Odyssey uses the ability bit for its second ordinary slot.
+  // Radical Red uses it for a hidden ability and checks parity otherwise.
+  const ability = odyssey ? (flags >>> 31 && other ? other : standard) :
+    flags >>> 31 ? hidden : (pid & 1) && other ? other : standard;
   const nickname = text(b, 8, 10);
   if (nickname.includes("�")) notes.add("Some nickname characters could not be read.");
   const shiny = ((pid ^ (pid >>> 16) ^ owner ^ (owner >>> 16)) & 65535) < 8;
   const status = party ? "Team" : "PC " + box;
   return {
     id: "gba-" + owner + "-" + pid, status, species: String(name), forme, level, nickname,
-    gender: gender === 255 ? "neutral" : gender === 254 || (pid & 255) < Number(gender) ? "f" : "m",
+    gender: gender === -1 ? undefined : gender === 255 ? "neutral" : gender === 254 || (pid & 255) < Number(gender) ? "f" : "m",
     egg: !!(flags & 0x40000000), shiny, nature: natures[pid % 25], ability, moves, item,
     met, metLevel: (meet & 127) <= 100 ? meet & 127 : undefined,
     extraData: {
@@ -122,12 +127,15 @@ export function looksModified(bytes: Uint8Array) {
   return count >= 1 && count <= 6 && half(team, 56 + 32) >= 1 && half(team, 56 + 32) <= 1375;
 }
 
-export function readRedSave(source: Uint8Array) {
+export function readGbaHack(source: Uint8Array, game: Game) {
+  if (!gbaEditions.includes(game)) throw Error(chooseEdition);
+  const talrega = game.startsWith("odyssey");
+  const label = talrega ? "Odyssey 4.1.1" : "Radical Red 4.1";
   if (source.length !== pageSize && source.length !== pageSize + 16)
-    throw Error("Choose a 128 KiB in-game Radical Red 4.1 save. An optional 16-byte clock is supported.");
+    throw Error("Choose a 128 KiB in-game " + label + " save. An optional 16-byte clock is supported.");
   const b = source.subarray(0, pageSize);
   const set = cfruSections(b);
-  if (!set) throw Error("No complete Radical Red 4.1 save passed all 14 section checks. Check the game or finish saving first.");
+  if (!set) throw Error("No complete " + label + " save passed all 14 section checks. Check the game or finish saving first.");
   const [player, team] = set.sections;
   const count = word(team, 52);
   const name = text(player, 0, 7);
@@ -137,8 +145,8 @@ export function readRedSave(source: Uint8Array) {
     name, id: String(half(player, 10)).padStart(5, "0"),
     time: [half(player, 14), player[16], player[17]].map((n, i) => i ? String(n).padStart(2, "0") : n).join(":"),
   };
-  const notes = new Set<string>([redNote]);
-  const input = { data: radicalRed, notes };
+  const notes = new Set<string>([talrega ? odysseyNote : redNote]);
+  const input = { data: talrega ? odyssey : radicalRed, notes, odyssey: talrega };
   const pokemon: Record<string, unknown>[] = [];
   for (let i = 0; i < count; i++) {
     const start = 56 + i * 100;
@@ -146,11 +154,12 @@ export function readRedSave(source: Uint8Array) {
   }
   if (set.recovered) {
     notes.add(recoveryNote);
-    notes.add("Boxes 20–22 are shared between saves and were left out of this backup.");
+    if (!talrega) notes.add("Boxes 20–22 are shared between saves and were left out of this backup.");
   }
-  for (const box of redBoxes(b, set)) {
+  const size = talrega ? 80 : 58;
+  for (const box of talrega ? odysseyBoxes(set) : redBoxes(b, set)) {
     for (let i = 0; i < 30; i++) {
-      const row = member(box.bytes.subarray(58 * i, 58 * (i + 1)), i, input, box.number);
+      const row = member(box.bytes.subarray(size * i, size * (i + 1)), i, input, box.number);
       if (!row) continue;
       if (box.number >= 20 && box.number <= 22) notes.add(auxiliary);
       pokemon.push(row);

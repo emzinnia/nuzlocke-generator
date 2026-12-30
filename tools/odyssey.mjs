@@ -1,5 +1,5 @@
 // Import factual Odyssey v4.1.1 tables. See docs/rom-hacks.md for sources.
-// Usage: node tools/odyssey.mjs /path/to/extracted-docs /path/to/talrega/data.json
+// Usage: node tools/odyssey.mjs /path/to/extracted-docs /path/to/talrega/data.json [PKMN_save_editor.html]
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { packDex, writeTable } from "./hack-tables.mjs";
@@ -70,7 +70,18 @@ for (const row of Object.values(dex).toSorted((a, b) => a.dexID - b.dexID)) {
 assert.equal(Object.keys(species).length, 409);
 assert.equal(Object.keys(moves).length, 443);
 assert.equal(Object.keys(chart).length, 18);
-const pack = () => writeTable("hacks/odyssey", packDex({ species, moves, items: itemNames, numbers, evolutions, chart }));
+// Two discrepancies between the companion dex and the 4.1.1 slot
+// data. See docs/rom-hacks.md for the manual cross-checks.
+species.Murkrow.base[4] = 42;
+species.Probopass.abilities = ["Sturdy", "Levitate"];
+const pack = async () => {
+  const table = packDex({ species, moves, items: itemNames, numbers, evolutions, chart });
+  if (process.argv[4]) {
+    const { odyssey } = await import("./cfru-slots.mjs");
+    odyssey(process.argv[4], table);
+  }
+  writeTable("hacks/odyssey", table);
+};
 
 // Read the encounter columns independently. Fishing can share a row with a
 // different land method, and FOE moves below a species are not encounters.
@@ -236,7 +247,7 @@ parties("Sea Bosses", 17, 3, (s) => title(s.split(" - ")[0]));
 parties("Lords of the sea", 16, 5, (s) => title(s.split(" - ")[0]));
 // One opponent has an ability outside the player dex. Keep both sources distinct.
 assert.deepEqual([...overrides], ["Gliscor · Hyper Cutter"]);
-pack();
+await pack();
 
 // Normal and Picnic do not inherit Hard sets. The listed regional party
 // substitutions are independent of the shared species and encounter tables.

@@ -135,7 +135,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     memory.querySelector("span")!.textContent = "Remember box choices for " + (save?.trainer || "this trainer");
     const offered = modified ? [...gbaEditions, ...saveGames.filter(id => !gbaEditions.includes(id))] : saveGames;
     const label = (id: Game) => id === "renegade-platinum" ? "Renegade Platinum Complete"
-      : id === "radical-red" ? "Radical Red Normal" : games[id].name;
+      : id === "radical-red" ? "Radical Red Normal" : id === "odyssey" ? "Odyssey Normal" : games[id].name;
     game.replaceChildren(...(save || choice ? [] : [option("", "Choose a game…")]),
       ...offered.map((id) => option(id, label(id))));
     game.value = save?.game ?? choice ?? "";

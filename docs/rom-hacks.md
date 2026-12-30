@@ -11,7 +11,7 @@ For other hacks, [open or make a game file](game-definitions.md). Choose **Build
 | Hack | Games | Covers |
 | --- | --- | --- |
 | Radical Red 4.1, by soupercell | `radical-red`, `radical-red-hardcore` | Encounters by place and time of day, leaders, rivals and bosses in both modes, level caps, learnsets, abilities, items, types, damage and experimental [save reading](game-saves.md#radical-red) |
-| Odyssey 4.1.1, by PacoScarso_ | `odyssey` (Normal), `odyssey-hard`, `odyssey-picnic` | Starter pair, Aether, forms, trades, sea encounters, stratum caps, doubles and Hard boss teams |
+| Odyssey 4.1.1, by PacoScarso_ | `odyssey` (Normal), `odyssey-hard`, `odyssey-picnic` | Starter pair, Aether, forms, trades, sea encounters, stratum caps, doubles, Hard boss teams and experimental [save reading](game-saves.md#odyssey) |
 | Renegade Platinum 1.3.0, by Drayano | `renegade-platinum` (Complete), `renegade-platinum-classic` | Wild slots by time and floor, gifts, trades, bosses, League teams, changed evolutions, moves, abilities, stats and types |
 
 ### Pokémon Odyssey
@@ -22,15 +22,17 @@ For other hacks, [open or make a game file](game-definitions.md). Choose **Build
 - **Encounters** cover 67 areas, including the second starter, F.O.E.s, naval exploration, Wonder Trade and five sidequest trades. Select the method to see levels and odds where known. The 102 percentage tables describe a single encounter before rules apply. For trades, enter the received level. The three maps are diagrams for tracking catches. The dotted trails show a suggested order through the dungeon.
 - **Hard** includes 45 documented parties across the story, side quests, sea fights and postgame. Karin has five level 18 Pokémon, including Scyther. **Normal and Picnic** use estimated parties with known changes. Karin has Lileep and Jigglypuff at 16 and Illumise and Volbeat at 17. When only a range is known the guide uses the highest level. Outside sea fights, it estimates level moves and drops Hard-specific equipment, natures and EVs.
 - **Battle analysis** uses doubles and Gen IV calculations with Odyssey’s stats, 443 moves and 18-type chart, including Aether in place of Fairy. Unlisted opponent IVs default to 31. Custom abilities, move effects, scripted battles and AI can differ. The 403 names and six additional forms include the five Battle Bond forms and Galarian Farfetch’d. Single Etrian variants use their species name. A species without matching art uses a placeholder. The editor accepts custom pictures.
-- **Import** supports editor saves. The game’s own `.sav` format is unverified.
+- **Import and tracking** support experimental [English 4.1.1 in-game saves](game-saves.md#odyssey) in all three modes. Set gender and stratum progress manually.
 
 To rebuild the data, use the [three original 4.1.1 workbooks and reference tables](https://github.com/nishxpatel/Pokemon-Odyssey-Docs-App/tree/31b1effbda21e23c706e6713cd8fec5cd989c89f) and the [Talrega Pokédex data](https://github.com/epieffe/talrega-dex/tree/7ebd84393565069684f0eb01f958d083a99d70e8). From the first checkout, copy `site/data/items.json` and `site/data/meta.json` into an empty tables directory. From the second use `data.json`. Only factual data is read. The extractor uses the Python standard library and does not run spreadsheet formulas.
 
 ```sh
 python3 tools/odyssey-sheets.py /path/to/docs > /path/to/tables/sheets.json
-node tools/odyssey.mjs /path/to/tables /path/to/talrega/data.json
+node tools/odyssey.mjs /path/to/tables /path/to/talrega/data.json /path/to/PKMN_save_editor.html
 npm run data:compile
 ```
+
+For the optional third argument use the pinned [PKMN reference](https://github.com/ilpk94/PKMN-save-editor/blob/92ee9552cc1bbbdb6792c6ce7452c3a6ac927dc1/PKMN_save_editor.html). The tool reads only JSON rows for Odyssey’s plain records, species, growth rates, stats, abilities, moves, items and locations. It checks each matching stat line and joins 409 species and forms by name, with explicit aliases. The save’s species slot can differ from the Pokédex number. Yggdreon uses slot 350 and displays as #298. Two corrections to the companion dex agree with the cartridge tables and individual references for [Probopass](https://dexdb.io/odyssey/probopass/) (Sturdy and Levitate) and [Murkrow](https://dexdb.io/odyssey/murkrow/) (42 Special Defense). The save reader uses the [CFRU section layout](https://github.com/Skeli789/Complete-Fire-Red-Upgrade/blob/b637a27898b14e25dd24d0f69a3e302f0069deb8/src/save.c), 100-byte party records and 80-byte PC records. Its tests use synthetic data.
 
 The importer verifies the chart against both sources. It repairs spreadsheet dates in level ranges and checks every published percentage table. The suggested order, maps and trade requests are maintained by hand. [Mode differences](https://dexdb.io/odyssey/modes/) and individual exceptions such as [Karin](https://dexdb.io/odyssey/trainers/karin/) were checked manually. No DexDB download or network call is needed.
 

@@ -221,6 +221,8 @@ test("Odyssey uses the local dex for forms, evolution hints, learnsets, Aether a
   assert.equal(mons.length + mons.flatMap(m => m.forms ?? []).length, 409);
   assert.equal(mons.find(m => m.name === "Eevee").evolutions.length, 8);
   assert.equal(mons.find(m => m.name === "Yggdreon").baseStats.atk, 130);
+  assert.equal(mons.find(m => m.name === "Murkrow").baseStats.spd, 42);
+  assert.deepEqual(mons.find(m => m.name === "Probopass").abilities, ["Sturdy", "Levitate"]);
   const mon = (species, form) => combatant({ species, level: 50, details: { form } }, false, rules);
   assert.deepEqual(mon("Plusle", "Battle Bond").types, ["Electric", "Aether"]);
   assert.equal(moveInfo("Swift", rules).type, "Aether");

@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.179",
+    notes: [
+      "Import an English Odyssey 4.1.1 save in Normal, Hard or Picnic. Check your team, all 14 PC boxes and later changes in Connect game. This experimental reader leaves gender and story progress to you.",
+      "Plusle and Minun now share the start of your imported journey without using up the Fibernia encounter. Probopass can have Levitate, and Murkrow has 42 base Special Defense.",
+    ],
+  },
+  {
     version: "2.0.0-beta.178",
     notes: [
       "Import an English Radical Red 4.1 save by choosing Normal or Hardcore. Review your party and up to 25 PC boxes, including alternate forms, moves and abilities.",

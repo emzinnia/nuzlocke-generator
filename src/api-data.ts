@@ -134,7 +134,7 @@ export function roster(run: Run) {
         name,
         number: dexIndex(name, run),
         types: typesIn(run, name, gen),
-        ...(record && { baseStats: record.baseStats }),
+        ...(record && hack && { baseStats: record.baseStats, abilities: [...hack.abilityChoices(name)] }),
         ...(forms && forms.length > 0 && { forms }),
         ...(hack?.evolutions && record && { evolutions: hack.evolutions(name).map(([species, method]) => ({ species, ...(method && { method }) })) }),
       };

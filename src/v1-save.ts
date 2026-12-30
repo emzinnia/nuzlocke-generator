@@ -3,7 +3,7 @@ import { isChamps, isDead, styles, validStyle, wallpapers, type Box, type BoxSty
 import { maxCheckpoint, tidyPlaces, writeCheckpoints, type Line } from "./checkpoints.ts";
 import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
-import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
+import { games, gameTitle, hackOf, type Game, type GameChoice } from "./games.ts";
 import { typesIn } from "./hacks.ts";
 import { awardName, badgeNotes, choose, encounterStep, journeyFor, maxCause, maxEntries, splitForm, withWinningTeam, type Entry } from "./journey.ts";
 import { validChange, type Create } from "./library.ts";
@@ -356,7 +356,13 @@ export function convert(state: Fields, badgeNote = badgeNotes.v1, gymBadge?: str
     const first = local && journey.starters.find((key) => familyRoot(splitForm(key).species, choice.game) === root);
     const starter = first && !caught.has("Starter") && journey.encounters.Starter.Starter[first].includes(met) && first;
     if (starter) caught.set("Starter", { id, step: "Starter", kind: "catch", species: starter, method: "Starter", level: met });
-    const placeName = local && !starter && details.met && encounterStep(journey, {
+    // With paired starters, either one can be first in a party or stored
+    // in the PC. Keep the partner gift separate from a wild catch in town.
+    const partner = !starter && first && hackOf(choice.game)?.starterPair && caught.has("Starter")
+      && caught.get("Starter")?.species !== first && !caught.has("Starter partner")
+      && journey.encounters["Starter partner"].Gift[first]?.includes(met) && first;
+    if (partner) caught.set("Starter partner", { id, step: "Starter partner", kind: "catch", species: partner, method: "Gift", level: met });
+    const placeName = local && !starter && !partner && details.met && encounterStep(journey, {
       step: details.met, species, level: met, method: details.method,
     });
     const area = placeName && Object.keys(journey!.encounters).find((step) => step !== "Starter" && searchKey(step) === searchKey(placeName));

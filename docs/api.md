@@ -45,6 +45,15 @@ const { run } = await api.importRun(file);
 
 `game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a [preview](#save-previews), a `file`, and `boxes` as `{number, count, names, members}`. Each source box keeps its first three species in `names` and all Pokémon in order in `members` with `name`, `species`, `level` and sprite `details`. Even skipped boxes appear here. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
+For [Odyssey 4.1.1](game-saves.md#odyssey), choose `"odyssey"`, `"odyssey-hard"` or `"odyssey-picnic"` explicitly. Each accepts an English 131072-byte in-game save with an optional 16-byte clock. The preview covers up to six party members and 14 PC boxes. Check `notes` for warnings, `preview.badgesRead` (false) and your mode. Gender and story progress need manual entry. The update and tracking methods below use the run’s edition. An incomplete latest copy can only be imported as a new run. A missing mode, unknown species or attempt to update from the recovered copy returns 422.
+
+```js
+const odyssey = await api.readGameSave(await readFile("Odyssey.sav"), {
+  game: "odyssey-hard", boxes: { 14: "own" },
+});
+console.log(odyssey.notes, odyssey.boxes, odyssey.preview.party);
+```
+
 For [Radical Red 4.1](game-saves.md#radical-red), pass `"radical-red"` (Normal) or `"radical-red-hardcore"`. Both accept a 131072-byte English in-game save, optionally followed by 16 clock bytes. The file name and save signature cannot establish the mode. Review all 25 PC boxes and check the `notes` before importing. The file preview reports `badgesRead: false` and empty `checkpoints` when badge progress is unknown. A recovered copy can only create a new run. It omits the shared boxes 20–22. The tracking and save update previews use the mode of the run and surface `warnings`. Review every proposed change.
 
 ```js
@@ -1408,7 +1417,7 @@ console.log(mode, version, support.save, notes);
 
 In the editor use `window.nuzlocke.v1.catalog()`. Each game key identifies a fixed mode and version. The shared `hack.id` identifies their Pokémon data. The fields `encounters`, `timeline`, `strict`, `analysis` and `save` under `support` use `"yes"`, `"partial"` or `"no"`. Read `notes` for limitations. Save support refers to reading the game's own files. All editor runs can still be exported. Use the run's roster in both free and Strict modes to find hack-exclusive Pokémon. The global catalog retains National Dex numbers.
 
-Use `client.typeChart({ game })` for the type matrix. In `roster(id).species`, editions that supply stats add `baseStats: {hp, atk, def, spa, spd, spe}` and `evolutions: [{species, method?}]`. No method means the requirement is unspecified. Partial battle support adds `approximation` to analysis. In `guide(id).steps` and `areas(id).areas`, optional `rates[method][species]` are documented encounter percentages, before player rules. Missing entries are unknown. Levels use the game's published ranges.
+Use `client.typeChart({ game })` for the type matrix. In `roster(id).species`, editions that supply stats add `baseStats: {hp, atk, def, spa, spd, spe}`, `abilities: string[]` and `evolutions: [{species, method?}]` for base species and their forms. No method means the requirement is unspecified. Partial battle support adds `approximation` to analysis. In `guide(id).steps` and `areas(id).areas`, optional `rates[method][species]` are documented encounter percentages, before player rules. Missing entries are unknown. Levels use the game's published ranges.
 
 ```js
 const game = "renegade-platinum";

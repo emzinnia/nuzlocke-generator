@@ -95,3 +95,30 @@ export function redFixture({
   }
   return bytes;
 }
+
+export function odysseyFixture({ hp = 20, level = 8, slots = [50, 101, 419], id = 350, secondAbility = true, reverse = false } = {}) {
+  const bytes = redFixture({ pc: false, count: 3 });
+  for (let slot = 0; slot < 2; slot++) {
+    const at = id => sectorAt(id, slot);
+    const start = at(1) + 56;
+    bytes.fill(0, start, start + 300);
+    for (const [i, id] of (reverse ? [354, 353] : [353, 354]).entries()) {
+      const pos = start + i * 100;
+      party(bytes, pos, { id, pid: id - 313, level: 5, nickname: id === 354 ? "MINUN" : "PLUSLE", moves: [33] });
+      bytes[pos + 69] = 89;
+      put16(bytes, pos + 70, 5 | (4 << 7));
+    }
+    party(bytes, start + 200, { id, pid: 196, nickname: "GROVE", level: slot ? level : 6, hp,
+      moves: [33, 85, 95, 475], hidden: secondAbility });
+    const pc = new Uint8Array(33744);
+    for (const n of slots) {
+      const record = new Uint8Array(100);
+      const id = n === 50 ? 144 : n === 101 ? 249 : 269;
+      party(record, 0, { id, pid: 451 + n, nickname: "BOX", level: 10, moves: [33], hidden: id === 269 });
+      pc.set(record.subarray(0, 80), 4 + n * 80);
+    }
+    for (let k = 0; k < 9; k++) bytes.set(pc.slice(k * 4080, (k + 1) * 4080), at(k + 5));
+    for (let id = 0; id < 14; id++) seal(bytes, at(id), id);
+  }
+  return bytes;
+}

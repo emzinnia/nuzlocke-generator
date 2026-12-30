@@ -35,10 +35,12 @@ const renegade = {
 } as const;
 const odyssey = {
   base: "FireRed", version: "4.1.1", by: "PacoScarso_", id: "odyssey",
+  saveInfo: { language: "English", bytes: 131072, maxTrailer: 16, boxes: 14, badges: false, selection: "explicit", tracking: "review", verified: "synthetic" },
   starterPair: true, reference: "https://dexdb.io/odyssey/", typeColors: { Aether: "#328d94" },
-  support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "partial", save: "no" },
+  support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "partial", save: "partial" },
 } as const;
-const odysseyNotes = "Boss moves and some levels are estimates. Uses the highest level for mixed teams where individual levels are unknown. Custom effects and damage are approximate.";
+const importNote = "Choose your mode for experimental save import. Set progress manually.";
+const odysseyNotes = importNote + " Boss moves and some levels are estimates. Uses the highest level for mixed teams where individual levels are unknown. Custom effects and damage are approximate.";
 export const romHacks = {
   odyssey: {
     name: "Odyssey", gen: 4, region: "Talrega", sprite: "plusle", color: "#16796f",
@@ -46,7 +48,7 @@ export const romHacks = {
   },
   "odyssey-hard": {
     name: "Odyssey Hard", gen: 4, region: "Talrega", sprite: "mawile", color: "#993a51",
-    hack: { ...odyssey, mode: "Hard", notes: "Uses the documented Hard teams and stratum caps. Damage uses Gen IV mechanics. Custom effects and abilities are approximate." },
+    hack: { ...odyssey, mode: "Hard", notes: importNote + " Uses the documented Hard teams and stratum caps. Damage uses Gen IV mechanics. Custom effects and abilities are approximate." },
   },
   "odyssey-picnic": {
     name: "Odyssey Picnic", gen: 4, region: "Talrega", sprite: "minun", color: "#3971be",

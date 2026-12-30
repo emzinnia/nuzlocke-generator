@@ -11,10 +11,19 @@ Open **Menu → Import save…**, or **New Nuzlocke → Upload a save…**, and 
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen | A code in the save, then the version most Pokémon were met in |
 | Diamond, Pearl, Platinum, HeartGold, SoulSilver | The save's layout |
 | Black, White, Black 2, White 2 | The save's layout and version |
+| Odyssey 4.1.1 | Choose Odyssey Normal, Hard or Picnic for an English 128 KiB save |
 | Radical Red 4.1 | Choose Radical Red Normal or Hardcore for an English 128 KiB save |
 | Renegade Platinum 1.3.0 | Choose Complete or Classic under Game after the reader recognizes Platinum |
 
 Paired versions can save alike. A game's name in the file name settles it, and you can change **Game** yourself. English saves are what this has been tested with. Japanese Red and Green and games after White 2 aren't supported. For ROM hacks, check **Save import** in the game list.
+
+### Odyssey
+
+Choose **Odyssey Normal**, **Odyssey Hard** or **Odyssey Picnic** for an English 4.1.1 save. The reader accepts the 128 KiB in-game file with an optional 16-byte clock trailer. The layout alone cannot establish your hack, version or mode. Check your trainer, level, abilities, party and boxes before importing. A file name never picks the mode for you.
+
+The experimental reader checks all 14 sections in each copy. It reads up to six party members and 14 PC boxes, including records split between sections. It uses the game's species and move IDs, supports Galarian Farfetch’d and Battle Bond forms and derives box levels from experience. Plusle and Minun met at level 5 count as starter and partner in their imported order. Check the lead if you moved them. The partner leaves Fibernia available. **Set gender, stratum progress and boss victories manually.** Check location and method, especially if you caught a Pokémon on a different floor or received it in a trade.
+
+If the latest copy is damaged, only a new run can use the earlier complete copy. Unknown species, including unsupported boss parts, stop import. A missing move or item adds a warning. Choose **Connect game** to review later saves in the selected mode. You decide whether a faint counts as a loss. The browser reads the file locally and never writes back. Tests cover all 420 PC positions in synthetic saves. A real patched save remains unverified.
 
 ### Radical Red
 

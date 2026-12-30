@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fixture, synced } from "./browser-fixture.mjs";
-import { redFixture, sectorAt } from "./cfru-fixture.mjs";
+import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { gameFile, unovaSave } from "./gym-save.mjs";
 
@@ -660,4 +660,49 @@ test("Radical Red asks for the mode, previews all box groups offline and blocks 
   assert.ok(await dialog.locator("#game-save-mode").isHidden());
   await dialog.getByRole("button", { name: "Cancel" }).click();
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].level), 12);
+});
+
+test("Odyssey imports a starter pair and Battle Bond offline and keeps Hard on reload", async t => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const dialog = p.locator("#game-save");
+  const bytes = odysseyFixture();
+  await p.locator("#save-file").setInputFiles({
+    name: "Odyssey Picnic.sav", mimeType: "application/octet-stream", buffer: Buffer.from(bytes),
+  });
+  await dialog.waitFor();
+  assert.match(await dialog.locator("#game-save-edition").innerText(), /Choose the hack/);
+  const picker = dialog.locator("#game-save-game");
+  assert.equal(await picker.locator('option[value="odyssey"]').innerText(), "Odyssey Normal");
+  await picker.selectOption("odyssey-hard");
+  await dialog.getByText("3 in party · 3 in boxes").waitFor();
+  assert.match(await dialog.locator("#game-save-edition").innerText(), /gender and progress/);
+  assert.ok(await dialog.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  await dialog.getByLabel("Box 14 goes to").selectOption("own");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get()?.game === "odyssey-hard");
+  const parity = await p.evaluate(async b64 => {
+    const api = window.nuzlocke.v1;
+    const game = api.get().game;
+    const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const boxes = await api.gameSaveBoxes(b, { game });
+    const preview = await api.readGameSave(b, { game, boxes });
+    const update = await api.readSaveUpdate(b, { boxes });
+    const tracking = await api.tracking.readSave(b, { boxes });
+    return [preview.game, preview.party, preview.boxed, boxes[14], update.command, tracking.hasChanges,
+      tracking.party[2].hp, api.roster().species.find(m => m.name === "Probopass").abilities];
+  }, Buffer.from(bytes).toString("base64"));
+  assert.deepEqual(parity, ["odyssey-hard", 3, 3, "own", undefined, false, 20, ["Sturdy", "Levitate"]]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const r = window.nuzlocke.v1.get();
+    return [r.game, r.members[2].species, r.members[4].details.form, r.members[5].details.ability,
+      r.boxes.some(b => b.name === "Box 14"), r.journal[1].step, r.journal.some(e => e.step === "Fibernia")];
+  }), ["odyssey-hard", "Yggdreon", "Battle Bond", "Levitate", true, "Starter partner", false]);
 });

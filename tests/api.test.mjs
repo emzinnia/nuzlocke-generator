@@ -13,7 +13,7 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
-import { redFixture, sectorAt } from "./cfru-fixture.mjs";
+import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { unovaSave } from "./gym-save.mjs";
@@ -1306,6 +1306,44 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   assert.equal(run.members[0].species, "Pidgey");
   await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
   await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});
+
+test("Odyssey reviews all three modes over HTTP without overwriting starters or progress", async t => {
+  const { client } = await fixture(t);
+  const bytes = odysseyFixture();
+  const { games } = await client.catalog();
+  await assert.rejects(client.readGameSave(bytes), e => e.status === 422 && /Choose/.test(e.message));
+  for (const game of ["odyssey", "odyssey-hard", "odyssey-picnic"]) {
+    assert.equal(games[game].hack.support.save, "partial");
+    assert.equal(games[game].hack.saveInfo.boxes, 14);
+    const found = await client.readGameSave(bytes, { game });
+    assert.deepEqual([found.game, found.party, found.boxed, found.preview.badgesRead], [game, 3, 3, false]);
+    assert.deepEqual(found.boxes.map(box => box.number), [2, 4, 14]);
+    const { run } = await client.importRun(found.file);
+    assert.deepEqual(run.journal.slice(0, 2).map(e => e.species), ["Plusle", "Minun"]);
+    assert.equal(run.journal[1].method, "Gift");
+    const { species } = await client.roster(run.id);
+    assert.deepEqual(species.find(m => m.name === "Probopass").abilities, ["Sturdy", "Levitate"]);
+    assert.equal(run.members.at(-1).details.ability, "Levitate");
+    assert.equal((await client.readSaveUpdate(run.id, bytes)).command, undefined);
+    assert.equal((await client.readTrackedSave(run.id, bytes)).hasChanges, false);
+    const next = odysseyFixture({ level: 9, hp: 0, reverse: true });
+    const review = await client.readTrackedSave(run.id, next);
+    assert.deepEqual(review.candidates.map(c => c.reason), ["Saved at 0 HP"]);
+    assert.equal(review.candidates[0].confirmed, false);
+    const update = await client.readSaveUpdate(run.id, next);
+    assert.deepEqual(update.warnings, review.warnings);
+    assert.equal((await client.get(run.id)).members[2].level, 8);
+    const result = await client.command(run, update.command, "next-" + game);
+    assert.equal(result.run.members.find(m => m.species === "Yggdreon").level, 9);
+    assert.deepEqual(result.run.journal, run.journal);
+    assert.equal((await client.command(run, update.command, "next-" + game)).id, result.id);
+    await assert.rejects(client.command(run, update.command), e => e.status === 409);
+    assert.equal((await client.readSaveUpdate(run.id, next)).command, undefined);
+    const other = game === "odyssey" ? "odyssey-hard" : "odyssey";
+    await assert.rejects(client.readSaveUpdate(run.id, bytes, { game: other }), e => e.status === 422);
+    await assert.rejects(client.readTrackedSave(run.id, odysseyFixture({ id: 275 })), e => e.status === 422);
+  }
 });
 
 test("Radical Red 4.1 previews over HTTP, preserves its mode and guards updates and tracking", async t => {

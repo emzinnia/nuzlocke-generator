@@ -14,7 +14,7 @@ export function boxChoices(value: unknown) {
 }
 
 export async function trackedSave(run: Run, bytes: Uint8Array) {
-  if (run.customGame || !saveGames.includes(run.game)) throw new ApiError("Save tracking supports Red through White 2, Renegade Platinum and Radical Red 4.1.", 422);
+  if (run.customGame || !saveGames.includes(run.game)) throw new ApiError("Save tracking supports Red through White 2, Renegade Platinum, Radical Red 4.1 and Odyssey 4.1.1.", 422);
   if (!(bytes instanceof Uint8Array) || ![0x8000, 0x20000, 0x80000].some((n) => bytes.length >= n && bytes.length < n + 4096))
     throw new ApiError("Choose a complete in-game save (.sav, .srm or .dsv).", 422);
   // Detect the layout from the bytes first. Share the selected edition with
