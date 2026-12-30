@@ -14,6 +14,7 @@ import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
 import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
+import { zxLog } from "./randomizer-fixture.mjs";
 import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { unovaSave } from "./gym-save.mjs";
@@ -2183,4 +2184,33 @@ test("ROM hack support is read-only and tied to the selected mode or game file",
     assert.ok(!("steps" in info));
   }
   await assert.rejects(client.romHack(crypto.randomUUID()), e => e.status === 404);
+});
+
+test("the client reads a ZX log locally and submits only the approved game definition", async t => {
+  const { client, request } = await fixture(t);
+  const { gameDefinitions: { randomizer, romReader } } = await client.catalog();
+  assert.deepEqual(randomizer.games, ["ruby", "sapphire", "emerald", "firered", "leafgreen"]);
+  const source = await client.randomizerReader();
+  const path = "/randomizer-reader.js";
+  assert.equal(source, readFileSync(new URL("../src/rom/randomizer.mjs", import.meta.url), "utf8"));
+  assert.match((await request(path)).headers.get("content-type"), /javascript/);
+  assert.equal((await request(path, { method: "POST", body: "no uploads" })).status, 405);
+  const local = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+  assert.deepEqual(local.randomizerFormat, randomizer);
+  const before = await client.list();
+  assert.equal(local.scanRandomizerLog(zxLog).trainers[1].id, 2);
+  const { definition } = local.readRandomizerLog(zxLog, romReader.dictionary, { trainers: [2] });
+  const { choice, summary } = await client.previewGameDefinition(definition);
+  assert.equal(summary.trainers, 1);
+  assert.equal(summary.areas, 2);
+  assert.deepEqual(await client.list(), before);
+  const { run } = await client.create({ ...choice, starter: "Mudkip", strict: true });
+  assert.doesNotMatch(JSON.stringify(run), /987654321|PrivateTestOptions|PRIVATE-DIAGNOSTIC|Youngster/);
+  assert.deepEqual(await client.gameDefinition(run.id), definition);
+  assert.deepEqual(await client.catchMoves(run.id, { species: "Mudkip", level: 5 }), ["BubbleBeam", "Powder Snow"]);
+  assert.equal((await client.guide(run.id)).next, "Route 101");
+  const restored = await client.importRun(await client.exportRun(run.id));
+  assert.deepEqual(await client.gameDefinition(restored.run.id), definition);
+  assert.equal((await client.romHack(restored.run.id)).source, "game-file");
+  assert.equal((await client.romHack(restored.run.id)).support.save, "no");
 });

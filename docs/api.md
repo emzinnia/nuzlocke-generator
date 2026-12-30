@@ -176,6 +176,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?, saveInfo?, liveInfo?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /layout-reader.js | Standalone [custom party layout reader](#custom-party-layouts). `api.layoutReader()` returns its JavaScript source. |
+| GET /randomizer-reader.js | Standalone [ZX log reader](#randomizer-logs). `api.randomizerReader()` returns its source text. |
 | GET /rom-reader.js | Standalone [local GBA reader](#local-gba-reader) module as JavaScript. `api.romReader()` returns its source text. |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
 | GET /runs/:id/type-chart | `api.runTypeChart(id)` returns `{gen, types, factors}` for this run, including [game file](#community-game-files) matchups. |
@@ -1483,9 +1484,48 @@ The optional last argument accepts `levels` and `evolutions`. Omit a field for a
 
 Review the resulting schema 2 object and give it a stable ID, name and version. Only send `result.definition` to `api.previewGameDefinition()` if you want to share those tables with the server. Use the returned choice in a normal run creation or game change. A preview is read-only.
 
+## Randomizer logs
+
+Use [a supported ZX log](randomizer-logs.md) locally. `(await api.catalog()).gameDefinitions.randomizer` and `editor.catalog().gameDefinitions.randomizer` give `{ tool, version, maxBytes, games }`. The editor accepts UTF-8 text up to 4 MiB. For example, with a browser `File` called `file` and the editor open, inspect trainer names and preview one selected team.
+
+```js
+const editor = window.nuzlocke.v1;
+const text = await file.text();
+const scan = editor.scanRandomizerLog(text);
+console.log(scan.base, scan.version, scan.counts);
+console.table(scan.trainers);
+const trainers = scan.trainers.filter(t => t.size > 0 && t.size <= 6).slice(0, 1).map(t => t.id);
+const result = editor.readRandomizerLog(text, { trainers });
+console.log(result.warnings, editor.previewGameDefinition(result.definition).summary);
+```
+
+The standalone client provides the same parser as a dependency-free JavaScript module. Save the source in a new file on a trusted machine.
+
+```js
+import { writeFile } from "node:fs/promises";
+await writeFile("randomizer-reader.mjs", await api.randomizerReader(), { flag: "wx" });
+```
+
+```js
+import { readFile } from "node:fs/promises";
+import { scanRandomizerLog, readRandomizerLog } from "./randomizer-reader.mjs";
+const { romReader } = (await api.catalog()).gameDefinitions;
+const text = await readFile("./emerald.log", "utf8");
+const { counts, trainers } = scanRandomizerLog(text);
+const ids = trainers.filter(t => /leader/i.test(t.name) && t.size > 0 && t.size <= 6).map(t => t.id);
+const result = readRandomizerLog(text, romReader.dictionary, { trainers: ids });
+console.log(counts, result.definition.steps.length, result.warnings);
+```
+
+`scanRandomizerLog(text)` returns `{ base, version, counts, trainers }`. The version is the randomizer version. Counts cover `traits`, `movesets`, `evolutions`, `encounters` (sets) and `starters`. Each trainer has `{ id, name, size }`. No teams are selected by default.
+
+`readRandomizerLog(text, dictionary, options?)` returns `{ base, version, definition, warnings }`. The browser method uses the built-in dictionary, so omit that argument. Options are booleans `traits`, `movesets`, `evolutions` and `encounters` (each defaults to true for present sections) and `trainers`, an ordered array of distinct trainer numbers. Turning off a section leaves its data out. Trainer levels and moves appear only for selected battles. A route gets the logged starter choices or the standard choices at level 5. With no route, the draft needs a Pokédex.
+
+The browser validates the complete game file before returning it. The standalone module returns a draft. After review, submit only `result.definition` to `await api.previewGameDefinition(result.definition)` for full validation and a `choice`. Use that choice to create a run when ready. The raw log stays local. The approved definition contains spoilers and selected trainer names. No reader endpoint accepts a log upload. Unsupported games, invalid text, duplicate trainer numbers, bad selected rows or a draft beyond the game-file limits throw locally. The browser methods and server definition validator use 422 for invalid data.
+
 ## Community game files
 
-`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example`, `dexExample`, `romReader` and the blank builder `draft`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
+`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example`, `dexExample`, `romReader`, `randomizer` and the blank builder `draft`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
 
 ```js
 import { createClient } from "./api/client.mjs";

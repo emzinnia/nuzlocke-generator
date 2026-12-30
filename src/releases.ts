@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.186",
+    notes: [
+      "Open a game file and choose Read a randomizer log to preview English Gen III games from Universal Pokémon Randomizer ZX 4.6.1. Pick the Pokédex changes, encounters and trainer teams to keep.",
+      "Check the route, caps and battles before you start. Your log, settings and seed stay on your device. Only the game file you choose travels with the run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.185",
     notes: [
       "Open ROM hack support in the Game tab to check what your version can read from a save or emulator, which updates need review and what you can export.",

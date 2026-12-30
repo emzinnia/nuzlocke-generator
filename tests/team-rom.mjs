@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { zxLog } from "./randomizer-fixture.mjs";
 import { cartridge, offsets } from "./gba-fixture.mjs";
 import { inspectGameRom } from "../src/rom/integration.ts";
 
@@ -182,4 +183,116 @@ test("a ROM or patch match remembers just the chosen game, works offline and can
   await p.evaluate(() => window.finishMatch());
   assert.equal(await block.locator(".build-result").textContent(), "");
   assert.equal(await p.locator("#definition-preview h3").innerText(), "Prism Isles");
+});
+
+const logFile = (source = zxLog) => ({
+  name: "PrivateTeam346.log", mimeType: "text/plain", buffer: Buffer.from(source),
+});
+
+test("a ZX log previews chosen teams offline on a phone without saving the seed or options", async t => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await p.click("#menu-button");
+  await p.click("#new-run");
+  await p.click("#open-definition");
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  const writes = [];
+  p.on("request", r => { if (r.method() !== "GET") writes.push(r.url()); });
+  const block = p.locator("#definition-randomizer");
+  await block.getByText("Read a randomizer log", { exact: false }).click();
+  await p.locator("#randomizer-log").setInputFiles(logFile());
+  await block.getByText("Emerald · Choose data").waitFor();
+  assert.ok(await block.locator("input[type=checkbox]").first().evaluate(el => el.clientWidth <= 24));
+  assert.doesNotMatch(await block.innerText(), /Rhyhorn|Skitty|987654321/);
+  assert.ok(await p.locator("#definition-apply").isDisabled());
+  await block.getByText("Trainer teams · 3").click();
+  await block.getByLabel("Find a trainer").fill("Quartz");
+  const teams = block.getByLabel("Trainer team", { exact: true });
+  assert.equal(await teams.locator("option").count(), 2);
+  await teams.selectOption("4");
+  await block.getByRole("button", { name: "Add team" }).click();
+  await block.getByRole("button", { name: "Remove team #4" }).click();
+  await teams.selectOption("2");
+  await block.getByRole("button", { name: "Add team" }).click();
+  assert.ok(await p.locator(".definition-body").evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  await block.getByRole("button", { name: "Preview randomizer game" }).click();
+  await p.locator("#definition-preview h3").waitFor();
+  await block.getByText(/Review import notes/).click();
+  assert.match(await block.innerText(), /no species odds/);
+  const [download] = await Promise.all([p.waitForEvent("download"), p.click("#definition-export")]);
+  const raw = await readFile(await download.path(), "utf8");
+  assert.doesNotMatch(raw, /PrivateTeam346|987654321|PrivateTestOptions|PRIVATE-DIAGNOSTIC|Youngster|Quartz #4/);
+  const expected = await p.evaluate(log => {
+    const a = window.nuzlocke.v1;
+    const { trainers } = a.scanRandomizerLog(log);
+    return a.readRandomizerLog(log, { trainers: [trainers[1].id] }).definition;
+  }, zxLog);
+  assert.deepEqual(JSON.parse(raw), expected);
+  assert.deepEqual(writes, []);
+  await p.click("#definition-apply");
+  await p.click("#starters [value=mudkip]");
+  await p.click("#confirm-run");
+  await p.waitForFunction(() => [...document.querySelectorAll("dialog[open] input")].some(input => input.value === "BubbleBeam"));
+  await p.getByRole("button", { name: "Save catch", exact: true }).click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get()?.customGame?.name === "Emerald randomized");
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    return [api.gameDefinition(), api.guide().next, api.get().members[0].species, api.romHack().support.save];
+  }), [expected, "Route 101", "Mudkip", "no"]);
+});
+
+test("ZX errors clear an old file and allow retry with the unsupported section off", async t => {
+  const p = await (await fixture(t)).page();
+  await p.click("#menu-button");
+  await p.click("#new-run");
+  await p.click("#open-definition");
+  const block = p.locator("#definition-randomizer");
+  const input = p.locator("#randomizer-log");
+  const preview = block.getByRole("button", { name: "Preview randomizer game" });
+  await p.click("#definition-example");
+  await block.getByText("Read a randomizer log", { exact: false }).click();
+  await input.setInputFiles(logFile("broken"));
+  await block.getByText(/complete ZX/).waitFor();
+  assert.ok(await p.locator("#definition-apply").isDisabled());
+  await input.setInputFiles(logFile(zxLog.replace("LOTAD Lv2", "UNKNOWN Lv2")));
+  await preview.click();
+  await block.getByText(/Unknown Gen III/).waitFor();
+  await block.getByLabel(/Wild encounter tables/).uncheck();
+  await preview.click();
+  await p.locator("#definition-preview h3").waitFor();
+  await block.getByText(/Review import notes/).click();
+  assert.match(await block.innerText(), /Pokédex only/);
+  await p.click("#definition-example");
+  assert.doesNotMatch(await block.innerText(), /Pokédex only/);
+  assert.equal(await p.evaluate(() => {
+    try { window.nuzlocke.v1.scanRandomizerLog("invalid"); } catch (e) { return e.status; }
+  }), 422);
+});
+
+test("a late ZX read cannot replace a newer game draft", async t => {
+  const p = await (await fixture(t)).page();
+  await p.click("#menu-button");
+  await p.click("#new-run");
+  await p.click("#open-definition");
+  await p.locator("#definition-randomizer summary").first().click();
+  await p.evaluate(text => {
+    const file = new File([text], "pending.log");
+    file.arrayBuffer = () => new Promise(resolve => { window.finishLog = () => resolve(new TextEncoder().encode(text).buffer); });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const input = document.querySelector("#randomizer-log");
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change"));
+  }, zxLog);
+  await p.click("#definition-dex-example");
+  await p.evaluate(() => window.finishLog());
+  assert.match(await p.locator("#definition-preview h3").innerText(), /Prism Isles/);
+  assert.ok(await p.locator("#definition-randomizer button").first().isEnabled());
+  assert.equal(await p.locator(".log-form").textContent(), "");
+  assert.equal(await p.locator(".log-status").textContent(), "");
 });

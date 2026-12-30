@@ -6,6 +6,8 @@ The hack’s Pokémon and forms appear in Add Pokémon and the roster API even w
 
 For other hacks, [open or make a game file](game-definitions.md). Choose **Build a game** in the picker to create a route, map and Pokédex without editing JSON. Two examples show how the data works. For English GBA hacks with the original Emerald, FireRed or LeafGreen layouts, try the experimental [local GBA reader](rom-data.md). A game file travels with your run. A simple **+ Custom game** also works when you just need a title and roster.
 
+For a randomized English Gen III game, [read a ZX 4.6.1 log](randomizer-logs.md). Choose the sections and battles to keep, then edit the resulting game file. The browser leaves out the seed, settings and diagnostics.
+
 For a save with documented, plain fixed-size records, see [custom party layouts](party-layouts.md). The **Save import** label in the picker describes built-in readers. To follow a live GBA party, [pair a custom mGBA window](party-layouts.md#follow-a-custom-gba-game). A community layout is a separate file and needs its own checks. English Radical Red 4.1 also has an experimental [built-in mGBA reader](tracking.md#radical-red-41) for Normal and Hardcore.
 
 ## Check compatibility

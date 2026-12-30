@@ -9,6 +9,8 @@
 
 The browser reads the file locally, even offline once the app has loaded. The file is never executed, uploaded or modified. Its name, path, offsets and fingerprint stay out of the run and the JSON. A run shares the reviewed definition with people who can see the run. Only share tables you have permission to share.
 
+If you have the [randomizer log](randomizer-logs.md), you can also use the log to make a separate game file with wild encounters and selected trainer teams.
+
 ## Match a ROM or patch
 
 Choose **Open game file… → Match a ROM or patch → Check a file…** to identify a build from its exact bytes. This also works with a patch by itself. A patch and the game made from it have different fingerprints. The browser checks up to 256 MiB locally. It never executes the file, applies the patch, uploads a fingerprint or searches for a ROM.

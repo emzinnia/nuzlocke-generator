@@ -13,7 +13,7 @@ const paths = {
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
   runTypeChart: run + "/type-chart",
-  romReader: "/rom-reader.js", layoutReader: "/layout-reader.js",
+  randomizerReader: "/randomizer-reader.js", romReader: "/rom-reader.js", layoutReader: "/layout-reader.js",
   gameDefinition: run + "/game-definition", previewGameDefinition: "/game-definitions/preview",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", runReport: run + "/run-report", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
@@ -72,6 +72,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
   return {
     info: () => request(paths.info),
     catalog: () => request(paths.catalog),
+    randomizerReader: () => request(paths.randomizerReader),
     romReader: () => request(paths.romReader),
     layoutReader: () => request(paths.layoutReader),
     // What each type does to each other type.

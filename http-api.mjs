@@ -114,6 +114,8 @@ export function apiMiddleware(
         });
       if (path === "/layout-reader.js")
         return reply(res, readFileSync(new URL("./src/rom/layout.mjs", import.meta.url)), 200, "text/javascript; charset=utf-8");
+      if (path === "/randomizer-reader.js")
+        return reply(res, readFileSync(new URL("./src/rom/randomizer.mjs", import.meta.url)), 200, "text/javascript; charset=utf-8");
       if (path === "/rom-reader.js")
         return reply(res, readFileSync(new URL("./src/rom/reader.mjs", import.meta.url)), 200, "text/javascript; charset=utf-8");
       if (path === "/client.js")

@@ -1,4 +1,5 @@
 import { buildPicker } from "./rom/build-panel.ts";
+import { randomizerPicker } from "./rom/randomizer-panel.ts";
 import { romPicker } from "./rom/panel.ts";
 import { buildGame } from "./creator/editor.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
@@ -103,15 +104,19 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   const builds = buildPicker(dialog, () => choice ? [choice, ...savedGames()] : savedGames(), select, () => {
     generation++;
     clearRom();
+    clearLog();
   });
-  const clearRom = romPicker(dialog, () => generation, () => {
+  function beginFile() {
     reset();
     source.value = "";
     details.open = false;
-  }, load, builds.show);
+  }
+  const clearLog = randomizerPicker(dialog, () => generation, beginFile, load);
+  const clearRom = romPicker(dialog, () => generation, beginFile, load, builds.show);
   function reset() {
     generation++;
     clearRom();
+    clearLog();
     builds.clear();
     result.replaceChildren();
     choice = undefined;
@@ -163,6 +168,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   make.onclick = () => {
     generation++;
     clearRom();
+    clearLog();
     builds.clear();
     const initialGame = choice?.customGame?.definition;
     maker.hidden = false;

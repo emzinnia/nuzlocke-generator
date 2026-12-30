@@ -1,5 +1,5 @@
 import { matchGameBuild, rememberGameBuild, rememberedGameBuilds, forgetGameBuild } from "./rom/matches.ts";
-import { inspectGameRom } from "./rom/integration.ts";
+import { inspectGameRom, scanLog, inspectRandomizer } from "./rom/integration.ts";
 import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
 import { runStats } from "./run-stats.ts";
@@ -308,6 +308,8 @@ export function editorApi({
     catalog: () => structuredClone(catalog()),
     previewGameDefinition: previewDefinition,
     readGameRom: inspectGameRom,
+    scanRandomizerLog: scanLog,
+    readRandomizerLog: inspectRandomizer,
     matchGameBuild, rememberGameBuild, rememberedGameBuilds, forgetGameBuild,
     gameDefinition: () => gameDefinition(run()),
     learnedMoves: (input: unknown) => moveOffers(run(), input),
