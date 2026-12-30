@@ -43,17 +43,33 @@ const ivs = (d: Details = {}) => {
 const nickname = (m: { name: string; species: string }) => (searchKey(m.name) === searchKey(m.species) ? "" : searchKey(m.name));
 const metAt = (d: Details = {}) => (d.met ? searchKey(d.met) + "|" + (d.metLevel ?? "") : "");
 
-function match(members: Member[], saved: Saved[]) {
+export type Matching = {
+  // Verified source IDs take precedence over nicknames and family guesses.
+  known?: Map<string, string>;
+  mayMatch?: (saved: string, member: string) => boolean;
+  matched?: (saved: string, member: string, ambiguous: boolean) => void;
+  partyOnly?: boolean;
+};
+function match(members: Member[], saved: Saved[], options?: Matching) {
   const pairs = new Map<string, Member>();
   const free = new Set(members);
   const family = (species: string) => searchKey(familyRoot(species));
   const differs = (a: string, b: string) => !!a && !!b && a !== b;
+  if (options?.known) for (const s of saved) {
+    const id = options.known.get(s.id);
+    const m = id && members.find((x) => x.id === id);
+    if (!m || !free.has(m)) continue;
+    pairs.set(s.id, m);
+    free.delete(m);
+    options.matched?.(s.id, m.id, false);
+  }
   function pass(same: (m: Member, s: Saved) => boolean) {
     for (const s of saved) {
       if (pairs.has(s.id)) continue;
-      const options = [...free].filter((m) => family(m.species) === family(s.species) && same(m, s));
-      const m = options.find((o) => o.species === s.species) ?? options[0];
+      const candidates = [...free].filter((m) => family(m.species) === family(s.species) && same(m, s) && (options?.mayMatch?.(s.id, m.id) ?? true));
+      const m = candidates.find((o) => o.species === s.species) ?? candidates[0];
       if (!m) continue;
+      options?.matched?.(s.id, m.id, candidates.length > 1);
       pairs.set(s.id, m);
       free.delete(m);
     }
@@ -70,14 +86,15 @@ function match(members: Member[], saved: Saved[]) {
   return { pairs, missing: [...free] };
 }
 
-export function planUpdate(run: Run, save: Create): SaveUpdate {
+export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpdate {
   const { members = [], boxes: savedBoxes = [], journal = [] } = save.copy ?? {};
   const saved = members as Saved[];
   // The fallen from an earlier game were never in this save.
   const past = new Set(run.journal?.filter(isCarriedDeath).map((e) => e.id));
-  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved);
+  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved, options);
   const boxes: NonNullable<UpdateParts["boxes"]> = [];
-  const buried = (m: Member) => !m.slot && run.boxes.some((b) => b.id === locationOf(m) && isDead(b));
+  const recorded = new Set(options ? run.journal?.flatMap((e) => e.deaths ?? []) : []);
+  const buried = (m: Member) => recorded.has(m.id) || (!m.slot && run.boxes.some((b) => b.id === locationOf(m) && isDead(b)));
   const usual = run.boxes.find((b) => !isDead(b) && !isChamps(b))?.id ?? "0";
   // The box here with the same job or name, or a new one.
   function boxFor(id = "0") {
@@ -102,7 +119,7 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
     const values: NonNullable<UpdateParts["members"]>[number]["values"] = {};
     const changes: string[] = [];
     let moves: MoveChanges | undefined;
-    if (s) {
+    if (s && !(options && buried(m))) {
       const have = m.details ?? {};
       const got = s.details ?? {};
       if (s.species !== m.species) {
@@ -185,7 +202,7 @@ export function planUpdate(run: Run, save: Create): SaveUpdate {
   return {
     changed,
     added: added.map((m) => m.name),
-    missing: missing.map((m) => m.name),
+    missing: missing.filter((m) => !options?.partyOnly || m.slot).map((m) => m.name),
     ...(Object.keys(parts).length && { parts }),
   };
 }

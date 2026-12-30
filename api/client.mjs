@@ -11,10 +11,10 @@ const paths = {
   catchMoves: run + "/catch-moves",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
-  partner: run + "/partner", readSaveUpdate: run + "/save",
+  partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -128,6 +128,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
     },
     // What a newer save changes in a run, with the command that does it. Same options.
+    readTrackedSave: (id, bytes, options) => request(path(paths.readTrackedSave, id) + saveQuery(options), bytes),
     readSaveUpdate: (id, bytes, options) => request(path(paths.readSaveUpdate, id) + saveQuery(options), bytes),
     exportRun: (id) => request(path(paths.exportRun, id)),
   };

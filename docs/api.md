@@ -114,6 +114,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
+| POST /runs/:id/track | Compare a game save with the run and review death candidates. [Game tracking](#game-tracking). |
 | POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
 | POST /import/preview | Send raw `.nuz` bytes as `application/octet-stream` for a [preview](#save-previews). Creates nothing. |
@@ -605,6 +606,53 @@ HTTP returns 200 with `{status, id, revision, run}`. A retry with the same key a
 
 Expect 400 for mixed request forms or unknown fields, 404 for missing members or boxes, 409 for a stale revision, a full party, an empty box or an unchanged batch, and 422 for invalid levels, details, duplicate IDs or empty selections. If the edit or its undo exceeds 4 MiB, the command returns 413. Reduce the selection or number of fields and try again.
 
+## Game tracking
+
+In the editor, choose **Game → Connect game**. A watch uses a read-only file handle for this tab. A cartridge dump uses a single byte snapshot. Both compare in-game saves from Red through White 2 locally. Emulators can delay writing a save to disk. Background reads require two matching samples and browsers may slow down background tabs. A save state or a ROM cannot substitute for an in-game save.
+
+### Review a snapshot
+
+Use the same planner over HTTP or in the browser. HTTP sends bytes to the server you chose. The editor's file watcher never sends the file or its name to the server.
+
+```js
+// Continue with api, run and bytes from the game save example.
+const result = await api.readTrackedSave(run.id, bytes, { boxes: { 3: "Dead" } });
+console.log(result.warnings, result.party, result.battles, result.candidates);
+// Only include losses the player actually confirmed.
+const confirmed = []; // e.g. [{ member: result.candidates[0].member, cause: "Poison" }]
+if (result.hasChanges || confirmed.length) {
+  const key = crypto.randomUUID();
+  await api.command(run, { ...result.command, deaths: confirmed }, key);
+}
+```
+
+`POST /runs/:id/track` accepts an octet stream and optional JSON `boxes` query with the same destinations as `/save`. The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. The watcher never infers who fought from a badge, counts a missing Pokémon as dead, or revives a fallen team member.
+
+Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
+
+### Watch a save in this tab
+
+```js
+const t = window.nuzlocke.v1.tracking;
+t.configure({ automatic: true, deaths: "review" });
+// Call the picker from a user gesture in a browser that supports file handles.
+const [handle] = await window.showOpenFilePicker();
+await t.connect(handle);
+const { pending } = t.state();
+if (pending) console.log(pending.warnings, pending.candidates, pending.command);
+// After checking the preview, apply only the progress or pass confirmed losses as argument two.
+if (pending && !pending.stale) t.apply(pending.id, []);
+t.pause();
+t.pause(false);
+await t.check();
+t.disconnect();
+```
+
+- `await t.readSave(bytes, { boxes }?)` previews without connecting. `await t.connect(bytes, fileName?)` checks a single dump using the browser's remembered box choices. A new dump can follow an accepted or skipped review. With a handle, the tab watches automatically until disconnected or closed. Switching runs or games disconnects.
+- `t.state()` returns a detached snapshot of `connected`, `watching`, `paused`, `busy`, `error`, `options` and, when connected, the run ID, file name, trainer, trainer ID, last successful change time in milliseconds, update and death counts, box choices, PC list and party. A pending review adds `pending.id`, `pending.stale` and the preview fields. No handle or file bytes are returned.
+- `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
+- `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
+
 ## OBS party source
 
 Each run can publish one independent local [Browser Source](https://obsproject.com/kb/browser-source). The link stays with that run. Closing the editor is fine while the server is running. Keep the URL private. Its fragment authorizes a viewer to receive released images on this computer. The viewer origin serves only its page, script and read-only WebSocket. It has no editor API or library sync. The trusted editor API can still administer all local sources.
@@ -903,6 +951,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a [local trainer](#area-trainers) or other side fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| track | A [tracking preview](#game-tracking) with its `base`, optional `boxes`, `members`, `added`, `entries` and `trainer` as in update, and confirmed `deaths`. |
 | update | Any of `members`, `added`, `boxes`, `entries`, `catches`, `teams` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 through the party size or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | bulk | `members` with `values` or `destination`, or a list of `rows`. See [bulk editing](#bulk-editing). |
 | removeMany | `members` or `boxId`. Deletes the selected Pokémon or clears a box in one reversible edit. See [bulk editing](#bulk-editing). |
@@ -1027,6 +1076,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
 | `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
 | `await gameSaveBoxes(bytes, options?)` | Read or update [remembered PC box destinations](game-saves.md#remembering-pc-boxes) in this browser, keyed by game and trainer. Returns a fresh number-to-destination map for occupied boxes. Accepts the same `game` and `fileName` hints as `readGameSave`. Pass `boxes` to change specific destinations. Use `"Boxed"` to reset one. Invalid or absent boxes and writes without a trainer ID throw 422. A storage write failure throws 507. |
+| `tracking` | [Watch a save, compare a dump and review possible deaths](#game-tracking) in this tab. |
 | `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |
 | `await readV1(text)` | Read a `nuzlocke.json` from the original generator, as [over HTTP](#v1-saves) with no size limit. Pass a run’s `file` to `importRun`. |
 | `command(input)` | Apply a command to the active run using the current local field versions. Omit `revision`. Returns `{id,run}` like create and import. Copy opens the new run. Use `undo()` and `redo()` for the editor's own history instead of `reverse`. |

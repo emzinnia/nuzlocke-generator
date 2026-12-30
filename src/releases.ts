@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.155",
+    notes: [
+      "Connect a game from the Game tab to watch your emulator’s save or compare cartridge dumps from Red through White 2. Follow levels, evolutions, moves, catches and badges as you save.",
+      "Review Pokémon at 0 HP or in a PC box you’ve marked Dead. Confirm a loss, add its cause and choose the battle if you know it. Undo the whole update together.",
+    ],
+  },
+  {
     version: "2.0.0-beta.154",
     notes: [
       "See which features a ROM hack supports before you start. Search by author, version or difficulty and check what’s missing in each mode.",

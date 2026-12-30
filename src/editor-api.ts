@@ -31,6 +31,7 @@ import type { BackupPanel } from "./backup-panel.ts";
 import { keepStorage, storageState } from "./backups.ts";
 
 type Editor = {
+  tracking: import("./tracking/controller.ts").Tracker["api"];
   client: Client;
   current: () => View;
   keep: () => undefined | (() => void);
@@ -108,6 +109,7 @@ function setupBoxesHeight() {
 }
 
 export function editorApi({
+  tracking,
   client,
   current,
   keep,
@@ -155,6 +157,7 @@ export function editorApi({
     return structuredClone({ ...classic, ...value });
   }
   return {
+    tracking,
     list: () =>
       Array.from(
         library.views.values(),

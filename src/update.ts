@@ -1,10 +1,10 @@
 import { evolutionLine } from "./evolutions.ts";
-import type { Box } from "./box.ts";
+import { isDead, type Box } from "./box.ts";
 import { detailIssues, schemaFor, strictIssue } from "./game-schema.ts";
-import { isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
+import { isCarriedDeath, isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
-import { apply, isUUID, record, valid, type Run } from "./run.ts";
+import { apply, deathFor, locationOf, isUUID, record, valid, type Run } from "./run.ts";
 import { maxBoxes } from "./save.ts";
 import { validTrainerField, type TrainerKey } from "./trainer.ts";
 import { isLevel, isSlot, maxPartySize, maxRoster, partyLimit, validName } from "./utils/pokemon.ts";
@@ -27,7 +27,25 @@ export type UpdateParts = {
   catches?: { skip: string; member: string; species: string; method: string; level: number }[];
   trainer?: { key: TrainerKey; value: string; base: string }[];
 };
-export type Update = { action: "update"; id: string; runId: string; bulk?: string } & UpdateParts;
+export type Update = { action: "update"; id: string; runId: string; bulk?: string; tracking?: string } & UpdateParts;
+
+// Server revisions change when offline edits are acknowledged. Compare the versions
+// the player actually reviewed instead. Keep the marker small even for a full PC.
+// This is a change detector. Access, field versions and destinations are checked separately.
+export function trackingBase(run: Run) {
+  const versions = (items: Record<string, string> = {}) => Object.entries(items).filter(([, id]) => id).sort();
+  const data = JSON.stringify([
+    run.titleVersion, run.gameVersion, run.rulesVersion, run.partyVersion, versions(run.trainerVersions),
+    run.boxes.map((b) => [b.id, b.version]), run.members.map((m) => [m.id, versions(m.versions)]),
+    run.journal?.map((e) => e.id) ?? [], run.activity[0]?.id,
+  ]);
+  let a = 0x811c9dc5, b = 0;
+  for (let i = 0; i < data.length; i++) {
+    a = Math.imul(a ^ data.charCodeAt(i), 0x01000193);
+    b = (Math.imul(b, 31) + data.charCodeAt(i)) | 0;
+  }
+  return [run.id, a >>> 0, b >>> 0].join("/");
+}
 
 // A reviewed destination may have changed its name or role while offline.
 // Only guard the places the edit uses. Other boxes can change independently.
@@ -57,6 +75,8 @@ export function validUpdate(change: Update) {
   if (!lists.every((key) => change[key] === undefined || (Array.isArray(change[key]) && change[key].every((item) => !!item && typeof item === "object")))) return false;
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
   if (!lists.some((key) => change[key]?.length) || added.length > maxRoster || members.length > maxRoster) return false;
+  if (change.tracking !== undefined && (typeof change.tracking !== "string" || change.tracking.length > 100 ||
+    change.bulk !== undefined || change.teams !== undefined || change.catches !== undefined)) return false;
   if (change.bulk !== undefined && (typeof change.bulk !== "string" || !members.length ||
     lists.some((key) => key !== "members" && change[key] !== undefined))) return false;
   if (!unique([...boxes, ...members, ...added].map((x) => x.id)) || !unique(trainer.map((t) => t.key))) return false;
@@ -88,7 +108,7 @@ export function validUpdate(change: Update) {
     unique((change.catches ?? []).flatMap((c) => [c.skip, c.member])) &&
     (change.catches ?? []).every((c) => isUUID(c.skip) && isUUID(c.member) &&
       validName(c.species) && validName(c.method) && isLevel(c.level)) &&
-    entries.every((e) => e.kind !== "death") &&
+    entries.every((e) => e.kind !== "death" || (change.tracking !== undefined && !isCarriedDeath(e))) &&
     validJournal(entries, new Set([...members, ...added].map((m) => m.id).concat(entries.filter((e) => e.kind === "catch").map((e) => e.id)))) &&
     trainer.every((t) => validTrainerField(t.key, t.value) && typeof t.base === "string" && uuidOrNone(t.base))
   );
@@ -149,6 +169,13 @@ export function applyUpdate(current: Run, change: Update): Run {
     });
   }
   if (entries.length) run.journal = [...(run.journal ?? []), ...structuredClone(entries)];
+  if (change.tracking !== undefined) {
+    for (const e of entries) for (const id of e.deaths ?? []) {
+      const m = memberById(run, id);
+      // Only rows owned by this edit can be marked dead.
+      if (m && m !== memberById(current, id)) m.versions.cause = version;
+    }
+  }
   if (trainer.length) {
     run.trainer = { ...run.trainer };
     run.trainerVersions = { ...run.trainerVersions };
@@ -168,6 +195,7 @@ export function applyUpdate(current: Run, change: Update): Run {
 export function updateConflicts(run: Run, change: Update) {
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
   if (run.deleted) return true;
+  if (change.tracking !== undefined && change.tracking !== trackingBase(run)) return true;
   if (change.bulk !== undefined && change.bulk !== bulkBase(run, members)) return true;
   if (members.some((m) => !memberById(run, m.id) || valuesBase(run, m.id, m.values) !== m.base)) return true;
   if (trainer.some((t) => (run.trainerVersions?.[t.key] ?? "") !== t.base)) return true;
@@ -177,6 +205,18 @@ export function updateConflicts(run: Run, change: Update) {
   const known = new Set(next.boxes.map((b) => b.id));
   const slots = next.members.map((m) => m.slot).filter(Boolean);
   if (slots.some((slot) => slot > partyLimit(next)) || new Set(slots).size !== slots.length || next.members.some((m) => m.box && !known.has(m.box))) return true;
+  if (change.tracking !== undefined) {
+    const losses = entries.flatMap((e) => e.deaths ?? []);
+    const fallen = new Set(next.boxes.filter(isDead).map((b) => b.id));
+    const moved = new Set([
+      ...members.filter((m) => fallen.has(String(m.values.slot))).map((m) => m.id),
+      ...added.filter((m) => !m.slot && fallen.has(m.box ?? "0")).map((m) => m.id),
+    ]);
+    if (!unique(losses) || moved.size !== losses.length || losses.some((id) => {
+      const old = memberById(run, id);
+      return !moved.has(id) || deathFor(run, id) || (old && fallen.has(locationOf(old)));
+    })) return true;
+  }
   if (!entries.length && !change.catches?.length && !change.teams?.length) return false;
   for (const { win, team } of change.teams ?? []) {
     const entry = run.journal?.find((e) => e.id === win);
@@ -193,7 +233,8 @@ export function updateConflicts(run: Run, change: Update) {
     if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run.game) ||
       !evolutionLine(member.species).has(splitForm(fix.species).species)) return true;
   }
-  if (!isGuided(run) || !entries.every((e) => journeyFor(run.game).known.has(e.step))) return true;
+  if (!isGuided(run) && (change.tracking === undefined || entries.some((e) => e.kind !== "death"))) return true;
+  if (!entries.every((e) => e.kind === "death" || journeyFor(run.game).known.has(e.step))) return true;
   return !validJournal(next.journal!, new Set(next.members.map((m) => m.id)));
 }
 

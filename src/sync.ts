@@ -112,7 +112,7 @@ export async function session(
         if (edit.conflict || strictIssue(run, edit)) continue;
         if ("action" in edit && edit.action === "partySize" && !canResize(run, edit)) continue;
         if ("action" in edit && edit.action === "removeMany" && !canRemoveMany(run, edit)) continue;
-        if ("action" in edit && edit.action === "update" && edit.bulk !== undefined && updateConflicts(run, edit)) continue;
+        if ("action" in edit && edit.action === "update" && (edit.bulk !== undefined || edit.tracking !== undefined) && updateConflicts(run, edit)) continue;
         if (!("action" in edit) && (!memberById(run, edit.member) || occupied(run, edit))) continue;
         run = changedRun(run, edit);
       }

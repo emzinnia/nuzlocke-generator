@@ -12,6 +12,8 @@ import { editorDialogs } from "./editor-dialogs.ts";
 import { showConflict } from "./conflict-panel.ts";
 import { derived, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
+import { gameTracker } from "./tracking/controller.ts";
+import { trackingPanel } from "./tracking/panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
 import { journeyGuide } from "./red/guide.ts";
@@ -532,8 +534,11 @@ session(
       () => (view?.run.deleted ? undefined : view?.run.id),
     );
     if (view) display(view);
+    const tracker = gameTracker(() => view, client, changes, !!secret);
+    if (!secret) trackingPanel(tracker);
     window.nuzlocke = {
       v1: editorApi({
+        tracking: tracker.api,
         shortcuts: keys, library, style, result, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,

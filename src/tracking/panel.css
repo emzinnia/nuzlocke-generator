@@ -1,0 +1,129 @@
+#connect-game:not([hidden]), #tracking-status:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 10px;
+}
+#tracking-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+#tracking-status[data-state=pending]::before { background: var(--pending); }
+#tracking-status[data-state=error]::before { background: var(--danger); }
+#tracking {
+  width: min(664px, 100vw - 24px);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 68px 88px;
+  padding: var(--pad);
+  font-size: 13px;
+}
+#tracking-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#tracking h3 { margin: 0; font-size: 15px; letter-spacing: -.15px; }
+#tracking p { color: var(--muted); margin: 3px 0 0; }
+#tracking .tracking-intro h3 { font-size: 18px; }
+.tracking-source, .tracking-maps, .tracking-losses {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.tracking-source {
+  background: var(--subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 18px;
+}
+.tracking-source p { grid-column: 1; }
+.tracking-source button { grid-area: 1 / 2 / span 2; }
+.tracking-head, .tracking-option, .tracking-map, .tracking-loss label, .tracking-loss > div:not([hidden]) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.tracking-option, .tracking-loss label { cursor: pointer; }
+.tracking-head, .tracking-map { justify-content: space-between; }
+.tracking-head { padding: 0; }
+.tracking-head strong { font-size: 14px; }
+.tracking-head button { flex-shrink: 0; }
+.tracking-head small, .tracking-map small, .tracking-loss small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.tracking-options { display: grid; gap: 9px; }
+#tracking label { color: var(--text); margin: 0; }
+#tracking input[type=checkbox] {
+  margin: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  accent-color: var(--focus);
+}
+.tracking-help { font-size: 12px; }
+.tracking-maps { padding: 11px 13px; }
+.tracking-maps summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.tracking-map { padding: 8px 0; }
+.tracking-map select { width: min(148px, 53%); flex-shrink: 0; }
+.tracking-map + .tracking-map { border-top: 1px solid var(--line); }
+.tracking-losses {
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--surface));
+}
+.tracking-losses h3 { color: var(--danger); }
+.tracking-loss { margin-top: 12px; }
+.tracking-loss img { width: 40px; height: 38px; }
+.tracking-loss > div:not([hidden]) { margin: 7px 0 0 26px; flex-wrap: wrap; }
+.tracking-loss > div > * { min-width: 0; flex: 1 1 180px; }
+.tracking-warning, .tracking-wins { padding: 10px; border-radius: 7px; margin: 0; }
+.tracking-warning {
+  background: color-mix(in srgb, var(--pending) 10%, var(--surface));
+  list-style: inside;
+}
+.tracking-wins { background: var(--selected); color: var(--accent); font-weight: 600; }
+.tracking-changes { margin: 0; padding: 0; list-style: none; }
+.tracking-changes .save-note { padding-block: 4px; }
+#tracking #tracking-error { color: var(--danger); margin-top: 12px; }
+#tracking-error:empty, #tracking-actions:empty { display: none; }
+#tracking-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  z-index: 1;
+  margin: 14px calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: 12px var(--pad);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 540px) {
+  #tracking { --pad: 14px; }
+  .tracking-source { display: block; }
+  .tracking-source button { width: 100%; margin-top: 12px; }
+}
+.tracking-hp {
+  display: block;
+  height: 4px;
+  width: min(62px, 84%);
+  margin: 4px auto 2px;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--health) var(--hp), var(--border) var(--hp));
+}

@@ -209,7 +209,7 @@ export function apiMiddleware(
         return reply(res, encodeSave(current), 200, "application/octet-stream");
       }
     }
-    const binary = ["/import", "/import/preview", "/import/v1", "/import/game"].includes(path) || resource === "save";
+    const binary = ["/import", "/import/preview", "/import/v1", "/import/game"].includes(path) || resource === "save" || resource === "track";
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
@@ -225,12 +225,16 @@ export function apiMiddleware(
       const { runs, skipped } = convertV1(text, readV1);
       return reply(res, { runs: runs.map((r) => ({ ...r, file: Buffer.from(r.file).toString("base64") })), skipped });
     }
-    if (path === "/import/game" || resource === "save") {
+    if (path === "/import/game" || resource === "save" || resource === "track") {
       const { boxes, ...options } = Object.fromEntries(url.searchParams);
       try {
         if (boxes !== undefined) options.boxes = JSON.parse(boxes);
       } catch {
         throw new ApiError("Send boxes as JSON.", 422);
+      }
+      if (resource === "track") {
+        const { readTrackedSave } = await import("./src/tracking/save.ts");
+        return reply(res, await readTrackedSave(run(), bytes, options));
       }
       const load = () => import("./src/game-save.ts");
       if (resource === "save") {

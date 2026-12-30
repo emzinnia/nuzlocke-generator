@@ -1,0 +1,245 @@
+import { games } from "../games.ts";
+import { changePreview } from "../game-save-preview.ts";
+import { maxCause } from "../journey.ts";
+import { createRun } from "../library.ts";
+import { element, previewIcon, savePreview } from "../save-preview.ts";
+import type { Place } from "../game-save.ts";
+import type { Tracker } from "./controller.ts";
+import type { Loss } from "./command.ts";
+import "./panel.css";
+
+type State = ReturnType<Tracker["api"]["state"]>;
+type Picker = { showOpenFilePicker?: (options: object) => Promise<FileSystemFileHandle[]> };
+
+export function trackingPanel(tracker: Tracker) {
+  const { api } = tracker;
+  const get = (id: string) => document.getElementById(id)!;
+  const open = get("connect-game");
+  const badge = get("tracking-status");
+  const dialog = get("tracking") as HTMLDialogElement;
+  const body = get("tracking-content");
+  const actions = get("tracking-actions");
+  const alert = get("tracking-error");
+  const picker = (window as Picker).showOpenFilePicker;
+  open.hidden = false;
+  async function perform(action: () => unknown) {
+    alert.textContent = "";
+    try { await action(); }
+    catch (e) {
+      if ((e as Error).name !== "AbortError") alert.textContent = (e as Error).message;
+    }
+  }
+  function button(text: string, click: () => unknown, style = "") {
+    const b = element("button", style, text);
+    b.type = "button";
+    b.onclick = () => void perform(click);
+    return b;
+  }
+  function check(label: string, checked: boolean, change: (on: boolean) => void) {
+    const row = element("label", "tracking-option");
+    const input = element("input", "");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.onchange = () => change(input.checked);
+    row.append(input, label);
+    return row;
+  }
+  function pickFile() {
+    const input = element("input", "");
+    input.type = "file";
+    input.accept = ".sav,.srm,.dsv,.sa1";
+    input.onchange = () => void perform(async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 0x80000 + 4095) throw Error("This file is too large for a game save.");
+      await api.connect(new Uint8Array(await file.arrayBuffer()), file.name);
+    });
+    input.click();
+  }
+  async function watchFile() {
+    const [handle] = await picker!.call(window, { multiple: false, types: [
+      { description: "In-game save", accept: { "application/octet-stream": [".sav", ".srm", ".dsv", ".sa1"] } },
+    ] });
+    await api.connect(handle);
+  }
+  function settings(s: State) {
+    const section = element("div", "tracking-options");
+    section.append(
+      check("Apply routine progress after the first review", s.options.automatic, (automatic) => api.configure({ automatic })),
+      check("Review possible deaths", s.options.deaths === "review", (on) => api.configure({ deaths: on ? "review" : "manual" })),
+    );
+    return section;
+  }
+  function choose(s: State) {
+    const run = tracker.current()!.run;
+    const name = run.customGame?.name ?? games[run.game].name;
+    const supported = !run.customGame && games[run.game].gen <= 5;
+    const intro = element("div", "tracking-intro");
+    intro.append(element("h3", "", "Track " + name), element("p", "", supported ?
+      "Save in the game to update your party, moves, encounters and badges. Review the first save before anything changes." :
+      "Save files are supported from Red through White 2. You can still log progress in the timeline for this game."));
+    body.append(intro);
+    if (!supported) return;
+    if (picker) {
+      const card = element("section", "tracking-source");
+      card.append(element("h3", "", "Watch a save file"),
+        element("p", "", "Choose your emulator’s save once. Keep this tab open to follow new saves automatically."),
+        button("Choose save to watch…", watchFile, "primary"));
+      body.append(card);
+    }
+    const card = element("section", "tracking-source");
+    card.append(element("h3", "", "Check a cartridge dump"),
+      element("p", "", "Choose a .sav, .srm or .dsv each time you want to compare progress." + (picker ? "" : " Use desktop Chrome or Edge to watch a file automatically.")),
+      button("Choose one save…", pickFile, picker ? "" : "primary"));
+    body.append(card, settings(s), element("p", "tracking-help",
+      "Read-only on this device. Only accepted changes sync with the run. A missing or boxed Pokémon is never assumed dead."));
+  }
+  let expanded = false;
+  function mappings(s: State) {
+    if (!s.pc?.length) return;
+    const details = element("details", "tracking-maps");
+    const dead = s.pc.filter((b) => s.boxes?.[b.number] === "Dead").map((b) => b.number);
+    details.open = expanded;
+    details.ontoggle = () => { if (details.isConnected) expanded = details.open; };
+    const text = dead.length ? " · Review deaths in " + dead.map((n) => "Box " + n).join(", ") : " · Choose a Dead box";
+    details.append(element("summary", "", "PC boxes" + text));
+    for (const box of s.pc) {
+      const row = element("label", "tracking-map");
+      const name = element("strong", "", "Box " + box.number + " · " + box.count);
+      name.append(element("small", "", box.names.join(", ")));
+      const select = element("select", "");
+      select.ariaLabel = "PC Box " + box.number;
+      for (const [id, title] of Object.entries({ Boxed: "Boxed", Dead: "Review as Dead", Champs: "Champs", own: "Own box", skip: "Skip" }))
+        select.add(new Option(title, id));
+      select.value = s.boxes?.[box.number] ?? "Boxed";
+      select.onchange = () => void perform(() => api.refresh({ [box.number]: select.value as Place }, true));
+      row.append(name, select);
+      details.append(row);
+    }
+    details.append(element("p", "tracking-help", "Box choices are remembered for this trainer on this device."));
+    body.append(details);
+  }
+  function review(s: State, p: NonNullable<State["pending"]>) {
+    const reading = tracker.reading()!;
+    const decisions = new Map<string, Loss>();
+    if (p.stale) {
+      body.append(element("p", "tracking-warning", "Your run changed during review. Compare it again before applying."));
+      actions.append(button("Skip", () => api.skip(p.id)), button("Refresh review", () => api.refresh(), "primary"));
+      return;
+    }
+    if (p.warnings.length) {
+      const list = element("ul", "tracking-warning");
+      for (const warning of p.warnings) list.append(element("li", "", warning));
+      body.append(list);
+    }
+    if (p.battles.length) body.append(element("div", "tracking-wins", "New wins · " + p.battles.join(" · ")));
+    const apply = button("", () => api.apply(p.id, [...decisions.values()]), "primary");
+    function label() {
+      apply.textContent = decisions.size ? "Confirm " + decisions.size + (decisions.size > 1 ? " deaths" : " death") + (p.hasChanges ? " & apply" : "") :
+        p.hasChanges ? "Apply changes" : p.candidates.length ? "Keep alive" : s.watching && !s.applied ? "Start watching" : "Done";
+    }
+    if (p.candidates.length) {
+      const section = element("section", "tracking-losses");
+      section.append(element("h3", "", "Possible deaths · " + p.candidates.length),
+        element("p", "", "Check only confirmed losses. Leave a Pokémon unchecked to keep it alive."));
+      for (const c of p.candidates) {
+        const row = element("div", "tracking-loss");
+        const input = element("input", "");
+        input.type = "checkbox";
+        const choice = element("label", "");
+        const info = element("strong", "", c.name + " · Lv. " + c.level);
+        info.append(element("small", "", c.reason));
+        choice.append(input, previewIcon(c, false), info);
+        const fields = element("div", "");
+        fields.hidden = true;
+        const cause = element("input", "");
+        cause.placeholder = "Cause of death (optional)";
+        cause.ariaLabel = "Cause of death for " + c.name;
+        cause.maxLength = maxCause;
+        cause.value = c.cause ?? "";
+        const battle = element("select", "");
+        battle.ariaLabel = "Battle for " + c.name;
+        battle.add(new Option("No known battle", ""));
+        for (const step of p.battles) battle.add(new Option(step, step));
+        fields.append(cause);
+        if (p.battles.length) fields.append(battle);
+        const choose = () => {
+          fields.hidden = !input.checked;
+          if (!input.checked) decisions.delete(c.member);
+          else decisions.set(c.member, { member: c.member, ...(cause.value.trim() && { cause: cause.value.trim() }), ...(battle.value && { step: battle.value }) });
+          label();
+        };
+        input.onchange = cause.oninput = battle.onchange = choose;
+        row.append(choice, fields);
+        section.append(row);
+      }
+      body.append(section);
+    }
+    const changes = element("ul", "tracking-changes");
+    if (p.hasChanges || !p.candidates.length) changes.append(...changePreview(tracker.current()!.run, reading.plan));
+    if (changes.childElementCount) body.append(changes);
+    label();
+    actions.append(button("Skip", () => api.skip(p.id)), apply);
+  }
+  function render(s: State) {
+    body.replaceChildren();
+    actions.replaceChildren();
+    alert.textContent = s.error;
+    get("tracking-title").textContent = s.connected ? "Game tracking" : "Connect game";
+    if (!s.connected) return choose(s);
+    const head = element("section", "tracking-head");
+    const info = element("div", "");
+    const status = s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" : s.watching ? "Watching" : "Save checked";
+    const time = s.lastRead && new Date(s.lastRead).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    info.append(element("strong", "", status + " · " + s.file),
+      element("small", "", [time, s.trainerId && "ID " + s.trainerId, s.applied + " updates", s.losses + " deaths"].filter(Boolean).join(" · ")));
+    head.append(info, button("Disconnect", api.disconnect));
+    body.append(head);
+    const reading = tracker.reading();
+    if (reading) {
+      const card = savePreview(createRun(reading.change));
+      card.querySelectorAll(".save-slot").forEach((slot, i) => {
+        const m = s.party?.[i];
+        if (m?.hp === undefined || !m.maxHp) return;
+        const bar = element("span", "tracking-hp");
+        bar.ariaLabel = m.hp + " of " + m.maxHp + " HP";
+        bar.role = "img";
+        bar.dataset.tooltip = bar.ariaLabel;
+        bar.style.setProperty("--hp", Math.min(100, m.hp / m.maxHp * 100) + "%");
+        bar.style.setProperty("--health", m.hp * 5 <= m.maxHp ? "var(--danger)" : m.hp * 2 <= m.maxHp ? "var(--pending)" : "var(--success)");
+        slot.append(bar);
+      });
+      body.append(card);
+      mappings(s);
+    }
+    if (s.pending) review(s, s.pending);
+    else {
+      body.append(settings(s));
+      if (s.watching) {
+        actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
+        if (!s.paused) {
+          const check = button("Check now", api.check, "primary");
+          check.disabled = s.busy;
+          actions.append(check);
+        }
+      } else actions.append(button("Choose next save…", pickFile, "primary"));
+    }
+  }
+  function show() {
+    expanded = false;
+    render(api.state());
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  open.onclick = badge.onclick = show;
+  tracker.updates.addEventListener("change", () => {
+    const s = api.state();
+    badge.hidden = !s.connected;
+    const label = s.error ? "Check connection" : s.pending ? "Review changes" : s.paused ? "Tracking paused" : s.watching ? "Watching save" : "Save checked";
+    badge.dataset.state = s.error ? "error" : s.pending || s.paused ? "pending" : "connected";
+    const count = s.pending?.candidates.length;
+    badge.textContent = label + (count ? " · " + count + (count === 1 ? " possible loss" : " possible losses") : "");
+    open.querySelector("span")!.textContent = s.connected ? label : "Connect game";
+    if (dialog.open) render(s);
+  });
+}

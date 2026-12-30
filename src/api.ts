@@ -11,6 +11,7 @@ import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts
 import { decodeSave, encodeSave, maxBytes, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
 import { saveSummary, sourceBoxes } from "./save-summary.ts";
+import { trackedEdit } from "./tracking/command.ts";
 import { valuesBase, type Update } from "./update.ts";
 import type { RemoveMany } from "./roster-actions.ts";
 import type { TrainerKey } from "./trainer.ts";
@@ -49,6 +50,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
+  track: ["base", "deaths", "boxes", "members", "added", "entries", "trainer"],
   update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
   bulk: ["members", "values", "destination", "rows"],
   removeMany: ["members", "boxId"],
@@ -414,6 +416,7 @@ export function command(
       return checkedBatch(run, bulkEdit(run, input, id));
     case "removeMany":
       return checkedBatch(run, bulkRemoval(run, input, id));
+    case "track":
     case "update": {
       const list = (value: unknown) => {
         if (value === undefined) return [];
@@ -429,6 +432,15 @@ export function command(
         object(rest, []);
         return { key, value, base: run.trainerVersions?.[key as TrainerKey] ?? "" };
       });
+      if (kind === "track") {
+        const parts = {
+          ...(members.length && { members }), ...(trainer.length && { trainer }),
+          ...(input.boxes !== undefined && { boxes: list(input.boxes) }),
+          ...(input.added !== undefined && { added: list(input.added) }),
+          ...(input.entries !== undefined && { entries: list(input.entries) }),
+        };
+        return checkedBatch(run, trackedEdit(run, id, input, parts as Update));
+      }
       return submit({ ...(input.members !== undefined && { members }), ...(input.trainer !== undefined && { trainer }) });
     }
     case "duplicate":

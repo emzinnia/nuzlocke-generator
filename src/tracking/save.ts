@@ -1,0 +1,49 @@
+import { ApiError, object } from "../api-input.ts";
+import { openGameSave, places, saveGames, type GameSave, type Place } from "../game-save.ts";
+import { games } from "../games.ts";
+import type { Run } from "../run.ts";
+import { requireTrainer, review, type Links } from "./review.ts";
+
+export function boxChoices(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    Object.entries(value).some(([key, place]) => !/^([1-9]|[12]\d|3[0-2])$/.test(key) || !places.includes(place)))
+    throw new ApiError("Choose a destination for each PC box, 1 to 32.", 422);
+  return value as Record<number, Place>;
+}
+
+export async function trackedSave(run: Run, bytes: Uint8Array) {
+  if (run.customGame || !saveGames.includes(run.game)) throw new ApiError("Save tracking supports Red through White 2.", 422);
+  if (!(bytes instanceof Uint8Array) || ![0x8000, 0x20000, 0x80000].some((n) => bytes.length >= n && bytes.length < n + 4096))
+    throw new ApiError("Choose a complete in-game save (.sav, .srm or .dsv).", 422);
+  // Detect the format from the bytes first. Use the run only to distinguish paired versions.
+  let save: GameSave;
+  try {
+    save = await openGameSave(bytes, { fileName: games[run.game].name });
+  } catch {
+    throw new ApiError("Couldn’t read a complete save. Finish saving in the game and try again.", 422);
+  }
+  if (save.game !== run.game) throw new ApiError("Choose a save from " + games[run.game].name + ".", 422);
+  requireTrainer(run, save.trainer, save.trainerId);
+  return save;
+}
+
+export function reviewSave(run: Run, save: GameSave, boxes: Record<number, Place>, links?: Links) {
+  requireTrainer(run, save.trainer, save.trainerId);
+  // A mapped graveyard is evidence for review. Keep the ordinary storage destination
+  // in the underlying plan so an unchecked suggestion cannot kill a Pokémon.
+  const safe = Object.fromEntries(Object.entries(boxes).map(([n, p]) => [n, p === "Dead" ? "Boxed" : p]));
+  const { change, signals } = save.observe(safe);
+  if (!change.copy?.members.some((m) => m.slot)) throw new ApiError("No party found. Try again after saving with a Pokémon in your party.", 422);
+  const result = review(run, { change, signals: signals.map((s) => ({
+    ...s, reason: s.box && boxes[s.box] === "Dead" ? "In PC Box " + s.box + " · mapped to Dead" : s.hp === 0 ? "Saved at 0 HP" : undefined,
+  })) }, links);
+  return { ...result, change };
+}
+
+export async function readTrackedSave(run: Run, bytes: Uint8Array, options: unknown = {}) {
+  object(options, ["boxes"]);
+  const boxes = boxChoices(options.boxes ?? {});
+  const save = await trackedSave(run, bytes);
+  const { preview } = reviewSave(run, save, boxes);
+  return { ...preview, boxes: save.boxes, trainer: save.trainer, trainerId: save.trainerId };
+}

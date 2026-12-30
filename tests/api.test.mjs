@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { database, postgres } from "./database.mjs";
 import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
+import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
 
 test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
@@ -561,6 +562,7 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
     entry: { kind: "catch", step: "Route 1", method: "Grass", species: "Pidgey", level: 3 },
   });
   await send("rename", { title: "New name" });
+  await send("track", { base: trackingBase(run), trainer: [{ key: "time", value: "1:54" }] });
   await send("trainer", { key: "id", value: "00129" });
   await send("package", { name: "Hardcore Nuzlocke" });
   await send("rules", { rules: { ...run.rules, notes: "No trades" } });
@@ -1489,4 +1491,27 @@ test("catch abilities use the run's game, form and gender without guessing betwe
   assert.deepEqual(await client.catchAbilities(red.run.id, { species: "Pidgey" }), { choices: [], ability: "" });
   assert.equal((await request(path + "species=Yamask&gender=Bad")).status, 422);
   assert.equal((await request(path + "species=Yamask&species=Sandile")).status, 400);
+});
+
+test("tracking previews are read-only and a confirmed death is one revision, retry and undo over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const bytes = gunzipSync(readFileSync(new URL("./game-saves/yellow.sav.gz", import.meta.url)));
+  const { run } = await client.importRun((await client.readGameSave(bytes)).file);
+  const review = await client.readTrackedSave(run.id, bytes, { boxes: { 12: "Dead" } });
+  assert.equal(review.candidates.length, 1);
+  const member = review.candidates[0].member;
+  assert.equal((await client.get(run.id)).revision, run.revision);
+  await assert.rejects(client.readTrackedSave(run.id, bytes, { boxes: { 33: "Dead" } }), (e) => e.status === 422);
+  const input = { ...review.command, deaths: [{ member, cause: "Rock Slide" }] };
+  for (const bad of [{ deaths: "all" }, { deaths: [{ member, cause: "\n" }] }, { deaths: [{ member, step: "Brock" }] }, { base: "old" }])
+    await assert.rejects(client.command(run, { ...input, ...bad }), (e) => e.status === 409 || e.status === 422);
+  const key = crypto.randomUUID();
+  const committed = await client.command(run, input, key);
+  assert.equal((await client.command(run, input, key)).id, committed.id);
+  assert.equal(committed.run.journal.at(-1).causes[member], "Rock Slide");
+  await assert.rejects(client.command(run, input), (e) => e.status === 409);
+  await assert.rejects(client.command(committed.run, input), (e) => e.status === 409);
+  const { run: undone } = await client.command(committed.run, { action: "reverse", ref: committed.id });
+  assert.deepEqual(undone.members, run.members);
+  assert.deepEqual(undone.journal, run.journal);
 });

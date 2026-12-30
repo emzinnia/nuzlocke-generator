@@ -28,12 +28,14 @@ const formatOf = (game: Game) => (Object.keys(formats) as Format[]).find((f) => 
 export const places = ["Boxed", "Dead", "Champs", "own", "skip"] as const;
 export type Place = (typeof places)[number];
 export type SavedBox = { number: number; count: number; names: string[] };
+export type SaveSignal = { id: string; box?: number; key?: string; hp?: number; maxHp?: number };
 export type GameSave = {
   game: Game;
   trainer: string;
   trainerId: string;
   boxes: SavedBox[];
   read: (to?: Record<number, Place>) => Converted;
+  observe: (to?: Record<number, Place>) => { change: Converted["change"]; signals: SaveSignal[] };
 };
 
 const smallSave = 0x8000;
@@ -207,7 +209,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
   }
   boxes.sort((a, b) => a.number - b.number);
 
-  function read(to: Record<number, Place> = {}) {
+  function read(to: Record<number, Place> = {}, signals?: SaveSignal[]) {
     const skipped = { boxes: 0, members: 0 };
     const status = (number: number) => {
       const place = to[number] ?? "Boxed";
@@ -229,8 +231,30 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
       { game: { name: games[from].name }, trainer, pokemon: placed, box: names.map((name, position) => ({ name, position })) },
       badgeNotes.game,
     );
+    // Keep volatile HP and cartridge identifiers out of the portable save. The converter
+    // retains position order. Refuse to pair by position if it dropped a damaged row.
+    if (signals) {
+      const rows = converted.change.copy!.members;
+      if (rows.length !== placed.length) throw Error("This save has incomplete Pokémon data. Try the next save.");
+      placed.forEach((p, index) => {
+        const box = Number(/^PC (\d+)$/.exec(String(pokemon[Number(p.position)].status))?.[1]);
+        const extra = isObject(p.extraData) ? p.extraData : {};
+        const stats = isObject(extra.stats) ? extra.stats : extra;
+        const hp = stats.currentHp;
+        const maxHp = stats.maxHp;
+        const id = rows[index].id!;
+        const key = gen >= 3 && typeof p.id === "string" ? p.id : undefined;
+        signals.push({ id, ...(box && { box }), ...(key && { key }),
+          ...(!box && typeof maxHp === "number" && maxHp > 0 && typeof hp === "number" && hp >= 0 && hp <= maxHp && { hp, maxHp }),
+        });
+      });
+    }
     if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
     return converted;
   }
-  return { game: from, trainer: String(trainer.name ?? ""), trainerId: String(trainer.id ?? ""), boxes, read };
+  function observe(to?: Record<number, Place>) {
+    const signals: SaveSignal[] = [];
+    return { change: read(to, signals).change, signals };
+  }
+  return { game: from, trainer: String(trainer.name ?? ""), trainerId: String(trainer.id ?? ""), boxes, read, observe };
 }

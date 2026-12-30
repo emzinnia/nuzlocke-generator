@@ -327,6 +327,12 @@
               <span id="game-base"></span>
               <button id="edit-custom-game" aria-haspopup="dialog">+ Custom game</button>
             </div>
+            <button type="button" id="connect-game" aria-haspopup="dialog" aria-controls="tracking" hidden>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 0 1 14-5l2 2m0-5v5h-5M20 12a8 8 0 0 1-14 5l-2-2m0 5v-5h5"/><circle cx="12" cy="12" r="2"/>
+              </svg>
+              <span>Connect game</span>
+            </button>
             <label id="strict-option" hidden>
               <input type="checkbox" id="strict-mode" aria-describedby="strict-description" />
               <span>Strict mode<small id="strict-description">Only show options available in Red.</small></span>
@@ -529,6 +535,7 @@
             <h2>Timeline</h2>
             <button type="button" id="open-areas" aria-haspopup="dialog" aria-controls="areas">Areas</button>
           </div>
+          <button id="tracking-status" aria-haspopup="dialog" aria-controls="tracking" aria-live="polite" hidden></button>
           <div id="link-asks" aria-live="polite"></div>
           <div id="guide" hidden>
             <div id="badges" role="group" aria-label="Badges"></div>
@@ -1420,6 +1427,15 @@
           <button class="primary" value="save">Save</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="tracking" aria-labelledby="tracking-title">
+      <form method="dialog" class="bar">
+        <h2 id="tracking-title">Connect game</h2>
+        <button class="close" aria-label="Close" autofocus></button>
+      </form>
+      <div id="tracking-content"></div>
+      <p id="tracking-error" role="alert"></p>
+      <div id="tracking-actions"></div>
     </dialog>
     <dialog id="releases" aria-label="Release notes">
       <form method="dialog" class="bar">
