@@ -41,7 +41,7 @@ export async function checkpointZip(name: string, run: Run, shown: Run, style: T
   const bytes = encodeSave(run);
   const snapshot = structuredClone({ shown, style, duo });
   const image = await portraitPng(snapshot.shown, snapshot.style, snapshot.duo);
-  const history = await timelinePng(snapshot.shown);
+  const history = await timelinePng({ ...snapshot.shown, style: snapshot.style });
   const zip = zipSync({
     [team]: new Uint8Array(await image.arrayBuffer()),
     [timeline]: new Uint8Array(await history.arrayBuffer()),

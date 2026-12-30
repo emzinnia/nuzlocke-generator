@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.153",
+    notes: [
+      "Timelines now fit more of your run on screen. In Style, choose Timeline to try Trail, List or Cards, change spacing and colors, or pick which details to show.",
+      "Timeline fonts, headers, PNG width and custom CSS are saved with your theme and apply to checkpoint images too.",
+    ],
+  },
+  {
     version: "2.0.0-beta.152",
     notes: [
       "Preview your party, levels and badges before importing a save. Open any PC box to see who’s inside. When updating a run, see which moves each Pokémon learned or forgot.",

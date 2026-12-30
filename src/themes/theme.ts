@@ -7,6 +7,10 @@ import { deathFor, type Run, type Member } from "../run.ts";
 import { moveName } from "../move-catalog.ts";
 import { typesIn } from "../hacks.ts";
 import { schemaFor } from "../game-schema.ts";
+import {
+  densities, headers, palettes, timelineDefaults, timelineLayouts, timelineParts, timelineWidths,
+  type TimelineStyle,
+} from "./timeline-style.ts";
 
 export const fieldGroups = {
   Pokémon: [
@@ -64,7 +68,7 @@ export const rulePlaces = ["Below", "Above", "Trainer"] as const;
 export const moveStyles = ["Line", "List", "Colors"] as const;
 // The height is the least the image can be. It grows to fit what's in it.
 export const sizeLimits = { width: [1080, 2400], height: [720, 2400] } as const;
-export type Theme = {
+export type Theme = Partial<TimelineStyle> & {
   design: string;
   background: string;
   card: string;
@@ -117,6 +121,7 @@ export const classic: Theme = {
   band: false,
   header: "#22242b",
   photo: "",
+  ...timelineDefaults,
 };
 const generations: Theme = {
   ...classic,
@@ -221,6 +226,21 @@ export function legacyTheme(name: string) {
 
 export const maxThemeCss = 256_000;
 
+function validTimeline(t: Theme) {
+  const v = { ...timelineDefaults, ...t };
+  return (
+    timelineLayouts.includes(v.timelineLayout) && densities.includes(v.timelineDensity) &&
+    headers.includes(v.timelineHeader) && timelineWidths.includes(v.timelineWidth) &&
+    typeof v.timelineFont === "string" && Object.hasOwn(fonts, v.timelineFont) &&
+    Object.keys(timelineParts).every((key) => typeof v[key as keyof typeof timelineParts] === "boolean") &&
+    Object.keys(palettes.Night).every((key) => {
+      const color = v[key as keyof typeof palettes.Night];
+      return typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color);
+    }) &&
+    typeof v.timelineCss === "string" && v.timelineCss.length <= maxThemeCss
+  );
+}
+
 export function isTheme(input: unknown): input is Theme {
   if (!input || typeof input !== "object") return false;
   const t = input as Theme;
@@ -242,6 +262,7 @@ export function isTheme(input: unknown): input is Theme {
     t.detail.length <= 160 &&
     typeof t.css === "string" &&
     t.css.length <= maxThemeCss &&
+    validTimeline(t) &&
     (t.sections === undefined ||
       (Array.isArray(t.sections) &&
         t.sections.every((name) => sections.includes(name)) &&

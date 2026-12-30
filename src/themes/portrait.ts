@@ -262,10 +262,22 @@ async function fittedImage(content: string, preset: string, face: string, t: The
   return svgImage(content, fill(), t.css, width, height);
 }
 
-function svgSource(content: string, preset: string, css: string, width: number, height: number, density: number) {
+export function svgSource(content: string, preset: string, css: string, width: number, height: number, density: number) {
   // Keep very long journals inside canvas size limits without dropping rows.
   const scale = Math.min(density, 10000 / height);
-  const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
+  const w = Math.ceil(width * scale);
+  // Clamp the product directly so a rounded scale can't produce 10,001px.
+  const h = Math.min(10000, Math.ceil(height * density));
+  // WebKit skips the SVG viewBox scale on positioned HTML inside foreignObject.
+  // Keep the timeline's rows, sprites and banner in one HTML coordinate system.
+  if (density !== 1 && scale !== 1) {
+    content = `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;transform-origin:0 0;transform:scale(${w / width},${h / height})">${content}</div>`;
+    width = w;
+    height = h;
+  }
+  // The first canvas draw in WebKit can precede the decoding of images
+  // inside foreignObject, even after the SVG itself finishes decoding.
+  content = content.replaceAll("<img ", '<img decoding="sync" ');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">
     <style>${xml(preset)}</style><style>${xml(css)}</style>
     <foreignObject width="${width}" height="${height}">${content}</foreignObject></svg>`;

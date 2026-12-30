@@ -14,7 +14,8 @@ import { trainerFields, portraits } from "./trainer.ts";
 import { team, type Run } from "./run.ts";
 import { layouts, streamDefaults } from "./stream.ts";
 import { styles, wallpapers } from "./box.ts";
-import { presets, fieldGroups } from "./themes/theme.ts";
+import { presets, fieldGroups, fonts, maxThemeCss } from "./themes/theme.ts";
+import { densities, headers, palettes, timelineDefaults, timelineLayouts, timelineParts, timelineWidths } from "./themes/timeline-style.ts";
 import { nextSpecies } from "./evolutions.ts";
 import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, teamAt, usesLinkedStarter, variants } from "./journey.ts";
 import { ApiError, object } from "./api.ts";
@@ -50,6 +51,10 @@ export function catalog() {
     maxWording,
     packages,
     presets,
+    timeline: {
+      defaults: timelineDefaults, layouts: timelineLayouts, densities, headers, palettes,
+      widths: timelineWidths, fonts: Object.keys(fonts), parts: timelineParts, maxCss: maxThemeCss,
+    },
     fieldGroups,
     typeColors: { ...typeColors },
     stream: { layouts, defaults: streamDefaults() },

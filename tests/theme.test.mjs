@@ -2,6 +2,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initial } from "../src/run.ts";
 import { cardData, classic, presets, isTheme, readTheme, allFields } from "../src/themes/theme.ts";
+import { timelineDefaults, timelineStyle } from "../src/themes/timeline-style.ts";
+
+test("older themes gain the compact timeline without changing their team settings", () => {
+  const old = Object.fromEntries(Object.entries(classic).filter(([key]) => !key.startsWith("timeline")));
+  old.css = ".title{color:blue}";
+  assert.ok(isTheme(old));
+  assert.deepEqual(readTheme(old), { ...old, ...timelineDefaults });
+  assert.deepEqual(timelineStyle(old), timelineDefaults);
+  const custom = { ...old, timelineLayout: "Cards", timelineTotals: false, timelineCss: ".event{padding:6px}" };
+  assert.equal(readTheme(custom).css, old.css);
+  assert.equal(readTheme(custom).timelineCss, custom.timelineCss);
+  assert.equal(timelineStyle(custom).timelineTotals, false);
+  assert.equal(timelineStyle().timelineTotals, true);
+  assert.ok(isTheme({ ...old, timelineCss: "a".repeat(256_000) }));
+});
 
 test("trainer and game text only appear when requested in a custom line", () => {
   const run = initial();

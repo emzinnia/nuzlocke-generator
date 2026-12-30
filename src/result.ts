@@ -2,6 +2,7 @@ import { showTimeline, timelineImage, timelinePng } from "./themes/timeline.ts";
 import { find } from "./editor-dom.ts";
 import { displayMember } from "./game-schema.ts";
 import { classic, type Theme } from "./themes/theme.ts";
+import { timelineDefaults } from "./themes/timeline-style.ts";
 import { themedPortrait } from "./themes/portrait.ts";
 import { partyMembers } from "./utils/pokemon.ts";
 import { gridPosition, squareCrop } from "./utils/layout.ts";
@@ -210,7 +211,8 @@ async function benchStrip(
   }
 }
 
-const original = (theme: Theme) => JSON.stringify({ ...classic, ...theme }) === JSON.stringify(classic);
+// Timeline-only changes must never switch the Classic team to the themed renderer.
+const original = (theme: Theme) => JSON.stringify({ ...classic, ...theme, ...timelineDefaults }) === JSON.stringify(classic);
 async function themedPng(run: Run, theme: Theme, duo?: Duo) {
   const { canvas } = await themedPortrait(run, theme, duo);
   return new Promise<Blob>((resolve, reject) =>
@@ -242,7 +244,7 @@ export type ResultFace = "team" | "timeline";
 
 export async function downloadPortrait(run: Run, theme: Theme, duo?: Duo, face: ResultFace = "team") {
   // Freeze the local team at click time, independent of scroll and preview zoom.
-  const blob = face === "timeline" ? await timelinePng(run) : await portraitPng(run, theme, duo);
+  const blob = face === "timeline" ? await timelinePng({ ...run, style: theme }) : await portraitPng(run, theme, duo);
   downloadFile(blob, face === "timeline" ? "nuzlocke-timeline.png" : "pokemon-red-team.png");
 }
 
@@ -255,7 +257,7 @@ export function downloadFile(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanvasElement) => void) {
+export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanvasElement) => void, onFlip: (face: ResultFace) => void) {
   const toggle = find<HTMLButtonElement>("#flip-result");
   const download = find("#download");
   const teamTip = download.dataset.tooltip!;
@@ -287,6 +289,8 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
     find("#result").classList.toggle("flipped", back);
     viewport.inert = back;
     history.inert = !back;
+    find("#style-timeline").hidden = !back;
+    onFlip(face);
     toggle.setAttribute("aria-pressed", String(back));
     toggle.querySelector("span")!.textContent = back ? "Team" : "Timeline";
     download.dataset.tooltip = back ? "Download timeline PNG" : teamTip;
@@ -305,8 +309,9 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
       history.scrollTop = 0;
       sheet.textContent = "Loading timeline…";
     }
-    latest = run;
-    if (face === "timeline") void refresh(run);
+    // Include gestures that are already visible but still waiting to sync.
+    latest = { ...run, style };
+    if (face === "timeline") void refresh(latest);
     run = displayRun(run);
     const [theme, duo] = arrange(style, partner);
     const { members } = run;
@@ -336,7 +341,7 @@ export function preview(container: HTMLElement, sizePortrait: (canvas: HTMLCanva
       : JSON.stringify([
           benched,
           run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
-          theme,
+          { ...theme, ...timelineDefaults },
           run.title,
           run.game,
           run.customGame,

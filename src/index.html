@@ -168,6 +168,10 @@
               <button class="primary">Save</button>
             </form>
             <small id="style-error" role="alert" hidden></small>
+            <div id="style-face" role="group" aria-label="Style image">
+              <button type="button" aria-controls="style-options" aria-pressed="true">Team</button>
+              <button type="button" aria-controls="timeline-options" aria-pressed="false">Timeline</button>
+            </div>
             <div id="style-options">
               <label>Result preset<select id="result-preset"></select></label>
               <div id="result-photo" hidden>
@@ -236,6 +240,48 @@
                 <summary>Custom CSS</summary>
                 <textarea name="css" rows="7" aria-label="Custom CSS" spellcheck="false" placeholder=".pokemon[data-slot=&quot;1&quot;] {&#10;  border: 4px solid var(--accent);&#10;}"></textarea>
                 <small>Style .result, .heading, .trainer, .badges, .record, .rules, .party, .pokemon, .sprite, .name, .level, .dex or .detail. Use [data-field="ability"] to target one field. Select by data-slot, data-species, data-level, data-mvp or data-shiny.</small>
+              </details>
+            </div>
+            <div id="timeline-options" hidden>
+              <div class="timeline-choices" role="group" aria-label="Timeline layout">
+                <button type="button" value="Trail">
+                  <svg viewBox="0 0 56 32" aria-hidden="true">
+                    <path d="M9 5v22M18 5h24M18 16h32M18 27h18"/>
+                    <circle cx="9" cy="5" r="3"/><circle cx="9" cy="16" r="3"/><circle cx="9" cy="27" r="3"/>
+                  </svg>Trail
+                </button>
+                <button type="button" value="List">
+                  <svg viewBox="0 0 56 32" aria-hidden="true">
+                    <path d="M6 4h6m6 0h32M6 12h6m6 0h32M6 20h6m6 0h32M6 28h6m6 0h32"/>
+                  </svg>List
+                </button>
+                <button type="button" value="Cards">
+                  <svg viewBox="0 0 56 32" aria-hidden="true">
+                    <rect x="4" y="3" width="21" height="11" rx="2"/><rect x="31" y="3" width="21" height="11" rx="2"/>
+                    <rect x="4" y="19" width="48" height="10" rx="2"/>
+                  </svg>Cards
+                </button>
+              </div>
+              <div class="style-pair">
+                <label>Spacing<select name="timelineDensity"></select></label>
+                <label>Font<select name="timelineFont"></select></label>
+              </div>
+              <div class="style-pair">
+                <label>Header<select name="timelineHeader"></select></label>
+                <label>PNG width<select name="timelineWidth"></select></label>
+              </div>
+              <div id="timeline-palettes" role="group" aria-label="Timeline palette"></div>
+              <div class="style-colors">
+                <button type="button" class="color-well" name="timelineBase">Base</button>
+                <button type="button" class="color-well" name="timelineAccent">Catch</button>
+                <button type="button" class="color-well" name="timelineWin">Win</button>
+                <button type="button" class="color-well" name="timelineLoss">Loss</button>
+              </div>
+              <fieldset id="timeline-parts"><legend>Show on timeline</legend></fieldset>
+              <details>
+                <summary>Timeline CSS</summary>
+                <textarea name="timelineCss" rows="7" aria-label="Timeline CSS" spellcheck="false" placeholder=".event.death .lead strong {&#10;  color: var(--loss);&#10;}"></textarea>
+                <small>Style .result, .summary, .mast, .events, .event, .marker, .lead, .facts, .battle, .winners, .casualty or .comment. Target one kind with [data-kind="catch"]. Custom CSS previews the full PNG layout at the selected width.</small>
               </details>
             </div>
             <div class="style-footer"><small>Saved with this Nuzlocke</small><button id="reset-style">Reset theme</button></div>
@@ -447,6 +493,13 @@
           <button id="zoom-out" aria-label="Zoom out" data-tooltip>−</button>
           <button id="zoom-reset" data-tooltip aria-label="Fit to view">100%</button>
           <button id="zoom-in" aria-label="Zoom in" data-tooltip>+</button>
+          <button id="style-timeline" type="button" aria-label="Style timeline" aria-controls="timeline-options" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M12 2a10 10 0 0 0 0 20c5 0-1-6 4-6h1a5 5 0 0 0 5-5c0-5-5-9-10-9Z"/>
+              <circle cx="7" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/>
+            </svg>
+            Style
+          </button>
           <button id="download" aria-label="Download PNG" data-tooltip="Download PNG · 1440 × 1080">
             <svg
               width="17"

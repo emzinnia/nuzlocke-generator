@@ -1253,7 +1253,7 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   transform: perspective(1600px) rotateY(-180deg);
 }
 #event-sheet {
-  max-width: 720px;
+  max-width: var(--timeline-width, 720px);
   margin: auto;
   box-shadow: 0 1px 4px var(--shadow);
 }
@@ -1263,7 +1263,8 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
 #result.flipped #viewport { transform: perspective(1600px) rotateY(180deg); }
 #result.flipped #result-history { transform: perspective(1600px) rotateY(0deg); }
 #result.flipped :is(#zoom-in, #zoom-out, #zoom-reset) { display: none; }
-#tools #flip-result {
+#tools #flip-result,
+#tools #style-timeline:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1273,6 +1274,7 @@ body:has(#game-picker[open]) :is(#library, #run-form)::backdrop {
   font-weight: 600;
   width: auto;
 }
+body[data-guest="viewer"] #tools #style-timeline:not([hidden]) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #viewport, #result-history { transition: none; }
 }

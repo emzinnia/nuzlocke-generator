@@ -17,6 +17,7 @@ import { checkpointZip, nextCheckpointName } from "./checkpoint-export.ts";
 import { encodeSave } from "./save.ts";
 import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { timelinePng } from "./themes/timeline.ts";
+import { timelineStyle } from "./themes/timeline-style.ts";
 import { portraitPng, type preview, type ResultFace } from "./result.ts";
 import type { editHistory } from "./edit-history.ts";
 import type { manager } from "./manager.ts";
@@ -339,7 +340,9 @@ export function editorApi({
     controlStream: (input: Control, key?: string) => controlOutput(run().id, input, key),
     themes: () => structuredClone({ current: style.current, presets, saved: style.library }),
     setTheme(input: unknown) {
-      style.apply(asTheme(input));
+      const theme = asTheme(input);
+      // Built-in team presets leave the timeline alone, just like the Style panel.
+      style.apply(presets.some((p) => p.design === input) ? { ...theme, ...timelineStyle(style.current) } : theme);
     },
     saveTheme(name: string) {
       if (typeof name !== "string" || !name.trim() || name.trim().length > 40)
@@ -354,7 +357,7 @@ export function editorApi({
       }
       return result.face;
     },
-    timelinePng: () => timelinePng(shown()),
+    timelinePng: (theme: unknown = style.current) => timelinePng({ ...shown(), style: asTheme(theme) }),
     png: (theme: unknown = style.current) => portraitPng(shown(), asTheme(theme), links.duo(run())),
     // How this person appears to others on a shared run. Kept in this browser.
     identity(next?: unknown) {

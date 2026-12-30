@@ -110,7 +110,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. The browser API’s `typeChart(gen?)` starts from the run’s own generation. |
-| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, type colors, species and evolutions |
+| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
@@ -233,6 +233,46 @@ await api.command(run, { action: "update", teams: [
 ```
 
 For manual records, a Pokémon’s met location can fill a skipped step with a `met` row. The original species comes from the Pokémon’s evolution line and the encounter table for that location, using the recorded level and method when available. Ambiguous rows omit the species. Unmatched met records and deaths known only from the Dead box appear separately at the end with `unplaced: true`. The original `entries` remain unchanged.
+
+<a id="timeline-style"></a>**Timeline appearance.** Choose **Style → Timeline** or **Style** below the timeline. Older runs start with compact rows and the Night palette. Roomy restores the larger spacing. The team and timeline have separate controls and resets. A saved theme includes both. Choosing a built-in team preset in the editor leaves the timeline settings in place.
+
+Use `(await api.catalog()).timeline` or `editor.catalog().timeline` for `defaults`, `layouts`, `densities`, `headers`, `widths`, `fonts`, `palettes`, `parts` and `maxCss`. Apply any combination of these fields with the shared `style` command. Invalid settings return 422. These changes leave the journal and its event order alone.
+
+| Shared style field | Choices |
+| --- | --- |
+| `timelineLayout` | `Trail` connects events, `List` uses striped rows and `Cards` pairs neighboring encounters left to right when space allows. Battles and their casualties stay together. |
+| `timelineDensity` | `Compact` or `Roomy`. Narrow previews wrap details below the name. |
+| `timelineHeader` | `Auto` uses the team's top report banner when available and otherwise shows the title and badges. `Simple` always uses the title and badges. `None` hides the header. |
+| `timelineWidth` | PNG width in pixels, one of `1080`, `1440` (default) or `1920`. Very long images scale down to stay within 10,000 pixels tall. |
+| `timelineFont` | Heading and label font, one of `Pixel`, `Modern`, `Book`, `Mono`, `Rounded`. |
+| `timelineBase`, `timelineAccent`, `timelineWin`, `timelineLoss` | Six-digit hex colors for the background, catches, victories and losses. Text adjusts for contrast. The Night, Paper, Forest, Berry, Frost and Ink palettes each supply these four fields. |
+| `timelineTotals`, `timelineDetails`, `timelineSprites`, `timelineTrainers`, `timelineTeams`, `timelineNotes` | Booleans, all on by default. They control the totals bar, catch and met details, event sprites, trainer portraits, winning parties and notes. Hiding notes keeps causes of death. |
+| `timelineCss` | Up to 256,000 UTF-16 code units of CSS for this image only. An empty string restores the responsive preview. |
+
+For example, save a light timeline with two columns where space allows. Pass the current run, including its revision, to the HTTP client.
+
+```js
+const { timeline } = await api.catalog();
+await api.command(run, {
+  action: "style",
+  style: { ...timeline.palettes.Paper, timelineLayout: "Cards", timelineFont: "Book" },
+});
+```
+
+The browser can render a variation without saving or switching views. Pass a full theme to `timelinePng` or omit it to use the current style. Use `editor.setTheme(draft)` to apply the draft to the run. To reset only the timeline, merge `editor.catalog().timeline.defaults` into the current theme.
+
+```js
+const editor = window.nuzlocke.v1;
+const draft = {
+  ...editor.themes().current,
+  timelineLayout: "List",
+  timelineWidth: 1080,
+  timelineCss: ".death .lead strong { color: var(--loss) }",
+};
+const png = await editor.timelinePng(draft);
+```
+
+Timeline CSS targets `.result`, `.summary` or `.banner`, `.mast`, `.events`, `.event`, `.marker`, `.lead`, `.facts`, `.battle`, `.winners`, `.casualty` and `.comment`. Select individual event kinds with `[data-kind="catch"]` or `[data-kind="death"]`. Palette variables include `--base`, `--ink`, `--accent`, `--win` and `--loss`. Custom CSS is rendered in an isolated image at the chosen width, with external resources blocked. The PNG and checkpoint ZIP use these settings. As with team themes, portable `.nuz` files omit styling.
 
 <a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Areas can include [local trainers](#area-trainers). Areas with in-game trades also list [what to give](#trades). Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
 
@@ -854,7 +894,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. Optional `wording` replaces the text of built-in rules, by rule key or clause index, up to `catalog.maxWording` characters each: `{"faint": "Fainted Pokémon are released", "3": "…"}`. A reworded rule works the same. To reset every rule, send `catalog.classicRules`. |
-| style | `style`: the result image settings to change, such as `{"accent":"#ff6a00","layout":"Rows"}`. Keys and values follow the [image theme](#browser-api): `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, `photo`, [`sections`](#image-sections) and the [layout settings](#image-layout). Settings you leave out keep their value, so two people changing different settings at once both keep their change. The run's `style` holds the result; a run without one uses the Classic preset. |
+| style | Supply a `style` patch such as `{"accent":"#ff6a00","layout":"Rows"}`. The [image theme](#browser-api) accepts `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, `photo`, [`sections`](#image-sections), [team layout](#image-layout) and [timeline settings](#timeline-style). Omitted settings keep their value, so two people changing different settings both keep their changes. The run's `style` holds the result. A run without one uses the Classic preset. |
 | trainer | `key` from `catalog.trainerFields` and string `value`. Empty clears. IDs keep leading zeros. `image` accepts a portrait name or HTTP(S) URL. |
 | box | `name`, optional `style: {background,inheritFrom}` from the catalog. Include `boxId` to edit an existing box. On creation, optional `assign` moves a member by ID into the new box. |
 | partySize | `size` (integer 1–30). Supply `boxId` only when the change displaces Pokémon. See [Party size](#party-size). |
@@ -1000,7 +1040,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `themes()`, `setTheme(nameOrObject)` | Read the run's current style, presets and this browser's saved themes. Apply, for everyone on the run, a preset name, saved name or complete valid theme. Edit a copy of the current theme for custom colors, layout, fields and CSS. The built-in presets are Classic, Generations, League and Journey. For compatibility, v1 still accepts the retired names when no saved theme has that name. |
 | `saveTheme(name)`, `deleteTheme(name)` | Save or replace a browser-local theme, or delete it. Return a success boolean. |
 | `resultView(optionalSide)` | Read or set the [result view](#result-events). Returns `"team"` or `"timeline"`. Unknown sides throw an API error with status 400. |
-| `await timelinePng()` | Render the complete timeline to a PNG Blob. The team image and shared theme stay unchanged. |
+| `await timelinePng(theme?)` | Render the complete [styled timeline](#timeline-style) to a PNG Blob. Accepts a preset name, a saved theme name or a full theme. Defaults to the current style. The team image and shared theme stay unchanged. |
 | `await png(optionalTheme)` | Render the full image to a Blob with the editor renderer. The optional theme overrides this render only. Champs (in a box named Champs or styled as Champs), boxed and fallen Pokémon (in a dead box or with a recorded death) appear as one line of sprites under the team, capped per group so it fits. Each group is titled with its box’s name, or Champs, Boxed or Dead when it spans several; the `hidden` detail leaves a Pokémon out. |
 | `partner()` | The open run's [Soul Link](#soul-link) partner as `{run, name, online, pairs, prompts}`, live or last seen, or `null`. `run` holds the whole team, so a template can draw both side by side. |
 | `await linkInvite()`, `await linkJoin(secret)` | Owner only. Create a Soul Link invite, with its `url`, or link the open run to a partner's. |

@@ -2,6 +2,7 @@
 // Keep feature suites in one test process to limit concurrent browsers.
 import "./team-sync.mjs";
 import "./team-preview.mjs";
+import "./team-timeline.mjs";
 import "./team-menu.mjs";
 import "./team-upgrades.mjs";
 import "./team-library.mjs";

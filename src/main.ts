@@ -61,8 +61,15 @@ const viewport = navigation(find("#viewport"), {
   },
 });
 const edits = editHistory(() => client);
-const result = preview(find("#stage"), viewport.size);
-const style = stylePanel((run, theme) => result.draw(run, theme, links.duo(run)), edits.local, () => client);
+const result = preview(find("#stage"), viewport.size, (face) => style.showFace(face));
+const style = stylePanel((run, theme) => result.draw(run, theme, links.duo(run)), edits.local, () => client, result.flip);
+find("#style-timeline").onclick = () => {
+  panels.details.collapse(false);
+  find("#style-tab").click();
+  find("#details").scrollTop = 0;
+  find("#style-tab").focus({ preventScroll: true });
+  find("#style-face").scrollIntoView({ block: "nearest" });
+};
 
 const appearance = themeSettings(find<HTMLDialogElement>("#settings"));
 editorDialogs();

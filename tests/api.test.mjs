@@ -1007,6 +1007,42 @@ test("style commands patch the run's shared style, validate each setting and und
   assert.equal(undone.run.style.accent, "#ff6a00");
 });
 
+test("timeline appearance patches are discoverable, validated, and independent of the team and journal", async (t) => {
+  const { client, get, post, restart } = await fixture(t);
+  const { timeline, presets } = await client.catalog();
+  assert.deepEqual(timeline.layouts, ["Trail", "List", "Cards"]);
+  assert.deepEqual(timeline.densities, ["Compact", "Roomy"]);
+  assert.deepEqual(timeline.widths, [1080, 1440, 1920]);
+  assert.equal(timeline.defaults.timelineDensity, "Compact");
+  assert.equal(timeline.defaults.timelineBase, timeline.palettes.Night.timelineBase);
+  assert.equal(timeline.defaults.timelineLayout, presets[0].timelineLayout);
+  const path = "/runs/red/commands";
+  const team = await post(path, { action: "style", style: { css: ".name{color:navy}" }, revision: 0 });
+  const before = await client.journal("red");
+  const style = {
+    ...timeline.palettes.Paper, timelineDensity: "Roomy", timelineLayout: "Cards",
+    timelineWidth: 1920, timelineHeader: "Simple", timelineFont: "Book", timelineNotes: false,
+    timelineCss: ".event{padding:6px}",
+  };
+  const patch = { action: "style", revision: team.revision, style };
+  const updated = await post(path, patch, 200, "timeline");
+  assert.deepEqual(updated.run.style, { ...team.run.style, ...style });
+  await post(path, patch, 409);
+  await restart();
+  assert.equal((await post(path, patch, 200, "timeline")).status, "duplicate");
+  const revision = updated.revision;
+  for (const bad of [
+    { timelineLayout: "Rows" }, { timelineFont: "constructor" }, { timelineDensity: 1 },
+    { timelineWidth: "1080" }, { timelineWidth: 0 }, { timelineHeader: "custom" },
+    { timelineBase: "#000;}" }, { timelineAccent: "red" }, { timelineLoss: null },
+    { timelineCss: "a".repeat(timeline.maxCss + 1) },
+    ...Object.keys(timeline.parts).map((key) => ({ [key]: "false" })),
+  ]) await post(path, { action: "style", style: bad, revision }, 422);
+  const undone = await post(path, { action: "reverse", ref: updated.id, revision });
+  assert.deepEqual(undone.run.style, team.run.style);
+  assert.deepEqual(await get("/runs/red/journal"), before);
+});
+
 test("guided runs work over HTTP for games beyond Red", async (t) => {
   const { client, post } = await fixture(t);
   const { gameStarters, starters } = await client.catalog();

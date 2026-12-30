@@ -21,7 +21,7 @@ test("the image takes a size, a header color and a place for the trainer and rul
   await size.selectOption("1080x1920");
   assert.deepEqual((await image()).size, [1080, 1920]);
   await size.selectOption("");
-  const width = panel.getByLabel("Width");
+  const width = panel.getByLabel("Width", { exact: true });
   await width.fill("1200");
   await width.blur();
   assert.deepEqual((await image()).size, [1200, 1920]);

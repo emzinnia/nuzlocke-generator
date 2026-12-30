@@ -3,8 +3,13 @@ import type { Client } from "../sync.ts";
 import { colorPicker } from "../ui/color-picker.ts";
 import { cardControls } from "./fields.ts";
 import type { Run } from "../run.ts";
+import type { ResultFace } from "../result.ts";
 import { readPhoto } from "../pictures.ts";
 import { classic, fonts, isRetro, maxThemeCss, presets, readTheme, sections, type Section, type Theme } from "./theme.ts";
+import {
+  densities, headers, palettes, timelineDefaults, timelineParts, timelineStyle, timelineWidths,
+  type TimelineStyle,
+} from "./timeline-style.ts";
 import "./panel.css";
 
 type Saved = { name: string; theme: Theme };
@@ -23,14 +28,28 @@ export function stylePanel(
   draw: (run: Run, theme: Theme) => void,
   record: LocalEdit,
   client: () => Client | undefined,
+  flip: (face: ResultFace) => void,
 ) {
   const panel = document.getElementById("style-panel")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(s: string) => panel.querySelector<T>(s)!;
   get<HTMLTextAreaElement>("[name=css]").maxLength = maxThemeCss;
   const options = get<HTMLDivElement>("#style-options");
-  const fields = options.querySelectorAll<
+  const timeline = get<HTMLDivElement>("#timeline-options");
+  const sides = get("#style-face").querySelectorAll("button");
+  sides[0].onclick = () => flip("team");
+  sides[1].onclick = () => flip("timeline");
+  function showFace(face: ResultFace) {
+    const back = face === "timeline";
+    options.hidden = back;
+    timeline.hidden = !back;
+    sides[0].ariaPressed = String(!back);
+    sides[1].ariaPressed = String(back);
+    get("#reset-style").textContent = back ? "Reset timeline" : "Reset theme";
+  }
+  const syncTimeline = timelineControls(timeline, (patch) => apply({ ...theme, ...patch }));
+  const fields = panel.querySelectorAll<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
-  >("[name]");
+  >("#style-options [name], #timeline-options [name]");
   const font = get<HTMLSelectElement>("[name=font]");
   for (const name of Object.keys(fonts)) font.add(new Option(name));
   const syncCards = cardControls(panel, (fields, title, clearLine) =>
@@ -46,7 +65,7 @@ export function stylePanel(
   // Settings changed here and not yet sent. A slider sends once it rests.
   let pending: Partial<Theme> = {};
   let sendTimer = 0;
-  colorPicker(options, () => run);
+  colorPicker(panel, () => run);
   let editing = "";
   let timer = 0;
   let library = readLibrary();
@@ -91,7 +110,7 @@ export function stylePanel(
   preset.onchange = () => {
     customSize = false;
     const next = presets[preset.selectedIndex];
-    apply(isRetro(next) ? { ...next, photo: theme.photo } : next);
+    apply({ ...next, ...timelineStyle(theme), ...(isRetro(next) && { photo: theme.photo }) });
   };
   const file = get<HTMLInputElement>("#result-photo input");
   get("#pick-photo").onclick = () => file.click();
@@ -149,6 +168,7 @@ export function stylePanel(
     }
   }
   function status() {
+    syncTimeline(theme);
     syncCards(theme);
     syncLayout();
     for (const box of parts) box.checked = !!theme.sections?.includes(box.dataset.section as Section);
@@ -207,7 +227,9 @@ export function stylePanel(
     clearTimeout(timer);
     timer = window.setTimeout(() => draw(run, theme), field ? 75 : 0);
   }
-  get("#reset-style").onclick = () => apply(classic);
+  get("#reset-style").onclick = () => apply(timeline.hidden
+    ? { ...classic, ...timelineStyle(theme) }
+    : { ...theme, ...timelineDefaults });
   for (const field of fields) {
     field.oninput = () => {
       // A size is half typed until it's in range.
@@ -217,7 +239,7 @@ export function stylePanel(
           ? field.checked
           : field instanceof HTMLInputElement && ["range", "number"].includes(field.type)
             ? field.valueAsNumber
-            : field.value;
+            : field.name === "timelineWidth" ? Number(field.value) : field.value;
       apply({ ...theme, [field.name]: value }, field.name);
     };
     field.onchange = () => {
@@ -329,6 +351,7 @@ export function stylePanel(
   }
   return {
     show,
+    showFace,
     apply,
     saveTheme,
     removeTheme,
@@ -338,5 +361,47 @@ export function stylePanel(
     get current() {
       return theme;
     },
+  };
+}
+
+function timelineControls(root: HTMLElement, change: (patch: Partial<TimelineStyle>) => void) {
+  root.querySelector("textarea")!.maxLength = maxThemeCss;
+  const add = (name: string, choices: readonly (string | number)[], labels?: string[]) => {
+    const select = root.querySelector<HTMLSelectElement>("[name=" + name + "]")!;
+    choices.forEach((value, i) => select.add(new Option(labels?.[i] ?? String(value), String(value))));
+  };
+  add("timelineDensity", densities);
+  add("timelineFont", Object.keys(fonts));
+  add("timelineWidth", timelineWidths, timelineWidths.map((n) => n + " px"));
+  add("timelineHeader", headers, ["Automatic", "Title + badges", "None"]);
+  const choices = root.querySelectorAll<HTMLButtonElement>(".timeline-choices button");
+  for (const choice of choices)
+    choice.onclick = () => change({ timelineLayout: choice.value as TimelineStyle["timelineLayout"] });
+  const parts = root.querySelector("#timeline-parts")!;
+  for (const [name, text] of Object.entries(timelineParts)) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.name = name;
+    label.append(box, text);
+    parts.append(label);
+  }
+  const colors = root.querySelector("#timeline-palettes")!;
+  const swatches = Object.entries(palettes).map(([name, palette]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.style.setProperty("--base", palette.timelineBase);
+    button.style.setProperty("--stripes",
+      palette.timelineAccent + " 33%, " + palette.timelineWin + " 33% 67%, " + palette.timelineLoss + " 67%");
+    button.onclick = () => change(palette);
+    colors.append(button);
+    return { button, palette };
+  });
+  return (theme: Theme) => {
+    for (const choice of choices) choice.ariaPressed = String(choice.value === theme.timelineLayout);
+    for (const { button, palette } of swatches)
+      button.ariaPressed = String(Object.entries(palette).every(([key, color]) =>
+        theme[key as keyof typeof palette]?.toLowerCase() === color));
   };
 }

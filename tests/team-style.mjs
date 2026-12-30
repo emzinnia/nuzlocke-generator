@@ -63,8 +63,8 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
   await p.getByText("Offline", { exact: true }).waitFor();
   await p.locator("#style-tab").click();
   await p.locator("#style-panel [name=art]").selectOption("Sprites");
-  await p.locator("#style-panel summary").click();
-  await p.locator("#style-panel textarea").fill(`
+  await p.locator("#style-options summary").click();
+  await p.locator("#style-options textarea").fill(`
     #details, header { display:none }
     .result { background: #123456; }
     .pokemon[data-dex="017"][data-species="Pidgeotto"] {background: #ee8844; border:0}
@@ -98,7 +98,7 @@ test("Result CSS stays isolated and exports the same pixels offline after an evo
   assert.equal(matches, true);
   await p.locator("#style-tab").click();
   await p.locator("#reset-style").click();
-  assert.equal(await p.locator("#style-panel textarea").inputValue(), "");
+  assert.equal(await p.locator("#style-options textarea").inputValue(), "");
   assert.equal(await p.locator("#style-panel [name=art]").inputValue(), "Portraits");
 });
 
