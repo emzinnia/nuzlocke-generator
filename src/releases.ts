@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.151",
+    notes: [
+      "Black and White now put Cheren’s battle on Route 7 after Skyla, before you enter Twist Mountain.",
+    ],
+  },
+  {
     version: "2.0.0-beta.150",
     notes: [
       "Timeline images show your badges and battle notes without the automatic import message under each badge.",

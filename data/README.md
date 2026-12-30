@@ -26,6 +26,7 @@ Edit the catalogs here, not the archived `reference/` snapshot.
 - `generated/area-trainers.json` groups matching versions by space-separated game IDs. Each area contains `[name, [[species, level], …], optionalStarter]` rows. Ordinary trainers use their initial teams and normal levels. Keep separate opponents who share a class or party. The picker numbers repeated names within each area.
 - `node tools/trainers.mjs [trainer-cache.json]` also writes `generated/fight-areas.json`. Each game maps encounter areas to keys in its own `trainers.json`. This retains the location of a fight such as Misty’s even when the guide label has no location. Named fights supply the lists for Legends: Arceus and Legends: Z-A. Custom games and unlisted locations have no preset opponents.
 - `src/area-trainers.ts` combines both sources for the picker, guide and areas API. A selected opponent uses the existing side-fight log format. No lookups need a network connection.
+- In Black and White, [Cheren challenges you on Route 7](https://www.serebii.net/blackwhite/cheren.shtml) after Skyla, at the stairs to Twist Mountain. The guide keeps the original `Cheren · Twist Mountain` key for saves and battle data.
 
 ### Other importers
 

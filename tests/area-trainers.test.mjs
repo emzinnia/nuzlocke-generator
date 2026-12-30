@@ -36,11 +36,18 @@ test("each built-in game has local trainers with unique, loggable names and comp
 test("Unova routes follow the version and the selected part of an area", () => {
   assert.deepEqual(names("black", "Route 7"), [
     "Backpacker Terrance", "Youngster Mikey", "Youngster Parker", "Ace Trainer Elmer", "Backpacker Ruth",
-    "Pokémon Ranger Mary", "Pokémon Ranger Pedro", "Harlequin Pat", "Harlequin Ian",
+    "Pokémon Ranger Mary", "Pokémon Ranger Pedro", "Harlequin Pat", "Harlequin Ian", "Cheren",
   ]);
   assert.deepEqual(names("white", "Route 7"), names("black", "Route 7"));
+  for (const game of ["black", "white"]) {
+    const cheren = trainer(game, "Route 7", "Cheren", "Oshawott");
+    assert.equal(cheren.fight, "Cheren · Twist Mountain");
+    assert.deepEqual(cheren.team.at(-1), { species: "Servine", level: 35 });
+    assert.ok(!names(game, "Twist Mountain").includes("Cheren"));
+  }
   for (const game of ["black-2", "white-2"]) {
     const sequel = names(game, "Route 7");
+    assert.ok(!sequel.includes("Cheren"));
     assert.ok(sequel.includes("Pokémon Breeder Marcus") && !sequel.includes("Youngster Mikey"));
     assert.equal(names(game, "Route 4").includes("Policeman Braven"), game === "black-2");
     assert.equal(names(game, "Route 4").includes("Backpacker Clifford"), game === "white-2");

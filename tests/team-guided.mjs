@@ -132,6 +132,29 @@ test("Log fight fits a long trainer and a full team on a narrow screen and falls
   assert.ok(await p.locator("#opponent").evaluate((el) => el === document.activeElement && el.required));
 });
 
+test("Black advances from Skyla through Cheren to Twist Mountain", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  const step = p.locator("#stop");
+  await step.selectOption("Route 7");
+  await p.locator("#fight").click();
+  const cheren = p.locator("#area-trainer option[value=Cheren]");
+  assert.equal(await cheren.textContent(), "Cheren — Unfezant, Simipour, Liepard, Servine");
+  await p.locator("#event-dialog .close").click();
+  await step.selectOption("Skyla");
+  for (const next of ["Cheren · Twist Mountain", "Twist Mountain"]) {
+    await p.locator("#fight").click();
+    await p.locator("#event-dialog [type=submit]").click();
+    await synced(p);
+    assert.equal(await step.inputValue(), next);
+  }
+  await p.reload();
+  await synced(p);
+  assert.equal(await step.inputValue(), "Twist Mountain");
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.guide().next), "Twist Mountain");
+});
+
 test("Route 7 shows Boldore for the Emolga trade only, including offline", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));

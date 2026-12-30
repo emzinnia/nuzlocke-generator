@@ -58,6 +58,20 @@ test("Black and White place Bianca's Castelia battle after Burgh and before Rout
   }
 });
 
+test("Black and White put Cheren after Skyla and before the Twist Mountain encounter", () => {
+  for (const game of ["black", "white"]) {
+    const journey = journeyFor(game);
+    const skyla = win("Skyla"), cheren = win("Cheren · Twist Mountain");
+    const mountain = event({ kind: "miss", step: "Twist Mountain" });
+    assert.equal(progress(journey, [skyla]).next, cheren.step);
+    assert.equal(progress(journey, [skyla, cheren]).next, mountain.step);
+    assert.equal(progress(journey, [skyla, cheren, mountain]).next, "Icirrus City");
+    // Earlier runs can have the encounter logged before the fight.
+    assert.equal(progress(journey, [skyla, mountain, cheren]).next, "Icirrus City");
+    assert.ok(validEntry(cheren, game));
+  }
+});
+
 test("every game's journey covers its places and fights once", () => {
   for (const game of Object.keys(games)) {
     const journey = journeyFor(game);

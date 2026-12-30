@@ -378,7 +378,9 @@ async function indexFights(game, fights) {
   const rows = byArea[game] = {};
   for (const { label, location } of fights) {
     if (/^(Titan |Totem |Rogue |Ultra Necrozma)/.test(label)) continue;
-    const place = lookup[location] ?? location;
+    // Cheren stops you at the foot of the stairs. Saves still use the mountain as the fight key.
+    const outside = (game === "black" || game === "white") && label === "Cheren · Twist Mountain";
+    const place = outside ? "Route 7" : lookup[location] ?? location;
     const area = areas.find((name) => name === place ||
       (/ (Gym|Stadium)$/.test(place) && name.replace(/ (City|Town|Island)$/, "") === place.replace(/ (Gym|Stadium)$/, "")));
     if (area) (rows[area] ??= []).push(label);

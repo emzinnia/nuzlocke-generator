@@ -23,6 +23,10 @@ test("guide and areas agree on local opponents and logging one leaves the encoun
   assert.ok(!("trainers" in guide.steps.find((s) => s.step === "Starter")));
   const mikey = route.trainers.find((t) => t.name === "Youngster Mikey");
   assert.deepEqual(mikey.team, [{ species: "Dwebble", level: 30 }, { species: "Simisage", level: 30 }]);
+  const cheren = route.trainers.find((t) => t.name === "Cheren");
+  assert.equal(cheren.fight, "Cheren · Twist Mountain");
+  const skyla = guide.steps.findIndex((s) => s.step === "Skyla");
+  assert.deepEqual(guide.steps.slice(skyla + 1, skyla + 3).map((s) => s.step), [cheren.fight, "Twist Mountain"]);
   const entry = { kind: "win", step: route.step, opponent: mikey.name, deaths: [] };
   const { run: after } = await client.command(run, { action: "log", entry });
   assert.equal(after.journal.at(-1).opponent, mikey.name);
