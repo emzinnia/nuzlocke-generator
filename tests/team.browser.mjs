@@ -9,6 +9,7 @@ import "./team-library.mjs";
 import "./team-games.mjs";
 import "./team-creator.mjs";
 import "./team-rom.mjs";
+import "./team-randomize.mjs";
 import "./team-themes.mjs";
 import "./team-roster.mjs";
 import "./team-party-size.mjs";

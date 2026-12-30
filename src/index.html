@@ -959,9 +959,29 @@
     </template>
     <dialog id="run-form" aria-labelledby="run-action">
       <form>
-        <div class="bar"><h2 id="run-action"></h2></div>
+        <div class="bar">
+          <h2 id="run-action"></h2>
+          <button type="button" id="roll-options" aria-haspopup="dialog" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M2 7h5m6 0h9M2 17h9m6 0h5"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/>
+            </svg>
+            Options
+          </button>
+        </div>
         <div id="run-preview"></div>
         <button type="button" class="game-choice" id="chosen-game" aria-haspopup="dialog"></button>
+        <div id="rolled-game" hidden>
+          <span class="mascot"><img alt="" /></span>
+          <div aria-live="polite" aria-atomic="true"><strong></strong><small></small></div>
+          <button type="button" class="shuffle" id="reroll-game">Reroll game</button>
+        </div>
+        <div id="rolled-rules" hidden>
+          <div>
+            <h3>Rules</h3>
+            <button type="button" class="shuffle" id="reroll-rules">Reroll rules</button>
+          </div>
+          <ul aria-live="polite" aria-atomic="true"></ul>
+        </div>
         <label>Title<input id="run-title" maxlength="64" autocomplete="off" required /></label>
         <div id="run-stats-option"></div>
         <label hidden>Folder<select id="run-folder"></select></label>
@@ -976,6 +996,7 @@
         </fieldset>
         <p id="delete-message"></p>
         <div class="form-actions">
+          <button type="button" class="shuffle" id="reroll-both" hidden>Reroll both</button>
           <button id="cancel-run" type="button">Cancel</button>
           <button id="confirm-run" class="primary"></button>
         </div>
@@ -1036,6 +1057,7 @@
     <dialog id="game-picker" aria-labelledby="game-heading">
       <div class="bar">
         <h2 id="game-heading">Choose a game</h2>
+        <button id="randomize" class="shuffle" aria-haspopup="dialog" hidden>Randomize</button>
         <button id="new-custom-game" aria-haspopup="dialog">+ Custom game</button>
         <button class="close" id="close-games" aria-label="Close" data-tooltip></button>
       </div>
@@ -1123,6 +1145,35 @@
       <div class="form-actions">
         <button id="definition-export" type="button" disabled>Download JSON</button>
         <button id="definition-apply" type="button" class="primary" disabled>Use game</button>
+      </div>
+    </dialog>
+    <dialog id="randomize-options" aria-labelledby="randomize-heading">
+      <div class="bar">
+        <h2 id="randomize-heading">Randomize options</h2>
+        <button class="close" aria-label="Close" data-tooltip></button>
+      </div>
+      <div class="roll-sections" role="group" aria-label="Options">
+        <button aria-controls="roll-games" aria-pressed="true">Games</button>
+        <button aria-controls="roll-rules" aria-pressed="false">Rules</button>
+      </div>
+      <div id="roll-games">
+        <div class="roll-all">
+          <strong></strong>
+          <button id="roll-all">Select all</button>
+          <button id="roll-none">Clear</button>
+        </div>
+        <div id="roll-choices"></div>
+      </div>
+      <div id="roll-rules" hidden>
+        <label>Extra rules<select id="roll-count"></select></label>
+        <p>The first encounter and fainting rules stay on. Each rule marked Always takes one of the extra slots.</p>
+        <div id="roll-extras"></div>
+      </div>
+      <p role="status" id="roll-status"></p>
+      <div class="form-actions">
+        <button id="roll-reset">Reset</button>
+        <button id="roll-cancel">Cancel</button>
+        <button id="roll-apply" class="primary">Apply</button>
       </div>
     </dialog>
     <dialog id="custom-game" aria-labelledby="custom-game-heading">

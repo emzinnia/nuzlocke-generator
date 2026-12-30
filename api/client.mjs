@@ -3,6 +3,7 @@ const runs = "/runs";
 const run = runs + "/:id";
 const paths = {
   info: "/", docs: "/docs", client: "/client.js", catalog: "/catalog", typeChart: "/type-chart",
+  randomize: "/randomize",
   list: runs, create: runs, importRun: "/import", previewRun: "/import/preview", readV1: "/import/v1", readGameSave: "/import/game", get: run,
   stream: run + "/stream", controlStream: run + "/stream",
   exportRun: run + "/export", history: run + "/history",
@@ -20,7 +21,7 @@ const paths = {
   partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track", readLive: run + "/live",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["compareAttempts", "readTeamScreen", "previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["compareAttempts", "readTeamScreen", "previewGameDefinition", "create", "randomize", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -79,6 +80,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     typeChart: ({ gen = 9, game } = {}) => request(paths.typeChart + (game === undefined ? "?gen=" + gen : "?game=" + encodeURIComponent(game))),
     list: () => request(paths.list),
     get: (id) => request(path(paths.get, id)),
+    randomize: (options = {}) => request(paths.randomize, options),
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),
     // {action: "order", deathId, before} moves a standalone death before a journal entry, or to the end with null.
     // {action: "partySize", size, boxId?} moves any overflow to the named box in one edit.

@@ -1577,6 +1577,53 @@ test("the type chart is read for any generation over HTTP", async (t) => {
   await assert.rejects(client.typeChart({ gen: 12 }), (e) => e.status === 422);
 });
 
+test("randomize previews a valid create request without writing or rerolling on a retry", async (t) => {
+  const { client, post } = await fixture(t);
+  const before = await client.list();
+  const { randomizer } = await client.catalog();
+  assert.deepEqual(randomizer.core, ["first", "faint"]);
+  assert.ok(randomizer.defaults.games.includes("red"));
+  assert.ok(!randomizer.defaults.games.includes("radical-red"));
+  assert.ok(randomizer.unavailable.shiny.includes("red"));
+  const { setup: result, roll } = await client.randomize();
+  assert.ok(randomizer.defaults.games.includes(result.game));
+  assert.equal(result.rules.enabled.length + result.rules.notes.split("\n").filter(Boolean).length, 5);
+  const otherGame = await client.randomize({ previous: roll, reroll: "game" });
+  assert.notEqual(otherGame.setup.game, result.game);
+  assert.deepEqual(otherGame.setup.rules, result.rules);
+  const otherRules = await client.randomize({ previous: roll, reroll: "rules" });
+  assert.equal(otherRules.setup.game, result.game);
+  assert.notDeepEqual(otherRules.setup.rules, result.rules);
+  const { setup: preview } = await client.randomize({
+    games: ["red", "emerald"], count: 3, always: ["shiny", "caps", "uniqueTypes"], never: ["items"],
+  });
+  assert.deepEqual(preview, {
+    game: "emerald", guided: true,
+    rules: { enabled: ["first", "faint", "shiny", "caps"], notes: randomizer.extras.uniqueTypes },
+  });
+  await post("/randomize", { game: "red" }, 400);
+  for (const bad of [
+    { games: [] }, { games: ["yellow", "yellow"] }, { games: ["unknown"] }, { games: "red" },
+    { games: ["red"], always: ["shiny"] }, { count: -1 }, { count: 1.5 }, { count: "3" },
+    { count: 10 }, { count: 9, never: ["dupes"] }, { count: 0, always: ["dupes"] },
+    { always: ["dupes"], never: ["dupes"] }, { never: ["caps", "caps"] }, { always: null },
+    { never: ["faint"] }, { always: ["dupeChamps"] }, { always: ["toString"] },
+    { reroll: "game" }, { reroll: "trainer" }, { previous: { game: "red", extras: ["shiny", "caps", "set"] } },
+    { previous: roll, count: 1 }, { previous: roll, never: [roll.extras[0]] },
+  ]) await post("/randomize", bad, 422);
+  assert.deepEqual(await client.list(), before);
+  const key = crypto.randomUUID();
+  const { run } = await client.create(preview, key);
+  assert.deepEqual(run.rules, preview.rules);
+  assert.equal(run.members.length, 0);
+  assert.equal((await client.create(preview, key)).status, "duplicate");
+  assert.equal((await client.list()).length, before.length + 1);
+  assert.deepEqual(decodeSave(await client.exportRun(run.id)).rules, preview.rules);
+  const edit = { action: "rules", rules: { ...preview.rules, notes: "" } };
+  await client.command(run, edit);
+  await assert.rejects(client.command(run, edit), (error) => error.status === 409);
+});
+
 test("rules can be reworded and reset over HTTP", async (t) => {
   const { client } = await fixture(t);
   let { run } = await client.create({ title: "Rules" });

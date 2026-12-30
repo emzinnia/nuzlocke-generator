@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, previewRun, readUpdate } from "./src/api.ts";
+import { actions, streamActions, ApiError, command, convertGame, convertV1, importRun, newRun, object, previewRun, randomize, readUpdate } from "./src/api.ts";
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
@@ -240,6 +240,7 @@ export function apiMiddleware(
       return reply(res, compareAttempts(run(), owned(db, who), data));
     }
     if (path === "/game-definitions/preview") return reply(res, previewDefinition(data));
+    if (path === "/randomize") return reply(res, randomize(data));
     if (path === "/import/preview") return reply(res, previewRun(bytes));
     if (path === "/game-profile") return reply(res, previewGameProfile(data));
     if (path === "/import/v1") {

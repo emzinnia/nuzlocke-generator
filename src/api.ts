@@ -23,6 +23,7 @@ import { ApiError, object } from "./api-input.ts";
 import { bulkEdit, bulkRemoval } from "./api-bulk.ts";
 
 export { ApiError, object };
+export { randomize } from "./randomize.ts";
 
 export const streamActions = [
   "configure",

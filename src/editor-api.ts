@@ -7,7 +7,7 @@ import { runReport } from "./report/history.ts";
 import { compareAttempts, otherAttempts } from "./report/attempts.ts";
 import { gameProfile, previewGameProfile } from "./game-profiles/profile.ts";
 import { partyMembers } from "./utils/pokemon.ts";
-import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, previewRun, readUpdate } from "./api.ts";
+import { ApiError, command, convertGame, convertV1, importRun, newRun, object, parseGameSave, previewRun, randomize, readUpdate } from "./api.ts";
 import { controlOutput, readOutput, streamPreview, type Control } from "./stream-client.ts";
 import { invite, listShares, revoke, shareLink } from "./share-client.ts";
 import type { Role } from "./sync.ts";
@@ -215,6 +215,7 @@ export function editorApi({
       library.choose(id);
       return structuredClone(run());
     },
+    randomize,
     create: (input: unknown = {}) => apply(newRun(input)),
     command(input: unknown) {
       if (current().conflict) throw new ApiError("Resolve the pending conflict first.", 409);

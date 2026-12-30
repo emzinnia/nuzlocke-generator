@@ -23,6 +23,32 @@ console.log(next.next, next.nextBoss, next.cap);
 
 Pass the latest returned run to each `command(run, input, key?)`. The client supplies its revision. Methods `create(options, key?)`, `command` and `importRun(bytes, key?)` generate a unique key per call by default. Pass your own persisted key to retry after a network error. `NuzlockeError` exposes the HTTP `status` and `key` on server rejection. Other methods are `info()`, `catalog()`, `list()`, `get(id)`, `history(id, after?)`, `guide(id)`, `roster(id)`, `analysis(id, input)` and `exportRun(id)`. Files use `Uint8Array`.
 
+<a id="randomize"></a>**Randomize a Nuzlocke.** Call `api.randomize(options?)` or send a JSON object to `POST /randomize` to preview a game and rules without creating anything. The browser equivalent, `window.nuzlocke.v1.randomize(options?)`, works offline and returns synchronously.
+
+```js
+const { games, randomizer } = await api.catalog();
+const options = {
+  games: randomizer.defaults.games.filter(id => games[id].region === "Johto"),
+  count: 3, always: ["dupes"], never: ["items"],
+};
+const first = await api.randomize(options);
+const { roll, setup } = await api.randomize({ ...options, previous: first.roll, reroll: "rules" });
+console.log(games[roll.game].name, roll.extras.map(id => randomizer.extras[id]));
+const { run } = await api.create({ ...setup, title: "Lucky draw" });
+```
+
+The response is `{roll: {game, extras}, setup: {game, guided: true, rules}}`. Use `roll` to reroll, or pass `setup` to `create` with an optional title or starter. A retry of the same create request with the same idempotency key saves the selected result once. Only the resolved game and rules travel with the run. Game files stay unchanged.
+
+| Optional field | Meaning |
+| --- | --- |
+| `games` | Nonempty array of distinct catalog game IDs. Defaults to all built-in games except ROM hacks. Include a hack by ID or pass one game to fix it. |
+| `count` | Number of extras, including required ones. Integer from 0 to 9, default 3. The two core rules `first` and `faint` are separate. |
+| `always`, `never` | Disjoint arrays of unique extra IDs to require or exclude. Both default to empty. |
+| `previous` | A prior `roll` that fits these options. Avoids an immediate repeat when alternatives exist. |
+| `reroll` | `"both"` by default. With `previous`, choose `"game"` to keep the rules or `"rules"` to keep the game. A fixed choice stays unchanged. |
+
+`catalog().randomizer` provides `defaults`, `core`, `extras` (ID to label) and `unavailable` (extra ID to excluded game IDs). The draw picks uniformly among compatible games, then draws without replacement. The IDs `nicknames`, `dupes`, `shiny`, `caps`, `set` and `items` use `rules.enabled`. The house rules `uniqueTypes`, `noLegendaries` and `noMedicine` go in `rules.notes`, one per line. An unknown field or malformed object returns 400. Invalid IDs, duplicates, inconsistent counts, an invalid reroll or a pool without a compatible game return 422.
+
 <a id="save-previews"></a>**Preview a save.** Read a portable `.nuz` file without creating a run. The browser method runs entirely on the device.
 
 ```js
@@ -183,6 +209,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/rom-hack | [ROM hack support](#rom-hack-support) for this game and version, or `null`. |
 | GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
+| POST /randomize | [Preview a game and rules](#randomize) as `{roll, setup}`. Read-only. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
 | POST /import/game | Send a supported retail or ROM hack save as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/live | Preview a [live game frame](#live-game-sources) as JSON. No writes or network connections. |
@@ -1697,6 +1724,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | --- | --- |
 | `list()`, `get(id?)`, `open(id)` | List local runs, read a detached snapshot (default current), or switch the active run. |
 | `previewRun(bytes)` | [Preview a portable save](#save-previews) locally. Pass a `Uint8Array`. |
+| `randomize(options?)` | [Roll a game and rules](#randomize) on the device. Pass the returned `setup` to `create` to save it. |
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
 | `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |

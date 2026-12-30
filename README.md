@@ -14,6 +14,14 @@ Click the centered run title to open the library. Click the link beside the Pok�
 
 Choose one of the game’s starters, or start empty and pick later in **Timeline**. Existing rosters stay intact.
 
+### Randomize a Nuzlocke
+
+Choose **New Nuzlocke → Randomize** to preview a game and rules together. Search for a region, mascot or game, or choose a generation first to narrow the draw. For example, search for **Johto** to roll among games set there. The default draw includes all 41 original games. To include ROM hacks, pick individual modes in **Options → Games** or search for a hack by name before rolling.
+
+Every roll starts with the first encounter per area and retirement on fainting. **Options → Rules** lets you change the number of extra rules (three by default). Mark a rule **Always** to reserve one of those spots, **Never** to exclude it, or **Random** to leave it up to chance. The picker skips incompatible combinations, such as extra shiny catches in Gen I.
+
+Reroll the game, the rules or both. You can still name the run, pick a folder and choose a starter. **Create** saves what you see, including any house rules as editable rows under **Game**. Canceling leaves your runs untouched. Randomize sets up the tracker and leaves game files alone.
+
 ### Folders
 
 Open the run title and select the folder with a plus to create a folder. Choose **Move** on a run to file it, create a folder with it, or return it to the main list with **No folder**. Inside a folder, use the back arrow to see the main list. New runs and copies default to the open folder. If folders exist, you can also pick one when creating, copying or importing a run.

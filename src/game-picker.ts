@@ -132,6 +132,8 @@ export function gamePicker(
 
   // A new run can start from a save instead. It says whether the file could be read.
   const saves = dialog.querySelector<HTMLElement>("#start-from-save")!;
+  const randomize = dialog.querySelector<HTMLButtonElement>("#randomize")!;
+  let pool: Game[] = [];
   const file = saves.querySelector("input")!;
   let upload: ((file: File) => Promise<boolean>) | undefined;
   let reading = false;
@@ -205,6 +207,12 @@ export function gamePicker(
         (value) => searchKey(value).includes(query),
       );
     });
+    // Narrow a roll with the same search and generation filter as a manual pick.
+    // Hacks are opt-in unless the search is specifically for one.
+    const matching = filtered.filter((choice) => !choice.customGame).map((choice) => choice.game);
+    pool = matching.filter((id) => !hackOf(id));
+    if (!pool.length) pool = matching;
+    randomize.disabled = !pool.length;
     const alphabetical = sort.value === "name" || sort.value === "reverse";
     if (alphabetical) {
       const direction = sort.value === "name" ? 1 : -1;
@@ -299,11 +307,19 @@ export function gamePicker(
     else buttons[next]?.focus();
   };
 
-  return (game: GameChoice | undefined, onSelect: (choice: GameChoice) => void, onFile?: (file: File) => Promise<boolean>) => {
+  return (
+    game: GameChoice | undefined,
+    onSelect: (choice: GameChoice) => void,
+    start?: { upload: (file: File) => Promise<boolean>; randomize: (pool: Game[]) => void },
+  ) => {
     current = game;
     select = onSelect;
-    upload = onFile;
-    saves.hidden = !onFile;
+    upload = start?.upload;
+    saves.hidden = randomize.hidden = !start;
+    randomize.onclick = () => {
+      dialog.close();
+      start?.randomize(pool);
+    };
     over(false);
     sort.value = "first";
     reset();

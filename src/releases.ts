@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.188",
+    notes: [
+      "Choose Randomize when you start a Nuzlocke to roll a game and a set of rules. Reroll either one or both before you create the run.",
+      "In Options, pick which games and generations to include, how many extra rules to draw and which ones to always use or skip.",
+    ],
+  },
+  {
     version: "2.0.0-beta.187",
     notes: [
       "Chrome no longer offers saved addresses when you search for a game, region or Pokémon.",

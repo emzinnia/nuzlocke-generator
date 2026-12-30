@@ -2,6 +2,7 @@ import "./v1-import.css";
 import "./game-save.css";
 import { savePreview } from "./save-preview.ts";
 import { hasHiddenStats, showHiddenStats, statsOption } from "./hidden-stats.ts";
+import { prepareIcon } from "./bench-icons.ts";
 import type { Host } from "./v1-import.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
@@ -13,8 +14,10 @@ import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
-import { games, isGame, hackOf, sameGame, gameName, gameTitle, type GameChoice } from "./games.ts";
+import { games, isGame, hackOf, sameGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
+import { randomRun } from "./random-run.ts";
+import type { Rules } from "./rulesets.ts";
 import { type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
 import { createRun, validTitle, validChange } from "./library.ts";
@@ -37,6 +40,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   );
   const gameButton = get("#game-version");
   const chosen = get("#chosen-game");
+  const random = randomRun();
   let views: Map<string, View>;
   let active = sessionStorage.getItem(key) || localStorage.getItem(key) || "red";
   let linked = new URLSearchParams(location.hash.slice(1)).get("run");
@@ -218,15 +222,16 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   }
 
   const starters = get("#starters");
-  function starterChoices(choice: GameChoice) {
+  function starterChoices(choice: GameChoice, randomized: boolean) {
     const { game } = choice;
     starters.toggleAttribute("data-names", !!choice.customGame?.definition);
     get("#starter-field legend").textContent = hackOf(game)?.starterPair
       ? "Start with Plusle and Minun · choose a lead (optional)"
       : "First Pokémon (optional)";
     const selectedId = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
+    const choices = journeyFor(choice).starters;
     starters.replaceChildren();
-    for (const species of journeyFor(choice).starters) {
+    for (const species of choices) {
       const id = species.toLowerCase();
       const button = document.createElement("button");
       button.type = "button";
@@ -234,8 +239,10 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       button.ariaLabel = species;
       button.value = id;
       button.ariaPressed = String(selectedId === id);
-      button.append(sprite(splitForm(species).species));
-      if (choice.customGame?.definition) button.append(species);
+      const image = sprite(splitForm(species).species);
+      if (randomized) void prepareIcon(image.src, false, 30).then(({ src }) => { image.src = src; });
+      button.append(image);
+      if (choice.customGame?.definition || (randomized && choices.length <= 3)) button.append(species);
       button.onclick = () => {
         const selected = button.ariaPressed !== "true";
         for (const option of starters.children)
@@ -301,6 +308,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     mode: "new" | "next" | "rename" | "copy" | "delete" | "import",
     run?: Run,
     choice: GameChoice = run ?? { game: "red" },
+    pool?: Game[],
   ) {
     if (!views) return;
     const deleting = mode === "delete";
@@ -309,30 +317,24 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     const verb = { new: "New", next: "Next", rename: "Rename", copy: "Copy", delete: "Delete", import: "Import" }[
       mode
     ];
-    get("#run-action").textContent = verb + " Nuzlocke" + (deleting ? "?" : "");
+    get("#run-action").textContent = pool ? "Randomize a Nuzlocke" : verb + " Nuzlocke" + (deleting ? "?" : "");
+    form.toggleAttribute("data-random", !!pool);
     get<HTMLElement>("#run-preview").replaceChildren(...(mode === "import" ? [savePreview(run!)] : []));
     const option = get("#run-stats-option");
     option.replaceChildren();
     const stats = mode === "import" && run?.members.some(hasHiddenStats) && statsOption(option, games[run.game].gen);
-    chosen.hidden = !starting;
+    chosen.hidden = !starting || !!pool;
     get("#champs-field").hidden = !next;
     if (next) champChoices(run!);
-    const updateGame = () => {
-      showGame(chosen, choice);
+    const updateGame = (picked: GameChoice) => {
+      if (!title.value.trim() || title.value === gameTitle(choice.game, choice.customGame))
+        title.value = gameTitle(picked.game, picked.customGame);
+      choice = picked;
+      if (!pool) showGame(chosen, choice);
       get("#starter-field").hidden = !isGuided(choice);
-      if (isGuided(choice)) starterChoices(choice);
+      if (isGuided(choice)) starterChoices(choice, !!pool);
       else starters.replaceChildren();
     };
-    if (starting) {
-      updateGame();
-      chosen.onclick = () =>
-        pickGame(choice, (picked) => {
-          if (!title.value.trim() || title.value === gameTitle(choice.game, choice.customGame))
-            title.value = gameTitle(picked.game, picked.customGame);
-          choice = picked;
-          updateGame();
-        });
-    }
     const creating = starting || mode === "copy" || mode === "import";
     runFolder.parentElement!.hidden = !creating || !folders.all.length;
     panel.choices(
@@ -352,6 +354,15 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       title.value = cut(title.value, 53) + " (imported)";
     title.setCustomValidity("");
     title.oninput = () => title.setCustomValidity("");
+    let rules: Rules | undefined;
+    random(pool, (game, rolled) => {
+      if (!rules || game !== choice.game) updateGame({ game });
+      rules = rolled;
+    });
+    if (starting && !pool) {
+      updateGame(choice);
+      chosen.onclick = () => pickGame(choice, updateGame);
+    }
     if (!starting) get("#starter-field").hidden = true;
     for (const option of starters.children) option.ariaPressed = "false";
     get("#delete-message").hidden = !deleting;
@@ -389,6 +400,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
               title: name,
               game,
               customGame,
+              rules,
               starter: starter?.ariaLabel,
               guided: isGuided(choice) ? true : undefined,
             });
@@ -435,8 +447,8 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     };
     form.showModal();
     if (deleting) get("#cancel-run").focus();
-    else title.select();
-    if (mode === "import") form.scrollTop = 0;
+    else if (!pool) title.select();
+    if (pool || mode === "import") form.scrollTop = 0;
   }
 
   function dismissMenu() {
@@ -464,7 +476,10 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     get("#create-run").onclick =
       () => {
         dismissMenu();
-        pickGame(undefined, (game) => edit("new", undefined, game), (source) => openSave(source, true));
+        pickGame(undefined, (game) => edit("new", undefined, game), {
+          upload: (source) => openSave(source, true),
+          randomize: (games) => edit("new", undefined, undefined, games),
+        });
       };
   function startNext() {
     const run = views?.get(active)?.run;
