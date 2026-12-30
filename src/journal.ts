@@ -21,7 +21,7 @@ export function summary(e: Entry, run: Run) {
     .join("\n");
   if (e.kind === "death") return fallen!;
   return [
-    (e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
+    (e.wipe ? "Wipe" : e.kind === "win" ? "Won" : "Lost") + (e.opponent ? " · " + e.opponent : ""),
     badge && awardName(badge),
     fallen,
     e.note,

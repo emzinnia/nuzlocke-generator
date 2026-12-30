@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.164",
+    notes: [
+      "Record a win, loss or wipe when reviewing your game. Add the opponent, a note and the party you used, then confirm only the deaths that count. One Undo reverses the whole update.",
+      "Live tracking saves the team when a single badge appears and the same Pokémon are still in the party. A wipe can wait for review even after the game heals your team.",
+    ],
+  },
+  {
     version: "2.0.0-beta.163",
     notes: [
       "Choose whether to show IVs, EVs and friendship when you import or watch a save. They’re on by default. You can change this anytime in Settings without importing again.",

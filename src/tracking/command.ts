@@ -1,10 +1,47 @@
 import { ApiError, object } from "../api-input.ts";
 import { isDead } from "../box.ts";
-import { validCause, type Entry } from "../journey.ts";
+import { isGuided, journeyFor, validCause, validEntry, withBattleTeam, type Entry } from "../journey.ts";
 import { deathFor, locationOf, type Run } from "../run.ts";
-import { trackingBase, valuesBase, type Update, type UpdateParts } from "../update.ts";
+import { applyUpdate, trackingBase, validUpdate, valuesBase, type Update, type UpdateParts } from "../update.ts";
 
 export type Loss = { member: string; cause?: string; step?: string };
+export type Battle = { result: "win" | "loss" | "wipe"; step: string; opponent?: string; note?: string; team?: boolean };
+
+// Attach the reviewed party before moving any confirmed deaths. The player
+// can decline a snapshot, for example after rearranging the team in a PC.
+function battleResult(run: Run, update: Update, data: unknown) {
+  object(data, ["result", "step", "opponent", "note", "team"]);
+  const { result, step, opponent, note, team } = data as Battle;
+  if (!isGuided(run) || !["win", "loss", "wipe"].includes(result) || typeof step !== "string" ||
+      (team !== undefined && typeof team !== "boolean"))
+    throw new ApiError("Choose a result and a battle in this guide.", 422);
+  const battle: Entry = {
+    id: crypto.randomUUID(), kind: result === "win" ? "win" : "loss", step, deaths: [],
+    ...(opponent !== undefined && { opponent }), ...(note !== undefined && { note }),
+    ...(result === "wipe" && { wipe: true }),
+  };
+  if (!validEntry(battle, run.game)) throw new ApiError("Check the battle, opponent and note.", 422);
+  const group = journeyFor(run.game).groupOf.get(step) ?? [step];
+  const same = (e: Entry) => !opponent && !e.opponent && e.kind === "win" && group.includes(e.step);
+  const win = update.entries?.find(same);
+  if (win && (battle.kind !== "win" || win.step !== step))
+    throw new ApiError("This update already reports a different result for that battle.", 409);
+  if (battle.kind === "win" && run.journal?.some(same)) throw new ApiError("You already recorded this win.", 409);
+  if (win?.team && team === false) delete win.team;
+  if (team !== false && !win?.team) {
+    const changed = [update.members, update.added, update.entries, update.boxes, update.trainer, update.teams].some((items) => items?.length);
+    if (changed && !validUpdate(update)) throw new ApiError("Check the proposed changes.", 422);
+    const roster = changed ? applyUpdate(run, update) : run;
+    const snapshot = withBattleTeam(roster, battle).team;
+    if (snapshot) (win ?? battle).team = snapshot;
+  }
+  if (win) {
+    if (note !== undefined) win.note = note;
+    return win;
+  }
+  (update.entries ??= []).push(battle);
+  return battle;
+}
 
 // A checked death always moves its Pokémon and writes a journal entry in the same edit.
 // The plan for a save is neutral until the player makes that choice.
@@ -16,6 +53,7 @@ export function trackedEdit(run: Run, id: string, input: Record<string, unknown>
   const update: Update = { action: "update", id, runId: run.id, tracking: input.base, ...structuredClone(parts) };
   if (update.entries?.some((e) => e.kind === "death" || (e.deaths !== undefined && (!Array.isArray(e.deaths) || e.deaths.length)) || e.causes))
     throw new ApiError("Send losses in deaths.", 422);
+  const result = input.battle !== undefined ? battleResult(run, update, input.battle) : undefined;
   const seen = new Set<string>();
   for (const loss of deaths) {
     object(loss, ["member", "cause", "step"]);
@@ -51,6 +89,8 @@ export function trackedEdit(run: Run, id: string, input: Record<string, unknown>
       const battle = update.entries?.find((e) => e.step === step && (e.kind === "win" || e.kind === "loss"));
       if (!battle) throw new ApiError("Choose a battle in this update.", 422);
       entry = battle;
+    } else if (result) {
+      entry = result;
     } else {
       entry = { id: crypto.randomUUID(), kind: "death", step: "Dead", deaths: [] };
       (update.entries ??= []).push(entry);

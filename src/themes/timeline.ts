@@ -117,10 +117,10 @@ async function timelineDocument(run: Run) {
           ${art ? `<img class="trainer" alt="" src="${xml(art.portrait)}"/>` : marks[e.kind]}
         </div>
         <div class="opponent">
-          <div class="lead"><b>${labels[e.kind]}</b><strong>${xml(title)}</strong></div>
+          <div class="lead"><b>${e.wipe ? "Wipe" : labels[e.kind]}</b><strong>${xml(title)}</strong></div>
           ${detail ? `<div class="facts">${xml(detail)}</div>` : ""}
         </div>
-        ${team.length ? `<div class="winners" role="group" aria-label="Winning team">${team.join("")}</div>` : ""}
+        ${team.length ? `<div class="winners" role="group" aria-label="${e.kind === "win" ? "Winning team" : "Battle team"}">${team.join("")}</div>` : ""}
       </div>
       ${t.timelineNotes && e.note ? `<div class="comment">${xml(e.note)}</div>` : ""}
       ${losses.join("")}

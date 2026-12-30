@@ -182,3 +182,23 @@
 .tracking-fallen img { filter: grayscale(1); opacity: .72; }
 .tracking-memorial { color: var(--danger); font-weight: 650; font-size: 11px; display: block; }
 #tracking-status, #connect-game { overflow-wrap: anywhere; min-height: var(--control-height); height: auto; }
+
+.tracking-battle {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.tracking-battle summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.tracking-battle > label, .tracking-battle-fields:not([hidden]) { margin-top: 10px; }
+.tracking-battle-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: end;
+  gap: 10px;
+}
+.tracking-battle-fields > :nth-child(n+3) { grid-column: 1 / -1; }
+.tracking-battle .tracking-field { min-width: 0; }
+.tracking-battle .tracking-field[hidden] { display: none; }
+@media (max-width: 480px) {
+  .tracking-battle-fields:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}

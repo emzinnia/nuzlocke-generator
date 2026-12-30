@@ -27,7 +27,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 17;
+export const schema = 18;
 // Schemas through 16 fit six positions and all 250 boxes in one byte.
 // Schema 17 uses a 16-bit location, leaving the first 30 places for the party.
 export const maxBoxes = 250;
@@ -190,10 +190,13 @@ const strictElsewhere = (save: Save) => !!save.strict && save.game !== "red";
 // Readers up to version 14 refuse a trainer with these, and reworded rules.
 const newest = (save: Save) => !!save.rules?.wording || !!save.trainer && (["stats", "levelCap", "areas", "hiddenAreas", "checkpoints", "pictures", "types", "moveTypes"] as const).some((key) => save.trainer![key]);
 const hasTeams = (save: Save) => !!save.journal?.some((e) => e.team);
+// Earlier readers accept a party snapshot only for a guide victory.
+const battleDetails = (save: Save) => !!save.journal?.some((e) => e.wipe || (e.team && (e.kind === "loss" || e.opponent)));
 // A past win or wipe can outlive a change back to the standard six.
 const wide = (save: Save) => save.partySize !== undefined ||
   !!save.journal?.some((e) => (e.team?.length ?? 0) > partySize || (e.deaths?.length ?? 0) > partySize);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (battleDetails(save)) return 18;
   if (wide(save)) return 17;
   if (hasTeams(save)) return 16;
   if (newest(save)) return 15;
@@ -218,7 +221,7 @@ export function encodeSave(save: Save) {
   const strings = [save.title];
   if (save.game !== undefined) strings.push(save.game);
   const boxes = new Map<string, number>();
-  const offsetBox = wide(save) ? maxPartySize : partySize;
+  const offsetBox = wide(save) || battleDetails(save) ? maxPartySize : partySize;
   save.boxes?.forEach(({ id, name }, index) => {
     strings.push(id, name);
     boxes.set(id, index + offsetBox);
@@ -343,7 +346,8 @@ export function decodeSave(bytes: Uint8Array): Save {
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 17) === wide(save));
+  requireValid((version === 18) === battleDetails(save));
+  requireValid(version >= 18 || (version === 17) === wide(save));
   requireValid(version >= 17 || (version === 16) === hasTeams(save));
   requireValid(version >= 16 || (version === 15) === newest(save));
   requireValid(version >= 15 || (version === 14) === strictElsewhere(save));

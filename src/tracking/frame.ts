@@ -1,7 +1,7 @@
 import { ApiError, object } from "../api-input.ts";
 import { familyRoot } from "../evolutions.ts";
 import { gameName, type Game } from "../games.ts";
-import { encounterStep, isGuided, journeyFor, progress, splitForm, validCause, type Entry } from "../journey.ts";
+import { encounterStep, isGuided, journeyFor, progress, splitForm, validCause, withBattleTeam, type Entry } from "../journey.ts";
 import type { Create } from "../library.ts";
 import { validDetail, type Details } from "../profile.ts";
 import type { Run } from "../run.ts";
@@ -81,7 +81,8 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     const { key, species, level, hp, maxHp } = m;
     const before = old.get(key);
     const dropped = hp === 0 && before?.hp !== undefined && before.hp > 0 && familyRoot(before.species) === familyRoot(species);
-    const reason = m.dead ? "Death reported by the game tracker" : dropped ? "Fainted · " + before!.hp + " → 0 HP" : hp === 0 ? "Observed at 0 HP" : undefined;
+    const reason = m.dead ? "Death reported by the game tracker" : dropped ? "Fainted · " + before!.hp + " → 0 HP" :
+      hp === 0 ? "Observed at 0 HP" : frame.wipe && i < frame.party.length ? "Wipe reported · check this Pokémon" : undefined;
     signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause });
     const details: Details = {
       ...(m.area && { met: m.area }), ...(m.metLevel && { metLevel: String(m.metLevel) }),
@@ -100,9 +101,17 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
       const step = Object.keys(journey.encounters).find((s) => s !== "Starter" && searchKey(s) === searchKey(name));
       if (step) journal.push({ id: crypto.randomUUID(), kind: "miss", step });
     }
+    const before = previous?.badges;
+    // A single new flag with the same party on both sides can identify a win.
+    // Counts, first reads, reconnects and multiple awards can't tell us who fought.
+    const observed = Array.isArray(before) && Array.isArray(badges) && badges.length === before.length + 1 &&
+      before.every((n) => badges.includes(n)) && !previous?.wipe && !frame.wipe &&
+      old.size === frame.party.length && frame.party.every((m) => old.get(m.key)?.species === m.species)
+      ? badges.find((n) => !before.includes(n)) : undefined;
     if (badges !== undefined) awards.forEach(({ earned, step }, i) => {
-      if (!earned && (Array.isArray(badges) ? badges.includes(i + 1) : i < badges))
-        journal.push({ id: crypto.randomUUID(), kind: "win", step, deaths: [] });
+      if (earned || !(Array.isArray(badges) ? badges.includes(i + 1) : i < badges)) return;
+      const win: Entry = { id: crypto.randomUUID(), kind: "win", step, deaths: [] };
+      journal.push(observed === i + 1 ? withBattleTeam({ members }, win) : win);
     });
   }
   const change: Create = {

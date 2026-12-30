@@ -125,3 +125,64 @@ test("souldew’s event stream accepts split UTF-8 and CRLF without treating one
   await streamEvents(stream, (event, data) => events.push([event, data.label]));
   assert.deepEqual(events, [["state", "Pokémon"]]);
 });
+
+test("only one newly observed badge with a stable party identifies a battle team", () => {
+  const { t, view } = live();
+  const opening = t.push({ ...frame, badges: [1] }).pending;
+  t.apply(opening.id);
+  const first = view.run.journal.find((e) => e.kind === "win");
+  assert.equal(first.team, undefined);
+  const second = t.push({ ...frame, badges: [1, 2], party: [pip, starter] });
+  assert.equal(second.pending, undefined);
+  const win = view.run.journal.find((e) => e.step === "Lenora");
+  assert.deepEqual(win.team.map((m) => [m.species, m.member]), [pip, starter].map((m) =>
+    [m.species, view.run.members.find((x) => x.species === m.species).id]));
+  assert.equal(new DataView(encodeSave(view.run).buffer).getUint16(4, true), 16);
+  for (const extra of [{ badges: 3 }, { badges: [1, 2, 3, 4] }, { badges: [1, 2, 3], party: [pip] }]) {
+    const { command } = readLive(view.run, { previous: { ...frame, badges: [1, 2] }, frame: { ...frame, ...extra } });
+    assert.ok(command.entries?.some((e) => e.kind === "win"));
+    assert.ok(command.entries.every((e) => !e.team));
+  }
+});
+
+test("a wipe after healing is always reviewed and only the chosen deaths are part of its loss", () => {
+  const { t, view } = live({ deaths: "automatic" });
+  t.apply(t.push(frame).pending.id);
+  const p = t.push({ ...frame, opponent: "Lenora", wipe: true }).pending;
+  assert.deepEqual(p.candidates.map((c) => c.confirmed), [false, false]);
+  assert.equal(view.run.journal.filter((e) => e.kind === "loss").length, 0);
+  const id = p.party[1].member;
+  const battle = { result: "wipe", step: "Lenora", note: "Retaliate after Herdier" };
+  t.apply(p.id, [{ member: id, cause: "Watchog" }], battle);
+  const e = view.run.journal.at(-1);
+  assert.equal(e.kind, "loss");
+  assert.equal(e.wipe, true);
+  assert.equal(e.note, battle.note);
+  assert.deepEqual(e.deaths, [id]);
+  assert.deepEqual(e.causes, { [id]: "Watchog" });
+  assert.deepEqual(e.team.map((m) => m.member), p.party.map((m) => m.member));
+  assert.equal(view.run.members.filter((m) => m.slot).length, 1);
+  const file = encodeSave(view.run);
+  assert.equal(new DataView(file.buffer).getUint16(4, true), 18);
+  assert.deepEqual(decodeSave(file).journal.at(-1), e);
+  assert.equal(t.push({ ...frame, opponent: "Lenora", wipe: true }).pending, undefined);
+});
+
+test("battle edits combine with a matching win and reject unrelated guide stops or duplicate wins", () => {
+  const { t, view } = live();
+  const p = t.push({ ...frame, badges: [2] }).pending;
+  for (const invalid of [{ result: "wipe", step: "Lenora" }, { result: "win", step: "Route 3" }, { result: "?", step: "Lenora" },
+    { result: "loss", step: "Missing", opponent: "Extra" }, { result: "loss", step: "Route 3", team: 1 }])
+    assert.throws(() => t.apply(p.id, [], invalid));
+  t.apply(p.id, [], { result: "win", step: "Lenora", note: "Safe switch" });
+  assert.equal(view.run.journal.filter((e) => e.step === "Lenora").length, 1);
+  assert.equal(view.run.journal.at(-1).team.length, 2);
+  const { command: edit } = readLive(view.run, { frame });
+  assert.throws(() => command(view.run, { ...edit, battle: { result: "win", step: "Lenora" } }));
+  const extra = changedRun(view.run, command(view.run, { ...edit,
+    battle: { result: "loss", opponent: "Rival", step: "Route 3", team: false } }));
+  assert.equal(extra.journal.at(-1).team, undefined);
+  assert.equal(extra.journal.at(-1).opponent, "Rival");
+  assert.equal(extra.journal.at(-1).wipe, undefined);
+  assert.equal(new DataView(encodeSave(extra).buffer).getUint16(4, true), 16);
+});

@@ -659,7 +659,7 @@ if (result.hasChanges || confirmed.length) {
 
 `POST /runs/:id/track` accepts an octet stream and optional JSON `boxes` query with the same destinations as `/save`. The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. A [Gym team](#game-saves) requires both the badge and a save inside that Gym. The watcher never counts a missing Pokémon as dead or revives a fallen team member.
 
-Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
+Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss belongs to the optional `battle` or stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
 
 ### Watch a save in this tab
 
@@ -729,6 +729,23 @@ if (review.hasChanges && !review.candidates.length && !review.warnings.length) {
 - A frame requires the complete nonempty `party` in slot order, up to this run's party size. Optional fields are `game` (run game ID), `bench` (up to 1,024 known boxed Pokémon), `location`, `opponent`, `badges` (count or array of one-based badge positions), `time` (hours:minutes with optional seconds), `wipe` (boolean) and `missed` (area names).
 - Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
 - Bad input returns 400 or 422. A different source, a paused connection or a pending review can block an operation with 409. An offline client can push its own frames. External connections require a running source. Reading a frame never contacts a URL from its data.
+
+### Review a battle
+
+A `track` command for a guided run accepts `battle: { result, step, opponent?, note?, team? }`. Use `"win"`, `"loss"` or `"wipe"` for the result. Use a guide fight for `step`, or a guide location with an `opponent` (1–60 characters) for an extra fight. A note is 1–240 characters. By default, the command takes a snapshot of the reviewed party before applying the deaths. Set `team: false` to omit it. A matching proposed win takes the note and team in place. A previously logged guide win or conflicting badge returns 409. Unknown fields return 400 and invalid results or guide choices return 422. As with every `track` request, use the original run revision, review base and a single idempotency key.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+const p = t.state().pending;
+// In Black, after verifying that this was a loss to Lenora
+const battle = { result: "wipe", step: "Lenora", note: "Last stand", team: true };
+const deaths = p.candidates.filter(c => c.name === "Pip").map(({ member }) => ({ member, cause: "Retaliate" }));
+t.apply(p.id, deaths, battle);
+// Equivalent for a preview from api.readLive or api.readTrackedSave
+// await api.command(run, { ...preview.command, deaths, battle });
+```
+
+A wipe appears in `journal` as `kind: "loss", wipe: true`. Unchecked Pokémon stay alive. Reported wipes can supply unconfirmed candidates even after healing. Manual death mode leaves the list empty. A single newly earned badge flag with a consistent live party can supply a team automatically. A badge count cannot. The browser can reopen the current party for a battle review with `await t.refresh()`. Portable files with wipe flags or teams on extra fights or losses use [schema 18](save-format.md).
 
 ### Local mGBA reader
 

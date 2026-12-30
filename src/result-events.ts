@@ -15,6 +15,7 @@ export type ResultEvent = {
   opponent?: string;
   badge?: string;
   team?: Entry["team"];
+  wipe?: true;
   battleId?: string;
   note?: string;
   cause?: string;
@@ -91,7 +92,8 @@ export function resultEvents(run: Run) {
         const member = members.get(id);
         return !member || visible(member);
       });
-      if (!casualty && !(guide && majorFight(guide, e.opponent ?? step))) {
+      const trackedTeam = e.team && (e.opponent || kind === "loss");
+      if (!e.wipe && !trackedTeam && !casualty && !(guide && majorFight(guide, e.opponent ?? step))) {
         if (note) events.push({ kind: "note", step, note, opponent: e.opponent });
         continue;
       }
@@ -102,7 +104,7 @@ export function resultEvents(run: Run) {
       });
       const imported = badge && (note === badgeNotes.game || note === badgeNotes.v1);
       events.push({ kind, step, note: imported ? undefined : note, opponent: e.opponent, badge, battleId: e.id,
-        ...(team?.length && { team }) });
+        ...(e.wipe && { wipe: true }), ...(team?.length && { team }) });
     } else if (kind !== "death") {
       events.push({ kind, step, note });
     }

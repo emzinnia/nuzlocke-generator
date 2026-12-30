@@ -1,4 +1,5 @@
 import { liveSummary, methodPicker } from "./live-panel.ts";
+import { battlePanel } from "./battle-panel.ts";
 import { games, hackOf } from "../games.ts";
 import { showHiddenStats, statNames } from "../hidden-stats.ts";
 import { changePreview } from "../game-save-preview.ts";
@@ -147,9 +148,22 @@ export function trackingPanel(tracker: Tracker) {
       body.append(list);
     }
     if (p.battles.length) body.append(element("div", "tracking-wins", "New wins · " + p.battles.join(" · ")));
-    const apply = button("", () => api.apply(p.id, [...decisions.values()]), "primary");
+    const run = tracker.current()!.run;
+    const selection: HTMLSelectElement[] = [];
+    const result = !run.customGame && battlePanel(run, s, label);
+    if (result) body.append(result.root);
+    const apply = button("", () => {
+      const entry = result ? result.value() : undefined;
+      const losses = [...decisions.values()].map(({ member, cause, step }) =>
+        ({ member, ...(cause && { cause }), ...(!entry && step && { step }) }));
+      return api.apply(p.id, losses, entry);
+    }, "primary");
     function label() {
-      apply.textContent = decisions.size ? "Confirm " + decisions.size + (decisions.size > 1 ? " deaths" : " death") + (p.hasChanges ? " & apply" : "") :
+      const battle = result && result.value();
+      for (const b of selection) b.hidden = !!battle;
+      apply.textContent = battle ? (battle.result === "wipe" ? "Record wipe" : "Record battle") + (decisions.size ?
+        " & " + decisions.size + (decisions.size === 1 ? " death" : " deaths") : "") :
+        decisions.size ? "Confirm " + decisions.size + (decisions.size > 1 ? " deaths" : " death") + (p.hasChanges ? " & apply" : "") :
         p.hasChanges ? "Apply changes" : p.candidates.length ? "Keep alive" : s.live ? "Start tracking" : s.watching && !s.applied ? "Start watching" : "Done";
     }
     if (p.candidates.length) {
@@ -176,7 +190,7 @@ export function trackingPanel(tracker: Tracker) {
         battle.add(new Option("No known battle", ""));
         for (const step of p.battles) battle.add(new Option(step, step));
         fields.append(cause);
-        if (p.battles.length) fields.append(battle);
+        if (p.battles.length) { fields.append(battle); selection.push(battle); }
         const choose = () => {
           fields.hidden = !input.checked;
           if (!input.checked) decisions.delete(c.member);

@@ -105,3 +105,51 @@ test("PokéLink classic socket selects a player, handles slot deltas, and dedupl
   });
   assert.deepEqual(result, [1, 1]);
 });
+
+test("live wipe review records one selected death offline and shares the team on reconnect", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const id = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const id = a.create({ title: "Battle review", game: "black", guided: true, starter: "Oshawott" }).run.id;
+    const tracker = a.tracking;
+    tracker.startLive({ source: "custom" });
+    const party = [{ key: "starter", species: "Oshawott", level: 17, hp: 41, maxHp: 41 },
+      { key: "pip", species: "Pidove", name: "Pip", level: 13, hp: 29, maxHp: 30 }];
+    tracker.apply(tracker.push({ party }).pending.id);
+    tracker.push({ party, opponent: "Lenora", wipe: true });
+    return id;
+  });
+  await synced(p);
+  const other = await f.page();
+  await other.waitForFunction((id) => window.nuzlocke.v1.list().some((r) => r.id === id), id);
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), id);
+  await p.locator("#game-tab").click();
+  await p.locator("#connect-game").click();
+  const d = p.locator("#tracking");
+  await d.getByText("Review possible wipe").waitFor();
+  await d.getByLabel("Battle result", { exact: true }).selectOption("wipe");
+  assert.equal(await d.getByLabel("Guide battle", { exact: true }).inputValue(), "Lenora");
+  await d.getByLabel("Battle note").fill("Last stand");
+  await d.locator(".tracking-loss input[type=checkbox]").last().check();
+  await d.getByLabel("Cause of death for Pip").fill("Retaliate");
+  await p.setViewportSize({ width: 360, height: 760 });
+  assert(await d.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await d.getByRole("button", { name: "Record wipe & 1 death", exact: true }).click();
+  await p.waitForFunction(() => window.nuzlocke.v1.get().journal.at(-1)?.wipe);
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().journal.at(-1)?.wipe);
+  const e = await other.evaluate(() => window.nuzlocke.v1.get().journal.at(-1));
+  assert.deepEqual(e.team.map((m) => m.species), ["Oshawott", "Pidove"]);
+  assert.deepEqual(e.deaths, [e.team[1].member]);
+  assert.equal(e.causes[e.deaths[0]], "Retaliate");
+  assert.equal(e.note, "Last stand");
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.undo()), true);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members.every((m) => m.slot) &&
+    !window.nuzlocke.v1.get().journal.some((e) => e.wipe));
+});

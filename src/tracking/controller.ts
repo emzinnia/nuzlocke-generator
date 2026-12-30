@@ -7,7 +7,7 @@ import { createScript } from "./mgba-script.ts";
 import { readMGBA, supportsMGBA } from "./mgba.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
 import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
-import type { Loss } from "./command.ts";
+import type { Battle, Loss } from "./command.ts";
 import type { Links } from "./review.ts";
 import type { reviewSave } from "./save.ts";
 
@@ -95,7 +95,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (!source || !compatible(source)) throw new ApiError("Connect a save first.", 409);
     return source;
   }
-  function accept(id: string, deaths: Loss[] = []) {
+  function accept(id: string, deaths: Loss[] = [], battle?: Battle) {
     const s = needSource();
     if (!s.reading || !pending || pending !== id) throw new ApiError("Review the current update.", 409);
     const v = view();
@@ -105,8 +105,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (!Array.isArray(deaths) || deaths.some((loss) => !preview.candidates.some((c) => c.member === loss?.member)))
       throw new ApiError("Only confirm deaths shown in this review.", 422);
     let editId: string | undefined;
-    if (preview.hasChanges || deaths.length) {
-      const edit = command(v.run, { ...preview.command, deaths });
+    if (preview.hasChanges || deaths.length || battle !== undefined) {
+      const edit = command(v.run, { ...preview.command, deaths, ...(battle !== undefined && { battle }) });
       if (!client.change(edit)) throw new ApiError("Couldn’t queue this update.", 409);
       editId = edit.id;
       s.applied++;
@@ -293,7 +293,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     live.skipped = undefined;
     if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
     if (hold) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
-    offer(s, reading, first || (hold && !!reading.preview.candidates.length));
+    const wipe = (f?: Frame) => f && (f.wipe || f.party.every((m) => m.hp === 0));
+    offer(s, reading, first || (hold && !!reading.preview.candidates.length) || (!!wipe(info.frame) && !wipe(previous)));
     notify();
   }
   function drain(s: Source) {
@@ -367,10 +368,10 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         return () => updates.removeEventListener("change", fn);
       },
       check: async () => { await check(); return state(); },
-      apply(id: string, deaths: Loss[] = []) {
+      apply(id: string, deaths: Loss[] = [], battle?: Battle) {
         const s = needSource();
         const candidates = s.reading?.preview.candidates ?? [];
-        const result = accept(id, deaths);
+        const result = accept(id, deaths, battle);
         for (const c of candidates) if (!deaths.some((d) => d.member === c.member)) s.ignored.add(c.member);
         return result;
       },

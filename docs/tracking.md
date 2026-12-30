@@ -48,9 +48,17 @@ Use the **PokéLink** tab with a local [classic browser source](https://github.c
 
 Neo's binary protocol and remote overlay URLs are unsupported. If the source restricts browser origins, the connection may be refused. For souldew use the souldew tab. The [compatibility bridge](https://github.com/souldewapp/souldew/blob/main/docs/STREAMING.md) restricts which pages can read it.
 
+## Battle results
+
+During a review, open **Add a battle result**. Between updates, **Review party** opens the same controls for a live connection. Select **Won**, **Lost** or **Wiped out**. Choose a guide battle, or choose **Other opponent** and enter a location and name. Check the suggested opponent. Add a note and select only the deaths you want to count. The battle, confirmed losses and any changes to your party are one edit. Use **Undo** to reverse them together.
+
+**Save this party with the battle** captures the team before moving the checked Pokémon to Dead. Leave it off if you changed the party after the fight. It defaults on for live play and off for save files. If a source reports a wipe after healing, the review still lets you choose who died. A wipe records a lost fight. It never deletes, resets or ends the run.
+
+A live source can also identify the party when exactly one badge flag turns on between two readings with the same Pokémon. The tracker leaves the team blank on a first read, after a reconnect, when several badges appear, or when all it has is a count. You can add a result to a pending win to confirm the team or attach a note. Guide battles can advance the guide. Other opponents leave it in place.
+
 ## Reviewing deaths
 
-- **Review each possible loss** is the default. Check the Pokémon that died. Add an optional cause. Select a battle only if you know the loss belongs to that new win. Other losses get their own timeline entry. Unchecked Pokémon stay alive.
+- **Review each possible loss** is the default. Check the Pokémon that died. Add an optional cause. Select a battle only if you know the loss belongs to that new win. When adding a battle, checked losses go on that result. Otherwise unassigned losses get their own timeline entry. Unchecked Pokémon stay alive.
 - **Automatically record confirmed losses** can act on a live drop from positive HP to zero for the same Pokémon or a reported death. The first snapshot, a lone zero-HP reading, uncertain matches, possible wipes and reconnects still need review. Routine progress must also be enabled for automatic edits.
 - **Log deaths myself** leaves losses to the editor. A save in a mapped box or a zero-HP party snapshot never confirms a death automatically.
 

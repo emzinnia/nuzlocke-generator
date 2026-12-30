@@ -9,7 +9,7 @@ type State = ReturnType<Tracker["api"]["state"]>;
 type Method = "save" | "mgba" | "souldew" | "pokelink";
 type Button = (text: string, click: () => unknown, style?: string) => HTMLButtonElement;
 
-function field(label: string, control: HTMLElement) {
+export function field(label: string, control: HTMLElement) {
   const node = element("label", "tracking-field");
   node.append(label, control);
   return node;

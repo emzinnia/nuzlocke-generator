@@ -50,7 +50,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
-  track: ["base", "deaths", "boxes", "members", "added", "entries", "teams", "trainer"],
+  track: ["base", "deaths", "battle", "boxes", "members", "added", "entries", "teams", "trainer"],
   update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
   bulk: ["members", "values", "destination", "rows"],
   removeMany: ["members", "boxId"],

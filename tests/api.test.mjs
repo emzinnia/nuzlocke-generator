@@ -1637,3 +1637,34 @@ test("live frames plan roster, encounter and HP changes, with a retryable loss a
   await assert.rejects(client.readLive(run.id, { frame, bindings: { invalid: "unknown" } }), (e) => e.status === 422);
   await assert.rejects(client.readLive(run.id, { frame: { ...frame, party: [] } }), (e) => e.status === 422);
 });
+
+test("tracking a wipe preserves the battle party, retries once and undoes deaths and the result together", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const party = [{ key: "a", species: "Oshawott", level: 16, hp: 40, maxHp: 40 },
+    { key: "b", species: "Pidove", level: 15, hp: 32, maxHp: 32 }];
+  const p = await client.readLive(run.id, { frame: { party, wipe: true } });
+  assert.equal(p.candidates.length, 2);
+  const path = "/runs/" + run.id + "/commands";
+  const battle = { result: "wipe", step: "Lenora", note: "Last stand" };
+  const input = { ...p.command, battle, revision: run.revision, deaths: [{ member: p.party[1].member, cause: "Retaliate" }] };
+  for (const bad of [{ step: "Unknown" }, { result: "win", wipe: true }, { opponent: "" }, { result: "maybe" }, { team: 1 }])
+    await post(path, { ...input, battle: { ...battle, ...bad } }, "wipe" in bad ? 400 : 422);
+  const key = crypto.randomUUID();
+  const first = await post(path, input, 200, key);
+  assert.equal((await post(path, input, 200, key)).id, first.id);
+  await post(path, input, 409);
+  await post(path, { ...input, revision: first.run.revision }, 409);
+  const e = first.run.journal.at(-1);
+  assert.equal(e.kind, "loss");
+  assert.equal(e.wipe, true);
+  assert.equal(e.causes[p.party[1].member], "Retaliate");
+  assert.deepEqual(e.team.map((m) => m.member), p.party.map((m) => m.member));
+  assert.equal((await client.journal(run.id)).events.find((e) => e.step === "Lenora").wipe, true);
+  const bytes = await client.exportRun(run.id);
+  assert.equal(new DataView(bytes.buffer, bytes.byteOffset).getUint16(4, true), 18);
+  assert.deepEqual(decodeSave(bytes).journal.at(-1), e);
+  const { run: restored } = await client.command(first.run, { action: "reverse", ref: first.id });
+  assert.deepEqual(restored.members, run.members);
+  assert.deepEqual(restored.journal, run.journal);
+});

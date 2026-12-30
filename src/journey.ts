@@ -133,6 +133,10 @@ export type Winner = { member: string; species: string; form?: string; gender?: 
 // Replaying an older edit must not change the journal or its stored inverse.
 export function withWinningTeam(run: { members: Pick<Member, "id" | "slot" | "species" | "details">[] }, entry: Entry): Entry {
   if (entry.kind !== "win" || entry.opponent) return entry;
+  return withBattleTeam(run, entry);
+}
+
+export function withBattleTeam(run: { members: Pick<Member, "id" | "slot" | "species" | "details">[] }, entry: Entry): Entry {
   const team = partyMembers(run.members).map(({ id, species, details: d }) => ({
     member: id, species,
     ...(d?.form && { form: d.form }),
@@ -150,6 +154,7 @@ export type Entry = {
   method?: string;
   level?: number;
   opponent?: string;
+  wipe?: true;
   team?: Winner[];
   deaths?: string[];
   causes?: Record<string, string>;
@@ -172,6 +177,7 @@ const keys = new Set([
   "method",
   "level",
   "opponent",
+  "wipe",
   "team",
   "deaths",
   "causes",
@@ -201,7 +207,8 @@ export function validShape(e: Entry) {
   if (
     !e ||
     !uuid(e.id) ||
-    (e.team !== undefined && (e.kind !== "win" || !!e.opponent || !validTeam(e.team))) ||
+    (e.wipe !== undefined && (e.kind !== "loss" || e.wipe !== true)) ||
+    (e.team !== undefined && ((e.kind !== "win" && e.kind !== "loss") || !validTeam(e.team))) ||
     !clean(e.step, 100) ||
     (e.kind === "death" && e.step !== "Dead") ||
     (e.note !== undefined && !clean(e.note, 240)) ||
