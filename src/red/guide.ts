@@ -26,7 +26,8 @@ import {
   type Journey,
 } from "../journey.ts";
 import { journalText, summary } from "../journal.ts";
-import { awardIcon, redTrainerArt, sprite, text } from "./icons.ts";
+import { awardIcon, encounterName, redTrainerArt, sprite, text } from "./icons.ts";
+import { encounterMethod, tradeLabel } from "../trades.ts";
 import { routeView } from "./route.ts";
 import { games, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
@@ -232,10 +233,11 @@ export function journeyGuide(
       const options = journey.encounters[step];
       const methods = Object.keys(options);
       if (!methods.includes(method)) method = methods[0];
+      const { label, offers, note } = encounterMethod(method, journey.trades[step]);
       if (methods.length > 1) {
         const pick = document.createElement("select");
         pick.ariaLabel = "Encounter method";
-        for (const key of methods) pick.add(new Option(key, key));
+        for (const key of methods) pick.add(new Option(encounterMethod(key, journey.trades[step]).label, key));
         pick.value = method;
         pick.onchange = () => {
           method = pick.value;
@@ -247,11 +249,12 @@ export function journeyGuide(
       else {
         const heading = document.createElement("div");
         heading.className = "encounter-heading";
-        heading.append(text("small", "Catch · " + method), skip);
+        heading.append(text("small", "Catch · " + label), skip);
         info.append(heading);
       }
       const grid = document.createElement("div");
       grid.className = "choices";
+      if (note) info.append(text("small", note));
       // With the dupes clause, a family already in the run is grayed out. It
       // can still be caught after a warning, for house rules or past mistakes.
       const dupes = step !== "Starter" && (run.rules ?? classicRules).enabled.includes("dupes");
@@ -268,8 +271,11 @@ export function journeyGuide(
         const row = document.createElement("div");
         row.className = "encounter";
         const pick = document.createElement("button");
+        const trade = offers?.[species];
+        const request = trade && tradeLabel(trade);
         pick.ariaLabel = (step === "Starter" ? "Choose " : "Catch ") + species;
-        pick.append(sprite(species), text("span", species));
+        if (request) pick.ariaDescription = request;
+        pick.append(sprite(species), encounterName(species, request));
         // Some gifts and trades have no recorded level, so any can be entered.
         const open = levels.length > 60;
         const level = document.createElement(open ? "input" : "select");
@@ -291,7 +297,7 @@ export function journeyGuide(
           }
           const { id, gameVersion } = run;
           askCatch({
-            run, ...splitForm(species), levels, level: entry.level,
+            run, ...splitForm(species), levels, level: entry.level, trade,
             skip: at === "Starter" ? undefined : () =>
               run.id === id && run.gameVersion === gameVersion && !run.deleted && skipStep(),
             save: ({ level, name, details }) => run.id === id && run.gameVersion === gameVersion &&
@@ -304,7 +310,8 @@ export function journeyGuide(
         grid.append(row);
         if (already) {
           row.classList.add("dupe");
-          pick.ariaDescription = "Already caught" + (already === splitForm(species).species ? "" : ": " + already);
+          const dupe = "Already caught" + (already === splitForm(species).species ? "" : ": " + already);
+          pick.ariaDescription = request ? request + ". " + dupe : dupe;
           pick.onclick = () => {
             grid.querySelector(".dupe-warning")?.remove();
             const warning = document.createElement("div");

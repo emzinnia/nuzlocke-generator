@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Generations } from "@smogon/calc";
 import { games, hackOf } from "../src/games.ts";
+import { tradesFor } from "../src/trades.ts";
 
 const read = path => JSON.parse(readFileSync(`data/${path}.json`, "utf8"));
 const types = read("battle/types");
@@ -32,11 +33,17 @@ for (const area of Object.values(read("games/red/encounters"))) {
 const regional = /^(.+) \((Alolan|Galarian|Hisuian|Paldean|Paldean-Blaze|Paldean-Aqua)\)$/;
 const hacks = {};
 for (const game of Object.keys(games)) if (hackOf(game)) hacks[hackOf(game).id] ??= read("hacks/" + hackOf(game).id);
-function checkEntry(game, name, level, max = 100) {
+function checkSpecies(game, name) {
   // A hack lists its own Pokémon and forms.
   const known = hackOf(game) ? hacks[hackOf(game).id].species : species;
   assert(Object.hasOwn(known, hackOf(game) ? name : (name.match(regional)?.[1] ?? name)), `${game}: unknown species ${name}`);
+}
+function checkEntry(game, name, level, max = 100) {
+  checkSpecies(game, name);
   assert(Number.isInteger(level) && level >= 1 && level <= max, `${game}: ${name} ${level}`);
+}
+for (const group of read("trades")) {
+  for (const game of group.games) assert(Object.hasOwn(games, game), `Unknown trade game: ${game}`);
 }
 for (const game of Object.keys(games)) {
   const trainers = Object.entries(read(`games/${game}/trainers`));
@@ -54,7 +61,19 @@ for (const game of Object.keys(games)) {
   }
   const areas = read(`games/${game}/encounters`);
   assert(areas.Starter, `${game}: no starter`);
+  const trades = tradesFor(game);
+  for (const [area, offers] of Object.entries(trades)) {
+    assert(areas[area]?.Trade, `${game}: no trades at ${area}`);
+    for (const request of Object.values(offers)) {
+      if ("kind" in request) assert(["gift", "any", "league-club"].includes(request.kind), `${game}: ${area} trade kind`);
+      else {
+        assert(request.give.length && [undefined, "female", "purified"].includes(request.condition), `${game}: ${area} trade request`);
+        for (const name of request.give) checkSpecies(game, name);
+      }
+    }
+  }
   for (const [area, methods] of Object.entries(areas)) {
+    assert.deepEqual(Object.keys(trades[area] ?? {}).sort(), Object.keys(methods.Trade ?? {}).sort(), `${game}: ${area} trade offers`);
     assert(Object.keys(methods).length, `${game}: ${area} is empty`);
     for (const [method, found] of Object.entries(methods)) {
       assert(Object.keys(found).length, `${game}: ${area} ${method} is empty`);

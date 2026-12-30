@@ -8,6 +8,7 @@ import { movePatch } from "./moves.ts";
 import { type Details, limit, validDetails } from "./profile.ts";
 import { sprite } from "./red/icons.ts";
 import type { Run } from "./run.ts";
+import { clubNote, leagueClub, tradeLabel, type Trade } from "./trades.ts";
 import { isLevel, maxLevel, maxName, validName } from "./utils/pokemon.ts";
 
 const preference = "nuzlocke-catch-prompt";
@@ -23,11 +24,12 @@ type Encounter = {
   form?: string;
   level?: number;
   levels?: number[];
+  trade?: Trade;
   skip?: () => boolean;
   save: (profile: CatchProfile) => boolean;
 };
 
-export function askCatch({ run, species, form, level, levels, skip, save }: Encounter) {
+export function askCatch({ run, species, form, level, levels, trade, skip, save }: Encounter) {
   const dialog = find<HTMLDialogElement>("#catch-dialog");
   const sheet = dialog.querySelector("form")!;
   sheet.reset();
@@ -38,6 +40,9 @@ export function askCatch({ run, species, form, level, levels, skip, save }: Enco
   const icon = sprite(species, { form });
   const title = form ? species + " (" + form + ")" : species;
   find("#catch-title").replaceChildren(icon, title);
+  const request = find("#catch-trade");
+  request.hidden = !trade;
+  request.textContent = trade ? tradeLabel(trade) + (leagueClub(trade) ? ". " + clubNote : "") : "";
   const error = dialog.querySelector("p[role=alert]")!;
   error.textContent = "";
   const schema = schemaFor(run);

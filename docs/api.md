@@ -111,7 +111,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/learned-moves | Supply a `member` ID and `from` (previous level or `evolution`) for newly available moves. |
 | GET /runs/:id/catch-abilities | Supply `species` and optional `form` and `gender` for the catch dialog’s ability choices and default. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
-| GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
+| GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method, [trade requests](#trades) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
@@ -131,6 +131,27 @@ forks[0]; // { kind: "any", paths: [["Route 24", "Route 25"], ["Misty"]] }
 steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
+
+<a id="trades"></a>**In-game trades.** `guide()` steps and `areas()` entries for built-in games include `trades` wherever the guide lists a Trade encounter. Look up the Pokémon the player **receives**, including its form. The request applies only to the Trade method. The same species may also appear in the wild. With `gifts: false`, areas omit this field.
+
+```js
+// For a Pokémon Black run
+const route7 = (await api.guide(run.id)).steps.find(s => s.step === "Route 7");
+route7.encounters.Trade.Emolga; // [30]
+route7.trades.Emolga; // { give: ["Boldore"] }
+const map = await api.areas(run.id);
+map.areas.find(a => a.name === "Route 7").trades.Emolga.give; // ["Boldore"]
+```
+
+A request with `give` accepts **one** of the listed Pokémon. Its optional `condition` applies to each choice and can be `"female"` or `"purified"`. Other requests have a single `kind` field.
+
+| `kind` | What to give |
+| --- | --- |
+| `any` | Any Pokémon the game lets you trade |
+| `league-club` | A Pokémon with the player as its original Trainer. Shiny and special Pokémon are excluded. |
+| `gift` | Nothing. Colosseum’s Plusle keeps the existing `Trade` method for compatibility. |
+
+The offline browser methods `window.nuzlocke.v1.guide()` and `window.nuzlocke.v1.areas()` return the same fields. These are display hints. A catch still takes the same `log` entry with `method: "Trade"` and never checks or removes the offered Pokémon. Custom games have no requests and still return 422 for `guide()`.
 
 <a id="result-events"></a>**Result timeline.** Choose Timeline below the team image to turn it over. Scroll for the whole run. Choose Team to return to the same pan and zoom. The switch is local to this tab and starts on Team. Download PNG saves the entire visible side, including rows beyond the viewport. The timeline uses its own layout and shows only the open run, even for Soul Link.
 
@@ -164,7 +185,7 @@ await api.command(run, { action: "update", teams: [
 
 For manual records, a Pokémon’s met location can fill a skipped step with a `met` row. The original species comes from the Pokémon’s evolution line and the encounter table for that location, using the recorded level and method when available. Ambiguous rows omit the species. Unmatched met records and deaths known only from the Dead box appear separately at the end with `unplaced: true`. The original `entries` remain unchanged.
 
-<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
+<a id="areas"></a>**Encounter areas.** `areas` returns `{total, caught, missed, open, maps, areas}`. Each area has a `name`, `state`, the `members` met there, and `custom`, `hidden` and `gift` flags. Areas with in-game trades also list [what to give](#trades). Hidden areas stay in the list but not in the counts. A Pokémon counts through the timeline or its `met` detail, unless its `origin` is another game. One with `hidden` set counts as missed. `{ gifts: false }` (or `?gifts=false`) leaves out gifts and trades.
 
 Add or hide areas through `trainer`, one name on each line. Each command replaces the whole list:
 

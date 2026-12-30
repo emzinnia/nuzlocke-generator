@@ -127,10 +127,12 @@ export function areas(run: Run, input: unknown = {}) {
   const { gifts = true } = input;
   if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
   const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
+  const offers = gifts && isGuided(run) ? journeyFor(run.game).trades : undefined;
   // Where each area is drawn, unless it has no fixed spot.
   const areas = list.map((a) => {
     const map = mapOf(run.game, a.name);
-    return map ? { ...a, map } : a;
+    const trades = !a.custom && offers?.[a.name];
+    return { ...a, ...(map && { map }), ...(trades && { trades: structuredClone(trades) }) };
   });
   return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run.game)), areas };
 }
@@ -190,6 +192,7 @@ export function guide(run: Run) {
         ...(fork !== undefined && { fork, ...(path !== undefined && { path }) }),
         ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
         encounters: journey.encounters[step],
+        ...(journey.trades[step] && { trades: journey.trades[step] }),
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
         ...(options.length && {
           ...(usesLinkedStarter(run.game, step) && { memoryLink: true }),

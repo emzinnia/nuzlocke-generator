@@ -1,0 +1,300 @@
+[
+  {
+    "games": ["blue", "firered", "leafgreen"],
+    "offers": [
+      ["Cerulean City", "Jynx", "Poliwhirl"],
+      ["Cinnabar Island", "Electrode", "Raichu"],
+      ["Cinnabar Island", "Tangela", "Venonat"],
+      ["Cinnabar Island", "Seel", "Ponyta"],
+      ["Route 2", "Mr. Mime", "Abra"],
+      ["Vermilion City", "Farfetch'd", "Spearow"]
+    ]
+  },
+  {
+    "games": ["blue", "firered"],
+    "offers": [
+      ["Route 11", "Nidorina", "Nidorino"],
+      ["Underground Path", "Nidoran♀", "Nidoran♂"]
+    ]
+  },
+  {
+    "games": ["leafgreen"],
+    "offers": [
+      ["Route 11", "Nidorino", "Nidorina"],
+      ["Underground Path", "Nidoran♂", "Nidoran♀"]
+    ]
+  },
+  {
+    "games": ["blue", "leafgreen"],
+    "offers": [["Route 18", "Lickitung", "Slowbro"]]
+  },
+  {
+    "games": ["firered"],
+    "offers": [["Route 18", "Lickitung", "Golduck"]]
+  },
+  {
+    "games": ["yellow"],
+    "offers": [
+      ["Cinnabar Island", "Rhydon", "Golduck"],
+      ["Cinnabar Island", "Dewgong", "Growlithe"],
+      ["Cinnabar Island", "Muk", "Kangaskhan"],
+      ["Route 2", "Mr. Mime", "Clefairy"],
+      ["Route 11", "Dugtrio", "Lickitung"],
+      ["Route 18", "Parasect", "Tangela"],
+      ["Underground Path", "Machoke", "Cubone"]
+    ]
+  },
+  {
+    "games": ["gold", "silver", "crystal", "heartgold", "soulsilver"],
+    "offers": [
+      ["Violet City", "Onix", "Bellsprout"],
+      ["Olivine City", "Voltorb", "Krabby"]
+    ]
+  },
+  {
+    "games": ["gold", "silver", "heartgold", "soulsilver"],
+    "offers": [["Goldenrod City", "Machop", "Drowzee"]]
+  },
+  {
+    "games": ["gold", "silver", "crystal"],
+    "offers": [["Route 14", "Aerodactyl", "Chansey"]]
+  },
+  {
+    "games": ["gold", "silver"],
+    "offers": [
+      ["Pewter City", "Rapidash", "Gloom"],
+      ["Blackthorn City", "Rhydon", {"give": ["Dragonair"], "condition": "female"}]
+    ]
+  },
+  {
+    "games": ["crystal"],
+    "offers": [["Goldenrod City", "Machop", "Abra"]]
+  },
+  {
+    "games": ["crystal", "heartgold", "soulsilver"],
+    "offers": [
+      ["Blackthorn City", "Dodrio", {"give": ["Dragonair"], "condition": "female"}],
+      ["Pewter City", "Xatu", "Haunter"],
+      ["Power Plant", "Magneton", "Dugtrio"]
+    ]
+  },
+  {
+    "games": ["heartgold", "soulsilver"],
+    "offers": [
+      ["Diglett’s Cave", "Rhyhorn", "Bonsly"],
+      ["Saffron City", "Pikachu", "Pikachu"],
+      ["Saffron City", "Beldum", "Forretress"],
+      ["Olivine City", "Steelix", {"kind": "any"}]
+    ]
+  },
+  {
+    "games": ["ruby", "sapphire"],
+    "offers": [
+      ["Rustboro City", "Makuhita", "Slakoth"],
+      ["Fortree City", "Skitty", "Pikachu"],
+      ["Pacifidlog Town", "Corsola", "Bellossom"]
+    ]
+  },
+  {
+    "games": ["emerald"],
+    "offers": [
+      ["Rustboro City", "Seedot", "Ralts"],
+      ["Fortree City", "Plusle", "Volbeat"],
+      ["Pacifidlog Town", "Horsea", "Bagon"],
+      ["Battle Frontier", "Meowth", "Skitty"]
+    ]
+  },
+  {
+    "games": ["colosseum"],
+    "offers": [["Pyrite Town", "Plusle", {"kind": "gift"}]]
+  },
+  {
+    "games": ["xd"],
+    "offers": [
+      ["Pyrite Town", "Meditite", "Trapinch"],
+      ["Pyrite Town", "Shuckle", "Surskit"],
+      ["Pyrite Town", "Larvitar", "Wooper"],
+      ["Snagem Hideout", "Elekid", {"give": ["Togepi", "Togetic"], "condition": "purified"}]
+    ]
+  },
+  {
+    "games": ["diamond", "pearl", "platinum"],
+    "offers": [
+      ["Eterna City", "Chatot", "Buizel"],
+      ["Oreburgh City", "Abra", "Machop"],
+      ["Route 226", "Magikarp", "Finneon"],
+      ["Snowpoint City", "Haunter", "Medicham"]
+    ]
+  },
+  {
+    "games": ["brilliant-diamond", "shining-pearl"],
+    "offers": [
+      ["In-game trade", "Chatot", "Buizel"],
+      ["In-game trade", "Abra", "Machop"],
+      ["In-game trade", "Magikarp", "Finneon"],
+      ["In-game trade", "Haunter", "Medicham"]
+    ]
+  },
+  {
+    "games": ["black", "white", "black-2", "white-2"],
+    "offers": [["Route 15", "Rotom", "Ditto"]]
+  },
+  {
+    "games": ["black", "white"],
+    "offers": [
+      ["Driftveil City", "Basculin", "Minccino"],
+      ["Route 7", "Emolga", "Boldore"],
+      ["Undella Town", "Munchlax", "Cinccino"]
+    ]
+  },
+  {
+    "games": ["black"],
+    "offers": [["Nacrene City", "Petilil", "Cottonee"]]
+  },
+  {
+    "games": ["white"],
+    "offers": [["Nacrene City", "Cottonee", "Petilil"]]
+  },
+  {
+    "games": ["black-2", "white-2"],
+    "offers": [
+      ["Accumula Town", "Ambipom", "Excadrill"],
+      ["Accumula Town", "Alakazam", "Hippowdon"],
+      ["Humilau City", "Tangrowth", "Mantine"],
+      ["Route 7", "Gigalith", "Emolga"]
+    ]
+  },
+  {
+    "games": ["black-2"],
+    "offers": [["Route 4", "Petilil", "Cottonee"]]
+  },
+  {
+    "games": ["white-2"],
+    "offers": [["Route 4", "Cottonee", "Petilil"]]
+  },
+  {
+    "games": ["sun", "moon"],
+    "offers": [
+      ["Konikoni City", "Poliwhirl", "Zubat"],
+      ["Malie City", "Happiny", "Pancham"],
+      ["Poni Gauntlet", "Talonflame", "Bewear"],
+      ["Route 2", "Machop", "Spearow"],
+      ["Route 5", "Bounsweet", "Lillipup"],
+      ["Seafolk Village", "Steenee", "Granbull"],
+      ["Tapu Village", "Graveler", "Haunter"]
+    ]
+  },
+  {
+    "games": ["ultra-sun", "ultra-moon"],
+    "offers": [
+      ["Poni Gauntlet", "Tauros", "Bewear"],
+      ["Route 2", "Hawlucha", "Spearow"],
+      ["Route 5", "Noibat", "Lillipup"],
+      ["Route 8", "Arbok", "Trumbeak"],
+      ["Seafolk Village", "Shellos", "Granbull"],
+      ["Tapu Village", "Phantump", "Phantump"],
+      ["Thrifty Megamart", "Barboach", "Tentacool"]
+    ]
+  },
+  {
+    "games": ["lets-go-eevee", "lets-go-pikachu"],
+    "offers": [
+      ["Cerulean City", "Rattata (Alolan)", "Rattata"],
+      ["Fuchsia City", "Marowak (Alolan)", "Marowak"],
+      ["Indigo Plateau", "Exeggutor (Alolan)", "Exeggutor"],
+      ["Lavender Town", "Diglett (Alolan)", "Diglett"],
+      ["Saffron City", "Raichu (Alolan)", "Raichu"],
+      ["Vermilion City", "Geodude (Alolan)", "Geodude"]
+    ]
+  },
+  {
+    "games": ["lets-go-eevee"],
+    "offers": [
+      ["Celadon City", "Vulpix (Alolan)", "Vulpix"],
+      ["Cinnabar Island", "Meowth (Alolan)", "Meowth"]
+    ]
+  },
+  {
+    "games": ["lets-go-pikachu"],
+    "offers": [
+      ["Celadon City", "Sandshrew (Alolan)", "Sandshrew"],
+      ["Cinnabar Island", "Grimer (Alolan)", "Grimer"]
+    ]
+  },
+  {
+    "games": ["sword", "shield"],
+    "offers": [
+      ["Ballonlea", "Yamask", "Yamask (Galarian)"],
+      ["Hammerlocke", "Togepi", "Toxel"],
+      ["Hulbury", "Cottonee", "Minccino"],
+      ["Motostoke", "Skwovet", "Bunnelby"],
+      ["Spikemuth", "Mr. Mime", "Obstagoon"],
+      ["Turffield", "Meowth", "Meowth (Galarian)"],
+      ["Wyndon", "Duraludon", "Frosmoth"],
+      ["Random caves across the Isle of Armor", "Meowth", "Meowth (Galarian)"],
+      ["Random caves across the Isle of Armor", "Mr. Mime", "Mr. Mime (Galarian)"],
+      ["Random caves across the Isle of Armor", "Zigzagoon", "Zigzagoon (Galarian)"],
+      ["Random caves across the Isle of Armor", "Stunfisk", "Stunfisk (Galarian)"],
+      ["Random caves across the Isle of Armor", "Weezing", "Weezing (Galarian)"],
+      ["Random caves across the Isle of Armor", "Exeggutor (Alolan)", "Exeggutor"],
+      ["Random caves across the Isle of Armor", "Marowak (Alolan)", "Marowak"]
+    ]
+  },
+  {
+    "games": ["sword"],
+    "offers": [
+      ["Circhester", "Throh", "Vanillish"],
+      ["Stow-on-Side", "Hatenna", "Maractus"],
+      ["Random caves across the Isle of Armor", "Farfetch'd", "Farfetch'd (Galarian)"],
+      ["Random caves across the Isle of Armor", "Darumaka", "Darumaka (Galarian)"]
+    ]
+  },
+  {
+    "games": ["shield"],
+    "offers": [
+      ["Circhester", "Sawk", "Vanillish"],
+      ["Stow-on-Side", "Impidimp", "Maractus"],
+      ["Random caves across the Isle of Armor", "Corsola", "Corsola (Galarian)"],
+      ["Random caves across the Isle of Armor", "Ponyta", "Ponyta (Galarian)"]
+    ]
+  },
+  {
+    "games": ["scarlet", "violet"],
+    "offers": [
+      ["In-game trade", "Wooper", "Wooper (Paldean)"],
+      ["In-game trade", "Haunter", "Pincurchin"],
+      ["In-game trade", "Snom", "Flabébé"],
+      ["In-game trade", [
+        "Magby", "Dudunsparce", "Eevee", "Wooper (Paldean)", "Pawmo", "Cetoddle", "Veluza",
+        "Arctibax", "Combee", "Duraludon", "Meditite", "Sunflora", "Mareanie", "Magnemite",
+        "Tauros (Paldean)", "Skarmory", "Glimmet", "Skwovet", "Tinkatuff", "Greavard",
+        "Gimmighoul", "Flittle", "Hattrem", "Meowth (Alolan)", "Blitzle", "Applin",
+        "Snubbull", "Rockruff", "Poltchageist", "Gulpin"
+      ], {"kind": "league-club"}]
+    ]
+  },
+  {
+    "games": ["legends-za"],
+    "offers": [
+      ["In-game trade", "Heracross", "Pikachu"],
+      ["In-game trade", "Riolu", "Abra"],
+      ["In-game trade", "Slowpoke (Galarian)", "Slowpoke"],
+      ["In-game trade", "Raichu (Alolan)", "Raichu"],
+      ["In-game trade", "Porygon2", "Porygon"]
+    ]
+  },
+  {
+    "games": ["radical-red", "radical-red-hardcore"],
+    "offers": [
+      ["Route 2", "Chillet", "Furret"],
+      ["Cerulean City", "Carnivine", "Snom"],
+      ["Underground Path", "Eiscue", "Carbink"],
+      ["Vermilion City", "Farfetch'd (Galarian)", "Pikipek"],
+      ["Route 11", "Floette (Eternal)", "Florges"],
+      ["Celadon City", "Chatot", "Murkrow"],
+      ["Route 18", "Morpeko", "Dedenne"],
+      ["Cinnabar Island", "Mimikyu", "Aegislash"],
+      ["Cinnabar Island", "Ursaluna (Bloodmoon)", "Ursaluna"]
+    ]
+  }
+]

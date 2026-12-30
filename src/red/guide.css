@@ -171,6 +171,18 @@
 .encounter span {
   overflow-wrap: anywhere;
 }
+span:has(> .trade-request) {
+  padding-block: 4px;
+}
+.trade-request {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Dupes clause: already in the run, so shown faded but still catchable. */
 .encounter.dupe img {
   filter: grayscale(1);

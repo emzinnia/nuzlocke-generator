@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.146",
+    notes: [
+      "See which Pokémon to give for each in-game trade in the timeline, on the Areas map and when logging a catch.",
+    ],
+  },
+  {
     version: "2.0.0-beta.145",
     notes: [
       "Team images grow to fit Rules and Stats styled with custom CSS. Fit to view keeps the bottom of the image above the toolbar.",

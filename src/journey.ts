@@ -2,6 +2,7 @@ import data from "../data/generated/journeys.json" with { type: "json" };
 import { familyRoot } from "./evolutions.ts";
 import type { Game } from "./games.ts";
 import type { Run } from "./run.ts";
+import { tradesFor } from "./trades.ts";
 import { maxPartySize, partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
 
 type Party = [species: string, level: number][];
@@ -35,7 +36,8 @@ function levels(text: string | number) {
       return Array.from({ length: high - low + 1 }, (_, i) => low + i);
     });
 }
-function load(source: Source) {
+function load(game: Game) {
+  const source = sourceFor(game);
   const encounters: Record<string, Record<string, Record<string, number[]>>> = {};
   for (const [area, methods] of Object.entries(source.areas)) {
     encounters[area] = {};
@@ -50,6 +52,7 @@ function load(source: Source) {
   const steps = groups.flat();
   return {
     encounters,
+    trades: tradesFor(game),
     fights: source.fights,
     caps: source.caps ?? {},
     groups,
@@ -69,7 +72,7 @@ export type Journey = ReturnType<typeof load>;
 const loaded = new Map<Game, Journey>();
 export function journeyFor(game: Game) {
   let journey = loaded.get(game);
-  if (!journey) loaded.set(game, (journey = load(sourceFor(game))));
+  if (!journey) loaded.set(game, (journey = load(game)));
   return journey;
 }
 // Custom games may change anything, so they have no walkthrough.

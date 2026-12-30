@@ -1283,12 +1283,13 @@
         <button id="learn-save" class="primary">Save moves</button>
       </div>
     </dialog>
-    <dialog id="catch-dialog" aria-labelledby="catch-title">
+    <dialog id="catch-dialog" aria-labelledby="catch-title" aria-describedby="catch-trade">
       <form autocomplete="off">
         <div class="bar">
           <h2 id="catch-title"></h2>
           <button class="close" type="button" aria-label="Cancel catch"></button>
         </div>
+        <p id="catch-trade" hidden></p>
         <div class="catch-fields">
           <label>Nickname<input name="nickname" autofocus></label>
           <label id="catch-level">Level</label>

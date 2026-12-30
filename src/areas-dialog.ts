@@ -3,7 +3,8 @@ import { mapOf, mapsFor } from "./area-map.ts";
 import { drawMap } from "./area-map-view.ts";
 import { areaCounts, areasFor, maxArea, withArea, type Area } from "./areas.ts";
 import { isGuided, journeyFor } from "./journey.ts";
-import { sprite, text } from "./red/icons.ts";
+import { encounterName, sprite, text } from "./red/icons.ts";
+import { encounterMethod, tradeLabel } from "./trades.ts";
 import type { Run } from "./run.ts";
 import type { Client } from "./sync.ts";
 import { validTrainerField } from "./trainer.ts";
@@ -101,7 +102,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     const actions = document.createElement("div");
     actions.className = "area-actions";
     const guided = isGuided(run);
-    const { known, encounters } = journeyFor(run.game);
+    const { known, encounters, trades } = journeyFor(run.game);
     if (guided && !area.custom && known.has(area.name)) {
       const open = button("Open in timeline", () => {
         dialog.close();
@@ -116,6 +117,9 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     detail.replaceChildren(title, state, met, actions);
     if (!guided || area.custom) return;
     for (const [method, species] of Object.entries(encounters[area.name] ?? {})) {
+      const { label, offers, note } = encounterMethod(method, trades[area.name]);
+      detail.append(text("h4", label));
+      if (note) detail.append(text("small", note));
       const list = document.createElement("ul");
       list.append(
         ...Object.entries(species).map(([name, levels]) => {
@@ -126,11 +130,12 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
           const icon = sprite(name);
           // Box sprites have wide margins to crop. Full artwork has to shrink instead.
           icon.onload = () => icon.classList.toggle("large", icon.naturalHeight > 60);
-          item.append(icon, text("span", name), text("small", range));
+          const trade = offers?.[name];
+          item.append(icon, encounterName(name, trade && tradeLabel(trade)), text("small", range));
           return item;
         }),
       );
-      detail.append(text("h4", method), list);
+      detail.append(list);
     }
   }
   function paintMap(rows: Area[]) {

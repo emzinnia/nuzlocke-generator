@@ -12,12 +12,38 @@ import { guide } from "../src/api-data.ts";
 import { analysis } from "../src/api-analysis.ts";
 import { createRun } from "../src/library.ts";
 import { opponentTeam } from "../src/red/battle.ts";
+import { encounterMethod, tradeLabel } from "../src/trades.ts";
 
 const read = (game, file) =>
   JSON.parse(readFileSync(new URL(`../data/games/${game}/${file}.json`, import.meta.url), "utf8"));
 const event = (entry) => ({ id: crypto.randomUUID(), ...entry });
 const win = (step) => event({ kind: "win", step, deaths: [] });
 const start = (game, starter) => createRun(newRun({ game, guided: true, starter }));
+
+test("each trade names the request for this version, location and received form", () => {
+  for (const game of Object.keys(games)) {
+    const { encounters, trades } = journeyFor(game);
+    const expected = Object.entries(encounters).filter(([, methods]) => methods.Trade);
+    assert.deepEqual(Object.keys(trades).sort(), expected.map(([area]) => area).sort(), game);
+    for (const [area, { Trade }] of expected)
+      assert.deepEqual(Object.keys(trades[area]).sort(), Object.keys(Trade).sort(), game + " " + area);
+  }
+  const label = (game, area, species) => tradeLabel(journeyFor(game).trades[area][species]);
+  for (const game of ["black", "white"]) assert.equal(label(game, "Route 7", "Emolga"), "Give Boldore");
+  for (const game of ["black-2", "white-2"]) assert.equal(label(game, "Route 7", "Gigalith"), "Give Emolga");
+  assert.equal(label("black", "Nacrene City", "Petilil"), "Give Cottonee");
+  assert.equal(label("white", "Nacrene City", "Cottonee"), "Give Petilil");
+  assert.equal(label("sword", "Spikemuth", "Mr. Mime"), "Give Obstagoon");
+  assert.equal(label("sword", "Random caves across the Isle of Armor", "Mr. Mime"), "Give Mr. Mime (Galarian)");
+  assert.equal(label("crystal", "Blackthorn City", "Dodrio"), "Give a female Dragonair");
+  assert.equal(label("xd", "Snagem Hideout", "Elekid"), "Give a purified Togepi or Togetic");
+  assert.equal(label("colosseum", "Pyrite Town", "Plusle"), "No Pokémon needed");
+  assert.equal(encounterMethod("Trade", journeyFor("colosseum").trades["Pyrite Town"]).label, "Gift");
+  assert.equal(label("heartgold", "Olivine City", "Steelix"), "Give any tradeable Pokémon");
+  assert.equal(label("scarlet", "In-game trade", "Wooper"), "Give Wooper (Paldean)");
+  assert.equal(label("scarlet", "In-game trade", "Wooper (Paldean)"), "Give any eligible Pokémon");
+  assert.equal(label("radical-red-hardcore", "Cinnabar Island", "Ursaluna (Bloodmoon)"), "Give Ursaluna");
+});
 
 test("Black and White place Bianca's Castelia battle after Burgh and before Route 4", () => {
   for (const game of ["black", "white"]) {

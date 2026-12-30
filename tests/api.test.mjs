@@ -13,6 +13,25 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { actions, streamActions } from "../src/api.ts";
 
+test("guide and areas show what to give without changing trade levels or requiring a roster match", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
+  const { steps } = await client.guide(run.id);
+  const route = steps.find((s) => s.step === "Route 7");
+  assert.deepEqual(route.encounters.Trade.Emolga, [30]);
+  assert.deepEqual(route.encounters["Rustling Grass"].Emolga, [27]);
+  assert.deepEqual(route.trades, { Emolga: { give: ["Boldore"] } });
+  assert.ok(!("trades" in steps[0]));
+  const area = async (options) => (await client.areas(run.id, options)).areas.find((a) => a.name === "Route 7");
+  assert.deepEqual((await area()).trades, route.trades);
+  assert.ok(!("trades" in await area({ gifts: false })));
+  const entry = { kind: "catch", step: route.step, method: "Trade", species: "Emolga", level: 30 };
+  const { run: after } = await client.command(run, { action: "log", entry });
+  assert.deepEqual(after.members.map((m) => m.species), ["Oshawott", "Emolga"]);
+  assert.equal(after.journal.at(-1).method, "Trade");
+  assert.deepEqual((await area()).trades, route.trades);
+});
+
 test("order moves only a standalone death, with a revision, retry receipt, export and undo", async (t) => {
   const { client, post, get, restart } = await fixture(t);
   let { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });

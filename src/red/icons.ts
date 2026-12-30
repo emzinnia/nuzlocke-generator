@@ -27,6 +27,15 @@ export function text(tag: string, value: string) {
   el.textContent = value;
   return el;
 }
+export function encounterName(name: string, request?: string) {
+  const label = text("span", name);
+  if (request) {
+    const hint = text("span", request);
+    hint.className = "trade-request";
+    label.append(hint);
+  }
+  return label;
+}
 
 const portraits = import.meta.glob<string>("./trainers/*.png", { eager: true, import: "default" });
 const earlyRival = new Set(["Rival · Lab", "Rival · Route 22", "Rival · Cerulean"]);

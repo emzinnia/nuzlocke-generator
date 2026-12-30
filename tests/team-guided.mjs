@@ -4,6 +4,46 @@ import { readFile } from "node:fs/promises";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
 
+test("Route 7 shows Boldore for the Emolga trade only, including offline", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
+  await synced(p);
+  await p.locator("#open-areas").click();
+  await p.locator("#areas").getByRole("button", { name: "Map", exact: true }).click();
+  await p.locator('#areas .place[aria-label^="Route 7 ·"]').click();
+  const rows = p.locator("#map-area li").filter({ hasText: "Emolga" });
+  assert.equal(await rows.count(), 2);
+  assert.deepEqual(await rows.locator(".trade-request").allTextContents(), ["Give Boldore"]);
+  assert.match(await rows.filter({ hasText: "Give Boldore" }).innerText(), /Lv\. 30/);
+  await p.getByRole("button", { name: "Open in timeline Route 7", exact: true }).click();
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  assert.deepEqual(await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    const fromMap = () => api.areas().areas.find((a) => a.name === "Route 7").trades;
+    const fromGuide = () => api.guide().steps.find((s) => s.step === "Route 7").trades;
+    fromMap().Emolga.give.length = 0;
+    fromGuide().Emolga.give[0] = "Geodude";
+    return [fromMap(), fromGuide()];
+  }), [{ Emolga: { give: ["Boldore"] } }, { Emolga: { give: ["Boldore"] } }]);
+  await p.setViewportSize({ width: 320, height: 640 });
+  const method = p.getByLabel("Encounter method");
+  const emolga = p.getByRole("button", { name: "Catch Emolga", exact: true });
+  await method.selectOption("Trade");
+  assert.equal(await emolga.locator(".trade-request").innerText(), "Give Boldore");
+  assert.equal(await emolga.getAttribute("aria-description"), "Give Boldore");
+  assert.ok(await p.locator("#stage-info .choices").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await emolga.click();
+  assert.equal(await p.locator("#catch-trade").innerText(), "Give Boldore");
+  await p.getByRole("button", { name: "Cancel catch" }).click();
+  await method.selectOption("Rustling Grass");
+  assert.ok(!(await emolga.innerText()).includes("Boldore"));
+  assert.equal(await emolga.getAttribute("aria-description"), null);
+  await emolga.click();
+  assert.ok(await p.locator("#catch-trade").isHidden());
+  assert.equal(await p.locator("#catch-trade").textContent(), "");
+});
+
 test("guided Red follows a starter, offline encounter, gym death and portable journal", async (t) => {
   const f = await fixture(t, { quickCatch: true });
   const p = await f.page();
