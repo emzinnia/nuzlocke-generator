@@ -65,6 +65,66 @@ test("a new hosted owner with no runs goes online and saves its first run", asyn
   );
 });
 
+test("hosted owners can capture a local window without publishing a URL or leaking drafts", async (t) => {
+  const { url, browser } = await hosted(t);
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  p.setDefaultTimeout(10000);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.goto(url);
+  const online = () => p.locator("#status", { hasText: /^Synced$/ }).waitFor();
+  await online();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.capture().catch((e) => e.status)), 409);
+  await p.evaluate(() => window.nuzlocke.v1.create({ title: "QA private", game: "emerald", guided: true, starter: "Treecko" }));
+  await online();
+  await p.click("#menu-button");
+  await p.click("#open-stream");
+  const modal = p.locator("#stream");
+  await modal.getByText("OBS Window Capture").waitFor();
+  assert(await p.locator("#stream-copy").isHidden());
+  for (const name of ["badges", "cap", "deaths", "catches", "memorial", "alerts"])
+    await modal.locator('[name="' + name + '"]').check();
+  const [popup] = await Promise.all([p.waitForEvent("popup"), p.click("#stream-test")]);
+  await popup.waitForFunction(() => document.querySelector("img")?.naturalWidth === 1920);
+  assert.equal(await popup.evaluate(() => window.opener === null), true);
+  const state = () => p.evaluate(() => window.nuzlocke.v1.capture(true));
+  async function waitForCapture(value) {
+    const until = Date.now() + 10000;
+    while (Date.now() < until) {
+      const { mode, image } = await state();
+      if (mode === value || image?.includes(">" + value + "<")) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail("No capture frame for " + value);
+  }
+  assert.match((await state()).image, /Caterpie/);
+  await p.click("#draft");
+  await p.click("#stream-live");
+  await waitForCapture("0/8");
+  assert.equal((await state()).url, null);
+  assert.doesNotMatch((await state()).image, /Caterpie|QA private/);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.controlCapture({ action: "hold", version: 1 }).catch((e) => e.status)), 409);
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "log", entry: { kind: "win", step: "Roxanne", deaths: [] } }));
+  await online();
+  await waitForCapture("Stone Badge earned");
+  await p.click("#stream-hold");
+  await waitForCapture("held");
+  const frozen = (await state()).image;
+  assert.match(frozen, /1\/8/);
+  assert.doesNotMatch(frozen, /Stone Badge earned/);
+  await p.evaluate(() => window.nuzlocke.v1.undo());
+  await online();
+  assert.equal((await state()).image, frozen);
+  await p.click("#stream-live");
+  await waitForCapture("0/8");
+  await p.click("#stream-close");
+  await p.evaluate(() => window.nuzlocke.v1.create({ title: "Second" }));
+  await online();
+  await waitForCapture("hidden");
+  assert.equal(popup.isClosed(), true);
+  assert.deepEqual(errors, []);
+});
+
 test("two hosted owners Soul Link, and a partner with no runs starts one", async (t) => {
   const { url, browser } = await hosted(t);
   const visit = async (name) => {

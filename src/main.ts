@@ -13,6 +13,7 @@ import { initHiddenStats, statsVisibility, visibleMember } from "./hidden-stats.
 import { showConflict } from "./conflict-panel.ts";
 import { derived, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
+import { streamWindow } from "./stream-window.ts";
 import { gameTracker } from "./tracking/controller.ts";
 import { trackingPanel } from "./tracking/panel.ts";
 import { editorApi } from "./editor-api.ts";
@@ -541,10 +542,11 @@ session(
     );
     if (view) display(view);
     const tracker = gameTracker(() => view, client, changes, !!secret);
+    const capture = hosted && !secret ? streamWindow(() => view, changes) : undefined;
     if (!secret) trackingPanel(tracker);
     window.nuzlocke = {
       v1: editorApi({
-        tracking: tracker.api,
+        tracking: tracker.api, capture,
         shortcuts: keys, library, style, result, viewport, panels, picker, appearance, edits, client, changes, people, links, shown, backup,
         current: () => view,
         keep: () => keepConflict,
@@ -553,11 +555,7 @@ session(
     checkpointDialog(() => view.run.id, window.nuzlocke.v1.checkpointZip);
     if (!secret) {
       sharePanel(() => view, changes, !hosted, links);
-      // OBS sources run on the owner's own machine, so a hosted page has none.
-      if (!hosted) {
-        streamPanel(() => view, style, changes);
-        find<HTMLButtonElement>("#open-stream").disabled = false;
-      } else find("#open-stream").hidden = true;
+      streamPanel(() => view, style, changes, capture);
       find<HTMLButtonElement>("#share-button").disabled = false;
     }
     document.body.removeAttribute("data-loading");

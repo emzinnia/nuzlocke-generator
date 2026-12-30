@@ -805,6 +805,8 @@ test("OBS permissions, versions, stable holds, link reset and trash", { skip: !!
     400,
   );
   await post(path, { ...input, config: { ...config, layout: "other" } }, 422);
+  await post(path, { ...input, config: { ...config, delay: 121 } }, 422);
+  await post(path, { ...input, config: { ...config, alerts: "yes" } }, 422);
   await post(path, { ...input, revision: 2 }, 409);
   const first = await client.controlStream("red", input, "broadcast");
   assert.equal(first.mode, "live");
@@ -843,6 +845,25 @@ test("OBS permissions, versions, stable holds, link reset and trash", { skip: !!
   await post("/runs/red/commands", { action: "restore", revision: trash.run.revision });
   assert.equal((await get(path + "?preview=1")).image, null);
   assert.equal((await get(path)).mode, "hidden");
+});
+
+test("a delayed source cannot be read or held early, including after a restart", { skip: !!postgres }, async (t) => {
+  const { client, restart, get, post } = await fixture(t);
+  const path = "/runs/red/stream";
+  const config = { ...(await client.catalog()).stream.defaults, delay: 120, badges: true, cap: true, deaths: true };
+  const control = (action, version, extra = {}) => post(path, { action, version, ...extra });
+  await control("live", 0, { revision: 0, config });
+  const read = async () => (await get(path + "?preview=1")).image;
+  assert.equal(await read(), null);
+  await control("hold", 1);
+  await restart();
+  assert.equal(await read(), null);
+  await control("test", 2, { config });
+  assert.match(await read(), /3\/8/);
+  await control("live", 3, { revision: 0, config: { ...config, delay: 0 } });
+  assert.match(await read(), /Deaths/);
+  await control("hide", 4);
+  assert.equal(await read(), null);
 });
 
 test("Red strict mode shares its schema, rejects incompatible edits and survives restart and export", async (t) => {

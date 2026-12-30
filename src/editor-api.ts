@@ -33,6 +33,7 @@ import type { BackupPanel } from "./backup-panel.ts";
 import { keepStorage, storageState } from "./backups.ts";
 
 type Editor = {
+  capture?: import("./stream-window.ts").Capture;
   tracking: import("./tracking/controller.ts").Tracker["api"];
   client: Client;
   current: () => View;
@@ -111,6 +112,7 @@ function setupBoxesHeight() {
 }
 
 export function editorApi({
+  capture,
   tracking,
   client,
   current,
@@ -325,6 +327,14 @@ export function editorApi({
     streamPreview: (config: StreamConfig = streamDefaults(style.current), sample = false) =>
       streamPreview(run(), config, sample),
     stream: (preview = false) => readOutput(run().id, preview),
+    async capture(preview = false) {
+      if (!capture) throw new ApiError("Capture windows require a hosted owner.", 403);
+      return capture.read(current()?.run.id, preview);
+    },
+    async controlCapture(input: Control) {
+      if (!capture) throw new ApiError("Capture windows require a hosted owner.", 403);
+      return capture.control(current()?.run.id, input);
+    },
     // Owner only: these call the local HTTP API for the active run.
     access: () => listShares(run().id),
     async invite(role: Role, label?: string, key?: string) {

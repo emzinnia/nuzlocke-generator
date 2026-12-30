@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.167",
+    notes: [
+      "Open Stream to show badges, the level cap, deaths, the latest catch and the last loss in OBS. Choose which events get alerts and delay live updates by up to two minutes.",
+      "On the hosted site, Test opens a sample window for OBS Window Capture. The local server still supports Browser Source. Hold freezes the last released picture and Hide clears waiting updates.",
+    ],
+  },
+  {
     version: "2.0.0-beta.166",
     notes: [
       "Play Pokémon Odyssey 4.1.1 with Plusle and Minun, trace eight strata and explore Talrega’s wild Pokémon, trades and sea encounters. Choose Normal, Hard or uncapped Picnic.",

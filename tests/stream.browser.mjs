@@ -122,3 +122,40 @@ test("Stream reuses image themes, isolates the audience and holds across restart
   assert.ok((await api("streamPreview", await api("streamConfig"))).includes("data:image/png"));
   await viewer.close();
 });
+
+test("OBS only receives a delayed public frame, holds it through edits and clears pending frames", async (t) => {
+  const p = await (await fixture(t)).page();
+  const { url } = await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    const config = { ...a.streamConfig(), badges: true, cap: true, deaths: true, levels: true, alerts: true, delay: 1 };
+    config.theme.art = "Sprites";
+    return a.controlStream({ version: 0, action: "live", revision: a.get().revision, config });
+  });
+  const viewer = await p.context().browser().newPage();
+  const seen = [];
+  viewer.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => {
+    if (payload !== "ping") seen.push(JSON.parse(payload).image);
+  }));
+  await viewer.goto(url);
+  await viewer.waitForSelector("img", { timeout: 8000 });
+  const first = seen.at(-1);
+  assert.match(first, /Deaths/);
+  assert.equal(first, await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    return a.streamPreview((await a.stream()).config);
+  }));
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "set", member: "pidgey", field: "level", value: 25 }));
+  await synced(p);
+  await p.evaluate(() => window.nuzlocke.v1.controlStream({ action: "hold", version: 1 }));
+  assert.equal((await p.evaluate(async () => (await window.nuzlocke.v1.stream(true)).image)), first);
+  await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    await a.controlStream({ action: "resume", version: 2, revision: a.get().revision });
+    await a.controlStream({ action: "hide", version: 3 });
+  });
+  await viewer.locator("img").waitFor({ state: "detached" });
+  await new Promise((resolve) => setTimeout(resolve, 1150));
+  assert.equal(seen.at(-1), null);
+  assert.ok(seen.every((image) => image === null || image === first));
+  await viewer.close();
+});

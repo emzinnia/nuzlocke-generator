@@ -4,8 +4,10 @@ import { randomBytes } from "node:crypto";
 import { WebSocketServer } from "ws";
 import { chooseArt } from "./src/art-choice.ts";
 import { resolveRoster } from "./src/roster-assets.js";
-import { ApiError, object, streamActions } from "./src/api.ts";
-import { slots, picture, streamImage, validateStream } from "./src/stream.ts";
+import { ApiError, object } from "./src/api.ts";
+import { streamQueue } from "./src/stream-queue.ts";
+import { streamScore } from "./src/stream-progress.ts";
+import { slots, picture, streamImage, nextOutput } from "./src/stream.ts";
 
 let art;
 const media = new Map();
@@ -43,7 +45,8 @@ function render(run, config, sample = false) {
       return { pixel: true, src: embedded(choice.icon) };
     }
   });
-  return streamImage(config, members, images);
+  const score = streamScore(run, config, sample);
+  return { image: streamImage(config, members, images, score), events: score.events };
 }
 
 // Kept outside portable runs and gameplay history. Trashing a run and
@@ -77,9 +80,9 @@ export function outputStore(db) {
       return row && { ...row, config: JSON.parse(row.config) };
     },
     receipt: (key) => receipt.get(key),
-    submit(run, { key, fingerprint }, input) {
+    submit(run, { key, fingerprint }, input, heldFrame) {
       object(input, ["action", "version", "revision", "config"]);
-      const { action, version, revision } = input;
+      const { action } = input;
       const prior = this.receipt(key);
       if (prior) {
         if (prior.fingerprint !== fingerprint)
@@ -87,38 +90,13 @@ export function outputStore(db) {
         return "duplicate";
       }
       const current = this.get(run.id);
-      if (!streamActions.includes(action)) throw new ApiError("Unknown stream action.");
-      if (!Number.isSafeInteger(version) || version < 0)
-        throw new ApiError("Supply the stream version.", 428);
-      if (version !== (current?.version ?? 0))
-        throw new ApiError("Stream changed. Refresh before applying.", 409);
-      if (run.deleted) throw new ApiError("Restore the run first.", 409);
-      if (["live", "resume"].includes(action) && revision !== run.revision)
-        throw new ApiError("Run changed. Check the preview again.", 409);
-      const edit = ["configure", "live", "test"].includes(action);
-      if (!edit && (!current || "config" in input))
-        throw new ApiError("Expected an existing source and no configuration.");
-      const config = edit ? validateStream(input.config) : current.config;
-      if (
-        (action === "hold" && current.mode !== "live") ||
-        (action === "configure" && current && current.mode !== "hidden")
-      )
-        throw new ApiError("Unavailable stream action.", 409);
-      const mode = {
-        configure: "hidden",
-        live: "live",
-        test: "test",
-        hold: "held",
-        resume: "live",
-        hide: "hidden",
-        rotate: "hidden",
-      }[action];
+      const { mode, config, version } = nextOutput(run, current, input);
       const token =
         !current || action === "rotate" ? randomBytes(24).toString("hex") : current.token;
-      const held = mode === "held" ? render(run, config) : null;
+      const held = mode === "held" ? heldFrame(run.id) : null;
       db.exec("BEGIN IMMEDIATE");
       try {
-        put.run(run.id, token, version + 1, mode, JSON.stringify(config), held);
+        put.run(run.id, token, version, mode, JSON.stringify(config), held);
         record.run(key, fingerprint);
         db.exec("COMMIT");
       } catch (error) {
@@ -153,14 +131,38 @@ export function serveOutputs(http, db, defaultPort) {
     res.end(js ? script : html);
   });
   const peers = new WebSocketServer({ noServer: true, maxPayload: 128 });
-  function frame(id, source = store.get(id)) {
+  const feeds = new Map();
+  function forget(id) {
+    feeds.get(id)?.queue.close();
+    feeds.delete(id);
+  }
+  function frame(id, source = store.get(id), holding = false) {
     const run = db.runs.get(id);
+    let feed = feeds.get(id);
+    if (feed && (feed.version !== source?.version || !run || run.deleted)) {
+      forget(id);
+      feed = undefined;
+    }
     if (!source || !run || run.deleted || source.mode === "hidden") return null;
     if (source.mode === "held") return source.held;
     try {
-      return render(run, source.config, source.mode === "test");
+      const { config, mode } = source;
+      if (mode === "test" || !(config.delay || config.alerts))
+        return render(run, config, mode === "test").image;
+      if (!feed) {
+        const queue = streamQueue(config.delay, (image) => broadcast(id, image));
+        feed = { queue, version: source.version };
+        feeds.set(id, feed);
+      }
+      feed.used = Date.now();
+      if (feed.revision !== run.revision) {
+        feed.queue.push(render(run, config));
+        feed.revision = run.revision;
+      }
+      return holding ? feed.queue.held : feed.queue.image;
     } catch {
       // A missing asset must never interrupt the editor's commit notifications.
+      forget(id);
       return null;
     }
   }
@@ -182,8 +184,11 @@ export function serveOutputs(http, db, defaultPort) {
       else if (peer.queued) send(peer, peer.queued);
     });
   }
-  function publish(id) {
-    let image;
+  function publish(id, control = false) {
+    if (!control && !feeds.has(id) && ![...peers.clients].some((p) => p.run === id)) return;
+    broadcast(id, frame(id));
+  }
+  function broadcast(id, image) {
     for (const peer of peers.clients) {
       if (peer.run !== id) continue;
       if (store.find(peer.token) !== id) {
@@ -191,7 +196,6 @@ export function serveOutputs(http, db, defaultPort) {
         peer.close(1008);
         continue;
       }
-      if (image === undefined) image = frame(id);
       send(peer, image);
     }
   }
@@ -225,6 +229,10 @@ export function serveOutputs(http, db, defaultPort) {
     });
   });
   const ping = setInterval(() => {
+    for (const [id, feed] of feeds) {
+      if (Date.now() - feed.used > 125000 && ![...peers.clients].some((p) => p.run === id))
+        forget(id);
+    }
     for (const peer of peers.clients) {
       if (!peer.run || Date.now() - peer.seen > 15000) peer.terminate();
       else if (peer.readyState === 1) peer.send("ping");
@@ -237,12 +245,14 @@ export function serveOutputs(http, db, defaultPort) {
   });
   http.once("close", () => {
     clearInterval(ping);
+    for (const id of feeds.keys()) forget(id);
     for (const peer of peers.clients) peer.terminate();
     peers.close();
     server.close();
   });
   return {
     publish,
+    heldFrame: (id) => frame(id, store.get(id), true),
     describe(id, preview = false) {
       const s = store.get(id);
       const viewers = [...peers.clients].filter(

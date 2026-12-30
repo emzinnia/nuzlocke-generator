@@ -283,8 +283,8 @@ export function apiMiddleware(
         const current = run();
         if (!streams.describe(runId).available)
           throw new ApiError("OBS source is unavailable.", 503);
-        const status = db.outputs.submit(current, { key, fingerprint }, data);
-        if (status === "accepted") streams.publish(runId);
+        const status = db.outputs.submit(current, { key, fingerprint }, data, streams.heldFrame);
+        if (status === "accepted") streams.publish(runId, true);
         return reply(res, { status, ...streams.describe(runId) });
       }
       if (db.outputs.receipt(key)) throw new ApiError("Idempotency key already used.", 409);

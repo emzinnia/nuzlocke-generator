@@ -73,6 +73,15 @@ Open **Game → Run report** or **Trainer → View report**. The report uses you
 - **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses.
 - **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
 
+## Stream your run
+
+Open **Menu → Stream**. Choose the party layout and the progress you want your audience to see. Leave Nicknames off to show only species in the last catch and last loss. The report and overlay use the same badge corrections, guide cap and death count. The most recent catch and loss come from the timeline. Unordered Dead box placements count toward deaths only.
+
+- On the hosted site choose **Test**, allow the pop-up and add **Window Capture** in OBS. Select **Nuzlocke · Stream**. For a transparent overlay, enable **Green screen** in the editor and use a green Chroma Key filter in OBS. Keep the editor tab and stream window open.
+- On a local server choose **Copy OBS URL**, add a **Browser Source** in OBS and paste the private URL. Set the width and height to the displayed size. The server can keep the overlay running after the editor closes.
+- **Test** shows a demo party. Choose **Draft** to check the real layout before **Go live**. **Audience** shows what’s actually released, including any delay. Only synced updates are published. Alerts can briefly replace the bottom strip when a selected event happens.
+- A delay of up to two minutes keeps new events off the stream until their turn. **Hold** freezes the latest released picture. **Hide** clears the source and discards pending frames immediately. **Resume** starts a fresh delay. Keep capture off the editor itself so drafts and reviews stay private.
+
 ## What leaves this device
 
 In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew or mGBA port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.

@@ -1334,7 +1334,30 @@
           <label><input type="checkbox" name="names"/>Nicknames</label>
           <label><input type="checkbox" name="levels"/>Levels</label>
           <label><input type="checkbox" name="tiles"/>Tiles</label>
-          <label><input type="checkbox" name="transparent"/>Transparent background</label>
+          <label><input type="checkbox" name="transparent"/><span id="stream-key">Transparent background</span></label>
+        </div>
+        <div class="stream-progress">
+          <div class="stream-row">
+            <strong>Run progress</strong>
+            <label>Stream delay
+              <select name="delay" aria-label="Stream delay">
+                <option value="0">Off</option><option value="1">1 second</option>
+                <option value="5">5 seconds</option><option value="10">10 seconds</option>
+                <option value="15">15 seconds</option><option value="30">30 seconds</option>
+                <option value="60">1 minute</option><option value="90">90 seconds</option>
+                <option value="120">2 minutes</option>
+              </select>
+            </label>
+          </div>
+          <div class="stream-flags">
+            <label><input type="checkbox" name="badges"/>Badges</label>
+            <label><input type="checkbox" name="cap"/>Level cap</label>
+            <label><input type="checkbox" name="deaths"/>Deaths</label>
+            <label><input type="checkbox" name="catches"/>Last catch</label>
+            <label><input type="checkbox" name="memorial"/>Last loss</label>
+            <label><input type="checkbox" name="alerts"/>Alerts</label>
+          </div>
+          <small>Alerts briefly announce selected catches, badges and losses. Hide clears the delay.</small>
         </div>
         <details>
           <summary>Stream adjustments</summary>
@@ -1353,7 +1376,8 @@
         </details>
       </fieldset>
       <div class="stream-row stream-source">
-        <div>OBS Browser Source<small>Use this URL on this computer. Test shows a sample party.</small></div>
+        <div id="stream-local">OBS Browser Source<small>Use this URL on this computer. Test shows a sample party.</small></div>
+        <div id="stream-window" hidden>OBS Window Capture<small>Test opens a sample window. Capture “Nuzlocke · Stream” in OBS and keep this tab open. For green screen, add a Chroma Key filter in OBS.</small></div>
         <button id="stream-copy">Copy OBS URL</button>
       </div>
       <div id="stream-message" role="status"></div>

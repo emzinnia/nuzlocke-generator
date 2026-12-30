@@ -837,6 +837,27 @@ const state = await editor.stream(true);
 - `configure` creates or updates a hidden source. `test` shows the bundled demo party. `live` publishes the confirmed party or applies a revised look. These three actions require the full config. Omit config for `hold` (freeze a live frame), `resume` (go live with the stored settings), `hide` (blank) and `rotate` (blank and invalidate the old link). Both `live` and `resume` require the latest run revision. Source writes require a connection. They never enter offline replay, undo, copies or portable saves.
 - Start with `catalog().stream.defaults` or browser `streamConfig(theme?)`. Choose `layout` from `strip`, `side`, `break` and set the booleans `names`, `levels`, `tiles`, `transparent`. Theme values are the image theme's `design`, `art`, `font`, six-digit hex `background`, `card`, `ink`, `accent`, and integer `gap` and `radius` from 0 to 64. Editor themes accept the current theme by default, a preset or saved name, or a full image theme. The returned config is a detached copy with extra fields and CSS excluded. `streamPreview(config?, sample?)` works offline with cached art and returns a static SVG string. Pass true for a demo party.
 
+All layouts also accept optional progress fields. Omitted fields keep older configurations private. `badges`, `cap`, `deaths`, `catches` and `memorial` (all booleans, default false) show earned badges, effective level cap, death count, last logged non-starter catch and last recorded death. The latter two use species unless `names` is enabled. Missing values display a dash. `alerts` (boolean, default false) briefly announces newly recorded selected events. A wipe is announced with the death counter. Old events do not replay when starting the source. No journal notes or causes are included. `delay` is a whole number of seconds from 0 to 120, default 0. The first live frame is delayed too. Test is immediate. Hold discards the buffer and freezes the last released picture without the alert, possibly blank. Hide and rotation stop queued frames immediately.
+
+On the hosted site **Stream** opens a private capture window on this computer. The HTTP stream endpoints still return 403. Only the owner in the active tab can use the browser methods below. Start from a click so the browser can open a window.
+
+```js
+const ed = window.nuzlocke.v1;
+const config = { ...ed.streamConfig(), badges: true, cap: true, deaths: true,
+  catches: true, memorial: true, alerts: true, delay: 10 };
+// Call from a user gesture, such as the click handler of a local integration.
+async function showParty() {
+  const { version } = await ed.capture();
+  return ed.controlCapture({ action: "live", version, revision: ed.get().revision, config });
+}
+async function stopShowing() {
+  const { version, mode } = await ed.capture();
+  if (mode !== "hidden") await ed.controlCapture({ action: "hide", version });
+}
+```
+
+`capture(preview?)` and `controlCapture(input)` use the same state fields, actions and revision checks as the local source. The window has `url: null`, zero or one connection and an image decode time as `lastAck`. There are no network requests for these controls or retry keys. A stale version, blocked pop-up, absent run or unsynced transition to live returns 409. Guests and local servers get 403. Only synced run changes enter this output. Closing the window, reloading or leaving the run ends capture. Green screen on the hosted page corresponds to `transparent: true` in the config. The SVG stays transparent and the window supplies a green backdrop.
+
 ## Shared runs
 
 An invite gives one person access to one run without an account. Only that run's owner can manage its invites: the local machine, or the owner key that created the run. An **editor** can change that run. A **viewer** can only read it. Neither can create, delete or restore runs, or see any other run. Only local clients can manage invites.

@@ -9,6 +9,7 @@ import {
   type StreamConfig,
 } from "./stream.ts";
 import { readOutput, controlOutput, streamPreview, type Output } from "./stream-client.ts";
+import type { Capture } from "./stream-window.ts";
 import { presets, fonts, type Theme } from "./themes/theme.ts";
 import type { stylePanel } from "./themes/panel.ts";
 import "./stream.css";
@@ -17,6 +18,7 @@ export function streamPanel(
   current: () => View,
   style: ReturnType<typeof stylePanel>,
   changes: EventTarget,
+  capture?: Capture,
 ) {
   const get = <T extends HTMLElement = HTMLButtonElement>(id: string) =>
     document.getElementById(id) as T;
@@ -37,6 +39,13 @@ export function streamPanel(
   const buttons = Array.from(
     modal.querySelectorAll<HTMLButtonElement>('button[id^="stream-"]:not(#stream-close)'),
   );
+  const source = capture ?? { read: readOutput, control: controlOutput };
+  if (capture) {
+    copy.hidden = true;
+    get("stream-local").hidden = true;
+    get("stream-window").hidden = false;
+    get("stream-key").textContent = "Green screen";
+  }
   for (const [key, { name }] of Object.entries(layouts))
     (field("layout") as HTMLSelectElement).add(new Option(name, key));
   for (const name of Object.keys(fonts)) (field("font") as HTMLSelectElement).add(new Option(name));
@@ -56,6 +65,8 @@ export function streamPanel(
     for (const [key, value] of Object.entries({ ...draft, ...draft.theme })) {
       if (key === "theme" || key === "design") continue;
       const el = field(key);
+      if (key === "delay" && el instanceof HTMLSelectElement && !Array.from(el.options).some((o) => o.value === String(value)))
+        el.add(new Option(value + " seconds", String(value)));
       if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = Boolean(value);
       else el.value = String(value);
     }
@@ -88,7 +99,7 @@ export function streamPanel(
     badge.dataset.mode = mode;
     badge.textContent = modes[mode];
     badge.ariaLabel = "Stream · " + modes[mode];
-    if (!modal.open) return;
+    if (!modal.open || !runId) return;
     const ok = !!state?.available && !busy;
     const saved = current().status === "Synced";
     const health = !state?.available
@@ -96,7 +107,8 @@ export function streamPanel(
       : state.stalled
         ? "Frame stalled"
         : !state.connections
-          ? "No source connected"
+          ? capture ? "Window closed" : "No source connected"
+          : capture ? (state.lastAck ? "Window open" : "Waiting for frame")
           : state.connections +
             " connected" +
             (state.lastAck ? " · Frame received" : " · Waiting for frame");
@@ -127,8 +139,8 @@ export function streamPanel(
     const image = audience ? (state?.image ?? null) : await streamPreview(current().run, draft);
     if (ticket !== draw || !modal.open) return;
     caption.textContent = !image
-      ? "Source hidden"
-      : !audience && !current().run.members.some((m) => m.slot && !m.details?.hidden)
+      ? (state?.mode === "live" && state.config?.delay ? "Waiting for delayed frame" : "Source hidden")
+      : !audience && !image.includes('class="score"') && !current().run.members.some((m) => m.slot && !m.details?.hidden)
         ? "Empty party"
         : "";
     if (image === lastImage) return;
@@ -142,17 +154,17 @@ export function streamPanel(
     const changed = next.version !== state?.version;
     state = next;
     if (modal.open && changed && !dirty) {
-      draft = structuredClone(state.config ?? streamDefaults(style.current));
+      draft = structuredClone({ ...streamDefaults(style.current), ...state.config });
       reset();
     }
     status();
     if (modal.open && (audience ? "image" in next : changed)) void preview();
   }
   async function refresh() {
-    if (busy) return;
+    if (busy || !runId) return;
     const ticket = ++request;
     try {
-      const next = await readOutput(runId, modal.open && audience);
+      const next = await source.read(runId, modal.open && audience);
       if (ticket === request) accept(next);
     } catch {
       if (ticket !== request) return;
@@ -165,9 +177,13 @@ export function streamPanel(
     }
   }
   function sync() {
-    if (runId !== current().run.id) {
+    const run = current()?.run;
+    const id = run && !run.deleted ? run.id : "";
+    get("open-stream").disabled = !id;
+    if (runId !== id) {
       modal.close();
-      runId = current().run.id;
+      request++;
+      runId = id;
       state = undefined;
       busy = false;
       void refresh();
@@ -178,6 +194,7 @@ export function streamPanel(
     status();
   }
   changes.addEventListener("change", sync);
+  capture?.events.addEventListener("change", () => void refresh());
   sync();
   window.setInterval(() => {
     if (modal.open || (!document.hidden && state?.mode !== "hidden")) void refresh();
@@ -194,7 +211,7 @@ export function streamPanel(
     get("menu").hidePopover();
     dirty = audience = false;
     message.textContent = "";
-    draft = structuredClone(state?.config ?? streamDefaults(style.current));
+    draft = structuredClone({ ...streamDefaults(style.current), ...state?.config });
     reset();
     modal.showModal();
     status();
@@ -234,6 +251,7 @@ export function streamPanel(
       reset();
     } else if (el instanceof HTMLInputElement && el.type === "checkbox")
       Object.assign(draft, { [el.name]: el.checked });
+    else if (el.name === "delay") draft.delay = Number(el.value);
     else if (el.name === "layout") draft.layout = el.value as StreamConfig["layout"];
     else {
       Object.assign(draft.theme, { [el.name]: el.type === "range" ? Number(el.value) : el.value });
@@ -252,7 +270,7 @@ export function streamPanel(
     status();
     const configure = ["configure", "live", "test"].includes(action);
     try {
-      const next = await controlOutput(runId, {
+      const next = await source.control(runId, {
         version: state.version,
         action,
         revision: current().confirmed.revision,

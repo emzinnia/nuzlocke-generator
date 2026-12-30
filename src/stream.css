@@ -130,6 +130,20 @@
   margin: 0;
 }
 .stream-flags.colors {gap:6px 12px}
+.stream-progress {
+  border-block: 1px solid var(--line);
+  padding: 10px 0 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.stream-progress .stream-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stream-progress select { width: auto; font: inherit; height: 30px }
+.stream-progress .stream-flags { margin: 10px 0 6px; gap: 10px 14px }
+#stream-window small { line-height: 1.5; margin-top: 3px }
 #stream details {
   font-size: 13px;
 }

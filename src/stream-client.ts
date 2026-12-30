@@ -2,6 +2,7 @@ import { ApiError } from "./api.ts";
 import { artFor } from "./appearance.ts";
 import { embed } from "./themes/portrait.ts";
 import type { Run } from "./run.ts";
+import { streamScore } from "./stream-progress.ts";
 import {
   slots,
   picture,
@@ -60,6 +61,10 @@ async function request(id: string, preview: boolean, input?: Control, key?: stri
 }
 
 export async function streamPreview(run: Run, config: StreamConfig, sample = false) {
+  return (await browserFrame(run, config, sample)).image;
+}
+
+export async function browserFrame(run: Run, config: StreamConfig, sample = false) {
   const draft = validateStream(structuredClone(config));
   const members = slots(run, sample);
   const images = await Promise.all(
@@ -71,5 +76,6 @@ export async function streamPreview(run: Run, config: StreamConfig, sample = fal
       return src ? { ...frame, src } : { src: await embed(art.icon), pixel: true };
     }),
   );
-  return streamImage(draft, members, images);
+  const score = streamScore(run, draft, sample);
+  return { image: streamImage(draft, members, images, score), events: score.events };
 }
