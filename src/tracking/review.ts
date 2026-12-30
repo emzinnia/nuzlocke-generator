@@ -13,7 +13,7 @@ export type Candidate = {
   member: string; species: string; name: string; level: number; reason: string; cause?: string; confirmed: boolean;
 };
 export type Links = Map<string, string>;
-export type Observation = { change: Create; signals: Signal[]; partyOnly?: boolean };
+export type Observation = { change: Create; signals: Signal[]; partyOnly?: boolean; badgesUnknown?: boolean };
 
 function seconds(value = "") {
   if (!/^\d+:\d\d(:\d\d)?$/.test(value)) return NaN;
@@ -23,7 +23,7 @@ function seconds(value = "") {
 
 // Only unique source IDs may bind a Pokémon across observations. Earlier games
 // don't have a PID and use the existing DV, nickname and met-location matcher.
-export function review(run: Run, { change, signals, partyOnly }: Observation, links: Links = new Map()) {
+export function review(run: Run, { change, signals, partyOnly, badgesUnknown }: Observation, links: Links = new Map()) {
   const rows = change.copy!.members;
   const warnings = new Set<string>();
   const known = new Map<string, string>();
@@ -80,13 +80,14 @@ export function review(run: Run, { change, signals, partyOnly }: Observation, li
     const journey = journeyFor(run);
     const badge = (e: Entry) => e.kind === "win" && !e.opponent ? awardAt(journey, e.step) : undefined;
     const found = new Set(change.copy!.journal?.map(badge));
-    if (run.journal?.map(badge).some((name) => name && !found.has(name)))
+    if (!badgesUnknown && run.journal?.map(badge).some((name) => name && !found.has(name)))
       warnings.add("The save shows fewer badges. Your recorded wins will stay.");
     if (plan.missing.length) warnings.add("Some Pokémon are missing or excluded. They’ll stay in your run.");
   }
   const battles = (parts?.entries ?? []).filter((e) => e.kind === "win" || e.kind === "loss").map((e) => e.step);
   const preview = {
     ...summary, party, candidates, warnings: [...warnings], battles,
+    ...(badgesUnknown && { badgesRead: false as const }),
     hasChanges: !!parts,
     command: trackCommand(run, parts),
   };

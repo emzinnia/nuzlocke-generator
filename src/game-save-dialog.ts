@@ -1,3 +1,4 @@
+import { chooseEdition, EditionRequired, gbaEditions } from "./rom/cfru.ts";
 import { editionNote, platinumHacks } from "./hack-save.ts";
 import { openGameSave, saveGames, type GameSave, type Place } from "./game-save.ts";
 import { gameSaveBoxes } from "./game-save-boxes.ts";
@@ -33,6 +34,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   const changedBoxes = () => Object.entries(edits).some(([box, place]) => place !== saved[Number(box)]);
   const shouldRemember = () => !remember.disabled && remember.checked && changedBoxes();
   let reading = 0;
+  let modified = false;
   // The open run can take the changes when it's from the same game.
   const mode = part("mode");
   const [fresh, onto] = mode.querySelectorAll<HTMLInputElement>("input");
@@ -79,10 +81,10 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   function show() {
     found = save?.read({ ...saved, ...edits });
     run = host.current();
-    if (!save || !run || run.deleted || run.customGame || run.game !== save.game || !run.members.length) run = undefined;
+    if (!save || save.importOnly || !run || run.deleted || run.customGame || run.game !== save.game || !run.members.length) run = undefined;
     mode.hidden = !run;
     if (run) mode.querySelector("span")!.textContent = "Changes to " + run.title;
-    if (!chosen) (run && found && sameTrainer(run, found.change) ? onto : fresh).checked = true;
+    if (!chosen || !run) (run && found && sameTrainer(run, found.change) ? onto : fresh).checked = true;
     const updating = !!run && onto.checked;
     // What an update does matters more than what an import leaves out.
     if (updating && !plan) changes.open = true;
@@ -90,10 +92,10 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     dialog.classList.toggle("updating", updating);
     plan = updating ? planUpdate(run!, found!.change) : undefined;
     actions();
-    title.parentElement!.hidden = updating;
+    title.parentElement!.hidden = updating || (modified && !save);
     folder.parentElement!.hidden = updating || !host.folder.any();
     dialog.querySelector<HTMLElement>("#game-save-places")!.hidden = !save?.boxes.length;
-    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).filter((n) => n !== editionNote).map((note) => element("li", "save-note", note));
+    const rows = plan ? changePreview(run!, plan) : (found?.notes ?? []).filter((n) => n !== editionNote && !save?.warnings?.includes(n)).map((note) => element("li", "save-note", note));
     changes.hidden = !rows.length;
     review.hidden = !plan?.parts;
     part("counts").textContent = plan ? [
@@ -104,7 +106,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     notes.scrollTop = 0;
     if (!found) return;
     title.placeholder = found.title;
-    if (!summary.childElementCount) summary.append(savePreview(createRun(found.change)));
+    if (!summary.childElementCount) summary.append(savePreview(createRun(found.change), false, save?.badgesRead));
     summary.querySelector(".save-totals")!.textContent = totals(found.party, found.boxed);
     for (const select of list.querySelectorAll("select")) select.parentElement!.dataset.place = select.value;
     reviewLabel();
@@ -117,7 +119,9 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     try {
       next = await openGameSave(bytes, { game: choice, fileName });
     } catch (problem) {
-      if (turn === reading) error.textContent = (problem as Error).message;
+      if (turn !== reading) return;
+      if (problem instanceof EditionRequired) modified = true;
+      else error.textContent = (problem as Error).message;
     }
     if (turn !== reading) return;
     // Switching paired versions keeps manual edits, never the other game's defaults.
@@ -129,11 +133,16 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     memory.hidden = !save?.trainerId;
     remember.disabled = memory.hidden;
     memory.querySelector("span")!.textContent = "Remember box choices for " + (save?.trainer || "this trainer");
-    game.replaceChildren(...(save || choice ? [] : [option("", "Choose a game…")]), ...saveGames.map((id) => option(id, id === "renegade-platinum" ? "Renegade Platinum Complete" : games[id].name)));
+    const offered = modified ? [...gbaEditions, ...saveGames.filter(id => !gbaEditions.includes(id))] : saveGames;
+    const label = (id: Game) => id === "renegade-platinum" ? "Renegade Platinum Complete"
+      : id === "radical-red" ? "Radical Red Normal" : games[id].name;
+    game.replaceChildren(...(save || choice ? [] : [option("", "Choose a game…")]),
+      ...offered.map((id) => option(id, label(id))));
     game.value = save?.game ?? choice ?? "";
     const hint = part("edition");
-    hint.hidden = !save || (save.game !== "platinum" && !platinumHacks.includes(save.game));
-    hint.textContent = hint.hidden ? "" : editionNote;
+    hint.textContent = modified && !choice ? chooseEdition : save?.warnings?.join(" ") ||
+      (save && (save.game === "platinum" || platinumHacks.includes(save.game)) ? editionNote : "");
+    hint.hidden = !hint.textContent;
     all.value = "";
     list.replaceChildren(
       ...(save ? sourceBoxes(save) : []).map(({ number, members }) => {

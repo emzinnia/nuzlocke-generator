@@ -6,6 +6,8 @@ The game and the tracker can follow different rules. A faint is evidence. You de
 
 ## Save file
 
+For [Radical Red 4.1](game-saves.md#radical-red), choose Normal or Hardcore first. The tracker checks the English 128 KiB layout, keeps matches by trainer and Pokémon identity and asks you to review every update. It does not read badge flags. A recovered copy can be imported separately. Save again in the game before reconnecting.
+
 For [Renegade Platinum](game-saves.md#renegade-platinum), choose Complete or Classic in the run before connecting. Both use the Platinum layout. The tracker can reject a different save format but cannot detect which patch you played.
 
 1. For an emulator, save in the game. In desktop Chrome or Edge, choose **Choose save to watch** and pick the file the emulator writes. Keep the tab open. Background tabs can update more slowly.

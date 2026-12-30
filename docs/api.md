@@ -45,6 +45,28 @@ const { run } = await api.importRun(file);
 
 `game` is a game ID, and `fileName` is a hint when it's omitted. `boxes` sends each box by number to `Boxed` (the default), `Dead`, `Champs`, `own` or `skip`. Over HTTP these are query parameters, with `boxes` as JSON. The result has `title`, `game`, `party` and `boxed` counts, `trainer`, `notes`, a [preview](#save-previews), a `file`, and `boxes` as `{number, count, names, members}`. Each source box keeps its first three species in `names` and all Pokémon in order in `members` with `name`, `species`, `level` and sprite `details`. Even skipped boxes appear here. 422 means the save can't be read as that game. See [what comes over](game-saves.md).
 
+For [Radical Red 4.1](game-saves.md#radical-red), pass `"radical-red"` (Normal) or `"radical-red-hardcore"`. Both accept a 131072-byte English in-game save, optionally followed by 16 clock bytes. The file name and save signature cannot establish the mode. Review all 25 PC boxes and check the `notes` before importing. The file preview reports `badgesRead: false` and empty `checkpoints` when badge progress is unknown. A recovered copy can only create a new run. It omits the shared boxes 20–22. The tracking and save update previews use the mode of the run and surface `warnings`. Review every proposed change.
+
+```js
+const bytes = await readFile("run.sav");
+const game = "radical-red-hardcore";
+console.log((await api.catalog()).games[game].hack.saveInfo);
+const draft = await api.readGameSave(bytes, { game, boxes: { 25: "own" } });
+console.log(draft.notes, draft.preview.party, draft.preview.badgesRead);
+```
+
+```js
+// After checking the preview, create the run once.
+const { run } = await api.importRun(draft.file);
+const newer = await readFile("later.sav");
+const options = { boxes: { 25: "own" } };
+const review = await api.readTrackedSave(run.id, newer, options);
+const update = await api.readSaveUpdate(run.id, newer, options);
+console.log(review.warnings, review.candidates, update.command);
+```
+
+The same options work with `editor.readGameSave`, `editor.readSaveUpdate` and `editor.tracking.readSave` in the current tab. These preview calls do not change a run. The HTTP client sends the game save to your server. Use the browser API to keep bytes on this device. For a hack with save support, `hack.saveInfo` in `GET /catalog` describes `language`, `bytes`, `maxTrailer`, `boxes`, `badges`, `selection`, `tracking` and the scope of testing (`verified`). Use the exact lengths above. A missing mode for a detected modified layout, invalid section checks, an unsupported ID or updating from a recovered copy produces 422. Tracking a different trainer ID returns 409.
+
 For a Renegade Platinum 1.3.0 save, call `await api.readGameSave(bytes, { game: "renegade-platinum" })` for Complete or use `"renegade-platinum-classic"` for Classic. The browser accepts the same options. Omit the key to read a Platinum save as stock Platinum. The filename cannot select a hack. The response includes a note about edition ambiguity. A different save layout returns 422. Both `readSaveUpdate` and tracking use the run's chosen edition. See [save limitations](game-saves.md#renegade-platinum).
 
 The import dialog remembers PC box choices in this browser. Both API readers still use `Boxed` for omitted choices. In the editor, pass the remembered choices explicitly or override any of them for just one read.
@@ -147,7 +169,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
-| POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
+| POST /import/game | Send a supported retail or ROM hack save as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/live | Preview a [live game frame](#live-game-sources) as JSON. No writes or network connections. |
 | POST /runs/:id/team-screen | Parse [party text or review corrected matches](#team-image). Owner only. JSON only. |
 | POST /runs/:id/track | Compare a game save with the run and review death candidates. [Game tracking](#game-tracking). |
@@ -683,7 +705,7 @@ Expect 400 for mixed request forms or unknown fields, 404 for missing members or
 
 ## Game tracking
 
-In the editor, choose **Game → Connect game**. A watch uses a read-only file handle for this tab. A cartridge dump uses a single byte snapshot. Both compare in-game saves from Red through White 2 locally. Emulators can delay writing a save to disk. Background reads require two matching samples and browsers may slow down background tabs. A save state or a ROM cannot substitute for an in-game save.
+In the editor, choose **Game → Connect game**. A watch uses a read-only file handle for this tab. A cartridge dump uses a single byte snapshot. Both compare supported retail and ROM hack saves locally. Emulators can delay writing a save to disk. Background reads require two matching samples and browsers may slow down background tabs. A save state or a ROM cannot substitute for an in-game save.
 
 ### Review a snapshot
 
@@ -1471,7 +1493,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `create(options?)`, `importRun(bytes, title?)` | Create and open a run. Use a `Uint8Array` for imports. |
 | `search(query)`, `await csv()` | [Search](#search) the open run, or read its roster as CSV text. Neither changes the search box. |
 | `await readTeam(text)`, `await writeTeam()` | Read a [Showdown team](#showdown), or write the party as one. |
-| `await readGameSave(bytes, options?)` | Read a save from Red to White 2, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
+| `await readGameSave(bytes, options?)` | Read a supported retail or ROM hack save, as [over HTTP](#game-saves). Pass its `file` to `importRun`. |
 | `await gameSaveBoxes(bytes, options?)` | Read or update [remembered PC box destinations](game-saves.md#remembering-pc-boxes) in this browser, keyed by game and trainer. Returns a fresh number-to-destination map for occupied boxes. Accepts the same `game` and `fileName` hints as `readGameSave`. Pass `boxes` to change specific destinations. Use `"Boxed"` to reset one. Invalid or absent boxes and writes without a trainer ID throw 422. A storage write failure throws 507. |
 | `tracking` | [Watch a save, connect a live source and review possible deaths](#game-tracking) in this tab. |
 | `await readSaveUpdate(bytes, options?)` | What a newer save changes in the open run. Pass its `command` to `command`. |

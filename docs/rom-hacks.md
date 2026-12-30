@@ -10,7 +10,7 @@ For other hacks, [open or make a game file](game-definitions.md). Choose **Build
 
 | Hack | Games | Covers |
 | --- | --- | --- |
-| Radical Red 4.1, by soupercell | `radical-red`, `radical-red-hardcore` | Encounters by place and time of day, leaders, rivals and bosses in both modes, level caps, learnsets, abilities, items, types and damage |
+| Radical Red 4.1, by soupercell | `radical-red`, `radical-red-hardcore` | Encounters by place and time of day, leaders, rivals and bosses in both modes, level caps, learnsets, abilities, items, types, damage and experimental [save reading](game-saves.md#radical-red) |
 | Odyssey 4.1.1, by PacoScarso_ | `odyssey` (Normal), `odyssey-hard`, `odyssey-picnic` | Starter pair, Aether, forms, trades, sea encounters, stratum caps, doubles and Hard boss teams |
 | Renegade Platinum 1.3.0, by Drayano | `renegade-platinum` (Complete), `renegade-platinum-classic` | Wild slots by time and floor, gifts, trades, bosses, League teams, changed evolutions, moves, abilities, stats and types |
 
@@ -60,6 +60,17 @@ The two were made separately, so they check each other. Every imported opponent 
 The area trainer picker uses the Pokédex’s [location and team data](https://github.com/JwowSquared/Radical-Red-Pokedex/blob/488a091/data.js). The importer keeps Normal and Hardcore teams separate. It resolves scaling levels at the same stage cap as the guided fights.
 
 Trade requests for both modes come from [Nuzlocke Atlas’s Radical Red 4.1 trade list](https://nuzlockeatlas.com/radical-red/gifts-and-statics/) and the [community’s Route 2 Chillet record](https://www.reddit.com/r/pokemonradicalred/comments/1bm5vwc/known_locations_for_pok%C3%A9mon_added_in_41_so_far/).
+
+### Radical Red save data
+
+The [4.1 save reader](game-saves.md#radical-red) targets the plain 100-byte party and compact 58-byte PC records described in the [PUSE 4.1 audit](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/romre/CFRU_IMPLEMENTATION_PLAN.md) and its [section and box layout](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/frontend/src/core/radicalRed41Profile.json). The [CFRU section sizes](https://github.com/Skeli789/Complete-Fire-Red-Upgrade/blob/b637a27898b14e25dd24d0f69a3e302f0069deb8/src/save.c) and [experience thresholds](https://github.com/pret/pokeemerald/blob/master/src/data/pokemon/experience_tables.h) describe the numeric checks. The reader was written for the Generator and uses synthetic tests. It never edits a save or runs third-party code.
+
+Rebuild the separate cartridge lookup with the Radical Red Pokédex checkout above, the [4.1 growth, gender and ability slot data](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/frontend/src/core/radicalRed41Data.json) and the `MLOC` row in the [PKMN save editor](https://github.com/ilpk94/PKMN-save-editor/blob/92ee9552cc1bbbdb6792c6ce7452c3a6ac927dc1/PKMN_save_editor.html). Keep the files outside this checkout. The tool reads the location list as JSON. It ignores code, artwork and patch data.
+
+```sh
+node tools/radical-red.mjs /path/to/Radical-Red-Pokedex --save-table /path/to/radicalRed41Data.json /path/to/PKMN_save_editor.html
+node --test tests/cfru.test.mjs
+```
 
 ### What to know
 

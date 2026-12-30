@@ -97,7 +97,9 @@ export function trackingPanel(tracker: Tracker) {
     const hack = hackOf(run.game);
     const supported = !run.customGame && (hack ? hack.support.save !== "no" : games[run.game].gen <= 5);
     const intro = element("div", "tracking-intro");
-    intro.append(element("h3", "", "Track " + name), element("p", "", supported ?
+    intro.append(element("h3", "", "Track " + name), element("p", "", supported && hack?.saveInfo?.tracking === "review" ?
+      "Use an English " + name + " " + hack.version + " save. Check each update before applying it. Set badge progress manually." :
+      supported ?
       "Save in the game to update your party, moves, encounters and badges. Review the first save before anything changes." :
       hack ? "This edition has no save reader yet. Try Team image or log progress in the timeline." :
       "Save files are supported from Red through White 2. Try Team image or log progress in the timeline for this game."));
@@ -269,7 +271,7 @@ export function trackingPanel(tracker: Tracker) {
     if (s.live) body.append(connection(s));
     const reading = tracker.reading();
     if (reading) {
-      const card = savePreview(createRun(reading.change));
+      const card = savePreview(createRun(reading.change), false, reading.preview.badgesRead);
       card.querySelectorAll(".save-slot").forEach((slot, i) => {
         const m = s.party?.[i];
         if (m?.fallen) {

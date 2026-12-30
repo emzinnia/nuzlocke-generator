@@ -13,6 +13,7 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
+import { redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { unovaSave } from "./gym-save.mjs";
@@ -1305,6 +1306,51 @@ test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   assert.equal(run.members[0].species, "Pidgey");
   await assert.rejects(client.readV1("{}"), (e) => e instanceof NuzlockeError && e.status === 422);
   await assert.rejects(client.readV1("not json"), (e) => e.status === 422);
+});
+
+test("Radical Red 4.1 previews over HTTP, preserves its mode and guards updates and tracking", async t => {
+  const { client } = await fixture(t);
+  const bytes = redFixture();
+  await assert.rejects(client.readGameSave(bytes, { fileName: "Radical Red.sav" }), e => e.status === 422 && /Choose/.test(e.message));
+  const catalog = await client.catalog();
+  for (const game of ["radical-red", "radical-red-hardcore"]) {
+    assert.equal(catalog.games[game].hack.support.save, "partial");
+    const found = await client.readGameSave(bytes, { game });
+    assert.deepEqual([found.game, found.party, found.boxed], [game, 2, 5]);
+    assert.equal(found.boxes.at(-1).number, 25);
+    assert.equal(found.preview.badgesRead, false);
+    assert.deepEqual(found.preview.checkpoints, []);
+    assert.equal(catalog.games[game].hack.saveInfo.boxes, 25);
+    assert.match(found.notes.join(" "), /20–22/);
+    const { run } = await client.importRun(found.file);
+    assert.equal(run.game, game);
+    assert.equal(run.members[0].species, "Chillet");
+    assert.equal(run.members.at(-1).details.form, "Alolan");
+    assert.equal((await client.readSaveUpdate(run.id, bytes)).command, undefined);
+    const repeat = await client.readTrackedSave(run.id, bytes);
+    assert.equal(repeat.hasChanges, false);
+    const next = redFixture({ level: 13, hp: 0 });
+    const update = await client.readSaveUpdate(run.id, next);
+    const observation = await client.readTrackedSave(run.id, next);
+    assert.deepEqual(update.warnings, observation.warnings);
+    assert.equal(observation.candidates[0].reason, "Saved at 0 HP");
+    assert.equal(observation.candidates[0].confirmed, false);
+    assert.equal((await client.get(run.id)).members[0].level, 12);
+    const result = await client.command(run, update.command, "level-" + game);
+    assert.equal(result.run.members[0].level, 13);
+    assert.equal((await client.command(run, update.command, "level-" + game)).id, result.id);
+    await assert.rejects(client.command(run, update.command), e => e.status === 409);
+    assert.equal((await client.readSaveUpdate(run.id, next)).command, undefined);
+    const bad = redFixture();
+    bad[sectorAt(13)] ^= 1;
+    const backup = await client.readGameSave(bad, { game });
+    assert.equal(backup.boxed, 4);
+    await assert.rejects(client.readTrackedSave(run.id, bad), e => e.status === 422);
+    await assert.rejects(client.readSaveUpdate(run.id, bad), e => e.status === 422);
+    await assert.rejects(client.readTrackedSave(run.id, redFixture({ trainer: 42 })), e => e.status === 409);
+    const other = game === "radical-red" ? "radical-red-hardcore" : "radical-red";
+    await assert.rejects(client.readSaveUpdate(run.id, bytes, { game: other }), e => e.status === 422);
+  }
 });
 
 test("Renegade Platinum imports, save comparisons and tracking agree on the selected edition", async (t) => {

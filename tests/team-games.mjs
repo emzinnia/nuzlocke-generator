@@ -319,6 +319,7 @@ test("ROM hack coverage and unnumbered catches follow the game in both editing m
   assert.equal(await entry.locator("[data-support]").count(), 5);
   assert.match(await entry.innerText(), /Encounters \(partial\)/);
   assert.match(await entry.innerText(), /v4.1 · Normal/);
+  assert.match(await entry.innerText(), /Save import \(partial\)/);
   assert.ok(await entry.evaluate((e) => e.scrollWidth <= e.clientWidth));
   await entry.click();
   await synced(p);

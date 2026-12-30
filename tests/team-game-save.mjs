@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { gameFile, unovaSave } from "./gym-save.mjs";
 
@@ -604,4 +605,59 @@ test("Renegade Platinum prompts for an edition and imports it consistently offli
   await p.reload();
   await synced(p);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().game), result[0]);
+});
+
+test("Radical Red asks for the mode, previews all box groups offline and blocks updating from a backup", async t => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 375, height: 800 });
+  const dialog = p.locator("#game-save");
+  const game = "radical-red-hardcore";
+  const choose = async b => {
+    await p.locator("#save-file").setInputFiles({
+      name: "Radical Red Normal.sav", mimeType: "application/octet-stream", buffer: Buffer.from(b),
+    });
+    await dialog.waitFor();
+    assert.match(await dialog.locator("#game-save-edition").innerText(), /Choose the hack/);
+    assert.ok(await dialog.getByRole("button", { name: "Import", exact: true }).isDisabled());
+    await dialog.locator("#game-save-game").selectOption(game);
+  };
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const original = redFixture();
+  await choose(original);
+  await dialog.getByText("2 in party · 5 in boxes").waitFor();
+  assert.match(await dialog.locator("#game-save-edition").innerText(), /20–22/);
+  assert.match(await dialog.locator(".save-progress").innerText(), /unknown/);
+  assert.ok(await dialog.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  await dialog.getByLabel("Box 25 goes to").selectOption("own");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await p.waitForFunction(game => window.nuzlocke.v1.get()?.game === game, game);
+  const parity = await p.evaluate(async b64 => {
+    const api = window.nuzlocke.v1;
+    const game = api.get().game;
+    const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const boxes = await api.gameSaveBoxes(b, { game });
+    const preview = await api.readGameSave(b, { game, boxes });
+    const update = await api.readSaveUpdate(b, { boxes });
+    const tracking = await api.tracking.readSave(b, { boxes });
+    return [preview.game, preview.party, preview.boxed, boxes[25], update.command, tracking.hasChanges, tracking.party[0].hp];
+  }, Buffer.from(original).toString("base64"));
+  assert.deepEqual(parity, [game, 2, 5, "own", undefined, false, 20]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const r = window.nuzlocke.v1.get();
+    return [r.game, r.members[0].species, r.members.at(-1).details.form, r.boxes.some(b => b.name === "Box 25")];
+  }), [game, "Chillet", "Alolan", true]);
+  const backup = redFixture();
+  backup[sectorAt(4)] ^= 1;
+  await choose(backup);
+  await dialog.getByText("2 in party · 4 in boxes").waitFor();
+  assert.match(await dialog.locator("#game-save-edition").innerText(), /incomplete/);
+  assert.ok(await dialog.locator("#game-save-mode").isHidden());
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].level), 12);
 });

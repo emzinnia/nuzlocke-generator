@@ -13,12 +13,13 @@ function identity({ name, species, level, details }: Member) {
   return { name, species, level, details: art };
 }
 
-export function saveSummary(run: Run) {
+export function saveSummary(run: Run, badgesRead = true) {
   const party = partyMembers(run.members).map((m) => ({ ...identity(m), types: memberTypes(run, m) }));
   const { name, time } = run.trainer ?? {};
   return {
     title: run.title, game: run.game, gameName: gameName(run), trainer: { ...(name && { name }), ...(time && { time }) },
-    party, boxed: run.members.length - party.length, checkpoints: checkpointsFor(run),
+    party, boxed: run.members.length - party.length, checkpoints: badgesRead ? checkpointsFor(run) : [],
+    ...(!badgesRead && { badgesRead: false as const }),
   };
 }
 

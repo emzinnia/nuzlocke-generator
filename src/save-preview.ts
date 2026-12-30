@@ -46,7 +46,7 @@ function awards(run: Run, marks: Checkpoint[]) {
 export const totals = (party: number, boxed: number) => `${party} in party · ${boxed} in boxes`;
 
 // The preview always describes the file, even when the open run is a different game.
-export function savePreview(run: Run, compact = false) {
+export function savePreview(run: Run, compact = false, badgesRead = true) {
   const { gameName, party, boxed, trainer, checkpoints } = saveSummary(run);
   const colors = typesFor(run);
   const card = element("div", "save-preview");
@@ -65,7 +65,7 @@ export function savePreview(run: Run, compact = false) {
   stats.append(element("span", "save-totals", totals(party.length, boxed)));
   if (trainer.time) stats.append(element("span", "save-time", trainer.time + " played"));
   facts.append(name, stats);
-  heading.append(emblem, facts, awards(run, checkpoints));
+  heading.append(emblem, facts, badgesRead ? awards(run, checkpoints) : element("span", "save-progress", "Badge progress unknown"));
   card.append(heading);
   card.classList.toggle("compact", compact);
   if (party.length) {

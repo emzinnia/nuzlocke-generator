@@ -81,6 +81,14 @@ const itemOf = (id, s) => {
   return name === "Applite" && s ? (s.name === "Flapple" ? "Flapplite" : "Appletunite") : name;
 };
 
+// The cartridge uses internal IDs, including gaps and alternate forms.
+// Build the optional save lookup separately from the two gameplay tables.
+if (process.argv[3] === "--save-table") {
+  const { radicalRed } = await import("./cfru-slots.mjs");
+  radicalRed(process.argv[4], process.argv[5], { dex, ids, moveOf, abilityOf, itemOf, battleOnly });
+  process.exit(0);
+}
+
 // Learnsets, abilities and types, by the same names the encounters use.
 const before = new Map();
 for (const s of ids.values()) for (const [how, , to] of s.evolutions ?? []) if (how < 250 && to !== s.ID && !before.has(to)) before.set(to, s.ID);

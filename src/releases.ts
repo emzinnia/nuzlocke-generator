@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.178",
+    notes: [
+      "Import an English Radical Red 4.1 save by choosing Normal or Hardcore. Review your party and up to 25 PC boxes, including alternate forms, moves and abilities.",
+      "Compare a later save with your run in Connect game. Check possible losses yourself. This experimental reader leaves badges to you and can open a recovered backup only as a new run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.177",
     notes: [
       "Try Game → Connect game → Team image to read an English party screenshot or paste a list with levels. Crop the list and correct the text before you apply changes.",

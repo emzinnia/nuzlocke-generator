@@ -11,9 +11,20 @@ Open **Menu → Import save…**, or **New Nuzlocke → Upload a save…**, and 
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen | A code in the save, then the version most Pokémon were met in |
 | Diamond, Pearl, Platinum, HeartGold, SoulSilver | The save's layout |
 | Black, White, Black 2, White 2 | The save's layout and version |
+| Radical Red 4.1 | Choose Radical Red Normal or Hardcore for an English 128 KiB save |
 | Renegade Platinum 1.3.0 | Choose Complete or Classic under Game after the reader recognizes Platinum |
 
 Paired versions can save alike. A game's name in the file name settles it, and you can change **Game** yourself. English saves are what this has been tested with. Japanese Red and Green and games after White 2 aren't supported. For ROM hacks, check **Save import** in the game list.
+
+### Radical Red
+
+Choose **Radical Red Normal** or **Radical Red Hardcore** for English 4.1. Use the in-game save, exactly 128 KiB or with a 16-byte clock trailer. Check that the game name, moves, party, PC boxes and forms in the preview match your playthrough. A modified FireRed layout and a file name cannot prove the hack, version or mode. The file stays on your device when you use the browser importer.
+
+The experimental reader covers the trainer name, ID and time, up to six party members, and 25 PC boxes. It uses Radical Red’s internal IDs for species, alternate forms, moves and items. It reads natures, standard and hidden abilities, friendship, IVs and EVs. Box levels come from each species’ growth curve. You can place or skip boxes separately. A supported met location and level can help fill a catch. Review the method. **Badges, Gym teams, custom flags and randomizer rules need manual entry.** A randomized ability can differ from the ordinary slot for that species.
+
+The reader checks all 14 sections in each copy. It never joins part of an incomplete save with another copy. The records of boxes 20–22 are shared between the copies, with no independent integrity check. If there is a newer damaged save, the previous complete copy can open as a **new run only**, leaving out those shared boxes. Save again in the game to update an existing run. A file with no complete copy, an invalid party or an unknown species stops before import.
+
+[Connect game](tracking.md) compares later saves for the selected mode. Check the review before applying any changes. A faint or a box mapped to Dead is a possible loss. You decide which Pokémon died. The reader never writes back to the game. It has been tested with synthetic records in every PC slot, including records crossing sector boundaries. A real patched save remains unverified.
 
 ### Renegade Platinum
 

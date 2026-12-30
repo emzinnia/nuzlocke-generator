@@ -196,7 +196,7 @@ test("Renegade Platinum needs an explicit edition, checks the layout and keeps v
       await assert.rejects(openGameSave(other, { game, fileName: "Platinum.sav" }), /Platinum/);
   }
   assert.deepEqual(bytes, original);
-  await assert.rejects(openGameSave(bytes, { game: "radical-red" }), /can’t be read/);
+  await assert.rejects(openGameSave(bytes, { game: "radical-red" }), /128 KiB/);
 });
 
 test("both Platinum patches map all eleven replaced moves before comparing a party", () => {

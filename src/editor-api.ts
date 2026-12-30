@@ -255,7 +255,7 @@ export function editorApi({
       const { save, boxes } = await parseGameSave(bytes, options, () => import("./game-save.ts"));
       return gameSaveBoxes(save, boxes);
     },
-    // A save from Red to White 2. Import its `file` with importRun. Nothing is created here.
+    // A compatible game save, including explicitly selected hacks. Import its `file` with importRun. Nothing is created here.
     readGameSave: async (bytes: Uint8Array, options: object = {}) => {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
       return convertGame(bytes, options, () => import("./game-save.ts"));

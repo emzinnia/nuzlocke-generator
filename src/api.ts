@@ -170,7 +170,7 @@ export async function convertGame(bytes: Uint8Array, input: unknown, load: () =>
   const { save, boxes } = await parseGameSave(bytes, input, load);
   const { change, game: name, ...run } = save.read(boxes);
   const converted = createRun(change);
-  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: sourceBoxes(save), preview: saveSummary(converted), file: encodeSave(converted) };
+  return { ...run, game: save.game, trainer: change.trainer ?? {}, boxes: sourceBoxes(save), preview: saveSummary(converted, save.badgesRead), file: encodeSave(converted) };
 }
 // What a newer save changes in a run that's already here, and the command that does it.
 export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, load: () => Promise<typeof import("./game-save.ts")>, plan: typeof import("./save-update.ts").planUpdate) {
@@ -178,6 +178,7 @@ export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, lo
   const { game } = (input ?? {}) as { game?: unknown };
   const { save, boxes } = await parseGameSave(bytes, { ...(input as object), game: game ?? run.game }, load);
   if (save.game !== run.game) throw new ApiError("This save is from another game than the run.", 422);
+  if (save.importOnly) throw new ApiError(save.importOnly, 422);
   const { parts, ...summary } = plan(run, save.read(boxes).change);
   const { members, trainer, ...rest } = parts ?? {};
   // Bases come from the run when the command is sent.
@@ -187,7 +188,7 @@ export async function readUpdate(run: Run, bytes: Uint8Array, input: unknown, lo
     ...(members && { members: members.map(({ id, values }) => ({ id, values })) }),
     ...(trainer && { trainer: trainer.map(({ key, value }) => ({ key, value })) }),
   };
-  return { ...summary, ...(command && { command }) };
+  return { ...summary, ...(save.warnings && { warnings: save.warnings }), ...(command && { command }) };
 }
 export function newRun(input: unknown) {
   object(input, ["title", "game", "customGame", "trainer", "rules", "starter", "starterProfile", "guided", "strict", "partySize"]);
