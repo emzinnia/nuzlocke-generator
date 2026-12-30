@@ -640,7 +640,7 @@
         <label>Hidden areas<textarea id="profiles-hidden" rows="2" placeholder="One area per line"></textarea></label>
         <div id="profiles-extra"></div>
       </details>
-      <p id="profiles-privacy">Profiles include the listed settings. Trainer details, Pokémon, progress, images and notes stay out.</p>
+      <p id="profiles-privacy">Profiles include these settings and any game file you loaded. Your team, trainer details, progress and private notes stay out.</p>
       <div id="profiles-message" role="status"></div>
       <div class="profiles-actions">
         <button id="profiles-export" type="button">Download profile</button>
@@ -1051,10 +1051,41 @@
         <button type="button">Upload a save…</button>
         <input type="file" aria-label="Save file" hidden />
       </div>
+      <div id="definition-entry">
+        <span>Playing a ROM hack?</span>
+        <button type="button" id="open-definition" aria-haspopup="dialog">Open game file…</button>
+      </div>
       <div id="game-results"></div>
       <div id="no-games" hidden>
         <button id="add-search-game" class="primary"></button>
         No games found. <button id="clear-games">Clear filters</button>
+      </div>
+    </dialog>
+    <dialog id="game-definition" aria-labelledby="definition-heading">
+      <div class="bar">
+        <h2 id="definition-heading">ROM hack game file</h2>
+        <button type="button" class="close" aria-label="Close" data-tooltip></button>
+      </div>
+      <div class="definition-body">
+        <div class="definition-intro">
+          <p>Open a game definition to track your own encounters and battles. A copy stays with the run for offline play.</p>
+          <div>
+            <button id="definition-choose" type="button">Choose JSON file…</button>
+            <button id="definition-example" type="button">Try an example</button>
+            <input id="definition-upload" type="file" accept=".json,application/json" hidden aria-label="Game definition file" />
+          </div>
+        </div>
+        <div id="definition-error" role="alert" hidden></div>
+        <div id="definition-preview" aria-live="polite"></div>
+        <details id="definition-json">
+          <summary>Edit JSON</summary>
+          <textarea aria-label="Game definition JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <button type="button" id="definition-check">Check and preview</button>
+        </details>
+      </div>
+      <div class="form-actions">
+        <button id="definition-export" type="button" disabled>Download JSON</button>
+        <button id="definition-apply" type="button" class="primary" disabled>Use game</button>
       </div>
     </dialog>
     <dialog id="custom-game" aria-labelledby="custom-game-heading">
@@ -1063,6 +1094,7 @@
         <label>Game name<input id="custom-name" placeholder="Radical Red" required maxlength="48" autocomplete="off" autofocus /></label>
         <label>Base game<select id="base-game"></select></label>
         <label>Roster generation<select id="roster-gen"></select></label>
+        <button type="button" id="custom-definition" aria-haspopup="dialog">Open a ROM hack game file…</button>
         <div class="form-actions">
           <button type="button">Cancel</button>
           <button class="primary" type="submit">Use game</button>

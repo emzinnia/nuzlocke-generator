@@ -1,5 +1,5 @@
 import data from "../../data/generated/sets.json" with { type: "json" };
-import type { Game } from "../games.ts";
+import { baseGame, definitionOf, type Game, type GameInput } from "../games.ts";
 
 // What a trainer's Pokémon knows and holds, plus nature, IVs and EVs where known. A spread
 // is one number for all six stats, or six in the order HP, Atk, Def, Spe, SpA, SpD.
@@ -24,7 +24,16 @@ const texts: Partial<Record<Game, string>> = data;
 const parsed = new Map<Game, Record<string, Row[] | Record<string, Row[]>>>();
 
 // Parallel to the party teamAt() returns for the same fight.
-export function setsAt(game: Game, step: string, choice?: string) {
+export function setsAt(input: GameInput, step: string, choice?: string) {
+  const def = definitionOf(input);
+  if (def) {
+    const fight = def.steps.find((s) => "trainer" in s && s.trainer === step);
+    if (!fight || !("team" in fight)) return [];
+    return fight.team.map(({ moves, item, ability, nature, ivs, evs }) => ({
+      moves: moves ?? [], ability, item, nature, ivs, evs, forme: undefined, statLevel: undefined,
+    }));
+  }
+  const game = baseGame(input);
   let fights = parsed.get(game);
   if (!fights) parsed.set(game, (fights = JSON.parse(texts[game] ?? "{}")));
   const fight = Object.hasOwn(fights!, step) ? fights![step] : [];

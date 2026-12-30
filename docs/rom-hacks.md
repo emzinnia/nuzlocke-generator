@@ -4,6 +4,8 @@ Choose **ROM hacks** in the game list or search for a hack, mode or author. Chec
 
 The hack’s Pokémon and forms appear in Add Pokémon and the roster API even with Strict mode off. A local Pokédex number belongs only to that hack. A Pokémon without a number, such as Chillet, leaves it blank.
 
+For other hacks, [open or make a game file](game-definitions.md). Try the example in the picker to explore a complete route. A game file travels with your run. A simple **+ Custom game** also works when you just need a title and roster.
+
 ## Supported
 
 | Hack | Games | Covers |

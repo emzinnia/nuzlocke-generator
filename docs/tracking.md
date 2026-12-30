@@ -79,7 +79,7 @@ Open **Menu → Game profiles** or **Game → Game profiles**. Start with your c
 
 For a listed game, leave the custom name blank to keep its built-in guide. For a hack with a different roster or map, enter a name and choose its roster generation. Turn off **Include original areas** if you want only your list. Enter one place per line. Each checkpoint can have a built-in icon, for example `East Cup | champion-ribbon`. Use **Other settings** to inspect rules, custom types and moves before sharing.
 
-**Download profile** saves settings only. Review area names, checkpoints, types and moves before sending the file. Pokémon, trainer details, notes, artwork, earned progress, and connections stay out. A profile cannot add executable readers, ROM data or a new damage engine. See the [profile format and example](api.md#game-profiles).
+**Download profile** saves your settings and any attached [game file](game-definitions.md). Review game data, public game notes, area names, checkpoints, types and moves before sending it. Your own Pokémon, trainer details, private notes, artwork, earned progress and connections stay out. A profile cannot add executable readers, ROM data or a new damage engine. See the [profile format and example](api.md#game-profiles).
 
 ## Stream your run
 

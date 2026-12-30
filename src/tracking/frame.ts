@@ -57,7 +57,7 @@ export function validateFrame(run: Run, data: unknown): Frame {
 
 function catchAt(run: Run, m: LiveMon, id: string): Entry | undefined {
   if (!isGuided(run) || !m.area || !m.metLevel) return;
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const { species, metLevel: level } = m;
   const name = encounterStep(journey, { step: m.area, species, level });
   const step = Object.keys(journey.encounters).find((s) => searchKey(s) === searchKey(name));
@@ -93,7 +93,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     if (caught) journal.push(caught);
     return { id, name: m.name || species, species, level, slot: i < frame.party.length ? i + 1 : 0, details };
   });
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const { awards } = progress(journey, run.journal ?? []);
   const { badges } = frame;
   if (isGuided(run)) {

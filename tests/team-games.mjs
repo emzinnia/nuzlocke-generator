@@ -424,3 +424,138 @@ test("Odyssey picks a lead, starts both partners, and keeps Aether and Picnic ru
     return [r.game, r.members.at(-1).species, window.nuzlocke.v1.guide().cap];
   }), ["odyssey-picnic", "Hoothoot", null]);
 });
+
+test("game file picker previews a route, saves it offline, shares it as JSON and restores a catch", async t => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.setViewportSize({ width: 375, height: 810 });
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  await p.locator("#open-definition").click();
+  const dialog = p.locator("#game-definition");
+  const input = p.locator("#definition-upload");
+  const file = await p.evaluate(() => window.nuzlocke.v1.catalog().gameDefinitions.example);
+  const example = { name: "route.game.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
+  await input.setInputFiles({ ...example, buffer: Buffer.from('{"format":"old"}') });
+  await p.locator("#definition-error").waitFor();
+  assert.ok(await p.locator("#definition-apply").isDisabled());
+  await input.setInputFiles(example);
+  await dialog.getByRole("heading", { name: "Quartz Coast" }).waitFor();
+  await p.locator("#definition-preview summary").click();
+  assert.match(await p.locator("#definition-preview ol").innerText(), /Marin.*Wingull/s);
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1));
+  await p.locator("#definition-apply").click();
+  await p.locator('#starters [value="mudkip"]').click();
+  await p.locator("#confirm-run").click();
+  await synced(p);
+  assert.match(await p.locator("#next-cap").innerText(), /Marin Lv. 14/);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const lotad = p.getByRole("button", { name: "Catch Lotad", exact: true });
+  assert.match(await lotad.innerText(), /70%/);
+  await lotad.click();
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator("#guide").waitFor();
+  assert.deepEqual(await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    const data = a.gameDefinition();
+    const { summary } = a.previewGameDefinition(data);
+    data.name = "Edited";
+    const { double, opponents } = await a.analysis({ step: "Marin" });
+    return [a.gameDefinition().name, summary.maps, a.guide().next, a.get().members.map(m => m.species),
+      double, opponents[1].moves[0].name];
+  }), ["Quartz Coast", 1, "Quartz Pier", ["Mudkip", "Lotad"], true, "Wing Attack"]);
+  await p.locator("#game-tab").click();
+  await p.locator("#edit-custom-game").click();
+  const download = p.waitForEvent("download");
+  await p.locator("#definition-export").click();
+  const saved = await download;
+  assert.equal(saved.suggestedFilename(), "quartz-coast.game.json");
+  const { readFile } = await import("node:fs/promises");
+  assert.deepEqual(JSON.parse(await readFile(await saved.path(), "utf8")), file);
+  await p.keyboard.press("Escape");
+  await p.locator("#profiles-game").click();
+  assert.equal(await p.locator("#profiles-title").inputValue(), "Quartz Coast");
+  assert.ok(await p.locator("#profiles-base").isDisabled());
+  assert.ok(await p.locator("#profiles-gen").isDisabled());
+  assert.ok(await p.locator("#profiles-strict").isDisabled());
+  await p.locator("#profiles-size").fill("5");
+  const [shared] = await Promise.all([p.waitForEvent("download"), p.locator("#profiles-export").click()]);
+  const profile = JSON.parse(await readFile(await shared.path(), "utf8"));
+  assert.deepEqual(profile.customGame.definition, file);
+  assert.equal(profile.partySize, 5);
+  assert.equal(profile.members, undefined);
+  await p.keyboard.press("Escape");
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.gameDefinition()), file);
+});
+
+test("game file replacement reaches a second editor and conflicts with a pending offline catch", async t => {
+  const f = await fixture(t, { quickCatch: true });
+  const a = await f.page(), b = await f.page();
+  await a.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    const { choice } = api.previewGameDefinition(api.catalog().gameDefinitions.example);
+    api.command({ action: "game", ...choice });
+  });
+  await synced(a);
+  await b.waitForFunction(() => window.nuzlocke.v1.get().customGame?.definition?.version === "1.0");
+  await b.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await b.context().setOffline(true);
+  await b.getByText("Offline", { exact: true }).waitFor();
+  await b.locator("#stop").selectOption("Salt Marsh");
+  await b.getByRole("button", { name: "Catch Lotad", exact: true }).click();
+  await b.getByText("Offline · saved here").waitFor();
+  await a.locator("#game-tab").click();
+  await a.locator("#edit-custom-game").click();
+  await a.locator("#definition-json summary").click();
+  const json = a.locator("#definition-json textarea");
+  const def = JSON.parse(await json.inputValue());
+  def.version = "1.1";
+  def.steps[2].cap = 19;
+  await json.fill(JSON.stringify(def));
+  assert.ok(await a.locator("#definition-apply").isDisabled());
+  await a.locator("#definition-check").click();
+  await a.locator("#definition-apply").click();
+  await synced(a);
+  await b.context().setOffline(false);
+  await b.locator("#conflict p").getByText(/Salt Marsh changed/).waitFor();
+  await b.locator("#theirs").click();
+  await synced(b);
+  await b.waitForFunction(() => window.nuzlocke.v1.guide().cap === 19);
+  assert.match(await b.locator("#next-cap").innerText(), /Marin Lv. 19/);
+  assert.equal(await a.evaluate(() => window.nuzlocke.v1.get().members.some(m => m.species === "Lotad")), false);
+  assert.ok(await a.evaluate(() => window.nuzlocke.v1.undo()));
+  await synced(a);
+  await b.waitForFunction(() => window.nuzlocke.v1.guide().cap === 14);
+});
+
+test("game files refresh story battles for the same base game and handle a route without opponents", async t => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  const custom = (trainer) => p.evaluate((trainer) => {
+    const a = window.nuzlocke.v1;
+    const def = a.catalog().gameDefinitions.example;
+    if (trainer) def.steps[2].trainer = trainer;
+    else def.steps.pop();
+    const { choice } = a.previewGameDefinition(def);
+    return a.create({ ...choice, starter: "Treecko" }).id;
+  }, trainer);
+  for (const opponent of ["Marin", "Scout Quinn", ""]) {
+    await custom(opponent);
+    await synced(p);
+    await p.locator("#analysis").click();
+    const panel = p.locator("#match-analysis");
+    await panel.waitFor();
+    if (opponent) {
+      assert.ok(await panel.getByRole("option", { name: opponent, exact: true }).count());
+      assert.ok(await p.locator("#badges img").evaluate(i => !!i.naturalWidth));
+    } else {
+      assert.ok(await panel.locator("#scout-species").isVisible());
+    }
+    await panel.getByLabel("Close analysis").click();
+  }
+});

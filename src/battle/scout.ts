@@ -8,7 +8,7 @@ import { artFor } from "../appearance.ts";
 import { combatant, standing } from "../red/battle.ts";
 import type { Run } from "../run.ts";
 import { hackData } from "../hacks.ts";
-import { isGuided } from "../journey.ts";
+import { isGuided, journeyFor } from "../journey.ts";
 import names from "../../data/core/pokemon.json" with { type: "json" };
 
 // Scouting controls are local. They never edit the run or its roster generation.
@@ -64,9 +64,9 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
     };
   }
   function update(next: Run, opening: boolean) {
-    const gameChanged = run?.game !== next.game || run?.customGame?.name !== next.customGame?.name;
+    const gameChanged = run?.gameVersion !== next.gameVersion || run?.game !== next.game || run?.customGame?.name !== next.customGame?.name;
     run = next;
-    const guided = isGuided(run);
+    const guided = isGuided(run) && Object.keys(journeyFor(run).fights).length > 0;
     if (opening || gameChanged) {
       const nextKey = "battle-gen:" + JSON.stringify([run.id, run.game, run.customGame?.name]);
       if (key !== nextKey) {
@@ -75,10 +75,10 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
         level.value = String(partyMembers(run.members)[0]?.level ?? 5);
         source.value = "";
       }
-      generation.hidden = !run.customGame;
-      game.hidden = !!run.customGame;
+      generation.hidden = isGuided(run);
+      game.hidden = !isGuided(run);
       generation.value = String(games[run.game].gen);
-      if (run.customGame) {
+      if (run.customGame && !run.customGame.definition) {
         try {
           const saved = localStorage.getItem(key);
           if (saved && /^[1-9]$/.test(saved)) generation.value = saved;

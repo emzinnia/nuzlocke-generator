@@ -232,11 +232,11 @@ export function updateConflicts(run: Run, change: Update) {
     const member = memberById(run, fix.member);
     const skip = run.journal?.find((e) => e.id === fix.skip);
     const caught = next.journal?.find((e) => e.id === fix.member);
-    if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run.game) ||
+    if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run) ||
       !evolutionLine(member.species, run.game).has(splitForm(fix.species).species)) return true;
   }
   if (!isGuided(run) && (change.tracking === undefined || entries.some((e) => e.kind !== "death"))) return true;
-  if (!entries.every((e) => e.kind === "death" || journeyFor(run.game).known.has(e.step))) return true;
+  if (!entries.every((e) => e.kind === "death" || journeyFor(run).known.has(e.step))) return true;
   return !validJournal(next.journal!, new Set(next.members.map((m) => m.id)));
 }
 

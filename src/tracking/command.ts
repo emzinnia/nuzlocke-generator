@@ -20,8 +20,8 @@ function battleResult(run: Run, update: Update, data: unknown) {
     ...(opponent !== undefined && { opponent }), ...(note !== undefined && { note }),
     ...(result === "wipe" && { wipe: true }),
   };
-  if (!validEntry(battle, run.game)) throw new ApiError("Check the battle, opponent and note.", 422);
-  const group = journeyFor(run.game).groupOf.get(step) ?? [step];
+  if (!validEntry(battle, run)) throw new ApiError("Check the battle, opponent and note.", 422);
+  const group = journeyFor(run).groupOf.get(step) ?? [step];
   const same = (e: Entry) => !opponent && !e.opponent && e.kind === "win" && group.includes(e.step);
   const win = update.entries?.find(same);
   if (win && (battle.kind !== "win" || win.step !== step))

@@ -11,7 +11,7 @@ export function summary(e: Entry, run: Run) {
   if (e.kind === "miss") return "Missed encounter";
   if (e.kind === "skip") return "Skipped";
   if (e.kind === "note") return e.note!;
-  const badge = e.kind === "win" && !e.opponent && awardAt(journeyFor(run.game), e.step);
+  const badge = e.kind === "win" && !e.opponent && awardAt(journeyFor(run), e.step);
   const fallen = e.deaths
     ?.map((id) => {
       const name = run.members.find((m) => m.id === id)?.name;
@@ -46,7 +46,7 @@ export function journalText(run: Run) {
   const lines = ["# " + title, "", facts.map(plain).join(" · ")];
   let place: string | undefined;
   for (const e of log) {
-    const heading = journalPlace(run.game, e) ?? "Battle";
+    const heading = journalPlace(run, e) ?? "Battle";
     if (heading !== place) lines.push("", "## " + plain((place = heading)), "");
     const caught = e.kind === "catch" ? run.members.find((m) => m.id === e.id) : undefined;
     const name = caught && caught.name !== e.species && caught.name ? " · “" + caught.name + "”" : "";

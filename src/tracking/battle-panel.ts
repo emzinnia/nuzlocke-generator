@@ -9,7 +9,7 @@ import { field } from "./live-panel.ts";
 type State = ReturnType<Tracker["api"]["state"]>;
 
 export function battlePanel(run: Run, { live, pending }: State, changed: () => void) {
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const fights = journey.steps.filter((step) => Object.hasOwn(journey.fights, step));
   const places = journey.steps.filter((step) => !Object.hasOwn(journey.fights, step) && step !== "Starter");
   const possibleWipe = !!live?.wipe || !!pending?.party.length && pending.party.every((m) => m.hp === 0);

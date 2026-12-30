@@ -1,0 +1,54 @@
+{
+  "format": "nuzlocke.game",
+  "schema": 1,
+  "id": "quartz-coast",
+  "name": "Quartz Coast",
+  "version": "1.0",
+  "base": "emerald",
+  "region": "Quartz Coast",
+  "mode": "Standard",
+  "notes": "An example route with two starters, a trade and a double battle. Replace the names and teams with your own.",
+  "starters": [
+    { "species": "Treecko", "level": 5 },
+    { "species": "Mudkip", "level": 5 }
+  ],
+  "steps": [
+    {
+      "area": "Salt Marsh",
+      "encounters": [
+        { "method": "Grass", "species": "Lotad", "levels": [2, 3], "rate": 70 },
+        { "method": "Grass", "species": "Wingull", "levels": [3, 4], "rate": 30 },
+        { "method": "Old Rod", "species": "Magikarp", "levels": [5] }
+      ]
+    },
+    {
+      "area": "Quartz Pier",
+      "encounters": [
+        { "method": "Trade", "species": "Spheal", "levels": [7], "give": ["Lotad"] }
+      ]
+    },
+    {
+      "trainer": "Marin",
+      "area": "Quartz Pier",
+      "cap": 14,
+      "badge": "Tide",
+      "double": true,
+      "team": [
+        { "species": "Staryu", "level": 12, "moves": ["Water Gun", "Recover"] },
+        { "species": "Wingull", "level": 13, "moves": ["Wing Attack", "Supersonic"], "ability": "Keen Eye", "item": "Oran Berry" }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "name": "Coast",
+      "width": 14,
+      "height": 8,
+      "trail": true,
+      "places": [
+        { "area": "Salt Marsh", "x": 3, "y": 5 },
+        { "area": "Quartz Pier", "x": 10, "y": 2, "kind": "town" }
+      ]
+    }
+  ]
+}

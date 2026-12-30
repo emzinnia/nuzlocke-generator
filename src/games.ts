@@ -1,3 +1,4 @@
+import { checkDefinition, type GameDefinition } from "./game-definition.ts";
 import { romHacks, type Hack } from "./rom-hacks.ts";
 export type { Hack } from "./rom-hacks.ts";
 
@@ -121,16 +122,34 @@ export type Game = keyof typeof games;
 export function isGame(id: unknown): id is Game {
   return typeof id === "string" && Object.hasOwn(games, id);
 }
-// Custom games inherit the base game's region, artwork and color, but not its walkthrough.
-export type CustomGame = { name: string; gen: number };
+// Ordinary custom games keep free editing. Shared definitions also carry their own data.
+export type CustomGame = { name: string; gen: number; definition?: GameDefinition };
 export type GameChoice = { game: Game; customGame?: CustomGame };
+export type GameInput = Game | GameChoice;
+export const baseGame = (input: GameInput) => typeof input === "string" ? input : input.game;
+export const definitionOf = (input: GameInput) => typeof input === "string" ? undefined : input.customGame?.definition;
+export function sameGame(a: GameChoice, b: GameChoice) {
+  return a.game === b.game && a.customGame?.name === b.customGame?.name && a.customGame?.gen === b.customGame?.gen &&
+    (definitionOf(a) === definitionOf(b) || JSON.stringify(definitionOf(a)) === JSON.stringify(definitionOf(b)));
+}
+
 export const generations = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 export const genName = (gen: number) => "Gen " + generations[gen - 1];
 export const rosterName = (gen: number) => genName(gen) + (gen === generations.length ? "+" : "");
 // The latest roster stays open to any newer species in the catalog.
 export const dexLimits = [151, 251, 386, 493, 649, 721, 809, 905, Infinity];
 
-export function validCustomGame(value: CustomGame) {
+export function validCustomGame(value: CustomGame, base?: Game) {
+  if (value && typeof value === "object" && "definition" in value) {
+    try {
+      const def = value.definition;
+      checkDefinition(def);
+      return Object.keys(value).length === 3 && value.name === def.name && value.gen === games[def.base].gen &&
+        (!base || def.base === base);
+    } catch {
+      return false;
+    }
+  }
   return (
     !!value &&
     typeof value === "object" &&
@@ -154,6 +173,8 @@ export function gameName(choice: GameChoice) {
 }
 export function describeGame(choice: GameChoice) {
   const base = games[choice.game].name;
+  const def = definitionOf(choice);
+  if (def) return [def.name, def.mode, "v" + def.version, base].filter(Boolean).join(" · ");
   return choice.customGame
     ? choice.customGame.name + " (" + base + " · " + genName(choice.customGame.gen) + ")"
     : base;
@@ -163,7 +184,8 @@ export function gameTitle(id: Game, custom?: CustomGame) {
 }
 
 // Where the first Pokémon is met, in the regions whose starting town the editor fills in.
-export function starterTown({ game }: GameChoice) {
+export function starterTown({ game, customGame }: GameChoice) {
+  if (customGame?.definition) return;
   const { gen, region } = games[game];
   if (region === "Kanto" && gen <= 3) return "Pallet Town";
   return region === "Johto" ? "New Bark Town" : undefined;

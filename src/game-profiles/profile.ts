@@ -1,3 +1,5 @@
+import { previewDefinition } from "../game-definition.ts";
+import { maxDefinitionBytes } from "../definition-validation.ts";
 import { newRun } from "../api.ts";
 import { ApiError, object } from "../api-input.ts";
 import { areasFor, maxArea } from "../areas.ts";
@@ -10,7 +12,7 @@ import { initial, type Run } from "../run.ts";
 import { trainerFields, validTrainerField, type Trainer } from "../trainer.ts";
 import { isPartySize, partyLimit, partySize, searchKey } from "../utils/pokemon.ts";
 
-export const profileFormat = { format: "nuzlocke-game-profile", version: 1, maxBytes: 131072 } as const;
+export const profileFormat = { format: "nuzlocke-game-profile", version: 1, maxBytes: 131072 + maxDefinitionBytes } as const;
 const identity = { format: profileFormat.format, version: profileFormat.version };
 type Check = { name: string; icon?: string };
 type Options = Pick<Rules, "enabled" | "preset">;
@@ -61,6 +63,8 @@ function baseList(choice: GameChoice) {
 // Profiles are data, never reader scripts or copies of a save. Materialize
 // normal create options so the full editor, API and offline validations agree.
 export function previewGameProfile(input: unknown) {
+  if (input && typeof input === "object" && "format" in input && input.format === "nuzlocke.game")
+    input = { ...identity, ...previewDefinition(input).choice };
   object(input, ["format", "version", "game", "customGame", "strict", "partySize", "levelCap",
     "baseAreas", "areas", "hiddenAreas", "checkpoints", "types", "moves", "rules"]);
   if (input.format !== identity.format || input.version !== identity.version)
@@ -69,9 +73,9 @@ export function previewGameProfile(input: unknown) {
   if (!isGame(game)) return fail("Choose a listed base game.");
   const choice: GameChoice = { game };
   if (customGame !== undefined) {
-    object(customGame, ["name", "gen"]);
-    const custom = { name: customGame.name as string, gen: customGame.gen as number };
-    if (!validCustomGame(custom)) return fail("Check the custom game name and roster generation.");
+    object(customGame, ["name", "gen", "definition"]);
+    const custom = structuredClone(customGame) as GameChoice["customGame"];
+    if (!custom || !validCustomGame(custom, game)) return fail("Check the game file, name and roster generation.");
     choice.customGame = custom;
   }
   if (typeof baseAreas !== "boolean" || (strict !== undefined && typeof strict !== "boolean") || (strict && customGame))

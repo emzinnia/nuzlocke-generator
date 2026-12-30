@@ -1,3 +1,5 @@
+import exampleGame from "../data/example.game.json" with { type: "json" };
+import { maxDefinitionBytes } from "./definition-validation.ts";
 import { bulkFields } from "./api-bulk.ts";
 import { learnedMoves } from "./learned-moves.ts";
 import { catchMoves } from "./level-moves.ts";
@@ -36,6 +38,7 @@ export function catalog() {
   return {
     games,
     gameProfile: { ...profileFormat },
+    gameDefinitions: { format: "nuzlocke.game", schema: 1, maxBytes: maxDefinitionBytes, example: exampleGame },
     starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
     gameStarters: Object.fromEntries(
       (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),
@@ -150,18 +153,18 @@ export function areas(run: Run, input: unknown = {}) {
   const { gifts = true } = input;
   if (typeof gifts !== "boolean") throw new ApiError("Gifts is true or false.", 422);
   const list = areasFor(run, { gifts }).filter((a) => gifts || !a.gift);
-  const journey = isGuided(run) ? journeyFor(run.game) : undefined;
+  const journey = isGuided(run) ? journeyFor(run) : undefined;
   const starter = journey && progress(journey, run.journal ?? []).starter;
   // Where each area is drawn, unless it has no fixed spot.
   const areas = list.map((a) => {
-    const map = mapOf(run.game, a.name);
+    const map = mapOf(run, a.name);
     const trades = gifts && !a.custom && journey?.trades[a.name];
-    const trainers = journey && !a.custom ? trainersAt(run.game, a.name, starter) : [];
+    const trainers = journey && !a.custom ? trainersAt(run, a.name, starter) : [];
     const rates = journey?.rates?.[a.name];
     return { ...a, ...(rates && { rates: structuredClone(rates) }), ...(map && { map }), ...(trades && { trades: structuredClone(trades) }),
       ...(trainers.length && { trainers }) };
   });
-  return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run.game)), areas };
+  return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run)), areas };
 }
 export function search(run: Run, query: unknown) {
   if (typeof query !== "string") throw new ApiError("Supply a search.", 422);
@@ -187,7 +190,7 @@ export function spreadsheet(run: Run, sort: SheetSort | null) {
 
 export function guide(run: Run) {
   if (!isGuided(run)) throw new ApiError("Custom games have no guided timeline.", 422);
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const { done, skipped, starter, next, nextBoss } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
   const route = routeOf(journey);
@@ -209,7 +212,7 @@ export function guide(run: Run) {
       const { chapter, optional, fork, path } = stops.get(step)!;
       const group = journey.groupOf.get(step)!;
       const options = variants(journey, step);
-      const trainers = trainersAt(run.game, step, preview);
+      const trainers = trainersAt(run, step, preview);
       return {
         step,
         complete: done.has(step),
@@ -225,7 +228,7 @@ export function guide(run: Run) {
         ...(journey.trades[step] && { trades: journey.trades[step] }),
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,
         ...(options.length && {
-          ...(usesLinkedStarter(run.game, step) && { memoryLink: true }),
+          ...(usesLinkedStarter(run, step) && { memoryLink: true }),
           variants: Object.fromEntries(options.map((key) => [key, teamAt(journey, step, key)])),
         }),
       };

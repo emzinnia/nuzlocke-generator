@@ -192,7 +192,7 @@ export function newRun(input: unknown) {
   const { game = "red", customGame, starter, guided } = input;
   if (!isGame(game)) throw new ApiError("Unknown game.", 422);
   const choice = { game, customGame } as GameChoice;
-  if (choice.customGame !== undefined && !validCustomGame(choice.customGame))
+  if (choice.customGame !== undefined && !validCustomGame(choice.customGame, game))
     throw new ApiError("Invalid custom game.", 422);
   const change = {
     action: "create",
@@ -204,17 +204,18 @@ export function newRun(input: unknown) {
     partySize: input.partySize,
     rules: input.rules,
   } as Create;
-  if (customGame && starter !== undefined)
+  const defined = !!choice.customGame?.definition;
+  if (customGame && !defined && starter !== undefined)
     throw new ApiError("Add custom starters with an add command.");
-  if (guided !== undefined && (typeof guided !== "boolean" || customGame))
+  if (guided !== undefined && (typeof guided !== "boolean" || (customGame && !defined)))
     throw new ApiError("Set guided to true or false for a built-in game.", 422);
-  const { starters, encounters } = journeyFor(game);
+  const { starters, encounters } = journeyFor(choice);
   const own = typeof starter === "string" && starters.includes(starter);
   // The older template roster stays the default where its own starters are named.
   const template = team.find((m) => m.species === starter);
   if (game === "red" || customGame || (guided ?? (own && !template))) {
     if (starter !== undefined && !own)
-      throw new ApiError("Unknown " + games[game].name + " starter.", 422);
+      throw new ApiError("Unknown " + (choice.customGame?.name ?? games[game].name) + " starter.", 422);
     const id = crypto.randomUUID();
     change.copy = { members: [], activity: [], journal: [] };
     if (own) {
@@ -494,9 +495,12 @@ export function command(
       const entry = input.entry as Omit<Entry, "id">;
       if (!entry || typeof entry !== "object" || "id" in entry)
         throw new ApiError("Supply an entry without an ID.");
-      const step = entry.step === "Pinwheel Forest" ? encounterStep(journeyFor(run.game), entry) : entry.step;
+      const step = entry.step === "Pinwheel Forest" ? encounterStep(journeyFor(run), entry) : entry.step;
       if ("team" in entry) throw new ApiError("The winning team is recorded automatically.", 422);
-      return submit({ entry: withWinningTeam(run, { ...entry, step, id }) });
+      return submit({
+        entry: withWinningTeam(run, { ...entry, step, id }),
+        ...(run.customGame?.definition && { gameVersion: run.gameVersion }),
+      });
     }
     case "reverse": {
       if (!reversal) throw new ApiError("Use undo or redo in the local editor.");

@@ -1,0 +1,138 @@
+#definition-entry,
+#game-definition .definition-title,
+#game-definition .definition-intro > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#definition-entry {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+#definition-entry button {
+  font-size: 13px;
+  height: 30px;
+}
+#game-definition {
+  width: min(580px, 100% - 24px);
+  max-height: min(90dvh, 820px);
+  padding: var(--pad);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#game-definition[open] {
+  display: flex;
+  flex-direction: column;
+}
+#game-definition .definition-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 3px 3px;
+  margin: 0 -3px;
+}
+#game-definition p,
+#game-definition h4 {
+  margin: 0 0 8px;
+}
+#game-definition p,
+#game-definition small {
+  color: var(--muted);
+}
+#game-definition .definition-intro {
+  margin-bottom: 16px;
+}
+#definition-preview:not(:empty) {
+  padding: 14px 0 6px;
+  border-block: 1px solid var(--border);
+}
+#definition-preview .definition-title {
+  align-items: baseline;
+  font-size: 16px;
+}
+#definition-preview dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#definition-preview dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 10px 0;
+  border-radius: 9px;
+  background: var(--hover);
+  text-align: center;
+}
+#definition-preview dt,
+#definition-preview small {
+  font-size: 12px;
+}
+#definition-preview dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+#definition-preview ol {
+  padding: 4px 0 0 24px;
+}
+#definition-preview li {
+  padding: 6px 0;
+}
+#definition-preview li small {
+  display: block;
+}
+#definition-preview li span {
+  margin-left: 8px;
+  font-size: 12px;
+}
+#game-definition summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+#game-definition textarea {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  padding: 10px;
+  font: 13px/1.5 ui-monospace, monospace;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+#definition-error {
+  padding: 10px;
+  background: light-dark(#fff0e7, #472a22);
+  border-radius: 8px;
+}
+#game-definition .form-actions {
+  justify-content: space-between;
+}
+#starters[data-names] {
+  grid-template-columns: repeat(auto-fill, minmax(min(115px, 100%), 1fr));
+}
+#starters[data-names] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  flex-direction: column;
+  padding: 4px;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  #definition-entry span {
+    display: none;
+  }
+  #definition-entry button {
+    width: 100%;
+  }
+  #game-definition button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}

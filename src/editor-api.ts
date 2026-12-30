@@ -12,6 +12,7 @@ import type { Role } from "./sync.ts";
 import { streamDefaults, type StreamConfig } from "./stream.ts";
 import { spritePalette } from "./appearance.ts";
 import { validDetails } from "./profile.ts";
+import { gameDefinition, previewDefinition } from "./game-definition.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./api-data.ts";
 import type { locations } from "./locations.ts";
 import type { Client, View } from "./sync.ts";
@@ -275,6 +276,8 @@ export function editorApi({
     storage: storageState,
     keepStorage,
     catalog: () => structuredClone(catalog()),
+    previewGameDefinition: previewDefinition,
+    gameDefinition: () => gameDefinition(run()),
     learnedMoves: (input: unknown) => moveOffers(run(), input),
     catchAbilities: (input: unknown) => suggestedAbilities(run(), input),
     catchMoves: (input: unknown) => suggestedMoves(run(), input),

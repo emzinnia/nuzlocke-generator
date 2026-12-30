@@ -28,7 +28,7 @@ Use **Game** for play time, total time, money and Exp. Share. Times are entered 
 
 ### Game and rules
 
-Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red, Renegade Platinum and Odyssey, choose the exact version under **ROM hacks** to get its own encounters and battle rules. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
+Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red, Renegade Platinum and Odyssey, choose the exact version under **ROM hacks** to get its own encounters and battle rules. For another hack, choose **Open game file…** to import or edit a [community definition](docs/game-definitions.md). The picker lists these under **ROM hacks** and lists simple custom games under their roster generation. Editing a game affects only the current run.
 
 A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. Custom games have no guided timeline, because their encounters and trainers may differ.
 

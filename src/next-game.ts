@@ -122,8 +122,8 @@ const champion: Partial<Record<Game, string>> = {
 };
 export function wonGame(run: Run) {
   if (!isGuided(run)) return false;
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const { done } = progress(journey, run.journal ?? []);
-  const last = champion[run.game] ?? journey.bosses.at(-1);
+  const last = (run.customGame?.definition ? undefined : champion[run.game]) ?? journey.bosses.at(-1);
   return !!last && journey.groupOf.get(last)!.some((step) => done.has(step));
 }

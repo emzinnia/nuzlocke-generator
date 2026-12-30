@@ -27,7 +27,7 @@ export type Save = {
   }[];
   activity: { id: string; text: string }[];
 };
-export const schema = 18;
+export const schema = 19;
 // Schemas through 16 fit six positions and all 250 boxes in one byte.
 // Schema 17 uses a 16-bit location, leaving the first 30 places for the party.
 export const maxBoxes = 250;
@@ -87,7 +87,9 @@ function checkFields(
   if (save.boxes !== undefined) requireValid(save.game !== undefined && validBoxes(save.boxes));
   if (save.strict !== undefined)
     requireValid(save.strict === true && isGame(save.game) && !save.customGame && save.boxes);
-  if (save.customGame !== undefined) requireValid(save.boxes && validCustomGame(save.customGame));
+  if (save.customGame !== undefined)
+    requireValid(save.boxes && (!save.customGame?.definition || isGame(save.game)) &&
+      validCustomGame(save.customGame, isGame(save.game) ? save.game : undefined));
   if (save.trainer !== undefined) requireValid(save.boxes && validTrainer(save.trainer));
   if (save.rules !== undefined) requireValid(save.boxes && validRules(save.rules));
   const boxIds = save.boxes && new Set(save.boxes.map((box) => box.id));
@@ -196,6 +198,7 @@ const battleDetails = (save: Save) => !!save.journal?.some((e) => e.wipe || (e.t
 const wide = (save: Save) => save.partySize !== undefined ||
   !!save.journal?.some((e) => (e.team?.length ?? 0) > partySize || (e.deaths?.length ?? 0) > partySize);
 function saveVersion(save: Save, styled: boolean, extended: boolean) {
+  if (save.customGame?.definition) return 19;
   if (battleDetails(save)) return 18;
   if (wide(save)) return 17;
   if (hasTeams(save)) return 16;
@@ -221,7 +224,7 @@ export function encodeSave(save: Save) {
   const strings = [save.title];
   if (save.game !== undefined) strings.push(save.game);
   const boxes = new Map<string, number>();
-  const offsetBox = wide(save) || battleDetails(save) ? maxPartySize : partySize;
+  const offsetBox = save.customGame?.definition || wide(save) || battleDetails(save) ? maxPartySize : partySize;
   save.boxes?.forEach(({ id, name }, index) => {
     strings.push(id, name);
     boxes.set(id, index + offsetBox);
@@ -346,7 +349,8 @@ export function decodeSave(bytes: Uint8Array): Save {
   for (let i = 0; i < events; i++) save.activity.push({ id: id(a), text: fields[k++] });
   if (version >= 4) decodeTail(save, version, fields[k]);
   checkFields(save, !!(m & packed), !!(a & packed), version >= 6);
-  requireValid((version === 18) === battleDetails(save));
+  requireValid((version === 19) === !!save.customGame?.definition);
+  requireValid(version >= 19 || (version === 18) === battleDetails(save));
   requireValid(version >= 18 || (version === 17) === wide(save));
   requireValid(version >= 17 || (version === 16) === hasTeams(save));
   requireValid(version >= 16 || (version === 15) === newest(save));

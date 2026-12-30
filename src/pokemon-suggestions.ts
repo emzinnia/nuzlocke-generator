@@ -95,7 +95,7 @@ function recentDates() {
   });
 }
 
-const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run.game).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
+const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
 export function pokemonChoices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
   const hack = hackData(run.game);
@@ -162,7 +162,7 @@ export function pokemonChoices(key: Field, run: Run, current: Member, partner?: 
   if (key === "level" || key === "slot") return [];
   const preferred: Suggestion[] = [];
   const region = games[run.game].region;
-  if (hack && key === "met") preferred.push(...Object.keys(journeyFor(run.game).encounters).filter((s) => s !== "Starter"));
+  if (hack && key === "met") preferred.push(...Object.keys(journeyFor(run).encounters).filter((s) => s !== "Starter"));
   if (hack && key === "ability") preferred.push(...hack.abilityChoices(current.species, current.details?.form));
   if (hack && key === "item") preferred.push(...hack.items);
   if (key === "met") preferred.push(...areas.filter((a) => a.hint === region));

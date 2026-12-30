@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.169",
+    notes: [
+      "Open a ROM hack game file or try Quartz Coast in the game picker. Preview starters, encounters, trades, trainer teams, level caps, badges and maps before choosing a game.",
+      "Share a game as JSON from the Game tab. Each run keeps its own copy, including in offline saves, so changing a file leaves earlier runs alone.",
+    ],
+  },
+  {
     version: "2.0.0-beta.168",
     notes: [
       "Use Game profiles under Menu or Game to build and share a setup. Pick a base game or name a custom game, then specify its roster generation, party size, cap, rules, encounter areas and checkpoints.",

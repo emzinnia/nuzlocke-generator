@@ -1,6 +1,6 @@
 import tables from "../data/generated/area-trainers.json" with { type: "json" };
 import locations from "../data/generated/fight-areas.json" with { type: "json" };
-import type { Game } from "./games.ts";
+import { baseGame, definitionOf, type Game, type GameInput } from "./games.ts";
 import { choose, defaultVariant, journeyFor, teamAt, variants } from "./journey.ts";
 
 // A string points at a guided fight. Ordinary trainers have their own teams.
@@ -33,16 +33,21 @@ function forGame(game: Game) {
   return result;
 }
 
-export function trainersAt(game: Game, area: string, starter?: string): AreaTrainer[] {
-  let table = loaded.get(game);
+export function trainersAt(input: GameInput, area: string, starter?: string): AreaTrainer[] {
+  const game = baseGame(input);
+  const journey = journeyFor(input);
+  let table = journey.localTrainers ?? loaded.get(game);
   if (!table) loaded.set(game, (table = forGame(game)));
   if (!Object.hasOwn(table, area)) return [];
-  const journey = journeyFor(game);
   starter ??= journey.starters[0];
   const trainers: AreaTrainer[] = [];
   for (const row of table[area]) {
     if (typeof row === "string") {
       // In Black and White the player's starter determines which brother leads the Gym.
+      if (definitionOf(input)) {
+        trainers.push({ name: row, team: teamAt(journey, row), fight: row });
+        continue;
+      }
       const group = journey.groupOf.get(row);
       if (group?.includes("Cilan") && group.includes("Chili") && row !== choose(group, [], starter)) continue;
       const [who, place, ...modes] = row.split(" · ");

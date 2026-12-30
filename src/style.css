@@ -4,6 +4,7 @@
 @import "./red/guide.css";
 @import "./pokemon-details.css";
 @import "./game-panel.css";
+@import "./definition-dialog.css";
 
 body,
 h1,

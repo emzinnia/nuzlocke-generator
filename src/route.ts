@@ -75,7 +75,7 @@ function build(journey: Journey): Route {
     chapters.push({ title, badges, from, to });
     from = to + 1;
   }
-  if (from < stops.length) chapters.push({ title: "Postgame", badges: [], from, to: stops.length - 1 });
+  if (from < stops.length) chapters.push({ title: goals.length ? "Postgame" : "Encounters", badges: [], from, to: stops.length - 1 });
   chapters.forEach((c, i) => {
     for (let n = c.from; n <= c.to; n++) stops[n].chapter = i;
   });
@@ -84,7 +84,7 @@ function build(journey: Journey): Route {
 
 // What happened at each stop of a run, by position in the route.
 export function travelled(run: Run) {
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const log = guideLog(journey, run.journal ?? []);
   const { starter } = progress(journey, log);
   const entries = new Map<string, Entry[]>();

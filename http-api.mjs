@@ -4,6 +4,7 @@ import { actions, streamActions, ApiError, command, convertGame, convertV1, impo
 import { target } from "./src/library.ts";
 import { partyMembers } from "./src/utils/pokemon.ts";
 import { maxBytes, encodeSave } from "./src/save.ts";
+import { gameDefinition, previewDefinition } from "./src/game-definition.ts";
 import { areas, catalog, checkpoints, guide, journal, moveOffers, ownTypes, readSheetSort, roster, search, spreadsheet, suggestedAbilities, suggestedMoves } from "./src/api-data.ts";
 import { runStats } from "./src/run-stats.ts";
 import { runReport } from "./src/report/history.ts";
@@ -196,6 +197,7 @@ export function apiMiddleware(
         const { writeTeam } = await import("./src/showdown.ts");
         return reply(res, { text: writeTeam(partyMembers(run().members)) });
       }
+      if (resource === "game-definition") return reply(res, gameDefinition(run()));
       if (resource === "guide") return reply(res, guide(run()));
       if (resource === "journal") return reply(res, journal(run()));
       if (resource === "access") {
@@ -220,6 +222,7 @@ export function apiMiddleware(
     if (req.method !== "POST" || !endpoints.has("POST " + template))
       throw new ApiError("Method not allowed.", 405);
     const { bytes, data } = await body(req, binary);
+    if (path === "/game-definitions/preview") return reply(res, previewDefinition(data));
     if (path === "/import/preview") return reply(res, previewRun(bytes));
     if (path === "/game-profile") return reply(res, previewGameProfile(data));
     if (path === "/import/v1") {

@@ -1,5 +1,6 @@
 import data from "../data/maps.json" with { type: "json" };
-import { games, type Game } from "./games.ts";
+import { baseGame, definitionOf, games, type Game, type GameInput } from "./games.ts";
+import type { GameDefinition } from "./game-definition.ts";
 import { journeyFor } from "./journey.ts";
 import { searchKey } from "./utils/pokemon.ts";
 
@@ -40,9 +41,23 @@ const regions: Record<string, string[]> = {
   Orre: ["orre"],
   Talrega: ["talrega", "odyssey-grove", "odyssey-depths"],
 };
+const diagrams = new WeakMap<GameDefinition, AreaMap[]>();
 const drawn = new Map<Game, AreaMap[]>();
 // The maps of a game's world. Games without one get an empty list.
-export function mapsFor(game: Game): AreaMap[] {
+export function mapsFor(input: GameInput): AreaMap[] {
+  const def = definitionOf(input);
+  if (def) {
+    let result = diagrams.get(def);
+    if (!result) {
+      result = (def.maps ?? []).map(({ name, width, height, places, trail }, index) => ({
+        id: "custom-" + index, name, size: [width, height], named: true, trail,
+        places: places.map(({ area, x, y, kind }) => ({ name: area, kind: kind ?? "spot", at: [x, y] })),
+      }));
+      diagrams.set(def, result);
+    }
+    return result;
+  }
+  const game = baseGame(input);
   let list = drawn.get(game);
   if (list) return list;
   const { encounters } = journeyFor(game);
@@ -64,10 +79,11 @@ export function mapsFor(game: Game): AreaMap[] {
 }
 export const isBridge = ({ name }: Place) => /bridge$/i.test(name);
 // The map each area is on, by search key.
-const found = new Map<Game, Map<string, string>>();
-export function mapOf(game: Game, area: string) {
-  let index = found.get(game);
-  if (!index) found.set(game, (index = new Map(mapsFor(game).flatMap((m) => m.places.map((p) => [searchKey(p.name), m.id])))));
+const found = new WeakMap<AreaMap[], Map<string, string>>();
+export function mapOf(game: GameInput, area: string) {
+  const list = mapsFor(game);
+  let index = found.get(list);
+  if (!index) found.set(list, (index = new Map(list.flatMap((m) => m.places.map((p) => [searchKey(p.name), m.id])))));
   return index.get(searchKey(area));
 }
 // Where a place's marker goes: halfway along a line, or in the corner of a box, clear of the towns in it.

@@ -179,7 +179,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
     return { id: s.id, species: s.species, name: s.name, level: s.level, slot, ...(box && box !== "0" && { box }), ...(Object.keys(details).length && { details }) };
   });
 
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   // Alternatives such as Cilan, Chili and Cress award the same badge.
   const stop = (e: Entry) => e.kind === "win" ? journey.groupOf.get(e.step)?.[0] ?? e.step : e.step;
   const done = new Map(guideLog(journey, run.journal ?? []).filter(completes).map((e) => [stop(e), e]));

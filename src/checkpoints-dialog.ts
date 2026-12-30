@@ -251,13 +251,13 @@ export function checkpointsDialog(client: () => Client) {
     list.replaceChildren(...all.flatMap(row));
     if (!all.length) list.textContent = "Add the gyms, bosses or goals you want to track.";
     const { region } = games[run.game];
-    fill.hidden = isGuided(run) || !Object.keys(journeyFor(run.game).badges).length || all.length > 0;
+    fill.hidden = isGuided(run) || !Object.keys(journeyFor(run).badges).length || all.length > 0;
     fill.textContent = `Start with ${region}’s`;
     if (focus && !list.contains(document.activeElement))
       [...list.querySelectorAll<HTMLElement>("button, input")].find((el) => el.ariaLabel === focus)?.focus();
   }
   fill.onclick = () => {
-    const badges = [...new Set(Object.values(journeyFor(run.game).badges))];
+    const badges = [...new Set(Object.values(journeyFor(run).badges))];
     save(writeCheckpoints(badges.map((badge) => ({ name: awardName(badge), earned: false, icon: iconNames.find((name) => checkpointIcon(name) === awardIcon(run.game, badge)) }))));
   };
   input.oninput = () => (error.textContent = "");

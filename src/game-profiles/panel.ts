@@ -32,6 +32,7 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
   const lines = (el: HTMLTextAreaElement) => el.value.split("\n").map((s) => s.trim()).filter(Boolean);
   function load(profile: GameProfile) {
     source = profile;
+    base.disabled = name.disabled = !!source.customGame?.definition;
     base.value = source.game;
     name.value = source.customGame?.name ?? "";
     gen.value = String(source.customGame?.gen ?? games[source.game].gen);
@@ -52,7 +53,7 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
     const { enabled, preset } = pack.value === "" ? source.rules : applyPackage(packages[Number(pack.value)]);
     return {
       format: source.format, version: source.version, game,
-      ...(title && { customGame: { name: title, gen: Number(gen.value) } }),
+      ...(title && { customGame: source.customGame?.definition ? source.customGame : { name: title, gen: Number(gen.value) } }),
       ...(strict.checked && !title && { strict: true }),
       partySize: Number(size.value), ...(cap.value && { levelCap: Number(cap.value) }),
       baseAreas: listed.checked, areas: lines(areas), hiddenAreas: lines(hidden),
@@ -69,8 +70,8 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
   function validate() {
     checked = undefined;
     message.textContent = "";
-    gen.disabled = !name.value.trim();
-    strict.disabled = !gen.disabled;
+    gen.disabled = name.disabled || !name.value.trim();
+    strict.disabled = !!name.value.trim();
     if (strict.disabled) strict.checked = false;
     if (gen.disabled) gen.value = String(games[base.value as Game].gen);
     const draft = settings();
@@ -80,7 +81,8 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
       checked = previewGameProfile(draft);
       const { profile, checkpoints, areas } = checked;
       const count = (n: number, unit: string) => n + " " + unit + (n === 1 ? "" : "s");
-      const facts = [profile.customGame ? "Custom game" : "Guided", count(areas.length, "area"), count(checkpoints.length, "checkpoint")];
+      const def = profile.customGame?.definition;
+      const facts = [def ? "Game file v" + def.version : profile.customGame ? "Custom game" : "Guided", count(areas.length, "area"), count(checkpoints.length, "checkpoint")];
       const image = preview.querySelector("img")!;
       image.src = mascots[games[profile.game].sprite];
       preview.querySelector("strong")!.textContent = checked.name;
@@ -141,7 +143,7 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
     checked = undefined;
     preview.hidden = true;
     try {
-      if (selected.size > profileFormat.maxBytes) throw new ApiError("Choose a profile under 128 KB.");
+      if (selected.size > profileFormat.maxBytes) throw new ApiError("Choose a profile up to 1,152 KiB.");
       const text = await selected.text();
       if (request !== ticket || !dialog.open) return;
       load(previewGameProfile(JSON.parse(text)).profile);
@@ -153,7 +155,12 @@ export function gameProfiles(current: () => Run | undefined, create: (input: unk
   save.onclick = () => {
     if (!checked) return;
     const json = JSON.stringify(checked.profile, null, 2) + "\n";
-    downloadFile(new Blob([json], { type: "application/json" }), checked.profile.game + ".nuzlocke-profile.json");
+    const pretty = new Blob([json], { type: "application/json" });
+    const file = pretty.size <= profileFormat.maxBytes ? pretty :
+      new Blob([JSON.stringify(checked.profile)], { type: "application/json" });
+    if (file.size > profileFormat.maxBytes) return error(new ApiError("Reduce the size of this profile."));
+    const id = checked.profile.customGame?.definition?.id ?? checked.profile.game;
+    downloadFile(file, id + ".nuzlocke-profile.json");
     message.textContent = "Game profile downloaded.";
   };
   start.onclick = () => {

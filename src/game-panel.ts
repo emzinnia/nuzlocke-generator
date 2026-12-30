@@ -259,7 +259,10 @@ export function gamePanel(client: () => Client) {
     if (updated) showRules(run);
     const { name, gen, region } = games[run.game];
     const hack = hackOf(run.game);
-    summary.textContent = run.customGame
+    const definition = run.customGame?.definition;
+    summary.textContent = definition
+      ? [name, "v" + definition.version, definition.mode, definition.region, genName(gen)].filter(Boolean).join(" · ")
+      : run.customGame
       ? name + " · " + rosterName(run.customGame.gen) + " roster"
       : [region, genName(gen), hack && "v" + hack.version + " by " + hack.by].filter(Boolean).join(" · ");
     const reference = document.getElementById("game-reference")!;
@@ -271,7 +274,7 @@ export function gamePanel(client: () => Client) {
       reference.querySelector("span")!.textContent = hack.mode + " · " + hack.notes;
       link.href = url;
     } else link.removeAttribute("href");
-    edit.textContent = run.customGame ? "Edit custom game" : "+ Custom game";
+    edit.textContent = definition ? "Game file…" : run.customGame ? "Edit custom game" : "+ Custom game";
   }
   return { show, roster: () => activate(tabs[0]) };
 }

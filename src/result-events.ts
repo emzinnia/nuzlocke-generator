@@ -48,7 +48,7 @@ function majorFight(guide: Journey, step: string) {
 // The journal is chronological. Roster order is editable, so never use it to date encounters.
 export function resultEvents(run: Run) {
   const journal = run.journal ?? [];
-  const guide = isGuided(run) ? journeyFor(run.game) : undefined;
+  const guide = isGuided(run) ? journeyFor(run) : undefined;
   const entries = guide ? guideLog(guide, journal) : journal;
   const members = new Map(run.members.map((m) => [m.id, m]));
   const caught = new Set(entries.filter((e) => e.kind === "catch").map((e) => e.id));

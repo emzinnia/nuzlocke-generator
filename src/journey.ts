@@ -1,6 +1,7 @@
 import data from "../data/generated/journeys.json" with { type: "json" };
 import { familyRoot } from "./evolutions.ts";
-import type { Game } from "./games.ts";
+import { baseGame, definitionOf, type Game, type GameChoice, type GameInput } from "./games.ts";
+import type { GameDefinition } from "./game-definition.ts";
 import type { Member } from "./run.ts";
 import { tradesFor } from "./trades.ts";
 import { maxPartySize, partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
@@ -38,8 +39,7 @@ function levels(text: string | number) {
       return Array.from({ length: high - low + 1 }, (_, i) => low + i);
     });
 }
-function load(game: Game) {
-  const source = sourceFor(game);
+function load(game: Game, source = sourceFor(game), trades = tradesFor(game)) {
   const encounters: Record<string, Record<string, Record<string, number[]>>> = {};
   for (const [area, methods] of Object.entries(source.areas)) {
     encounters[area] = {};
@@ -57,7 +57,7 @@ function load(game: Game) {
     localTrainers: source.localTrainers,
     rates: source.rates,
     game,
-    trades: tradesFor(game),
+    trades,
     fights: source.fights,
     caps: source.caps ?? {},
     groups,
@@ -75,13 +75,56 @@ function load(game: Game) {
 }
 export type Journey = ReturnType<typeof load>;
 const loaded = new Map<Game, Journey>();
-export function journeyFor(game: Game) {
+const custom = new WeakMap<GameDefinition, Journey>();
+function fromDefinition(def: GameDefinition) {
+  const trades: ReturnType<typeof tradesFor> = {};
+  const rates: NonNullable<Source["rates"]> = {};
+  const caps: NonNullable<Source["caps"]> = {};
+  const localTrainers: NonNullable<Source["localTrainers"]> = {};
+  const source: Source = {
+    steps: ["Starter"], areas: { Starter: { Starter: Object.fromEntries(def.starters.map((s) => [s.species, s.level])) } },
+    bosses: [], fights: {}, badges: [], forks: [], optional: [], rates, caps, localTrainers,
+  };
+  for (const entry of def.steps) {
+    if (entry.optional) source.optional.push(source.steps.length);
+    if ("trainer" in entry) {
+      const { trainer, area, team, cap, badge } = entry;
+      source.steps.push(trainer);
+      source.fights[trainer] = team.map(({ species, level }) => [species, level]);
+      if (area) (localTrainers[area] ??= []).push(trainer);
+      if (badge) source.badges.push([trainer, badge]);
+      if (cap !== undefined) caps[trainer] = cap;
+      if (badge || cap !== undefined || !entry.optional) source.bosses.push(trainer);
+    } else {
+      const { area } = entry;
+      source.steps.push(area);
+      const methods: Source["areas"][string] = {};
+      for (const { method, species, levels, rate, give } of entry.encounters) {
+        (methods[method] ??= {})[species] = levels.join(",");
+        if (rate !== undefined) ((rates[area] ??= {})[method] ??= {})[species] = rate;
+        if (method === "Trade") (trades[area] ??= {})[species] = give ? { give } : { kind: "any" };
+      }
+      source.areas[area] = methods;
+    }
+  }
+  return load(def.base, source, trades);
+}
+
+// Key by the pinned data itself. Different runs may use different files with the same title and ID.
+export function journeyFor(input: GameInput) {
+  const definition = definitionOf(input);
+  if (definition) {
+    let plan = custom.get(definition);
+    if (!plan) custom.set(definition, (plan = fromDefinition(definition)));
+    return plan;
+  }
+  const game = baseGame(input);
   let journey = loaded.get(game);
   if (!journey) loaded.set(game, (journey = load(game)));
   return journey;
 }
-// Custom games may change anything, so they have no walkthrough.
-export const isGuided = (run: { customGame?: unknown }) => !run.customGame;
+// A name and roster alone give no information about a hack's route.
+export const isGuided = (run: Pick<GameChoice, "customGame">) => !run.customGame || !!run.customGame.definition;
 export const awardName = (badge: string) => (/ (Z|Stratum)$/.test(badge) ? badge : badge + " Badge");
 // Older saves already contain these exact journal notes.
 export const badgeNotes = { game: "Badge from your game save", v1: "Badge from your v1 save" };
@@ -93,8 +136,8 @@ export function variants({ fights }: Journey, step: string) {
 }
 // These two rematches use the starter from the linked Black or White save.
 // The current run can supply an initial preview but cannot lock that choice.
-export const usesLinkedStarter = (game: Game, step: string) =>
-  (game === "black-2" || game === "white-2") &&
+export const usesLinkedStarter = (input: GameInput, step: string) =>
+  !definitionOf(input) && (baseGame(input) === "black-2" || baseGame(input) === "white-2") &&
   (step.startsWith("Bianca · Route 1 rematch") || step.startsWith("Cheren · Route 5 rematch"));
 
 // Before a choice is known, show the party that answers the first starter.
@@ -163,7 +206,7 @@ export type Entry = {
 
 // An extra fight can share a guide stop with a story trainer. Only the
 // location part of “Trainer · Place” belongs to the extra fight.
-export function journalPlace(game: Game, { step, opponent }: Pick<Entry, "step" | "opponent">) {
+export function journalPlace(game: GameInput, { step, opponent }: Pick<Entry, "step" | "opponent">) {
   if (!opponent || !Object.hasOwn(journeyFor(game).fights, step)) return step;
   return step.split(" · ").slice(1).join(" · ") || undefined;
 }
@@ -278,7 +321,7 @@ export function guideLog(journey: Journey, log: Entry[]) {
 }
 
 // Whether an entry can happen in this game.
-export function validEntry(e: Entry, game: Game): boolean {
+export function validEntry(e: Entry, game: GameInput): boolean {
   if (!validShape(e)) return false;
   if (e.kind === "death") return true;
   const journey = journeyFor(game);

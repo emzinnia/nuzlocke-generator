@@ -141,8 +141,10 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
+| GET /runs/:id/game-definition | The pinned definition as JSON. Returns 404 for games without one. |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
-| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
+| POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/live | Preview a [live game frame](#live-game-sources) as JSON. No writes or network connections. |
 | POST /runs/:id/track | Compare a game save with the run and review death candidates. [Game tracking](#game-tracking). |
@@ -166,7 +168,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/learned-moves | Supply a `member` ID and `from` (previous level or `evolution`) for newly available moves. |
 | GET /runs/:id/catch-abilities | Supply `species` and optional `form` and `gender` for the catch dialog’s ability choices and default. |
 | GET /runs/:id/catch-moves | Supply `species`, integer `level` and optional `form` and `gender` to get up to four suggested move names for the current game. |
-| GET /runs/:id/guide | Guided progress for any built-in game: next step, earned badges, cap, encounters by method, [trade requests](#trades), [local trainers](#area-trainers) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games return 422. |
+| GET /runs/:id/guide | Guided progress for any built-in game or community route, including next step, earned badges, cap, encounters by method, [trade requests](#trades), [local trainers](#area-trainers) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games without a route return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
 | POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
@@ -819,6 +821,7 @@ console.log(JSON.stringify(exported, null, 2));
 ```
 
 - Required fields are the format, version and a `game` ID from the catalog. The catalog’s `gameProfile` also gives the browser file limit in bytes. A listed game keeps its built-in guide and may use `strict: true`. A custom game needs a `customGame` name of up to 48 characters and integer roster `gen` from 1 through 9. It uses the base artwork and has no built-in guide or strict mode.
+- A profile can carry a [game file](game-definitions.md) in `customGame.definition`. The name, base game and generation must match. The profile keeps the full guide, version and public game notes. You can also pass a bare game file to `await api.previewGameProfile(definition)` to start with the default rules.
 - Optional integers are `partySize` (1–30, default 6) and `levelCap` (1–255). With `baseAreas` true by default, `areas` adds to the base list. Set it false to use only the listed places. `hiddenAreas` excludes named places in either case. Use strings up to 80 characters each. `checkpoints` accepts objects with a name up to 60 characters and an optional icon key. All start unearned. Automatic badges stay with the built-in game.
 - `types` and `moves` use the same records as the custom types endpoint. `rules` accepts `enabled` and optionally `preset` with known name and clause indices. Defaults are the classic rules. Personal notes, wording, trainer details, pictures, source connections, team and timeline are excluded.
 - A successful preview returns the normalized `profile`, display `name`, visible `areas` and `checkpoints` as name lists, and detached `create` options. Lists use the normal trainer field limits. Extra keys and malformed objects return 400. Unsupported versions, duplicate names and invalid options return 422. Reading an unknown run returns 404. Use the usual idempotency key for creation retries.
@@ -1130,7 +1133,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | copy | Optional `title`. Creates a new snapshot with fresh sync versions. |
 | next | `game` and optional `customGame`, `title`, `starter`, `starterProfile`, `strict` and `members`. Starts the next game of a Generationlocke as a new run and returns it (201), leaving this one unchanged. `members` lists the Pokémon to carry over; without it, the party and any earlier Champs go, plus all the fallen if this run already brought some from an earlier game. They keep their IDs, levels and details and record this game as their `origin`. Champs and dead boxes come along with their names and styles, even when empty. The living go to the first Champs box, or a new one named Champs, and earlier Champs stay in theirs. The fallen stay in their dead box, or a new one named Dead, with their cause of death, as a `death` entry in the new journal whose `id` is the Pokémon’s, and a `Died at: Falkner, HeartGold` line in `extra`. Those entries aren’t shown in the timeline or counted as the new game’s deaths. Rules carry over, as do strict mode (unless `strict` is sent), the trainer's `name`, `title` and `image`, and custom types. The new run is guided unless it's a custom game. |
 | delete / restore | Move to or from Trash. Deletion is reversible. |
-| game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9. Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
+| game | `game` from the catalog, optional `customGame: {name,gen}` for a custom roster generation 1–9 or the full `customGame` from a [game file preview](#community-game-files). Omitting `customGame` switches to the base game. Optional boolean `strict` defaults to false. |
 | package | `name` from `catalog.packages`. Applies defaults while preserving custom rules. |
 | rules | Full `rules` object. Start from `catalog.classicRules` when unset. `enabled` contains rule keys from `catalog.ruleLabels`; `dupeChamps` (Champs' lines count as dupes) applies only alongside `dupes`. `notes` holds one rule per line, optional `unchecked` lists unchecked zero-based nonblank lines. Optional `preset: {name,clauses}` uses catalog clause indices. Optional `wording` replaces the text of built-in rules, by rule key or clause index, up to `catalog.maxWording` characters each: `{"faint": "Fainted Pokémon are released", "3": "…"}`. A reworded rule works the same. To reset every rule, send `catalog.classicRules`. |
 | style | Supply a `style` patch such as `{"accent":"#ff6a00","layout":"Rows"}`. The [image theme](#browser-api) accepts `design`, `background`, `card`, `ink`, `accent`, `layout`, `art`, `font`, `gap`, `radius`, `title`, `fields`, `detail`, `css`, `photo`, [`sections`](#image-sections), [team layout](#image-layout) and [timeline settings](#timeline-style). Omitted settings keep their value, so two people changing different settings both keep their changes. The run's `style` holds the result. A run without one uses the Classic preset. |
@@ -1193,6 +1196,41 @@ Example for a guided catch after reading the run and the guide.
 ```json
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
+
+## Community game files
+
+`GET /catalog` includes `gameDefinitions` with `format`, `schema`, `maxBytes` and a working `example`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other summary fields are counts.
+
+```js
+import { createClient } from "./api/client.mjs";
+const client = createClient();
+const { example } = (await client.catalog()).gameDefinitions;
+const { choice, summary } = await client.previewGameDefinition(example);
+const { run } = await client.create({ ...choice, guided: true, starter: summary.starters[0] });
+console.log((await client.guide(run.id)).cap); // 14
+console.log((await client.analysis(run.id, { step: "Marin" })).double); // true
+const file = await client.gameDefinition(run.id);
+file.version = "1.1";
+file.steps[2].cap = 17;
+const next = await client.previewGameDefinition(file);
+const edit = await client.command(run, { action: "game", ...next.choice });
+console.log((await client.guide(run.id)).cap); // 17
+await client.command(edit.run, { action: "reverse", ref: edit.id });
+```
+
+Use `choice` unchanged with create, next or a revision-checked game command. These writes use ordinary retry receipts and conflict rules. A run and its copies each pin the full definition. A pending catch made against an older game revision requires review if the game changes. Read just the definition via `GET /runs/:id/game-definition` and share the JSON as `<id>.game.json`. This omits the run, team, history and player settings. A definition is visible to people who can read the run.
+
+The browser supports the same workflow offline. Previewing and editing the returned object changes nothing in the run until a write.
+
+```js
+const editor = window.nuzlocke.v1;
+const { choice } = editor.previewGameDefinition(editor.catalog().gameDefinitions.example);
+editor.create({ ...choice, starter: "Treecko" });
+console.log(editor.guide().cap, editor.areas().maps);
+const json = JSON.stringify(editor.gameDefinition(), null, 2);
+```
+
+Invalid schema versions, extra fields, duplicate stops, unknown locations, invalid levels or rates, and mismatched base games return 422. The normalized definition is limited to 1 MiB. A malformed HTTP body returns 400. A request over the 4 MiB transport limit returns 413. Reading a missing definition returns 404. A stale write returns 409. Custom games without a definition keep their existing behavior.
 
 ## ROM hack coverage
 

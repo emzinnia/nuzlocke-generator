@@ -131,7 +131,7 @@ export function writeV1(run: Run) {
   ];
 
   const checkpoints = checkpointsFor(run);
-  const badge = ({ name, badge, icon }: (typeof checkpoints)[number]) => ({ name, image: badge ? awardArt(run.game, badge) : (pictureFor(icon, run.trainer) ?? (icon?.startsWith("own/") ? defaultIcon : (icon ?? defaultIcon))) });
+  const badge = ({ name, badge, icon }: (typeof checkpoints)[number]) => ({ name, image: badge ? (run.customGame?.definition ? defaultIcon : awardArt(run.game, badge)) : (pictureFor(icon, run.trainer) ?? (icon?.startsWith("own/") ? defaultIcon : (icon ?? defaultIcon))) });
   const { name, id, title, notes: about, money, time, totalTime, expShareStatus, image, levelCap, areas, hiddenAreas } = run.trainer ?? {};
   const state = {
     game: v1Game(run),

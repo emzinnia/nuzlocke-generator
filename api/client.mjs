@@ -10,12 +10,13 @@ const paths = {
   gameProfile: run + "/game-profile", previewGameProfile: "/game-profile",
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
+  gameDefinition: run + "/game-definition", previewGameDefinition: "/game-definitions/preview",
   guide: run + "/guide", journal: run + "/journal", roster: run + "/roster", spreadsheet: run + "/spreadsheet",
   areas: run + "/areas", checkpoints: run + "/checkpoints", customTypes: run + "/custom-types", stats: run + "/stats", runReport: run + "/run-report", search: run + "/search", csv: run + "/csv", writeV1: run + "/v1", writeTeam: run + "/showdown", readTeam: run + "/showdown", types: run + "/types", analysis: run + "/analysis", command: run + "/commands",
   partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track", readLive: run + "/live",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -78,6 +79,8 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     history: (id, after = 0) => request(path(paths.history, id) + "?after=" + encodeURIComponent(after)),
     // Area steps can include trainers[{ name, team, fight? }] for Log fight.
     // On steps with in-game trades, trades[received] says what to give.
+    previewGameDefinition: (definition) => request(paths.previewGameDefinition, definition),
+    gameDefinition: (id) => request(path(paths.gameDefinition, id)),
     guide: (id) => request(path(paths.guide, id)),
     // The timeline's log: { markdown, entries }
     journal: (id) => request(path(paths.journal, id)),

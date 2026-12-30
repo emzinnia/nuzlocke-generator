@@ -20,7 +20,7 @@ type Attempt = {
 // never have to update an independent counter. Preserve guide and journal order.
 export function runReport(run: Run) {
   const visible = new Map(run.members.filter((m) => !m.details?.hidden).map((m) => [m.id, m]));
-  const guide = journeyFor(run.game);
+  const guide = journeyFor(run);
   const log = run.journal ?? [];
   const badges = checkpointsFor(run).filter((c) => c.badge);
   const boss = isGuided(run) ? progress(guide, log).nextBoss : undefined;

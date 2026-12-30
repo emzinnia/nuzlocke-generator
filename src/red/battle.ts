@@ -25,7 +25,7 @@ import data from "../../data/games/red/battle-data.json" with { type: "json" };
 import { searchKey } from "../utils/pokemon.ts";
 import type { Details } from "../profile.ts";
 import { journeyFor, splitForm, teamAt } from "../journey.ts";
-import type { Game } from "../games.ts";
+import { baseGame, definitionOf, type Game, type GameInput } from "../games.ts";
 
 const species = new Map(
   Object.entries(data.species).map(([name, entry]) => [searchKey(name), entry]),
@@ -153,12 +153,13 @@ function forMove(mon: Combatant, name: string, at: Situation) {
 }
 // Whether the opponent's IVs are a stand-in, because nothing lists the real ones.
 export const unlistedIVs = (mon: Combatant) => mon.rules.gen >= 3 && !mon.details?.["HP IV"];
-export function opponentTeam(step: string, starter: string, game: Game = "red", tweaks: Record<string, Tweak> = {}) {
+export function opponentTeam(step: string, starter: string, input: GameInput = "red", tweaks: Record<string, Tweak> = {}) {
   // Blue and Green share Red's trainers, whose moves follow their levels apart from one each.
-  const kanto = game === "red" || game === "blue" || game === "green";
+  const game = baseGame(input);
+  const kanto = !definitionOf(input) && (game === "red" || game === "blue" || game === "green");
   const rules = battleRules(game);
-  const gear = kanto ? [] : setsAt(game, step, starter);
-  return teamAt(journeyFor(game), step, starter).map(({ species, level }, i) => {
+  const gear = kanto ? [] : setsAt(input, step, starter);
+  return teamAt(journeyFor(input), step, starter).map(({ species, level }, i) => {
     const { form, ...input } = { ...splitForm(species), level };
     const { moves = [], ability, item, forme, nature, ivs, evs, statLevel } = gear[i] ?? {};
     const spread = (list: number[] | undefined, column: "IV" | "EV") =>

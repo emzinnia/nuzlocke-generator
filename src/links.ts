@@ -186,7 +186,7 @@ export function primaryType(run: Run, m: Member) {
 function missedAreas(run: Run) {
   const areas = firstCatches(run);
   return new Set(
-    guideLog(journeyFor(run.game), run.journal ?? []).flatMap((e) => (e.kind === "miss" && !areas.has(e.step) ? [e.step] : [])),
+    guideLog(journeyFor(run), run.journal ?? []).flatMap((e) => (e.kind === "miss" && !areas.has(e.step) ? [e.step] : [])),
   );
 }
 

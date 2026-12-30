@@ -16,6 +16,7 @@ import {
   validEntry,
   validJournal,
   validSomewhere,
+  validShape,
   type Entry,
 } from "./journey.ts";
 import { moveBase, validMoves, type MoveValues } from "./moves.ts";
@@ -67,7 +68,7 @@ export type Change =
   | RemoveMany
   | Reverse
   | { action: "moves"; id: string; runId: string; member: string; values: MoveValues; base: string }
-  | { action: "log"; id: string; runId: string; entry: Entry; name?: string; details?: Details }
+  | { action: "log"; id: string; runId: string; gameVersion?: string; entry: Entry; name?: string; details?: Details }
   | {
       action: "add";
       id: string;
@@ -152,7 +153,7 @@ export function validChange(change: Change) {
   if (
     (change.action === "create" || change.action === "game") &&
     change.customGame !== undefined &&
-    (!isGame(change.game) || !validCustomGame(change.customGame))
+    (!isGame(change.game) || !validCustomGame(change.customGame, change.game))
   )
     return false;
   if (
@@ -244,7 +245,10 @@ export function validChange(change: Change) {
   }
   if (change.action === "log")
     return (
-      validSomewhere(change.entry) && change.entry.kind !== "death" && change.entry.id === change.id &&
+      // A custom stop has to be checked against its run in canLog, after the run has been loaded.
+      (change.gameVersion === undefined ? validSomewhere(change.entry)
+        : (change.gameVersion === "" || uuid(change.gameVersion)) && validShape(change.entry)) &&
+      change.entry.kind !== "death" && change.entry.id === change.id &&
       (change.name === undefined || (change.entry.kind === "catch" && validName(change.name))) &&
       (change.details === undefined || (change.entry.kind === "catch" && validCatchDetails(change.details)))
     );
@@ -295,7 +299,7 @@ export function createRun(change: Create): Run {
   run.title = change.title;
   run.game = change.game ?? "red";
   if (change.strict) run.strict = true;
-  if (change.customGame) run.customGame = { ...change.customGame };
+  if (change.customGame) run.customGame = structuredClone(change.customGame);
   if (change.trainer) run.trainer = { ...change.trainer };
   if (change.rules) run.rules = structuredClone(change.rules);
   if (change.copy?.boxes)
@@ -333,7 +337,7 @@ export function createRun(change: Create): Run {
 // A logged entry must fit its game when it's submitted. Replaying the log skips that check,
 // so a later correction to the tables can't drop part of a run's history.
 export function canLog(run: Run, entry: Entry) {
-  return validEntry(entry, run.game) && canApply(run, entry);
+  return validEntry(entry, run) && canApply(run, entry);
 }
 function canApply(run: Run, entry: Entry) {
   const log = run.journal ?? [];
@@ -350,7 +354,7 @@ function canApply(run: Run, entry: Entry) {
   )
     return false;
   if (completes(entry) || entry.kind === "skip") {
-    const journey = journeyFor(run.game);
+    const journey = journeyFor(run);
     const step = encounterStep(journey, entry);
     if (log.some((e) => completes(e) && (e.step === entry.step || encounterStep(journey, e) === step))) return false;
   }
@@ -369,7 +373,8 @@ export function conflicts(run: Run, change: Change) {
       return !member || moveBase(member, change.values) !== change.base;
     }
     if (change.action === "reverse") return !reversed(run, change.patch);
-    if (change.action === "log") return !canLog(run, change.entry);
+    if (change.action === "log")
+      return change.gameVersion !== (run.customGame?.definition ? run.gameVersion : undefined) || !canLog(run, change.entry);
     if (change.action === "box") {
       if (
         change.assign &&
@@ -562,7 +567,7 @@ function applyChange(run: Run, change: Exclude<Change, Reverse | Resize | Update
   } else if (change.action === "game") {
     if (!run.titleVersion && run.title === gameTitle(run.game, run.customGame))
       run.title = gameTitle(change.game, change.customGame);
-    if (change.customGame) run.customGame = { ...change.customGame };
+    if (change.customGame) run.customGame = structuredClone(change.customGame);
     else delete run.customGame;
     run.game = change.game;
     if (change.strict) run.strict = true;

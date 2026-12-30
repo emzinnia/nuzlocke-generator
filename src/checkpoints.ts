@@ -54,7 +54,7 @@ export const writeCheckpoints = (lines: Line[]) =>
 const same = (a: string, b: string) => searchKey(a) === searchKey(b);
 export function checkpointsFor(run: Run): Checkpoint[] {
   const own = readCheckpoints(run.trainer);
-  const awards = isGuided(run) ? progress(journeyFor(run.game), run.journal ?? []).awards : [];
+  const awards = isGuided(run) ? progress(journeyFor(run), run.journal ?? []).awards : [];
   const badges = awards.map(({ step, badge, earned }): Checkpoint => {
     const name = awardName(badge);
     const line = own.find((l) => !l.place && same(l.name, name));
@@ -84,7 +84,7 @@ function linesFor(run: Run): Line[] {
   );
 }
 const write = (run: Run, lines: Line[]) =>
-  writeCheckpoints(tidyPlaces(lines, isGuided(run) ? Object.values(journeyFor(run.game).badges).map(awardName) : []));
+  writeCheckpoints(tidyPlaces(lines, isGuided(run) ? Object.values(journeyFor(run).badges).map(awardName) : []));
 
 // The run's list with one checkpoint changed, or without it when there's nothing to change it to.
 export function withCheckpoint(run: Run, name: string, change?: Partial<Line>): string {

@@ -102,7 +102,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     const actions = document.createElement("div");
     actions.className = "area-actions";
     const guided = isGuided(run);
-    const { known, encounters, rates, trades } = journeyFor(run.game);
+    const { known, encounters, rates, trades } = journeyFor(run);
     if (guided && !area.custom && known.has(area.name)) {
       const open = button("Open in timeline", () => {
         dialog.close();
@@ -140,7 +140,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     }
   }
   function paintMap(rows: Area[]) {
-    const maps = mapsFor(run.game);
+    const maps = mapsFor(run);
     const map = maps.find((m) => m.id === region) ?? maps[0];
     region = map.id;
     const area = rows.find((a) => a.name === selected);
@@ -168,7 +168,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     canvas.replaceChildren(drawMap(map, run, rows, area?.name, choose));
     if (focused) canvas.querySelector<SVGElement>("[tabindex='0']")?.focus({ preventScroll: true });
     // Roaming Pokémon, trades and the player's own areas have no fixed spot.
-    const rest = rows.filter((a) => !mapOf(run.game, a.name));
+    const rest = rows.filter((a) => !mapOf(run, a.name));
     get("#map-rest").replaceChildren(
       ...(rest.length ? [text("h4", "Not on the map")] : []),
       ...rest.map((a) => {
@@ -191,7 +191,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     show.options[3].text = `Hidden (${hidden})`;
     const rows = all.filter((a) => (show.value === "hidden" ? a.hidden : !a.hidden && (show.value === "all" || (show.value === "open") === (a.state === "open"))));
     if (order.value === "name") rows.sort((a, b) => names.compare(a.name, b.name));
-    const mapped = mapsFor(run.game).length > 0;
+    const mapped = mapsFor(run).length > 0;
     const onMap = mapped && view === "map";
     views.hidden = !mapped;
     for (const node of views.querySelectorAll("button")) node.ariaPressed = String(node.value === (onMap ? "map" : "list"));

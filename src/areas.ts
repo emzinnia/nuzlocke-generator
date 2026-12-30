@@ -25,7 +25,7 @@ const unova = new Map([
 ].map(([from, to]) => [searchKey(from), searchKey(to)]));
 const areaKey = (run: Run, name: string) => {
   const key = searchKey(name);
-  return ((run.game === "black" || run.game === "white") && unova.get(key)) || key;
+  return (!run.customGame?.definition && (run.game === "black" || run.game === "white") && unova.get(key)) || key;
 };
 const lines = (text?: string) => (text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
 const isGift = (run: Run, m: Member) => {
@@ -48,10 +48,10 @@ export function carriedOver(run: Run) {
 
 export function caughtArea(run: Run, m: Member, caught?: Entry) {
   const step = m.details?.met || caught?.step;
-  if (!step || (run.game !== "black" && run.game !== "white")) return step;
+  if (run.customGame?.definition || !step || (run.game !== "black" && run.game !== "white")) return step;
   if (searchKey(step) !== "pinwheelforest") return step;
   if (caught?.step.startsWith("Pinwheel Forest (")) return caught.step;
-  return encounterStep(journeyFor(run.game), {
+  return encounterStep(journeyFor(run), {
     step, species: caught?.species ?? m.species, method: caught?.method ?? m.details?.method,
     level: caught?.level ?? Number(m.details?.metLevel),
   });
@@ -59,7 +59,7 @@ export function caughtArea(run: Run, m: Member, caught?: Entry) {
 
 // Catches count through the timeline or a Pokémon's Met at field. With gifts set aside, a gift leaves its area open.
 export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
-  const journey = journeyFor(run.game);
+  const journey = journeyFor(run);
   const { steps, encounters } = journey;
   const listed = steps.filter((step) => step !== "Starter" && Object.hasOwn(encounters, step));
   const hidden = new Set(lines(run.trainer?.hiddenAreas).map((name) => areaKey(run, name)));

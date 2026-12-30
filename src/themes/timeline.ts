@@ -78,7 +78,7 @@ async function timelineDocument(run: Run) {
     const { kind, step, opponent, species, name } = e;
     const label = kind === "catch" && step === "Starter" ? "Starter" : labels[kind];
     const title = name || species || (kind === "death" ? "Unknown Pokémon" : opponent || step);
-    const place = !nested && (species || opponent || kind === "death" || (kind === "met" && name)) && step !== "Dead" && step !== "Starter" && journalPlace(run.game, e);
+    const place = !nested && (species || opponent || kind === "death" || (kind === "met" && name)) && step !== "Dead" && step !== "Starter" && journalPlace(run, e);
     const level = e.level ? "Lv. " + e.level : undefined;
     const detail = !t.timelineDetails && (kind === "catch" || kind === "met") ? "" :
       join(name && species !== name && species, level, place, !nested && kind === "death" && opponent,
@@ -99,8 +99,8 @@ async function timelineDocument(run: Run) {
     const title = e.opponent || e.step;
     const art = t.timelineTrainers && !run.customGame && await versus(run.game, title);
     // A side battle can share a stop with a story trainer, even a Gym Leader.
-    const side = e.opponent && !art && (run.customGame || !Object.hasOwn(journeyFor(run.game).fights, title));
-    const detail = join(e.opponent && journalPlace(run.game, e), e.badge && awardName(e.badge));
+    const side = e.opponent && !art && ((run.customGame && !run.customGame.definition) || !Object.hasOwn(journeyFor(run).fights, title));
+    const detail = join(e.opponent && journalPlace(run, e), e.badge && awardName(e.badge));
     const team = await Promise.all((t.timelineTeams ? e.team ?? [] : []).map(async ({ member, species, form, shiny, gender }) => {
       const details = { form, shiny, gender };
       const src = bw?.battleSprite({ species, details }) ?? artFor(species, details).icon;

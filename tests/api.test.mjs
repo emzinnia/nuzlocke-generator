@@ -399,7 +399,13 @@ test("v1 discovery matches shared commands and recognizes every advertised endpo
 
 test("game profiles travel over HTTP without private fields and start an independent revisioned run", async (t) => {
   const { client, post } = await fixture(t);
-  const { gameProfile: { format, version } } = await client.catalog();
+  const { gameProfile: { format, version }, gameDefinitions: { example } } = await client.catalog();
+  const route = await client.previewGameProfile(example);
+  assert.deepEqual(route.profile.customGame.definition, example);
+  const copyRoute = await client.create({ ...route.create, starter: "Mudkip" });
+  assert.deepEqual(await client.gameProfile(copyRoute.run.id), route.profile);
+  assert.equal((await client.guide(copyRoute.run.id)).next, "Salt Marsh");
+  await post("/game-profile", { ...route.profile, game: "red" }, 422);
   const before = await client.list();
   const profile = {
     format, version, game: "emerald", customGame: { name: "Cloudbreak", gen: 6 },
@@ -1765,4 +1771,49 @@ test("run report is a read-only account of battles, wipes and encounters", async
   assert.equal(report.next.boss, "Cilan");
   assert.equal((await client.get(run.id)).revision, after.revision);
   await assert.rejects(client.runReport(crypto.randomUUID()), (e) => e.status === 404);
+});
+
+test("game definitions preview, pin, export and switch with ordinary revision, retry and undo semantics", async (t) => {
+  const f = await fixture(t);
+  let { client } = f;
+  const { gameDefinitions } = await client.catalog();
+  const { example } = gameDefinitions;
+  assert.equal(gameDefinitions.maxBytes, 1048576);
+  await assert.rejects(client.gameDefinition("red"), e => e.status === 404);
+  await assert.rejects(client.previewGameDefinition({ ...example, remote: "invalid" }), e => e.status === 422);
+  const { choice, summary } = await client.previewGameDefinition(example);
+  assert.deepEqual(summary.starters, ["Treecko", "Mudkip"]);
+  assert.equal(summary.trainers, 1);
+  const options = { ...choice, starter: "Mudkip" };
+  const key = crypto.randomUUID();
+  const { run } = await client.create(options, key);
+  assert.equal((await client.create(options, key)).run.id, run.id);
+  assert.deepEqual(await client.gameDefinition(run.id), example);
+  assert.equal((await client.guide(run.id)).cap, 14);
+  assert.equal((await client.areas(run.id)).areas[0].map, "custom-0");
+  assert.equal((await client.analysis(run.id, { step: "Marin" })).double, true);
+  const entry = { kind: "catch", step: "Salt Marsh", method: "Grass", species: "Lotad", level: 3 };
+  const caught = await client.command(run, { action: "log", entry });
+  const updated = structuredClone(example);
+  updated.steps[2].cap = 17;
+  updated.version = "1.1";
+  const update = { action: "game", ...(await client.previewGameDefinition(updated)).choice };
+  await assert.rejects(client.command(run, update), e => e.status === 409);
+  await assert.rejects(client.command(caught.run, { ...update, game: "red" }), e => e.status === 422);
+  const receipt = crypto.randomUUID();
+  const changed = await client.command(caught.run, update, receipt);
+  assert.equal((await client.command(caught.run, update, receipt)).id, changed.id);
+  assert.equal((await client.guide(run.id)).cap, 17);
+  const copied = await client.command(changed.run, { action: "copy", title: "Frozen copy" });
+  const file = await client.exportRun(run.id);
+  await f.restart();
+  client = createClient((await f.request("")).url);
+  assert.deepEqual(await client.gameDefinition(run.id), updated);
+  const undone = await client.command(changed.run, { action: "reverse", ref: changed.id });
+  assert.equal(undone.run.members.length, 2);
+  assert.deepEqual(await client.gameDefinition(run.id), example);
+  assert.equal((await client.guide(copied.run.id)).cap, 17);
+  const restored = await client.importRun(file);
+  assert.deepEqual(await client.gameDefinition(restored.run.id), updated);
+  assert.equal((await client.guide(restored.run.id)).next, "Quartz Pier");
 });

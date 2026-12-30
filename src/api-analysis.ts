@@ -122,12 +122,12 @@ export function analysis(run: Run, input: unknown) {
   let field = asked;
   let mind: Mind | undefined;
   if (step !== undefined) {
-    const journey = journeyFor(run.game);
+    const journey = journeyFor(run);
     const { starters, fights } = journey;
     const options = typeof step === "string" ? variants(journey, step) : [];
     const picked = progress(journey, run.journal ?? []).starter;
     const recorded = picked && (!options.length || options.includes(picked)) ? picked : undefined;
-    const linked = typeof step === "string" && usesLinkedStarter(run.game, step);
+    const linked = typeof step === "string" && usesLinkedStarter(run, step);
     const starter =
       (linked ? input.starter ?? recorded : recorded ?? input.starter) ??
       defaultVariant(journey, String(step)) ??
@@ -142,9 +142,9 @@ export function analysis(run: Run, input: unknown) {
       !(starters.includes(starter) || options.includes(starter))
     )
       throw new ApiError("Expected a fight from this run’s game or a custom opponent team.", 422);
-    field = { double: isDouble(run.game, step), ...asked };
-    targets = opponentTeam(step, starter, run.game, theirs);
-    mind = mindFor(run.game, step, starter);
+    field = { double: isDouble(run, step), ...asked };
+    targets = opponentTeam(step, starter, run, theirs);
+    if (!run.customGame) mind = mindFor(run.game, step, starter);
   } else {
     if (
       !Array.isArray(opponents) ||
@@ -291,6 +291,7 @@ export function analysis(run: Run, input: unknown) {
   const hack = rules.hack && hackOf(rules.hack);
   return {
     rules,
+    ...(run.customGame?.definition && { approximation: "Estimates use the base game’s battle mechanics." }),
     ...(hack?.support.analysis === "partial" && { approximation: hack.notes }),
     party: team.map(describe),
     double: !!field.double,

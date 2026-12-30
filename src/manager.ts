@@ -8,12 +8,12 @@ import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
 import { askCatch, catchPrompt } from "./catch-dialog.ts";
 import { fromSave, newRun, nextRun } from "./api.ts";
-import { journeyFor } from "./journey.ts";
+import { journeyFor, isGuided, splitForm } from "./journey.ts";
 import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
-import { games, isGame, hackOf, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
+import { games, isGame, hackOf, sameGame, gameName, gameTitle, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
@@ -71,13 +71,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     const run = views.get(active)?.run;
     if (!run || run.deleted) return;
     const apply = ({ game, customGame }: GameChoice) => {
-      if (
-        views.get(run.id)?.run.deleted ||
-        (game === run.game &&
-          run.customGame?.name === customGame?.name &&
-          run.customGame?.gen === customGame?.gen)
-      )
-        return;
+      if (views.get(run.id)?.run.deleted || sameGame(run, { game, customGame })) return;
       client().change({
         action: "game",
         id: crypto.randomUUID(),
@@ -224,13 +218,15 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   }
 
   const starters = get("#starters");
-  function starterChoices(game: Game) {
+  function starterChoices(choice: GameChoice) {
+    const { game } = choice;
+    starters.toggleAttribute("data-names", !!choice.customGame?.definition);
     get("#starter-field legend").textContent = hackOf(game)?.starterPair
       ? "Start with Plusle and Minun · choose a lead (optional)"
       : "First Pokémon (optional)";
     const selectedId = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
     starters.replaceChildren();
-    for (const species of journeyFor(game).starters) {
+    for (const species of journeyFor(choice).starters) {
       const id = species.toLowerCase();
       const button = document.createElement("button");
       button.type = "button";
@@ -238,7 +234,8 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       button.ariaLabel = species;
       button.value = id;
       button.ariaPressed = String(selectedId === id);
-      button.append(sprite(species));
+      button.append(sprite(splitForm(species).species));
+      if (choice.customGame?.definition) button.append(species);
       button.onclick = () => {
         const selected = button.ariaPressed !== "true";
         for (const option of starters.children)
@@ -322,8 +319,8 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     if (next) champChoices(run!);
     const updateGame = () => {
       showGame(chosen, choice);
-      get("#starter-field").hidden = !!choice.customGame;
-      if (!choice.customGame) starterChoices(choice.game);
+      get("#starter-field").hidden = !isGuided(choice);
+      if (isGuided(choice)) starterChoices(choice);
       else starters.replaceChildren();
     };
     if (starting) {
@@ -393,7 +390,7 @@ export function manager(client: () => Client, display: (view: View) => void, rec
               game,
               customGame,
               starter: starter?.ariaLabel,
-              guided: customGame ? undefined : true,
+              guided: isGuided(choice) ? true : undefined,
             });
         const create = () => {
           if (!client().change(change)) return false;

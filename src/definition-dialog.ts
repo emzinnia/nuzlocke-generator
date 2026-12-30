@@ -1,0 +1,148 @@
+import example from "../data/example.game.json" with { type: "json" };
+import { games, genName, type GameChoice } from "./games.ts";
+import { previewDefinition, type GameDefinition } from "./game-definition.ts";
+import { maxDefinitionBytes } from "./definition-validation.ts";
+import { downloadFile } from "./result.ts";
+
+const element = (tag: string, text: string) => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+};
+
+function preview(container: HTMLElement, { choice, summary }: ReturnType<typeof previewDefinition>) {
+  const def = choice.customGame!.definition!;
+  const game = games[def.base];
+  const heading = element("div", "");
+  heading.className = "definition-title";
+  heading.append(element("h3", def.name), element("small", "v" + def.version));
+  container.replaceChildren(heading, element("p", [def.mode, def.region, game.name, genName(game.gen),
+    def.by && "by " + def.by].filter(Boolean).join(" · ")));
+  if (def.notes) container.append(element("p", def.notes));
+  const counts = element("dl", "");
+  for (const [name, value] of Object.entries({
+    Areas: summary.areas, Trainers: summary.trainers, Badges: summary.badges.length, Maps: summary.maps,
+  })) {
+    const item = element("div", "");
+    item.append(element("dt", name), element("dd", String(value)));
+    counts.append(item);
+  }
+  container.append(counts, element("h4", "Starters"),
+    element("p", def.starters.map(({ species, level }) => species + " Lv. " + level).join(" · ")));
+  const route = element("details", "");
+  const list = element("ol", "");
+  for (const step of def.steps) {
+    const area = "encounters" in step;
+    const row = element("li", "");
+    const facts = area
+      ? [...new Set(step.encounters.map((e) => e.method))]
+      : [step.double && "Doubles", step.cap === null ? "No cap" : "Cap " + (step.cap ?? Math.max(...step.team.map((m) => m.level))),
+        step.badge && step.badge + " Badge"];
+    const team = area ? [...new Set(step.encounters.map((e) => e.species))] :
+      step.team.map((m) => m.species + " Lv. " + m.level);
+    row.append(element("strong", area ? step.area : step.trainer),
+      element("span", [...facts, step.optional && "Optional"].filter(Boolean).join(" · ")),
+      element("small", team.join(", ")));
+    list.append(row);
+  }
+  route.append(element("summary", "Route · " + def.steps.length + " stops"), list);
+  container.append(route, element("p", "Battle estimates use " + game.name + " mechanics. Game saves and live tracking are unavailable."));
+}
+
+export function definitionDialog(initial: GameDefinition | undefined, select: (choice: GameChoice) => void) {
+  const dialog = document.querySelector<HTMLDialogElement>("#game-definition")!;
+  const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) => dialog.querySelector<T>(selector)!;
+  const body = get<HTMLDivElement>(".definition-body");
+  const source = get<HTMLTextAreaElement>("textarea");
+  const details = get<HTMLDetailsElement>("#definition-json");
+  const upload = get<HTMLInputElement>("#definition-upload");
+  const message = get<HTMLDivElement>("#definition-error");
+  const result = get<HTMLDivElement>("#definition-preview");
+  const use = get("#definition-apply");
+  const save = get("#definition-export");
+  let choice: GameChoice | undefined;
+  let generation = 0;
+  function reset() {
+    generation++;
+    result.replaceChildren();
+    choice = undefined;
+    save.disabled = use.disabled = true;
+    message.hidden = true;
+    message.textContent = "";
+  }
+  function trouble(error: unknown) {
+    reset();
+    message.hidden = false;
+    message.textContent = error instanceof SyntaxError ? "Check the JSON. " + error.message :
+      error instanceof Error ? error.message : "Couldn’t read this game file.";
+    message.scrollIntoView({ block: "nearest" });
+  }
+  function load(data: unknown) {
+    reset();
+    try {
+      if (data && typeof data === "object" && "format" in data && data.format === "nuzlocke-game-profile")
+        throw Error("This file includes run settings. Open it in Menu → Game profiles.");
+      const checked = previewDefinition(data);
+      preview(result, checked);
+      choice = checked.choice;
+      save.disabled = use.disabled = false;
+      source.value = JSON.stringify(data, null, 2);
+      details.open = false;
+      body.scrollTop = 0;
+    } catch (error) {
+      trouble(error);
+    }
+  }
+  function check() {
+    try {
+      load(JSON.parse(source.value));
+    } catch (error) {
+      trouble(error);
+    }
+  }
+  get(".close").onclick = () => dialog.close();
+  get("#definition-choose").onclick = () => upload.click();
+  upload.onchange = async () => {
+    const file = upload.files?.[0];
+    if (!file) return;
+    upload.value = "";
+    reset();
+    source.value = "";
+    if (file.size > maxDefinitionBytes) return trouble(Error("Choose a game definition up to 1 MiB."));
+    const serial = generation;
+    try {
+      const bytes = await file.arrayBuffer();
+      if (serial !== generation || !dialog.open) return;
+      source.value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      check();
+    } catch (error) {
+      if (serial === generation && dialog.open) trouble(error);
+    }
+  };
+  get("#definition-example").onclick = () => load(example);
+  get("#definition-check").onclick = check;
+  source.oninput = reset;
+  use.onclick = () => {
+    if (!choice) return;
+    const selected = choice;
+    dialog.close();
+    select(selected);
+  };
+  save.onclick = () => {
+    const def = choice?.customGame?.definition;
+    if (!def) return;
+    const pretty = new Blob([JSON.stringify(def, null, 2) + "\n"], { type: "application/json" });
+    const file = pretty.size <= maxDefinitionBytes ? pretty : new Blob([JSON.stringify(def)], { type: "application/json" });
+    downloadFile(file, def.id + ".game.json");
+  };
+  dialog.onclose = () => {
+    reset();
+    source.value = "";
+  };
+  details.open = false;
+  source.value = "";
+  reset();
+  if (initial) load(initial);
+  dialog.showModal();
+  body.scrollTop = 0;
+}

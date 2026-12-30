@@ -1,6 +1,6 @@
 import "./route.css";
 import { displayMember } from "../game-schema.ts";
-import { games, type Game } from "../games.ts";
+import { gameName, type Game } from "../games.ts";
 import { awardAt, awardName, isCarriedDeath, journeyFor, levelCap, topLevel, type Journey } from "../journey.ts";
 import { routeOf, travelled, type Chapter, type Route, type Travelled } from "../route.ts";
 import type { Run } from "../run.ts";
@@ -194,7 +194,7 @@ export function routeView(jump: (step: string) => void, portrait: (game: Game, s
     scroll.querySelector(".current")?.scrollIntoView({ block: "center", inline: "center" });
   };
   function parts() {
-    const journey = journeyFor(run.game);
+    const journey = journeyFor(run);
     const route = routeOf(journey);
     const trail = travelled(run);
     const place = route.stops.findIndex((s) => s.steps.includes(step));
@@ -233,7 +233,7 @@ export function routeView(jump: (step: string) => void, portrait: (game: Game, s
     const { journey, route, trail, active } = parts();
     const log = run.journal ?? [];
     const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
-    document.getElementById("map-title")!.textContent = games[run.game].name + " route";
+    document.getElementById("map-title")!.textContent = gameName(run) + " route";
     document.getElementById("map-summary")!.textContent = [
       count(log.filter((e) => e.kind === "catch").length, "catch", "catches"),
       count(log.filter((e) => e.kind === "win").length, "win", "wins"),
@@ -268,8 +268,8 @@ export function routeView(jump: (step: string) => void, portrait: (game: Game, s
   }
   return {
     show(next: Run, at: string) {
-      if (owner !== next.id + next.game) opened.clear();
-      owner = next.id + next.game;
+      if (owner !== next.id + next.game + next.gameVersion) opened.clear();
+      owner = next.id + next.game + next.gameVersion;
       run = next;
       step = at;
       paintList();

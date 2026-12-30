@@ -1,3 +1,4 @@
+import { definitionDialog } from "./definition-dialog.ts";
 import { controlColors } from "./utils/color.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import {
@@ -8,6 +9,8 @@ import {
   gameName,
   hackOf,
   validCustomGame,
+  sameGame,
+  describeGame,
   type Game,
   type Hack,
   type GameChoice,
@@ -80,13 +83,18 @@ export function customGameEditor() {
   // A hack is already a changed game, so custom games start from an original.
   for (const game of ids) if (!hackOf(game)) base.add(new Option(games[game].name, game));
   for (const i of generations.keys()) roster.add(new Option(rosterName(i + 1), String(i + 1)));
-  dialog.querySelector("button")!.onclick = () => dialog.close();
+  dialog.querySelector<HTMLButtonElement>(".form-actions button")!.onclick = () => dialog.close();
   name.oninput = () => name.setCustomValidity("");
   return (
     current: GameChoice | undefined,
     initialName: string,
     select: (choice: GameChoice) => void,
   ) => {
+    if (current?.customGame?.definition) return definitionDialog(current.customGame.definition, select);
+    dialog.querySelector<HTMLButtonElement>("#custom-definition")!.onclick = () => definitionDialog(undefined, (choice) => {
+      dialog.close();
+      select(choice);
+    });
     name.value = current?.customGame?.name ?? initialName;
     name.setCustomValidity("");
     base.value = current && !hackOf(current.game) ? current.game : "firered";
@@ -158,6 +166,11 @@ export function gamePicker(
 
   let current: GameChoice | undefined;
   let select: (choice: GameChoice) => void;
+  dialog.querySelector<HTMLButtonElement>("#open-definition")!.onclick = () =>
+    definitionDialog(undefined, (choice) => {
+      dialog.close();
+      select(choice);
+    });
   const customButton = dialog.querySelector<HTMLButtonElement>("#new-custom-game")!;
   const addSearch = dialog.querySelector<HTMLButtonElement>("#add-search-game")!;
   addSearch.onclick = customButton.onclick = () =>
@@ -172,13 +185,21 @@ export function gamePicker(
     const seen = new Set<string>();
     for (const entry of [...(current ? [current] : []), ...savedGames()]) {
       if (!entry.customGame) continue;
-      const key = JSON.stringify([entry.game, entry.customGame.name, entry.customGame.gen]);
+      const key = JSON.stringify([entry.game, entry.customGame.name, entry.customGame.gen, entry.customGame.definition]);
       if (seen.has(key)) continue;
       seen.add(key);
       choices.push({ game: entry.game, customGame: entry.customGame });
     }
     const genOf = (c: GameChoice) => c.customGame?.gen ?? games[c.game].gen;
-    const hackFor = (c: GameChoice) => (c.customGame ? undefined : hackOf(c.game));
+    const hackFor = (c: GameChoice): Hack | undefined => {
+      const def = c.customGame?.definition;
+      if (!def) return c.customGame ? undefined : hackOf(c.game);
+      return {
+        id: def.id, version: def.version, mode: def.mode ?? "Community", base: games[c.game].name,
+        by: def.by ?? "Community", notes: describeGame(c),
+        support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "no", save: "no" },
+      };
+    };
     // Hacks follow the original games in their own section, whichever way those are sorted.
     const groupOf = (c: GameChoice) => (hackFor(c) ? generations.length + 1 : genOf(c));
     const filtered = choices.filter((choice) => {
@@ -186,7 +207,7 @@ export function gamePicker(
       const gen = genOf(choice);
       if (generation.value && gen !== Number(generation.value)) return false;
       const hack = hackFor(choice);
-      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen,
+      return [choice.game, name, gameName(choice), choice.customGame?.definition?.region ?? region, sprite, genName(gen), "Gen " + gen,
         ...(hack ? ["ROM hack", hack.by, hack.mode, hack.base, name + " " + hack.mode, name + " " + hack.version] : [])].some(
         (value) => searchKey(value).includes(query),
       );
@@ -228,12 +249,7 @@ export function gamePicker(
         button.append(label);
         button.ariaLabel = gameName(choice);
       }
-      if (
-        current?.game === choice.game &&
-        current.customGame?.name === choice.customGame?.name &&
-        genOf(current) === gen
-      )
-        button.ariaCurrent = "true";
+      if (current && sameGame(current, choice)) button.ariaCurrent = "true";
       button.onclick = () => {
         dialog.close();
         select(choice);

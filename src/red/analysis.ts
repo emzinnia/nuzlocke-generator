@@ -8,7 +8,7 @@ import { isDouble } from "../battle/doubles.ts";
 import { signed, staged, stagesOf, type Stages } from "../battle/stages.ts";
 import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
-import { games, hackOf, type Game } from "../games.ts";
+import { games, hackOf, gameName } from "../games.ts";
 import { hitRange, koChance, moveInfo, multiplier, opponentTeam, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
 import { defaultVariant, isGuided, journeyFor, usesLinkedStarter, variants } from "../journey.ts";
 import { moveChoices, moveID } from "../move-catalog.ts";
@@ -108,29 +108,30 @@ export function analysisPanel(
   let orders: Record<Who, Record<string, Plan>> = { party: {}, opponents: {} };
   let fixedStarter: string | undefined;
   let run: Run;
-  let listed: Game | undefined;
+  let listed: ReturnType<typeof journeyFor> | undefined;
 
   function listFights() {
-    if (listed === run.game) return;
-    listed = run.game;
-    const { steps, fights } = journeyFor(run.game);
+    const journey = journeyFor(run);
+    if (listed === journey) return;
+    listed = journey;
+    const { steps, fights } = journey;
     opponent.replaceChildren(...steps.filter((s) => fights[s]).map((s) => new Option(s, s)));
   }
   // Offer the parties this fight can have, keeping the current choice where it still applies.
   function listVariants(step: string) {
-    const options = variants(journeyFor(run.game), step);
-    const linked = usesLinkedStarter(run.game, step);
+    const options = variants(journeyFor(run), step);
+    const linked = usesLinkedStarter(run, step);
     starter.ariaLabel = linked ? "Memory Link starter" : "Analysis starter";
     const previous = starter.value;
     starter.replaceChildren(...options.map((name) => new Option((linked ? "Memory Link · " : "With ") + name, name)));
     if (options.length)
       starter.value = options.includes(previous)
         ? previous
-        : options.find((name) => name === fixedStarter) ?? defaultVariant(journeyFor(run.game), step)!;
+        : options.find((name) => name === fixedStarter) ?? defaultVariant(journeyFor(run), step)!;
     return options;
   }
   // A new opponent starts from a clear field. What was tried on the party stays.
-  const usual = (): FieldState => (isGuided(run) && scout.story && isDouble(run.game, opponent.value) ? { double: true } : {});
+  const usual = (): FieldState => (isGuided(run) && scout.story && isDouble(run, opponent.value) ? { double: true } : {});
   function newFight() {
     target = 0;
     partner.opponents = "";
@@ -265,7 +266,7 @@ export function analysisPanel(
       const { ability, item, nature } = self.details ?? {};
       return [`${self.forme ?? self.species} Lv. ${self.level}`, ability, item, nature, self.moves.join(" / "), self.stats.map((s, i) => self.statNames[i] + " " + s.value).join(", "), self.standing && JSON.stringify(self.standing)].filter(Boolean).join(" · ");
     };
-    const body = `**What I expected**\n\n\n**What the calculator shows**\n\n\n---\nVersion: ${releases[0].version}\nGame: ${games[run.game].name}, Gen ${scout.rules.gen} rules${scout.story && isGuided(run) ? "\nFight: " + opponent.value : ""}\nMine: ${side("party")}\nTheirs: ${side("opponents")}\nField: ${JSON.stringify(field)}`;
+    const body = `**What I expected**\n\n\n**What the calculator shows**\n\n\n---\nVersion: ${releases[0].version}\nGame: ${gameName(run)}, Gen ${scout.rules.gen} rules${scout.story && isGuided(run) ? "\nFight: " + opponent.value : ""}\nMine: ${side("party")}\nTheirs: ${side("opponents")}\nField: ${JSON.stringify(field)}`;
     return "https://github.com/emzinnia/nuzlocke-generator/issues/new?" + new URLSearchParams({ title: "Battle analysis: ", body });
   }
   // Two ways to look at a fight: one matchup at a time, or turn by turn.
@@ -944,7 +945,7 @@ export function analysisPanel(
     const step = opponent.value;
     const guided = isGuided(run) && scout.story;
     const choices = guided ? listVariants(step) : [];
-    const linked = guided && usesLinkedStarter(run.game, step);
+    const linked = guided && usesLinkedStarter(run, step);
     const known = !!fixedStarter && choices.includes(fixedStarter) && !linked;
     dialog.classList.toggle("memory-link", linked);
     const face = guided ? trainerSprite(step) : undefined;
@@ -953,7 +954,7 @@ export function analysisPanel(
     starter.hidden = !choices.length || known;
     portrait.replaceChildren(...(face ? [face] : []));
     const enemy = (changes?: Record<string, Tweak>) =>
-      guided ? opponentTeam(step, known ? fixedStarter! : starter.value, run.game, changes) : scout.team(changes);
+      guided ? opponentTeam(step, known ? fixedStarter! : starter.value, run, changes) : scout.team(changes);
     party = allies(run, scout.rules, tweaks.party);
     foes = enemy(tweaks.opponents);
     basis = { party: allies(run, scout.rules), opponents: enemy() };
@@ -967,7 +968,7 @@ export function analysisPanel(
     content.classList.toggle("planning", planning);
     for (const { button, on } of viewButtons) button.ariaPressed = String(on === planning);
     plans.root.hidden = !planning;
-    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent, guided ? { game: run.game, step, choice: known ? fixedStarter! : starter.value } : undefined);
+    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent, guided && !run.customGame ? { game: run.game, step, choice: known ? fixedStarter! : starter.value } : undefined);
     else plans.stop();
     paintTeams();
     const a = mon("party"),
@@ -982,6 +983,7 @@ export function analysisPanel(
     defenseSides.replaceChildren(...(a ? [defenses(a)] : []), defenses(b));
     const hack = scout.rules.hack && hackOf(scout.rules.hack);
     note.textContent =
+      (run.customGame?.definition ? "Estimates use the base game’s battle mechanics. " : "") +
       (run.game.startsWith("legends-") || run.game.startsWith("lets-go-") || ["xd", "colosseum"].includes(run.game) ? "Standard generation approximation. " : "") +
       (hack?.engine === "radical-red" ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap. " : hack ? hack.notes + " " : "") +
       "≈ marks estimated stats. Nothing you try here changes your Nuzlocke.";
@@ -1002,7 +1004,7 @@ export function analysisPanel(
       const options = listVariants(step);
       starter.value = options.find((name) => name === preview) ??
         options.find((name) => name === knownStarter) ??
-        defaultVariant(journeyFor(run.game), step) ??
+        defaultVariant(journeyFor(run), step) ??
         "";
     }
     selected = "";

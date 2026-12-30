@@ -30,7 +30,7 @@ import { journalText, summary } from "../journal.ts";
 import { awardIcon, encounterName, redTrainerArt, sprite, text } from "./icons.ts";
 import { encounterMethod, tradeLabel } from "../trades.ts";
 import { routeView } from "./route.ts";
-import { games, hackOf, type Game } from "../games.ts";
+import { games, hackOf, gameName, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
@@ -93,13 +93,13 @@ export function journeyGuide(
   const panel = get<HTMLDialogElement>("match-analysis");
   let compare: ReturnType<typeof analysisPanel> | undefined;
   toggle.onclick = async () => {
-    const id = run.id;
+    const { id, gameVersion } = run;
     const [{ analysisPanel }] = await Promise.all([import("./analysis.ts"), calculator()]);
-    if (id !== run.id || run.deleted || panel.open) return;
+    if (id !== run.id || gameVersion !== run.gameVersion || run.deleted || panel.open) return;
     compare ??= analysisPanel(panel, (at) => trainerSprite(run.game, at));
     const { steps, fights, bosses } = journey;
     const upcoming = steps.slice(steps.indexOf(step)).find((s) => fights[s] && !done.has(s));
-    compare.show(run, fights[step] ? step : (upcoming ?? bosses.at(-1)!), starter, preview);
+    compare.show(run, fights[step] ? step : (upcoming ?? bosses.at(-1) ?? Object.keys(fights)[0] ?? ""), starter, preview);
   };
   const route = routeView(jump, trainerSprite);
   // The route or the log, remembered on this device.
@@ -164,7 +164,7 @@ export function journeyGuide(
   function party(at: string) {
     const options = variants(journey, at);
     const recorded = options.find((name) => name === starter);
-    const fixed = usesLinkedStarter(run.game, at) ? undefined : recorded;
+    const fixed = usesLinkedStarter(run, at) ? undefined : recorded;
     const choice = fixed ?? options.find((name) => name === preview) ?? recorded ?? defaultVariant(journey, at);
     return { options: fixed ? [] : options, choice: choice ?? "", team: teamAt(journey, at, choice) };
   }
@@ -173,7 +173,8 @@ export function journeyGuide(
     const event = withWinningTeam(run, { ...entry, id });
     if (
       !canLog(run, event) ||
-      !client().change({ action: "log", id, runId: run.id, entry: event, ...profile })
+      !client().change({ action: "log", id, runId: run.id, entry: event, ...profile,
+        ...(run.customGame?.definition && { gameVersion: run.gameVersion }) })
     ) {
       const error = "The run changed or a limit was reached. Check your party and try again.";
       if (dialog.open) get("event-error").textContent = error;
@@ -191,7 +192,7 @@ export function journeyGuide(
     const { options: choices, choice: current, team } = party(step);
     function starterPicker() {
       const choice = document.createElement("select");
-      const linked = usesLinkedStarter(run.game, step);
+      const linked = usesLinkedStarter(run, step);
       choice.ariaLabel = linked ? "Memory Link starter" : "Preview starter";
       for (const s of choices) choice.add(new Option(linked ? "Memory Link · " + s : / /.test(s) ? s : "With " + s, s));
       choice.value = current;
@@ -388,7 +389,7 @@ export function journeyGuide(
     get("event-error").textContent = "";
     const at = step;
     const featured = !!journey.fights[at] && !done.has(at);
-    const choices = trainersAt(run.game, at, starter);
+    const choices = trainersAt(run, at, starter);
     trainer.options.length = 0;
     get("area-trainer-field").hidden = !choices.length;
     trainer.disabled = !choices.length;
@@ -521,12 +522,12 @@ export function journeyGuide(
 
   const display = (next: Run, namesChanged: boolean) => {
     const switched =
-      run?.id !== next.id || run?.game !== next.game || !!run?.customGame !== !!next.customGame;
+      run?.id !== next.id || run?.game !== next.game || run?.gameVersion !== next.gameVersion || !!run?.customGame !== !!next.customGame;
     const previousCustom = run?.customGame?.name;
     const previousRevision = run?.revision;
     run = next;
     root.hidden = !isGuided(run) || run.deleted;
-    if (switched) journey = journeyFor(run.game);
+    if (switched) journey = journeyFor(run);
     if (panel.open && (switched || run.deleted || run.customGame?.name !== previousCustom))
       panel.close();
     toggle.hidden = run.deleted;
@@ -543,6 +544,7 @@ export function journeyGuide(
     const key = JSON.stringify([
       run.id,
       run.game,
+      run.gameVersion,
       run.strict,
       log,
       area(step),
@@ -577,7 +579,7 @@ export function journeyGuide(
     stop.value = step;
     const strip = get("badges");
     strip.replaceChildren();
-    strip.ariaLabel = games[run.game].region + (hackOf(run.game)?.id === "odyssey" ? " strata" : " badges");
+    strip.ariaLabel = (run.customGame?.definition?.region ?? run.customGame?.name ?? games[run.game].region) + (hackOf(run.game)?.id === "odyssey" ? " strata" : " badges");
     strip.hidden = !awards.length;
     for (const { step, badge, earned } of checkpointsFor(run)) {
       // Checkpoints of the run's own have no fight to go to.
@@ -598,20 +600,20 @@ export function journeyGuide(
     }
     const nextCap = get("next-cap");
     const cap = nextBoss && levelCap(journey, nextBoss);
-    nextCap.textContent = !nextBoss ? "Hall of Fame" : cap === null
+    nextCap.textContent = !nextBoss ? (journey.bosses.length ? "Hall of Fame" : "No level cap") : cap === null
       ? "Next · " + nextBoss + " · No level cap"
       : "Next cap · " + nextBoss + " Lv. " + cap;
     get("game-won").hidden = !wonGame(run);
-    get("game-won").querySelector("strong")!.textContent = "You beat " + games[run.game].name + "!";
+    get("game-won").querySelector("strong")!.textContent = "You beat " + gameName(run) + "!";
     route.show(run, step);
     paint();
     const history = get("journey-log");
-    history.ariaLabel = games[run.game].name + " journey";
+    history.ariaLabel = gameName(run) + " journey";
     history.replaceChildren();
     for (const e of log.filter((e) => !isCarriedDeath(e)).reverse()) {
       const item = document.createElement("div");
       item.role = "listitem";
-      const title = text("button", journalPlace(run.game, e) ?? "Battle");
+      const title = text("button", journalPlace(run, e) ?? "Battle");
       title.onclick = () => {
         if (e.kind === "death") return select(e.deaths![0]);
         visit(e.step);

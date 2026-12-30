@@ -10,7 +10,7 @@ const awards = import.meta.glob<string>(
   ["../img/checkpoints/*-badge.png", "../img/checkpoints/*-z.png", "../img/checkpoints/*-ribbon.png", "../img/checkpoints/paldea/*.png"],
   { eager: true, import: "default" },
 );
-export const awardIcon = (game: Game, badge: string) => awards[`../img/checkpoints/${awardArt(game, badge)}.png`];
+export const awardIcon = (game: Game, badge: string) => awards[`../img/checkpoints/${awardArt(game, badge)}.png`] ?? checkpointIcon();
 const names = new Map(Object.entries(awards).map(([path, url]) => [path.slice("../img/checkpoints/".length, -".png".length), url]));
 export const iconNames = [...names.keys()];
 export const checkpointIcon = (name = defaultIcon, trainer?: Trainer) =>
