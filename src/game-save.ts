@@ -1,6 +1,7 @@
 import { parseSave, levelFor } from "../vendor/game-saves/index.mjs";
 import { dexNumber } from "./dex.ts";
 import { games, type Game } from "./games.ts";
+import { badgeNotes } from "./journey.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import { convert, type Converted } from "./v1-save.ts";
 
@@ -226,7 +227,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
     const names = ["Team", "Boxed", "Dead", ...(Object.values(to).includes("Champs") ? ["Champs"] : []), ...own];
     const converted = convert(
       { game: { name: games[from].name }, trainer, pokemon: placed, box: names.map((name, position) => ({ name, position })) },
-      "Badge from your game save",
+      badgeNotes.game,
     );
     if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
     return converted;

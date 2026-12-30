@@ -98,6 +98,24 @@ test("only bosses and fights with visible deaths survive, but notes, misses and 
   assert.deepEqual(run, before);
 });
 
+test("the timeline hides only automatic import notes on badge wins", () => {
+  const run = initial();
+  run.game = "black";
+  const game = "Badge from your game save";
+  run.journal = [
+    { kind: "win", step: "Cress", deaths: [], note: "Badge from your v1 save" },
+    { kind: "win", step: "Lenora", deaths: [], note: game + " — survived on 1 HP" },
+    { kind: "win", step: "Clay", deaths: [], note: game },
+    { kind: "note", step: "Route 6", note: game },
+    { kind: "loss", step: "Skyla", deaths: [], note: game },
+  ];
+  const before = structuredClone(run);
+  const rows = resultEvents(run);
+  assert.deepEqual(rows.map((e) => e.badge), ["Trio", "Basic", "Quake", undefined, undefined]);
+  assert.deepEqual(rows.map((e) => e.note), [undefined, run.journal[1].note, undefined, game, game]);
+  assert.deepEqual(run, before);
+});
+
 test("each battle groups only its own deaths, including rematches and multiple casualties", () => {
   const run = initial();
   run.journal = [

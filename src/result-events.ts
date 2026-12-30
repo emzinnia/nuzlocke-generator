@@ -1,7 +1,7 @@
 import { caughtArea } from "./areas.ts";
 import { evolutionLine } from "./evolutions.ts";
 import { isChamps, isDead } from "./box.ts";
-import { awardAt, guideLog, isCarriedDeath, isGuided, journeyFor, splitForm, type Entry, type Journey } from "./journey.ts";
+import { awardAt, badgeNotes, guideLog, isCarriedDeath, isGuided, journeyFor, splitForm, type Entry, type Journey } from "./journey.ts";
 import type { Member, Run } from "./run.ts";
 
 export type ResultEvent = {
@@ -100,7 +100,8 @@ export function resultEvents(run: Run) {
         const m = members.get(member);
         return m && visible(m);
       });
-      events.push({ kind, step, note, opponent: e.opponent, badge, battleId: e.id,
+      const imported = badge && (note === badgeNotes.game || note === badgeNotes.v1);
+      events.push({ kind, step, note: imported ? undefined : note, opponent: e.opponent, badge, battleId: e.id,
         ...(team?.length && { team }) });
     } else if (kind !== "death") {
       events.push({ kind, step, note });

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.150",
+    notes: [
+      "Timeline images show your badges and battle notes without the automatic import message under each badge.",
+    ],
+  },
+  {
     version: "2.0.0-beta.149",
     notes: [
       "When you import a game save, this browser remembers where each PC box goes for that trainer. Change any box or uncheck Remember box choices for a one-time override.",

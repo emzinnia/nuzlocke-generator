@@ -78,6 +78,8 @@ export function journeyFor(game: Game) {
 // Custom games may change anything, so they have no walkthrough.
 export const isGuided = (run: { customGame?: unknown }) => !run.customGame;
 export const awardName = (badge: string) => (badge.endsWith(" Z") ? badge : badge + " Badge");
+// Older saves already contain these exact journal notes.
+export const badgeNotes = { game: "Badge from your game save", v1: "Badge from your v1 save" };
 
 // Some fights change with the player's starter or another choice. These are its options.
 export function variants({ fights }: Journey, step: string) {

@@ -5,7 +5,7 @@ import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
 import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { typesIn } from "./hacks.ts";
-import { awardName, encounterStep, journeyFor, maxCause, maxEntries, splitForm, type Entry } from "./journey.ts";
+import { awardName, badgeNotes, encounterStep, journeyFor, maxCause, maxEntries, splitForm, type Entry } from "./journey.ts";
 import { validChange, type Create } from "./library.ts";
 import { limit, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { isUUID } from "./run.ts";
@@ -278,7 +278,7 @@ function readBadges(state: Fields, choice: GameChoice) {
 }
 
 // Game saves come through here too, once their parser has put them in v1’s shape.
-export function convert(state: Fields, badgeNote = "Badge from your v1 save"): Converted {
+export function convert(state: Fields, badgeNote = badgeNotes.v1): Converted {
   const notes: string[] = [];
   const choice = readGame(state, notes);
   const list = Array.isArray(state.pokemon) ? state.pokemon : [];

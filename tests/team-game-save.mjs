@@ -43,6 +43,13 @@ test("a save from the game becomes a run, with each PC box where it's sent", asy
   assert.equal(run.trainer.id, "03308");
   const dead = run.boxes.find((b) => b.name === "Dead").id;
   assert.equal(run.members.filter((m) => m.box === dead).length, 20);
+  await p.evaluate(() => window.nuzlocke.v1.resultView("timeline"));
+  const history = p.locator("#result-history");
+  await history.getByText("Boulder Badge", { exact: true }).waitFor();
+  assert.equal(await history.locator(".battle.win").count(), 8);
+  assert.equal(await history.locator(".battle.win .comment").count(), 0);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.journal().entries.filter((e) => e.note === "Badge from your game save").length), 8);
+  await p.evaluate(() => window.nuzlocke.v1.resultView("team"));
 
   // An unreadable save still lets someone pick the game.
   await input.setInputFiles({ ...save("red"), buffer: Buffer.alloc(0x8000, 7) });

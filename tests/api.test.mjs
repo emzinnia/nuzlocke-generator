@@ -1140,6 +1140,10 @@ test("a save from the games converts over HTTP and imports", async (t) => {
   assert.deepEqual([found.game, found.party, found.boxed, found.trainer.name, found.boxes.length], ["sapphire", 6, 27, "Noky", 2]);
   const { run } = await client.importRun(found.file);
   assert.equal(run.members.filter((m) => m.box === run.boxes.find((b) => b.name === "Dead").id).length, found.boxes[0].count);
+  const { entries, events } = await client.journal(run.id);
+  assert.equal(entries.filter((e) => e.note === "Badge from your game save").length, 8);
+  assert.equal(events.filter((e) => e.badge).length, 8);
+  assert.ok(events.every((e) => e.note !== "Badge from your game save"));
   assert.equal((await client.readGameSave(bytes, { fileName: "ruby.sav" })).game, "ruby");
   for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
     await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));

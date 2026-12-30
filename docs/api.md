@@ -202,6 +202,8 @@ Both `await api.journal(run.id)` over HTTP and `editor.journal()` return `events
 
 For an extra battle at a story fight, `step` still identifies the guide stop. Use `opponent` for the trainer you fought. For example, a battle with `opponent: "Lady Colette"` at `step: "N · Nimbasa City"` appears under Nimbasa City in the journal and credits Lady Colette in the image.
 
+Imported badge wins keep their original notes in `entries`. The timeline preview, PNG and `events` omit the automatic “Badge from your game save” and “Badge from your v1 save” captions on those wins. The badge and any edited note still appear.
+
 When you log a guided win, the editor captures the party before moving casualties to Dead.
 The win entry and its timeline event can include `team`, a list in slot order of `{ member, species, form?, gender?, shiny? }`.
 The timeline omits hidden or removed members. Later evolutions and box changes leave the snapshot intact.
