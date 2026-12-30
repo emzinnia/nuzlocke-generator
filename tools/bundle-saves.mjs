@@ -35,7 +35,21 @@ const bundle = await rolldown({
         if (/^[a-z]/i.test(id)) return find(root + "/src/" + id) ?? null;
       },
       load: (id) => (id === "entry" ? entry : id === "fs" ? "export {}" : undefined),
-      transform: (code, id) => (id.endsWith("/parsers/gen5.ts") ? code + "\nexport { getGen5LevelFromExp };" : undefined),
+      transform(code, id) {
+        // Expose the same validated save slot that supplied the party. Repeating
+        // slot selection in the importer can pair a backup's map with today's team.
+        const parser = id.match(/\/parsers\/(gen[345])\.ts$/)?.[1];
+        if (!parser) return;
+        const base = {
+          gen3: 'active.label === "A" ? 0 : 0xe000',
+          gen4: "active.general.buffer.byteOffset - buffer.byteOffset",
+          gen5: "active.baseOffset",
+        }[parser];
+        const party = "pokemon: [...party, ...boxed],";
+        if (code.split(party).length !== 2) throw Error("Check the save slot in " + id);
+        const source = code.replace(party, party + "\n        activeBase: " + base + ",");
+        return parser === "gen5" ? source + "\nexport { getGen5LevelFromExp };" : source;
+      },
     },
   ],
 });

@@ -76,7 +76,7 @@ export function validUpdate(change: Update) {
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
   if (!lists.some((key) => change[key]?.length) || added.length > maxRoster || members.length > maxRoster) return false;
   if (change.tracking !== undefined && (typeof change.tracking !== "string" || change.tracking.length > 100 ||
-    change.bulk !== undefined || change.teams !== undefined || change.catches !== undefined)) return false;
+    change.bulk !== undefined || change.catches !== undefined)) return false;
   if (change.bulk !== undefined && (typeof change.bulk !== "string" || !members.length ||
     lists.some((key) => key !== "members" && change[key] !== undefined))) return false;
   if (!unique([...boxes, ...members, ...added].map((x) => x.id)) || !unique(trainer.map((t) => t.key))) return false;
@@ -218,13 +218,15 @@ export function updateConflicts(run: Run, change: Update) {
     })) return true;
   }
   if (!entries.length && !change.catches?.length && !change.teams?.length) return false;
+  // A save can supply a new or missing team and add its Pokémon in the same edit.
+  const incompatible = ({ member, species }: Winner) => {
+    const m = memberById(next, member);
+    return !m || !evolutionLine(m.species).has(species);
+  };
+  if (entries.some((e) => e.team?.some(incompatible))) return true;
   for (const { win, team } of change.teams ?? []) {
     const entry = run.journal?.find((e) => e.id === win);
-    if (entry?.kind !== "win" || entry.team || entry.opponent) return true;
-    for (const { member, species } of team) {
-      const m = memberById(run, member);
-      if (!m || !evolutionLine(m.species).has(species)) return true;
-    }
+    if (entry?.kind !== "win" || entry.team || entry.opponent || team.some(incompatible)) return true;
   }
   for (const fix of change.catches ?? []) {
     const member = memberById(run, fix.member);

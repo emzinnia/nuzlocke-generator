@@ -2,6 +2,7 @@ import { parseSave, levelFor } from "../vendor/game-saves/index.mjs";
 import { dexNumber } from "./dex.ts";
 import { games, type Game } from "./games.ts";
 import { badgeNotes } from "./journey.ts";
+import { gymBadges } from "./save-gyms.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import { convert, type Converted } from "./v1-save.ts";
 
@@ -20,8 +21,9 @@ const formats = {
   BW: ["black", "white"],
   B2W2: ["black-2", "white-2"],
 } as const satisfies Record<string, readonly Game[]>;
-type Format = keyof typeof formats;
+export type Format = keyof typeof formats;
 export const saveGames: Game[] = Object.values(formats).flat();
+export const gymTeamNote = (leader: string) => `The timeline will show this party against ${leader}.`;
 const formatOf = (game: Game) => (Object.keys(formats) as Format[]).find((f) => (formats[f] as readonly Game[]).includes(game));
 
 // Where a box in the game's PC goes: one of the usual boxes, a box of its own, or nowhere.
@@ -104,28 +106,44 @@ function smallDVs(b: Uint8Array, format: Format, p: Record<string, unknown>) {
 
 const kanto = ["Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"];
 const hoenn = ["Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"];
-function part3(b: Uint8Array, id: number) {
+function part3(b: Uint8Array, id: number, base: number | undefined) {
+  if (base === undefined || base + 0xe000 > b.length) return;
+  return Array.from({ length: 14 }, (_, i) => base + i * 0x1000).find((at) => wordLE(b, at + 0xff4) === id);
+}
+// Where Emerald keeps a changing key, Ruby and FireRed keep a fixed number.
+function format3(b: Uint8Array): Format | undefined {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  // Each save keeps its last two copies. The newer one counts higher.
+  // Guess the format from the newer copy. Once parsed, use the validated
+  // party slot for both badge flags and location, even on a backup recovery.
   const [slot] = [0, 0xe000]
     .filter((at) => at + 0xe000 <= b.length)
     .map((at) => ({ at, count: view.getUint32(at + 0xffc, true) }))
     .filter(({ count }) => count !== 0xffffffff)
     .sort((x, y) => y.count - x.count);
-  if (slot) return Array.from({ length: 14 }, (_, i) => slot.at + i * 0x1000).find((at) => wordLE(b, at + 0xff4) === id);
-}
-// Where Emerald keeps a changing key, Ruby and FireRed keep a fixed number.
-function format3(b: Uint8Array): Format | undefined {
-  const part = part3(b, 0);
+  const part = part3(b, 0, slot?.at);
   if (part === undefined) return;
   const code = wordLE(b, part + 0xac) + wordLE(b, part + 0xae) * 0x10000;
   return code === 0 ? "RS" : code === 1 ? "FRLG" : "Emerald";
 }
-function badges3(b: Uint8Array, format: Format) {
-  const part = part3(b, 2);
+function badges3(b: Uint8Array, format: Format, base?: number) {
+  const part = part3(b, 2, base);
   if (part === undefined) return [];
   const flags = format === "FRLG" ? b[part + 0x64] : wordLE(b, part + (format === "RS" ? 0x3a0 : 0x3fc)) >> 7;
   return (format === "FRLG" ? kanto : hoenn).filter((_, i) => flags & (1 << i)).map((name) => name + " Badge");
+}
+
+// Read the player's saved position, not the entrance warp or last Pokémon Center.
+function savedGym(b: Uint8Array, format: Format, base?: number) {
+  const gyms = gymBadges[format];
+  if (format === "RBY") return gyms[b[0x260a]];
+  if (format === "GS" || format === "Crystal") return gyms[word(b, format === "GS" ? 0x2868 : 0x2843)];
+  if (base === undefined) return;
+  if (format === "RS" || format === "FRLG" || format === "Emerald") {
+    const part = part3(b, 1, base);
+    return part === undefined ? undefined : gyms[word(b, part + 4)];
+  }
+  const position = { DP: 0x1238, Platinum: 0x1280, HGSS: 0x1234, BW: 0x19580, B2W2: 0x19580 };
+  return gyms[wordLE(b, base + position[format])];
 }
 
 // The parsers name the third generation's games one place too early in the list.
@@ -193,8 +211,9 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
   const trainer: Record<string, unknown> = {
     ...found.trainer,
     ...(small && smallTrainer(bytes, actual)),
-    ...(gen === 3 && { badges: badges3(bytes, actual) }),
+    ...(gen === 3 && { badges: badges3(bytes, actual, found.activeBase) }),
   };
+  const gym = savedGym(bytes, actual, found.activeBase);
   if (typeof trainer.id === "string") trainer.id = trainer.id.padStart(5, "0");
   // An empty or mismatched file still parses, into nothing.
   if (!pokemon.length && !trainer.name) throw Error("This save is empty" + (game ? `, or isn’t from ${games[game].name}.` : "."));
@@ -230,6 +249,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
     const converted = convert(
       { game: { name: games[from].name }, trainer, pokemon: placed, box: names.map((name, position) => ({ name, position })) },
       badgeNotes.game,
+      gym,
     );
     // Keep volatile HP and cartridge identifiers out of the portable save. The converter
     // retains position order. Refuse to pair by position if it dropped a damaged row.
@@ -249,6 +269,8 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
         });
       });
     }
+    const victory = converted.change.copy?.journal?.find((e) => e.team);
+    if (victory) converted.notes.unshift(gymTeamNote(victory.step));
     if (skipped.boxes) converted.notes.unshift(`${skipped.members} Pokémon left out with ${skipped.boxes === 1 ? "1 box" : skipped.boxes + " boxes"}.`);
     return converted;
   }

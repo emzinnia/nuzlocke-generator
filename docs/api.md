@@ -62,6 +62,18 @@ if (command) ({ run } = await api.command(run, command));
 
 `changed` lists `{id, name, changes, moves?}`, and `added` and `missing` are names. When move fields change, `moves` contains `learned` and `forgotten` arrays of names after the run’s rules are applied. Both are empty for a reorder or an alternate spelling. The command still applies those edits. There's no `command` when the run already matches. See [how Pokémon are matched](game-saves.md#updating-a-run).
 
+**Gym teams.** A save inside a Gym with its badge earned includes the party on that win in `readGameSave`’s portable file. Its `notes` name the leader. Both `readSaveUpdate` and `readTrackedSave` return the saved party in `command.entries[].team` for a new win or `command.teams[]` as `{win, team}` for an existing win missing its team. Each snapshot uses save order and the run’s member IDs, including Pokémon added by the same command. Existing teams stay intact. A save outside the Gym or without its badge supplies no team. The browser readers follow the same rules.
+
+```js
+const gymSave = await readFile("icirrus.sav");
+const review = await api.readSaveUpdate(run.id, gymSave);
+if (review.command) {
+  const { run: updated } = await api.command(run, review.command);
+  const { events } = await api.journal(updated.id);
+  console.log(events.find(e => e.badge === "Freeze")?.team);
+}
+```
+
 <a id="v1-saves"></a>**Saves from the original generator.** One backup can hold many runs, so read it first and import the ones you want:
 
 ```js
@@ -627,7 +639,7 @@ if (result.hasChanges || confirmed.length) {
 }
 ```
 
-`POST /runs/:id/track` accepts an octet stream and optional JSON `boxes` query with the same destinations as `/save`. The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. The watcher never infers who fought from a badge, counts a missing Pokémon as dead, or revives a fallen team member.
+`POST /runs/:id/track` accepts an octet stream and optional JSON `boxes` query with the same destinations as `/save`. The paired version comes from the open run. The result has `trainer`, `trainerId`, `boxes` (number, count and sample names), `party` (member, name, species, level, slot, fallen, hp and maxHp where available), `changed`, `added`, `missing`, `battles`, `warnings`, `candidates`, `hasChanges` and a `command`. A candidate includes `member`, `name`, `species`, `level`, `reason`, `confirmed` and optional `cause`. Save evidence is always unconfirmed. A Pokémon in a PC box mapped to Dead goes to ordinary storage unless a loss is confirmed. A party member saved at zero HP stays alive by default. A [Gym team](#game-saves) requires both the badge and a save inside that Gym. The watcher never counts a missing Pokémon as dead or revives a fallen team member.
 
 Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
 
@@ -998,7 +1010,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a [local trainer](#area-trainers) or other side fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
-| track | A [tracking preview](#game-tracking) with its `base`, optional `boxes`, `members`, `added`, `entries` and `trainer` as in update, and confirmed `deaths`. |
+| track | A [tracking preview](#game-tracking) with its `base`, optional `boxes`, `members`, `added`, `entries`, `teams` and `trainer` as in update, and confirmed `deaths`. |
 | update | Any of `members`, `added`, `boxes`, `entries`, `catches`, `teams` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 through the party size or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | bulk | `members` with `values` or `destination`, or a list of `rows`. See [bulk editing](#bulk-editing). |
 | removeMany | `members` or `boxId`. Deletes the selected Pokémon or clears a box in one reversible edit. See [bulk editing](#bulk-editing). |

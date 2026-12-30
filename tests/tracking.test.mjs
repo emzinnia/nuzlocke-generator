@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { command } from "../src/api.ts";
 import { openGameSave } from "../src/game-save.ts";
 import { changedRun, createRun, conflicts } from "../src/library.ts";
@@ -9,8 +7,9 @@ import { inverse, reversed } from "../src/reverse.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 import { readTrackedSave, reviewSave } from "../src/tracking/save.ts";
 import { trackCommand } from "../src/tracking/command.ts";
+import { gameFile, unovaSave } from "./gym-save.mjs";
 
-const file = (name) => new Uint8Array(gunzipSync(readFileSync(new URL("./game-saves/" + name + ".sav.gz", import.meta.url))));
+const file = (name) => new Uint8Array(gameFile(name));
 const read = async (name) => createRun((await openGameSave(file(name))).read().change);
 const withHp = (n) => {
   const bytes = file("yellow");
@@ -52,6 +51,21 @@ test("a zero-HP save proposes a loss, then a heal cannot revive or duplicate it"
   assert.throws(() => command(after, { ...again.command, deaths: input.deaths }), /already/);
   const undo = reversed(after, inverse(run, after, edit));
   assert.deepEqual({ ...undo, activity: [] }, { ...run, activity: [] });
+});
+
+test("a confirmed Gym casualty stays on the team that earned the badge", async () => {
+  const inside = await openGameSave(unovaSave());
+  const boxes = Object.fromEntries(inside.boxes.map((b) => [b.number, "skip"]));
+  const run = createRun((await openGameSave(unovaSave({ badges: 0x3f }))).read(boxes).change);
+  const { preview } = reviewSave(run, inside, boxes);
+  const member = run.members[0].id;
+  const edit = command(run, { ...preview.command, deaths: [{ member, cause: "Ice Beam", step: "Brycen" }] });
+  const after = changedRun(run, edit);
+  const victory = after.journal.find((e) => e.step === "Brycen");
+  assert.deepEqual(victory.team.map((m) => m.member), run.members.map((m) => m.id));
+  assert.deepEqual(victory.deaths, [member]);
+  assert.equal(after.members[0].slot, 0);
+  assert.deepEqual(reversed(after, inverse(run, after, edit)).journal, run.journal);
 });
 
 test("a death may share an imported win only by choice, and one undo restores the party and badge", async () => {

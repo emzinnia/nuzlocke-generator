@@ -11,6 +11,8 @@ The game and the tracker can follow different rules. A faint is evidence. You de
 3. Expand **PC boxes** to choose the destination for each occupied box. A box mapped to **Review as Dead** suggests losses for you to check. These choices are remembered on this device for that trainer.
 4. Check the trainer, party, new badges, moves and any lower levels or missing Pokémon. Apply the changes or skip the snapshot. If your emulator only writes on exit, use **Check now** after closing it.
 
+Save inside a Gym after earning the badge to put [that party on the timeline](game-saves.md#gym-teams-on-the-timeline). Existing teams stay in place. A badge count from a live connection alone leaves the team blank.
+
 Read the [supported game formats](game-saves.md). A save can miss a faint if you heal before saving. The file is read-only. The watcher uses two matching background reads to avoid an in-progress write. It stops when you close the tab, switch runs or change games.
 
 ## souldew

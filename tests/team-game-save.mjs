@@ -1,13 +1,77 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { gameFile, unovaSave } from "./gym-save.mjs";
 
 const save = (name, as = name + ".sav") => ({
   name: as,
   mimeType: "application/octet-stream",
-  buffer: gunzipSync(readFileSync(new URL(`./game-saves/${name}.sav.gz`, import.meta.url))),
+  buffer: gameFile(name),
+});
+
+test("the Gym save preview and timeline show Brycen’s party on import, offline update and reload", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const dialog = p.locator("#game-save");
+  const open = async (buffer) => {
+    await p.locator("#save-file").setInputFiles({ name: "black.sav", mimeType: "application/octet-stream", buffer });
+    await dialog.getByLabel("Put every box in").selectOption("skip");
+    await dialog.getByText("6 in party · 0 in boxes").waitFor();
+  };
+  const submit = async (name) => {
+    await dialog.getByRole("button", { name, exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+  };
+  const note = dialog.getByText("The timeline will show this party against Brycen.");
+  const gym = unovaSave();
+  await open(gym);
+  assert.equal(await note.count(), 1);
+  await submit("Cancel");
+  await open(unovaSave({ map: 113 }));
+  assert.equal(await note.count(), 0);
+  await submit("Import");
+  await synced(p);
+  await p.waitForFunction(() => window.nuzlocke.v1.get().game === "black");
+  const id = await p.evaluate(() => window.nuzlocke.v1.get().id);
+  const other = await f.page();
+  const before = await p.evaluate(() => window.nuzlocke.v1.journal().entries.find((e) => e.step === "Brycen"));
+  assert.ok(before && !before.team);
+  const preview = await p.evaluate(async (data) => {
+    const api = window.nuzlocke.v1;
+    const bytes = Uint8Array.from(data);
+    const boxes = await api.gameSaveBoxes(bytes);
+    const update = await api.readSaveUpdate(bytes, { boxes });
+    const tracked = await api.tracking.readSave(bytes, { boxes });
+    return [update.command.teams[0], tracked.command.teams[0]];
+  }, [...gym]);
+  assert.equal(preview[0].win, before.id);
+  assert.deepEqual(preview[1], preview[0]);
+  await p.setViewportSize({ width: 375, height: 720 });
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await open(gym);
+  await note.waitFor();
+  await submit("Update");
+  await p.getByText("Offline · saved here").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.journal().entries.find((e) => e.step === "Brycen").team), preview[0].team);
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction((id) => window.nuzlocke.v1.get(id).journal.some((e) => e.step === "Brycen" && e.team?.length === 6), id);
+  await p.reload();
+  await synced(p);
+  await p.evaluate(() => window.nuzlocke.v1.resultView("timeline"));
+  const history = p.locator("#result-history");
+  const images = history.locator(".battle").filter({ hasText: "Brycen" }).locator(".winners img");
+  await images.nth(5).waitFor();
+  assert.equal(await history.locator(".winners").count(), 1);
+  const party = await p.evaluate(() => window.nuzlocke.v1.get().members);
+  assert.deepEqual(await images.evaluateAll((list) => list.map((img) => img.alt)), party.map((m) => m.name + " · " + m.species));
+  assert.deepEqual(preview[0].team.map((m) => m.member), party.map((m) => m.id));
+  assert.ok(await history.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await open(gym);
+  await dialog.getByText("already matches the save").waitFor();
+  assert.equal(await note.count(), 0);
+  await submit("Cancel");
 });
 
 test("a save from the game becomes a run, with each PC box where it's sent", async (t) => {

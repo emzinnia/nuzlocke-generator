@@ -1,7 +1,7 @@
 import { isChamps, isDead } from "./box.ts";
 import { familyRoot } from "./evolutions.ts";
 import { detailIssues } from "./game-schema.ts";
-import { completes, guideLog, isCarriedDeath, isGuided, journeyFor } from "./journey.ts";
+import { completes, guideLog, isCarriedDeath, isGuided, journeyFor, type Entry } from "./journey.ts";
 import type { Create } from "./library.ts";
 import { moveID } from "./move-catalog.ts";
 import { moveKeys, moveList, movePatch } from "./moves.ts";
@@ -180,14 +180,25 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   });
 
   const journey = journeyFor(run.game);
-  const done = new Set(guideLog(journey, run.journal ?? []).filter(completes).map((e) => e.step));
+  // Alternatives such as Cilan, Chili and Cress award the same badge.
+  const stop = (e: Entry) => e.kind === "win" ? journey.groupOf.get(e.step)?.[0] ?? e.step : e.step;
+  const done = new Map(guideLog(journey, run.journal ?? []).filter(completes).map((e) => [stop(e), e]));
   const logged = new Set((run.journal ?? []).map((e) => e.id));
+  const teams: NonNullable<UpdateParts["teams"]> = [];
+  const memberId = (id: string) => pairs.get(id)?.id ?? id;
   const entries = !isGuided(run) ? [] : guideLog(journey, journal).flatMap((e) => {
-    if (e.kind === "death" || done.has(e.step)) return [];
-    const id = e.kind === "catch" ? (pairs.get(e.id)?.id ?? e.id) : e.id;
+    if (e.kind === "death") return [];
+    // Keep the save's battle order and appearance even if the editor's slots differ.
+    const team = e.team?.map((m) => ({ ...m, member: memberId(m.member) }));
+    const previous = done.get(stop(e));
+    if (previous) {
+      if (team && previous.kind === "win" && !previous.team) teams.push({ win: previous.id, team });
+      return [];
+    }
+    const id = e.kind === "catch" ? memberId(e.id) : e.id;
     if (logged.has(id)) return [];
-    done.add(e.step);
-    return [{ ...e, id }];
+    done.set(stop(e), e);
+    return [{ ...e, id, ...(team && { team }) }];
   });
   const trainer = (Object.keys(trainerFields) as TrainerKey[]).flatMap((key) => {
     const value = save.trainer?.[key];
@@ -200,6 +211,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
     ...(updates.length && { members: updates }),
     ...(added.length && { added }),
     ...(entries.length && { entries }),
+    ...(teams.length && { teams }),
     ...(trainer.length && { trainer }),
   };
   return {

@@ -2,6 +2,7 @@ type Parsed = {
   error?: string;
   detectedGame?: { name: string };
   detectedSaveFormat?: string;
+  activeBase?: number;
   trainer: Record<string, unknown>;
   pokemon: Record<string, unknown>[];
 };

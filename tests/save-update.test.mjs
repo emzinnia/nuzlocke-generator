@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { openGameSave } from "../src/game-save.ts";
 import { changedRun, conflicts, createRun, validChange } from "../src/library.ts";
 import { inverse, reversed } from "../src/reverse.ts";
 import { planUpdate, sameTrainer, updateChange } from "../src/save-update.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
+import { gameFile, unovaSave } from "./gym-save.mjs";
+import { resultEvents } from "../src/result-events.ts";
 
-const open = async (name) => openGameSave(new Uint8Array(gunzipSync(readFileSync(new URL(`./game-saves/${name}.sav.gz`, import.meta.url)))));
+const open = (name) => openGameSave(new Uint8Array(gameFile(name)));
 const by = (run, name) => run.members.find((m) => m.name === name);
 const update = (run, save) => {
   const plan = planUpdate(run, save);
@@ -16,6 +16,64 @@ const update = (run, save) => {
   assert(validChange(change) && !conflicts(run, change));
   return { plan, change, after: changedRun(run, change) };
 };
+
+const atGym = async (options) => {
+  const save = await openGameSave(unovaSave(options));
+  return save.read(Object.fromEntries(save.boxes.map((b) => [b.number, "skip"]))).change;
+};
+
+test("a new badge snapshots the save's order with the run's IDs, even when editor slots differ", async () => {
+  const run = createRun(await atGym({ badges: 0x3f }));
+  const [first, second] = run.members;
+  [first.slot, second.slot] = [second.slot, first.slot];
+  first.name = "My nickname";
+  const { change, after } = update(run, await atGym());
+  const team = resultEvents(after).find((e) => e.step === "Brycen").team;
+  assert.deepEqual(team.map((m) => m.member), run.members.map((m) => m.id));
+  assert.equal(after.members[0].name, "My nickname");
+  assert.equal(after.members[0].slot, 2);
+  assert.deepEqual(change.entries.map((e) => e.step), ["Brycen"]);
+  assert.ok(!change.teams);
+  assert.equal(planUpdate(after, await atGym()).parts, undefined);
+  assert.deepEqual(reversed(after, inverse(run, after, change)).journal, run.journal);
+});
+
+test("a missing Gym team fills in once without touching notes, casualties or side battles", async () => {
+  const run = createRun(await atGym({ map: 113 }));
+  const win = run.journal.find((e) => e.step === "Brycen");
+  const fallen = run.members[0];
+  fallen.slot = 0;
+  fallen.box = run.boxes.find((b) => b.name === "Dead").id;
+  Object.assign(win, { note: "Close call", deaths: [fallen.id], causes: { [fallen.id]: "Frost Breath" } });
+  run.journal.push({ id: crypto.randomUUID(), step: "Brycen", kind: "win", opponent: "Black Belt", deaths: [] });
+  const save = await atGym();
+  const { after, plan, change } = update(run, save);
+  assert.equal(plan.parts.teams[0].win, win.id);
+  assert.equal(plan.parts.entries, undefined);
+  assert.deepEqual(after.journal, run.journal.map((e) => e === win ? { ...e, team: change.teams[0].team } : e));
+  assert.equal(after.members[0].box, fallen.box);
+  assert.equal(change.teams[0].team[0].member, fallen.id);
+  assert.equal(conflicts(after, change), true);
+  assert.deepEqual(reversed(after, inverse(run, after, change)).journal, run.journal);
+  const other = await atGym();
+  other.copy.journal.find((e) => e.step === "Brycen").team.reverse();
+  assert.equal(planUpdate(after, other).parts?.teams, undefined);
+});
+
+test("a team can reference newly imported Pokémon without duplicating a win for another leader variant", async () => {
+  const run = createRun(await atGym({ map: 113 }));
+  const win = run.journal.find((e) => e.step === "Cilan");
+  const missing = run.members.pop();
+  run.journal = run.journal.filter((e) => e.id !== missing.id);
+  const { change, after } = update(run, await atGym({ map: 7 }));
+  assert.equal(change.added.length, 1);
+  assert.equal(change.teams[0].win, win.id);
+  assert.equal(change.teams[0].team.at(-1).member, change.added[0].id);
+  assert.equal(after.journal.filter((e) => ["Cilan", "Cress", "Chili"].includes(e.step)).length, 1);
+  assert.equal(resultEvents(after).find((e) => e.badge === "Trio").team.length, 6);
+  assert.equal(conflicts(run, { ...change, added: [], entries: [] }), true);
+  assert.deepEqual(reversed(after, inverse(run, after, change)).journal, run.journal);
+});
 
 test("the same save again changes nothing, for every game", async () => {
   for (const name of ["red", "gold", "crystal", "ruby", "firered", "heartgold", "black"]) {

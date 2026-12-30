@@ -13,6 +13,7 @@ import { attach } from "../server.mjs";
 import { decodeSave } from "../src/save.ts";
 import { trackingBase } from "../src/update.ts";
 import { actions, streamActions } from "../src/api.ts";
+import { unovaSave } from "./gym-save.mjs";
 
 test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
   const { client } = await fixture(t);
@@ -1215,6 +1216,44 @@ test("a save from the games converts over HTTP and imports", async (t) => {
   for (const bad of [{ game: "nope" }, { game: "red" }, { boxes: { 0: "Dead" } }, { boxes: { 1: "Attic" } }, { boxes: [null] }, { other: 1 }])
     await assert.rejects(client.readGameSave(bytes, bad), (e) => e instanceof NuzlockeError && e.status >= 400 && e.status < 500, JSON.stringify(bad));
   await assert.rejects(client.readGameSave(new Uint8Array(9)), (e) => e.status === 422);
+});
+
+test("game saves attach the Gym party to a new or existing win through the same API", async (t) => {
+  const { client } = await fixture(t);
+  const options = { boxes: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i + 1, "skip"])) };
+  const inside = unovaSave();
+  const preview = await client.readGameSave(inside, options);
+  assert.ok(preview.notes.some((note) => note.includes("Brycen")));
+  const fresh = await client.importRun(preview.file);
+  const wins = async (id) => (await client.journal(id)).events.filter((e) => e.team);
+  assert.deepEqual((await wins(fresh.run.id)).map((e) => e.step), ["Brycen"]);
+  for (const existing of [false, true]) {
+    const before = unovaSave(existing ? { map: 113 } : { badges: 0x3f });
+    const { run } = await client.importRun((await client.readGameSave(before, options)).file);
+    const { command } = await client.readSaveUpdate(run.id, inside, options);
+    const [{ team }] = existing ? command.teams : command.entries;
+    assert.deepEqual(team.map((m) => m.member), run.members.map((m) => m.id));
+    const invalid = structuredClone(command);
+    (invalid.teams ?? invalid.entries)[0].team[0].member = crypto.randomUUID();
+    await assert.rejects(client.command(run, invalid), (e) => e.status === 409);
+    const key = crypto.randomUUID();
+    const updated = await client.command(run, command, key);
+    assert.equal((await client.command(run, command, key)).id, updated.id);
+    await assert.rejects(client.command(run, command), (e) => e.status === 409);
+    const [event] = await wins(run.id);
+    assert.equal(event.step, "Brycen");
+    assert.deepEqual(event.team, team);
+    assert.deepEqual(decodeSave(await client.exportRun(run.id)).journal.find((e) => e.step === "Brycen").team, team);
+    assert.equal((await client.readSaveUpdate(run.id, inside, options)).command, undefined);
+    const undo = await client.command(updated.run, { action: "reverse", ref: updated.id });
+    assert.deepEqual(undo.run.journal, run.journal);
+    const tracked = await client.readTrackedSave(run.id, inside, options);
+    assert.deepEqual(tracked.battles, existing ? [] : ["Brycen"]);
+    const applied = await client.command(undo.run, tracked.command);
+    assert.deepEqual((await wins(run.id))[0].team, team);
+    assert.equal((await client.readTrackedSave(run.id, inside, options)).hasChanges, false);
+    await assert.rejects(client.command(applied.run, tracked.command), (e) => e.status === 409);
+  }
 });
 
 test("a newer save updates a run over HTTP as one command", async (t) => {

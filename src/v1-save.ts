@@ -5,7 +5,7 @@ import { dexNumber } from "./dex.ts";
 import { familyRoot } from "./evolutions.ts";
 import { games, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { typesIn } from "./hacks.ts";
-import { awardName, badgeNotes, encounterStep, journeyFor, maxCause, maxEntries, splitForm, type Entry } from "./journey.ts";
+import { awardName, badgeNotes, choose, encounterStep, journeyFor, maxCause, maxEntries, splitForm, withWinningTeam, type Entry } from "./journey.ts";
 import { validChange, type Create } from "./library.ts";
 import { limit, validDetail, type DetailKey, type Details } from "./profile.ts";
 import { isUUID } from "./run.ts";
@@ -278,7 +278,7 @@ function readBadges(state: Fields, choice: GameChoice) {
 }
 
 // Game saves come through here too, once their parser has put them in v1’s shape.
-export function convert(state: Fields, badgeNote = badgeNotes.v1): Converted {
+export function convert(state: Fields, badgeNote = badgeNotes.v1, gymBadge?: string): Converted {
   const notes: string[] = [];
   const choice = readGame(state, notes);
   const list = Array.isArray(state.pokemon) ? state.pokemon : [];
@@ -385,7 +385,12 @@ export function convert(state: Fields, badgeNote = badgeNotes.v1): Converted {
   const steps = new Map(journey?.steps.map((step, i) => [step, i]));
   const log: Entry[] = [
     ...caught.values(),
-    ...wins.map((step): Entry => ({ id: crypto.randomUUID(), step, kind: "win", deaths: [], note: badgeNote })),
+    ...wins.map((step): Entry => {
+      const win: Entry = { id: crypto.randomUUID(), step, kind: "win", deaths: [], note: badgeNote };
+      if (!gymBadge || !journey || journey.badges[step] !== gymBadge) return win;
+      win.step = choose(journey.groupOf.get(step)!, [], caught.get("Starter")?.species);
+      return withWinningTeam({ members }, win);
+    }),
   ].sort((a, b) => steps.get(a.step)! - steps.get(b.step)!);
   const entries = [...deaths.sort((a, b) => a.at - b.at).map((d) => d.entry), ...log].slice(0, maxEntries);
 

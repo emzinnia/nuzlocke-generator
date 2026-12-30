@@ -25,6 +25,12 @@ Check the trainer, play time, badges and party at the top of the preview. Select
 
 A save doesn't know what fainted for good. Send the box you keep them in to **Dead**. For example, if Box 1 holds catches and Box 2 holds fallen Pokémon, leave Box 1 on **Boxed** and set Box 2 to **Dead**.
 
+### Gym teams on the timeline
+
+Save inside the Gym after earning the badge. When you import that save or connect it with **Game tracking**, the timeline shows the party in save order beside that Gym Leader. For example, a save inside Icirrus Gym with the Freeze Badge records the party against Brycen. A save in Icirrus City outside the Gym leaves the team blank.
+
+The preview names the leader. An update can fill an empty team on an existing win. Later saves, evolutions and trips to the PC leave recorded teams alone. The game can’t tell the importer whether you returned to a Gym later, so use a save from the battle for the most accurate result.
+
 ### Remembering PC boxes
 
 After **Import** or **Update**, this browser remembers your choices by game, trainer name and trainer ID. A different file name works too. Each PC box keeps its destination by number, even if it’s empty for a while. New boxes start on **Boxed**.
@@ -45,7 +51,7 @@ Pokémon are matched within their evolution family by IVs, then nickname, then w
 | Who is in the party | Fallen Pokémon, wherever the save keeps them |
 | Boxes you send to Dead, Champs or their own box | How boxed Pokémon are arranged otherwise |
 | Money and time played | The trainer's other details |
-| New badges and catches in the timeline | Everything already logged |
+| New badges, catches and a missing Gym team | Existing teams, battle notes and losses |
 
 Pokémon that aren't in the save are kept and listed. If one is in the party here, it moves to a box. Empty details are filled in from the save. Custom games can't be updated this way.
 
@@ -56,3 +62,7 @@ Pokémon that aren't in the save are kept and listed. If one is in the party her
 - Trainer ID, money, play time and each Pokémon's DVs in generations I and II
 - Badges, origin games and which game it is in generation III
 - Levels of boxed Pokémon in generations III and IV
+
+For a Gym team, the importer reads the player's map from the same save slot as the party. [The map table](../src/save-gyms.ts) associates each interior with a badge. The game’s guide supplies the leader, including version and starter differences.
+
+The position fields follow the save layouts for [Generation I](https://bulbapedia.bulbagarden.net/wiki/Save_data_structure_in_Generation_I) and [Generation II](https://bulbapedia.bulbagarden.net/wiki/Save_data_structure_(Generation_II)), [the Generation III map groups](https://github.com/pret/pokeruby/blob/master/data/maps/map_groups.json), and the [Generation IV](https://github.com/kwsch/PKHeX/blob/master/PKHeX.Core/Saves/SAV4DP.cs) and [Generation V](https://github.com/kwsch/PKHeX/blob/master/PKHeX.Core/Saves/Substructures/Gen5/PlayerPosition5.cs) position records. Check the [Black 2 and White 2 zones](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/generated/zones.txt) separately from Black and White. Icirrus Gym no longer awards a badge in the sequels.

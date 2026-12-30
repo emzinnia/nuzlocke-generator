@@ -1,15 +1,88 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
+import { crc16, gameFile, unovaSave } from "./gym-save.mjs";
 import { openGameSave } from "../src/game-save.ts";
 import { dexNumber } from "../src/dex.ts";
 import { createRun } from "../src/library.ts";
+import { resultEvents } from "../src/result-events.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 
 // Real saves, from the original generator's own tests.
-export const file = (name) => new Uint8Array(gunzipSync(readFileSync(new URL(`./game-saves/${name}.sav.gz`, import.meta.url))));
+export const file = (name) => new Uint8Array(gameFile(name));
 const member = (change, name) => change.copy.members.find((m) => m.name === name || m.species === name);
+
+test("a save in Icirrus Gym records the saved party only for an earned Freeze Badge", async () => {
+  const bytes = unovaSave();
+  const original = Buffer.from(bytes);
+  const { change, notes } = (await openGameSave(bytes)).read({ 1: "skip", 2: "Dead" });
+  assert.deepEqual(bytes, original);
+  assert.ok(notes.some((line) => line.includes("Brycen")));
+  const run = createRun(change);
+  const wins = run.journal.filter((e) => e.kind === "win");
+  assert.equal(wins.length, 7);
+  assert.deepEqual(wins.filter((e) => e.team).map((e) => e.step), ["Brycen"]);
+  const party = run.members.filter((m) => m.slot).sort((a, b) => a.slot - b.slot);
+  const team = party.map(({ id, species, details }) => ({ member: id, species, gender: details.gender }));
+  assert.equal(team.length, 6);
+  assert.deepEqual(resultEvents(run).find((e) => e.badge === "Freeze").team, team);
+  assert.deepEqual(decodeSave(encodeSave(run)).journal.find((e) => e.step === "Brycen").team, team);
+
+  for (const options of [{ badges: 0x3f }, { map: 113 }, { map: 207 }, { map: 114, sequel: true }]) {
+    const outside = (await openGameSave(unovaSave(options))).read();
+    assert.ok(!outside.change.copy.journal.some((e) => e.team), JSON.stringify(options));
+  }
+});
+
+test("Gym interiors distinguish versions, extra rooms and alternative leaders", async () => {
+  for (const [game, map, leader] of [
+    ["black", 7, "Cress"], ["white", 19, "Lenora"], ["black", 98, "Clay"],
+    ["black", 121, "Drayden"], ["white", 121, "Iris"],
+    ["black-2", 489, "Cheren"], ["white-2", 502, "Roxie"], ["white-2", 473, "Marlon"],
+  ]) {
+    const bytes = unovaSave({ map, badges: 0xff, sequel: game.endsWith("-2") });
+    const { change } = (await openGameSave(bytes, { game })).read();
+    assert.deepEqual(change.copy.journal.filter((e) => e.team).map((e) => e.step), [leader], game + " " + map);
+  }
+});
+
+test("the Gym comes from the player's map across the earlier save layouts", async () => {
+  const inside = async (bytes, leader) => {
+    const run = createRun((await openGameSave(bytes)).read().change);
+    const wins = resultEvents(run).filter((e) => e.team);
+    assert.deepEqual(wins.map((e) => e.step), [leader]);
+    assert.equal(wins[0].team.length, run.members.filter((m) => m.slot).length);
+    return wins[0].team;
+  };
+  const red = gameFile("red");
+  red[0x260a] = 0x36;
+  const sum = (bytes) => bytes.reduce((a, b) => a + b, 0);
+  red[0x3523] = ~sum(red.subarray(0x2598, 0x3523));
+  await inside(red, "Brock");
+  for (const [name, pos, end, checksum, map, leader] of [
+    ["gold", 0x2868, 0x2d69, 0x2d69, 0x0a07, "Falkner"],
+    ["crystal", 0x2843, 0x2b83, 0x2d0d, 0x0604, "Blaine"],
+  ]) {
+    const bytes = gameFile(name);
+    bytes.writeUInt16BE(map, pos);
+    bytes.writeUInt16LE(sum(bytes.subarray(0x2009, end)) & 0xffff, checksum);
+    await inside(bytes, leader);
+  }
+  for (const [name, leader] of [["ruby", "Roxanne"], ["firered", "Koga"]]) {
+    const bytes = gameFile(name);
+    const at = Array.from({ length: 14 }, (_, i) => 0xe000 + i * 0x1000).find((i) => bytes.readUInt16LE(i + 0xff4) === 1);
+    bytes.writeUInt16BE(0x0b03, at + 4);
+    let total = 0;
+    for (let i = 0; i < 3968; i += 4) total = (total + bytes.readUInt32LE(at + i)) >>> 0;
+    bytes.writeUInt16LE((total + (total >>> 16)) & 0xffff, at + 0xff6);
+    await inside(bytes, leader);
+  }
+  const hg = gameFile("heartgold");
+  const general = hg.subarray(0x40000, 0x4f628);
+  general.writeUInt16LE(396, 0x1234);
+  general.writeUInt16LE(crc16(general.subarray(0, -16)), general.length - 2);
+  const team = await inside(hg, "Pryce");
+  assert.equal(team[1].shiny, "1");
+});
 
 test("saves from every generation become runs with their party, boxes and trainer", async () => {
   // Game, party, boxed, trainer, ID, money, time played.

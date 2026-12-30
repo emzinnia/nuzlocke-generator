@@ -50,7 +50,7 @@ export const actions = {
   set: ["member", "field", "value", "link"],
   moves: ["member", "moves"],
   duplicate: ["member"],
-  track: ["base", "deaths", "boxes", "members", "added", "entries", "trainer"],
+  track: ["base", "deaths", "boxes", "members", "added", "entries", "teams", "trainer"],
   update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
   bulk: ["members", "values", "destination", "rows"],
   removeMany: ["members", "boxId"],
@@ -438,6 +438,7 @@ export function command(
           ...(input.boxes !== undefined && { boxes: list(input.boxes) }),
           ...(input.added !== undefined && { added: list(input.added) }),
           ...(input.entries !== undefined && { entries: list(input.entries) }),
+          ...(input.teams !== undefined && { teams: list(input.teams) }),
         };
         return checkedBatch(run, trackedEdit(run, id, input, parts as Update));
       }

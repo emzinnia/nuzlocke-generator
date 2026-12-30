@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.158",
+    notes: [
+      "Save inside a Gym after earning its badge, then import the save. The timeline shows that party beside the Gym Leader. Updating a run fills in a missing team and keeps any team you already recorded.",
+    ],
+  },
+  {
     version: "2.0.0-beta.157",
     notes: [
       "Connect souldew or a classic PokéLink browser source from Game to follow your party as you play. Choose your player and review the first update before syncing.",

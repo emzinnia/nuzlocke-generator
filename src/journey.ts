@@ -1,7 +1,7 @@
 import data from "../data/generated/journeys.json" with { type: "json" };
 import { familyRoot } from "./evolutions.ts";
 import type { Game } from "./games.ts";
-import type { Run } from "./run.ts";
+import type { Member } from "./run.ts";
 import { tradesFor } from "./trades.ts";
 import { maxPartySize, partyMembers, validName, isLevel, searchKey } from "./utils/pokemon.ts";
 
@@ -128,7 +128,7 @@ export type Winner = { member: string; species: string; form?: string; gender?: 
 
 // Snapshot the lineup when submitting a victory, before applying any deaths.
 // Replaying an older edit must not change the journal or its stored inverse.
-export function withWinningTeam(run: Run, entry: Entry): Entry {
+export function withWinningTeam(run: { members: Pick<Member, "id" | "slot" | "species" | "details">[] }, entry: Entry): Entry {
   if (entry.kind !== "win" || entry.opponent) return entry;
   const team = partyMembers(run.members).map(({ id, species, details: d }) => ({
     member: id, species,

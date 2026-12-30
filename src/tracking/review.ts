@@ -1,7 +1,7 @@
 import { ApiError } from "../api-input.ts";
 import { isDead } from "../box.ts";
 import type { SaveSignal } from "../game-save.ts";
-import { journeyFor } from "../journey.ts";
+import { awardAt, journeyFor, type Entry } from "../journey.ts";
 import type { Create } from "../library.ts";
 import { deathFor, locationOf, type Run } from "../run.ts";
 import { planUpdate } from "../save-update.ts";
@@ -77,10 +77,10 @@ export function review(run: Run, { change, signals, partyOnly }: Observation, li
   if (uncertain.length) warnings.add("Several Pokémon could match " + uncertain.slice(0, 3).join(", ") + ". Check their details before applying.");
   if (!partyOnly) {
     if (seconds(change.trainer?.time) < seconds(run.trainer?.time)) warnings.add("Play time went backwards. Check that this is your latest save.");
-    const badges = journeyFor(run.game).badges;
-    const won = (e: { kind: string; step: string; opponent?: string }) => e.kind === "win" && !e.opponent && Object.hasOwn(badges, e.step);
-    const found = new Set(change.copy!.journal?.filter(won).map((e) => badges[e.step]));
-    if (run.journal?.some((e) => won(e) && !found.has(badges[e.step])))
+    const journey = journeyFor(run.game);
+    const badge = (e: Entry) => e.kind === "win" && !e.opponent ? awardAt(journey, e.step) : undefined;
+    const found = new Set(change.copy!.journal?.map(badge));
+    if (run.journal?.map(badge).some((name) => name && !found.has(name)))
       warnings.add("The save shows fewer badges. Your recorded wins will stay.");
     if (plan.missing.length) warnings.add("Some Pokémon are missing or excluded. They’ll stay in your run.");
   }

@@ -127,8 +127,9 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       const found = await request(paths.readGameSave + saveQuery(options), bytes);
       return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
     },
-    // What a newer save changes in a run, with the command that does it. Same options.
     readLive: (id, input) => request(path(paths.readLive, id), input),
+    // Both save readers return the Gym party in command.entries[].team for a
+    // new badge or command.teams[] to complete an existing win. Same options as readGameSave.
     readTrackedSave: (id, bytes, options) => request(path(paths.readTrackedSave, id) + saveQuery(options), bytes),
     readSaveUpdate: (id, bytes, options) => request(path(paths.readSaveUpdate, id) + saveQuery(options), bytes),
     exportRun: (id) => request(path(paths.exportRun, id)),

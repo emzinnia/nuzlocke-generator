@@ -1,4 +1,5 @@
 import { isChamps, isDead } from "./box.ts";
+import { gymTeamNote } from "./game-save.ts";
 import type { Run } from "./run.ts";
 import { element, previewIcon, type PreviewMember } from "./save-preview.ts";
 import type { SaveUpdate } from "./save-update.ts";
@@ -52,6 +53,9 @@ function moveSummary({ learned, forgotten }: NonNullable<Changed["moves"]>) {
 
 export function changePreview(run: Run, { changed, missing, parts }: SaveUpdate) {
   const rows: HTMLLIElement[] = [];
+  const win = parts?.teams?.[0]?.win;
+  const victory = parts?.entries?.find((e) => e.team) ?? (win && run.journal?.find((e) => e.id === win));
+  if (victory) rows.push(element("li", "save-note", gymTeamNote(victory.step)));
   const boxes = [...run.boxes, ...(parts?.boxes ?? [])];
   const members = new Map(run.members.map((m) => [m.id, m]));
   const edits = new Map(parts?.members?.map(({ id, values }) => [id, values]));
