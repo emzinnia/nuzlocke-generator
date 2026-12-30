@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.177",
+    notes: [
+      "Try Game → Connect game → Team image to read an English party screenshot or paste a list with levels. Crop the list and correct the text before you apply changes.",
+      "Review each Pokémon and confirm deaths yourself. Screenshots stay on your device. The reader can’t lower levels or move teammates missing from the picture.",
+    ],
+  },
+  {
     version: "2.0.0-beta.176",
     notes: [
       "Read a local GBA file in Open game file to start a Pokédex from English Emerald, FireRed or LeafGreen tables. This experimental reader shows which tables it found and flags incompatible layouts.",

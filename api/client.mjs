@@ -9,6 +9,7 @@ const paths = {
   learnedMoves: run + "/learned-moves",
   gameProfile: run + "/game-profile", previewGameProfile: "/game-profile",
   compareAttempts: run + "/attempts",
+  readTeamScreen: run + "/team-screen",
   catchAbilities: run + "/catch-abilities",
   catchMoves: run + "/catch-moves",
   runTypeChart: run + "/type-chart",
@@ -19,7 +20,7 @@ const paths = {
   partner: run + "/partner", readSaveUpdate: run + "/save", readTrackedSave: run + "/track", readLive: run + "/live",
   access: run + "/access", changeAccess: run + "/access",
 };
-const posts = new Set(["compareAttempts", "previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
+const posts = new Set(["compareAttempts", "readTeamScreen", "previewGameDefinition", "create", "importRun", "previewRun", "readV1", "readGameSave", "readSaveUpdate", "readTrackedSave", "readLive", "previewGameProfile", "controlStream", "analysis", "types", "readTeam", "command", "changeAccess"]);
 export const routes = Object.freeze(Object.entries(paths).map(([name, path]) =>
   (posts.has(name) ? "POST " : "GET ") + path + (name === "history" ? "?after=0" : ""),
 ));
@@ -143,6 +144,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
       return { ...found, file: Uint8Array.from(atob(found.file), (c) => c.charCodeAt(0)) };
     },
     readLive: (id, input) => request(path(paths.readLive, id), input),
+    readTeamScreen: (id, input) => request(path(paths.readTeamScreen, id), input),
     // Both save readers return the Gym party in command.entries[].team for a
     // new badge or command.teams[] to complete an existing win. Same options as readGameSave.
     readTrackedSave: (id, bytes, options) => request(path(paths.readTrackedSave, id) + saveQuery(options), bytes),

@@ -1701,6 +1701,36 @@ test("tracking previews are read-only and a confirmed death is one revision, ret
   assert.deepEqual(undone.journal, run.journal);
 });
 
+test("team screen text and reviewed rows preview one reversible, retryable change without storing HP", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run } = await client.create({ game: "violet", guided: true, starter: "Sprigatito" });
+  const path = "/runs/" + run.id + "/team-screen";
+  const text = "Sprigatito Lv. 14 40/40\nLechonk Lv. 13 0/38";
+  const { base, rows } = await client.readTeamScreen(run.id, { text });
+  assert.equal(rows[0].member, run.members[0].id);
+  assert.equal(rows[1].possibleLoss, true);
+  const picked = [{ member: rows[0].member, level: 14 }, { species: "Lechonk", level: 13 }];
+  const held = await client.readTeamScreen(run.id, { base, rows: picked });
+  assert.deepEqual(held.command.deaths, []);
+  const confirmed = { base, rows: [picked[0], { ...picked[1], loss: true, cause: "Low Kick" }] };
+  const plan = await client.readTeamScreen(run.id, confirmed);
+  assert.deepEqual(await client.get(run.id), run);
+  assert.doesNotMatch(JSON.stringify(plan.command), /0\/38|possibleLoss|maxHp|40\/40/);
+  await post(path, { ...confirmed, text }, 400);
+  await post(path, { ...confirmed, rows: [picked[0], picked[0]] }, 422);
+  await post(path, { ...confirmed, base: "stale" }, 409);
+  const saved = await client.command(run, plan.command, "team-screen");
+  assert.equal((await client.command(run, plan.command, "team-screen")).id, saved.id);
+  assert.equal(saved.run.journal.at(-1).causes[plan.items[1].member], "Low Kick");
+  assert.equal((await client.runReport(run.id)).deaths, 1);
+  await assert.rejects(client.command(run, plan.command), { status: 409 });
+  await assert.rejects(client.command(saved.run, plan.command), { status: 409 });
+  await post(path, confirmed, 409);
+  const { run: restored } = await client.command(saved.run, { action: "reverse", ref: saved.id });
+  assert.deepEqual(restored.members, run.members);
+  assert.deepEqual(restored.journal, run.journal);
+});
+
 test("live frames plan roster, encounter and HP changes, with a retryable loss and no private source data", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", starter: "Oshawott", guided: true });

@@ -11,13 +11,27 @@ import { chromium } from "playwright";
 async function hosted(t) {
   const dir = await mkdtemp(join(tmpdir(), "red-team-hosted-"));
   const out = join(dir, "dist");
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  let child, browser;
+  // The service worker can still be fetching assets when the assertion
+  // finishes. Close the browser and server before removing their files.
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const stopped = once(child, "exit");
+        child.kill("SIGKILL");
+        await stopped;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   const build = spawn("npx", ["vite", "build", "src", "--outDir", out, "--emptyOutDir"], {
     env: { ...process.env, VITE_HOSTED: "1" },
     stdio: ["ignore", "ignore", "inherit"],
   });
   assert.equal((await once(build, "exit"))[0], 0);
-  const child = spawn(
+  child = spawn(
     process.execPath,
     [
       "--input-type=module",
@@ -33,10 +47,8 @@ async function hosted(t) {
       stdio: ["ignore", "ignore", "inherit", "ipc"],
     },
   );
-  t.after(() => child.kill("SIGKILL"));
   const [port] = await once(child, "message");
-  const browser = await chromium.launch({ channel: "chromium" });
-  t.after(() => browser.close());
+  browser = await chromium.launch({ channel: "chromium" });
   return { url: "http://127.0.0.1:" + port, browser };
 }
 
@@ -77,6 +89,14 @@ test("a new hosted owner with no runs goes online and saves its first run", asyn
   assert.deepEqual((await (await compare([])).json()).choices, []);
   assert.equal((await compare([foreign])).status, 404);
   assert.equal((await compare([crypto.randomUUID()])).status, 404);
+  const screen = (run) => fetch(url + "/api/v1/runs/" + run + "/team-screen", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({ text: "Squirtle Lv. 9 FNT" }),
+  });
+  const draft = await (await screen(id)).json();
+  assert.equal(draft.rows[0].possibleLoss, true);
+  assert.equal(draft.rows[0].member, (await p.evaluate(() => window.nuzlocke.v1.get())).members[0].id);
+  assert.equal((await screen(foreign)).status, 404);
 });
 
 test("hosted owners can capture a local window without publishing a URL or leaking drafts", async (t) => {

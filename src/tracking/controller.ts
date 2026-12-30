@@ -5,6 +5,7 @@ import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { readMGBA, supportsMGBA } from "./mgba.ts";
+import { readScreen } from "./screen.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
 import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
 import type { Battle, Loss } from "./command.ts";
@@ -380,6 +381,11 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         return { ...info, frame: validateFrame(run, info.frame) };
       },
       readLive: (input: unknown) => structuredClone(readLive(view().run, input)),
+      readTeamScreen: (input: unknown) => structuredClone(readScreen(view().run, input)),
+      recognizeTeam: async (image: Blob, options?: import("./team-image.ts").ImageOptions) => {
+        view();
+        return (await import("./team-image.ts")).recognizeTeam(image, options);
+      },
       subscribe(listener: (s: ReturnType<typeof state>) => void) {
         const fn = () => listener(state());
         updates.addEventListener("change", fn);

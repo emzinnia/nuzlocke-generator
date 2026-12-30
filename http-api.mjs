@@ -266,6 +266,11 @@ export function apiMiddleware(
       const found = await convertGame(bytes, options, load);
       return reply(res, { ...found, file: Buffer.from(found.file).toString("base64") });
     }
+    if (resource === "team-screen") {
+      if (who.role !== "owner") throw new ApiError("Only the owner can review a team screen.", 403);
+      const { readScreen } = await import("./src/tracking/screen.ts");
+      return reply(res, readScreen(run(), data));
+    }
     if (resource === "live") {
       const { readLive } = await import("./src/tracking/frame.ts");
       return reply(res, readLive(run(), data));

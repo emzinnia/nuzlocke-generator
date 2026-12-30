@@ -14,7 +14,9 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(version);
-      await cache.addAll(files);
+      // The image reader and its language model are several megabytes.
+      // Save them for offline use only when someone actually reads a team.
+      await cache.addAll(files.filter((path) => !imageReader(path)));
       // Don't leave the offline editor pinned to a previous release by another open tab.
       await self.skipWaiting();
     })(),
@@ -33,6 +35,10 @@ self.addEventListener("activate", (event) => {
     })(),
   );
 });
+function imageReader(path) {
+  return /^\/assets\/(?:team-ocr-.*\.js|eng\.traineddata-.*\.gz)$/.test(path);
+}
+
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin) return;
@@ -68,6 +74,11 @@ self.addEventListener("fetch", (event) => {
           const page = await fetch(event.request);
           if (page.ok) return page;
         } catch {}
+      }
+      if (!stored && imageReader(url.pathname)) {
+        const response = await fetch(event.request);
+        if (response.ok) await cache.put(url.pathname, response.clone()).catch(() => {});
+        return response;
       }
       return stored ?? fetch(event.request);
     })(),

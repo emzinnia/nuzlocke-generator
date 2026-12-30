@@ -48,6 +48,19 @@ Use the **PokéLink** tab with a local [classic browser source](https://github.c
 
 Neo's binary protocol and remote overlay URLs are unsupported. If the source restricts browser origins, the connection may be refused. For souldew use the souldew tab. The [compatibility bridge](https://github.com/souldewapp/souldew/blob/main/docs/STREAMING.md) restricts which pages can read it.
 
+## Team image (experimental)
+
+Use **Connect game → Team image** for a photo or screenshot of an English party list. You can try this with any run, including games without a save reader.
+
+1. Choose, drop or paste a PNG, JPEG or WebP up to 12 MB and 16 megapixels. If the picture includes a menu or second column, drag a rectangle around one list and choose **Read selection**. **Read whole image** resets the crop.
+2. Compare **Team text** with the picture. Correct any misread names or numbers. You can also paste or type a list directly. Include a name and level on each line, for example `Mudkip Lv. 16 44/44` or `Poochyena Lv. 10 FNT`. HP is optional.
+3. Review up to six matches. Choose an existing Pokémon, add a new one or skip the line. A unique nickname can match an existing teammate. If the game shows only a new nickname, choose **Add a new Pokémon** and enter its species. Check **Skipped lines** when a teammate is missing.
+4. Check any **Possible faint** against your rules. Zero HP and FNT are hints. **Record this death** always starts unchecked, even with automatic live tracking enabled. Enter a cause if you know it. Choose **Preview changes** and check the names, levels and destinations before confirming.
+
+The reader can raise a level. It keeps existing names, species, locations and slots. New Pokémon take free slots or go to storage. It leaves missing Pokémon alone and does not guess catches, evolutions, badges or wipes from a picture. Use **Undo** to reverse the whole import. Small fonts, glare, icons, unusual layouts and localized text can confuse the reader. Closing the dialog discards the screenshot and unfinished review.
+
+The first image loads about 7 MB from this site. The browser can cache those files for offline reads. The screenshot and its text stay in this tab. Only changes you accept sync with the run. The reader uses [Tesseract.js-core 7.0.0](https://github.com/naptha/tesseract.js-core/tree/acffef2b66eb44a31df297e11d905f4b39001068) and the [English integer model](https://github.com/naptha/tessdata/tree/gh-pages/4.0.0_best_int) packaged as `@tesseract.js-data/eng` 1.0.0. This software is based in part on the work of the Independent JPEG Group. See the [licenses and component credits](../src/public/licenses/party-reader.txt).
+
 ## Battle results
 
 During a review, open **Add a battle result**. Between updates, **Review party** opens the same controls for a live connection. Select **Won**, **Lost** or **Wiped out**. Choose a guide battle, or choose **Other opponent** and enter a location and name. Check the suggested opponent. Add a note and select only the deaths you want to count. The battle, confirmed losses and any changes to your party are one edit. Use **Undo** to reverse them together.

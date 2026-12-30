@@ -149,6 +149,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Simple custom games start empty and reject `guided`. A custom game with a definition starts with its optional chosen starter and accepts `guided: true`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
 | POST /runs/:id/live | Preview a [live game frame](#live-game-sources) as JSON. No writes or network connections. |
+| POST /runs/:id/team-screen | Parse [party text or review corrected matches](#team-image). Owner only. JSON only. |
 | POST /runs/:id/track | Compare a game save with the run and review death candidates. [Game tracking](#game-tracking). |
 | POST /runs/:id/save | Send a newer save to see what it changes in a run. Same query as `/import/game`. Creates nothing. [Example](#game-saves). |
 | POST /import/v1 | Send a `nuzlocke.json` from the original generator as `application/octet-stream`. Returns `{runs, skipped}` and creates nothing. Each run has a `title`, `game`, `party` and `boxed` counts, `notes` on what changes, and a `file` to send to `/import`: base64 here, bytes from the client. `skipped` lists damaged runs as `{title, reason}`. 422 means the file isn’t a v1 save. [Example](#v1-saves). |
@@ -726,6 +727,37 @@ t.disconnect();
 - `t.state()` returns a detached snapshot of `connected`, `watching`, `paused`, `busy`, `error`, `options` and, when connected, the run ID, file name, trainer, trainer ID, last successful change time in milliseconds, update and death counts, box choices, PC list and party. A pending review adds `pending.id`, `pending.stale` and the preview fields. No handle or file bytes are returned.
 - `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
 - `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
+
+### Team image
+
+**Game → Connect game → Team image** runs experimental English OCR locally. In an owner's browser call `window.nuzlocke.v1.tracking.recognizeTeam(image, options?)`. It takes a PNG, JPEG or WebP Blob or File up to 12 MiB and 16 megapixels, and resolves to text, possibly empty. Optional `crop` has integer pixel coordinates `{ x, y, width, height }` from the oriented image's top left. It must fit the image and be at least 20 by 10. Optional `signal` is an AbortSignal. Cancellation rejects with its reason. Invalid images or regions return 422, a timeout 408 and an unavailable engine 503. The worker and language data load from this site when first used. No image goes to the server.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+// file is a File supplied by the caller. Omit crop for a whole image.
+const text = await t.recognizeTeam(file, { crop: { x: 0, y: 0, width: 500, height: 320 } });
+const draft = t.readTeamScreen({ text });
+console.table(draft.rows);
+```
+
+The same two read-only JSON operations are available as `t.readTeamScreen(input)` offline, `await api.readTeamScreen(run.id, input)` and `POST /runs/:id/team-screen`. The browser editor uses local operations. An explicit HTTP request sends the supplied text or rows to the server.
+
+```js
+// Example for a run with one Mudkip. Inspect the suggestions and correct them first.
+const draft = await api.readTeamScreen(run.id, { text: "Mudkip Lv. 16 44/44\nPoochyena Lv. 10 0/31" });
+const rows = [
+  { member: draft.rows[0].member, level: 16 },
+  { species: "Poochyena", level: 10, loss: true, cause: "Mach Punch" }, // player confirmed
+];
+const plan = await api.readTeamScreen(run.id, { base: draft.base, rows });
+console.table(plan.items);
+// After approval, submit plan.command using api.command(run, plan.command, retryKey).
+// In the browser, use window.nuzlocke.v1.command(plan.command).
+```
+
+- `{ text }` takes up to 4,096 characters and returns `{ base, rows, ignored }`. Include an explicit level, as in `Pikachu Lv. 10 21/35`. Up to six recognized rows contain `text`, `label`, `level`, `possibleLoss`, optional `hp`, `maxHp` and a proposed `member`, `species` or nickname `name` when available. Check `warning` and `ignored` for ambiguous, lower-level or unparsed readings. HP and FNT never confirm a loss. No private image or text enters history.
+- `{ base, rows }` takes that base and one to six explicit decisions. Omit skipped rows. Each decision requires `level` and either an existing `member` ID or a new `species` with optional `name`. Existing members keep their identity and slot. Levels cannot decrease. Strict runs use the game's species list. Only `loss: true` marks a loss, with optional `cause` up to 120 characters. The response has `items` for review and a normal guarded `track` command, or `command: null` when unchanged. The server still checks the current revision and supports retries and undo on submission.
+- Unknown fields return 400. Guests cannot use these reads (403). Unknown members return 404. A stale base, deleted run or hidden or fallen member returns 409. Invalid rows, duplicates and invalid text return 422. If the run changes, review the text again.
 
 ### Live game sources
 

@@ -1,5 +1,6 @@
 import { liveSummary, methodPicker } from "./live-panel.ts";
 import { battlePanel } from "./battle-panel.ts";
+import { screenPanel } from "./screen-panel.ts";
 import { games, hackOf } from "../games.ts";
 import { showHiddenStats, statNames } from "../hidden-stats.ts";
 import { changePreview } from "../game-save-preview.ts";
@@ -78,9 +79,16 @@ export function trackingPanel(tracker: Tracker) {
     return section;
   }
   const methods = methodPicker(tracker, button);
+  let dispose: (() => void) | undefined;
+  function releaseImage() { dispose?.(); dispose = undefined; }
+  dialog.addEventListener("close", releaseImage);
   function choose(s: State) {
     methods.tabs(body, () => render(api.state()));
-    if (methods.live) {
+    if (methods.method === "image") {
+      dispose = screenPanel(dialog, body, actions, tracker);
+      return;
+    }
+    if (methods.method !== "save") {
       body.append(methods.form(s), element("p", "tracking-help", "Connect only to an app you trust on this computer. Connection details stay in this tab. Accepted changes sync with the run."));
       return;
     }
@@ -91,8 +99,8 @@ export function trackingPanel(tracker: Tracker) {
     const intro = element("div", "tracking-intro");
     intro.append(element("h3", "", "Track " + name), element("p", "", supported ?
       "Save in the game to update your party, moves, encounters and badges. Review the first save before anything changes." :
-      hack ? "This edition has no save reader yet. You can still log progress in the timeline." :
-      "Save files are supported from Red through White 2. You can still log progress in the timeline for this game."));
+      hack ? "This edition has no save reader yet. Try Team image or log progress in the timeline." :
+      "Save files are supported from Red through White 2. Try Team image or log progress in the timeline for this game."));
     body.append(intro);
     if (!supported) return;
     if (picker) {
@@ -243,6 +251,7 @@ export function trackingPanel(tracker: Tracker) {
       return;
     }
     draft = id;
+    releaseImage();
     body.replaceChildren();
     actions.replaceChildren();
     alert.textContent = s.error;
