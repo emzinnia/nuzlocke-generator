@@ -1,3 +1,5 @@
+import { layoutPanel } from "./layout-panel.ts";
+import { layoutFormat } from "../rom/layout.mjs";
 import { liveSummary, methodPicker } from "./live-panel.ts";
 import { battlePanel } from "./battle-panel.ts";
 import { screenPanel } from "./screen-panel.ts";
@@ -81,10 +83,14 @@ export function trackingPanel(tracker: Tracker) {
   }
   const methods = methodPicker(tracker, button);
   let dispose: (() => void) | undefined;
-  function releaseImage() { dispose?.(); dispose = undefined; }
-  dialog.addEventListener("close", releaseImage);
+  function releasePanel() { dispose?.(); dispose = undefined; }
+  dialog.addEventListener("close", releasePanel);
   function choose(s: State) {
     methods.tabs(body, () => render(api.state()));
+    if (methods.method === "layout") {
+      dispose = layoutPanel(dialog, body, actions, tracker);
+      return;
+    }
     if (methods.method === "image") {
       dispose = screenPanel(dialog, body, actions, tracker);
       return;
@@ -103,6 +109,7 @@ export function trackingPanel(tracker: Tracker) {
       supported ?
       "Save in the game to update your party, moves, encounters and badges. Review the first save before anything changes." :
       hack ? "This edition has no save reader yet. Try Team image or log progress in the timeline." :
+      run.customGame ? "Use Layout for plain records with a known structure, or Team image for a party screenshot." :
       "Save files are supported from Red through White 2. Try Team image or log progress in the timeline for this game."));
     body.append(intro);
     if (!supported) return;
@@ -256,7 +263,7 @@ export function trackingPanel(tracker: Tracker) {
       return;
     }
     draft = id;
-    releaseImage();
+    releasePanel();
     body.replaceChildren();
     actions.replaceChildren();
     alert.textContent = s.error;
@@ -306,6 +313,8 @@ export function trackingPanel(tracker: Tracker) {
         body.append(element("p", "tracking-help", (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
         if (reading && !s.paused) actions.append(button("Review party", () => api.refresh()));
+      } else if (s.layout) {
+        body.append(element("p", "tracking-help", "Use the same layout to review another sample. Disconnect to edit or change layouts."));
       } else body.append(settings(s));
       if (s.watching) {
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
@@ -314,6 +323,20 @@ export function trackingPanel(tracker: Tracker) {
           check.disabled = s.busy;
           actions.append(check);
         }
+      } else if (s.layout) {
+        const input = element("input", "");
+        input.type = "file";
+        input.ariaLabel = "Next sample";
+        input.hidden = true;
+        input.onchange = () => void perform(async () => {
+          const file = input.files?.[0];
+          input.value = "";
+          if (!file) return;
+          if (file.size > layoutFormat.maxSample) throw Error("Choose a file up to 16 MiB.");
+          const data = new Uint8Array(await file.arrayBuffer());
+          if (input.isConnected && dialog.open) api.connectLayout(data);
+        });
+        actions.append(input, button("Choose next sample…", () => input.click(), "primary"));
       } else if (!s.live) actions.append(button("Choose next save…", pickFile, "primary"));
     }
   }

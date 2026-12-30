@@ -80,7 +80,7 @@ function preview(container: HTMLElement, { choice, summary }: ReturnType<typeof 
       dex.append(element("div", attack + " → " + defense + " ×" + factor));
     container.append(dex, element("p", "Strict mode is available in Game."));
   }
-  container.append(element("p", "Battle estimates use " + game.name + " mechanics. Game saves and live tracking are unavailable."));
+  container.append(element("p", "Battle estimates use " + game.name + " mechanics. For custom save records, open Connect game → Layout after starting the run."));
 }
 
 export function definitionDialog(initial: GameDefinition | undefined, select: (choice: GameChoice) => void,

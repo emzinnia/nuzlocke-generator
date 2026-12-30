@@ -133,11 +133,10 @@
   border-radius: 9px;
   padding: 3px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 @media (max-width: 530px) {
   .tracking-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tracking-tabs button:last-child { grid-column: 1/-1; }
 }
 .tracking-tabs button {
   background: transparent;

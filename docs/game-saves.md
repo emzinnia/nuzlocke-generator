@@ -17,6 +17,8 @@ Open **Menu → Import save…**, or **New Nuzlocke → Upload a save…**, and 
 
 Paired versions can save alike. A game's name in the file name settles it, and you can change **Game** yourself. English saves are what this has been tested with. Japanese Red and Green and games after White 2 aren't supported. For ROM hacks, check **Save import** in the game list.
 
+For a custom game with documented fixed-size records, see [party layouts](party-layouts.md). You can preview a sample and review changes in an existing run.
+
 ### Odyssey
 
 Choose **Odyssey Normal**, **Odyssey Hard** or **Odyssey Picnic** for an English 4.1.1 save. The reader accepts the 128 KiB in-game file with an optional 16-byte clock trailer. The layout alone cannot establish your hack, version or mode. Check your trainer, level, abilities, party and boxes before importing. A file name never picks the mode for you.

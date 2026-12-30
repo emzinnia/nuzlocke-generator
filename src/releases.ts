@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.182",
+    notes: [
+      "Open Connect game → Layout to describe a custom save and check the values read for each teammate. Share the layout as JSON without including the sample or your run.",
+      "Review party and PC updates from plain, fixed-size records. A changed trainer, bad address or unknown species stops the read. You decide whether a faint counts as a loss.",
+    ],
+  },
+  {
     version: "2.0.0-beta.181",
     notes: [
       "Match a ROM or patch on this device in Open game file. A recognized Radical Red 4.1 build offers Normal and Hardcore. Choose the mode you play.",

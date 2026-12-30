@@ -6,7 +6,7 @@ import { supportsMGBA } from "./mgba.ts";
 import { labels, type LinkSettings } from "./sources.ts";
 
 type State = ReturnType<Tracker["api"]["state"]>;
-type Method = "save" | "mgba" | "souldew" | "pokelink" | "image";
+type Method = "save" | "mgba" | "souldew" | "pokelink" | "image" | "layout";
 type Button = (text: string, click: () => unknown, style?: string) => HTMLButtonElement;
 
 export function field(label: string, control: HTMLElement) {
@@ -21,8 +21,8 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
     const bar = element("div", "tracking-tabs");
     bar.role = "group";
     bar.ariaLabel = "Game connection";
-    for (const key of ["save", "mgba", "souldew", "pokelink", "image"] as const) {
-      const tab = button(key === "save" ? "Save file" : key === "image" ? "Team image" : labels[key], () => {
+    for (const key of ["save", "mgba", "souldew", "pokelink", "image", "layout"] as const) {
+      const tab = button(key === "save" ? "Save file" : key === "image" ? "Team image" : key === "layout" ? "Layout" : labels[key], () => {
         if (key === method) return;
         method = key;
         render();
@@ -34,7 +34,7 @@ export function methodPicker({ api, current }: Tracker, button: Button) {
     parent.append(bar);
   }
   function form(s: State) {
-    const source = method === "save" || method === "image" ? "souldew" : method;
+    const source = method === "save" || method === "image" || method === "layout" ? "souldew" : method;
     const dew = source === "souldew";
     const mgba = source === "mgba";
     const panel = element("section", "tracking-source tracking-live-form");

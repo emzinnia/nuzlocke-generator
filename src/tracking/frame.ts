@@ -13,7 +13,7 @@ import { matchChoices, type Choices } from "./matches.ts";
 // Only data that the game exposes. Keys identify individual Pokémon, not party positions.
 // Current HP, battle observations and source keys never go in a shared run.
 export type LiveMon = {
-  key: string; species: string; name?: string; level: number;
+  key: string; species: string; form?: string; name?: string; level: number;
   hp?: number; maxHp?: number; shiny?: boolean; item?: string; moves?: string[];
   area?: string; metLevel?: number; dead?: boolean; cause?: string;
 };
@@ -43,9 +43,10 @@ export function validateFrame(run: Run, data: unknown): Frame {
   const frame = data as Frame;
   const keys = new Set<string>();
   for (const m of [...frame.party, ...(frame.bench ?? [])]) {
-    object(m, ["key", "species", "name", "level", "hp", "maxHp", "shiny", "item", "moves", "area", "metLevel", "dead", "cause"]);
+    object(m, ["key", "species", "form", "name", "level", "hp", "maxHp", "shiny", "item", "moves", "area", "metLevel", "dead", "cause"]);
     if (!clean(m.key, 128) || keys.has(m.key) || !validName(m.species) || !isLevel(m.level) ||
-      (m.name !== undefined && !validName(m.name)) || (m.hp !== undefined && (!small(m.hp) || !small(m.maxHp) || !m.maxHp || m.hp > m.maxHp)) ||
+      (m.name !== undefined && !validName(m.name)) || (m.form !== undefined && !validDetail("form", m.form)) ||
+      (m.hp !== undefined && (!small(m.hp) || !small(m.maxHp) || !m.maxHp || m.hp > m.maxHp)) ||
       (m.maxHp !== undefined && m.hp === undefined) || (m.shiny !== undefined && typeof m.shiny !== "boolean") ||
       (m.dead !== undefined && typeof m.dead !== "boolean") || (m.cause !== undefined && !validCause(m.cause)) ||
       (m.item !== undefined && !validDetail("item", m.item)) || (m.area !== undefined && !validDetail("met", m.area)) ||
@@ -96,6 +97,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
       hp === 0 ? "Observed at 0 HP" : frame.wipe && i < frame.party.length ? "Wipe reported · check this Pokémon" : undefined;
     signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause });
     const details: Details = {
+      ...(m.form && { form: m.form }),
       ...(m.area && { met: m.area }), ...(m.metLevel && { metLevel: String(m.metLevel) }),
       ...(m.item && { item: m.item }), ...(m.shiny && { shiny: "1" }),
       ...Object.fromEntries((m.moves ?? []).map((v, n) => ["move" + (n + 1), v])),

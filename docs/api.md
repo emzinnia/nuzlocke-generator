@@ -172,6 +172,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| GET /layout-reader.js | Standalone [custom party layout reader](#custom-party-layouts). `api.layoutReader()` returns its JavaScript source. |
 | GET /rom-reader.js | Standalone [local GBA reader](#local-gba-reader) module as JavaScript. `api.romReader()` returns its source text. |
 | POST /game-definitions/preview | Validate a [community game file](#community-game-files) as JSON and return `{choice, summary}` without saving it. |
 | GET /runs/:id/type-chart | `api.runTypeChart(id)` returns `{gen, types, factors}` for this run, including [game file](#community-game-files) matchups. |
@@ -759,6 +760,43 @@ t.disconnect();
 - `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
 - `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
 
+### Custom party layouts
+
+`GET /catalog` includes `partyLayouts` with the format, schema, size limits and a synthetic example. Get the dependency-free ES module with `GET /layout-reader.js` or `await api.layoutReader()`. Save the reviewed module as `layout-reader.mjs` and run it on the device with the file. The server accepts no binary layout uploads. See the [complete schema and worked example](party-layouts.md).
+
+```js
+import { checkLayout, decodeLayout, exampleLayout, exampleSample } from "./layout-reader.mjs";
+const layout = checkLayout(exampleLayout());
+const { frame, fields, trainerId } = decodeLayout(exampleSample(), layout);
+console.table(fields);
+console.log(trainerId, frame.party, frame.bench);
+```
+
+`checkLayout(input)` returns a detached, normalized layout. `decodeLayout(bytes, input)` accepts Uint8Array and returns `{layout, frame, fields, trainerId?}`. Each header or party field reports `{name, at, hex, value}` with an absolute byte offset. The PC uses the same record format and skips HP. The reader throws with `status: 422` for a malformed layout, bad length or signature, overlapping fields, invalid values, duplicate identities or unknown IDs. A frame can carry `form` on each Pokémon. Use an actual sample and verify the selected run and trainer before sending the frame. Only selected data from the frame goes to the HTTP API.
+
+```js
+// api is a connected client. run is the current run snapshot.
+const review = await api.readLive(run.id, { frame });
+console.log(review.warnings, review.identities, review.candidates);
+```
+
+Apply the reviewed `command` with a current revision and a stable request key. Carry the returned `bindings` forward only after approval. Omit `previous` for separate manual reads. See [match correction](#correct-a-match) for `matches`, pending changes and stale errors.
+
+The browser adds run-specific checks. These methods work offline. The following uses an author-supplied `profile` object and a `file` chosen by the player.
+
+```js
+const tracking = window.nuzlocke.v1.tracking;
+const bytes = new Uint8Array(await file.arrayBuffer());
+const chosen = tracking.checkLayout(profile);
+const sample = tracking.readLayout(bytes, chosen);
+console.table(sample.fields);
+// After checking the sample, start a review. This does not apply an edit.
+const state = tracking.connectLayout(bytes, chosen);
+console.log(state.layout, state.pending?.warnings, state.pending?.identities);
+```
+
+Use `tracking.exampleLayout()` and `tracking.exampleSample()` to explore the format. The built-in example button only previews data. `tracking.readLayout` also checks the trainer ID when both sides have one and validates the party against the run. `tracking.connectLayout(bytes, layout)` starts a local file session and returns a detached tracking state with `layout: true`. Use `tracking.rematch`, `refresh`, `apply` and `skip` as for a saved game. While connected, pass only `tracking.connectLayout(newBytes)`. A repeated accepted sample creates no new edits. A failed read preserves the last valid party. Use `tracking.disconnect()` to change layouts. Samples require review even with automatic progress on. The layout and source keys stay out of shared run data. Guests cannot connect (403). A pending review, changed trainer or different layout can block a read (409).
+
 ### Correct a match
 
 Save and live previews include `identities` and `matchOptions`. Each identity lists an incoming `row` (one-based), `species`, `name`, `level`, `slot`, `check` and, when available, PC `box`, met `area`, loss `reason`, matched `member` ID and explicit `choice`. Rows with no potential match and no choice can be omitted. Inspect rows with `check: true` before enabling automatic updates. `matchOptions[species]` lists eligible member IDs for that species and its earlier stages in this run. An absent list is empty. Fallen members cannot be revived.
@@ -857,7 +895,7 @@ if (review.hasChanges && !review.candidates.length && !review.warnings.length) {
 ```
 
 - A frame requires the complete nonempty `party` in slot order, up to this run's party size. Optional fields are `game` (run game ID), `bench` (up to 1,024 known boxed Pokémon), `location`, `opponent`, `badges` (count or array of one-based badge positions), `time` (hours:minutes with optional seconds), `wipe` (boolean) and `missed` (area names).
-- Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
+- Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `form` (form label), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
 - Bad input returns 400 or 422. A different source, a paused connection or a pending review can block an operation with 409. An offline client can push its own frames. External connections require a running source. Reading a frame never contacts a URL from its data.
 
 ### Review a battle

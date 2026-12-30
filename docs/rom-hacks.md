@@ -6,6 +6,8 @@ The hack’s Pokémon and forms appear in Add Pokémon and the roster API even w
 
 For other hacks, [open or make a game file](game-definitions.md). Choose **Build a game** in the picker to create a route, map and Pokédex without editing JSON. Two examples show how the data works. For English GBA hacks with the original Emerald, FireRed or LeafGreen layouts, try the experimental [local GBA reader](rom-data.md). A game file travels with your run. A simple **+ Custom game** also works when you just need a title and roster.
 
+For a save with documented, plain fixed-size records, see [custom party layouts](party-layouts.md). The **Save import** label in the picker describes built-in readers. A community layout is a separate file and needs its own checks.
+
 ## Supported
 
 | Hack | Games | Covers |

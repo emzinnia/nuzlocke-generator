@@ -1,0 +1,85 @@
+.layout-editor, .layout-form, .layout-preview:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#tracking .layout-editor .maker-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#tracking .layout-editor .maker-label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.layout-editor :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.layout-editor textarea {
+  font: 13px/1.4 ui-monospace, monospace;
+  resize: vertical;
+  padding: 8px;
+}
+.layout-editor details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+}
+.layout-editor details[open] { padding-bottom: 12px; }
+.layout-editor details > * + * { margin-top: 8px; }
+.layout-editor summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 10px;
+}
+.layout-editor .maker-hint { font-size: 12px; }
+.layout-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(50px, .64fr) minmax(0, .92fr);
+  align-items: center;
+  gap: 7px;
+}
+.layout-row :is(input, select) { padding-inline: 6px; }
+.layout-columns {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.layout-status { color: var(--danger); }
+.layout-status:empty, .layout-preview:empty { display: none; }
+.layout-party {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 8px;
+}
+.layout-party > div {
+  display: grid;
+  align-content: start;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--subtle);
+}
+.layout-party small { color: var(--danger); }
+.layout-preview table {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.layout-preview :is(th, td) {
+  border-top: 1px solid var(--line);
+  padding: 4px 5px;
+  vertical-align: top;
+}
+.layout-preview td:nth-child(3) { font-family: ui-monospace, monospace; }
+@media (max-width: 530px) {
+  .layout-row { gap: 4px; font-size: 12px; }
+  .layout-row :is(input, select) { padding-inline: 4px; }
+  .layout-preview :is(th, td) { padding-inline: 2px; }
+}

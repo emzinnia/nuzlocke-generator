@@ -21,6 +21,10 @@ Save inside a Gym after earning the badge to put [that party on the timeline](ga
 
 Read the [supported game formats](game-saves.md). A save can miss a faint if you heal before saving. The file is read-only. The watcher uses two matching background reads to avoid an in-progress write. It stops when you close the tab, switch runs or change games.
 
+## Custom layout
+
+For a hack with plain fixed-size records, use **Connect game → Layout**. [Describe a party and test a sample](party-layouts.md) or open a layout JSON from the author. Check the version and decoded bytes before reviewing a change. Choose **Choose next sample…** for another reading in the same session. Updates require review and never write the game file. Use **Disconnect** before changing layouts.
+
 ## mGBA
 
 Use the desktop version with [Lua scripting and socket support](https://mgba.io/docs/scripting.html). The reader is designed for the original English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen. ROM hacks with different layouts and translated games may return incorrect results. Check the first party carefully.

@@ -2069,6 +2069,33 @@ test("game builder template produces the same route and pinned data over HTTP", 
   assert.equal((await client.catalog()).gameDefinitions.draft.name, "");
 });
 
+test("the offline layout module reads only selected bytes and the live API accepts reviewed form data", async t => {
+  const { client, request } = await fixture(t);
+  const path = "/layout-reader.js";
+  const source = await client.layoutReader();
+  assert.equal(source, readFileSync(new URL("../src/rom/layout.mjs", import.meta.url), "utf8"));
+  assert.match((await request(path)).headers.get("content-type"), /javascript/);
+  assert.ok(!(await request(path, { method: "POST", body: "no uploads" })).ok);
+  const mod = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+  const { partyLayouts } = await client.catalog();
+  assert.deepEqual(partyLayouts, { ...mod.layoutFormat, example: mod.exampleLayout() });
+  const { run } = await client.create({ game: "emerald", customGame: { name: "Coast", gen: 4 } });
+  const input = mod.exampleLayout();
+  input.species[1] = { name: "Eevee", form: "Reef" };
+  const { frame } = mod.decodeLayout(mod.exampleSample(), input);
+  const found = await client.readLive(run.id, { frame });
+  assert.equal((await client.get(run.id)).members.length, 0);
+  const result = await client.command(run, found.command, "layout-party");
+  assert.equal(result.run.members.find(m => m.species === "Eevee").details.form, "Reef");
+  assert.equal(result.run.members.length, 3);
+  assert.equal((await client.command(run, found.command, "layout-party")).id, result.id);
+  await assert.rejects(client.command(run, found.command), e => e.status === 409);
+  const repeat = await client.readLive(run.id, { frame, bindings: found.bindings });
+  assert.equal(repeat.hasChanges, false);
+  frame.party[0].form = { name: "Reef" };
+  await assert.rejects(client.readLive(run.id, { frame }), e => e.status === 422);
+});
+
 test("the HTTP client supplies the offline GBA reader and only receives reviewed game data", async t => {
   const { client, request } = await fixture(t);
   const { gameDefinitions: { romReader } } = await client.catalog();

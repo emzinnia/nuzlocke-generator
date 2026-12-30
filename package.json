@@ -12,7 +12,7 @@
     "test:browser": "node --test tests/*.browser.mjs",
     "build:renderer": "vite build --config vite.renderer.config.js",
     "start": "npm run build && portless v2.nuzlocke-generator --no-worktree vite preview src",
-    "build:server": "vite build --config vite.server.config.js && mkdir -p build/api build/docs build/src/rom && cp src/rom/reader.mjs build/src/rom/ && cp api/client.mjs build/api/ && cp docs/api.md build/docs/"
+    "build:server": "vite build --config vite.server.config.js && mkdir -p build/api build/docs build/src/rom && cp src/rom/reader.mjs src/rom/layout.mjs build/src/rom/ && cp api/client.mjs build/api/ && cp docs/api.md build/docs/"
   },
   "devDependencies": {
     "playwright": "^1.57.0",
@@ -29,7 +29,7 @@
     "tesseract.js-core": "7.0.0",
     "ws": "8.23.3"
   },
-  "version": "2.0.0-beta.181",
+  "version": "2.0.0-beta.182",
   "engines": {
     "node": "24.x"
   }

@@ -132,7 +132,7 @@ A minimal file for an altered starter in manual tracking looks like this.
 
 ## Compatibility
 
-Game files describe world and battle data. They cannot identify the layout of a cartridge save or live emulator memory, so save import and live tracking are unavailable for these files. Unverified moves and changes to the damage formula can give different results in game. Keep your own copies of published definitions.
+Game files describe world and battle data. Choose a separate [custom layout](party-layouts.md) to review compatible fixed-size save records. A definition by itself cannot identify a cartridge save or live emulator memory. Unverified moves and changes to the damage formula can give different results in game. Keep your own copies of published definitions.
 
 The [API](api.md#community-game-files) accepts the same data. A portable save with a definition uses [NZLK schema 19 for routes or 20 for Pokédex files](save-format.md). Earlier versions of the editor may ask you to update. The original generator’s `nuzlocke.json` can represent the custom game’s name and the tracker’s ordinary fields. Keep the game file and the `.nuz` archive to retain the custom route.
 

@@ -38,6 +38,7 @@ import "./team-stats.mjs";
 import "./team-areas.mjs";
 import "./team-game-save.mjs";
 import "./team-tracking.mjs";
+import "./team-party-layout.mjs";
 import "./team-screen.mjs";
 import "./team-live.mjs";
 import "./team-mgba.mjs";

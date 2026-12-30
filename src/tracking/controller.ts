@@ -5,6 +5,8 @@ import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { readMGBA, supportsMGBA } from "./mgba.ts";
+import { layoutReview, readLayout, type Sample as LayoutSample } from "./layout-source.ts";
+import { checkLayout, exampleLayout, exampleSample } from "../rom/layout.mjs";
 import { readScreen } from "./screen.ts";
 import { matchChoices, type Choices } from "./matches.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
@@ -23,6 +25,7 @@ type Live = {
 };
 type Source = {
   live?: Live;
+  layout?: LayoutSample;
   run: string; game: string; version: string; handle?: FileSource; file: string;
   bytes?: Uint8Array; writing?: Uint8Array; save?: GameSave; reading?: Reading;
   boxes: Record<number, Place>; links: Links; ignored: Set<string>;
@@ -54,7 +57,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     return structuredClone({
       connected: !!s, watching: !!s?.handle, paused, busy, error, options,
       ...(s && {
-        run: s.run, file: s.file, trainer: s.save?.trainer, trainerId: s.save?.trainerId, lastRead: s.lastRead,
+        run: s.run, file: s.file, trainer: s.save?.trainer, trainerId: s.save?.trainerId ?? s.layout?.trainerId, ...(s.layout && { layout: true }), lastRead: s.lastRead,
         applied: s.applied, losses: s.losses, boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
       }),
       ...(s?.live && { live: {
@@ -150,6 +153,11 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   async function reviewAgain(boxes?: Record<number, Place>, remember = false, matches?: { id: string; choices: Choices }) {
     const s = needSource();
     if (matches) checkReview(s, matches.id);
+    if (s.layout) {
+      offer(s, layoutReview(view().run, s.layout, s.links, matches?.choices), true);
+      notify();
+      return state();
+    }
     if (s.live?.active) {
       const { active, previous } = s.live;
       offer(s, previewLive(s, active, previous, matches?.choices), true);
@@ -238,7 +246,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (!bytes && typeof (input as FileSource)?.getFile !== "function") throw new ApiError("Choose a file or a read-only file handle.", 422);
     if (typeof fileName !== "string") throw new ApiError("Choose a valid game save.", 422);
     if (source && pending) throw new ApiError("Finish or skip the current review before connecting another save.", 409);
-    const last = bytes && !source?.handle && !source?.live && source && compatible(source) ? source : undefined;
+    const last = bytes && !source?.handle && !source?.live && !source?.layout && source && compatible(source) ? source : undefined;
     stop();
     source = last ?? { run: run.id, game: run.game, version: run.gameVersion, boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0, file: fileName };
     if (bytes) source.file = fileName;
@@ -249,6 +257,31 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       }, 1500);
     }
     await check(bytes);
+    return state();
+  }
+  function connectLayout(bytes: Uint8Array, layout?: unknown) {
+    const { run } = view();
+    if (pending || paused || busy) throw new ApiError("Finish the current review and resume tracking first.", 409);
+    const last = source;
+    if (last && (!last.layout || layout !== undefined || !compatible(last)))
+      throw new ApiError("Disconnect before switching layouts.", 409);
+    const decoded = readLayout(run, bytes, last?.layout?.layout ?? layout);
+    const { frame, trainerId } = decoded;
+    if (last?.layout && last.layout.trainerId !== trainerId)
+      throw new ApiError("The trainer changed. Disconnect before switching saves.", 409);
+    const sample = { frame, trainerId, layout: decoded.layout };
+    const s: Source = last ?? {
+      run: run.id, game: run.game, version: run.gameVersion, file: sample.layout.name + " · " + sample.layout.version,
+      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0,
+    };
+    const reading = layoutReview(run, sample, s.links);
+    // Keep the last good observation intact on a bad address or a stale file.
+    source = s;
+    s.layout = sample;
+    s.lastRead = Date.now();
+    error = "";
+    offer(s, reading, !last);
+    notify();
     return state();
   }
   function fingerprint(frame: Frame) {
@@ -382,6 +415,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     current, updates, reading: () => source?.reading,
     api: {
       state, connect, configure, startLive, push,
+      checkLayout, exampleLayout, exampleSample, connectLayout,
+      readLayout: (bytes: Uint8Array, layout: unknown) => readLayout(view().run, bytes, layout),
       refresh: (boxes?: Record<number, Place>, remember = false) => reviewAgain(boxes, remember),
       rematch: async (id: string, choices: Choices) => reviewAgain(undefined, false, { id, choices: matchChoices(choices) }),
       mgbaScript: (port?: number) => createScript(location.origin, port),
