@@ -141,7 +141,7 @@ function build(game: Game) {
   if (shadow.length)
     for (const methods of Object.values(journeyFor(game).encounters))
       for (const name of Object.keys(methods.Shadow ?? {}))
-        for (let stages = [name]; stages.length; stages = stages.flatMap(evolutionOptions))
+        for (let stages = [name]; stages.length; stages = stages.flatMap((stage) => evolutionOptions(stage)))
           for (const stage of stages) {
             const list = lists.get(stage);
             if (list && !list.includes(shadow[0])) list.push(...shadow);
@@ -181,7 +181,7 @@ function build(game: Game) {
     fields,
     species,
     evolutions: Object.fromEntries(
-      species.map((name) => [name, evolutionOptions(name).filter((next) => present.has(next))]),
+      species.map((name) => [name, evolutionOptions(name, game).filter((next) => present.has(next))]),
     ),
     learnsets,
     ...(fields.includes("ability") && {
@@ -269,7 +269,7 @@ export function displayMember(run: Run, member: Member): Member {
 }
 export function availableEvolutions(run: Run, { species, details }: Pick<Member, "species" | "details">) {
   const schema = schemaFor(run);
-  const all = !schema ? evolutionOptions(species) : Object.hasOwn(schema.evolutions, species) ? schema.evolutions[species] : [];
+  const all = !schema ? evolutionOptions(species, run.game) : Object.hasOwn(schema.evolutions, species) ? schema.evolutions[species] : [];
   return evolutionsOf(all, details?.form);
 }
 const typedHiddenPowers = Object.keys(movesByType)
@@ -323,8 +323,8 @@ function formIssue(schema: Schema, member: Member, form: string) {
   const wrong =
     (regional.test(form) &&
       learnKey(schema, member.species, { form }) === member.species) ||
-    (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za" && !hackOf(game)) ||
-    (/^primal\b/i.test(form) && gen !== 6 && gen !== 7 && !hackOf(game)) ||
+    (/^mega\b/i.test(form) && gen !== 6 && gen !== 7 && game !== "legends-za" && hackOf(game)?.engine !== "radical-red") ||
+    (/^primal\b/i.test(form) && gen !== 6 && gen !== 7 && hackOf(game)?.engine !== "radical-red") ||
     (/gigantamax/i.test(form) && game !== "sword" && game !== "shield");
   return wrong ? inGame(`${member.species} has no ${form} form`, schema) : undefined;
 }

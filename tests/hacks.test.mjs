@@ -104,3 +104,61 @@ test("hack runs analyze, export and import", async () => {
   assert.equal(games[copy.game].name, "Radical Red");
   assert.equal(copy.copy.journal[0].species, "Squirtle");
 });
+
+const renegade = ["renegade-platinum", "renegade-platinum-classic"];
+test("Renegade Platinum has its own families, level-up schedules, types and damage in each edition", () => {
+  for (const game of [...renegade, "platinum"]) {
+    const run = createRun(newRun({ game, guided: true, strict: true, starter: "Turtwig" }));
+    const rules = battleRules(game);
+    const mon = (species) => combatant({ species, level: 50 }, false, rules);
+    const complete = game === renegade[0];
+    const charizard = mon("Charizard");
+    assert.deepEqual(charizard.types, ["Fire", complete ? "Dragon" : "Flying"]);
+    assert.equal(charizard.model.rawStats.spa, complete ? 122 : 121);
+    const roll = hitRange(charizard, mon("Clefairy"), "Dragon Claw");
+    if (game === "platinum") {
+      assert.ok(roll.max > 0);
+      assert.equal(moveInfo("Cut", rules).type, "Normal");
+      assert.equal(moveInfo("Scald", rules), undefined);
+      continue;
+    }
+    assert.equal(roll.max, 0);
+    assert.ok(hitRange(mon("Clefairy"), mon("Garchomp"), "Moonblast").min > 0);
+    assert.deepEqual(moveInfo("Cut", rules), { name: "Cut", type: "Grass", power: 60, accuracy: 100, pp: 25, kind: "Physical" });
+    assert.equal(moveInfo("Brine", rules), undefined);
+    assert.equal(moveInfo("Scald", rules).power, 80);
+    assert.equal(schemaFor(run).species.length, 493);
+    assert.deepEqual(hackData(game).evolutions("Haunter"), [["Gengar", "Level 36"]]);
+    assert.deepEqual(hackData(game).levelSchedule("Bulbasaur", 5).map((r) => r.move), ["Tackle", "Growl", "Vine Whip"]);
+    assert.equal(analysis(run, { step: "Cyrus · Distortion World · 1" }).double, true);
+    assert.equal(analysis(run, { step: "Cyrus · Distortion World · 2" }).double, false);
+    assert.equal(importRun(encodeSave(run)).game, game);
+  }
+});
+
+test("Renegade Platinum resolves every guided team, including rival branches and the four League rolls", () => {
+  for (const game of renegade) {
+    const j = journeyFor(game);
+    assert.equal(Object.keys(j.encounters).length, 82);
+    assert.equal(Object.keys(j.fights).length, 65);
+    assert.equal(j.rates["Route 201"].Night.Hoothoot, 10);
+    assert.equal(j.rates["Route 201"].Day.Hoothoot, undefined);
+    assert.equal(j.rates["Route 203"]["Good Rod"], undefined);
+    assert.deepEqual(j.encounters["Route 219"]["Old Rod"].Krabby, [10]);
+    assert.deepEqual(j.bosses.map((step) => levelCap(j, step)), [16, 26, 33, 39, 44, 53, 56, 62, 72, 73, 74, 75, 78]);
+    assert.equal(variants(j, "Cynthia").length, 4);
+    assert.equal(opponentTeam("Barry · Route 201", "Turtwig", game)[0].species, "Chimchar");
+    assert.equal(opponentTeam("Dawn · Route 202", "Chimchar", game)[0].species, "Turtwig");
+    assert.equal(opponentTeam("Roark", undefined, game).at(-1).details.ability, game === renegade[0] ? "Rock Head" : "Mold Breaker");
+    for (const step of Object.keys(j.fights)) {
+      const options = variants(j, step);
+      for (const option of options.length ? options : [undefined]) {
+        const team = opponentTeam(step, option, game);
+        for (const m of team) {
+          assert.ok(m.model, step + " " + m.species);
+          for (const name of m.moves) assert.ok(moveInfo(name, m.rules), step + " " + name);
+        }
+      }
+    }
+  }
+});

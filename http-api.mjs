@@ -124,7 +124,7 @@ export function apiMiddleware(
       if (path === "/catalog") return reply(res, catalog());
       if (path === "/type-chart") {
         const { chart } = await import("./src/api-analysis.ts");
-        return reply(res, chart(Number(url.searchParams.get("gen") ?? 9)));
+        return reply(res, chart(Number(url.searchParams.get("gen") ?? 9), url.searchParams.get("game") ?? undefined));
       }
       if (path === "/runs")
         return reply(

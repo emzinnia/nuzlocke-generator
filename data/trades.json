@@ -284,6 +284,15 @@
     ]
   },
   {
+    "games": ["renegade-platinum", "renegade-platinum-classic"],
+    "offers": [
+      ["Oreburgh City", "Spheal", "Ponyta"],
+      ["Floaroma Town", "Skorupi", "Cherubi"],
+      ["Eterna City", "Chatot", "Snorunt"],
+      ["Route 226", "Magikarp", "Magikarp"]
+    ]
+  },
+  {
     "games": ["radical-red", "radical-red-hardcore"],
     "offers": [
       ["Route 2", "Chillet", "Furret"],

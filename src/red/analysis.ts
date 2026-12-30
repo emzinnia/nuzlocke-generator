@@ -30,14 +30,14 @@ const brief = (hit: Hit) => {
 };
 function defenses(mon: Combatant) {
   const side = el("div");
-  const types = typeList(mon.rules.gen);
+  const types = typeList(mon.rules.gen, mon.rules.hack);
   side.append(el("h4", formeName(mon)));
   if (!mon.types.length || !mon.types.every((t) => types.includes(t))) {
     side.append(el("small", "Unknown typing"));
     return side;
   }
   for (const n of [4, 2, 0.5, 0.25, 0, 1]) {
-    const against = types.filter((t) => multiplier(t, mon.types, mon.rules.gen) === n);
+    const against = types.filter((t) => multiplier(t, mon.types, mon.rules.gen, mon.rules.hack) === n);
     if (!against.length) continue;
     const line = el("div", "", "defenses");
     line.append(el("strong", factorText(n)), ...against.map(tag));
@@ -505,7 +505,7 @@ export function analysisPanel(
         const move = name ? moveInfo(name, rules) : undefined;
         type.replaceChildren(...(move ? [tag(move.type)] : []));
         const damaging = !!move && move.kind !== "Status";
-        const factor = damaging && other && move.power > 1 ? multiplier(move.type, other.types, rules.gen) : undefined;
+        const factor = damaging && other && move.power > 1 ? multiplier(move.type, other.types, rules.gen, rules.hack) : undefined;
         info.textContent = !name
           ? ""
           : move
@@ -980,7 +980,7 @@ export function analysisPanel(
     const hack = scout.rules.hack && hackOf(scout.rules.hack);
     note.textContent =
       (run.game.startsWith("legends-") || run.game.startsWith("lets-go-") || ["xd", "colosseum"].includes(run.game) ? "Standard generation approximation. " : "") +
-      (hack ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap. " : "") +
+      (hack?.engine === "radical-red" ? "Damage comes from the Radical Red Showdown calculator. Opponents’ levels assume you’re at the level cap. " : hack ? hack.notes + " " : "") +
       "≈ marks estimated stats. Nothing you try here changes your Nuzlocke.";
   }
   function update(next: Run, knownStarter?: string) {

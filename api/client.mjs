@@ -63,7 +63,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     info: () => request(paths.info),
     catalog: () => request(paths.catalog),
     // What each type does to each other type.
-    typeChart: ({ gen = 9 } = {}) => request(paths.typeChart + "?gen=" + gen),
+    typeChart: ({ gen = 9, game } = {}) => request(paths.typeChart + (game === undefined ? "?gen=" + gen : "?game=" + encodeURIComponent(game))),
     list: () => request(paths.list),
     get: (id) => request(path(paths.get, id)),
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),

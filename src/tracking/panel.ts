@@ -1,5 +1,5 @@
 import { liveSummary, methodPicker } from "./live-panel.ts";
-import { games } from "../games.ts";
+import { games, hackOf } from "../games.ts";
 import { changePreview } from "../game-save-preview.ts";
 import { maxCause } from "../journey.ts";
 import { createRun } from "../library.ts";
@@ -80,10 +80,12 @@ export function trackingPanel(tracker: Tracker) {
     }
     const run = tracker.current()!.run;
     const name = run.customGame?.name ?? games[run.game].name;
-    const supported = !run.customGame && games[run.game].gen <= 5;
+    const hack = hackOf(run.game);
+    const supported = !run.customGame && (hack ? hack.support.save !== "no" : games[run.game].gen <= 5);
     const intro = element("div", "tracking-intro");
     intro.append(element("h3", "", "Track " + name), element("p", "", supported ?
       "Save in the game to update your party, moves, encounters and badges. Review the first save before anything changes." :
+      hack ? "This edition has no save reader yet. You can still log progress in the timeline." :
       "Save files are supported from Red through White 2. You can still log progress in the timeline for this game."));
     body.append(intro);
     if (!supported) return;

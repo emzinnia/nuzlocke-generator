@@ -50,10 +50,10 @@ export type Matching = {
   matched?: (saved: string, member: string, ambiguous: boolean) => void;
   partyOnly?: boolean;
 };
-function match(members: Member[], saved: Saved[], options?: Matching) {
+function match(members: Member[], saved: Saved[], game: Run["game"], options?: Matching) {
   const pairs = new Map<string, Member>();
   const free = new Set(members);
-  const family = (species: string) => searchKey(familyRoot(species));
+  const family = (species: string) => searchKey(familyRoot(species, game));
   const differs = (a: string, b: string) => !!a && !!b && a !== b;
   if (options?.known) for (const s of saved) {
     const id = options.known.get(s.id);
@@ -91,7 +91,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   const saved = members as Saved[];
   // The fallen from an earlier game were never in this save.
   const past = new Set(run.journal?.filter(isCarriedDeath).map((e) => e.id));
-  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved, options);
+  const { pairs, missing } = match(run.members.filter((m) => !past.has(m.id)), saved, run.game, options);
   const boxes: NonNullable<UpdateParts["boxes"]> = [];
   const recorded = new Set(options ? run.journal?.flatMap((e) => e.deaths ?? []) : []);
   const buried = (m: Member) => recorded.has(m.id) || (!m.slot && run.boxes.some((b) => b.id === locationOf(m) && isDead(b)));

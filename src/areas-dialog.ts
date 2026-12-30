@@ -102,7 +102,7 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
     const actions = document.createElement("div");
     actions.className = "area-actions";
     const guided = isGuided(run);
-    const { known, encounters, trades } = journeyFor(run.game);
+    const { known, encounters, rates, trades } = journeyFor(run.game);
     if (guided && !area.custom && known.has(area.name)) {
       const open = button("Open in timeline", () => {
         dialog.close();
@@ -131,7 +131,8 @@ export function areasDialog(client: () => Client, select: (id: string) => void, 
           // Box sprites have wide margins to crop. Full artwork has to shrink instead.
           icon.onload = () => icon.classList.toggle("large", icon.naturalHeight > 60);
           const trade = offers?.[name];
-          item.append(icon, encounterName(name, trade && tradeLabel(trade)), text("small", range));
+          const rate = rates?.[area.name]?.[method]?.[name];
+          item.append(icon, encounterName(name, trade && tradeLabel(trade)), text("small", rate ? rate + "% · " + range : range));
           return item;
         }),
       );

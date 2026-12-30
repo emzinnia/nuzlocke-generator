@@ -6,6 +6,8 @@ const doubles: Partial<Record<Game, RegExp>> = {
   colosseum: /./,
   xd: /./,
   emerald: /Gym rematch/,
+  "renegade-platinum": /^Cyrus · Distortion World · 1$/,
+  "renegade-platinum-classic": /^Cyrus · Distortion World · 1$/,
   sword: /^Raihan$/,
   shield: /^Raihan$/,
   scarlet: /^(Lacey|Crispin|Amarys|Drayton|Kieran$)/,

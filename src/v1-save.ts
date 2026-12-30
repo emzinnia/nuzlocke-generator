@@ -351,8 +351,8 @@ export function convert(state: Fields, badgeNote = badgeNotes.v1, gymBadge?: str
     // Pokémon carried over from another game leave this one's areas alone.
     const local = journey && !details.origin;
     const met = Number(details.metLevel);
-    const root = familyRoot(species);
-    const first = local && journey.starters.find((key) => familyRoot(splitForm(key).species) === root);
+    const root = familyRoot(species, choice.game);
+    const first = local && journey.starters.find((key) => familyRoot(splitForm(key).species, choice.game) === root);
     const starter = first && !caught.has("Starter") && journey.encounters.Starter.Starter[first].includes(met) && first;
     if (starter) caught.set("Starter", { id, step: "Starter", kind: "catch", species: starter, method: "Starter", level: met });
     const placeName = local && !starter && details.met && encounterStep(journey, {
@@ -363,7 +363,7 @@ export function convert(state: Fields, badgeNote = badgeNotes.v1, gymBadge?: str
       if (Number.isInteger(met) && met >= 1 && met <= maxLevel) {
         const found = Object.entries(journey!.encounters[area]).flatMap(([method, all]) =>
           Object.entries(all).map(([key, levels]) => ({ method, key, fits: levels.includes(met) })),
-        ).filter(({ key }) => familyRoot(splitForm(key).species) === root);
+        ).filter(({ key }) => familyRoot(splitForm(key).species, choice.game) === root);
         const match = found.find((f) => f.fits) ?? found[0];
         caught.set(area, { id, step: area, kind: "catch", species: match?.key ?? species, method: match?.method ?? "Other", level: met });
       } else unlogged++;

@@ -285,14 +285,15 @@ export function journeyGuide(
       const owned = new Map(
         run.members
           .filter((m) => rules.includes("dupeChamps") || !carried(m))
-          .map((m) => [familyRoot(m.species), m.species]),
+          .map((m) => [familyRoot(m.species, run.game), m.species]),
       );
       for (const [species, levels] of Object.entries(options[method])) {
         const row = document.createElement("div");
         row.className = "encounter";
         const pick = document.createElement("button");
         const trade = offers?.[species];
-        const request = trade && tradeLabel(trade);
+        const percent = journey.rates?.[step]?.[method]?.[species];
+        const request = trade ? tradeLabel(trade) : percent ? percent + "%" : undefined;
         pick.ariaLabel = (step === "Starter" ? "Choose " : "Catch ") + species;
         if (request) pick.ariaDescription = request;
         pick.append(sprite(species), encounterName(species, request));
@@ -324,7 +325,7 @@ export function journeyGuide(
               !run.deleted && submit({ ...entry, level }, { name, details }),
           });
         };
-        const already = dupes ? owned.get(familyRoot(splitForm(species).species)) : undefined;
+        const already = dupes ? owned.get(familyRoot(splitForm(species).species, run.game)) : undefined;
         pick.onclick = catchIt;
         row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
         grid.append(row);

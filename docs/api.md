@@ -121,7 +121,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET / | API version, app release, routes and command field names |
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
-| GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. The browser API’s `typeChart(gen?)` starts from the run’s own generation. |
+| GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
 | GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
@@ -1071,6 +1071,17 @@ console.log(mode, version, support.save, notes);
 ```
 
 In the editor use `window.nuzlocke.v1.catalog()`. Each game key identifies a fixed mode and version. The shared `hack.id` identifies their Pokémon data. The fields `encounters`, `timeline`, `strict`, `analysis` and `save` under `support` use `"yes"`, `"partial"` or `"no"`. Read `notes` for limitations. Save support refers to reading the game's own files. All editor runs can still be exported. Use the run's roster in both free and Strict modes to find hack-exclusive Pokémon. The global catalog retains National Dex numbers.
+
+Use `client.typeChart({ game })` for the type matrix. In `roster(id).species`, editions that supply stats add `baseStats: {hp, atk, def, spa, spd, spe}` and `evolutions: [{species, method?}]`. No method means the requirement is unspecified. Partial battle support adds `approximation` to analysis. In `guide(id).steps` and `areas(id).areas`, optional `rates[method][species]` are documented encounter percentages, before player rules. Missing entries are unknown. Levels use the game's published ranges.
+
+```js
+const game = "renegade-platinum";
+const { run } = await client.create({ game, starter: "Turtwig", strict: true });
+const route = (await client.guide(run.id)).steps.find(s => s.step === "Route 201");
+console.log(route.rates.Night.Hoothoot); // 10
+const { types, factors } = await client.typeChart({ game });
+console.log(factors[types.indexOf("Dragon")][types.indexOf("Fairy")]); // 0
+```
 
 ## Strict mode
 

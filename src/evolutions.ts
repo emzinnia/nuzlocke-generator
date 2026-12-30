@@ -1,3 +1,5 @@
+import type { Game } from "./games.ts";
+import { hackData } from "./hacks.ts";
 import evolutions from "../data/core/evolutions.json" with { type: "json" };
 
 // Fill missing lines in the archived table without changing the source snapshot.
@@ -8,7 +10,9 @@ export const nextSpecies: Record<string, string[]> = {
   Poltchageist: ["Sinistcha"],
 };
 
-export function evolutionOptions(species: string) {
+export function evolutionOptions(species: string, game?: Game) {
+  const local = game && hackData(game)?.evolutions;
+  if (local) return local(species).map(([name]) => name);
   return Object.hasOwn(nextSpecies, species) ? nextSpecies[species] : [];
 }
 
@@ -38,22 +42,24 @@ const previous = new Map<string, string>();
 for (const [from, next] of Object.entries(nextSpecies))
   for (const to of next) if (!previous.has(to)) previous.set(to, from);
 // Follow only the line leading to this species, excluding sibling branches.
-export function evolutionLine(species: string) {
+export function evolutionLine(species: string, game?: Game) {
+  const parents = (game && hackData(game)?.parents) ?? previous;
   const line = new Set<string>();
   let stage: string | undefined = species;
   while (stage && !line.has(stage)) {
     line.add(stage);
-    stage = previous.get(stage);
+    stage = parents.get(stage);
   }
   return line;
 }
 
-export function familyRoot(species: string) {
+export function familyRoot(species: string, game?: Game) {
+  const parents = (game && hackData(game)?.parents) ?? previous;
   const seen = new Set<string>();
   let current = species;
-  while (previous.has(current) && !seen.has(current)) {
+  while (parents.has(current) && !seen.has(current)) {
     seen.add(current);
-    current = previous.get(current)!;
+    current = parents.get(current)!;
   }
   return current;
 }

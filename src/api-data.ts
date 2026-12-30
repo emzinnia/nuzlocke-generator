@@ -27,7 +27,7 @@ import { checkpointsFor } from "./checkpoints.ts";
 import { customTypes } from "./custom-types.ts";
 import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
-import { movesIn, typesIn } from "./hacks.ts";
+import { hackData, movesIn, typesIn } from "./hacks.ts";
 import { dexIndex, rosterNames } from "./dex.ts";
 
 export function catalog() {
@@ -101,15 +101,21 @@ export function moveOffers(run: Run, input: unknown) {
 export function roster(run: Run) {
   const gen = rosterGen(run);
   const schema = schemaFor(run);
+  const hack = hackData(run.game);
   return {
     gen,
     partySize: partyLimit(run),
     ...(schema && { schema }),
-    species: rosterNames(run.game, schema).map((name) => ({
-      name,
-      number: dexIndex(name, run.game),
-      types: typesIn(run.game, name, gen),
-    })),
+    species: rosterNames(run.game, schema).map((name) => {
+      const record = hack?.record(name);
+      return {
+        name,
+        number: dexIndex(name, run.game),
+        types: typesIn(run.game, name, gen),
+        ...(record && { baseStats: record.baseStats }),
+        ...(hack?.evolutions && record && { evolutions: hack.evolutions(name).map(([species, method]) => ({ species, ...(method && { method }) })) }),
+      };
+    }),
     moves: schema ? schemaMoves(schema) : movesIn(run.game, gen),
   };
 }
@@ -140,7 +146,8 @@ export function areas(run: Run, input: unknown = {}) {
     const map = mapOf(run.game, a.name);
     const trades = gifts && !a.custom && journey?.trades[a.name];
     const trainers = journey && !a.custom ? trainersAt(run.game, a.name, starter) : [];
-    return { ...a, ...(map && { map }), ...(trades && { trades: structuredClone(trades) }),
+    const rates = journey?.rates?.[a.name];
+    return { ...a, ...(rates && { rates: structuredClone(rates) }), ...(map && { map }), ...(trades && { trades: structuredClone(trades) }),
       ...(trainers.length && { trainers }) };
   });
   return { revision: run.revision, ...areaCounts(list), maps: structuredClone(mapsFor(run.game)), areas };
@@ -202,6 +209,7 @@ export function guide(run: Run) {
         ...(fork !== undefined && { fork, ...(path !== undefined && { path }) }),
         ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
         encounters: journey.encounters[step],
+        ...(journey.rates?.[step] && { rates: journey.rates[step] }),
         ...(trainers.length && { trainers }),
         ...(journey.trades[step] && { trades: journey.trades[step] }),
         opponents: journey.fights[step] ? teamAt(journey, step, options.includes(preview) ? preview : defaultVariant(journey, step)) : undefined,

@@ -28,7 +28,7 @@ Use **Game** for play time, total time, money and Exp. Share. Times are entered 
 
 ### Game and rules
 
-Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For example, set Radical Red to FireRed and Gen IX+. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
+Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red and Renegade Platinum, choose the exact version under **ROM hacks** to get its own encounters and battle rules. Custom games used by active runs also appear in the picker under their roster generation. Editing a game affects only the current run.
 
 A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. Custom games have no guided timeline, because their encounters and trainers may differ.
 
@@ -112,7 +112,7 @@ Type a name or Dex number to find a species. Suggestions work offline and includ
 
 In **Battle → Moves**, press Enter to add a move or paste a list separated by commas, semicolons or line breaks. Click a tag to edit its name, use × to remove it, or drag to reorder. With the field empty, press ← to focus the last move. Use the arrow keys to navigate, Alt + ← or → to reorder and Delete to remove. The first four moves keep their individual save slots. Additional moves share a 120-character field, including separators.
 
-For a ROM hack, type a custom species in **Add New Pokémon** or **Info**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use extra moves or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
+For a hack you don’t see in the list, type a custom species in **Add New Pokémon** or **Info**. Suggestions are optional. Use **Sprite** to borrow a catalog species’ artwork, select **None** to suppress a default second type, and use extra moves or **Custom fields** for house rules. Encounter hints come from the original catch. Overriding them keeps that event intact.
 
 Shiny and form sprites appear where available. **Egg** displays an egg, **MVP** stars the name in the portrait and **Hide in result** omits that member from the preview and PNG while preserving its slot. Other details stay with the save.
 

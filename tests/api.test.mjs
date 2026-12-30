@@ -1173,6 +1173,28 @@ test("ROM hacks run over HTTP like any other game", async (t) => {
   assert.equal(plan.opponents.length, 6);
 });
 
+test("Renegade Platinum guide rates, slot stats, damage and type chart agree over HTTP", async (t) => {
+  const { client } = await fixture(t);
+  const game = "renegade-platinum";
+  const { run } = await client.create({ game, starter: "Turtwig", strict: true });
+  const guide = await client.guide(run.id);
+  assert.deepEqual([guide.nextBoss, guide.cap], ["Roark", 16]);
+  const route = guide.steps.find((s) => s.step === "Route 201");
+  assert.equal(route.rates.Night.Hoothoot, 10);
+  assert.deepEqual((await client.areas(run.id)).areas.find((a) => a.name === route.step).rates, route.rates);
+  const chart = await client.typeChart({ game });
+  assert.equal(chart.gen, 4);
+  assert.equal(chart.factors[chart.types.indexOf("Dragon")][chart.types.indexOf("Fairy")], 0);
+  assert.ok(!(await client.typeChart({ gen: 4 })).types.includes("Fairy"));
+  await assert.rejects(client.typeChart({ game: "unknown" }), /Unknown game/);
+  const { species } = await client.roster(run.id);
+  assert.equal(species.find((s) => s.name === "Charizard").baseStats.spa, 110);
+  assert.deepEqual(species.find((s) => s.name === "Haunter").evolutions, [{ species: "Gengar", method: "Level 36" }]);
+  const { approximation, opponents } = await client.analysis(run.id, { step: "Roark" });
+  assert.match(approximation, /Gen IV/);
+  assert.equal(opponents.length, 6);
+});
+
 test("a v1 backup converts over HTTP and imports run by run", async (t) => {
   const { client, request } = await fixture(t);
   const state = { game: { name: "FireRed" }, pokemon: [{ species: "Pidgey", status: "Team", level: 4 }], nuzlockes: { currentId: "", saves: [{ id: "x", data: "{" }] } };

@@ -221,6 +221,17 @@ for (const { games: titles, badges, league, steps: listed, forks = [], optional 
     assert(!steps[game], `${game}: listed twice`);
     const areas = read(`games/${game}/encounters`);
     const fights = read(`games/${game}/trainers`);
+    const rates = existsSync(`data/games/${game}/rates.json`) ? read(`games/${game}/rates`) : undefined;
+    for (const [area, methods] of Object.entries(rates ?? {})) {
+      for (const [method, table] of Object.entries(methods)) {
+        let sum = 0;
+        for (const [name, n] of Object.entries(table)) {
+          assert(areas[area]?.[method]?.[name] && Number.isFinite(n) && n > 0, `${game} ${area} ${method}: ${name} rate`);
+          sum += n;
+        }
+        assert(sum <= 100.001, `${game} ${area} ${method}: ${sum}%`);
+      }
+    }
     const has = (name) => Object.hasOwn(areas, name) || Object.hasOwn(fights, name);
     for (const name of Object.keys(areas)) assert(!Object.hasOwn(fights, name), `${game}: ${name} is a place and a fight`);
     const peak = (name) => Math.max(...Object.values(fights[name]).flat().map(([, level]) => level));
@@ -285,6 +296,7 @@ for (const { games: titles, badges, league, steps: listed, forks = [], optional 
     const caps = existsSync(`data/games/${game}/caps.json`) ? read(`games/${game}/caps`) : undefined;
     if (caps) assert.deepEqual(Object.keys(caps), Object.keys(fights), `${game}: caps don't match its trainers`);
     steps[game] = {
+      ...(rates && { rates }),
       ...(caps && { caps: Object.fromEntries(Object.entries(caps).filter(([name, cap]) => cap !== peak(name))) }),
       ...(hackOf(game) && { localTrainers: read(`games/${game}/area-trainers`) }),
       steps: order.map((group) => (group.length > 1 ? group : group[0])),

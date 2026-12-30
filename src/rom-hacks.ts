@@ -19,6 +19,11 @@ const radicalRed = {
   notes: "Raid dens are missing. Choose your rival’s team. Scaling opponents assume you’re at the level cap.",
 } as const;
 
+const renegade = {
+  base: "Platinum", version: "1.3.0", by: "Drayano",
+  support: { encounters: "partial", timeline: "yes", analysis: "partial", strict: "partial", save: "no" },
+  notes: "Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
+} as const;
 export const romHacks = {
   "radical-red": {
     name: "Radical Red", gen: 9, region: "Kanto", sprite: "charizard", color: "#d0212f",
@@ -27,5 +32,13 @@ export const romHacks = {
   "radical-red-hardcore": {
     name: "Radical Red Hardcore", gen: 9, region: "Kanto", sprite: "charizard", color: "#7d1620",
     hack: { ...radicalRed, mode: "Hardcore" },
+  },
+  "renegade-platinum": {
+    name: "Renegade Platinum", gen: 4, region: "Sinnoh", sprite: "giratina-origin", color: "#916a23",
+    hack: { ...renegade, id: "renegade-platinum", mode: "Complete" },
+  },
+  "renegade-platinum-classic": {
+    name: "Renegade Platinum Classic", gen: 4, region: "Sinnoh", sprite: "giratina-origin", color: "#6c6878",
+    hack: { ...renegade, id: "renegade-platinum-classic", mode: "Classic" },
   },
 } as const;

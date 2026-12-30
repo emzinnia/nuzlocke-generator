@@ -2,6 +2,7 @@ import { askCatch, catchPrompt, type CatchProfile } from "./catch-dialog.ts";
 import { dexLimits, genName } from "./games.ts";
 import { availableEvolutions, schemaFor } from "./game-schema.ts";
 import names from "../data/core/pokemon.json" with { type: "json" };
+import { hackData } from "./hacks.ts";
 import { artFor } from "./appearance.ts";
 import { dexIndex, rosterNames } from "./dex.ts";
 import type { Run, Member } from "./run.ts";
@@ -59,6 +60,8 @@ function evolutionMenu(evolve: (species: string) => void) {
     previous = key;
     dismiss();
     const options = member ? availableEvolutions(run, member) : [];
+    const methods = member && hackData(run.game)?.evolutions?.(member.species);
+    const hint = (name: string) => methods?.find(([target]) => target === name)?.[1];
     const branch = options.length > 1;
     button.hidden = !options.length;
     button.popoverTargetElement = branch ? menu : null;
@@ -66,7 +69,7 @@ function evolutionMenu(evolve: (species: string) => void) {
     button.onclick = null;
     if (!options.length) return;
     if (!branch) {
-      button.dataset.tooltip = "Evolve into " + options[0];
+      button.dataset.tooltip = ["Evolve into " + options[0], hint(options[0])].filter(Boolean).join(" · ");
       button.onclick = (event) => {
         // A single evolution can itself lead to a branch. Don't open that second menu.
         event.preventDefault();
@@ -86,6 +89,8 @@ function evolutionMenu(evolve: (species: string) => void) {
         icon.alt = "";
         icon.src = artFor(name).icon;
         row.append(icon, name);
+        const method = hint(name);
+        if (method) row.append(" · " + method);
         row.onclick = () => {
           dismiss();
           button.focus({ preventScroll: true });

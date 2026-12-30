@@ -289,7 +289,7 @@ export function editorApi({
     },
     async typeChart(gen?: number) {
       const { chart } = await import("./api-analysis.ts");
-      return chart(gen ?? rosterGen(run()));
+      return chart(gen ?? rosterGen(run()), gen === undefined && !run().customGame ? run().game : undefined);
     },
     async analysis(input: unknown) {
       const snapshot = run();

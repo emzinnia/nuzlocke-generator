@@ -1,3 +1,4 @@
+import { games } from "../src/games.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
@@ -9,7 +10,7 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await p.locator("#new-run").click();
   const list = p.locator("#game-results");
   const search = p.locator("#game-search");
-  assert.equal(await list.getByRole("button").count(), 43);
+  assert.equal(await list.getByRole("button").count(), Object.keys(games).length);
   assert.deepEqual(await list.locator("h3").allTextContents(), [
     "Gen I",
     "Gen II",
@@ -294,4 +295,31 @@ test("ROM hack coverage and unnumbered catches follow the game in both editing m
     await synced(p);
     assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1).species), "Chillet");
   }
+});
+
+test("Renegade Platinum shows time-specific odds and its own type chart and evolutions", async (t) => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "renegade-platinum", guided: true, strict: true, starter: "Turtwig" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Route 201");
+  await p.getByLabel("Encounter method").selectOption("Night");
+  const owl = p.getByRole("button", { name: "Catch Hoothoot", exact: true });
+  assert.match(await owl.innerText(), /10%/);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.guide().steps.find((s) => s.step === "Route 201").rates.Night.Hoothoot), 10);
+  await p.getByLabel("Encounter method").selectOption("Day");
+  assert.equal(await owl.count(), 0);
+  await p.locator("#team-types").click();
+  const dialog = p.getByRole("dialog", { name: "Team types" });
+  await dialog.getByRole("button", { name: "Full chart" }).click();
+  assert.equal(await dialog.getByLabel("Rules").inputValue(), "game");
+  assert.equal(await dialog.getByLabel("Dragon on Fairy: No damage").count(), 1);
+  assert.equal(await p.evaluate(async () => (await window.nuzlocke.v1.typeChart()).types.includes("Fairy")), true);
+  await p.keyboard.press("Escape");
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "add", species: "Eevee", level: 5 }));
+  await synced(p);
+  await p.locator("#picker [data-species=Eevee]").click();
+  await p.locator("#evolve").click();
+  const branches = p.getByRole("menu", {name: "Evolutions"});
+  assert.equal(await branches.getByRole("menuitem").count(), 7);
+  assert.match(await branches.innerText(), /Glaceon · Use Ice Stone/);
 });

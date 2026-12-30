@@ -7,10 +7,16 @@ import { searchKey } from "./utils/pokemon.ts";
 
 // What a ROM hack changes about its Pokémon and moves. A form is listed as "Vulpix (Alolan)".
 type Row = [levels: string, moves: string, abilities: string[], types?: string[]];
+export type TypeMatrix = Record<string, Record<string, number>>;
 type Source = {
   moves: string[];
   // Type, PP and accuracy of each move, in the same order. An accuracy of zero never misses.
-  details: [type: string, pp: number, accuracy: number][];
+  details: [type: string, pp: number, accuracy: number, power?: number, category?: "Special" | "Physical" | "Status"][];
+  // Source order is HP, Attack, Defense, Sp. Atk, Sp. Def, Speed.
+  stats?: Record<string, number[]>;
+  evolutions?: Record<string, [target: string, method?: string][]>;
+  chart?: 1 | 2 | 6 | TypeMatrix;
+  moveSlots?: Record<number, string>;
   items: string[];
   species: Record<string, Row>;
   // A local Dex is independent of the National Dex. Omit it for national numbering.
@@ -18,7 +24,11 @@ type Source = {
 };
 const texts: Record<Hack["id"], string> = data;
 function load(id: Hack["id"]) {
-  const { moves, details, items, species, numbers: dex }: Source = JSON.parse(texts[id]);
+  const { moves, details, items, species, numbers: dex, stats, evolutions, chart, moveSlots }: Source = JSON.parse(texts[id]);
+  const parents = new Map<string, string>();
+  for (const [name, options] of Object.entries(evolutions ?? {}))
+    for (const [to] of options) parents.set(to, name);
+  const records = new Map(Object.keys(species).map((name) => [searchKey(name), name]));
   const rows = new Map(Object.entries(species).map(([key, row]) => [searchKey(key), row]));
   const byMove = new Map(moves.map((name, i) => [moveID(name), details[i]]));
   const numbers = (text: string) => (text ? text.split(" ").map(Number) : []);
@@ -30,6 +40,19 @@ function load(id: Hack["id"]) {
     if (form) forms.set(name, [...(forms.get(name) ?? []), form]);
   }
   return {
+    hasStats: !!stats,
+    keys: Object.keys(species),
+    parents: evolutions && parents,
+    chart,
+    moveSlots,
+    evolutions: evolutions && ((name: string) => Object.hasOwn(evolutions, name) ? evolutions[name] : []),
+    record(key: string) {
+      const name = records.get(searchKey(key));
+      const base = name && stats?.[name];
+      if (!name || !base) return;
+      const [hp, atk, def, spa, spd, spe] = base;
+      return { name, types: species[name][3]!, baseStats: { hp, atk, def, spa, spd, spe } };
+    },
     dex: dex && new Map(Object.entries(dex).map(([name, n]) => [searchKey(name), n])),
     names: Object.keys(species).filter((key) => !key.endsWith(")")),
     forms: (name: string) => forms.get(name) ?? [],

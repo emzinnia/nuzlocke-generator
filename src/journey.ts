@@ -11,6 +11,7 @@ type Party = [species: string, level: number][];
 export type Fork = { kind: "any" | "either" | "tracks"; names?: string[]; paths: number[][] };
 type Source = {
   localTrainers?: Record<string, (string | [name: string, party: Party, starter?: string])[]>;
+  rates?: Record<string, Record<string, Record<string, number>>>;
   caps?: Record<string, number>;
   forks: Fork[];
   optional: number[];
@@ -54,6 +55,8 @@ function load(game: Game) {
   return {
     encounters,
     localTrainers: source.localTrainers,
+    rates: source.rates,
+    game,
     trades: tradesFor(game),
     fights: source.fights,
     caps: source.caps ?? {},

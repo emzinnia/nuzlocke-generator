@@ -60,10 +60,10 @@ const championMoves: Record<string, string> = {
   Charizard: "Fire Blast",
 };
 
-export function multiplier(attack: string, defense: string[], gen: Gen = 1) {
-  if (gen !== 1) return typeFactor(gen, attack, defense);
+export function multiplier(attack: string, defense: string[], gen: Gen = 1, game?: Game) {
+  if (gen !== 1) return typeFactor(gen, attack, defense, game);
   if (!types.includes(attack) || !defense.length || defense.some((t) => !types.includes(t))) return;
-  return typeFactor(gen, attack, defense);
+  return typeFactor(gen, attack, defense, game);
 }
 export function moveInfo(name: string, rules: Rules = battleRules("red")) {
   if (rules.gen !== 1) return laterMove(name, rules);
@@ -199,12 +199,12 @@ export function opponentTeam(step: string, starter: string, game: Game = "red", 
   });
 }
 export function coverage(attacker: Combatant, defender: Combatant) {
-  if (attacker.rules.gen !== defender.rules.gen || attacker.rules.engine !== defender.rules.engine) return;
+  if (attacker.rules.gen !== defender.rules.gen || attacker.rules.engine !== defender.rules.engine || attacker.rules.hack !== defender.rules.hack) return;
   const attacks = attacker.moves.flatMap((name) => {
     const move = moveInfo(name, attacker.rules);
     const factor =
       move && move.power > 1
-        ? multiplier(move.type, defender.types, attacker.rules.gen)
+        ? multiplier(move.type, defender.types, attacker.rules.gen, attacker.rules.hack)
         : undefined;
     return factor === undefined ? [] : [{ name, factor }];
   });

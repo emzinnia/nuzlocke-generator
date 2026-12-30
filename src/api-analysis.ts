@@ -26,11 +26,15 @@ import { partyLimit, partyMembers, validName, isLevel } from "./utils/pokemon.ts
 import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
-import { games } from "./games.ts";
+import { games, isGame, hackOf } from "./games.ts";
 import { teamTypes } from "./team-types.ts";
 
 // Every type against every other, in any generation.
-export function chart(gen: unknown) {
+export function chart(gen: unknown, game?: unknown) {
+  if (game !== undefined) {
+    if (!isGame(game)) throw new ApiError("Unknown game.", 422);
+    return typeChart(games[game].gen, game);
+  }
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9) throw new ApiError("Expected generation 1–9.", 422);
   return typeChart(gen as Gen);
 }
@@ -80,7 +84,7 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
       const { hp, status, boosts, tera, level, moves, details, hits } = tweak;
       if (hp !== undefined && !(typeof hp === "number" && hp > 0 && hp <= 100)) bad("hp");
       if (status !== undefined && !isStatus(status)) bad("status");
-      if (tera !== undefined && !(allowed.tera && [...typeList(rules.gen), "Stellar"].includes(tera as string))) bad("tera");
+      if (tera !== undefined && !(allowed.tera && [...typeList(rules.gen, rules.hack), "Stellar"].includes(tera as string))) bad("tera");
       if (level !== undefined && !isLevel(level)) bad("level");
       if (moves !== undefined && !(Array.isArray(moves) && moves.length <= 12 && moves.every((m) => typeof m === "string" && m.length <= 120))) bad("moves");
       if (hits !== undefined) {
@@ -174,7 +178,7 @@ export function analysis(run: Run, input: unknown) {
     if (!m) throw new ApiError("Unknown party member.", 404);
     return ally(run, m, rules, mine[m.id]);
   });
-  const types = typeList(rules.gen);
+  const types = typeList(rules.gen, rules.hack);
   for (const id of Object.keys(mine)) if (!team.some((m) => m.id === id)) throw new ApiError("Unknown party member.", 404);
   for (const at of Object.keys(theirs)) if (!targets[Number(at)]) throw new ApiError("Unknown opponent.", 404);
   // Check the actual set, including any trial moves, ability or held item.
@@ -214,7 +218,7 @@ export function analysis(run: Run, input: unknown) {
         const hits = moveHits(mon, name);
         return { ...(moveInfo(name, rules) ?? { name }), ...(hits && { hits }), ...(Object.keys(stages).length && { stages }) };
       }),
-      defense: Object.fromEntries(types.map((t) => [t, multiplier(t, typing, rules.gen)])),
+      defense: Object.fromEntries(types.map((t) => [t, multiplier(t, typing, rules.gen, rules.hack)])),
     };
   }
   function attacks(a: Combatant, b: Combatant, from: "party" | "opponents") {
@@ -284,8 +288,10 @@ export function analysis(run: Run, input: unknown) {
   }
   const { bench, plan } = planFor(run, team, targets, rules, field);
   const { races, ...summary } = plan;
+  const hack = rules.hack && hackOf(rules.hack);
   return {
     rules,
+    ...(hack?.support.analysis === "partial" && { approximation: hack.notes }),
     party: team.map(describe),
     double: !!field.double,
     ...(input.turn !== undefined && { turn: turn(input.turn) }),

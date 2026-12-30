@@ -46,9 +46,11 @@ export const versionGroups: Record<Game, number> = {
   scarlet: 25,
   violet: 25,
   "legends-za": 30,
-  // Hacks bring their own tables. Anything those leave out follows Scarlet and Violet.
+  // Hacks bring their own tables. The version group is the fallback for any missing values.
   "radical-red": 25,
   "radical-red-hardcore": 25,
+  "renegade-platinum": 9,
+  "renegade-platinum-classic": 9,
 };
 
 const moves: Record<string, string> = data.moves;

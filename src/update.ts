@@ -221,7 +221,7 @@ export function updateConflicts(run: Run, change: Update) {
   // A save can supply a new or missing team and add its Pokémon in the same edit.
   const incompatible = ({ member, species }: Winner) => {
     const m = memberById(next, member);
-    return !m || !evolutionLine(m.species).has(species);
+    return !m || !evolutionLine(m.species, run.game).has(species);
   };
   if (entries.some((e) => e.team?.some(incompatible))) return true;
   for (const { win, team } of change.teams ?? []) {
@@ -233,7 +233,7 @@ export function updateConflicts(run: Run, change: Update) {
     const skip = run.journal?.find((e) => e.id === fix.skip);
     const caught = next.journal?.find((e) => e.id === fix.member);
     if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run.game) ||
-      !evolutionLine(member.species).has(splitForm(fix.species).species)) return true;
+      !evolutionLine(member.species, run.game).has(splitForm(fix.species).species)) return true;
   }
   if (!isGuided(run) && (change.tracking === undefined || entries.some((e) => e.kind !== "death"))) return true;
   if (!entries.every((e) => e.kind === "death" || journeyFor(run.game).known.has(e.step))) return true;

@@ -699,7 +699,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const down = sideOf(side);
     if (itemOf(side, i) === "Heavy-Duty Boots") return arrive(side, i);
     if (down.stealthRock && !unhurt(side, i)) {
-      const factor = multiplier("Rock", [...typesOf(side, i)], gen) ?? 1;
+      const factor = multiplier("Rock", [...typesOf(side, i)], gen, rules.hack) ?? 1;
       if (factor) lose(side, i, fraction(b.max, factor / 8), "Stealth Rock");
     }
     if (!airborne(side, i) && b.hp > 0) {
@@ -1227,7 +1227,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         continue;
       }
       if (info.kind === "OHKO") {
-        const safe = multiplier(info.type, [...typesOf(to.side, j)], gen) === 0 || (gen > 4 && abilityOf(to.side, j) === "Sturdy") || teams[to.side][j].level > teams[side][i].level;
+        const safe = multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 || (gen > 4 && abilityOf(to.side, j) === "Sturdy") || teams[to.side][j].level > teams[side][i].level;
         if (safe) say("isn’t affected", to.side, j);
         else {
           const before = target.hp;
@@ -1240,7 +1240,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       }
       const alone = all !== "one" && places.length === 1;
       const crit = settled === undefined && (result === "crit" || (!!random && !result && chance(critical(name, side, i))));
-      const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
+      const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
       const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
       const hits = traits.multihit ? moveHits(look(side, i), name, override)?.count : undefined;
       const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, alone, power, hits }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
@@ -1254,7 +1254,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       let dealt = amount(blow, to.side, result);
       touched = true;
       if (!blow.max) {
-        if (abilityOf(to.side, j) in fx.absorbers || abilityOf(to.side, j) === "Levitate") theirs.ability = multiplier(info.type, [...typesOf(to.side, j)], gen) !== 0 || theirs.ability;
+        if (abilityOf(to.side, j) in fx.absorbers || abilityOf(to.side, j) === "Levitate") theirs.ability = multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) !== 0 || theirs.ability;
         const [kind, gain, since = 0] = fx.absorbers[abilityOf(to.side, j)] ?? [];
         if (kind === info.type && gen >= since) {
           if (gain === true) heal(to.side, j, target.max / 4, abilityOf(to.side, j));
@@ -1296,7 +1296,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         if (to.side === foes) target.going!.target = from.slot;
       }
       const held = itemOf(to.side, j);
-      const factor = multiplier(info.type, [...typesOf(to.side, j)], gen) ?? 1;
+      const factor = multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) ?? 1;
       if (fx.shields[held] === info.type && (factor > 1 || info.type === "Normal")) target.spent = true;
       else if (held === "Air Balloon") {
         target.spent = true;
@@ -1424,7 +1424,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const [status, percent] = effect.status;
       if (!damaging || percent >= 100 || lucky) {
         const powdered = effect.powder && ((gen > 5 && (typesOf(on, j).includes("Grass") || itemOf(on, j) === "Safety Goggles")) || abilityOf(on, j) === "Overcoat");
-        const grounded = id === "thunderwave" && multiplier(info!.type, [...typesOf(on, j)], gen) === 0;
+        const grounded = id === "thunderwave" && multiplier(info!.type, [...typesOf(on, j)], gen, rules.hack) === 0;
         if (status === "seed") {
           did = !typesOf(on, j).includes("Grass") && !body(on, j).seeded;
           if (did) {

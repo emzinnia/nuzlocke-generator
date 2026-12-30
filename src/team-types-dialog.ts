@@ -1,7 +1,8 @@
 import { artFor } from "./appearance.ts";
 import type { Member, Run } from "./run.ts";
 import { typeChart, type Gen } from "./battle/generations.ts";
-import { rosterGen } from "./games.ts";
+import { localChart } from "./battle/local-generation.ts";
+import { gameName, rosterGen } from "./games.ts";
 import type { Client } from "./sync.ts";
 import { partyLimit, partyMembers } from "./utils/pokemon.ts";
 import { tint } from "./utils/type-color.ts";
@@ -126,7 +127,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
   const eraOf = (gen: number) => (gen === 1 ? 1 : gen < 6 ? 2 : 6);
   era.append(...eras.map(([gen, name]) => new Option(name, String(gen))));
   function paintChart() {
-    const { types, factors } = typeChart(Number(era.value) as Gen);
+    const { types, factors } = era.value === "game" ? typeChart(rosterGen(run) as Gen, run.game) : typeChart(Number(era.value) as Gen);
     const tag = (type: string) => {
       const pill = el("span", type);
       pill.className = "type-tag";
@@ -192,14 +193,16 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
       run = next;
       proposed = partyMembers(run.members).map((m) => m.id);
       paint();
-      era.value = String(eraOf(rosterGen(run)));
+      era.querySelector('option[value="game"]')?.remove();
+      if (localChart(run.game)) era.prepend(new Option(gameName(run), "game"));
+      era.value = localChart(run.game) ? "game" : String(eraOf(rosterGen(run)));
       view(false);
       dialog.showModal();
     },
     // Keep up with edits made elsewhere. A changed party starts the proposal over.
     show(next: Run) {
       if (!dialog.open || next === run) return;
-      if (next.id !== run.id || next.deleted) return dialog.close();
+      if (next.id !== run.id || next.deleted || next.game !== run.game) return dialog.close();
       const ids = (r: Run) => partyMembers(r.members).map((m) => m.id).join();
       const moved = ids(run) !== ids(next) || run.partySize !== next.partySize;
       run = next;

@@ -30,7 +30,7 @@ Edit the catalogs here, not the archived `reference/` snapshot.
 
 ### Other importers
 
-`node tools/radical-red.mjs <Radical-Red-Pokedex checkout>` rebuilds `hacks/radical-red.json` and both Radical Red games. See [ROM hacks](../docs/rom-hacks.md).
+`node tools/radical-red.mjs <Radical-Red-Pokedex checkout>` rebuilds `hacks/radical-red.json` and both Radical Red games. See [ROM hacks](../docs/rom-hacks.md) for the source pins and the Renegade Platinum importer. Optional `rates.json` tables follow the same area, method and species keys as `encounters.json`. Values are percentages. Missing values mean unknown.
 
 `node tools/encounters.mjs [cache directory]` rebuilds every `encounters.json` except Red's. Wild Pokémon come from PokeAPI through Sword and Shield, with gaps filled from PKHeX, and from PKHeX and Bulbapedia after that. `tools/encounter-fixes.json` corrects Gold, Silver and Crystal against the pret disassemblies. `node tools/trainers.mjs [cache.json]` rebuilds every `trainers.json` and `sets.json` except Red's from Bulbapedia. Blue and Green copy Red's. Edits to the generated files are lost on the next rebuild, so correct the tools instead. PokeAPI and PKHeX are pinned to a commit. Bulbapedia is read live unless a cache is given.
 

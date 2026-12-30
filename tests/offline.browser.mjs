@@ -1,3 +1,4 @@
+import { games } from "../src/games.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -68,7 +69,7 @@ test("a missing route after an upgrade keeps the newest offline editor with olde
   await current.reload();
   assert.equal(await current.locator("#menu-button").count(), 1);
   await current.locator("#game-version").click();
-  assert.equal(await current.locator("#game-results button").count(), 43);
+  assert.equal(await current.locator("#game-results button").count(), Object.keys(games).length);
   assert.equal(
     await old.evaluate(async () => (await fetch("/assets/old-worker.js")).text()),
     "old asset",

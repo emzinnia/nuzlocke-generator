@@ -53,9 +53,9 @@ export function teamTypes(run: Run, team: Member[] = partyMembers(run.members), 
   const gen = rosterGen(run);
   const rules = battleRules(run.game, gen as Parameters<typeof battleRules>[1]);
   const mons = team.map((m) => ally(run, m, rules));
-  const rows = typeList(rules.gen).map((type): Row => {
+  const rows = typeList(rules.gen, rules.hack).map((type): Row => {
     const factors = mons.map((m) => {
-      const factor = multiplier(type, m.types, rules.gen);
+      const factor = multiplier(type, m.types, rules.gen, rules.hack);
       if (factor === undefined) return null;
       return withAbilities ? abilityFactor(m.details?.ability, type, factor, gen) : factor;
     });
@@ -63,7 +63,7 @@ export function teamTypes(run: Run, team: Member[] = partyMembers(run.members), 
     for (const m of mons)
       for (const move of m.moves) {
         const info = moveInfo(move, rules);
-        const factor = info && info.power > 1 ? multiplier(info.type, [type], rules.gen) : undefined;
+        const factor = info && info.power > 1 ? multiplier(info.type, [type], rules.gen, rules.hack) : undefined;
         if (factor !== undefined && factor > (best?.factor ?? -1)) best = { member: m.id, move, factor };
       }
     const count = (test: (n: number) => boolean) => factors.filter((n) => n !== null && test(n)).length;

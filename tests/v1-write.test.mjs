@@ -58,7 +58,7 @@ test("every game keeps its badges, and hacks and custom games become custom game
     const run = make(game, { journal: step ? [{ id: crypto.randomUUID(), step, kind: "win", deaths: [] }] : [] });
     const { run: got } = back(run);
     if (info.hack) {
-      assert.deepEqual([got.game, got.customGame.name], ["firered", info.name]);
+      assert.deepEqual([games[got.game].name, got.customGame.name], [info.hack.base, info.name]);
       continue;
     }
     assert.equal(got.game, game);
