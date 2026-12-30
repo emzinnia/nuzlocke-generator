@@ -132,7 +132,7 @@ steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
 
-<a id="area-trainers"></a>**Area trainers.** When a built-in game has opponents at a location, both `guide().steps` and `areas().areas` include a `trainers` array there. Each entry has a unique display `name`, a `team` of `{ species, level }` objects and, for a guided fight, its optional `fight` step key. Teams follow the game and recorded starter. Until a choice is known the preview uses the guide’s default. Ordinary trainers show their initial teams at normal difficulty. The list is a reference and includes opponents you may have already beaten.
+<a id="area-trainers"></a>**Area trainers.** When a built-in game has opponents at a location, both `guide().steps` and `areas().areas` include a `trainers` array there. Each entry has a unique display `name`, a `team` of `{ species, level }` objects and, for a guided fight, its optional `fight` step key. Teams follow the game and recorded starter. Until a choice is known the preview uses the guide’s default. Ordinary trainers show their initial teams at normal difficulty. The list is a reference and includes opponents you may have already beaten. **Log fight** shows the species beside each trainer and groups repeats with a count. The API keeps every member in team order, including repeats. Save the trainer’s `name` alone as `opponent`.
 
 ```js
 // With the HTTP client and a Pokémon Black run

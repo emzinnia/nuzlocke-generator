@@ -4,6 +4,40 @@ import { readFile } from "node:fs/promises";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, titleRun } from "./team-helpers.mjs";
 
+test("Log fight lists the current game's Pokémon and saves only the trainer's name", async (t) => {
+  const p = await (await fixture(t)).page();
+  const menu = p.getByRole("combobox", { name: "Opponent", exact: true });
+  const open = async (game, step) => {
+    await p.evaluate((game) => window.nuzlocke.v1.create({ game, guided: true }), game);
+    await synced(p);
+    await p.locator("#stop").selectOption(step);
+    await p.locator("#fight").click();
+    await menu.click();
+  };
+  await p.setViewportSize({ width: 560, height: 815 });
+  await open("black", "Celestial Tower");
+  const micki = menu.getByRole("option", { name: "Psychic Micki — Yamask, Golett", exact: true });
+  await micki.waitFor();
+  const rect = await micki.boundingBox();
+  assert.ok(rect.x >= 0 && rect.x + rect.width <= p.viewportSize().width);
+  assert.equal(await micki.locator("img").count(), 2);
+  await micki.getByText("Yamask", { exact: true }).click();
+  assert.equal(await menu.inputValue(), "Psychic Micki");
+  assert.deepEqual(await p.locator("#versus-team img").evaluateAll((imgs) => imgs.map((img) => img.alt)), ["Yamask", "Golett"]);
+  await p.locator("#event-dialog [type=submit]").click();
+  await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().journal.at(-1).opponent), "Psychic Micki");
+
+  await open("black-2", "Celestial Tower");
+  assert.equal(await menu.locator('[value="Psychic Micki"]').textContent(), "Psychic Micki — Espeon");
+  assert.equal(await menu.locator('[value="other"]').textContent(), "Other trainer…");
+  await p.keyboard.press("Escape");
+  await p.locator("#event-dialog .close").click();
+  await open("red", "Route 21");
+  await menu.getByRole("option", { name: "Fisherman 2 — Magikarp ×6", exact: true }).click();
+  assert.equal(await p.locator("#versus-team img[alt=Magikarp]").count(), 6);
+});
+
 test("Log fight previews area trainers offline, keeps edits and saves a side fight after reconnecting", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, starter: "Oshawott" }));
@@ -30,6 +64,7 @@ test("Log fight previews area trainers offline, keeps edits and saves a side fig
   assert.ok(await menu.evaluate((el) => el === document.activeElement && el.validity.valueMissing));
   assert.deepEqual(await menu.locator("option").evaluateAll((opts) => opts.map((o) => o.value)),
     ["", ...trainers[0].map((t) => t.name), "other"]);
+  assert.equal(await menu.locator('[value="Youngster Mikey"]').textContent(), "Youngster Mikey — Dwebble, Simisage");
   assert.ok(await p.locator("#opponent").isHidden());
   await menu.selectOption("Youngster Mikey");
   assert.deepEqual(await team(), ["Dwebble", "Simisage"]);
@@ -59,6 +94,7 @@ test("Log fight previews area trainers offline, keeps edits and saves a side fig
   assert.deepEqual(entry, { id: entry.id, kind: "win", step: "Route 7", opponent: "Youngster Parker", note: "Almost a wipe", deaths: [] });
   await open("Route 2");
   assert.equal(await menu.inputValue(), "");
+  assert.equal(await menu.locator('[value="Bianca"]').textContent(), "Bianca — Lillipup, Tepig");
   assert.ok(await p.locator("#versus").isHidden());
   await menu.selectOption("Bianca");
   assert.deepEqual(await team(), ["Lillipup", "Tepig"]);
@@ -76,7 +112,13 @@ test("Log fight fits a long trainer and a full team on a narrow screen and falls
   await p.locator("#stop").selectOption("Poni Gauntlet");
   await p.locator("#fight").click();
   const menu = p.locator("#area-trainer");
-  await menu.selectOption("Veteran Duo Tsunekazu and Nobuko");
+  await menu.click();
+  const duo = menu.getByRole("option", { name: /^Veteran Duo Tsunekazu and Nobuko/ });
+  await duo.scrollIntoViewIfNeeded();
+  assert.equal(await duo.locator("img").count(), 6);
+  assert.ok(await duo.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await duo.click();
+  assert.equal(await menu.inputValue(), "Veteran Duo Tsunekazu and Nobuko");
   assert.equal(await p.locator("#versus-team img").count(), 6);
   for (const el of [menu, p.locator("#event-dialog form")])
     assert.ok(await el.evaluate((node) => node.scrollWidth <= node.clientWidth));

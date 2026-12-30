@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.148",
+    notes: [
+      "Log fight shows each trainer’s Pokémon beside their name so you can find a battle by the team you remember.",
+    ],
+  },
+  {
     version: "2.0.0-beta.147",
     notes: [
       "Log fight now lists trainers from the selected area. Pick one to see their Pokémon and levels, or choose Other trainer to enter a name.",

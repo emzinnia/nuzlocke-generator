@@ -1,5 +1,5 @@
 import { askCatch, catchPrompt, type CatchProfile } from "../catch-dialog.ts";
-import { trainersAt } from "../area-trainers.ts";
+import { type AreaTrainer, trainersAt } from "../area-trainers.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
@@ -51,6 +51,24 @@ function trainerSprite(game: Game, step: string) {
   image.className = "trainer-sprite";
   image.alt = "";
   return image;
+}
+
+function trainerOption({ name, team }: AreaTrainer) {
+  const counts = new Map<string, number>();
+  for (const { species } of team) counts.set(species, (counts.get(species) ?? 0) + 1);
+  // Native menus read the whole label as text. Only the name goes into the journal.
+  const option = new Option("", name);
+  const summary = document.createElement("small");
+  for (const [species, count] of counts) {
+    const separator = text("span", summary.childElementCount ? ", " : " — ");
+    separator.className = "separator";
+    const member = text("span", count === 1 ? species : `${species} ×${count}`);
+    member.prepend(sprite(species));
+    summary.append(separator, member);
+  }
+  option.append(text("span", name), summary);
+  option.ariaLabel = option.text;
+  return option;
 }
 
 export function journeyGuide(
@@ -368,7 +386,7 @@ export function journeyGuide(
     const at = step;
     const featured = !!journey.fights[at] && !done.has(at);
     const choices = trainersAt(run.game, at, starter);
-    trainer.replaceChildren();
+    trainer.options.length = 0;
     get("area-trainer-field").hidden = !choices.length;
     trainer.disabled = !choices.length;
     trainer.required = choices.length > 0;
@@ -377,7 +395,7 @@ export function journeyGuide(
       prompt.disabled = true;
       prompt.hidden = true;
       trainer.add(prompt);
-      for (const { name } of choices) trainer.add(new Option(name, name));
+      for (const choice of choices) trainer.add(trainerOption(choice));
       trainer.add(new Option("Other trainer…", "other"));
     }
     get("opponent-label").textContent = choices.length ? "Trainer name" : "Opponent";

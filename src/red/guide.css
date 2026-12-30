@@ -324,10 +324,64 @@ span:has(> .trade-request) {
   height: auto;
   padding-block: 6px;
 }
-#area-trainer,
-#area-trainer option {
+#area-trainer option,
+#area-trainer selectedcontent {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (pointer: fine) and (forced-colors: none) {
+    #area-trainer selectedcontent small,
+    #area-trainer option .separator {
+      display: none;
+    }
+    #area-trainer::picker(select) {
+      position-area: block-end;
+      position-try-fallbacks: flip-block;
+      justify-self: center;
+      inline-size: min(544px, 100dvw - 32px);
+      max-block-size: min(456px, 55dvh);
+    }
+    #area-trainer option:has(small) {
+      display: grid;
+      grid-template-columns: 32% minmax(0, 1fr) 12px;
+      gap: 2px 8px;
+    }
+    #area-trainer option small {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    #area-trainer option small span {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    /* The box sprites have transparent space above and around the Pokémon. */
+    #area-trainer option img {
+      width: 46px;
+      height: 38px;
+      object-fit: contain;
+      margin: -16px -9px -1px -10px;
+      pointer-events: none;
+    }
+    @media (max-width: 540px) {
+      #area-trainer::picker(select) {
+        inline-size: anchor-size(width);
+      }
+      #area-trainer option:has(small) {
+        grid-template-columns: minmax(0, 1fr) 12px;
+      }
+      #area-trainer option small {
+        grid-column: 1;
+      }
+      #area-trainer option::checkmark {
+        grid-area: 1 / 2;
+      }
+    }
+  }
 }
 #area-trainer-field:not([hidden]) ~ #versus {
   margin-top: 12px;
