@@ -1,5 +1,15 @@
 [
   {
+    "games": ["odyssey", "odyssey-hard", "odyssey-picnic"],
+    "offers": [
+      ["Talrega", "Clefairy", "Shroomish"],
+      ["Charon", "Farfetch'd", "Ralts"],
+      ["Coastal Road", "Porygon", "Yanma"],
+      ["Aqua Resort", "Kangaskhan", "Beldum"],
+      ["Talrega Farm", "Tauros", "Miltank"]
+    ]
+  },
+  {
     "games": ["blue", "firered", "leafgreen"],
     "offers": [
       ["Cerulean City", "Jynx", "Poliwhirl"],

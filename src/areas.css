@@ -190,6 +190,24 @@
   border-radius: 10px;
   background: var(--sea);
 }
+#map-canvas:has([data-map="odyssey-depths"]) {
+  --sea: light-dark(#b6c2de, #161831);
+  --shelf: light-dark(#c6d0e3, #242844);
+  --shallows: light-dark(#d3ddea, #323955);
+  --land: light-dark(#b9d6cb, #3b535a);
+  --meadow: light-dark(#abcec3, #364c52);
+  --high: light-dark(#d0e1d7, #49666b);
+  --shore: light-dark(#e9eee7, #84a3a9);
+  --growth: light-dark(#81ada9, #273d44);
+  --ridge: light-dark(#92aaa3, #718888);
+}
+.terrain .trail {
+  fill: none;
+  stroke: light-dark(#596c56, #e1e5c2);
+  stroke-width: 0.085;
+  stroke-linecap: round;
+  stroke-dasharray: 0.11 0.18;
+}
 /* Snow, desert and city. */
 #map-canvas:has([data-map="icelands"], [data-map="crown-tundra"]) {
   --land: light-dark(#eef4f6, #51636f);

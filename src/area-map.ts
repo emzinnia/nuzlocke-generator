@@ -20,8 +20,9 @@ export type Place = {
 // Land and lakes, drawn in order under the places.
 export type Ground = { kind: "land" | "water"; points: Point[] };
 // On a named map every place shows its name, as its areas are regions rather than routes.
+// A trail connects points in order on a route diagram.
 // Rivers cut across land that has no ground of its own.
-export type AreaMap = { id: string; name: string; size: Point; named?: boolean; ground?: Ground[]; rivers?: Point[][]; places: Place[] };
+export type AreaMap = { id: string; name: string; size: Point; named?: boolean; trail?: boolean; ground?: Ground[]; rivers?: Point[][]; places: Place[] };
 
 const maps = data as unknown as Record<string, Omit<AreaMap, "id">>;
 const regions: Record<string, string[]> = {
@@ -37,6 +38,7 @@ const regions: Record<string, string[]> = {
   Paldea: ["paldea", "kitakami", "terarium"],
   "Lumiose City": ["lumiose"],
   Orre: ["orre"],
+  Talrega: ["talrega", "odyssey-grove", "odyssey-depths"],
 };
 const drawn = new Map<Game, AreaMap[]>();
 // The maps of a game's world. Games without one get an empty list.

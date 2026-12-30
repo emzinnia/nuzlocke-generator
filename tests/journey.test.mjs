@@ -91,7 +91,9 @@ test("every game's journey covers its places and fights once", () => {
     const log = [];
     let left = journey.bosses.length;
     for (let boss; (boss = progress(journey, log).nextBoss); left--) {
-      assert(left > 0 && levelCap(journey, boss) > 0, `${game} ${boss}`);
+      assert(left > 0, game);
+      if (game === "odyssey-picnic") assert.equal(levelCap(journey, boss), null);
+      else assert(levelCap(journey, boss) > 0, `${game} ${boss}`);
       log.push(win(boss));
     }
     assert.equal(left, 0, game);

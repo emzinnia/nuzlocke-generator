@@ -13,7 +13,7 @@ import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
 import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
-import { games, isGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
+import { games, isGame, hackOf, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
 import { type Run } from "./run.ts";
 import { encodeSave, decodeSave, maxBytes } from "./save.ts";
@@ -225,6 +225,9 @@ export function manager(client: () => Client, display: (view: View) => void, rec
 
   const starters = get("#starters");
   function starterChoices(game: Game) {
+    get("#starter-field legend").textContent = hackOf(game)?.starterPair
+      ? "Start with Plusle and Minun · choose a lead (optional)"
+      : "First Pokémon (optional)";
     const selectedId = starters.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value;
     starters.replaceChildren();
     for (const species of journeyFor(game).starters) {

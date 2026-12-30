@@ -147,7 +147,8 @@ function chapterRows(
         image.dataset.earned = String(done);
         mark.append(image);
       }
-      details.push(done ? awardName(badge) : awardName(badge) + ", Lv. " + levelCap(journey, step));
+      const cap = levelCap(journey, step);
+      details.push(done || cap === null ? awardName(badge) : awardName(badge) + ", Lv. " + cap);
     } else if (result === "miss") details.push("Missed"), mark.append(text("small", "Missed"));
     else if (skipped) details.push("Skipped"), mark.append(text("small", "Skipped"));
     else if (fight && !done) mark.append(text("small", "Lv. " + topLevel(journey, step)));

@@ -1,6 +1,6 @@
 import { moveTypeIn } from "./hacks.ts";
 import { moveID } from "./move-catalog.ts";
-import { rosterGen } from "./games.ts";
+import { hackOf, rosterGen } from "./games.ts";
 import type { Run } from "./run.ts";
 import type { Trainer } from "./trainer.ts";
 import { searchKey } from "./utils/pokemon.ts";
@@ -49,7 +49,7 @@ export function nameIssue(name: string, taken: string[], id: (name: string) => s
 
 // Every type to choose from in this run, with its color.
 export function typesFor(run: Run): Record<string, string> {
-  const all: Record<string, string> = { ...typeColors };
+  const all: Record<string, string> = { ...typeColors, ...(!run.customGame && hackOf(run.game)?.typeColors) };
   for (const { name, color } of readTypes(run.trainer)) {
     const known = Object.keys(all).find((t) => searchKey(t) === searchKey(name));
     all[known ?? name] = color;

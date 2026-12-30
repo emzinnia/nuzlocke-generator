@@ -286,6 +286,11 @@ export function drawMap(map: AreaMap, run: Run, areas: Area[], selected: string 
     next.tabIndex = 0;
     next.focus();
   };
-  svg.append(drawTerrain(terrain), layers.sea, edges, layers.route, layers.town, layers.spot, names, marks);
+  const ground = drawTerrain(terrain);
+  if (map.trail) {
+    const line = map.places.flatMap((place) => place.at ? [place.at] : []);
+    if (line.length > 1) ground.append(shape("path", { class: "trail", d: bend(line) }));
+  }
+  svg.append(ground, layers.sea, edges, layers.route, layers.town, layers.spot, names, marks);
   return svg;
 }

@@ -30,7 +30,7 @@ import { journalText, summary } from "../journal.ts";
 import { awardIcon, encounterName, redTrainerArt, sprite, text } from "./icons.ts";
 import { encounterMethod, tradeLabel } from "../trades.ts";
 import { routeView } from "./route.ts";
-import { games, type Game } from "../games.ts";
+import { games, hackOf, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
 import { familyRoot } from "../evolutions.ts";
 import { classicRules } from "../rulesets.ts";
@@ -225,6 +225,8 @@ export function journeyGuide(
       title.prepend(text("em", "VS "));
       details.append(title);
       if (badge) details.append(text("small", awardName(badge)));
+      const hack = hackOf(run.game);
+      if (hack?.id === "odyssey" && hack.mode !== "Hard") details.append(text("small", "Estimated team"));
       details.append(text("small", "Top level " + Math.max(...team.map((m) => m.level))));
       const face = trainerSprite(run.game, step);
       matchup.append(...(face ? [face] : []), details);
@@ -575,7 +577,7 @@ export function journeyGuide(
     stop.value = step;
     const strip = get("badges");
     strip.replaceChildren();
-    strip.ariaLabel = games[run.game].region + " badges";
+    strip.ariaLabel = games[run.game].region + (hackOf(run.game)?.id === "odyssey" ? " strata" : " badges");
     strip.hidden = !awards.length;
     for (const { step, badge, earned } of checkpointsFor(run)) {
       // Checkpoints of the run's own have no fight to go to.
@@ -583,8 +585,9 @@ export function journeyGuide(
       const name = step;
       const button = document.createElement("button");
       button.dataset.earned = String(earned);
+      const cap = levelCap(journey, name);
       button.ariaLabel =
-        name + " · " + awardName(badge) + (earned ? " · Earned" : " · Lv. " + levelCap(journey, name));
+        name + " · " + awardName(badge) + (earned ? " · Earned" : cap === null ? "" : " · Lv. " + cap);
       button.dataset.tooltip = "";
       const image = new Image();
       image.src = awardIcon(run.game, badge);
@@ -594,9 +597,10 @@ export function journeyGuide(
       strip.append(button);
     }
     const nextCap = get("next-cap");
-    nextCap.textContent = nextBoss
-      ? "Next cap · " + nextBoss + " Lv. " + levelCap(journey, nextBoss)
-      : "Hall of Fame";
+    const cap = nextBoss && levelCap(journey, nextBoss);
+    nextCap.textContent = !nextBoss ? "Hall of Fame" : cap === null
+      ? "Next · " + nextBoss + " · No level cap"
+      : "Next cap · " + nextBoss + " Lv. " + cap;
     get("game-won").hidden = !wonGame(run);
     get("game-won").querySelector("strong")!.textContent = "You beat " + games[run.game].name + "!";
     route.show(run, step);

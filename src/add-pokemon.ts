@@ -60,7 +60,7 @@ function evolutionMenu(evolve: (species: string) => void) {
     previous = key;
     dismiss();
     const options = member ? availableEvolutions(run, member) : [];
-    const methods = member && hackData(run.game)?.evolutions?.(member.species);
+    const methods = member && hackData(run.game)?.evolutions?.(member.species, member.details?.form);
     const hint = (name: string) => methods?.find(([target]) => target === name)?.[1];
     const branch = options.length > 1;
     button.hidden = !options.length;

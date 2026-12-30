@@ -10,7 +10,10 @@ import { hackData, typesIn } from "../src/hacks.ts";
 import { journeyFor, levelCap, variants } from "../src/journey.ts";
 import { createRun } from "../src/library.ts";
 import { combatant, hitRange, moveInfo, opponentTeam } from "../src/red/battle.ts";
-import { schemaFor, strictIssue } from "../src/game-schema.ts";
+import { availableEvolutions, schemaFor, strictIssue } from "../src/game-schema.ts";
+import { dexNumber } from "../src/dex.ts";
+import { typesFor } from "../src/custom-types.ts";
+import { guide, roster } from "../src/api-data.ts";
 import { encodeSave } from "../src/save.ts";
 
 const modes = ["radical-red", "radical-red-hardcore"];
@@ -161,4 +164,77 @@ test("Renegade Platinum resolves every guided team, including rival branches and
       }
     }
   }
+});
+
+test("Odyssey starts with both partners and keeps its three sets of rules apart", () => {
+  for (const game of ["odyssey", "odyssey-hard", "odyssey-picnic"]) {
+    const run = createRun(newRun({ game, strict: true, starter: "Minun", starterProfile: { name: "Minus" } }));
+    assert.deepEqual(run.members.map(m => [m.name, m.level, m.slot]), [["Minus", 5, 1], ["Plusle", 5, 2]]);
+    assert.equal(importRun(encodeSave(run)).game, game);
+    const journey = journeyFor(game);
+    const info = guide(run);
+    assert.equal(info.next, "Fibernia");
+    assert.equal(info.nextBoss, "Karin");
+    assert.deepEqual(journey.bosses.map((name) => levelCap(journey, name)),
+      game === "odyssey-picnic" ? Array(8).fill(null) : [18, 30, 40, 50, 60, 65, 70, 75]);
+    assert.equal(info.cap, game === "odyssey-picnic" ? null : 18);
+    const match = analysis(run, { step: "Karin" });
+    assert.equal(match.double, true);
+    assert.deepEqual(match.opponents.map(m => m.species), game === "odyssey-hard"
+      ? ["Wigglytuff", "Lileep", "Illumise", "Volbeat", "Scyther"] : ["Lileep", "Jigglypuff", "Illumise", "Volbeat"]);
+    if (game === "odyssey-hard") {
+      const [first] = opponentTeam("Karin", undefined, game);
+      assert.deepEqual([first.details.ability, first.details.item, first.details["SpD EV"], first.moves[0]],
+        ["Filter", "Silk Scarf", "76", "Rotten Egg"]);
+    } else assert.equal(match.opponents[0].estimatedMoves, true);
+    assert.equal(journey.encounters["Coastal Road"].Trade.Porygon.length, 100);
+    assert.deepEqual(journey.trades.Talrega.Clefairy.give, ["Shroomish"]);
+    assert.deepEqual(journey.encounters["Fibernia Woods"]["Tall Grass"].Bellsprout, [2, 3, 4]);
+    assert.equal(journey.rates["Fibernia Woods"].Headbutt.Hoothoot, 20);
+    const methods = Object.values(journey.rates).flatMap(x => Object.values(x));
+    assert.equal(methods.length, 102);
+    for (const table of methods) assert.equal(Object.values(table).reduce((a, b) => a + b), 100);
+  }
+  const single = createRun(newRun({ game: "odyssey", starter: "Plusle", partySize: 1 }));
+  assert.deepEqual(single.members.map(m => [m.species, m.slot]), [["Plusle", 1], ["Minun", 0]]);
+});
+
+test("Odyssey uses the local dex for forms, evolution hints, learnsets, Aether and damage", () => {
+  const game = "odyssey-hard";
+  const run = createRun(newRun({ game, guided: true, strict: true }));
+  const data = hackData(game);
+  const rules = battleRules(game);
+  assert.equal(data.keys.length, 409);
+  assert.equal(data.moves.length, 443);
+  assert.equal(data.chart.Dark.Aether, 2);
+  assert.equal(data.chart.Aether.Aether, 0.5);
+  assert.equal(typesFor(run).Aether, "#328d94");
+  assert.equal(typesFor({ game: "firered" }).Aether, undefined);
+  assert.equal(dexNumber("Yggdreon", game), "#298");
+  assert.equal(dexNumber("Plusle", game, "Battle Bond"), "#249");
+  assert.equal(dexNumber("Plusle", "ruby", "Battle Bond"), "#311");
+  assert.deepEqual(typesIn(game, "Rattata", 4), ["Normal", "Grass"]);
+  assert.deepEqual(data.evolutions("Eevee").at(-1), ["Yggdreon", "Yggdra Rock"]);
+  assert.deepEqual(availableEvolutions(run, { species: "Farfetch'd" }), []);
+  assert.deepEqual(availableEvolutions(run, { species: "Farfetch'd", details: { form: "Galar" } }), ["Sirfetch'd"]);
+  const mons = roster(run).species;
+  assert.equal(mons.length + mons.flatMap(m => m.forms ?? []).length, 409);
+  assert.equal(mons.find(m => m.name === "Eevee").evolutions.length, 8);
+  assert.equal(mons.find(m => m.name === "Yggdreon").baseStats.atk, 130);
+  const mon = (species, form) => combatant({ species, level: 50, details: { form } }, false, rules);
+  assert.deepEqual(mon("Plusle", "Battle Bond").types, ["Electric", "Aether"]);
+  assert.equal(moveInfo("Swift", rules).type, "Aether");
+  assert.equal(moveInfo("Swift", battleRules("firered")).type, "Normal");
+  assert.ok(hitRange(mon("Yggdreon"), mon("Rattata"), "Swift").min > 0);
+  for (const { value } of data.moves) assert(moveInfo(value, rules), value);
+  for (const name of data.keys) {
+    const m = mon(...name.replace(")", "").split(" ("));
+    assert.ok(m.model, name);
+    assert.deepEqual(m.types, data.record(name).types, name);
+  }
+  for (const step in journeyFor(game).fights)
+    for (const m of opponentTeam(step, undefined, game)) {
+      assert.ok(m.model, step + " " + m.species);
+      for (const move of m.moves) assert.ok(moveInfo(move, rules), move);
+    }
 });

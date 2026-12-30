@@ -1,3 +1,6 @@
+import plusle from "./assets/icons/pokemon/regular/plusle.png";
+import minun from "./assets/icons/pokemon/regular/minun.png";
+import mawile from "./assets/icons/pokemon/regular/mawile.png";
 import charizard from "./assets/icons/pokemon/regular/charizard.png";
 import blastoise from "./assets/icons/pokemon/regular/blastoise.png";
 import venusaur from "./assets/icons/pokemon/regular/venusaur.png";
@@ -33,6 +36,9 @@ import miraidon from "./assets/icons/pokemon/regular/miraidon.png";
 import zygarde from "./assets/icons/pokemon/regular/zygarde.png";
 
 export const mascots = {
+  plusle,
+  minun,
+  mawile,
   charizard,
   blastoise,
   venusaur,

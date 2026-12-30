@@ -27,7 +27,7 @@ function load(id: Hack["id"]) {
   const { moves, details, items, species, numbers: dex, stats, evolutions, chart, moveSlots }: Source = JSON.parse(texts[id]);
   const parents = new Map<string, string>();
   for (const [name, options] of Object.entries(evolutions ?? {}))
-    for (const [to] of options) parents.set(to, name);
+    for (const [to] of options) parents.set(to, name.replace(/ \(.+\)$/, ""));
   const records = new Map(Object.keys(species).map((name) => [searchKey(name), name]));
   const rows = new Map(Object.entries(species).map(([key, row]) => [searchKey(key), row]));
   const byMove = new Map(moves.map((name, i) => [moveID(name), details[i]]));
@@ -45,7 +45,10 @@ function load(id: Hack["id"]) {
     parents: evolutions && parents,
     chart,
     moveSlots,
-    evolutions: evolutions && ((name: string) => Object.hasOwn(evolutions, name) ? evolutions[name] : []),
+    evolutions: evolutions && ((name: string, form?: string) => {
+      const key = form && records.get(searchKey(name) + searchKey(form)) || name;
+      return Object.hasOwn(evolutions, key) ? evolutions[key] : [];
+    }),
     record(key: string) {
       const name = records.get(searchKey(key));
       const base = name && stats?.[name];

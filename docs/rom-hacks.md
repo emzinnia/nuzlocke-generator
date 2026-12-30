@@ -9,7 +9,28 @@ The hack’s Pokémon and forms appear in Add Pokémon and the roster API even w
 | Hack | Games | Covers |
 | --- | --- | --- |
 | Radical Red 4.1, by soupercell | `radical-red`, `radical-red-hardcore` | Encounters by place and time of day, leaders, rivals and bosses in both modes, level caps, learnsets, abilities, items, types and damage |
+| Odyssey 4.1.1, by PacoScarso_ | `odyssey` (Normal), `odyssey-hard`, `odyssey-picnic` | Starter pair, Aether, forms, trades, sea encounters, stratum caps, doubles and Hard boss teams |
 | Renegade Platinum 1.3.0, by Drayano | `renegade-platinum` (Complete), `renegade-platinum-classic` | Wild slots by time and floor, gifts, trades, bosses, League teams, changed evolutions, moves, abilities, stats and types |
+
+### Pokémon Odyssey
+
+[Odyssey 4.1.1](https://www.pokecommunity.com/threads/pokemon-odyssey-complete-v4-1-1.488536/) uses FireRed as its base. Choose Plusle or Minun to lead a guided run. Both join at level 5. The second goes into a box if your party size is one. The Game tab links to [DexDB’s Odyssey reference](https://dexdb.io/odyssey/). The guide and calculator work offline.
+
+- **Normal and Hard** use level caps of 18, 30, 40, 50, 60, 65, 70 and 75 for the eight strata. **Picnic** has no caps. Stratum progress uses the existing crystal markers.
+- **Encounters** cover 67 areas, including the second starter, F.O.E.s, naval exploration, Wonder Trade and five sidequest trades. Select the method to see levels and odds where known. The 102 percentage tables describe a single encounter before rules apply. For trades, enter the received level. The three maps are diagrams for tracking catches. The dotted trails show a suggested order through the dungeon.
+- **Hard** includes 45 documented parties across the story, side quests, sea fights and postgame. Karin has five level 18 Pokémon, including Scyther. **Normal and Picnic** use estimated parties with known changes. Karin has Lileep and Jigglypuff at 16 and Illumise and Volbeat at 17. When only a range is known the guide uses the highest level. Outside sea fights, it estimates level moves and drops Hard-specific equipment, natures and EVs.
+- **Battle analysis** uses doubles and Gen IV calculations with Odyssey’s stats, 443 moves and 18-type chart, including Aether in place of Fairy. Unlisted opponent IVs default to 31. Custom abilities, move effects, scripted battles and AI can differ. The 403 names and six additional forms include the five Battle Bond forms and Galarian Farfetch’d. Single Etrian variants use their species name. A species without matching art uses a placeholder. The editor accepts custom pictures.
+- **Import** supports editor saves. The game’s own `.sav` format is unverified.
+
+To rebuild the data, use the [three original 4.1.1 workbooks and reference tables](https://github.com/nishxpatel/Pokemon-Odyssey-Docs-App/tree/31b1effbda21e23c706e6713cd8fec5cd989c89f) and the [Talrega Pokédex data](https://github.com/epieffe/talrega-dex/tree/7ebd84393565069684f0eb01f958d083a99d70e8). From the first checkout, copy `site/data/items.json` and `site/data/meta.json` into an empty tables directory. From the second use `data.json`. Only factual data is read. The extractor uses the Python standard library and does not run spreadsheet formulas.
+
+```sh
+python3 tools/odyssey-sheets.py /path/to/docs > /path/to/tables/sheets.json
+node tools/odyssey.mjs /path/to/tables /path/to/talrega/data.json
+npm run data:compile
+```
+
+The importer verifies the chart against both sources. It repairs spreadsheet dates in level ranges and checks every published percentage table. The suggested order, maps and trade requests are maintained by hand. [Mode differences](https://dexdb.io/odyssey/modes/) and individual exceptions such as [Karin](https://dexdb.io/odyssey/trainers/karin/) were checked manually. No DexDB download or network call is needed.
 
 ### Renegade Platinum
 

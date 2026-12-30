@@ -7,7 +7,7 @@ import { moveID, moveName, shadowMoves } from "./move-catalog.ts";
 import { moveList, moveKeys } from "./moves.ts";
 import { evolutionOptions, evolutionsOf } from "./evolutions.ts";
 import { journeyFor, splitForm } from "./journey.ts";
-import { moveTypeIn } from "./hacks.ts";
+import { hackData, moveTypeIn } from "./hacks.ts";
 import { updateIssue } from "./update.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
 import { searchKey } from "./utils/pokemon.ts";
@@ -268,6 +268,8 @@ export function displayMember(run: Run, member: Member): Member {
   return { ...member, details };
 }
 export function availableEvolutions(run: Run, { species, details }: Pick<Member, "species" | "details">) {
+  const local = hackData(run.game)?.evolutions;
+  if (local) return local(species, details?.form).map(([name]) => name);
   const schema = schemaFor(run);
   const all = !schema ? evolutionOptions(species, run.game) : Object.hasOwn(schema.evolutions, species) ? schema.evolutions[species] : [];
   return evolutionsOf(all, details?.form);

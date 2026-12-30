@@ -7,12 +7,14 @@ const numbers = new Map(national.map((name, index) => [searchKey(name), index + 
 
 // Leave unnumbered species blank. A local number must never select another
 // Pokémon's National Dex artwork, nor overwrite the user's saved fields.
-export function dexIndex(name: string, game?: Game) {
-  const dex = (game && hackData(game)?.dex) ?? numbers;
-  return dex.get(searchKey(name));
+export function dexIndex(name: string, game?: Game, form?: string) {
+  const dex = game && hackData(game)?.dex;
+  const id = searchKey(name);
+  if (!dex) return numbers.get(id);
+  return (form ? dex.get(id + searchKey(form)) : undefined) ?? dex.get(id);
 }
-export function dexNumber(name: string, game?: Game) {
-  const number = dexIndex(name, game);
+export function dexNumber(name: string, game?: Game, form?: string) {
+  const number = dexIndex(name, game, form);
   return number ? "#" + String(number).padStart(3, "0") : "";
 }
 

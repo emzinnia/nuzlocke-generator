@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.166",
+    notes: [
+      "Play Pokémon Odyssey 4.1.1 with Plusle and Minun, trace eight strata and explore Talrega’s wild Pokémon, trades and sea encounters. Choose Normal, Hard or uncapped Picnic.",
+      "Use the Odyssey dex, Aether chart and Hard boss teams to plan double battles. Normal and Picnic show estimates. Check the game’s coverage and open its DexDB reference from Game.",
+    ],
+  },
+  {
     version: "2.0.0-beta.165",
     notes: [
       "Open Run report under Game or Trainer to see your party against the next level cap, how many encounter areas you’ve caught and which battles cost the most lives.",

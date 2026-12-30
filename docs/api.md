@@ -140,7 +140,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. Supply `?game=renegade-platinum` to use a game’s chart. A game takes precedence over `gen`. Unknown game keys return 422. The browser API’s `typeChart()` starts from the active game and `typeChart(gen)` uses a standard generation. |
-| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?, starterPair?, reference?, typeColors?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
@@ -1166,6 +1166,19 @@ console.log(route.rates.Night.Hoothoot); // 10
 const { types, factors } = await client.typeChart({ game });
 console.log(factors[types.indexOf("Dragon")][types.indexOf("Fairy")]); // 0
 ```
+
+The optional `hack.reference` is an external reference URL and `hack.typeColors` supplies additional type colors. A guided run with `hack.starterPair` and a chosen starter records both partners, lead first. An unknown starter returns 422. Pass `guided: true` and omit `starter` to start empty. The guide’s `cap` is `null` where there is no cap, including Odyssey Picnic. An optional `forms` array on a roster species gives each form’s `name`, `number`, `types`, `baseStats`, `abilities` and optional `evolutions`.
+
+```js
+const options = { game: "odyssey-picnic", guided: true, starter: "Minun", strict: true };
+const { run: picnic } = await client.create(options);
+console.log(picnic.members.map(m => m.species)); // Minun, Plusle
+console.log((await client.guide(picnic.id)).cap); // null
+const dex = await client.roster(picnic.id);
+console.log(dex.species.find(m => m.name === "Minun").forms[0].types); // Electric, Aether
+```
+
+In the editor use `const editor = window.nuzlocke.v1`, then `editor.create(options)`, `editor.guide()` and `editor.roster()` for the active run.
 
 ## Strict mode
 

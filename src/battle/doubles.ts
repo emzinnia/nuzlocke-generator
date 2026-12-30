@@ -3,6 +3,9 @@ import { games, type Game } from "../games.ts";
 // Fights with two Pokémon out on each side, beyond those named for a pair of trainers.
 // Emerald's come from pret/pokeemerald, where every rematch with a Gym Leader is one.
 const doubles: Partial<Record<Game, RegExp>> = {
+  odyssey: /./,
+  "odyssey-hard": /./,
+  "odyssey-picnic": /./,
   colosseum: /./,
   xd: /./,
   emerald: /Gym rematch/,

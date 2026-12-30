@@ -108,11 +108,20 @@ export function roster(run: Run) {
     ...(schema && { schema }),
     species: rosterNames(run.game, schema).map((name) => {
       const record = hack?.record(name);
+      const forms = hack?.hasStats && hack.forms(name).map((form) => ({
+        name: form,
+        number: dexIndex(name, run.game, form),
+        types: typesIn(run.game, name, gen, form),
+        baseStats: hack.record(name + " (" + form + ")")!.baseStats,
+        abilities: hack.abilityChoices(name, form),
+        evolutions: hack.evolutions?.(name, form).map(([species, method]) => ({ species, ...(method && { method }) })),
+      }));
       return {
         name,
         number: dexIndex(name, run.game),
         types: typesIn(run.game, name, gen),
         ...(record && { baseStats: record.baseStats }),
+        ...(forms && forms.length > 0 && { forms }),
         ...(hack?.evolutions && record && { evolutions: hack.evolutions(name).map(([species, method]) => ({ species, ...(method && { method }) })) }),
       };
     }),

@@ -12,7 +12,7 @@ export type Fork = { kind: "any" | "either" | "tracks"; names?: string[]; paths:
 type Source = {
   localTrainers?: Record<string, (string | [name: string, party: Party, starter?: string])[]>;
   rates?: Record<string, Record<string, Record<string, number>>>;
-  caps?: Record<string, number>;
+  caps?: Record<string, number | null>;
   forks: Fork[];
   optional: number[];
   steps: (string | string[])[];
@@ -82,7 +82,7 @@ export function journeyFor(game: Game) {
 }
 // Custom games may change anything, so they have no walkthrough.
 export const isGuided = (run: { customGame?: unknown }) => !run.customGame;
-export const awardName = (badge: string) => (badge.endsWith(" Z") ? badge : badge + " Badge");
+export const awardName = (badge: string) => (/ (Z|Stratum)$/.test(badge) ? badge : badge + " Badge");
 // Older saves already contain these exact journal notes.
 export const badgeNotes = { game: "Badge from your game save", v1: "Badge from your v1 save" };
 

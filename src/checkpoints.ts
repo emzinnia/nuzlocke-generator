@@ -27,6 +27,10 @@ export function awardArt(game: Game, badge: string) {
   // The archive's file names differ here.
   if (name === "fightinium-z") name = "fightium-z";
   const { region } = games[game];
+  if (region === "Talrega") {
+    const i = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"].indexOf(badge.split(" ")[0]);
+    return ["grassium-z", "groundium-z", "firium-z", "waterium-z", "ghostium-z", "icium-z", "fairium-z", "darkinium-z"][i] ?? defaultIcon;
+  }
   if (region === "Galar" && name === "fairy") name = "galar-fairy";
   if (region === "Paldea") name = "paldea/" + name;
   return name + (badge.endsWith(" Z") ? "" : "-badge");

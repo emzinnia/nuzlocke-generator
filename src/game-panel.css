@@ -34,6 +34,18 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+#game-reference {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#game-reference a {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
 #game-base {
   color: var(--muted);
   font-size: 13px;

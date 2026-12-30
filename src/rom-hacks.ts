@@ -8,6 +8,9 @@ export type Hack = {
   by: string;
   mode: string;
   engine?: "radical-red";
+  starterPair?: boolean;
+  reference?: string;
+  typeColors?: Record<string, string>;
   support: Record<"encounters" | "timeline" | "analysis" | "strict" | "save", Support>;
   notes: string;
 };
@@ -24,7 +27,25 @@ const renegade = {
   support: { encounters: "partial", timeline: "yes", analysis: "partial", strict: "partial", save: "partial" },
   notes: "Choose the edition when importing a Platinum save. Wild levels are area ranges. Machine and tutor compatibility is approximate. Damage uses Gen IV mechanics with updated stats, moves and types.",
 } as const;
+const odyssey = {
+  base: "FireRed", version: "4.1.1", by: "PacoScarso_", id: "odyssey",
+  starterPair: true, reference: "https://dexdb.io/odyssey/", typeColors: { Aether: "#328d94" },
+  support: { encounters: "partial", timeline: "partial", analysis: "partial", strict: "partial", save: "no" },
+} as const;
+const odysseyNotes = "Boss moves and some levels are estimates. Uses the highest level for mixed teams where individual levels are unknown. Custom effects and damage are approximate.";
 export const romHacks = {
+  odyssey: {
+    name: "Odyssey", gen: 4, region: "Talrega", sprite: "plusle", color: "#16796f",
+    hack: { ...odyssey, mode: "Normal", notes: odysseyNotes },
+  },
+  "odyssey-hard": {
+    name: "Odyssey Hard", gen: 4, region: "Talrega", sprite: "mawile", color: "#993a51",
+    hack: { ...odyssey, mode: "Hard", notes: "Uses the documented Hard teams and stratum caps. Damage uses Gen IV mechanics. Custom effects and abilities are approximate." },
+  },
+  "odyssey-picnic": {
+    name: "Odyssey Picnic", gen: 4, region: "Talrega", sprite: "minun", color: "#3971be",
+    hack: { ...odyssey, mode: "Picnic", notes: "No level caps. Uses Normal teams. " + odysseyNotes },
+  },
   "radical-red": {
     name: "Radical Red", gen: 9, region: "Kanto", sprite: "charizard", color: "#d0212f",
     hack: { ...radicalRed, mode: "Normal" },

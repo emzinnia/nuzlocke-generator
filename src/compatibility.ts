@@ -49,6 +49,9 @@ export const versionGroups: Record<Game, number> = {
   // Hacks bring their own tables. The version group is the fallback for any missing values.
   "radical-red": 25,
   "radical-red-hardcore": 25,
+  odyssey: 9,
+  "odyssey-hard": 9,
+  "odyssey-picnic": 9,
   "renegade-platinum": 9,
   "renegade-platinum-classic": 9,
 };

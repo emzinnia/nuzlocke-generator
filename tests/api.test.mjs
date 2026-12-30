@@ -1177,6 +1177,41 @@ test("ROM hacks run over HTTP like any other game", async (t) => {
   assert.equal(plan.opponents.length, 6);
 });
 
+test("Odyssey serves versioned modes, the starter pair, local forms, encounter rates and stratum fights", async (t) => {
+  const { client } = await fixture(t);
+  const { games } = await client.catalog();
+  for (const game of ["odyssey", "odyssey-hard", "odyssey-picnic"]) {
+    const { hack } = games[game];
+    assert.equal(hack.version, "4.1.1");
+    assert.equal(hack.starterPair, true);
+    assert.equal(hack.typeColors.Aether, "#328d94");
+    assert.equal(hack.reference, "https://dexdb.io/odyssey/");
+    const { run } = await client.create({ game, starter: "Plusle", strict: true });
+    assert.deepEqual(run.members.map(m => m.species), ["Plusle", "Minun"]);
+    const route = await client.guide(run.id);
+    assert.equal(route.cap, game === "odyssey-picnic" ? null : 18);
+    const area = "Fibernia Woods";
+    assert.equal(route.steps.find(s => s.step === area).rates.Headbutt.Hoothoot, 20);
+    const { maps, areas } = await client.areas(run.id);
+    assert.equal(maps.length, 3);
+    assert.equal(areas.find(a => a.name === area).map, "talrega");
+    const { double, opponents, approximation } = await client.analysis(run.id, { step: "Karin" });
+    assert.equal(double, true);
+    assert.equal(opponents.length, game === "odyssey-hard" ? 5 : 4);
+    assert.ok(approximation);
+    const { species } = await client.roster(run.id);
+    assert.equal(species.find(s => s.name === "Yggdreon").number, 298);
+    assert.deepEqual(species.find(s => s.name === "Minun").forms[0].types, ["Electric", "Aether"]);
+    const chart = await client.typeChart({ game });
+    assert.equal(chart.factors[chart.types.indexOf("Poison")][chart.types.indexOf("Aether")], 2);
+    const { run: caught, id } = await client.command(run, { action: "log",
+      entry: { kind: "catch", step: area, species: "Hoothoot", method: "Headbutt", level: 5 } });
+    assert.equal(caught.members.at(-1).species, "Hoothoot");
+    assert.equal((await client.command(caught, { action: "reverse", ref: id })).run.members.length, 2);
+  }
+  await assert.rejects(client.create({ game: "odyssey", guided: true, starter: "Eevee" }), e => e.status === 422);
+});
+
 test("Renegade Platinum guide rates, slot stats, damage and type chart agree over HTTP", async (t) => {
   const { client } = await fixture(t);
   const game = "renegade-platinum";

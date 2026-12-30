@@ -323,3 +323,60 @@ test("Renegade Platinum shows time-specific odds and its own type chart and evol
   assert.equal(await branches.getByRole("menuitem").count(), 7);
   assert.match(await branches.innerText(), /Glaceon · Use Ice Stone/);
 });
+
+test("Odyssey picks a lead, starts both partners, and keeps Aether and Picnic rules offline", async (t) => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.setViewportSize({ width: 375, height: 800 });
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  await p.locator("#game-search").fill("Odyssey");
+  assert.equal(await p.locator("#game-results [data-game]").count(), 3);
+  await p.locator('#game-results [data-game="odyssey-hard"]').click();
+  assert.match(await p.locator("#starter-field legend").innerText(), /Plusle and Minun/);
+  await p.locator("#starters [value=minun]").click();
+  await p.locator("#confirm-run").click();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().members.map(m => m.species)), ["Minun", "Plusle"]);
+  assert.match(await p.locator("#next-cap").innerText(), /Karin Lv. 18/);
+  await p.locator("#stop").selectOption("Karin");
+  assert.equal(await p.locator("#stage-info .encounter").count(), 5);
+  await p.locator("#game-tab").click();
+  assert.equal(await p.locator("#game-reference a").getAttribute("href"), "https://dexdb.io/odyssey/");
+  await p.locator("#open-areas").click();
+  await p.locator("#areas").getByRole("button", { name: "Map", exact: true }).click();
+  await p.locator("#map-tabs button").nth(1).click();
+  await p.locator('[data-map="odyssey-grove"] .terrain .trail').waitFor();
+  await p.locator("#map-tabs button").nth(2).click();
+  await p.locator('[data-map="odyssey-depths"] .terrain .trail').waitFor();
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 20000 });
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#game-version").click();
+  await p.locator('#game-results [data-game="odyssey-picnic"]').click();
+  await p.getByText("Offline · saved here").waitFor();
+  assert.match(await p.locator("#next-cap").innerText(), /No level cap/);
+  await p.locator("#stop").selectOption("Karin");
+  assert.equal(await p.locator("#stage-info .encounter").count(), 4);
+  assert.match(await p.locator("#stage-info").innerText(), /Estimated team/);
+  const data = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    return [api.guide().cap, (await api.typeChart()).types.includes("Aether"),
+      (await api.analysis({ step: "Karin" })).opponents.length,
+      api.roster().species.find(s => s.name === "Yggdreon").number];
+  });
+  assert.deepEqual(data, [null, true, 4, 298]);
+  await p.locator("#stop").selectOption("Fibernia Woods");
+  await p.getByLabel("Encounter method").selectOption("Headbutt");
+  const pick = p.getByRole("button", { name: "Catch Hoothoot", exact: true });
+  assert.match(await pick.innerText(), /20%/);
+  await pick.click();
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const r = window.nuzlocke.v1.get();
+    return [r.game, r.members.at(-1).species, window.nuzlocke.v1.guide().cap];
+  }), ["odyssey-picnic", "Hoothoot", null]);
+});

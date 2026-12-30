@@ -1,7 +1,7 @@
 // The HTTP and offline browser APIs both translate public input into ordinary editor changes.
 import { changedRun, createRun, validChange, validCatchDetails, conflicts, maxRoster, type Change, type Create } from "./library.ts";
 import { moveBase, movePatch } from "./moves.ts";
-import { games, isGame, gameTitle, validCustomGame, type Game, type GameChoice } from "./games.ts";
+import { games, isGame, gameTitle, hackOf, validCustomGame, type Game, type GameChoice } from "./games.ts";
 import { isUUID, team, type Run } from "./run.ts";
 import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.ts";
 import { trainerIdentity } from "./trainer.ts";
@@ -231,6 +231,14 @@ export function newRun(input: unknown) {
       change.copy.journal = [
         { id, kind: "catch", step: "Starter", species: starter, level, method: "Starter" },
       ];
+      if (hackOf(game)?.starterPair) {
+        const partner = starters.find((name) => name !== starter)!;
+        const step = "Starter partner";
+        const [at] = encounters[step].Gift[partner];
+        const second = crypto.randomUUID();
+        change.copy.members.push({ id: second, species: partner, name: partner, level: at, slot: change.partySize === 1 ? 0 : 2 });
+        change.copy.journal.push({ id: second, kind: "catch", step, species: partner, level: at, method: "Gift" });
+      }
     }
   } else if (starter !== undefined) {
     if (!template) throw new ApiError("Unknown starter. See the catalog.", 422);
