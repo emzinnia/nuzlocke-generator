@@ -64,6 +64,8 @@ A live source can also identify the party when exactly one badge flag turns on b
 
 If a Pokémon faints twice, the source later reports a death, or you heal or reload the game, an already recorded death stays recorded once. Use **Undo** to reverse the entire update. A review made stale by another edit must be refreshed. When reviewing a live party, later transitions wait in order. After 64 waiting changes the connection pauses so you can catch up.
 
+During review you can pause or resume live tracking. The waiting count updates without clearing your selections or notes. Closing the dialog and reopening the same live review in this tab keeps those choices. Readings from before a pause stay in order. A reading after a pause or an offline interval cannot confirm an HP drop across the gap.
+
 ## Log events as you play
 
 Use **Game → Log event** or the button at the bottom of **Run report**. You can record a run by hand, including in a custom game. Each entry and its effects undo together. If someone edits the run while the form is open, refresh before recording.

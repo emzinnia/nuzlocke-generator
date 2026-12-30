@@ -723,6 +723,8 @@ t.disconnect(); // stop reading the game
 
 `startLive` takes one of the three loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For mGBA use a [paired reader](#local-mgba-reader). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
 
+Subscriptions publish waiting counts even while a review is pending. Frames that arrived before a pause keep their place. The first reading after a pause, reconnect or offline party starts a new HP comparison. Losses on that reading need confirmation. Refreshing the review preserves the reconnect warning.
+
 ```js
 const t = window.nuzlocke.v1.tracking;
 t.startLive({ source: "custom" });

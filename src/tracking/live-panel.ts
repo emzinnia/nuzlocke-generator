@@ -124,6 +124,7 @@ export function liveSummary(s: State) {
   if (live.wipe) section.append(element("strong", "tracking-wipe", "Wipe reported"));
   if (live.network && !s.paused) section.append(element("span", "", live.network));
   if (live.offline) section.append(element("span", "", "Last known party · player offline"));
-  if (live.queued) section.append(element("span", "", live.queued + " updates waiting"));
+  if (live.queued) section.append(element("span", "tracking-queued",
+    live.queued + (live.queued === 1 ? " update waiting" : " updates waiting")));
   return section;
 }

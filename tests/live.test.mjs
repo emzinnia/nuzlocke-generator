@@ -89,6 +89,35 @@ test("a faint and heal during review survive the queue, with a detached event su
   assert(events.includes(pending.id));
 });
 
+test("a pending review never transfers an automatic death across a pause", async () => {
+  const { t, view } = live({ deaths: "automatic" });
+  const first = t.push(frame).pending;
+  const counts = [];
+  const unsubscribe = t.subscribe((state) => counts.push(state.live.queued));
+  const grown = { ...starter, level: 16 };
+  t.push({ ...frame, party: [grown, pip] });
+  t.pause();
+  t.pause(false);
+  t.push({ ...frame, party: [grown, { ...pip, hp: 0 }] });
+  t.push({ ...frame, party: [{ ...grown, hp: 38 }, { ...pip, hp: 0 }] });
+  unsubscribe();
+  assert(counts.includes(1));
+  assert.equal(counts.at(-1), 2);
+  t.apply(first.id);
+  await new Promise((resolve) => setImmediate(resolve));
+  // Even if we approve a level-only update, the first reading after the gap
+  // must not be compared to a healthy Pokémon from before the pause.
+  const progress = t.state().pending;
+  if (progress && !progress.candidates.length) t.apply(progress.id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(t.state().losses, 0);
+  assert.equal(view.run.members.filter((m) => m.slot).length, 2);
+  const review = t.state().pending;
+  assert.equal(review.candidates[0].confirmed, false);
+  assert(review.warnings.some((line) => line.startsWith("Reconnected")));
+  assert.equal(view.run.members[0].level, 16);
+});
+
 test("sources parse only the selected player, never the partner, and preserve the reported cause", () => {
   const mon = { key: "b", slot: "p2", name: "Pidove", nickname: "Pip", level: 14, hp: 0, maxHp: 34, area: "route-3", areaName: "Route 3" };
   const source = { api: 1, run: { id: "abcd1234", gen: 5, game: { name: "Pokémon Black" } },

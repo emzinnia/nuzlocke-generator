@@ -14,9 +14,10 @@ import type { reviewSave } from "./save.ts";
 type FileSource = { getFile(): Promise<File> };
 type Options = { automatic: boolean; deaths: "review" | "manual" | "automatic" };
 type Reading = ReturnType<typeof reviewSave>;
+type Sample = LiveInfo & { resumed: boolean };
 type Live = {
-  settings: LinkSettings; close?: () => void; active?: LiveInfo; previous?: Frame; resumed: boolean;
-  queued: LiveInfo[]; skipped?: string; network: string;
+  settings: LinkSettings; close?: () => void; active?: Sample; previous?: Frame; resumed: boolean;
+  queued: Sample[]; skipped?: string; network: string;
 };
 type Source = {
   live?: Live;
@@ -143,7 +144,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const s = needSource();
     if (s.live?.active) {
       const { active, previous } = s.live;
-      offer(s, liveReview(view().run, active.frame, s.links, previous), true);
+      offer(s, previewLive(s, active, previous), true);
       error = "";
       notify();
       return state();
@@ -249,22 +250,42 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   function receive(s: Source, info: LiveInfo) {
     const live = s.live;
     if (!live || paused || source !== s || !compatible(s)) return;
-    const run = view().run;
-    info.frame = validateFrame(run, info.frame);
+    // A break belongs to the first reading after it, even when older
+    // readings are still waiting behind a review. Replaying the queue
+    // must not use up the break or claim the source has reconnected.
+    const sample: Sample = { ...info, resumed: live.resumed, frame: validateFrame(view().run, info.frame) };
+    live.resumed = false;
+    const changed = !!live.network || !!error;
     live.network = "";
     error = "";
-    if (pending) {
+    if (pending || live.queued.length) {
       const queue = live.queued;
-      if (queue.length && fingerprint(queue.at(-1)!.frame) === fingerprint(info.frame)) queue[queue.length - 1] = info;
-      else if (queue.length < 64) queue.push(info);
+      const last = queue.at(-1);
+      if (last && !sample.resumed && last.offline === sample.offline && fingerprint(last.frame) === fingerprint(sample.frame)) {
+        sample.resumed = last.resumed;
+        queue[queue.length - 1] = sample;
+        if (changed) notify();
+        return;
+      }
+      if (queue.length < 64) queue.push(sample);
       else {
         live.close?.();
         paused = true;
         error = "Tracking paused after 64 waiting changes. Finish reviewing before resuming.";
-        notify();
       }
+      notify();
       return;
     }
+    present(s, sample);
+  }
+  function previewLive(s: Source, info: Sample, previous?: Frame) {
+    const reading = liveReview(view().run, info.frame, s.links, previous);
+    if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
+    else if (info.resumed) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
+    return reading;
+  }
+  function present(s: Source, info: Sample) {
+    const live = s.live!;
     const first = !live.active;
     // Keep a Pokémon’s key as a live party row acquires an encounter record
     // or moves into a box with only the area left to identify it.
@@ -278,23 +299,20 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         if (!after.some((other) => other !== m && other.key === matches[0].key)) m.key = matches[0].key;
       }
     }
-    const previous = live.resumed ? undefined : live.active?.frame;
-    const hold = live.resumed;
-    live.resumed = false;
+    if (live.active?.offline && !info.offline) info.resumed = true;
+    const previous = info.resumed || info.offline ? undefined : live.active?.frame;
     live.active = info;
     live.previous = previous;
     s.lastRead = Date.now();
-    if (previous && JSON.stringify(previous) === JSON.stringify(info.frame) && !hold && s.reading) {
+    if (previous && JSON.stringify(previous) === JSON.stringify(info.frame) && s.reading) {
       notify();
       return;
     }
-    const reading = liveReview(run, info.frame, s.links, previous);
-    if (live.skipped && live.skipped === fingerprint(info.frame)) return;
+    const reading = previewLive(s, info, previous);
+    if (!info.resumed && live.skipped && live.skipped === fingerprint(info.frame)) { notify(); return; }
     live.skipped = undefined;
-    if (info.offline) reading.preview.warnings.push("The source is showing its last known party. Check it against the game.");
-    if (hold) reading.preview.warnings.push("Reconnected. Check what changed while tracking was paused.");
     const wipe = (f?: Frame) => f && (f.wipe || f.party.every((m) => m.hp === 0));
-    offer(s, reading, first || (hold && !!reading.preview.candidates.length) || (!!wipe(info.frame) && !wipe(previous)));
+    offer(s, reading, first || (info.resumed && !!reading.preview.candidates.length) || (!!wipe(info.frame) && !wipe(previous)));
     notify();
   }
   function drain(s: Source) {
@@ -303,7 +321,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       if (s !== source || paused || pending || !s.live) return;
       const info = s.live.queued.shift();
       if (!info) return;
-      try { receive(s, info); }
+      try { present(s, info); }
       catch (e) { error = errorText(e); notify(); }
       if (!pending) drain(s);
     });
@@ -319,13 +337,13 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         if (pinned && (pinned.run !== info.run || pinned.player !== info.player))
           throw new ApiError("Source changed. Reconnect to switch runs.", 409);
         try { receive(s, info); }
-        catch (e) { error = errorText(e); notify(); }
+        catch (e) { live.resumed = true; error = errorText(e); notify(); }
       },
       status(message, reset) {
         if (s !== source || paused) return;
         live.network = message;
         if (reset) live.resumed = true;
-        if (!pending) notify();
+        notify();
       },
     });
   }

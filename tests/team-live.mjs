@@ -23,7 +23,11 @@ test("souldew pairs to one run and player with a private header, records a faint
     players: [{ slot: "p1", name: "Ignored", party: [] }, { slot: "p2", name: "Ash", live: true, location: { name: "Route 3" },
       party: [{ key: "a", name: "Oshawott", level: 9, hp: 20, maxHp: 20 },
         { key: "b", name: "Pidove", nickname: "Pip", level: 9, hp, maxHp: 23 }] }] });
-  const write = (hp) => stream.write("event: state\ndata: " + JSON.stringify(state(hp)) + "\n\n");
+  const write = (hp, online = true) => {
+    const data = state(hp);
+    data.players[1].live = online;
+    stream.write("event: state\ndata: " + JSON.stringify(data) + "\n\n");
+  };
   const server = createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", new URL(p.url()).origin);
     res.setHeader("Access-Control-Allow-Headers", "Authorization,Cache-Control");
@@ -47,6 +51,16 @@ test("souldew pairs to one run and player with a private header, records a faint
   await d.getByText("Apply changes").click();
   await synced(p);
   assert.deepEqual(urls, ["/api/v1/runs/current/events?lang=en"]);
+  write(23, false);
+  await d.getByText(/player offline/).waitFor();
+  write(0);
+  await d.getByText("Observed at 0 HP").waitFor();
+  const gap = await p.evaluate(async () => (await window.nuzlocke.v1.tracking.refresh()).pending);
+  assert(!gap.candidates[0].confirmed);
+  assert(gap.warnings.some((w) => w.startsWith("Reconnected")));
+  await d.getByRole("button", { name: "Skip", exact: true }).click();
+  write(23);
+  await p.waitForFunction(() => window.nuzlocke.v1.tracking.state().party[1].hp === 23);
   write(0);
   await d.getByText(/Fainted · 23 → 0 HP/).waitFor();
   await d.locator(".tracking-loss input[type=checkbox]").check();
@@ -104,6 +118,41 @@ test("PokéLink classic socket selects a player, handles slot deltas, and dedupl
     return [a.get().journal.flatMap((e) => e.deaths ?? []).length, a.get().members.filter((m) => m.slot).length];
   });
   assert.deepEqual(result, [1, 1]);
+});
+
+test("waiting frames and a pause keep the live loss form intact, including focus and the cause", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.create({ game: "black", guided: true });
+    const t = a.tracking;
+    t.startLive({ source: "custom" });
+    const first = { key: "a", species: "Oshawott", level: 15, hp: 40, maxHp: 40 };
+    const second = { key: "b", name: "Pip", species: "Pidove", level: 12, hp: 30, maxHp: 30 };
+    t.apply(t.push({ party: [first, second] }).pending.id);
+    t.push({ party: [first, { ...second, hp: 0 }] });
+    window.heal = () => t.push({ party: [first, second] });
+  });
+  await synced(p);
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const d = p.locator("#tracking");
+  const cause = d.getByLabel("Cause of death for Pip");
+  await d.locator(".tracking-loss input[type=checkbox]").check();
+  await cause.fill("Rock Slide");
+  await p.evaluate(() => { window.heal(); window.heal(); });
+  await d.getByText("1 update waiting", { exact: true }).waitFor();
+  assert(await cause.evaluate((input) => input === document.activeElement));
+  await d.getByRole("button", { name: "Pause", exact: true }).click();
+  await d.getByRole("button", { name: "Resume", exact: true }).click();
+  await p.evaluate(() => window.heal());
+  await d.getByText("2 updates waiting", { exact: true }).waitFor();
+  await d.getByRole("button", { name: "Close", exact: true }).click();
+  await p.click("#connect-game");
+  assert.equal(await cause.inputValue(), "Rock Slide");
+  await d.getByRole("button", { name: "Confirm 1 death", exact: true }).click();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.runReport().memorial.map((m) => m.cause)), ["Rock Slide"]);
 });
 
 test("live wipe review records one selected death offline and shares the team on reconnect", async (t) => {

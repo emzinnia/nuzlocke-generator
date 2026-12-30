@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.173",
+    notes: [
+      "Live tracking now keeps the first loss after a pause or reconnect for review, even with earlier updates waiting.",
+      "Pause during a live review or close it and come back. Your selections, battle notes and causes stay in place as new readings arrive.",
+    ],
+  },
+  {
     version: "2.0.0-beta.172",
     notes: [
       "Try Prism Isles from Open game file. Game files can now add Pokémon and forms, change stats, moves and evolutions, and define types and matchups.",

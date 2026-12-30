@@ -218,7 +218,31 @@ export function trackingPanel(tracker: Tracker) {
     label();
     actions.append(button("Skip", () => api.skip(p.id)), apply);
   }
+  let draft: string | undefined;
+  function heading(s: State) {
+    return s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" :
+      s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
+  }
+  function connection(s: State) {
+    const section = liveSummary(s);
+    if (s.pending) section.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
+    return section;
+  }
   function render(s: State) {
+    // Queue and network changes have their own status. Preserve the player's
+    // checked losses, focused cause field and battle notes for this review.
+    const id = s.live && !s.pending?.stale ? s.pending?.id : undefined;
+    if (id && draft === id) {
+      const old = body.querySelector(".tracking-live-summary")!;
+      const focus = old.contains(document.activeElement);
+      const update = connection(s);
+      old.replaceWith(update);
+      body.querySelector(".tracking-head strong")!.textContent = heading(s) + " · " + s.file;
+      if (focus) update.querySelector("button")?.focus({ preventScroll: true });
+      if (s.error) alert.textContent = s.error;
+      return;
+    }
+    draft = id;
     body.replaceChildren();
     actions.replaceChildren();
     alert.textContent = s.error;
@@ -226,13 +250,14 @@ export function trackingPanel(tracker: Tracker) {
     if (!s.connected) return choose(s);
     const head = element("section", "tracking-head");
     const info = element("div", "");
-    const status = s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" : s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
+    const status = heading(s);
     const time = s.lastRead && new Date(s.lastRead).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     info.append(element("strong", "", status + " · " + s.file),
-      element("small", "", [time, s.trainerId && "ID " + s.trainerId, s.applied + " updates", s.losses + " deaths"].filter(Boolean).join(" · ")));
+      element("small", "", [time, s.trainerId && "ID " + s.trainerId,
+        s.applied + (s.applied === 1 ? " update" : " updates"), s.losses + (s.losses === 1 ? " death" : " deaths")].filter(Boolean).join(" · ")));
     head.append(info, button("Disconnect", api.disconnect));
     body.append(head);
-    if (s.live) body.append(liveSummary(s));
+    if (s.live) body.append(connection(s));
     const reading = tracker.reading();
     if (reading) {
       const card = savePreview(createRun(reading.change));

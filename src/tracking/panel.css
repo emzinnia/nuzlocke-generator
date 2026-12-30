@@ -171,6 +171,7 @@
 .tracking-live-summary {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
   padding: 9px 12px;
@@ -178,6 +179,8 @@
   background: var(--selected);
 }
 .tracking-live-summary:empty { display: none; }
+.tracking-queued { font-weight: 600; }
+.tracking-live-summary button { margin-left: auto; font-size: 13px; }
 .tracking-wipe { color: var(--danger); }
 .tracking-fallen img { filter: grayscale(1); opacity: .72; }
 .tracking-memorial { color: var(--danger); font-weight: 650; font-size: 11px; display: block; }
