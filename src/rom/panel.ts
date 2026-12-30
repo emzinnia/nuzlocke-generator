@@ -1,4 +1,4 @@
-import type { RomOptions } from "./reader.mjs";
+import { matchGameBuild, type RomOptions } from "./reader.mjs";
 import { inspectGameRom, romReader } from "./integration.ts";
 import type { GameDefinition } from "../game-definition.ts";
 import { games } from "../games.ts";
@@ -11,7 +11,8 @@ function offset(s: string) {
   return Number(s);
 }
 
-export function romPicker(dialog: HTMLDialogElement, serial: () => number, begin: () => void, load: (draft: GameDefinition) => void) {
+export function romPicker(dialog: HTMLDialogElement, serial: () => number, begin: () => void, load: (draft: GameDefinition) => void,
+  match: (result: Awaited<ReturnType<typeof matchGameBuild>>) => void) {
   const host = dialog.querySelector<HTMLElement>("#definition-rom")!;
   const status = el("div", "", "rom-read-status");
   status.setAttribute("role", "status");
@@ -54,7 +55,17 @@ export function romPicker(dialog: HTMLDialogElement, serial: () => number, begin
       status.textContent = "Checking local tables…";
       const bytes = await file.arrayBuffer();
       if (!fresh()) return;
-      const result = await inspectGameRom(new Uint8Array(bytes), options);
+      const data = new Uint8Array(bytes);
+      const found = await matchGameBuild(data);
+      if (!fresh()) return;
+      if (found.games.length) {
+        choose.disabled = false;
+        block.open = false;
+        status.replaceChildren();
+        match(found);
+        return;
+      }
+      const result = await inspectGameRom(data, options);
       if (!fresh()) return;
       const { definition, base, code, revision, fingerprint, addresses, warnings } = result;
       load(definition);

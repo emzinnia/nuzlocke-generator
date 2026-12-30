@@ -1,3 +1,4 @@
+import { buildPicker } from "./rom/build-panel.ts";
 import { romPicker } from "./rom/panel.ts";
 import { buildGame } from "./creator/editor.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
@@ -82,7 +83,8 @@ function preview(container: HTMLElement, { choice, summary }: ReturnType<typeof 
   container.append(element("p", "Battle estimates use " + game.name + " mechanics. Game saves and live tracking are unavailable."));
 }
 
-export function definitionDialog(initial: GameDefinition | undefined, select: (choice: GameChoice) => void) {
+export function definitionDialog(initial: GameDefinition | undefined, select: (choice: GameChoice) => void,
+  savedGames: () => GameChoice[] = () => []) {
   const dialog = document.querySelector<HTMLDialogElement>("#game-definition")!;
   const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) => dialog.querySelector<T>(selector)!;
   const body = get<HTMLDivElement>(".definition-body");
@@ -98,14 +100,19 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   const save = get("#definition-export");
   let choice: GameChoice | undefined;
   let generation = 0;
+  const builds = buildPicker(dialog, () => choice ? [choice, ...savedGames()] : savedGames(), select, () => {
+    generation++;
+    clearRom();
+  });
   const clearRom = romPicker(dialog, () => generation, () => {
     reset();
     source.value = "";
     details.open = false;
-  }, load);
+  }, load, builds.show);
   function reset() {
     generation++;
     clearRom();
+    builds.clear();
     result.replaceChildren();
     choice = undefined;
     make.textContent = "Build a game";
@@ -156,6 +163,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   make.onclick = () => {
     generation++;
     clearRom();
+    builds.clear();
     const initialGame = choice?.customGame?.definition;
     maker.hidden = false;
     dialog.dataset.building = "";

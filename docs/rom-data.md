@@ -9,6 +9,16 @@
 
 The browser reads the file locally, even offline once the app has loaded. The file is never executed, uploaded or modified. Its name, path, offsets and fingerprint stay out of the run and the JSON. A run shares the reviewed definition with people who can see the run. Only share tables you have permission to share.
 
+## Match a ROM or patch
+
+Choose **Open game file… → Match a ROM or patch → Check a file…** to identify a build from its exact bytes. This also works with a patch by itself. A patch and the game made from it have different fingerprints. The browser checks up to 256 MiB locally. It never executes the file, applies the patch, uploads a fingerprint or searches for a ROM.
+
+- A published SHA-256 match for English Radical Red 4.1 offers both **Normal** and **Hardcore**. Choose the mode you played. This fingerprint comes from the [PUSE Radical Red 4.1 data record](https://github.com/Zannael/PUSE/blob/bbfc652d5e50530ec86cad2d3896c0df37448bfe/frontend/src/core/radicalRed41Data.json). The GBA table reader also offers these choices when the exact build matches.
+- For an unknown file, choose a listed game, an existing custom game or the game currently in the preview. Select **Remember on this device**. To match a new community definition, open its JSON first. You can check the file again after renaming it. Changing even a single byte requires a new match. A remembered game is your own choice and does not verify its compatibility.
+- **Remembered files** lets you start a run with a saved choice or **Forget** it without reopening the file. The browser stores the fingerprint and a separate copy of that game choice, including its definition, in IndexedDB. No file name, path, player details, run ID or file bytes are stored with the match. Forgetting it leaves every run intact. Everyone using this browser profile on this site can access the choices.
+
+For script examples see [build matching](api.md#game-build-matching).
+
 ## Layouts and limits
 
 The table reader checks the English cartridge code, revision, fixed header byte and header sum of a 16–32 MiB file. It follows the file’s own table pointers for the core data. It refuses unknown pointers, layouts, characters, duplicate names, invalid stats and unsupported type or ability slots. Some hacks change just enough to pass these checks and still need corrections. Tests use synthetic non-playable buffers. Support for real patched files remains unverified.

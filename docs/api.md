@@ -1335,6 +1335,33 @@ Example for a guided catch after reading the run and the guide.
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
 
+## Game build matching
+
+The standalone [reader module](rom-data.md#match-a-rom-or-patch) from `GET /rom-reader.js` (client `romReader()`) checks the exact bytes on your own device. There is no upload route. You can inspect the `gameBuilds` and `maxBuildBytes` exports or find them in `catalog().gameDefinitions.romReader`.
+
+```js
+import { readFile } from "node:fs/promises";
+import { matchGameBuild, gamesForFingerprint } from "./rom-reader.mjs";
+const { fingerprint, games } = await matchGameBuild(await readFile("my-game.bps"));
+console.log(fingerprint, games, gamesForFingerprint(fingerprint));
+```
+
+Pass a nonempty Uint8Array of at most 256 MiB. The returned `fingerprint` is the full lowercase SHA-256 hex string. `games` contains the matching game IDs and is empty when no published build matches. The same game file can have more than one mode. Use the player's explicit choice when creating the run. Invalid bytes and malformed fingerprints return 422.
+
+The browser adds local matches. The example assumes a file you selected in your own integration and a known Odyssey Hard patch.
+
+```js
+const editor = window.nuzlocke.v1;
+const found = await editor.matchGameBuild(new Uint8Array(await file.arrayBuffer()));
+if (!found.games.length && !found.remembered && !found.unavailable) {
+  await editor.rememberGameBuild(found.fingerprint, { game: "odyssey-hard" });
+}
+const saved = await editor.rememberedGameBuilds();
+console.log(saved.map(({ fingerprint, name }) => [fingerprint, name]));
+```
+
+`rememberGameBuild(fingerprint, choice)` takes only `{game, customGame?}`, including a validated definition when supplied, and returns `{fingerprint, choice}`. Use `editor.previewGameDefinition(definition).choice` for a community file. List entries also include `name`. A subsequent check adds the stored `remembered` choice. These operations never change a run. Call `await editor.forgetGameBuild(found.fingerprint)` to remove the local copy. A duplicate or published match returns 409. Unknown fields return 400 and invalid games return 422. A storage failure sets `unavailable` on a lookup and returns 503 on a storage operation.
+
 ## Local GBA reader
 
 Choose a [supported English cartridge layout](rom-data.md) and keep the game on the caller's device. `GET /rom-reader.js` supplies the same dependency-free module used by the editor. `GET /catalog` supplies `gameDefinitions.romReader` with `minBytes`, `maxBytes`, `layouts` and a `dictionary` of familiar spellings for species, abilities and moves. No endpoint accepts a ROM. On Node 24, save the module from your trusted server and review it before importing it.

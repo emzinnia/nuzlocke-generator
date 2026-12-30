@@ -34,3 +34,53 @@
   color: var(--muted);
   font-size: 13px;
 }
+
+#definition-match {
+  margin-bottom: 10px;
+}
+#definition-match .maker-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#definition-match :is(.build-saved, .build-result):not(:empty) {
+  margin-block: 8px;
+  background: var(--hover);
+  border-radius: 9px;
+  padding: 10px;
+}
+#definition-match .build-saved .maker-group + .maker-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+#definition-match .build-saved .maker-group > div {
+  display: grid;
+  flex: 1 1 100%;
+}
+#definition-match .maker-label {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+#game-definition:has(#definition-match > details[open]):has(#definition-apply:disabled) .form-actions {
+  display: none;
+}
+#definition-match select {
+  min-width: 0;
+  width: 100%;
+}
+#definition-match button {
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  max-width: 100%;
+}
+#definition-match p:empty {
+  margin: 0;
+}
+#definition-match .maker-hint {
+  font-size: 13px;
+}

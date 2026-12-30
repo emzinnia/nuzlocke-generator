@@ -112,3 +112,20 @@ test("stop on corrupt headers, unknown layouts, incomplete tables or ambiguous c
   await bad(t.stats + 28 + 22, [203], /ability list/);
   await bad(t.moveStats + 12 + 4, [0], /Unsupported move/);
 });
+
+test("build matching is exact, mode-neutral and limited to the local view", async () => {
+  const { matchGameBuild, gamesForFingerprint, gameBuilds, maxBuildBytes } = await import("../src/rom/reader.mjs");
+  const sample = Uint8Array.from([98, 1, 2, 3, 5, 55]).subarray(1, 5);
+  const fingerprint = createHash("sha256").update(sample).digest("hex");
+  assert.deepEqual(await matchGameBuild(sample), { fingerprint, games: [] });
+  assert.equal(maxBuildBytes, 256 << 20);
+  assert.equal(gameBuilds[0].fingerprint, "679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f");
+  const matches = gamesForFingerprint(gameBuilds[0].fingerprint);
+  assert.deepEqual(matches, ["radical-red", "radical-red-hardcore"]);
+  matches.length = 0;
+  assert.equal(gamesForFingerprint(gameBuilds[0].fingerprint).length, 2);
+  for (const key of ["", "F".repeat(64), "a".repeat(63), null, "__proto__"])
+    assert.throws(() => gamesForFingerprint(key), e => e.status === 422);
+  for (const b of [[], "example", new Uint8Array(), new ArrayBuffer(1)])
+    await assert.rejects(matchGameBuild(b), e => e.status === 422);
+});

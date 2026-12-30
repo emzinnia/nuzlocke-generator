@@ -170,7 +170,7 @@ export function gamePicker(
     definitionDialog(undefined, (choice) => {
       dialog.close();
       select(choice);
-    });
+    }, savedGames);
   const customButton = dialog.querySelector<HTMLButtonElement>("#new-custom-game")!;
   const addSearch = dialog.querySelector<HTMLButtonElement>("#add-search-game")!;
   addSearch.onclick = customButton.onclick = () =>

@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.181",
+    notes: [
+      "Match a ROM or patch on this device in Open game file. A recognized Radical Red 4.1 build offers Normal and Hardcore. Choose the mode you play.",
+      "Remember a game for other files, including a custom game you’ve previewed. Reuse the choice or forget it later. The file and fingerprint stay out of synced runs.",
+    ],
+  },
+  {
     version: "2.0.0-beta.180",
     notes: [
       "Correct matches before applying a save or live reading. Keep a Pokémon’s nickname and history through evolutions, or choose a separate record for a second catch.",

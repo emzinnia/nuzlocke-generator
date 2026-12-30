@@ -2081,6 +2081,10 @@ test("the HTTP client supplies the offline GBA reader and only receives reviewed
   assert.equal(source, readFileSync(new URL("../src/rom/reader.mjs", import.meta.url), "utf8"));
   const r = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
   assert.deepEqual(r.layouts, romReader.layouts);
+  assert.deepEqual(r.gameBuilds, romReader.gameBuilds);
+  assert.equal(r.maxBuildBytes, romReader.maxBuildBytes);
+  assert.deepEqual(r.gamesForFingerprint(r.gameBuilds[0].fingerprint), ["radical-red", "radical-red-hardcore"]);
+  assert.deepEqual((await r.matchGameBuild(Buffer.from([1, 2, 3]))).games, []);
   const before = await client.list();
   const { definition, warnings, fingerprint } = await r.readGameRom(cartridge(), romReader.dictionary);
   assert.deepEqual(warnings, []);

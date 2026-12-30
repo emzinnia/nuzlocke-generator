@@ -26,6 +26,34 @@ function requireValue(test, message) {
   if (!test) throw Object.assign(new Error(message), { status: 422 });
 }
 
+// The source of each public file fingerprint is listed in docs/rom-data.md.
+// A game file can identify the exact build but several modes can share it.
+export const gameBuilds = Object.freeze([
+  Object.freeze({
+    fingerprint: "679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f",
+    games: Object.freeze(["radical-red", "radical-red-hardcore"]),
+  }),
+]);
+export const maxBuildBytes = 256 * MiB;
+
+export function gamesForFingerprint(fingerprint) {
+  requireValue(typeof fingerprint === "string" && /^[a-f0-9]{64}$/.test(fingerprint), "Expected a lowercase SHA-256 fingerprint.");
+  return [...(gameBuilds.find(b => b.fingerprint === fingerprint)?.games ?? [])];
+}
+
+async function sha256(bytes) {
+  requireValue(globalThis.crypto?.subtle, "Use HTTPS or localhost to check this file locally.");
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, n => n.toString(16).padStart(2, "0")).join("");
+}
+
+export async function matchGameBuild(bytes) {
+  requireValue(bytes instanceof Uint8Array && bytes.length && bytes.length <= maxBuildBytes,
+    "Choose a nonempty ROM or patch up to 256 MiB.");
+  const fingerprint = await sha256(bytes);
+  return { fingerprint, games: gamesForFingerprint(fingerprint) };
+}
+
 function romView(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const u16 = at => view.getUint16(at, true);
@@ -210,9 +238,7 @@ export async function readGameRom(bytes, dictionary, options = {}) {
       warnings.push(label + " omitted. " + e.message);
     }
   }
-  requireValue(globalThis.crypto?.subtle, "Use HTTPS or localhost to check this file locally.");
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  const fingerprint = Array.from(digest, n => n.toString(16).padStart(2, "0")).join("");
+  const fingerprint = await sha256(bytes);
   const { game: base, code, name, revision } = layout;
   const definition = {
     format: "nuzlocke.game", schema: 2, base, id: base + "-local",

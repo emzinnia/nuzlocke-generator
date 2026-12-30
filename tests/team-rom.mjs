@@ -103,3 +103,83 @@ test("GBA errors clear the old selection and obsolete reads cannot overwrite new
   assert.match(await p.locator("#definition-preview h3").innerText(), /Prism Isles/);
   assert.ok(await p.locator("#definition-rom button").isEnabled());
 });
+
+test("a ROM or patch match remembers just the chosen game, works offline and can be forgotten", async t => {
+  const { p } = await reader(t);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const writes = [];
+  p.on("request", r => { if (r.method() !== "GET") writes.push(r.url()); });
+  await p.context().setOffline(true);
+  await p.click("#definition-example");
+  const block = p.locator("#definition-match");
+  await block.locator("details > summary").first().click();
+  const patch = file([1, 2, 3, 4]);
+  const input = p.locator("#build-file");
+  await input.setInputFiles(patch);
+  await block.getByText("No exact match").waitFor();
+  await block.getByLabel("Game and edition").selectOption("0");
+  await block.getByRole("button", { name: "Remember on this device" }).click();
+  await block.getByText("Remembered on this device", { exact: true }).waitFor();
+  assert.ok(await block.evaluate(b => b.scrollWidth <= b.clientWidth + 1));
+  const result = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const [row] = await api.rememberedGameBuilds();
+    row.choice.customGame.name = "Changed";
+    const { fingerprint, remembered } = await api.matchGameBuild(Uint8Array.of(1, 2, 3, 4));
+    const errors = [];
+    for (const [hash, game] of [
+      [fingerprint, { game: "emerald" }],
+      ["a".repeat(64), { game: "oops" }],
+      ["a".repeat(64), { game: "red", trainer: "player" }],
+      ["a".repeat(64), { game: "odyssey", customGame: { name: "Custom", gen: 3 } }],
+      ["bad", { game: "red" }],
+      [api.catalog().gameDefinitions.romReader.gameBuilds[0].fingerprint, { game: "odyssey" }],
+    ]) {
+      try { await api.rememberGameBuild(hash, game); } catch (e) { errors.push(e.status); }
+    }
+    return [fingerprint, remembered.customGame.name, errors, (await api.rememberedGameBuilds()).length];
+  });
+  assert.deepEqual(result.slice(1), ["Quartz Coast", [409, 422, 400, 422, 422, 409], 1]);
+  await input.setInputFiles(file([1, 2, 3, 5]));
+  await block.getByText("No exact match").waitFor();
+  assert.equal(await block.getByText(/Use Quartz/).count(), 0);
+  await input.setInputFiles({ ...patch, name: "renamed.ips" });
+  await block.getByRole("button", { name: /Use Quartz Coast/ }).waitFor();
+  assert.deepEqual(writes, []);
+  await block.getByRole("button", { name: /Use Quartz Coast/ }).click();
+  await p.locator('#starters [value="mudkip"]').click();
+  await p.click("#confirm-run");
+  await p.waitForFunction(() => window.nuzlocke.v1.get()?.customGame?.name === "Quartz Coast");
+  await p.context().setOffline(false);
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  const publicData = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    return JSON.stringify([api.get(), api.gameDefinition(), api.gameProfile()]) + new TextDecoder().decode(api.exportRun());
+  });
+  assert.ok(!publicData.includes(result[0]) && !publicData.includes("never-shared") && !publicData.includes("renamed.ips"));
+  await p.click("#menu-button");
+  await p.click("#new-run");
+  await p.click("#open-definition");
+  await block.locator("details > summary").first().click();
+  await block.getByRole("button", { name: "Remembered files" }).click();
+  await block.getByText(/Quartz Coast/).waitFor();
+  await block.getByRole("button", { name: "Forget" }).click();
+  await block.getByText("No files remembered here.").waitFor();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.rememberedGameBuilds()), []);
+  // The result of a previous, slow file read must not replace a newer draft.
+  await p.evaluate(() => {
+    const data = new DataTransfer();
+    const f = new File(["old"], "old.ips");
+    f.arrayBuffer = () => new Promise(resolve => { window.finishMatch = () => resolve(new ArrayBuffer(4)); });
+    data.items.add(f);
+    const input = document.querySelector("#build-file");
+    input.files = data.files;
+    input.dispatchEvent(new Event("change"));
+  });
+  await p.click("#definition-dex-example");
+  await p.evaluate(() => window.finishMatch());
+  assert.equal(await block.locator(".build-result").textContent(), "");
+  assert.equal(await p.locator("#definition-preview h3").innerText(), "Prism Isles");
+});

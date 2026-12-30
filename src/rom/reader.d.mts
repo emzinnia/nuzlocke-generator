@@ -15,3 +15,7 @@ export type ReadRom = {
   definition: GameDefinition;
 };
 export function readGameRom(bytes: Uint8Array, dictionary: Dictionary, options?: RomOptions): Promise<ReadRom>;
+export const gameBuilds: readonly { fingerprint: string; games: readonly Game[] }[];
+export const maxBuildBytes: number;
+export function gamesForFingerprint(fingerprint: string): Game[];
+export function matchGameBuild(bytes: Uint8Array): Promise<{ fingerprint: string; games: Game[] }>;
