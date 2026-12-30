@@ -2,6 +2,31 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 
+test("a Generationlocke keeps past deaths in storage and starts the next report at zero", async (t) => {
+  const p = await (await fixture(t)).page();
+  const ids = await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const first = a.create({ game: "emerald", guided: true, starter: "Torchic" }).run;
+    const member = first.members[0].id;
+    a.command({ action: "event", event: { kind: "death", deaths: [{ member, cause: "Poison" }] } });
+    const next = a.command({ action: "next", game: "black", starter: "Snivy", members: [member] }).run;
+    return [first.id, next.id, member];
+  });
+  await synced(p);
+  await p.click("#game-tab");
+  await p.click("#game-report");
+  const report = p.locator("#run-report");
+  await report.getByRole("button", { name: "Deaths", exact: true }).click();
+  await report.getByText("No deaths recorded.", { exact: true }).waitFor();
+  assert.deepEqual(await p.evaluate(([first, next, member]) => {
+    const a = window.nuzlocke.v1;
+    a.open(first);
+    const previous = a.runReport().deaths;
+    a.open(next);
+    return [previous, a.runReport().deaths, a.get().journal.find((e) => e.id === member).causes[member]];
+  }, ids), [1, 0, "Poison"]);
+});
+
 test("Log event follows route, method and species in strict runs and warns about the dupes clause", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

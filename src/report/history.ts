@@ -19,9 +19,12 @@ type Attempt = {
 // All counts are projections of the current run. Edits, corrections and Undo
 // never have to update an independent counter. Preserve guide and journal order.
 export function runReport(run: Run) {
-  const visible = new Map(run.members.filter((m) => !m.details?.hidden).map((m) => [m.id, m]));
-  const guide = journeyFor(run);
   const log = run.journal ?? [];
+  // Earlier losses still occupy a Dead box. As on the timeline, they belong
+  // to the game in which they were recorded, even when they have no cause.
+  const carried = new Set(log.filter(isCarriedDeath).map((e) => e.id));
+  const visible = new Map(run.members.filter((m) => !m.details?.hidden && !carried.has(m.id)).map((m) => [m.id, m]));
+  const guide = journeyFor(run);
   const points = checkpointsFor(run);
   const badges = points.filter((c) => c.badge);
   const checkpoints = points.filter((c) => c.custom).map(({ name, earned }) => ({ name, earned }));
@@ -34,7 +37,6 @@ export function runReport(run: Run) {
   const counts = areaCounts(areas);
   const resolved = counts.caught + counts.missed;
   const caught = new Map<string, Entry>();
-  const unplaced = new Map<string, string>();
   const dates = new Map<string, { entry: Entry; index: number }>();
   const opponents = new Map<string, Opponent>();
   const battles: Attempt[] = [];
@@ -42,11 +44,7 @@ export function runReport(run: Run) {
   let wins = 0, losses = 0, wipes = 0, streak = 0, best = 0, clean = 0;
   for (const [index, e] of log.entries()) {
     if (e.kind === "catch") caught.set(e.id, e);
-    if (isCarriedDeath(e)) {
-      const cause = e.causes?.[e.id];
-      if (cause) unplaced.set(e.id, cause);
-      continue;
-    }
+    if (isCarriedDeath(e)) continue;
     const deaths = (e.deaths ?? []).flatMap((member) => {
       const m = visible.get(member);
       if (!m) return [];
@@ -105,7 +103,7 @@ export function runReport(run: Run) {
     .map((m) => {
       const e = dates.get(m.id)?.entry;
       const at = e && e.kind !== "death" ? e.opponent ?? e.step : undefined;
-      const cause = e ? e.causes?.[m.id] : unplaced.get(m.id);
+      const cause = e?.causes?.[m.id];
       const met = caughtArea(run, m, caught.get(m.id));
       return { ...who(m), recorded: !!e, ...(at && { at }), ...(cause && { cause }), ...(met && { met }) };
     });

@@ -1197,10 +1197,13 @@ test("the next game of a Generationlocke takes the living team along as Champs",
   assert.deepEqual(lost.details, { origin: "HeartGold", extra: "Died at: Falkner, HeartGold" });
   assert.deepEqual(memorial.journal.find((e) => e.kind === "death"), { id: fallen, step: "Dead", kind: "death", deaths: [fallen], causes: { [fallen]: cause } });
   assert.equal((await client.guide(memorial.id)).nextBoss, "Chili");
+  assert.equal((await client.runReport(run.id)).deaths, 1);
+  assert.deepEqual((await client.runReport(memorial.id)).memorial, []);
   const { run: later } = await client.command(memorial, { action: "next", game: "x", strict: false });
   assert.deepEqual(later.members.map((m) => m.species), ["Cyndaquil", "Snivy", "Geodude"]);
   assert.deepEqual(later.members.at(-1).details, lost.details);
   assert.equal(later.journal[0].causes[fallen], cause);
+  assert.equal((await client.runReport(later.id)).deaths, 0);
   const path = "/runs/" + run.id + "/commands";
   const { revision } = run;
   for (const input of [{}, { game: "black", members: ["nobody"] }, { game: "black", members: [boxed, boxed] }, { game: "black", members: "all" }, { game: "nope" }])

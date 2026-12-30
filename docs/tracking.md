@@ -80,7 +80,7 @@ Open **Game → Run report** or **Trainer → View report**. The report uses you
 
 - **Overview** shows badges, active party levels, the next guide opponent, encounter success rate and fights with the most recorded deaths or retries. Your level cap takes priority over the guide’s suggestion.
 - **Battles** shows the team from each recorded fight, including who died. Search an opponent and filter to see their attempts, losses or wipes. Attempts count fights in this run. Wipes count only when you mark them.
-- **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses.
+- **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses. In a Generationlocke, Pokémon lost in earlier games stay in their boxes. The report and stream count only this game’s losses.
 - **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
 - **Events** lists the journal newest first, including notes and checkpoints. Filter by event type or search a location, nickname, opponent or cause.
 

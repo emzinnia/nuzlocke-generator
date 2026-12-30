@@ -6,6 +6,9 @@ import { lostMembers } from "../src/bench.ts";
 import { journalText } from "../src/journal.ts";
 import { changedRun, createRun } from "../src/library.ts";
 import { planUpdate } from "../src/save-update.ts";
+import { runReport } from "../src/report/history.ts";
+import { streamDefaults } from "../src/stream.ts";
+import { streamScore } from "../src/stream-progress.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 
 const act = (run, input) => changedRun(run, command(run, input));
@@ -33,12 +36,21 @@ test("the fallen rest in the next game without counting in it", () => {
   assert.ok(next.members.every(carried));
   assert.doesNotMatch(journalText(next), /death|Died/);
   assert.deepEqual(decodeSave(encodeSave(next)).journal, next.journal);
+  const overlay = () => streamScore(next, { ...streamDefaults(), deaths: true, memorial: true, alerts: true });
+  assert.equal(runReport(run).deaths, 3);
+  assert.equal(runReport(next).deaths, 0);
+  assert.deepEqual(runReport(next).memorial, []);
+  assert.deepEqual(overlay().cells.map((c) => c.value), ["0", "—"]);
+  assert.deepEqual(overlay().events, []);
 
   // One caught and lost in the new game does count.
   next = act(next, { action: "add", species: "Lillipup" });
   const own = next.members.at(-1).id;
   next = act(next, { action: "log", entry: { kind: "win", step: "Chili", deaths: [own] } });
   assert.equal(carriedOver(next)(next.members.at(-1)), false);
+  assert.deepEqual(runReport(next).memorial.map((m) => m.member), [own]);
+  assert.deepEqual(overlay().cells.map((c) => c.value), ["1", "Lillipup"]);
+  assert.equal(overlay().events.length, 1);
   assert.match(journalText(next), /1 death\b/);
 
   // A newer save of this game neither matches the fallen nor reports them missing.

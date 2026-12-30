@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.171",
+    notes: [
+      "Start a new Generationlocke game with a fresh death count. Earlier losses keep their original details in storage and stay out of this game’s report and stream.",
+    ],
+  },
+  {
     version: "2.0.0-beta.170",
     notes: [
       "Log a catch, miss, battle, death, checkpoint or note under Game or Run report. Search the journal in Events, including entries made offline.",
