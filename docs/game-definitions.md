@@ -3,12 +3,23 @@
 Use a **game file** to give a ROM hack its own guided route. You can build it locally and send it to a friend without including either player’s Nuzlocke.
 
 1. In **New Nuzlocke**, choose **Open game file…**. While editing a run, open **Game**, choose the current game and then **Open game file…**.
-2. Pick a `.game.json` file. **Example route** opens [Quartz Coast](../data/example.game.json), with two starters, fishing, a trade and a double battle. **Example Pokédex** opens [Prism Isles](../data/example.dex.game.json) with two new species, a new form and a type chart.
-3. Check the base game, edition and version. Expand **Route** to see the order, wild Pokémon, team levels and badges. To change the file, open **Edit JSON** and then **Check and preview**.
+2. Choose **Build a game** or pick a `.game.json` file. **Example route** opens [Quartz Coast](../data/example.game.json), with two starters, fishing, a trade and a double battle. **Example Pokédex** opens [Prism Isles](../data/example.dex.game.json) with two new species, a new form and a type chart.
+3. Check the base game, edition and version. Expand **Route** to see the order, wild Pokémon, team levels and badges. To change it, choose **Edit game**, or open **Edit JSON** and then **Check and preview**.
 4. Choose **Use game**. On a new run you can choose a starter or leave it open. On an existing run, switching games keeps the team and history. A completed step with the same name still counts. Use a new run for a fresh playthrough.
 5. To share the game, choose **Game → Game file… → Download JSON**. This file contains the definition only. Export a `.nuz` file to include your playthrough.
 
 The preview stays in this browser. Choosing the game stores the complete definition with the run. It travels to collaborators and works offline. No file path or server lookup is needed. Later edits only affect the selected run. Give a changed edition a new `version` before sharing it. Keep step names stable when updating a playthrough.
+
+## Build a game
+
+The editor works offline. A draft stays in this window. Download a copy after a successful preview to keep a work in progress. You can also open a published file or an example and change its version. **Cancel** takes you back to the last preview. If you have made edits, choose **Keep editing** or **Discard draft**.
+
+1. Under **Game**, enter a name, version and base game. Check the suggested ID. Keep that ID between releases. Add starters with their starting levels. For manual tracking with a custom Pokédex, leave the starters and route empty.
+2. Under **Route**, use **+ Area** and **+ Trainer** to build the walkthrough. Select a stop to edit it, move it up or down or remove it. Each encounter has a method, Pokémon and levels like `2–5` or `2, 4, 6`. The running percentage for each method should be 100% or blank. Choose Trade to show what the NPC requests.
+3. Enter the trainer's badge, cap, party and battle format. A blank cap uses the strongest opponent's level. Choose **No cap** to remove that limit. To set a lead, move that Pokémon to the top of the team. Enter moves separated by commas. Open the details below the moves for IVs, EVs, nature, ability and item.
+4. Under **Maps**, choose **+ Map** and name the region. Set the width and height. **+ Pin** places the next unmapped area. Choose a pin, then tap a square to move it or use X and Y below the map. A trail follows pin order. Renaming a route area also updates its pins and trainer locations.
+5. To change game data, open **Pokédex**, **Moves** and **Types**. Use comma-separated names for types, abilities, moves and held items. Use **Replace inherited list** for level moves or evolutions when you want to supply the full list. Leave it checked with zero rows to remove the inherited entries.
+6. Choose **Preview game**. The editor checks the full file so you can fix rates, invalid names or missing references before sharing. **Download JSON** saves just this game. **Use game** returns the selection to the tracker.
 
 ## File format
 

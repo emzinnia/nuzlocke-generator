@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.174",
+    notes: [
+      "Build a ROM hack game file in the picker. Add starters, wild encounters, trades and trainer teams, then tap a grid to place areas on a map.",
+      "Edit a Pokédex, level moves, evolutions and type matchups without writing JSON. Preview your draft and download a copy before starting a run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.173",
     notes: [
       "Live tracking now keeps the first loss after a pause or reconnect for review, even with earlier updates waiting.",

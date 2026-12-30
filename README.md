@@ -28,9 +28,9 @@ Use **Game** for play time, total time, money and Exp. Share. Times are entered 
 
 ### Game and rules
 
-Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red, Renegade Platinum and Odyssey, choose the exact version under **ROM hacks** to get its own encounters and battle rules. For another hack, choose **Open game file…** to import or edit a [community definition](docs/game-definitions.md). The picker lists these under **ROM hacks** and lists simple custom games under their roster generation. Editing a game affects only the current run.
+Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red, Renegade Platinum and Odyssey, choose the exact version under **ROM hacks** to get its own encounters and battle rules. For another hack, choose **Open game file…** to import or edit a [community definition](docs/game-definitions.md). Choose **Build a game** to create starters, encounters, trainer teams, maps and a Pokédex without writing JSON. The picker lists these under **ROM hacks** and lists simple custom games under their roster generation. Editing a game affects only the current run.
 
-A new custom run starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. Custom games have no guided timeline, because their encounters and trainers may differ.
+A new custom run without a game file starts empty. **Add New Pokémon** defaults to species through the chosen generation. Check **Include Pokémon after …** to search newer generations. Gen IX+ includes the full catalog. Custom species are always allowed. Changing games preserves the roster and journal. Custom games use a guided timeline when their game file includes a route.
 
 Choose a **Ruleset** package to preview it, then click **Apply ruleset**. Applying a package updates the standard rules and keeps your custom checklist. Classic Nuzlocke skips duplicate species by default. Tribelocke leaves duplicates available so you can form a tribe. Optional clauses start unchecked.
 
@@ -38,7 +38,7 @@ Type in **Add a rule** and press Enter or paste several lines. Each nonblank lin
 
 ### Strict mode
 
-Check **Game → Strict mode** in any built-in game to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Built-in ROM hacks list their coverage in the game picker. Custom games keep all editing options.
+Check **Game → Strict mode** in a built-in game or a game file with a Pokédex to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Built-in ROM hacks list their coverage in the game picker. Custom games without a Pokédex keep all editing options.
 
 Pick any species in the game’s data, including those you can only get by trading. **Battle** suggests up to four distinct moves from level-up lists, TMs, HMs, tutors, eggs and earlier evolutions, plus moves only in-game gifts and Shadow Pokémon know. Regional and other forms use their own lists, so set the **Form** first. Abilities follow the species and generation. **Stats** uses the game’s own limits: DVs and stat experience in Gens I–II, AVs in Let’s Go, effort levels in Legends: Arceus, and IVs and EVs (up to 510 in total) elsewhere. In Gens I–II, HP DV follows the other four. **Met** offers the game’s locations, encounter methods and balls. Fields a game lacks are hidden, such as held items in Let’s Go.
 
@@ -57,7 +57,7 @@ Use the step menu to preview any area or fight. The guide suggests an order and 
 
 ### Battle analysis
 
-Analysis uses the selected game’s generation. For a custom game, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. ROM hacks such as Radical Red use their own data and calculator. See [battle rules and data](docs/battle-analysis.md) and [ROM hacks](docs/rom-hacks.md).
+Analysis uses the selected game’s generation. Game files use the base game’s mechanics, with any supplied stats, moves and type chart. For a custom game without a file, the base game sets the initial mechanics. The **Battle generation** selector in Analysis overrides that choice locally per run, independently of the roster. Spin-offs use standard generation approximations. ROM hacks such as Radical Red use their own data and calculator. See [battle rules and data](docs/battle-analysis.md) and [ROM hacks](docs/rom-hacks.md).
 
 Pick **Story fight** to scout any trainer from the game’s guide. Pick **Single opponent** to enter a species, level and optional comma-separated moves, or choose a box of one to six Pokémon as an opposing team. The guide uses documented teams where available, including Odyssey Hard and Renegade Platinum. Where a moveset is missing, it estimates moves from level-up lists. Scouting never changes the save.
 

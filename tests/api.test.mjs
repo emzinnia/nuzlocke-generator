@@ -1870,3 +1870,23 @@ test("a game file Pokédex exposes its own roster, strict catch choices and type
   assert.equal(grown.members[0].species, "Lumaray");
   assert.deepEqual((await client.gameProfile(run.id)).customGame.definition, dexExample);
 });
+
+test("game builder template produces the same route and pinned data over HTTP", async t => {
+  const { client, post } = await fixture(t);
+  const { gameDefinitions: { draft } } = await client.catalog();
+  assert.equal(draft.name, "");
+  await post("/game-definitions/preview", draft, 422);
+  Object.assign(draft, { id: "coral-bay", name: "Coral Bay" });
+  draft.starters.push({ species: "Mudkip", level: 5 });
+  draft.steps.push(
+    { area: "Harbor", encounters: [{ species: "Zigzagoon", method: "Grass", levels: [2, 3, 4, 5], rate: 100 }] },
+    { trainer: "Marin", area: "Harbor", team: [{ species: "Wingull", level: 10 }], badge: "Tide" }
+  );
+  draft.maps = [{ name: "The inlet", width: 12, height: 8, places: [{ area: "Harbor", x: 1, y: 2 }] }];
+  const { choice, summary } = await client.previewGameDefinition(draft);
+  assert.deepEqual(summary.badges, ["Tide"]);
+  const { run } = await client.create({ ...choice, starter: "Mudkip" });
+  assert.deepEqual(await client.gameDefinition(run.id), draft);
+  assert.equal((await client.guide(run.id)).cap, 10);
+  assert.equal((await client.catalog()).gameDefinitions.draft.name, "");
+});

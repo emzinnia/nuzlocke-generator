@@ -1,3 +1,4 @@
+import { buildGame } from "./creator/editor.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
 import { fullName } from "./definition-dex.ts";
 import example from "../data/example.game.json" with { type: "json" };
@@ -90,6 +91,9 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
   const message = get<HTMLDivElement>("#definition-error");
   const result = get<HTMLDivElement>("#definition-preview");
   const use = get("#definition-apply");
+  const make = get("#definition-build");
+  const maker = get<HTMLDivElement>("#definition-maker");
+  const title = get("#definition-heading");
   const save = get("#definition-export");
   let choice: GameChoice | undefined;
   let generation = 0;
@@ -97,6 +101,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
     generation++;
     result.replaceChildren();
     choice = undefined;
+    make.textContent = "Build a game";
     save.disabled = use.disabled = true;
     message.hidden = true;
     message.textContent = "";
@@ -116,6 +121,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
       const checked = previewDefinition(data);
       preview(result, checked);
       choice = checked.choice;
+      make.textContent = "Edit game";
       save.disabled = use.disabled = false;
       source.value = JSON.stringify(data, null, 2);
       details.open = false;
@@ -131,7 +137,33 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
       trouble(error);
     }
   }
-  get(".close").onclick = () => dialog.close();
+  let cancel = () => {};
+  function finishEditing() {
+    cancel = () => {};
+    maker.hidden = true;
+    maker.replaceChildren();
+    delete dialog.dataset.building;
+    title.textContent = "ROM hack game file";
+    make.focus();
+  }
+  make.onclick = () => {
+    generation++;
+    const initialGame = choice?.customGame?.definition;
+    maker.hidden = false;
+    dialog.dataset.building = "";
+    title.textContent = initialGame ? "Edit game" : "Build a game";
+    cancel = buildGame(maker, initialGame, (draft) => {
+      finishEditing();
+      load(draft);
+    }, finishEditing);
+  };
+  dialog.oncancel = (e) => {
+    if (!maker.hidden) {
+      e.preventDefault();
+      cancel();
+    }
+  };
+  get(".close").onclick = () => maker.hidden ? dialog.close() : cancel();
   get("#definition-choose").onclick = () => upload.click();
   upload.onchange = async () => {
     const file = upload.files?.[0];
@@ -168,6 +200,7 @@ export function definitionDialog(initial: GameDefinition | undefined, select: (c
     downloadFile(file, def.id + ".game.json");
   };
   dialog.onclose = () => {
+    if (!maker.hidden) finishEditing();
     reset();
     source.value = "";
   };

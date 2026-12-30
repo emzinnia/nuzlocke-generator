@@ -1,3 +1,4 @@
+import { gameDraft } from "./creator/template.ts";
 import dexExample from "../data/example.dex.game.json" with { type: "json" };
 import { definitionDex } from "./definition-dex.ts";
 import exampleGame from "../data/example.game.json" with { type: "json" };
@@ -40,7 +41,7 @@ export function catalog() {
   return {
     games,
     gameProfile: { ...profileFormat },
-    gameDefinitions: { format: "nuzlocke.game", schema: 1, schemas: [1, 2], maxBytes: maxDefinitionBytes, example: exampleGame, dexExample },
+    gameDefinitions: { format: "nuzlocke.game", schema: 1, schemas: [1, 2], maxBytes: maxDefinitionBytes, example: exampleGame, dexExample, draft: gameDraft },
     starters: { red: journeyFor("red").starters, other: team.map((m) => m.species) },
     gameStarters: Object.fromEntries(
       (Object.keys(games) as Game[]).map((game) => [game, journeyFor(game).starters]),

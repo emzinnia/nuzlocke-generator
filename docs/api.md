@@ -1231,7 +1231,7 @@ Example for a guided catch after reading the run and the guide.
 
 ## Community game files
 
-`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example` and `dexExample`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
+`GET /catalog` includes `gameDefinitions` with `format`, `schema` (1 for guides), `schemas` (all supported versions), `maxBytes`, `example`, `dexExample` and the blank builder `draft`. Send a [definition](game-definitions.md) to `POST /game-definitions/preview` as the JSON body. Use an object with `format`, `schema`, `id`, `name`, `version`, `base`, `starters`, `steps` and optional `region`, `mode`, `by`, `notes`, `maps`. A valid preview returns `choice: {game, customGame: {name, gen, definition}}` and `summary: {starters, areas, trainers, badges, maps}`. Starters and badges are lists of names. The other schema 1 summary fields are counts.
 
 ```js
 import { createClient } from "./api/client.mjs";
@@ -1260,6 +1260,21 @@ const { choice } = editor.previewGameDefinition(editor.catalog().gameDefinitions
 editor.create({ ...choice, starter: "Treecko" });
 console.log(editor.guide().cap, editor.areas().maps);
 const json = JSON.stringify(editor.gameDefinition(), null, 2);
+```
+
+The [visual builder](game-definitions.md#build-a-game) edits this plain object locally. Start with a detached template from `editor.catalog().gameDefinitions.draft` or the HTTP client. The blank template still needs a title, stable ID and game data before preview. Edit arrays in play order, expand level ranges to numbers, and use the same area name for trainer locations and map pins. A script can keep or discard an unfinished object without writing to the server.
+
+```js
+const { draft } = (await api.catalog()).gameDefinitions;
+Object.assign(draft, { id: "coral-bay", name: "Coral Bay" });
+draft.starters.push({ species: "Mudkip", level: 5 });
+draft.steps.push(
+  { area: "Harbor", encounters: [{ species: "Zigzagoon", method: "Grass", levels: [2, 3, 4, 5], rate: 100 }] },
+  { trainer: "Marin", area: "Harbor", team: [{ species: "Wingull", level: 10 }], badge: "Tide" }
+);
+draft.maps = [{ name: "The inlet", width: 12, height: 8, places: [{ area: "Harbor", x: 1, y: 2 }] }];
+const checked = await api.previewGameDefinition(draft);
+console.log(checked.summary, JSON.stringify(checked.choice.customGame.definition));
 ```
 
 Schema 2 requires a `dex` object. See [the fields, inheritance rules and limits](game-definitions.md#pokédex). The summary adds `dex: {mode, species, forms, moves, types}`. Counts describe the supplied rows. With `mode: "only"` Strict mode limits catches to those listed. With `"extend"` the base game supplies its remaining species. Free editing includes extra names from the shared catalog. For manual tracking, supply empty arrays for both `starters` and `steps` and omit the starter on create. Guide requests then return 422.
