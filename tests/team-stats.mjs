@@ -2,6 +2,100 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, synced } from "./browser-fixture.mjs";
 
+test("Log event follows route, method and species in strict runs and warns about the dupes clause", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.create({ game: "red", guided: true, strict: true, starter: "Squirtle" });
+    a.command({ action: "add", species: "Pidgeotto", level: 22 });
+  });
+  await synced(p);
+  await p.click("#game-tab");
+  await p.click("#game-event");
+  const d = p.locator("#manual-event");
+  await d.getByLabel("Event location").selectOption("Route 1");
+  await d.getByText(/Already caught Pidgeotto/).waitFor();
+  const options = (label) => d.getByLabel(label).locator("option").evaluateAll((o) => o.map((opt) => opt.value));
+  assert.deepEqual(await options("Encounter method"), ["Grass"]);
+  assert.deepEqual(await options("Caught species"), ["Pidgey", "Rattata"]);
+  await d.getByLabel("Caught species").selectOption("Rattata");
+  assert.deepEqual(await options("Catch level"), ["2", "3", "4"]);
+  assert.equal(await d.getByText(/Already caught/).count(), 0);
+  await d.getByLabel("Catch level").selectOption("4");
+  await d.getByLabel("Catch nickname").fill("Crumb");
+  await p.click("#event-submit");
+  await d.waitFor({ state: "hidden" });
+  await synced(p);
+  const m = await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1));
+  assert.deepEqual([m.name, m.species, m.level, m.details.method, m.details.met], ["Crumb", "Rattata", 4, "Grass", "Route 1"]);
+});
+
+test("manual event recording on a community map works offline and reaches another editor", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const id = await p.evaluate(() => window.nuzlocke.v1.create({
+    game: "emerald", customGame: { name: "Cloudbreak", gen: 3 },
+    trainer: { areas: "Summit\nSeashore", checkpoints: "[ ] Gale" },
+  }).run.id);
+  await synced(p);
+  const other = await f.page();
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), id);
+  await p.setViewportSize({ width: 354, height: 725 });
+  await p.click("#game-tab");
+  const d = p.locator("#manual-event");
+  const pick = (key) => d.locator('[value="' + key + '"]').first().click();
+  const confirm = async () => {
+    assert(await d.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await p.click("#event-submit");
+    await d.waitFor({ state: "hidden" });
+  };
+  const open = async (kind) => { await p.click("#game-event"); await pick(kind); };
+  await open("catch");
+  await d.getByLabel("Event location").selectOption("Seashore");
+  await d.getByLabel("Caught species").fill("Wingull");
+  await d.getByLabel("Catch level").fill("12");
+  await d.getByLabel("Catch nickname").fill("Scout");
+  await confirm();
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members.length === 1);
+  await open("miss");
+  await other.evaluate(() => window.nuzlocke.v1.command({ action: "rename", title: "New title" }));
+  await d.getByText(/Your run has changed/).waitFor();
+  assert(await p.locator("#event-submit").isDisabled());
+  await d.getByRole("button", { name: "Refresh", exact: true }).click();
+  await d.getByLabel("Event location").selectOption("Summit");
+  await confirm();
+  await synced(p);
+  await p.context().setOffline(true);
+  await open("checkpoint");
+  await d.getByLabel("New level cap").fill("17");
+  await confirm();
+  await open("battle");
+  await d.getByLabel("Battle result").selectOption("wipe");
+  await d.locator(".tracking-battle-fields select").last().selectOption("Summit");
+  await d.getByPlaceholder("Trainer or wild Pokémon").fill("Avi");
+  await d.locator(".event-loss input[type=checkbox]").check();
+  await d.getByLabel("Cause of death for Scout").fill("Rock Slide");
+  await confirm();
+  await p.click("#game-report");
+  const report = p.locator("#run-report");
+  await report.getByText("Gale", { exact: true }).waitFor();
+  await report.getByText("Events", { exact: true }).click();
+  await report.getByText(/Scout — Rock Slide/).waitFor();
+  await p.click("#report-event");
+  await pick("note");
+  await d.getByLabel("Event note").fill("A close call");
+  await confirm();
+  await report.getByText("A close call").waitFor();
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.runReport().events.length === 5);
+  const remote = await other.evaluate(() => window.nuzlocke.v1.runReport());
+  assert.deepEqual([remote.next.cap, remote.deaths, remote.fights.wipes, remote.encounters.missed], [17, 1, 1, 1]);
+  await p.evaluate(() => window.nuzlocke.v1.undo());
+  await report.getByText("A close call").waitFor({ state: "hidden" });
+});
+
 test("run stats follow edits, and custom stats reach other tabs, undo and the image", async (t) => {
   const f = await fixture(t);
   const [p, other] = [await f.page(), await f.page()];

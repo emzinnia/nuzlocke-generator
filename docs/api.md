@@ -800,6 +800,34 @@ if (response.ok) {
 
 `readMGBA(packet)` checks the current game and trainer, then returns `{ frame, player, run, label }`. The five-digit trainer ID is the player and the game key is the source run. The local packet has `game`, `count` (1–6), `data` (hex party block of 404 bytes for Gen I, 428 for Gen II or 100 per occupied slot for Gen III), `badges` (flag bits) and `trainerId` (0–65535). The reader skips eggs. Mismatched runs return 409 and malformed or incomplete parties are rejected. HTTP 503 from the script means to wait for gameplay and a party. HTTP 403 means to check the site, port and pairing code. Keep the script, raw party and token local. Only the normalized frame is needed for `POST /runs/:id/live`.
 
+## Manual events
+
+Use the normal revisioned command endpoint with `{action: "event", event}`. The browser method works offline on the open run. HTTP clients pass the current run and a retry key as usual. Read `areas(id)`, `checkpoints(id)` and the run’s party for available choices. The run report includes `events` with `id`, `kind`, `step`, `title` and `detail` in reverse journal order, plus `checkpoints` with names and earned flags for custom milestones.
+
+```js
+const { run } = await api.create({
+  game: "emerald", customGame: { name: "Cloudbreak", gen: 6 },
+  trainer: { areas: "Cove\nCliffs", checkpoints: "[ ] Summit" }
+});
+const caught = await api.command(run, { action: "event", event: {
+  kind: "catch", step: "Cove", species: "Wingull", name: "Scout", level: 8
+}});
+const battle = await api.command(caught.run, { action: "event", event: {
+  kind: "battle", step: "Cliffs", opponent: "Avi", result: "loss",
+  deaths: [{ member: caught.run.members[0].id, cause: "Rock Slide" }]
+}});
+console.log((await api.runReport(battle.run.id)).events);
+// In the editor, for the active run
+// window.nuzlocke.v1.command({ action: "event", event: { kind: "note", note: "New route" } })
+```
+
+- `catch` requires an open visible area as `step`, `species` and numeric `level`. Optional `name`, `method` (default Other) and `note`. The first free party slot is used, then storage. Strict runs check the encounter table at listed locations. Use the exact species key from the guide, e.g. `Raticate (Alolan)`. The roster keeps the species and form separately. `miss` takes an open `step` and optional `note`.
+- `battle` takes `result` (win, loss or wipe), a guide fight as `step` or an explicit `opponent` at a place, optional `team` (default true), `note` and `deaths`. Games without a guide require the opponent. With an opponent, omit `step` for the whole run. A wipe never infers deaths. `death` requires a nonempty `deaths` array. Both use `{member, cause?}` for each fallen party member.
+- `checkpoint` accepts the `name` of an unearned custom checkpoint and an optional next `levelCap` (1–255). It adds a journal note and changes the trainer settings together. `note` takes `note` (1–240 characters) and optional `step` for a visible area.
+- Bad keys and invalid fields return 400 or 422. A stale revision, duplicate encounter or already earned checkpoint returns 409. No changes are made on failure. Each accepted event is one undoable edit. The older `log` action still checks guided entries.
+
+Live frames can refer to visible added areas in `missed` or a member’s `area` with `metLevel`. An explicit miss takes precedence over later inferred catches. Pinned game files use their own badge order. Games without a guide ignore base badge flags. A tracking review may include a battle with an explicit opponent at a visible area or `step: "Run"`. On games without built-in badges, the stream badge option shows custom checkpoint counts. Alerts say “Checkpoint reached” without revealing the checkpoint name.
+
 ## Game profiles
 
 The browser methods `gameProfile(id?)` and `previewGameProfile(profile)` work offline. The standalone client has the same methods with a required run ID on export. The first reads `GET /runs/:id/game-profile`. The second sends the profile itself to `POST /game-profile`. Both are read only. The profile starts a new run only when you pass the returned `create` options to the usual create method.
@@ -1145,6 +1173,7 @@ Use stable IDs from the snapshot, never an array index. Ignore internal `version
 | evolve | `member` and optional `species`. A single known evolution is automatic. Choose from `catalog.evolutions` on a branch. A regional `form` leaves only the evolutions that form has. Use `set` for custom species. |
 | moves | `member` and an ordered `moves` string array replacing the whole moveset in one edit. Use `[]` to clear. |
 | log | `entry` with `kind`, `step` and optional `note`. `step` and its options must come from the guide for the run’s current game. For `catch` include `species`, `method` and numeric `level` exactly as listed. Catch commands can also supply `name` and `details` alongside `entry` (see [Catch details](#catch-details)). A regional form such as `Vulpix (Alolan)` joins the roster as Vulpix with its `form` detail set. The new member ID equals the edit ID. For `win` or `loss` supply `deaths` as a list of party IDs (possibly empty), optional `causes` keyed by ID, and optional `opponent` for a [local trainer](#area-trainers) or other side fight. Omit `opponent` to record the featured boss and earn the badge on victory. Other kinds are `skip`, `miss` and `note`. |
+| event | A [manual event](#manual-events) in `event` for a catch, miss, battle, death, checkpoint or note. |
 | track | A [tracking preview](#game-tracking) with its `base`, optional `boxes`, `members`, `added`, `entries`, `teams` and `trainer` as in update, and confirmed `deaths`. |
 | update | Any of `members`, `added`, `boxes`, `entries`, `catches`, `teams` and `trainer`, applied and undone together. `members` is `[{id, values}]`, where `values` takes any `set` field except `cause` and `linkedTo`, and `slot` is a party slot from 1 through the party size or a box ID. `added` is `[{id, species, name, level, slot, box?, details?}]` with new UUIDs and `slot` 0 outside the party. `boxes` is `[{id, name}]`, `entries` are timeline entries with IDs, and `trainer` is `[{key, value}]`. If any part no longer fits, none of it applies. |
 | bulk | `members` with `values` or `destination`, or a list of `rows`. See [bulk editing](#bulk-editing). |

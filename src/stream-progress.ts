@@ -27,7 +27,10 @@ export function streamScore(run: Run, config: StreamConfig, sample = false): Sco
   }
   const report = runReport(run);
   const who = (m: { name: string; species: string }) => (names && m.name) || m.species;
-  if (badges) add("Badges", report.badges.total ? report.badges.earned + "/" + report.badges.total : "—");
+  const custom = !report.badges.total && report.checkpoints.length > 0;
+  if (badges && custom)
+    add("Milestones", report.checkpoints.filter((c) => c.earned).length + "/" + report.checkpoints.length);
+  else if (badges) add("Badges", report.badges.total ? report.badges.earned + "/" + report.badges.total : "—");
   if (cap) add("Level cap", report.next.cap ?? "—");
   if (deaths) add("Deaths", report.deaths);
   if (alerts && deaths)
@@ -39,8 +42,10 @@ export function streamScore(run: Run, config: StreamConfig, sample = false): Sco
       score.events.push({ key: "loss/" + m.member, text: memorial && m.recorded ? "Farewell, " + who(m) : "Pokémon lost" });
     }
   if (alerts && badges)
-    for (const b of checkpointsFor(run))
+    for (const b of checkpointsFor(run)) {
       if (b.badge && b.earned) score.events.push({ key: "badge/" + b.badge, text: b.name + " earned" });
+      if (custom && b.custom && b.earned) score.events.push({ key: "checkpoint/" + b.name, text: "Checkpoint reached" });
+    }
   if (catches) {
     const visible = new Map(run.members.filter((m) => !m.details?.hidden).map((m) => [m.id, m]));
     let last = "";

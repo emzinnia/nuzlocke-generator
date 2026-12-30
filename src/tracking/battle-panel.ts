@@ -1,4 +1,5 @@
-import { journeyFor, progress } from "../journey.ts";
+import { isGuided, journeyFor, progress } from "../journey.ts";
+import { areasFor } from "../areas.ts";
 import type { Run } from "../run.ts";
 import { element } from "../save-preview.ts";
 import { searchKey } from "../utils/pokemon.ts";
@@ -8,17 +9,21 @@ import { field } from "./live-panel.ts";
 
 type State = ReturnType<Tracker["api"]["state"]>;
 
-export function battlePanel(run: Run, { live, pending }: State, changed: () => void) {
+export function battlePanel(run: Run, { live, pending }: Pick<State, "live" | "pending">, changed: () => void, manual = false) {
   const journey = journeyFor(run);
   const fights = journey.steps.filter((step) => Object.hasOwn(journey.fights, step));
-  const places = journey.steps.filter((step) => !Object.hasOwn(journey.fights, step) && step !== "Starter");
+  const places = !isGuided(run) ? [] : journey.steps.filter((step) => !Object.hasOwn(journey.fights, step) && step !== "Starter");
+  for (const a of areasFor(run))
+    if (!a.hidden && !places.includes(a.name)) places.push(a.name);
+  places.push("Run");
   const possibleWipe = !!live?.wipe || !!pending?.party.length && pending.party.every((m) => m.hp === 0);
   const root = element("details", "tracking-battle");
   const summary = element("summary", "", possibleWipe ? "Review possible wipe" : "Add a battle result");
-  root.open = possibleWipe;
+  root.open = manual || possibleWipe;
+  summary.hidden = manual;
   const result = element("select", "");
   result.ariaLabel = "Battle result";
-  result.add(new Option("No battle to add", ""));
+  result.add(new Option(manual ? "Choose a result" : "No battle to add", ""));
   result.add(new Option("Won", "win"));
   result.add(new Option("Lost", "loss"));
   result.add(new Option("Wiped out", "wipe"));
@@ -26,6 +31,7 @@ export function battlePanel(run: Run, { live, pending }: State, changed: () => v
   kind.ariaLabel = "Battle type";
   kind.add(new Option("Guide battle", "guide"));
   kind.add(new Option("Other opponent", "other"));
+  if (!isGuided(run)) { kind.value = "other"; kind.disabled = true; }
   const grid = element("div", "tracking-battle-fields");
   const step = element("select", "");
   const opponent = element("input", "");
@@ -39,7 +45,7 @@ export function battlePanel(run: Run, { live, pending }: State, changed: () => v
   note.placeholder = "What happened? (optional)";
   const snapshot = element("input", "");
   snapshot.type = "checkbox";
-  snapshot.checked = !!live && !!pending?.party.length;
+  snapshot.checked = manual || (!!live && !!pending?.party.length);
   const line = element("label", "tracking-option");
   line.append(snapshot, "Save this party with the battle");
   const help = element("p", "tracking-help", "Checked deaths will be recorded with this battle. Unchecked Pokémon stay alive.");
@@ -57,6 +63,7 @@ export function battlePanel(run: Run, { live, pending }: State, changed: () => v
     step.replaceChildren(new Option(other ? "Choose a place" : "Choose a battle", ""));
     for (const value of choices) step.add(new Option(value === next && !other ? value + " · Next in guide" : value, value));
     if (suggestion && choices.includes(suggestion)) step.value = suggestion;
+    else if (other && choices.length === 1) step.value = "Run";
     who.hidden = !other;
     where.firstChild!.textContent = step.ariaLabel = other ? "Location" : "Guide battle";
   }

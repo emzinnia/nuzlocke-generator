@@ -1,4 +1,5 @@
 import { evolutionLine } from "./evolutions.ts";
+import { areasFor } from "./areas.ts";
 import { isDead, type Box } from "./box.ts";
 import { detailIssues, schemaFor, strictIssue } from "./game-schema.ts";
 import { isCarriedDeath, isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
@@ -235,8 +236,17 @@ export function updateConflicts(run: Run, change: Update) {
     if (!member || skip?.kind !== "skip" || !caught || !validEntry(caught, run) ||
       !evolutionLine(member.species, run.game).has(splitForm(fix.species).species)) return true;
   }
-  if (!isGuided(run) && (change.tracking === undefined || entries.some((e) => e.kind !== "death"))) return true;
-  if (!entries.every((e) => e.kind === "death" || journeyFor(run).known.has(e.step))) return true;
+  if (!isGuided(run) && change.tracking === undefined) return true;
+  let areas: Set<string> | undefined;
+  if (!entries.every((e) => {
+    if (e.kind === "death" || (isGuided(run) && journeyFor(run).known.has(e.step))) return true;
+    if (change.tracking === undefined) return false;
+    const extra = e.kind === "note" || !!e.opponent;
+    if (extra && e.step === "Run") return true;
+    if (!extra && e.kind !== "miss" && e.kind !== "catch") return false;
+    areas ??= new Set(areasFor(run).filter((a) => !a.hidden).map((a) => a.name));
+    return areas.has(e.step);
+  })) return true;
   return !validJournal(next.journal!, new Set(next.members.map((m) => m.id)));
 }
 

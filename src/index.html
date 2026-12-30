@@ -343,6 +343,7 @@
                 <span>Connect game</span>
               </button>
               <button type="button" id="game-report" aria-controls="run-report" aria-haspopup="dialog">Run report</button>
+              <button type="button" id="game-event" aria-controls="manual-event" aria-haspopup="dialog" hidden>Log event</button>
             </div>
             <label id="strict-option" hidden>
               <input type="checkbox" id="strict-mode" aria-describedby="strict-description" />
@@ -647,6 +648,26 @@
         <button id="profiles-create" class="primary" type="button">Start new run</button>
       </div>
     </dialog>
+    <dialog id="manual-event" aria-labelledby="event-heading">
+      <div class="bar">
+        <h2 id="event-heading">Log event</h2>
+        <button type="button" class="close" aria-label="Close" data-tooltip></button>
+      </div>
+      <div id="event-kinds" role="group" aria-label="Choose an event">
+        <button type="button" value="catch">Catch</button>
+        <button type="button" value="miss">Miss</button>
+        <button type="button" value="battle">Battle</button>
+        <button type="button" value="death">Death</button>
+        <button type="button" value="checkpoint">Checkpoint</button>
+        <button type="button" value="note">Note</button>
+      </div>
+      <div id="event-fields"></div>
+      <p id="event-error" role="alert"></p>
+      <div class="event-footer">
+        <button id="event-reload" type="button" hidden>Refresh</button>
+        <button id="event-submit" type="button" class="primary">Record event</button>
+      </div>
+    </dialog>
     <dialog id="run-report" aria-labelledby="report-name">
       <div class="bar">
         <h2 id="report-name">Run report</h2>
@@ -659,6 +680,7 @@
         <button type="button" value="battles">Battles</button>
         <button type="button" value="deaths">Deaths</button>
         <button type="button" value="areas">Encounters</button>
+        <button type="button" value="events">Events</button>
       </div>
       <div id="report-tools" hidden>
         <input type="search" aria-label="Search report" autocomplete="off" placeholder="Find a Pokémon or opponent">
@@ -667,6 +689,7 @@
       <section id="report-rows" aria-label="Run details"></section>
       <div class="report-footer">
         <span id="report-count" role="status"></span>
+        <button type="button" id="report-event" aria-controls="manual-event" aria-haspopup="dialog" hidden>Log event</button>
         <button type="button" id="report-copy">Copy summary</button>
       </div>
     </dialog>

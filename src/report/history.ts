@@ -22,7 +22,9 @@ export function runReport(run: Run) {
   const visible = new Map(run.members.filter((m) => !m.details?.hidden).map((m) => [m.id, m]));
   const guide = journeyFor(run);
   const log = run.journal ?? [];
-  const badges = checkpointsFor(run).filter((c) => c.badge);
+  const points = checkpointsFor(run);
+  const badges = points.filter((c) => c.badge);
+  const checkpoints = points.filter((c) => c.custom).map(({ name, earned }) => ({ name, earned }));
   const boss = isGuided(run) ? progress(guide, log).nextBoss : undefined;
   const suggested = boss && Object.hasOwn(guide.fights, boss) ? levelCap(guide, boss) : null;
   const manual = Number(run.trainer?.levelCap) || null;
@@ -36,6 +38,7 @@ export function runReport(run: Run) {
   const dates = new Map<string, { entry: Entry; index: number }>();
   const opponents = new Map<string, Opponent>();
   const battles: Attempt[] = [];
+  const events: { id: string; kind: Entry["kind"] | "wipe"; step: string; title: string; detail: string }[] = [];
   let wins = 0, losses = 0, wipes = 0, streak = 0, best = 0, clean = 0;
   for (const [index, e] of log.entries()) {
     if (e.kind === "catch") caught.set(e.id, e);
@@ -51,6 +54,19 @@ export function runReport(run: Run) {
       const cause = e.causes?.[member];
       return [{ member, name: m.name, species: m.species, ...(cause && { cause }) }];
     });
+    const member = e.kind === "catch" && visible.get(e.id);
+    if ((e.kind !== "catch" || member) && (e.kind !== "death" || deaths.length)) {
+      const title = member ? member.name : e.kind === "death" ? deaths[0].name :
+        e.kind === "note" && e.step === "Run" ? "Run note" : e.opponent || e.step;
+      const fallen = deaths.map((m) => [e.kind !== "death" && m.name, m.cause].filter(Boolean).join(" — ")).filter(Boolean);
+      const detail = [
+        e.step !== title && e.step !== "Run" && e.kind !== "death" && e.step,
+        member && member.name !== e.species && e.species,
+        member && e.level && "Lv. " + e.level, member && e.method,
+        fallen.join(", "), e.note,
+      ].filter(Boolean).join(" · ");
+      events.push({ id: e.id, kind: e.wipe ? "wipe" : e.kind, step: e.step, title, detail });
+    }
     if (deaths.length) streak = 0;
     if (e.kind !== "win" && e.kind !== "loss") continue;
     const key = JSON.stringify([e.step, e.opponent ? searchKey(e.opponent) : null]);
@@ -98,12 +114,13 @@ export function runReport(run: Run) {
   const summary = [
     run.title || "Nuzlocke", !run.title.endsWith(gameName(run)) && gameName(run),
     marks.total && marks.earned + "/" + marks.total + " badges",
+    checkpoints.length && checkpoints.filter((c) => c.earned).length + "/" + checkpoints.length + " checkpoints",
     counted(wins, "win"), losses + (losses === 1 ? " loss" : " losses"), counted(wipes, "wipe"),
     counted(memorial.length, "death"), resolved && (counts.caught + " caught, " + counts.missed + " missed"),
     boss && "Next up · " + boss, cap && "Level cap " + cap,
   ].filter((value) => !!value).join(" · ");
   return {
-    summary, badges: marks, party: party.map(who),
+    summary, badges: marks, checkpoints, events: events.reverse(), party: party.map(who),
     next: { boss: boss ?? null, cap, suggested, manual, over: party.filter((m) => cap !== null && m.level > cap).map(who) },
     encounters: {
       ...counts, percent: resolved ? Math.round(100 * counts.caught / resolved) : null,

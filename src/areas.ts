@@ -91,7 +91,9 @@ export function areasFor(run: Run, { gifts: withGifts = true } = {}): Area[] {
       custom,
       hidden: hidden.has(key),
       gift: methods.length > 0 && methods.every((method) => gifts.has(method)),
-      state: kept.length ? "caught" : all.length || missed.has(key) ? "missed" : "open",
+      // A later Met at value (for example a gift in a live party) must not
+      // replace an explicit missed encounter in the journal.
+      state: missed.has(key) ? "missed" : kept.length ? "caught" : all.length ? "missed" : "open",
       members: (kept.length ? kept : all).map((m) => m.id),
     };
   });

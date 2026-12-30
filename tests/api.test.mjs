@@ -598,6 +598,8 @@ test("v1 commands cover the advertised API, guide, journal, analysis and portabl
   });
   await send("rename", { title: "New name" });
   await send("track", { base: trackingBase(run), trainer: [{ key: "time", value: "1:54" }] });
+  await send("event", { event: { kind: "note", note: "Listening for the next encounter" } });
+  assert.equal((await get(path + "/run-report")).events[0].detail, "Listening for the next encounter");
   await send("trainer", { key: "id", value: "00129" });
   await send("package", { name: "Hardcore Nuzlocke" });
   await send("rules", { rules: { ...run.rules, notes: "No trades" } });
@@ -1753,6 +1755,29 @@ test("tracking a wipe preserves the battle party, retries once and undoes deaths
   const { run: restored } = await client.command(first.run, { action: "reverse", ref: first.id });
   assert.deepEqual(restored.members, run.members);
   assert.deepEqual(restored.journal, run.journal);
+});
+
+test("manual events guard stale requests and retry or undo a custom loss and team as one edit", async (t) => {
+  const { client } = await fixture(t);
+  const create = { game: "emerald", customGame: { name: "Test", gen: 3 }, trainer: { areas: "Shore\nQuarry" } };
+  const { run } = await client.create(create);
+  const action = "event";
+  const catchIt = { action, event: { kind: "catch", step: "Shore", species: "Wingull", level: 8 } };
+  const caught = await client.command(run, catchIt);
+  const id = caught.run.members[0].id;
+  await assert.rejects(client.command(run, catchIt), { status: 409 });
+  await assert.rejects(client.command(caught.run, catchIt), { status: 409 });
+  await assert.rejects(client.command(caught.run, { action, event: { kind: "death", deaths: [] } }), { status: 422 });
+  const battle = { action, event: { kind: "battle", step: "Quarry", opponent: "Avi", result: "wipe", deaths: [{ member: id, cause: "Rock Tomb" }] } };
+  const lost = await client.command(caught.run, battle, "manual-wipe");
+  assert.equal((await client.command(caught.run, battle, "manual-wipe")).status, "duplicate");
+  const report = await client.runReport(run.id);
+  assert.equal(report.events[0].kind, "wipe");
+  assert.equal(report.fights.battles[0].team[0].member, id);
+  assert.equal(report.memorial[0].cause, "Rock Tomb");
+  const undone = await client.command(lost.run, { action: "reverse", ref: lost.id });
+  assert.equal(undone.run.members[0].slot, 1);
+  assert.equal((await client.runReport(run.id)).events.length, 1);
 });
 
 test("run report is a read-only account of battles, wipes and encounters", async (t) => {

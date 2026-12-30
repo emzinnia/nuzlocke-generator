@@ -1,5 +1,13 @@
 export const releases = [
   {
+    version: "2.0.0-beta.170",
+    notes: [
+      "Log a catch, miss, battle, death, checkpoint or note under Game or Run report. Search the journal in Events, including entries made offline.",
+      "Pick encounters from the route’s actual methods, species and levels. Get a warning for repeat families when the dupes clause is on.",
+      "Use your own areas and opponents or a shared game route. Set the next level cap at a checkpoint. Later party readings keep encounters you marked missed.",
+    ],
+  },
+  {
     version: "2.0.0-beta.169",
     notes: [
       "Open a ROM hack game file or try Quartz Coast in the game picker. Preview starters, encounters, trades, trainer teams, level caps, badges and maps before choosing a game.",

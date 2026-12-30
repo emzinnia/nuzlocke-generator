@@ -12,6 +12,7 @@ import { decodeSave, encodeSave, maxBytes, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
 import { saveSummary, sourceBoxes } from "./save-summary.ts";
 import { trackedEdit } from "./tracking/command.ts";
+import { manualEvent } from "./tracking/events.ts";
 import { valuesBase, type Update } from "./update.ts";
 import type { RemoveMany } from "./roster-actions.ts";
 import type { TrainerKey } from "./trainer.ts";
@@ -51,6 +52,7 @@ export const actions = {
   moves: ["member", "moves"],
   duplicate: ["member"],
   track: ["base", "deaths", "battle", "boxes", "members", "added", "entries", "teams", "trainer"],
+  event: ["event"],
   update: ["boxes", "members", "added", "entries", "catches", "teams", "trainer"],
   bulk: ["members", "values", "destination", "rows"],
   removeMany: ["members", "boxId"],
@@ -423,6 +425,8 @@ export function command(
     }
     case "bulk":
       return checkedBatch(run, bulkEdit(run, input, id));
+    case "event":
+      return checkedBatch(run, manualEvent(run, id, input.event));
     case "removeMany":
       return checkedBatch(run, bulkRemoval(run, input, id));
     case "track":

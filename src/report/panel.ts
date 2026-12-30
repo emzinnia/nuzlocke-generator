@@ -12,6 +12,7 @@ const categories = {
   battles: [["", "All battles"], ["win", "Wins"], ["loss", "Losses"], ["wipe", "Wipes"], ["costly", "With deaths"]],
   deaths: [["", "All deaths"], ["known", "With cause"], ["unknown", "No cause"], ["undated", "Order unknown"]],
   areas: [["", "All areas"], ["caught", "Caught"], ["missed", "Missed"], ["open", "Open"]],
+  events: [["", "All events"], ["catch", "Catches"], ["miss", "Misses"], ["win", "Wins"], ["loss", "Losses"], ["wipe", "Wipes"], ["death", "Standalone deaths"], ["note", "Notes"], ["skip", "Skips"]],
 };
 type Section = keyof typeof categories;
 const join = (...items: unknown[]) => items.filter(Boolean).join(" · ");
@@ -67,6 +68,16 @@ function overview(r: RunReport) {
     }
   } else card.append(element("p", "", "Record a battle on the timeline or in a game review to see attempts and streaks."));
   body.append(card);
+  if (r.checkpoints.length) {
+    const section = element("article", "report-opponents");
+    section.append(element("h3", "", "Custom checkpoints"));
+    for (const c of r.checkpoints) {
+      const row = element("div", "");
+      row.append(element("b", "", c.name), element("small", "", c.earned ? "Earned" : "Open"));
+      section.append(row);
+    }
+    body.append(section);
+  }
   return body;
 }
 
@@ -121,6 +132,12 @@ export function reportPanel() {
         }
         if (fallen) item.append(element("p", "report-fallen", "Died · " + fallen));
       }
+    } else if (section === "events") {
+      const labels = { catch: "Caught", miss: "Missed", win: "Won", loss: "Lost", wipe: "Wipe", death: "Died", skip: "Skipped", note: "Note" };
+      for (const e of report.events) {
+        if (!match(!show || e.kind === show || (show === "loss" && e.kind === "wipe"), e.title, e.step, e.detail)) continue;
+        row(labels[e.kind], e.title, e.detail, e.kind);
+      }
     } else if (section === "deaths") {
       for (const m of report.memorial) {
         if (!match(!show || (show === "known" && !!m.cause) || (show === "unknown" && !m.cause) ||
@@ -141,7 +158,8 @@ export function reportPanel() {
       }
     }
     if (!total) rows.append(element("p", "report-empty", query || show ? "No matching records." :
-      section === "deaths" ? "No deaths recorded." : section === "battles" ? "No battles recorded." : "No encounter areas to show."));
+      section === "deaths" ? "No deaths recorded." : section === "events" ? "No events recorded." :
+        section === "battles" ? "No battles recorded." : "No encounter areas to show."));
     if (total > limit) rows.append(more);
     count.textContent = Math.min(limit, total) + " of " + total + (section === "areas" ? " areas" : " · Newest first");
   }
@@ -149,7 +167,7 @@ export function reportPanel() {
     section = next;
     for (const b of tabs) b.ariaPressed = String(b.value === section);
     search.value = "";
-    search.placeholder = section === "areas" ? "Find an area" :
+    search.placeholder = section === "events" ? "Find an event" : section === "areas" ? "Find an area" :
       section === "deaths" ? "Find a loss" : "Find a battle";
     filter.replaceChildren(...categories[section].map(([value, label]) => new Option(label, value)));
     limit = 40;

@@ -72,6 +72,7 @@ export function createClient(base = "https://v2.nuzlocke-generator.localhost/api
     create: (options = {}, key = crypto.randomUUID()) => request(paths.create, options, key),
     // {action: "order", deathId, before} moves a standalone death before a journal entry, or to the end with null.
     // {action: "partySize", size, boxId?} moves any overflow to the named box in one edit.
+    // Use {action: "event", event: {kind: "miss", step: "Route 1"}} for manual tracking.
     // Use {action: "bulk", members, values, destination?} or {action: "bulk", rows}
     // for a spreadsheet edit. {action: "removeMany", boxId} empties a box but keeps it.
     command: (run, input, key = crypto.randomUUID()) =>

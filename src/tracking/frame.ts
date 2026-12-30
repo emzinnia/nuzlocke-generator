@@ -1,4 +1,5 @@
 import { ApiError, object } from "../api-input.ts";
+import { areasFor } from "../areas.ts";
 import { familyRoot } from "../evolutions.ts";
 import { gameName, type Game } from "../games.ts";
 import { encounterStep, isGuided, journeyFor, progress, splitForm, validCause, withBattleTeam, type Entry } from "../journey.ts";
@@ -55,8 +56,11 @@ export function validateFrame(run: Run, data: unknown): Frame {
   return structuredClone(frame);
 }
 
-function catchAt(run: Run, m: LiveMon, id: string): Entry | undefined {
-  if (!isGuided(run) || !m.area || !m.metLevel) return;
+function catchAt(run: Run, m: LiveMon, id: string, places: Map<string, string>): Entry | undefined {
+  if (!m.area || !m.metLevel) return;
+  const custom = places.get(searchKey(m.area));
+  if (custom) return { id, kind: "catch", step: custom, level: m.metLevel, species: m.species, method: "Other" };
+  if (!isGuided(run)) return;
   const journey = journeyFor(run);
   const { species, metLevel: level } = m;
   const name = encounterStep(journey, { step: m.area, species, level });
@@ -76,6 +80,12 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
   const journal: Entry[] = [];
   const old = new Map(previous?.party.map((m) => [m.key, m]));
   const mons = [...frame.party, ...(frame.bench ?? [])];
+  const places = new Map<string, string>();
+  if (!isGuided(run) || run.trainer?.areas)
+    for (const area of areasFor(run)) {
+      if ((!isGuided(run) || area.custom) && !area.hidden && area.state === "open")
+        places.set(searchKey(area.name), area.name);
+    }
   const members = mons.map((m, i) => {
     const id = crypto.randomUUID();
     const { key, species, level, hp, maxHp } = m;
@@ -89,18 +99,19 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
       ...(m.item && { item: m.item }), ...(m.shiny && { shiny: "1" }),
       ...Object.fromEntries((m.moves ?? []).map((v, n) => ["move" + (n + 1), v])),
     };
-    const caught = catchAt(run, m, id);
+    const caught = catchAt(run, m, id, places);
     if (caught) journal.push(caught);
     return { id, name: m.name || species, species, level, slot: i < frame.party.length ? i + 1 : 0, details };
   });
   const journey = journeyFor(run);
   const { awards } = progress(journey, run.journal ?? []);
   const { badges } = frame;
+  for (const name of frame.missed ?? []) {
+    const step = places.get(searchKey(name)) ?? (isGuided(run) &&
+      Object.keys(journey.encounters).find((s) => s !== "Starter" && searchKey(s) === searchKey(name)));
+    if (step) journal.push({ id: crypto.randomUUID(), kind: "miss", step });
+  }
   if (isGuided(run)) {
-    for (const name of frame.missed ?? []) {
-      const step = Object.keys(journey.encounters).find((s) => s !== "Starter" && searchKey(s) === searchKey(name));
-      if (step) journal.push({ id: crypto.randomUUID(), kind: "miss", step });
-    }
     const before = previous?.badges;
     // A single new flag with the same party on both sides can identify a win.
     // Counts, first reads, reconnects and multiple awards can't tell us who fought.
@@ -128,7 +139,7 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     if (elapsed(previous.time) > elapsed(frame.time)) warnings.push("Play time went backwards. Check for a reset or rewind.");
   }
   if (battles.length && typeof badges === "number") warnings.push("Only a badge count was reported. Check the proposed wins in guide order.");
-  if (badges !== undefined && (Array.isArray(badges) ? badges.length : badges) < awards.filter((a) => a.earned).length)
+  if (isGuided(run) && badges !== undefined && (Array.isArray(badges) ? badges.length : badges) < awards.filter((a) => a.earned).length)
     warnings.push("Fewer badges than before. Check for a reset or rewind.");
   if (frame.wipe || frame.party.every((m) => m.hp === 0)) warnings.push("Possible wipe. Confirm individual losses before continuing.");
   return { ...result, change };

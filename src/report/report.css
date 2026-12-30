@@ -42,7 +42,7 @@
 #report-facts strong { font-size: 22px; letter-spacing: -.5px; }
 #report-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
   margin-bottom: 14px;
   padding: 3px;
@@ -80,8 +80,8 @@
 }
 .report-row + .report-row { border-top: 1px solid var(--line); }
 .report-tag { padding: 4px; background: var(--subtle); font-size: 12px; font-weight: 600; border-radius: 6px; text-align: center; }
-.report-tag.win, .report-tag.caught { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
-.report-tag.loss, .report-tag.wipe, .report-tag.missed { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
+.report-tag:is(.win, .caught, .catch) { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.report-tag:is(.loss, .wipe, .missed, .miss, .death) { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
 .report-row img { width: 36px; height: 36px; object-fit: contain; }
 .report-row .report-icons { gap: 3px; max-width: 231px; flex-wrap: wrap; }
 .report-row img.fallen { filter: grayscale(1); opacity: .62; }
@@ -98,6 +98,7 @@
   .report-row .report-icons { grid-column: 2 / -1; max-width: 100%; }
   .report-row .report-icons img { width: 30px; height: 30px; }
   #report-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #report-tabs button:last-child { grid-column: 1/-1; }
   #report-facts strong { font-size: 17px; }
   #run-report #report-facts small { font-size: 11px; }
 }

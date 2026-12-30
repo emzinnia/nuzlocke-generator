@@ -1,0 +1,48 @@
+.game-reports #game-event, #report-event { color: var(--accent); font-size: 13px; }
+.game-reports #game-event { flex: 1 1 auto; }
+#report-event { margin-left: auto; }
+#manual-event {
+  width: min(570px, 100vw - 22px);
+  max-height: 92dvh;
+  font-size: 14px;
+  padding: var(--pad);
+  overflow-wrap: anywhere;
+}
+#event-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 14px 0;
+}
+#event-kinds button { padding: 0 4px; font-size: 13px; }
+#event-kinds [aria-pressed=true] {
+  border-color: var(--selected-line);
+  color: var(--accent);
+  background: var(--selected);
+  font-weight: 650;
+}
+#event-fields { display: grid; gap: 12px; }
+#event-fields > *, #event-fields label { min-width: 0; }
+#event-fields label { margin: 0; }
+#event-fields :is(input, select) { max-width: 100%; font-size: 14px; }
+#event-fields input[type=checkbox] { flex: none; margin: 0; width: 17px; height: 17px; }
+#event-fields p { color: var(--muted); margin: 4px 0 0; line-height: 1.45; }
+.event-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.event-catch-hint { display: flex; align-items: center; gap: 9px; }
+.event-catch-hint:empty { display: none; }
+.event-catch-hint img { width: 40px; height: 40px; object-fit: contain; }
+#event-fields .event-catch-hint p { margin: 0; }
+.event-loss { padding: 8px 0; }
+.event-loss + .event-loss { border-top: 1px solid var(--line); }
+.event-loss label { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; }
+.event-loss img { width: 40px; height: 40px; }
+.event-loss:has(:checked) label { color: var(--danger); }
+.event-loss > input { width: 100%; margin-top: 4px; }
+#event-error { color: var(--danger); font-size: 13px; }
+#event-error:empty { display: none; }
+.event-footer { display: flex; gap: 8px; align-items: center; justify-content: end; margin-top: 16px; }
+@media (max-width: 420px) {
+  #event-kinds button { font-size: 12px; }
+  .event-grid { grid-template-columns: minmax(0, 1fr); }
+  .event-footer { flex-wrap: wrap; }
+}

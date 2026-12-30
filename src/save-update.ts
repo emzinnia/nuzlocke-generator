@@ -186,7 +186,9 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
   const logged = new Set((run.journal ?? []).map((e) => e.id));
   const teams: NonNullable<UpdateParts["teams"]> = [];
   const memberId = (id: string) => pairs.get(id)?.id ?? id;
-  const entries = !isGuided(run) ? [] : guideLog(journey, journal).flatMap((e) => {
+  const incoming = isGuided(run) ? guideLog(journey, journal) :
+    options?.partyOnly ? journal.filter((e) => e.kind === "catch" || e.kind === "miss") : [];
+  const entries = incoming.flatMap((e) => {
     if (e.kind === "death") return [];
     // Keep the save's battle order and appearance even if the editor's slots differ.
     const team = e.team?.map((m) => ({ ...m, member: memberId(m.member) }));

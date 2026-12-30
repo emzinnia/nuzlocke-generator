@@ -148,18 +148,27 @@ export function trackingPanel(tracker: Tracker) {
       body.append(list);
     }
     if (p.battles.length) body.append(element("div", "tracking-wins", "New wins · " + p.battles.join(" · ")));
+    const places = p.command.entries?.filter((e) => e.kind === "miss" || e.kind === "catch") ?? [];
+    if (places.length) {
+      const summary = element("details", "tracking-battle");
+      summary.open = places.length <= 4;
+      summary.append(element("summary", "", "Encounter updates · " + places.length));
+      for (const e of places)
+        summary.append(element("p", "", e.step + " · " + (e.kind === "miss" ? "Missed" : e.species + " Lv. " + e.level)));
+      body.append(summary);
+    }
     const run = tracker.current()!.run;
     const selection: HTMLSelectElement[] = [];
-    const result = !run.customGame && battlePanel(run, s, label);
-    if (result) body.append(result.root);
+    const result = battlePanel(run, s, label);
+    body.append(result.root);
     const apply = button("", () => {
-      const entry = result ? result.value() : undefined;
+      const entry = result.value();
       const losses = [...decisions.values()].map(({ member, cause, step }) =>
         ({ member, ...(cause && { cause }), ...(!entry && step && { step }) }));
       return api.apply(p.id, losses, entry);
     }, "primary");
     function label() {
-      const battle = result && result.value();
+      const battle = result.value();
       for (const b of selection) b.hidden = !!battle;
       apply.textContent = battle ? (battle.result === "wipe" ? "Record wipe" : "Record battle") + (decisions.size ?
         " & " + decisions.size + (decisions.size === 1 ? " death" : " deaths") : "") :

@@ -1,6 +1,7 @@
 import { ApiError, object } from "../api-input.ts";
+import { areasFor } from "../areas.ts";
 import { isDead } from "../box.ts";
-import { isGuided, journeyFor, validCause, validEntry, withBattleTeam, type Entry } from "../journey.ts";
+import { isGuided, journeyFor, validCause, validEntry, validShape, withBattleTeam, type Entry } from "../journey.ts";
 import { deathFor, locationOf, type Run } from "../run.ts";
 import { applyUpdate, trackingBase, validUpdate, valuesBase, type Update, type UpdateParts } from "../update.ts";
 
@@ -12,7 +13,7 @@ export type Battle = { result: "win" | "loss" | "wipe"; step: string; opponent?:
 function battleResult(run: Run, update: Update, data: unknown) {
   object(data, ["result", "step", "opponent", "note", "team"]);
   const { result, step, opponent, note, team } = data as Battle;
-  if (!isGuided(run) || !["win", "loss", "wipe"].includes(result) || typeof step !== "string" ||
+  if (!["win", "loss", "wipe"].includes(result) || typeof step !== "string" ||
       (team !== undefined && typeof team !== "boolean"))
     throw new ApiError("Choose a result and a battle in this guide.", 422);
   const battle: Entry = {
@@ -20,7 +21,9 @@ function battleResult(run: Run, update: Update, data: unknown) {
     ...(opponent !== undefined && { opponent }), ...(note !== undefined && { note }),
     ...(result === "wipe" && { wipe: true }),
   };
-  if (!validEntry(battle, run)) throw new ApiError("Check the battle, opponent and note.", 422);
+  const extra = opponent && (step === "Run" || areasFor(run).some((a) => !a.hidden && a.name === step));
+  if (!(extra ? validShape(battle) : isGuided(run) && validEntry(battle, run)))
+    throw new ApiError("Check the battle, opponent and note.", 422);
   const group = journeyFor(run).groupOf.get(step) ?? [step];
   const same = (e: Entry) => !opponent && !e.opponent && e.kind === "win" && group.includes(e.step);
   const win = update.entries?.find(same);

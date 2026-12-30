@@ -14,6 +14,7 @@ import { showConflict } from "./conflict-panel.ts";
 import { derived, schemaFor, strictIssue } from "./game-schema.ts";
 import { streamPanel } from "./stream-panel.ts";
 import { streamWindow } from "./stream-window.ts";
+import { eventPanel } from "./tracking/event-panel.ts";
 import { gameProfiles } from "./game-profiles/panel.ts";
 import { gameTracker } from "./tracking/controller.ts";
 import { trackingPanel } from "./tracking/panel.ts";
@@ -557,6 +558,7 @@ session(
     if (!secret) {
       sharePanel(() => view, changes, !hosted, links);
       streamPanel(() => view, style, changes, capture);
+      eventPanel(() => view?.run, window.nuzlocke.v1.command, changes);
       gameProfiles(() => view?.run, window.nuzlocke.v1.create);
       find<HTMLButtonElement>("#share-button").disabled = false;
     }

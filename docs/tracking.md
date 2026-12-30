@@ -64,6 +64,16 @@ A live source can also identify the party when exactly one badge flag turns on b
 
 If a Pokémon faints twice, the source later reports a death, or you heal or reload the game, an already recorded death stays recorded once. Use **Undo** to reverse the entire update. A review made stale by another edit must be refreshed. When reviewing a live party, later transitions wait in order. After 64 waiting changes the connection pauses so you can catch up.
 
+## Log events as you play
+
+Use **Game → Log event** or the button at the bottom of **Run report**. You can record a run by hand, including in a custom game. Each entry and its effects undo together. If someone edits the run while the form is open, refresh before recording.
+
+- **Catch** or **Miss** uses an open encounter area. Choose a method, species and level from the guide. If the dupes clause is on, check the warning for an evolution family you already own. Outside strict mode, choose **Enter manually** to use your own encounter. A catch fills the first free party slot or goes to storage. Add more places in **Areas**.
+- **Battle** saves the party before losses. Choose a guide fight or enter your own opponent. In custom games, choose a visible area or the whole run. Mark only the Pokémon that died, even for a wipe. Use **Death** for losses outside a recorded battle.
+- **Checkpoint** marks a custom milestone earned and can change the level cap in the same step. **Note** records a comment for a location or the whole run.
+
+A live connection can also log a catch or miss that matches a listed custom area. It needs the met location and met level for a catch. A later Pokémon from a place marked missed does not change that result. Games with a pinned route use its encounters, opponents and badge order. Custom games without a guide ignore the base game’s badge flags and use your checkpoints for progress.
+
 ## Run report
 
 Open **Game → Run report** or **Trainer → View report**. The report uses your existing timeline, badges and roster, including manual entries. It updates with each edit and Undo. **Copy summary** puts a short progress update on your clipboard.
@@ -72,6 +82,7 @@ Open **Game → Run report** or **Trainer → View report**. The report uses you
 - **Battles** shows the team from each recorded fight, including who died. Search an opponent and filter to see their attempts, losses or wipes. Attempts count fights in this run. Wipes count only when you mark them.
 - **Deaths** includes losses from the Dead box too. Search a name, encounter location or cause. A Pokémon without a dated journal entry appears after the ordered losses.
 - **Encounters** shows caught, missed and open areas. The catch rate counts only resolved areas. Unvisited routes don’t lower it.
+- **Events** lists the journal newest first, including notes and checkpoints. Filter by event type or search a location, nickname, opponent or cause.
 
 ## Share a game setup
 
