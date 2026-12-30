@@ -7,6 +7,7 @@ import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokem
 import { artFor } from "../appearance.ts";
 import { combatant, standing } from "../red/battle.ts";
 import type { Run } from "../run.ts";
+import { hackData } from "../hacks.ts";
 import { isGuided } from "../journey.ts";
 import names from "../../data/core/pokemon.json" with { type: "json" };
 
@@ -42,6 +43,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
   };
   source.onchange = refresh;
   autocomplete(species, () =>
+    rules.hack ? hackData(rules.hack)!.names.map((value) => ({ value, icon: artFor(value).icon })) :
     Array.from(Generations.get(rules.gen).species, (entry) => {
       const value = catalog.get(entry.id) ?? String(entry.name);
       return { value, icon: artFor(value).icon };

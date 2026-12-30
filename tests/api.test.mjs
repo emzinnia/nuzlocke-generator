@@ -1150,7 +1150,17 @@ test("the next game of a Generationlocke takes the living team along as Champs",
 
 test("ROM hacks run over HTTP like any other game", async (t) => {
   const { client } = await fixture(t);
-  assert.equal((await client.catalog()).games["radical-red"].hack.version, "4.1");
+  const { games } = await client.catalog();
+  assert.equal(games["radical-red"].hack.version, "4.1");
+  assert.equal(games["radical-red"].hack.mode, "Normal");
+  assert.equal(games["radical-red-hardcore"].hack.mode, "Hardcore");
+  assert.equal(games["radical-red"].hack.support.encounters, "partial");
+  for (const strict of [false, true]) {
+    const { run } = await client.create({ game: "radical-red", strict });
+    const roster = await client.roster(run.id);
+    assert.deepEqual(roster.species.find((s) => s.name === "Chillet"), { name: "Chillet", types: ["Ice", "Dragon"] });
+    assert.equal(roster.species.find((s) => s.name === "Azurill").number, 298);
+  }
   const { run } = await client.create({ game: "radical-red-hardcore", starter: "Sprigatito", strict: true });
   const guide = await client.guide(run.id);
   assert.deepEqual([guide.nextBoss, guide.cap], ["Brock", 16]);

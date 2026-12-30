@@ -9,6 +9,7 @@ import {
   hackOf,
   validCustomGame,
   type Game,
+  type Hack,
   type GameChoice,
 } from "./games.ts";
 import { mascots } from "./mascots.ts";
@@ -33,6 +34,42 @@ export function showGame(button: HTMLButtonElement, choice: GameChoice) {
   button.toggleAttribute("data-custom", !!choice.customGame);
   button.dataset.name = name;
   button.replaceChildren(art, name);
+}
+
+// Keep each game one keyboard stop. The status text is visible before a run
+// starts, including on touch screens where there is no hover interaction.
+function showSupport(button: HTMLButtonElement, hack: Hack) {
+  const summary = document.createElement("span");
+  summary.className = "hack-info";
+  const title = document.createElement("span");
+  title.className = "hack-title";
+  title.append(button.dataset.name!);
+  const version = document.createElement("small");
+  version.textContent = "v" + hack.version + " · " + hack.mode;
+  title.append(version);
+  const support = document.createElement("span");
+  support.className = "hack-support";
+  const statuses = [];
+  for (const [key, label] of [
+    ["encounters", "Encounters"], ["timeline", "Timeline"], ["analysis", "Battle analysis"],
+    ["strict", "Strict mode"], ["save", "Save import"],
+  ] as const) {
+    const value = hack.support[key];
+    const status = document.createElement("span");
+    status.dataset.support = value;
+    status.textContent = (value === "yes" ? "✓ " : value === "no" ? "– " : "◐ ") +
+      label + (value === "partial" ? " (partial)" : value === "no" ? " unavailable" : "");
+    support.append(status);
+    statuses.push(label + " " + (value === "no" ? "unavailable" : value === "yes" ? "supported" : "partial"));
+  }
+  const note = document.createElement("span");
+  note.textContent = hack.notes;
+  note.className = "hack-notes";
+  summary.append(title, support, note);
+  button.classList.add("hack-option");
+  button.ariaLabel = button.dataset.name!;
+  button.ariaDescription = [version.textContent, ...statuses, hack.notes].join(". ");
+  button.replaceChildren(button.firstElementChild!, summary);
 }
 
 export function customGameEditor() {
@@ -148,7 +185,9 @@ export function gamePicker(
       const { region, sprite, name } = games[choice.game];
       const gen = genOf(choice);
       if (generation.value && gen !== Number(generation.value)) return false;
-      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen, ...(hackFor(choice) ? ["ROM hack"] : [])].some(
+      const hack = hackFor(choice);
+      return [choice.game, name, gameName(choice), region, sprite, genName(gen), "Gen " + gen,
+        ...(hack ? ["ROM hack", hack.by, hack.mode, hack.base, name + " " + hack.mode, name + " " + hack.version] : [])].some(
         (value) => searchKey(value).includes(query),
       );
     });
@@ -180,13 +219,12 @@ export function gamePicker(
       }
       const button = document.createElement("button");
       showGame(button, choice);
-      if (alphabetical || choice.customGame || hack) {
+      if (hack) showSupport(button, hack);
+      else if (alphabetical || choice.customGame) {
         const label = document.createElement("small");
         label.textContent = choice.customGame
           ? games[choice.game].name + " · " + rosterName(gen)
-          : hack
-            ? (alphabetical ? "ROM hack · v" : "v") + hack.version
-            : genName(gen);
+          : genName(gen);
         button.append(label);
         button.ariaLabel = gameName(choice);
       }

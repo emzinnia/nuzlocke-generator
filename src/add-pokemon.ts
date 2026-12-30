@@ -2,12 +2,13 @@ import { askCatch, catchPrompt, type CatchProfile } from "./catch-dialog.ts";
 import { dexLimits, genName } from "./games.ts";
 import { availableEvolutions, schemaFor } from "./game-schema.ts";
 import names from "../data/core/pokemon.json" with { type: "json" };
-import art from "virtual:roster-art";
+import { artFor } from "./appearance.ts";
+import { dexIndex, rosterNames } from "./dex.ts";
 import type { Run, Member } from "./run.ts";
 import { openPartySlot, searchKey, validName } from "./utils/pokemon.ts";
 import { maxRoster } from "./library.ts";
 
-const species = names.map((name, i) => ({ name, key: searchKey(name), number: i + 1 }));
+type Choice = { name: string; key: string; number?: number };
 
 function evolutionMenu(evolve: (species: string) => void) {
   const button = document.querySelector<HTMLButtonElement>("#evolve")!;
@@ -83,7 +84,7 @@ function evolutionMenu(evolve: (species: string) => void) {
         row.autofocus = index === 0;
         const icon = new Image();
         icon.alt = "";
-        icon.src = art[name].icon;
+        icon.src = artFor(name).icon;
         row.append(icon, name);
         row.onclick = () => {
           dismiss();
@@ -109,7 +110,8 @@ export function addPokemon(
   const scope = dialog.querySelector<HTMLElement>("#roster-scope")!;
   const includeAll = scope.querySelector("input")!;
   const results = dialog.querySelector<HTMLElement>("#pokemon-results")!;
-  let matches = species;
+  let species: Choice[] = [];
+  let matches: Choice[] = [];
   let runId = "";
   let gameVersion = "";
 
@@ -137,10 +139,10 @@ export function addPokemon(
       const button = document.createElement("button");
       button.ariaLabel = name;
       const image = new Image();
-      image.src = art[name].icon;
+      image.src = artFor(name).icon;
       image.alt = "";
       const label = document.createElement("small");
-      label.textContent = "#" + String(number).padStart(3, "0");
+      label.textContent = number ? "#" + String(number).padStart(3, "0") : "";
       button.append(image, name, label);
       button.onclick = () => choose(name);
       batch.append(button);
@@ -155,14 +157,13 @@ export function addPokemon(
       : species.filter((entry) => entry.key.includes(key));
     if (!key && search.value.trim()) matches = [];
     const schema = schemaFor(current());
-    if (schema) matches = matches.filter((m) => schema.species.includes(m.name));
     const gen = current().customGame?.gen;
-    if (gen && !includeAll.checked) matches = matches.filter((m) => m.number <= dexLimits[gen - 1]);
+    if (gen && !includeAll.checked) matches = matches.filter((m) => !m.number || m.number <= dexLimits[gen - 1]);
     const name = search.value.trim();
     custom.hidden =
       !!schema ||
       !validName(name) ||
-      names.some((n) => n.toLowerCase() === name.toLowerCase()) ||
+      species.some((entry) => entry.key === key) ||
       /^#?\d+$/.test(name);
     custom.textContent = "Add custom Pokémon “" + name + "”";
     results.replaceChildren();
@@ -219,7 +220,8 @@ export function addPokemon(
     runId = run.id;
     gameVersion = run.gameVersion;
     const gen = run.customGame?.gen;
-    scope.hidden = !gen || dexLimits[gen - 1] >= species.length;
+    species = rosterNames(run.game, schemaFor(run)).map((name) => ({ name, key: searchKey(name), number: dexIndex(name, run.game) }));
+    scope.hidden = !gen || dexLimits[gen - 1] >= names.length;
     includeAll.checked = false;
     if (gen) scope.querySelector("span")!.textContent = "Include Pokémon after " + genName(gen);
     destinations(run);

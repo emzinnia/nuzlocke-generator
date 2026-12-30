@@ -27,7 +27,7 @@ export function battleRules(game: Game, gen: Gen = games[game].gen) {
     za: game === "legends-za" && gen === 9,
     group: games[game].gen === gen ? groups[game] : defaults[gen],
     // Kept to a name, so rules stay plain data.
-    engine: (games[game].gen === gen ? (hackOf(game)?.id ?? "standard") : "standard") as EngineName,
+    engine: (games[game].gen === gen ? (hackOf(game)?.engine ?? "standard") : "standard") as EngineName,
     ...(games[game].gen === gen && hackOf(game) && { hack: game }),
   };
 }

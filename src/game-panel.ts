@@ -2,7 +2,7 @@ import { schemaFor, supportsStrict } from "./game-schema.ts";
 import { trainerPanel } from "./trainer-panel.ts";
 import { statsPanel } from "./stats-panel.ts";
 import { ruleList } from "./custom-rules.ts";
-import { games, genName, rosterName } from "./games.ts";
+import { games, genName, rosterName, hackOf } from "./games.ts";
 import {
   classicRules,
   ruleLabels,
@@ -258,9 +258,10 @@ export function gamePanel(client: () => Client) {
     }
     if (updated) showRules(run);
     const { name, gen, region } = games[run.game];
+    const hack = hackOf(run.game);
     summary.textContent = run.customGame
       ? name + " · " + rosterName(run.customGame.gen) + " roster"
-      : region + " · " + genName(gen);
+      : [region, genName(gen), hack && "v" + hack.version + " by " + hack.by].filter(Boolean).join(" · ");
     edit.textContent = run.customGame ? "Edit custom game" : "+ Custom game";
   }
   return { show, roster: () => activate(tabs[0]) };

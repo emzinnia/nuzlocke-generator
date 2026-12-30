@@ -32,7 +32,7 @@ test("new run filters and sorts all nine generations and preserves a draft on ga
   await search.fill("Charizard");
   await p.getByRole("button", { name: "Clear filters" }).click();
   await search.fill("Charizard");
-  assert.deepEqual(await list.locator("button").allTextContents(), ["FireRed", "Red", "Radical Redv4.1", "Radical Red Hardcorev4.1"]);
+  assert.deepEqual(await list.locator("button").evaluateAll((buttons) => buttons.map((b) => b.dataset.name)), ["FireRed", "Red", "Radical Red", "Radical Red Hardcore"]);
   await p.locator("#game-sort").selectOption("name");
   assert.equal(await list.locator("button").first().getAttribute("data-game"), "firered");
   await search.fill("Pokémon Fire Red");
@@ -263,4 +263,35 @@ test("ruleset packages preview, cancel, apply and retain edited clauses offline"
   assert.equal(await p.locator("#package-clauses input").count(), 0);
   assert.ok(!await gift.isChecked());
   assert.equal(await p.locator("#custom-rules input").count(),1);
+});
+
+test("ROM hack coverage and unnumbered catches follow the game in both editing modes", async (t) => {
+  const p = await (await fixture(t, { quickCatch: true })).page();
+  await p.setViewportSize({ width: 320, height: 720 });
+  await p.locator("#game-version").click();
+  await p.locator("#game-search").fill("soupercell");
+  const entry = p.locator('#game-results [data-game="radical-red"]');
+  assert.equal(await entry.locator("[data-support]").count(), 5);
+  assert.match(await entry.innerText(), /Encounters \(partial\)/);
+  assert.match(await entry.innerText(), /v4.1 · Normal/);
+  assert.ok(await entry.evaluate((e) => e.scrollWidth <= e.clientWidth));
+  await entry.click();
+  await synced(p);
+  for (const strict of [false, true]) {
+    if (strict) {
+      await p.locator("#game-tab").click();
+      await p.locator("#strict-option input").check();
+      await synced(p);
+      await p.getByRole("tab", { name: "Pokémon", exact: true }).click();
+    }
+    const species = await p.evaluate(() => window.nuzlocke.v1.roster().species);
+    assert.equal(species.filter((s) => s.name === "Chillet").length, 1);
+    await p.locator("#add-pokemon").click();
+    await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Chillet");
+    const choice = p.locator("#pokemon-results button");
+    assert.equal(await choice.innerText(), "Chillet");
+    await choice.click();
+    await synced(p);
+    assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1).species), "Chillet");
+  }
 });

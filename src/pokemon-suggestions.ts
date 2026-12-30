@@ -2,9 +2,9 @@ import { checkpointsFor } from "./checkpoints.ts";
 import { readMoveTypes, readTypes } from "./custom-types.ts";
 import { memberAbilities, schemaFor, schemaMoves } from "./game-schema.ts";
 import { moveID, moveName } from "./move-catalog.ts";
-import { movesIn } from "./hacks.ts";
+import { hackData, movesIn } from "./hacks.ts";
 import { moveList } from "./moves.ts";
-import { dexNumber } from "./dex.ts";
+import { dexNumber, rosterNames } from "./dex.ts";
 import names from "../data/core/pokemon.json";
 import forms from "../data/core/forms.json";
 import movesByType from "../data/core/moves.json";
@@ -98,6 +98,14 @@ function recentDates() {
 const awards = (run: Run) => [...new Set([...Object.values(journeyFor(run.game).badges).map(awardName), ...checkpointsFor(run).map((c) => c.name)])];
 export function pokemonChoices(key: Field, run: Run, current: Member, partner?: Run): Suggestion[] {
   const schema = schemaFor(run);
+  const hack = hackData(run.game);
+  if (hack && (key === "species" || key === "tradedFor")) {
+    const entries: Suggestion[] = rosterNames(run.game, schema).map((value) => {
+      const hint = dexNumber(value, run.game);
+      return { value, hint, alias: hint.slice(1), icon: artFor(value).icon };
+    });
+    return schema ? entries : [...entries, ...run.members.map((m) => m.species)];
+  }
   if (schema) {
     if (key === "species" || key === "tradedFor")
       return species.filter((s) => schema.species.includes(s.value));
@@ -154,6 +162,9 @@ export function pokemonChoices(key: Field, run: Run, current: Member, partner?: 
   if (key === "level" || key === "slot") return [];
   const preferred: Suggestion[] = [];
   const region = games[run.game].region;
+  if (hack && key === "met") preferred.push(...Object.keys(journeyFor(run.game).encounters).filter((s) => s !== "Starter"));
+  if (hack && key === "ability") preferred.push(...hack.abilityChoices(current.species, current.details?.form));
+  if (hack && key === "item") preferred.push(...hack.items);
   if (key === "met") preferred.push(...areas.filter((a) => a.hint === region));
   if (key === "origin") preferred.push(gameName(run));
   if (key === "status") preferred.push(...run.boxes.map((b) => b.name));
@@ -166,6 +177,7 @@ export function pokemonChoices(key: Field, run: Run, current: Member, partner?: 
   if (key.endsWith(" EV")) preferred.push("0", "4", "252");
   if (key === "friendship") preferred.push("0", "70", "220", "255");
   if (key === "form") {
+    if (hack) preferred.push(...hack.forms(current.species));
     const art = artFor(current.species);
     preferred.push(
       ...Object.entries(forms)

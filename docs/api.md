@@ -110,7 +110,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /docs | This document in Markdown |
 | GET /client.js | Standalone JavaScript client |
 | GET /type-chart?gen=9 | What each type does to each other type in a generation, as `{gen, types, factors}`. A row of `factors` is an attacking type. The browser API’s `typeChart(gen?)` starts from the run’s own generation. |
-| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
+| GET /catalog | Game IDs, with a `hack` of `{base, version, by, id, mode, support, notes, engine?}` on [ROM hacks](rom-hacks.md), starter choices, trainer and Pokémon fields, flags, rules and packages, box styles, theme presets, [timeline options](#timeline-style), type colors, species and evolutions |
 | GET /runs | Array of summaries including `id`, `revision` and `deleted`. Filter Trash on the client. |
 | POST /runs | Create and return a run. Optional `title`, `game` (default `red`), `partySize` (1–30, default 6), `starter` (species name), `starterProfile`, `customGame`, `strict`, `trainer` and `rules`. Matches editor defaults. Red starts empty or with its starter. Pass `guided: true` to start any other built-in game the same way, using a name from `catalog.gameStarters`. That is what the editor does, and it is implied for a starter outside `catalog.starters.other`. Without it, other games use the six demo members. Custom games start empty and reject `guided`. |
 | POST /import/game | Send a save from Red to White 2 as `application/octet-stream`. Creates nothing. [Options and result](#game-saves). |
@@ -121,7 +121,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id | Complete server snapshot, including members, boxes, activity, optional trainer, rules, custom game and journal. ID `red` is the original demo. |
 | GET /runs/:id/export | Current portable `.nuz` bytes. No sync metadata or browser themes. |
 | GET /runs/:id/history?after=0 | Up to 100 edits in ascending revision order with IDs, action and applicable member, field or reference. Poll using the last revision, then fetch the run. Revisions can have gaps. |
-| GET /runs/:id/roster | Generation-specific type and move names. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
+| GET /runs/:id/roster | Game-specific species, types and moves. A species can have a game-local `number` or none. Includes newer and custom-compatible choices by default. [Strict mode](#strict-mode) adds a game schema and narrows choices. |
 | GET /runs/:id/areas | [Encounter areas](#areas) in route order, with [local trainers](#area-trainers) and what the run did in each. |
 | GET /runs/:id/custom-types | [The run’s own types and moves](#custom-types). `customTypes` in both clients. |
 | GET /runs/:id/checkpoints | [Badges and the run's own checkpoints](#checkpoints), with which are earned. |
@@ -953,6 +953,16 @@ Example for a guided catch after reading the run and the guide.
 ```json
 {"revision":7,"action":"log","entry":{"kind":"catch","step":"Route 1","method":"Grass","species":"Pidgey","level":3}}
 ```
+
+## ROM hack coverage
+
+```js
+const { games } = await client.catalog();
+const { mode, version, support, notes } = games["radical-red"].hack;
+console.log(mode, version, support.save, notes);
+```
+
+In the editor use `window.nuzlocke.v1.catalog()`. Each game key identifies a fixed mode and version. The shared `hack.id` identifies their Pokémon data. The fields `encounters`, `timeline`, `strict`, `analysis` and `save` under `support` use `"yes"`, `"partial"` or `"no"`. Read `notes` for limitations. Save support refers to reading the game's own files. All editor runs can still be exported. Use the run's roster in both free and Strict modes to find hack-exclusive Pokémon. The global catalog retains National Dex numbers.
 
 ## Strict mode
 

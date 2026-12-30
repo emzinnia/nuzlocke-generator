@@ -10,6 +10,7 @@ type Party = [species: string, level: number][];
 // "tracks" are stories that run side by side. Paths hold positions in the list of steps.
 export type Fork = { kind: "any" | "either" | "tracks"; names?: string[]; paths: number[][] };
 type Source = {
+  localTrainers?: Record<string, (string | [name: string, party: Party, starter?: string])[]>;
   caps?: Record<string, number>;
   forks: Fork[];
   optional: number[];
@@ -52,6 +53,7 @@ function load(game: Game) {
   const steps = groups.flat();
   return {
     encounters,
+    localTrainers: source.localTrainers,
     trades: tradesFor(game),
     fights: source.fights,
     caps: source.caps ?? {},

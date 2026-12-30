@@ -1,10 +1,32 @@
-import species from "../data/core/pokemon.json" with { type: "json" };
+import national from "../data/core/pokemon.json" with { type: "json" };
 import { searchKey } from "./utils/pokemon.ts";
+import type { Game } from "./games.ts";
+import { hackData } from "./hacks.ts";
 
-const numbers = new Map(species.map((name, index) => [searchKey(name), index + 1]));
+const numbers = new Map(national.map((name, index) => [searchKey(name), index + 1]));
 
-// The catalog is in National Dex order. Never use an old save's editable number.
-export function dexNumber(name: string) {
-  const number = numbers.get(searchKey(name));
+// Leave unnumbered species blank. A local number must never select another
+// Pokémon's National Dex artwork, nor overwrite the user's saved fields.
+export function dexIndex(name: string, game?: Game) {
+  const dex = (game && hackData(game)?.dex) ?? numbers;
+  return dex.get(searchKey(name));
+}
+export function dexNumber(name: string, game?: Game) {
+  const number = dexIndex(name, game);
   return number ? "#" + String(number).padStart(3, "0") : "";
+}
+
+// The selected game supplies the known names. Strict mode limits editing,
+// while free editing adds the other species in the shared catalog.
+const lists = new Map<Game, string[]>();
+export function rosterNames(game: Game, schema?: { species: string[] }) {
+  if (schema) return schema.species;
+  const hack = hackData(game);
+  if (!hack) return national;
+  let list = lists.get(game);
+  if (!list) {
+    list = [...new Set(hack.dex ? [...hack.names, ...national] : [...national, ...hack.names])];
+    lists.set(game, list);
+  }
+  return list;
 }

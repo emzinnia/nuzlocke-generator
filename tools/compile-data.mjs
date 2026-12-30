@@ -286,6 +286,7 @@ for (const { games: titles, badges, league, steps: listed, forks = [], optional 
     if (caps) assert.deepEqual(Object.keys(caps), Object.keys(fights), `${game}: caps don't match its trainers`);
     steps[game] = {
       ...(caps && { caps: Object.fromEntries(Object.entries(caps).filter(([name, cap]) => cap !== peak(name))) }),
+      ...(hackOf(game) && { localTrainers: read(`games/${game}/area-trainers`) }),
       steps: order.map((group) => (group.length > 1 ? group : group[0])),
       badges: earned.map(([[name], badge]) => [name, badge]),
       bosses: bosses.map(([name]) => name),

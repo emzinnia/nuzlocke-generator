@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.154",
+    notes: [
+      "See which features a ROM hack supports before you start. Search by author, version or difficulty and check what’s missing in each mode.",
+      "Hack-exclusive Pokémon like Chillet now appear in Add Pokémon and roster suggestions with Strict mode on or off.",
+    ],
+  },
+  {
     version: "2.0.0-beta.153",
     notes: [
       "Timelines now fit more of your run on screen. In Style, choose Timeline to try Trail, List or Cards, change spacing and colors, or pick which details to show.",

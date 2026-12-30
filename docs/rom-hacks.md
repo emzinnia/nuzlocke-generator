@@ -1,6 +1,8 @@
 # ROM hacks
 
-A hack is a built-in game with its own data and, if its battles differ, its own damage calculator. It gets everything other games have: guided timeline, route, level caps, battle plan, Strict mode and both APIs.
+Choose **ROM hacks** in the game list or search for a hack, mode or author. Check its support for encounters, the timeline, battle analysis, Strict mode and game save import before you start. Partial coverage is marked on the game. A run keeps the exact mode and version you picked. Copies, collaborators and offline exports use the same game key.
+
+The hack’s Pokémon and forms appear in Add Pokémon and the roster API even with Strict mode off. A local Pokédex number belongs only to that hack. A Pokémon without a number, such as Chillet, leaves it blank.
 
 ## Supported
 
@@ -31,15 +33,15 @@ Trade requests for both modes come from [Nuzlocke Atlas’s Radical Red 4.1 trad
 
 ## Adding a hack
 
-1. Add an entry to `src/games.ts` with a `hack` field. Modes with different teams or caps are separate games that share a hack `id`. IDs are permanent once a run uses them.
+1. Add an entry to `src/rom-hacks.ts` with a `hack` field. Modes with different teams or caps are separate games that share a hack `id`. IDs are permanent once a run uses them.
 2. Write an importer like `tools/radical-red.mjs`. Read downloads as data and never run them. It writes:
    - `data/games/<game>/encounters.json` and `trainers.json`, as for any game. For each Trade encounter, add the matching request to [`data/trades.json`](../data/README.md).
-   - `area-trainers.json` maps encounter areas to lists of guided fight keys or `[trainer name, [[species, level], …]]` rows. Register the tables in `src/area-trainers.ts`.
+   - `area-trainers.json` maps encounter areas to lists of guided fight keys or `[trainer name, [[species, level], …]]` rows. The compiler includes the table with the corresponding game.
    - `sets.json`, one row per Pokémon: `[moves, ability, item, battle forme, nature, IVs, EVs]`, leaving off empty ends.
    - `caps.json`, the level cap at each fight, if the hack sets its own.
    - `data/hacks/<id>.json`, with its moves, items and Pokémon. Forms are named `Vulpix (Alolan)`.
 3. Add the step order to `data/journeys.json` and the game to `src/compatibility.ts`.
-4. If its battles differ, bundle its calculator with `tools/bundle-calc.mjs` and add a loader in `src/battle/engine.ts`. Check its license, and read what it does before including it.
+4. If its battles differ, bundle its calculator with `tools/bundle-calc.mjs` and register the loader in `src/battle/engine.ts` and the `engine` field in `src/rom-hacks.ts`. Check its license, and read what it does before including it.
 5. Run `npm run data:compile` and add the hack to `tests/hacks.test.mjs`.
 
 Use full names for moves, abilities and items. Games often shorten them, and a calculator ignores a name it doesn't know.

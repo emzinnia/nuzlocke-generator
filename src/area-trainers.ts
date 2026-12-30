@@ -1,7 +1,5 @@
 import tables from "../data/generated/area-trainers.json" with { type: "json" };
 import locations from "../data/generated/fight-areas.json" with { type: "json" };
-import radicalRed from "../data/games/radical-red/area-trainers.json" with { type: "json" };
-import hardcore from "../data/games/radical-red-hardcore/area-trainers.json" with { type: "json" };
 import type { Game } from "./games.ts";
 import { choose, defaultVariant, journeyFor, teamAt, variants } from "./journey.ts";
 
@@ -16,13 +14,13 @@ const loaded = new Map<Game, Tables>();
 
 // Campaign battles stay separate from the area's catch and from a manually logged side fight.
 function forGame(game: Game) {
-  if (game === "radical-red") return radicalRed as unknown as Tables;
-  if (game === "radical-red-hardcore") return hardcore as unknown as Tables;
+  const local = journeyFor(game).localTrainers;
+  if (local) return local;
   const result: Tables = {};
   for (const group of shared)
     if (group.games.includes(game))
       for (const [area, rows] of Object.entries(group.areas)) result[area] = rows;
-  for (const [area, steps] of Object.entries(locations[game])) {
+  for (const [area, steps] of Object.entries((locations as Record<string, Record<string, string[]>>)[game] ?? {})) {
     const ordinary = result[area] ?? [];
     // Orre lists some of the same opponents in both sources. Keep their guide
     // variants and rematches together, using the team's existing step key.

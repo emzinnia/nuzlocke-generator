@@ -1,3 +1,6 @@
+import { romHacks, type Hack } from "./rom-hacks.ts";
+export type { Hack } from "./rom-hacks.ts";
+
 // Keys are stable IDs in the edit log and portable saves.
 export const games = {
   red: { name: "Red", gen: 1, region: "Kanto", sprite: "charizard", color: "#c72d39" },
@@ -107,26 +110,9 @@ export const games = {
     sprite: "zygarde",
     color: "#95de59",
   },
-  "radical-red": {
-    name: "Radical Red",
-    gen: 9,
-    region: "Kanto",
-    sprite: "charizard",
-    color: "#d0212f",
-    hack: { base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red" },
-  },
-  "radical-red-hardcore": {
-    name: "Radical Red Hardcore",
-    gen: 9,
-    region: "Kanto",
-    sprite: "charizard",
-    color: "#7d1620",
-    hack: { base: "FireRed", version: "4.1", by: "soupercell", id: "radical-red" },
-  },
+  ...romHacks,
 } as const;
 
-// A ROM hack with its own Pokémon, moves and calculator. Modes of one hack share an ID.
-export type Hack = { base: string; version: string; by: string; id: "radical-red" };
 export function hackOf(game: Game): Hack | undefined {
   const entry = games[game];
   return "hack" in entry ? entry.hack : undefined;

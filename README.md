@@ -38,7 +38,7 @@ Type in **Add a rule** and press Enter or paste several lines. Each nonblank lin
 
 ### Strict mode
 
-Check **Game → Strict mode** in any built-in game to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Custom games and ROM hacks keep all editing options.
+Check **Game → Strict mode** in any built-in game to see only what that game has. This setting belongs to the run. It starts off, syncs with collaborators and turns off when you change games. Built-in ROM hacks list their coverage in the game picker. Custom games keep all editing options.
 
 Pick any species in the game’s data, including those you can only get by trading. **Battle** suggests up to four distinct moves from level-up lists, TMs, HMs, tutors, eggs and earlier evolutions, plus moves only in-game gifts and Shadow Pokémon know. Regional and other forms use their own lists, so set the **Form** first. Abilities follow the species and generation. **Stats** uses the game’s own limits: DVs and stat experience in Gens I–II, AVs in Let’s Go, effort levels in Legends: Arceus, and IVs and EVs (up to 510 in total) elsewhere. In Gens I–II, HP DV follows the other four. **Met** offers the game’s locations, encounter methods and balls. Fields a game lacks are hidden, such as held items in Let’s Go.
 

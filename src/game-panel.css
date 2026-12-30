@@ -247,6 +247,37 @@
 .game-choice .mascot {
   flex: none;
 }
+#game-results .hack-option {
+  grid-column: 1 / -1;
+  padding-block: 10px;
+  align-items: start;
+}
+.hack-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.hack-title,
+.hack-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 11px;
+}
+.hack-support, .hack-notes {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.hack-notes {
+  font-weight: 400;
+}
+.hack-option:not([aria-current]) :is(.hack-notes, [data-support=no]) {
+  color: var(--muted);
+}
+.hack-option:not([aria-current]) [data-support=yes]::first-letter {
+  color: var(--success);
+}
 #game-results button[data-custom] {
   grid-column: 1 / -1;
 }

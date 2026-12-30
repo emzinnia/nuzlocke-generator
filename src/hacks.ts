@@ -13,16 +13,26 @@ type Source = {
   details: [type: string, pp: number, accuracy: number][];
   items: string[];
   species: Record<string, Row>;
+  // A local Dex is independent of the National Dex. Omit it for national numbering.
+  numbers?: Record<string, number>;
 };
 const texts: Record<Hack["id"], string> = data;
 function load(id: Hack["id"]) {
-  const { moves, details, items, species }: Source = JSON.parse(texts[id]);
+  const { moves, details, items, species, numbers: dex }: Source = JSON.parse(texts[id]);
   const rows = new Map(Object.entries(species).map(([key, row]) => [searchKey(key), row]));
   const byMove = new Map(moves.map((name, i) => [moveID(name), details[i]]));
   const numbers = (text: string) => (text ? text.split(" ").map(Number) : []);
   const find = (name: string, form?: string) =>
     (form && rows.get(searchKey(name) + searchKey(form))) || rows.get(searchKey(name));
+  const forms = new Map<string, string[]>();
+  for (const key of Object.keys(species)) {
+    const [, name, form] = key.match(/^(.+) \(([^()]+)\)$/) ?? [];
+    if (form) forms.set(name, [...(forms.get(name) ?? []), form]);
+  }
   return {
+    dex: dex && new Map(Object.entries(dex).map(([name, n]) => [searchKey(name), n])),
+    names: Object.keys(species).filter((key) => !key.endsWith(")")),
+    forms: (name: string) => forms.get(name) ?? [],
     items,
     moves: moves.map((value, i) => ({ value, hint: details[i][0] })),
     // Every move each Pokémon can have, with those from earlier stages.
@@ -33,6 +43,7 @@ function load(id: Hack["id"]) {
           return [key, numbers(gaps).map((gap) => moves[(at += gap)])];
         }),
       ),
+    abilityChoices: (name: string, form?: string) => find(name, form)?.[2] ?? [],
     abilities: () => new Map(Object.entries(species).map(([key, row]) => [key, row[2]])),
     types: (name: string, form?: string) => find(name, form)?.[3],
     move: (name: string) => byMove.get(moveID(name)),

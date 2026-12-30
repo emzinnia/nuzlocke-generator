@@ -28,8 +28,8 @@ import { customTypes } from "./custom-types.ts";
 import { QueryError, searchRoster } from "./search.ts";
 import species from "../data/core/pokemon.json" with { type: "json" };
 import { movesIn, typesIn } from "./hacks.ts";
+import { dexIndex, rosterNames } from "./dex.ts";
 
-const numbers = new Map(species.map((name, i) => [name, i + 1]));
 export function catalog() {
   const { number: _, ...details } = labels;
   return {
@@ -105,9 +105,9 @@ export function roster(run: Run) {
     gen,
     partySize: partyLimit(run),
     ...(schema && { schema }),
-    species: (schema?.species ?? species).map((name) => ({
+    species: rosterNames(run.game, schema).map((name) => ({
       name,
-      number: numbers.get(name)!,
+      number: dexIndex(name, run.game),
       types: typesIn(run.game, name, gen),
     })),
     moves: schema ? schemaMoves(schema) : movesIn(run.game, gen),
