@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.189",
+    notes: [
+      "In Randomize → Options → Rules, drag the two handles to choose how many extra rules to roll. Set both to the same number for a fixed count.",
+      "Try 15 new challenges, from one throw per encounter to predicting who lands the last hit on each boss. Find all 24 extra rules grouped by how they change your run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.188",
     notes: [
       "Choose Randomize when you start a Nuzlocke to roll a game and a set of rules. Reroll either one or both before you create the run.",

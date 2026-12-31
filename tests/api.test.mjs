@@ -1605,7 +1605,7 @@ test("randomize previews a valid create request without writing or rerolling on 
   for (const bad of [
     { games: [] }, { games: ["yellow", "yellow"] }, { games: ["unknown"] }, { games: "red" },
     { games: ["red"], always: ["shiny"] }, { count: -1 }, { count: 1.5 }, { count: "3" },
-    { count: 10 }, { count: 9, never: ["dupes"] }, { count: 0, always: ["dupes"] },
+    { count: 25 }, { count: 24, never: ["dupes"] }, { count: 0, always: ["dupes"] },
     { always: ["dupes"], never: ["dupes"] }, { never: ["caps", "caps"] }, { always: null },
     { never: ["faint"] }, { always: ["dupeChamps"] }, { always: ["toString"] },
     { reroll: "game" }, { reroll: "trainer" }, { previous: { game: "red", extras: ["shiny", "caps", "set"] } },
@@ -1622,6 +1622,29 @@ test("randomize previews a valid create request without writing or rerolling on 
   const edit = { action: "rules", rules: { ...preview.rules, notes: "" } };
   await client.command(run, edit);
   await assert.rejects(client.command(run, edit), (error) => error.status === 409);
+});
+
+test("randomize accepts inclusive ranges, validates previous counts and keeps fixed-count clients working", async (t) => {
+  const { client, post } = await fixture(t);
+  const { randomizer } = await client.catalog();
+  assert.deepEqual(randomizer.range, { min: 2, max: 5 });
+  assert.equal(randomizer.defaults.count, 3);
+  assert.ok(randomizer.groups["Boss fights"].includes("callTheShot"));
+  const options = { games: ["emerald"], min: 1, max: 4, always: ["oneBall"], never: ["set"] };
+  const { roll, setup } = await client.randomize(options);
+  assert.ok(roll.extras.length >= 1 && roll.extras.length <= 4);
+  assert.ok(!roll.extras.includes("set"));
+  assert.ok(setup.rules.notes.includes(randomizer.extras.oneBall));
+  const next = await client.randomize({ ...options, previous: roll, reroll: "rules" });
+  assert.notDeepEqual(next.roll.extras, roll.extras);
+  const exact = { games: ["emerald"], always: ["shopping", "oneBall"] };
+  assert.deepEqual(await client.randomize({ ...exact, count: 2 }), await client.randomize({ ...exact, min: 2, max: 2 }));
+  for (const bad of [
+    { min: 1 }, { max: 2 }, { min: 3, max: 2 }, { min: -1, max: 1 }, { min: 0, max: 25 },
+    { min: "1", max: 2 }, { min: null, max: 2 }, { min: 1, max: 2.5 }, { count: 3, min: 1, max: 4 },
+    { ...options, min: 0 }, { ...options, max: 24 }, { min: 0, max: 0, previous: roll },
+    { min: 5, max: 6, previous: roll }, { games: ["red"], min: 23, max: 24 },
+  ]) await post("/randomize", bad, 422);
 });
 
 test("rules can be reworded and reset over HTTP", async (t) => {

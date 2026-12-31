@@ -977,7 +977,7 @@
         </div>
         <div id="rolled-rules" hidden>
           <div>
-            <h3>Rules</h3>
+            <h3>Rules <span id="rolled-count"></span></h3>
             <button type="button" class="shuffle" id="reroll-rules">Reroll rules</button>
           </div>
           <ul aria-live="polite" aria-atomic="true"></ul>
@@ -1165,8 +1165,20 @@
         <div id="roll-choices"></div>
       </div>
       <div id="roll-rules" hidden>
-        <label>Extra rules<select id="roll-count"></select></label>
-        <p>The first encounter and fainting rules stay on. Each rule marked Always takes one of the extra slots.</p>
+        <div id="roll-count" role="group" aria-labelledby="roll-count-label">
+          <div class="roll-bounds">
+            <strong id="roll-count-label">Extra rules</strong>
+            <label>Min<input type="number" id="roll-min-value" inputmode="numeric" /></label>
+            <label>Max<input type="number" id="roll-max-value" inputmode="numeric" /></label>
+          </div>
+          <div id="roll-range">
+            <div class="roll-track"></div>
+            <input type="range" id="roll-min" aria-label="Minimum extra rules" />
+            <input type="range" id="roll-max" aria-label="Maximum extra rules" />
+          </div>
+          <div class="roll-scale" aria-hidden="true"></div>
+          <p><strong id="roll-total" aria-live="polite"></strong> with first encounter and fainting. Rules marked Always count toward the range.</p>
+        </div>
         <div id="roll-extras"></div>
       </div>
       <p role="status" id="roll-status"></p>

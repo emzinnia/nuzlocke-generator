@@ -29,7 +29,7 @@ Pass the latest returned run to each `command(run, input, key?)`. The client sup
 const { games, randomizer } = await api.catalog();
 const options = {
   games: randomizer.defaults.games.filter(id => games[id].region === "Johto"),
-  count: 3, always: ["dupes"], never: ["items"],
+  min: 2, max: 5, always: ["dupes", "oneBall"], never: ["items"],
 };
 const first = await api.randomize(options);
 const { roll, setup } = await api.randomize({ ...options, previous: first.roll, reroll: "rules" });
@@ -42,12 +42,17 @@ The response is `{roll: {game, extras}, setup: {game, guided: true, rules}}`. Us
 | Optional field | Meaning |
 | --- | --- |
 | `games` | Nonempty array of distinct catalog game IDs. Defaults to all built-in games except ROM hacks. Include a hack by ID or pass one game to fix it. |
-| `count` | Number of extras, including required ones. Integer from 0 to 9, default 3. The two core rules `first` and `faint` are separate. |
+| `min`, `max` | Supply both for a range of extra rules, including required ones. Both limits are inclusive integers from 0 to 24. The editor starts at 2–5. Equal limits give an exact count. |
+| `count` | Exact number of extras. Omit `min` and `max` when using this field. Existing API calls with no count or range still draw three extras. |
 | `always`, `never` | Disjoint arrays of unique extra IDs to require or exclude. Both default to empty. |
 | `previous` | A prior `roll` that fits these options. Avoids an immediate repeat when alternatives exist. |
-| `reroll` | `"both"` by default. With `previous`, choose `"game"` to keep the rules or `"rules"` to keep the game. A fixed choice stays unchanged. |
+| `reroll` | `"both"` by default. With `previous`, choose `"game"` to keep the exact set of rules or `"rules"` to keep the game and draw a new count and set. A fixed choice stays unchanged. |
 
-`catalog().randomizer` provides `defaults`, `core`, `extras` (ID to label) and `unavailable` (extra ID to excluded game IDs). The draw picks uniformly among compatible games, then draws without replacement. The IDs `nicknames`, `dupes`, `shiny`, `caps`, `set` and `items` use `rules.enabled`. The house rules `uniqueTypes`, `noLegendaries` and `noMedicine` go in `rules.notes`, one per line. An unknown field or malformed object returns 400. Invalid IDs, duplicates, inconsistent counts, an invalid reroll or a pool without a compatible game return 422.
+`catalog().randomizer` provides `defaults` (fixed-count API options), `range` (the editor’s starting `{ min, max }`), `core`, `extras` (ID to label), `groups` (heading to extra IDs) and `unavailable` (extra ID to excluded game IDs). Use `api.randomize(randomizer.range)` for the editor’s initial draw. The two core rules `first` and `faint` are separate from the requested extras.
+
+The first draw picks uniformly among games that support the required rules and the minimum. It then picks a count uniformly from the minimum through the smaller of the maximum and that game’s available pool. It includes each required rule once and draws the rest without replacement. Use `roll.extras.length` for the actual count. The IDs `nicknames`, `dupes`, `shiny`, `caps`, `set` and `items` use `rules.enabled`. All other extra rules go in `rules.notes` as editable text, one per line.
+
+An unknown field or malformed object returns 400. Invalid IDs, duplicates, an invalid reroll or no compatible game return 422. Count errors also return 422, including a missing endpoint, mixing `count` with a range, a minimum below the number of required rules, a reversed range or a maximum above the number of extras left after exclusions.
 
 <a id="save-previews"></a>**Preview a save.** Read a portable `.nuz` file without creating a run. The browser method runs entirely on the device.
 

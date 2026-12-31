@@ -88,6 +88,12 @@
   font-size: 15px;
   letter-spacing: -0.15px;
 }
+#rolled-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin-left: 3px;
+}
 #rolled-rules ul {
   list-style: none;
   padding: 0;
@@ -205,20 +211,142 @@
   image-rendering: pixelated;
   filter: url(#sprite-outline);
 }
-#roll-rules label {
+#roll-count {
+  padding-block: 3px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.roll-bounds {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roll-bounds strong {
+  margin-right: auto;
+  font-size: 14px;
+}
+#roll-count label {
+  color: var(--muted);
+  gap: 5px;
+}
+#roll-count input[type="number"] {
+  margin: 0;
+  padding-inline: 5px;
+  width: 54px;
+  height: 32px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#roll-range {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 40px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.roll-track, .roll-scale {
+  position: relative;
+  margin-inline: 10px;
+}
+.roll-track {
+  height: 5px;
+  background: var(--border);
+  border-radius: 4px;
+}
+.roll-track::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--max)) 0 var(--min);
+  background: var(--primary);
+}
+#roll-range input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  background: transparent;
+  pointer-events: none;
+}
+#roll-range input:focus-visible {
+  z-index: 1;
+  --thumb-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+}
+#roll-range input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid var(--primary);
+  background: var(--surface);
+  box-shadow: var(--thumb-ring, 0 1px 3px var(--shadow));
+}
+#roll-range input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid var(--primary);
+  background: var(--surface);
+  box-shadow: var(--thumb-ring, 0 1px 3px var(--shadow));
+}
+#roll-range[data-fixed] #roll-min { transform: translateX(-3px); }
+#roll-range[data-fixed] #roll-max { transform: translateX(3px); }
+.roll-scale {
+  margin-top: -4px;
+  height: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.roll-scale span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+#roll-total { color: var(--text); }
+#roll-extras h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+#roll-extras h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+#roll-extras label {
   justify-content: space-between;
   min-height: 41px;
   gap: 12px;
+  line-height: 1.4;
+  padding-block: 3px;
 }
-#roll-rules > label { font-weight: 600; }
 #roll-rules select {
   width: 118px;
   margin: 0;
   flex: none;
 }
+#roll-rules select:has(option[value="always"]:checked) {
+  border-color: var(--success);
+}
+#roll-rules label:has(option[value="never"]:checked) {
+  color: var(--muted);
+}
 #roll-rules p, #roll-status {
   font-size: 13px;
   color: var(--muted);
+  line-height: 1.4;
   margin: 6px 0;
 }
 #roll-status:empty { display: none; }
@@ -263,6 +391,9 @@
   #run-form[data-random] .form-actions { margin-top: 10px; padding-block: 9px; }
 }
 @media (max-width: 370px) {
+  .roll-bounds { gap: 6px; }
+  .roll-bounds strong { font-size: 13px; }
+  #roll-count input[type="number"] { width: 48px; padding-inline: 2px; }
   #randomize { gap: 5px; padding-inline: 6px; }
   #roll-choices > div { grid-template-columns: 1fr; }
   #run-form .shuffle::before, #roll-options svg { display: none; }
@@ -270,4 +401,7 @@
   #run-form[data-random] button:not(#starters button) { padding-inline: 7px; font-size: 13px; }
   #rolled-game:not([hidden]) { gap: 8px; padding-inline: 8px; }
   #roll-rules select { width: 104px; font-size: 14px; }
+}
+@media (forced-colors: active) {
+  #roll-range { --border: GrayText; --primary: ButtonText; --focus: Highlight; --surface: Canvas; forced-color-adjust: none; }
 }

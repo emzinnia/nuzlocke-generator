@@ -2,20 +2,21 @@ import { games, genName, generations, hackOf, type Game } from "./games.ts";
 import { mascots } from "./mascots.ts";
 import { ruleLabels, type Rules } from "./rulesets.ts";
 import {
-  canRerollRules, draw, eligible, gameChoices, randomizer, rolledRules,
-  type Extra, type Options, type Roll,
+  bothChoices, canRerollRules, capacity, draw, eligible, gameChoices, randomizer, rolledRules,
+  type Options, type Roll,
 } from "./randomize.ts";
+import { ruleRange } from "./rule-range.ts";
 import "./random-run.css";
 
 const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
-const { defaults, extras } = randomizer;
+const { extras, range } = randomizer;
+const defaults: Options = { ...range, games: randomizer.defaults.games, always: [], never: [] };
 
 function optionsDialog() {
   const dialog = get<HTMLDialogElement>("#randomize-options");
   const sections = dialog.querySelectorAll<HTMLButtonElement>(".roll-sections button");
   const choices = get("#roll-choices");
-  const count = get<HTMLSelectElement>("#roll-count");
   const status = get("#roll-status");
   const apply = get("#roll-apply");
   const ids = Object.keys(games) as Game[];
@@ -59,23 +60,29 @@ function optionsDialog() {
     return { heading, members };
   });
 
-  const selectors = (Object.keys(extras) as Extra[]).map((key) => {
-    const label = document.createElement("label");
-    const select = document.createElement("select");
-    select.add(new Option("Random", "random"));
-    select.add(new Option("Always", "always"));
-    select.add(new Option("Never", "never"));
-    label.append(extras[key], select);
-    get("#roll-extras").append(label);
-    return { key, select };
+  const list = get<HTMLElement>("#roll-extras");
+  const selectors = Object.entries(randomizer.groups).flatMap(([name, keys]) => {
+    const heading = document.createElement("h3");
+    heading.textContent = name;
+    list.append(heading);
+    return keys.map((key) => {
+      const label = document.createElement("label");
+      const select = document.createElement("select");
+      select.add(new Option("Random", "random"));
+      select.add(new Option("Always", "always"));
+      select.add(new Option("Never", "never"));
+      label.append(extras[key], select);
+      list.append(label);
+      return { key, select };
+    });
   });
-  for (let i = 0; i <= selectors.length; i++) count.add(new Option(String(i), String(i)));
+  const count = ruleRange(selectors.length, update);
 
   function read(): Options {
     const selected = (mode: string) => selectors.filter(({ select }) => select.value === mode).map(({ key }) => key);
     return {
       games: ids.filter((id) => checks.get(id)!.checked),
-      count: Number(count.value),
+      ...count.read(),
       always: selected("always"),
       never: selected("never"),
     };
@@ -86,24 +93,29 @@ function optionsDialog() {
       heading.indeterminate = !heading.checked && members.some((input) => input.checked);
     }
     const options = read();
-    const min = options.always.length, max = selectors.length - options.never.length;
-    options.count = Math.min(max, Math.max(min, options.count));
-    count.value = String(options.count);
-    for (const option of count.options) option.disabled = option.index < min || option.index > max;
-    const n = options.games.length, available = eligible(options).length;
+    const floor = options.always.length, ceiling = selectors.length - options.never.length;
+    options.min = Math.min(ceiling, Math.max(floor, options.min));
+    options.max = Math.min(ceiling, Math.max(floor, options.max));
+    count.set(options.min, options.max, floor, ceiling);
+    const n = options.games.length, pool = eligible(options);
+    const limit = pool.length ? Math.max(...pool.map((id) => capacity(options, id))) : options.max;
+    const min = options.min + randomizer.core.length;
+    const max = Math.min(limit, options.max) + randomizer.core.length;
+    get("#roll-total").textContent = (min === max ? String(min) : min + "–" + max) + " rules total";
     const blocked = options.always.find((key) => options.games.every((id) => randomizer.unavailable[key]?.includes(id)));
     get(".roll-all strong").textContent = n + " selected";
     status.textContent = !n ? "Select at least one game." :
       blocked ? `No selected game supports “${extras[blocked]}”. Choose another game or change Always.` :
-      !available && !eligible({ ...options, count: min }).length ?
+      !pool.length && !eligible({ ...options, min: floor }).length ?
         "No selected game supports all the rules marked Always. Change a rule or choose another game." :
-      !available ? "No selected game supports this many extras. Lower the count or allow more rules." :
-      available < n ? `Only ${available} of ${n} games support these rules.` : "";
-    apply.disabled = !available;
+      !pool.length ? "No selected game supports this many extras. Lower the minimum or allow more rules." :
+      pool.length < n ? `Only ${pool.length} of ${n} games support these rules.` :
+      limit < options.max ? `This selection supports up to ${limit} extra ${limit === 1 ? "rule" : "rules"}.` : "";
+    apply.disabled = !pool.length;
   }
   function fill(options: Options) {
     for (const [id, input] of checks) input.checked = options.games.includes(id);
-    count.value = String(options.count);
+    count.set(options.min, options.max, 0, selectors.length);
     for (const { key, select } of selectors)
       select.value = options.always.includes(key) ? "always" : options.never.includes(key) ? "never" : "random";
     update();
@@ -114,8 +126,11 @@ function optionsDialog() {
       update();
     };
   }
-  dialog.onchange = update;
-  get("#roll-reset").onclick = () => fill(defaults);
+  get("#roll-games").onchange = list.onchange = update;
+  get("#roll-reset").onclick = () => {
+    fill(defaults);
+    get("#roll-games").scrollTop = get("#roll-rules").scrollTop = 0;
+  };
   get("#roll-cancel").onclick = get("#randomize-options .close").onclick = () => dialog.close();
   return (options: Options, accept: (value: Options) => void) => {
     fill(options);
@@ -157,6 +172,7 @@ export function randomRun() {
         ? `ROM hack · v${hack.version} · ${hack.mode}`
         : region + " · " + genName(gen);
       const labels = [...randomizer.core.map((key) => ruleLabels[key]), ...roll.extras.map((key) => extras[key])];
+      get("#rolled-count").textContent = String(labels.length);
       rules.querySelector("ul")!.replaceChildren(...labels.map((text) => {
         const item = document.createElement("li");
         item.textContent = text;
@@ -164,16 +180,16 @@ export function randomRun() {
       }));
       gameButton.disabled = !gameChoices(options, roll).length;
       rulesButton.disabled = !canRerollRules(options, roll.game);
-      both.disabled = eligible(options).length < 2 || options.count === options.always.length ||
-        options.count === Object.keys(extras).length - options.never.length;
+      both.disabled = !bothChoices(options, roll).length;
       change(roll.game, rolledRules(roll));
+      get("#run-form").scrollTop = 0;
     }
     gameButton.onclick = () => show(draw(options, roll, "game"));
     rulesButton.onclick = () => show(draw(options, roll, "rules"));
     both.onclick = () => show(draw(options, roll));
     optionsButton.onclick = () => openOptions(options, (next) => {
       const gamesChanged = next.games.join() !== options.games.join();
-      const rulesChanged = next.count !== options.count || next.always.join() !== options.always.join() ||
+      const rulesChanged = next.min !== options.min || next.max !== options.max || next.always.join() !== options.always.join() ||
         next.never.join() !== options.never.join();
       if (!gamesChanged && !rulesChanged) return;
       options = next;

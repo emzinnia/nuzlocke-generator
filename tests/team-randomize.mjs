@@ -36,7 +36,9 @@ test("Randomize uses the filtered games, rerolls independently and never changes
   await p.waitForFunction(() => [...document.querySelectorAll("#starters img")].every((img) => img.naturalWidth));
   const initial = await rules(p);
   assert.deepEqual(initial.slice(0, 2), [ruleLabels.first, ruleLabels.faint]);
-  assert.equal(new Set(initial).size, 5);
+  assert.ok(initial.length >= 4 && initial.length <= 7);
+  assert.equal(new Set(initial).size, initial.length);
+  assert.equal(await p.locator("#rolled-count").innerText(), String(initial.length));
   await button(form, "Reroll game").click();
   const second = first === "white-2" ? "black-2" : "white-2";
   assert.equal(await game(p), second);
@@ -69,6 +71,77 @@ test("Randomize uses the filtered games, rerolls independently and never changes
   await p.locator("#confirm-run").click();
   await synced(p);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().rules), undefined);
+});
+
+test("the extra rule slider supports dragging, overlapping handles, keyboard limits and exact counts", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 375, height: 700 });
+  await button(await picker(p), "Randomize").click();
+  const options = p.locator("#randomize-options");
+  const open = async () => {
+    await p.locator("#roll-options").click();
+    await button(options, "Rules").click();
+  };
+  await open();
+  const min = options.getByRole("slider", { name: "Minimum extra rules" });
+  const max = options.getByRole("slider", { name: "Maximum extra rules" });
+  const low = options.getByRole("spinbutton", { name: "Min" });
+  const high = options.getByRole("spinbutton", { name: "Max" });
+  const bounds = async (a, b) => {
+    assert.equal(await min.inputValue(), String(a));
+    assert.equal(await max.inputValue(), String(b));
+    assert.equal(await low.inputValue(), String(a));
+    assert.equal(await high.inputValue(), String(b));
+  };
+  const drag = async (from, to) => {
+    const box = await options.locator(".roll-track").boundingBox();
+    const x = (n) => box.x + box.width * n / Object.keys(randomizer.extras).length;
+    await p.mouse.move(x(from), box.y);
+    await p.mouse.down();
+    await p.mouse.move(x(to), box.y, { steps: 5 });
+    await p.mouse.up();
+  };
+  await bounds(2, 5);
+  assert.equal(await options.locator("#roll-total").innerText(), "4–7 rules total");
+  assert.equal(await options.getByRole("combobox").count(), Object.keys(randomizer.extras).length);
+  await drag(5, 9);
+  await drag(2, 11);
+  await bounds(9, 9);
+  await drag(9, 4);
+  await bounds(4, 9);
+  await max.press("Home");
+  await bounds(4, 4);
+  await drag(4, 7);
+  await bounds(4, 7);
+  await min.press("ArrowRight");
+  await max.press("ArrowLeft");
+  await bounds(5, 6);
+  await high.fill("8");
+  await low.fill("3");
+  await bounds(3, 8);
+  await button(options, "Apply").click();
+  const initial = await game(p);
+  for (let i = 0; i < 4; i++) {
+    await p.locator("#reroll-rules").click();
+    const n = (await rules(p)).length;
+    assert.ok(n >= 5 && n <= 10);
+    assert.equal(await game(p), initial);
+  }
+  await open();
+  await bounds(3, 8);
+  await button(options, "Reset").click();
+  await bounds(2, 5);
+  await max.press("End");
+  await min.press("End");
+  await bounds(24, 24);
+  await options.getByLabel(randomizer.extras.shopping).selectOption("never");
+  await bounds(23, 23);
+  await min.press("Home");
+  await max.press("Home");
+  await bounds(0, 0);
+  await button(options, "Apply").click();
+  assert.deepEqual(await rules(p), [ruleLabels.first, ruleLabels.faint]);
+  assert.ok(await p.locator("#reroll-rules").isDisabled());
 });
 
 test("a hack-only search limits rolls to its versions and modes", async (t) => {
@@ -111,6 +184,13 @@ test("mobile rolls support individual games, generations, incompatible rules and
   assert.ok(await check(options, "Gen I").evaluate((el) => el.indeterminate));
   await button(options, "Rules").click();
   assert.ok(await fits(p.locator("#roll-rules")));
+  await options.locator("#roll-max").press("End");
+  assert.equal(await options.locator("#roll-total").innerText(), "4–24 rules total");
+  assert.match(await options.locator("#roll-status").innerText(), /up to 22 extra rules/);
+  await options.locator("#roll-min").press("End");
+  assert.ok(await button(options, "Apply").isDisabled());
+  await options.locator("#roll-min-value").fill("2");
+  await options.locator("#roll-max-value").fill("5");
   await options.getByLabel(ruleLabels.shiny).selectOption("always");
   assert.ok(await button(options, "Apply").isDisabled());
   await options.getByText(/No selected game supports “Allow extra shiny catches”/).waitFor();
@@ -131,9 +211,11 @@ test("mobile rolls support individual games, generations, incompatible rules and
   await button(options, "Clear").click();
   await check(options, "Radical Red Hardcore").check();
   await button(options, "Rules").click();
-  await options.getByLabel("Extra rules").selectOption("0");
+  await options.getByRole("slider", { name: "Minimum extra rules" }).press("Home");
+  await options.getByRole("slider", { name: "Maximum extra rules" }).press("Home");
   await options.getByLabel(ruleLabels.caps).selectOption("always");
-  assert.equal(await options.getByLabel("Extra rules").inputValue(), "1");
+  assert.equal(await options.locator("#roll-min").inputValue(), "1");
+  assert.equal(await options.locator("#roll-max").inputValue(), "1");
   await button(options, "Apply").click();
   assert.equal(await game(p), "radical-red-hardcore");
   assert.ok(await fits(form));
@@ -153,7 +235,7 @@ test("offline random setup, API and saved run agree through reload and sync", as
     api.createFolder("Challenges", "red");
     const catalog = api.catalog();
     catalog.randomizer.defaults.games.length = 0;
-    const { setup: preview } = api.randomize({ games: ["emerald"], count: 2, always: ["caps", "uniqueTypes"], never: ["items"] });
+    const { setup: preview } = api.randomize({ games: ["emerald"], min: 2, max: 2, always: ["caps", "callTheShot"], never: ["items"] });
     return { preview, count: api.list().length, games: api.catalog().randomizer.defaults.games.length };
   });
   assert.equal(expected.count, 1);
@@ -167,12 +249,12 @@ test("offline random setup, API and saved run agree through reload and sync", as
   await p.locator("#roll-options").click();
   const options = p.locator("#randomize-options");
   await button(options, "Rules").click();
-  await options.getByLabel("Extra rules").selectOption("2");
+  await options.getByRole("slider", { name: "Maximum extra rules" }).press("Home");
   await options.getByLabel(ruleLabels.caps).selectOption("always");
-  await options.getByLabel(randomizer.extras.uniqueTypes).selectOption("always");
+  await options.getByLabel(randomizer.extras.callTheShot).selectOption("always");
   await options.getByLabel(ruleLabels.items).selectOption("never");
   await button(options, "Apply").click();
-  assert.deepEqual(await rules(p), [ruleLabels.first, ruleLabels.faint, ruleLabels.caps, randomizer.extras.uniqueTypes]);
+  assert.deepEqual(await rules(p), [ruleLabels.first, ruleLabels.faint, ruleLabels.caps, randomizer.extras.callTheShot]);
   await p.locator("#confirm-run").click();
   await p.getByText("Offline · saved here").waitFor();
   await p.reload();
@@ -184,7 +266,7 @@ test("offline random setup, API and saved run agree through reload and sync", as
   assert.deepEqual(run.members.map((m) => m.species), ["Treecko"]);
   assert.ok(await check(p, ruleLabels.caps).isChecked());
   assert.ok(!await check(p, ruleLabels.items).isChecked());
-  assert.ok(await check(p, randomizer.extras.uniqueTypes).isChecked());
+  assert.ok(await check(p, randomizer.extras.callTheShot).isChecked());
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.folders()[0].runs), ["red", run.id]);
   await p.context().setOffline(false);
   await synced(p);

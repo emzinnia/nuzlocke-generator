@@ -18,9 +18,11 @@ Choose one of the game’s starters, or start empty and pick later in **Timeline
 
 Choose **New Nuzlocke → Randomize** to preview a game and rules together. Search for a region, mascot or game, or choose a generation first to narrow the draw. For example, search for **Johto** to roll among games set there. The default draw includes all 41 original games. To include ROM hacks, pick individual modes in **Options → Games** or search for a hack by name before rolling.
 
-Every roll starts with the first encounter per area and retirement on fainting. **Options → Rules** lets you change the number of extra rules (three by default). Mark a rule **Always** to reserve one of those spots, **Never** to exclude it, or **Random** to leave it up to chance. The picker skips incompatible combinations, such as extra shiny catches in Gen I.
+Every roll starts with the first encounter per area and retirement on fainting. By default, the picker adds **2–5 extra rules**. In **Options → Rules**, drag the slider handles or type a minimum and maximum from 0 to 24. Set both to the same number for an exact count. Setting both to zero gives you just the two core rules.
 
-Reroll the game, the rules or both. You can still name the run, pick a folder and choose a starter. **Create** saves what you see, including any house rules as editable rows under **Game**. Canceling leaves your runs untouched. Randomize sets up the tracker and leaves game files alone.
+Mark a rule **Always** to reserve one of those spots, **Never** to exclude it, or **Random** to leave it up to chance. Try limiting yourself to one ball per encounter, earning a shopping trip after each boss win, or predicting which teammate will land the last hit. The picker skips rules your game can’t use, such as duplicate held item restrictions in Gen I.
+
+**Reroll rules** draws a fresh count and set of rules for the same game. **Reroll game** keeps the entire list. **Reroll both** changes both. You can still name the run, pick a folder and choose a starter. **Create** saves what you see, including any house rules as editable rows under **Game**. You track these challenges yourself. Canceling leaves your runs untouched. Randomize sets up the tracker and leaves game files alone.
 
 ### Folders
 
