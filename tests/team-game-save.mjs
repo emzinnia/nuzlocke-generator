@@ -12,6 +12,53 @@ const save = (name, as = name + ".sav") => ({
   buffer: gameFile(name),
 });
 
+test("an open Black run can import a save after its old scripts disappear", async (t) => {
+  // A tab can outlive both the deployment and the service worker's previous cache.
+  const p = await (await fixture(t, { serviceWorkers: "block" })).page();
+  const id = await p.evaluate(() => window.nuzlocke.v1.create({
+    game: "black", guided: true, trainer: { name: "RoC", id: "03613" }, starter: "Oshawott",
+  }).run.id);
+  await synced(p);
+  const missing = [];
+  await p.route("**/assets/*.js", (route) => {
+    missing.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 404, body: "File no longer available" });
+  });
+
+  const input = p.locator("#save-file");
+  const file = save("black", "pokeblack.us.sav");
+  await input.setInputFiles(file);
+  await p.locator("#file-error[open], #game-save[open]").waitFor();
+  assert.deepEqual(missing, []);
+  const dialog = p.locator("#game-save");
+  assert.ok(await dialog.getByRole("radio", { name: /Changes to/ }).isChecked());
+  await dialog.getByLabel("Put every box in").selectOption("skip");
+  await dialog.getByText("6 in party · 0 in boxes").waitFor();
+  await dialog.getByRole("button", { name: "Update", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await synced(p);
+  const team = () => p.evaluate(() => {
+    const run = window.nuzlocke.v1.get();
+    return [run.id, run.members.filter(m => m.slot).length];
+  });
+  assert.deepEqual(await team(), [id, 6]);
+  await p.locator("#undo").click();
+  await synced(p);
+  assert.deepEqual(await team(), [id, 1]);
+
+  const counts = await p.evaluate(async data => {
+    const api = window.nuzlocke.v1;
+    const bytes = Uint8Array.from(data);
+    const boxes = await api.gameSaveBoxes(bytes);
+    const update = await api.readSaveUpdate(bytes, { boxes });
+    const review = await api.tracking.readSave(bytes, { boxes });
+    return [update.command.added.length, review.command.added.length];
+  }, [...file.buffer]);
+  // The starter matches the saved Samurott, leaving five new party members.
+  assert.deepEqual(counts, [5, 5]);
+  assert.deepEqual(missing, []);
+});
+
 test("the Gym save preview and timeline show Brycen’s party on import, offline update and reload", async (t) => {
   const f = await fixture(t);
   const p = await f.page();
@@ -568,7 +615,7 @@ test("Renegade Platinum prompts for an edition and imports it consistently offli
   const p = await f.page();
   await p.setViewportSize({ width: 375, height: 800 });
   const dialog = p.locator("#game-save");
-  // The first visit downloads the import dialog and parser in the service worker.
+  // Let the service worker finish installing before taking this tab offline.
   await p.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 20000 });
   await p.context().setOffline(true);
   await p.getByText("Offline", { exact: true }).waitFor();

@@ -105,7 +105,9 @@ const update = await api.readSaveUpdate(run.id, newer, options);
 console.log(review.warnings, review.candidates, update.command);
 ```
 
-The same options work with `editor.readGameSave`, `editor.readSaveUpdate` and `editor.tracking.readSave` in the current tab. These preview calls do not change a run. The HTTP client sends the game save to your server. Use the browser API to keep bytes on this device. For a hack with save support, `hack.saveInfo` in `GET /catalog` describes `language`, `bytes`, `maxTrailer`, `boxes`, `badges`, `selection`, `tracking` and the scope of testing (`verified`). Use the exact lengths above. A missing mode for a detected modified layout, invalid section checks, an unsupported ID or updating from a recovered copy produces 422. Tracking a different trainer ID returns 409.
+The same options work with `editor.readGameSave`, `editor.readSaveUpdate` and `editor.tracking.readSave` in the current tab. These preview calls do not change a run. The HTTP client sends the game save to your server. The browser loads the save reader with the editor, so you can preview a file offline or after a release without sending it off the device.
+
+For a hack with save support, `hack.saveInfo` in `GET /catalog` describes `language`, `bytes`, `maxTrailer`, `boxes`, `badges`, `selection`, `tracking` and the scope of testing (`verified`). Use the exact lengths above. A missing mode for a detected modified layout, invalid section checks, an unsupported ID or updating from a recovered copy produces 422. Tracking a different trainer ID returns 409.
 
 For a Renegade Platinum 1.3.0 save, call `await api.readGameSave(bytes, { game: "renegade-platinum" })` for Complete or use `"renegade-platinum-classic"` for Classic. The browser accepts the same options. Omit the key to read a Platinum save as stock Platinum. The filename cannot select a hack. The response includes a note about edition ambiguity. A different save layout returns 422. Both `readSaveUpdate` and tracking use the run's chosen edition. See [save limitations](game-saves.md#renegade-platinum).
 

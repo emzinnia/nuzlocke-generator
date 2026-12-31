@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 
-export async function fixture(t, { quickCatch = false, engine = chromium, chromiumArgs = [] } = {}) {
+export async function fixture(t, { quickCatch = false, engine = chromium, chromiumArgs = [], serviceWorkers = "allow" } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "red-team-"));
   const path = join(dir, "test.sqlite");
   let url, child;
@@ -47,7 +47,7 @@ export async function fixture(t, { quickCatch = false, engine = chromium, chromi
   await start();
   browser = await engine.launch(engine === chromium ? { channel: "chromium", args: chromiumArgs } : {});
   const page = async (delay = 0, intercept) => {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ serviceWorkers });
     const p = await context.newPage();
     p.setDefaultTimeout(6000);
     if (intercept) await p.routeWebSocket("**/sync", intercept);

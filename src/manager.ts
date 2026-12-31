@@ -3,7 +3,10 @@ import "./game-save.css";
 import { savePreview } from "./save-preview.ts";
 import { hasHiddenStats, showHiddenStats, statsOption } from "./hidden-stats.ts";
 import { prepareIcon } from "./bench-icons.ts";
-import type { Host } from "./v1-import.ts";
+// An open editor can outlive the deployed scripts and the previous offline cache.
+// Keep the import dialogs with the editor so choosing a file needs no download.
+import { importV1, type Host } from "./v1-import.ts";
+import { importGame } from "./game-save-dialog.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
@@ -561,14 +564,12 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     try {
       if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
         if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
-        const { importGame } = await import("./game-save-dialog.ts");
         const target = fresh ? { ...host(), current: () => undefined } : host();
         await importGame(new Uint8Array(await source.arrayBuffer()), source.name, target, showError);
         return true;
       }
       // A renamed v1 save still starts like the JSON it is.
       if (/\.json$/i.test(source.name) || /^\ufeff?\s*[{["]/.test(await source.slice(0, 64).text())) {
-        const { importV1 } = await import("./v1-import.ts");
         importV1(await source.text(), host());
         return true;
       }

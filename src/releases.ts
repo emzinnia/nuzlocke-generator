@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.195",
+    notes: [
+      "You can import a save or update your run even if the editor has been open through several releases. Older tabs could report that a valid save was unreadable.",
+    ],
+  },
+  {
     version: "2.0.0-beta.194",
     notes: [
       "Strict mode now selects Female for Vullaby, Male for Rufflet and Neutral for genderless Pokémon like Magnemite. This works for every species with just one possible gender, even when you skip the catch form, evolve a Pokémon or change its species in Bulk Edit.",

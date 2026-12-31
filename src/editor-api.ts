@@ -22,6 +22,10 @@ import type { Client, View } from "./sync.ts";
 import type { Change } from "./library.ts";
 import { checkpointZip, nextCheckpointName } from "./checkpoint-export.ts";
 import { encodeSave } from "./save.ts";
+import * as gameSave from "./game-save.ts";
+import { gameSaveBoxes } from "./game-save-boxes.ts";
+import { planUpdate } from "./save-update.ts";
+import { readV1 } from "./v1-save.ts";
 import { classic, isTheme, legacyTheme, presets } from "./themes/theme.ts";
 import { timelinePng } from "./themes/timeline.ts";
 import { timelineStyle } from "./themes/timeline-style.ts";
@@ -36,6 +40,8 @@ import type { peoplePanel } from "./people.ts";
 import type { SoulLinks } from "./partner.ts";
 import type { BackupPanel } from "./backup-panel.ts";
 import { keepStorage, storageState } from "./backups.ts";
+
+const loadGameSave = async () => gameSave;
 
 type Editor = {
   guest: boolean;
@@ -246,7 +252,7 @@ export function editorApi({
     // Import each run's `file` with importRun. Nothing is created here.
     async readV1(text: string) {
       if (typeof text !== "string") throw new ApiError("Pass the text of nuzlocke.json.");
-      return convertV1(text, (await import("./v1-save.ts")).readV1);
+      return convertV1(text, readV1);
     },
     // The open run as nuzlocke.json text for the original generator, with notes on what stays behind.
     async writeV1() {
@@ -254,20 +260,18 @@ export function editorApi({
     },
     async gameSaveBoxes(bytes: Uint8Array, options: object = {}) {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
-      const { gameSaveBoxes } = await import("./game-save-boxes.ts");
-      const { save, boxes } = await parseGameSave(bytes, options, () => import("./game-save.ts"));
+      const { save, boxes } = await parseGameSave(bytes, options, loadGameSave);
       return gameSaveBoxes(save, boxes);
     },
     // A compatible game save, including explicitly selected hacks. Import its `file` with importRun. Nothing is created here.
     readGameSave: async (bytes: Uint8Array, options: object = {}) => {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
-      return convertGame(bytes, options, () => import("./game-save.ts"));
+      return convertGame(bytes, options, loadGameSave);
     },
     // What a newer save changes in the open run. Pass its `command` to command. Nothing changes here.
     readSaveUpdate: async (bytes: Uint8Array, options: object = {}) => {
       if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
-      const { planUpdate } = await import("./save-update.ts");
-      return readUpdate(run(), bytes, options, () => import("./game-save.ts"), planUpdate);
+      return readUpdate(run(), bytes, options, loadGameSave, planUpdate);
     },
     // Sets from Showdown text, each ready to pass to an add command. Nothing is added here.
     async readTeam(text: string) {

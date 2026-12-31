@@ -1,5 +1,6 @@
 import { ApiError, command, object } from "../api.ts";
 import type { GameSave, Place } from "../game-save.ts";
+import { gameSaveBoxes } from "../game-save-boxes.ts";
 import type { Client, View } from "../sync.ts";
 import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
@@ -13,7 +14,7 @@ import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
 import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
 import type { Battle, Loss } from "./command.ts";
 import type { Links } from "./review.ts";
-import type { reviewSave } from "./save.ts";
+import { boxChoices, readTrackedSave, reviewSave, trackedSave } from "./save.ts";
 
 type FileSource = { getFile(): Promise<File> };
 type Options = { automatic: boolean; deaths: "review" | "manual" | "automatic" };
@@ -169,9 +170,6 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     }
     if (!s.save || busy) throw new ApiError("Wait for the file to finish loading.", 409);
     const save = s.save;
-    const [{ reviewSave, boxChoices }, { gameSaveBoxes }] = await Promise.all([import("./save.ts"), import("../game-save-boxes.ts")]);
-    if (s !== source || !compatible(s) || s.save !== save) throw new ApiError("The source changed.", 409);
-    if (matches) checkReview(s, matches.id);
     if (boxes !== undefined) {
       const next = { ...s.boxes, ...boxChoices(boxes) };
       if (remember) gameSaveBoxes(save, boxes);
@@ -215,8 +213,6 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         s.writing = bytes;
         return;
       }
-      const [{ trackedSave, reviewSave }, { gameSaveBoxes }] = await Promise.all([import("./save.ts"), import("../game-save-boxes.ts")]);
-      if (!valid()) return;
       const save = await trackedSave(view().run, bytes);
       if (!valid()) return;
       if (s.save && (save.trainerId !== s.save.trainerId || save.trainer !== s.save.trainer))
@@ -490,7 +486,6 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         if (!(bytes instanceof Uint8Array)) throw new ApiError("Pass the save’s bytes.");
         const copy = new Uint8Array(bytes);
         const input = structuredClone(options);
-        const { readTrackedSave } = await import("./save.ts");
         return structuredClone(await readTrackedSave(run, copy, input));
       },
     },
