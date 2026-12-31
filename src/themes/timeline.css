@@ -179,6 +179,8 @@ h2 { font: var(--weight) var(--title)/1.1 var(--heading); margin: 0; }
   font-size: 24px;
 }
 .versus img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.versus .trainer:has(+ .partner), .versus .partner { width: 50%; object-fit: contain; }
+.versus .partner { left: 50%; }
 .versus .speed { object-fit: fill; mask-image: linear-gradient(to right, black 65%, transparent); }
 .match .versus:not(:has(img)) { width: var(--icon); }
 .opponent { padding: 6px 12px; min-width: 0; }

@@ -10,6 +10,7 @@ import { runStats } from "../run-stats.ts";
 import { controlColors } from "../utils/color.ts";
 import { badges, rules, storedAttributes, trainer } from "./sections.ts";
 import type { cardData, Theme } from "./theme.ts";
+import type { EmeraldArt } from "./portrait.ts";
 import { xml } from "./xml.ts";
 
 const origins = new Map(Object.values(games).map((g) => [searchKey(g.name), g.color]));
@@ -30,7 +31,7 @@ export async function reportCard(
   { src, kind, name, moves, icon, palette, artVars }: {
     src: string; kind: string; name: string; moves: string; icon: string; artVars: string; palette: Record<string, string>;
   },
-  embed: Embed, facts: (data: Data) => string,
+  embed: Embed, facts: (data: Data) => string, emerald?: EmeraldArt,
 ) {
   const { dex, types, headline, line } = data;
   const shown = t.fields;
@@ -38,7 +39,7 @@ export async function reportCard(
   const pictures = new Map<string, string>();
   for (const key of ["item", "ball"] as const) {
     const text = fields.get(key);
-    const url = text && fieldSprite(key, text);
+    const url = text && (emerald?.item(text) ?? fieldSprite(key, text));
     const image = url && await embed(url);
     if (image) pictures.set(key, `<img class="${key}" alt="${xml(text!)}" src="${xml(image)}"/>`);
   }
@@ -73,7 +74,7 @@ function stats(run: Run) {
   return `<div class="record"><div class="section-title">Stats</div>${rows.map(([label, n]) => `<div><b>${xml(label)}:</b> ${xml(String(n))}</div>`).join("")}</div>`;
 }
 
-async function storage(run: Run, t: Theme, embed: Embed) {
+async function storage(run: Run, t: Theme, embed: Embed, emerald?: EmeraldArt) {
   const { boxed, champs } = bench(run);
   const lost = lostMembers(run);
   const groups = [
@@ -84,8 +85,8 @@ async function storage(run: Run, t: Theme, embed: Embed) {
     const dead = kind === "fallen";
     if (!members.length || !t.sections?.includes(dead ? "fallen" : "boxes")) continue;
     const iconSize = 32;
-    const icons = await benchIcons(members, dead, iconSize);
-    const portraits = dead && t.design === "Journey";
+    const icons = await benchIcons(members, dead, iconSize, emerald?.boxSprite);
+    const portraits = !emerald && dead && t.design === "Journey";
     const tiles: string[] = [];
     for (let i = 0; i < icons.length; i += 16) {
       tiles.push(...await Promise.all(icons.slice(i, i + 16).map(async ({ member: m, src, width, height }, j) => {
@@ -124,11 +125,11 @@ async function photo(src: string) {
   }
 }
 
-export async function report(run: Run, t: Theme, cards: string, embed: Embed, headerOnly = false) {
+export async function report(run: Run, t: Theme, cards: string, embed: Embed, emerald?: EmeraldArt, headerOnly = false) {
   const has = (name: NonNullable<Theme["sections"]>[number]) => t.sections?.includes(name);
   const game = gameName(run);
   const heading = t.title ? `<div class="heading"><span class="game">${xml(game)}</span>${game === run.title ? "" : `<div class="title">${xml(run.title)}</div>`}</div>` : "";
-  const profile = heading + (has("trainer") ? await trainer(run, embed) : "") + (has("badges") ? await badges(run, embed) : "");
+  const profile = heading + (has("trainer") ? await trainer(run, embed, emerald) : "") + (has("badges") ? await badges(run, embed, emerald) : "");
   const list = has("rules") ? rules(run) : "";
   const numbers = has("record") ? stats(run) : "";
   const snapshot = await photo(t.photo ?? "");
@@ -139,7 +140,7 @@ export async function report(run: Run, t: Theme, cards: string, embed: Embed, he
   const sidebar = side && !!about;
   const bottom = (t.rules === "Below" ? list : "") + (withTrainer ? "" : numbers);
   const team = headerOnly ? snapshot : (side ? "" : snapshot) + (t.rules === "Above" ? list : "") +
-    `<div class="party">${cards || '<div class="empty">No Pokémon in party</div>'}</div>` + await storage(run, t, embed)
+    `<div class="party">${cards || '<div class="empty">No Pokémon in party</div>'}</div>` + await storage(run, t, embed, emerald)
     + (bottom ? `<div class="bottom">${bottom}</div>` : "");
   const columns = Math.max(1, Math.min(t.layout === "Rows" ? 2 : 3,
     Math.floor((t.width! * (sidebar ? (t.design === "Journey" ? 0.76 : 0.64) : 1) + t.gap) / (372 + t.gap))));

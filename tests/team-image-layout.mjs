@@ -157,6 +157,58 @@ test("Black and White CSS follows a party evolution in shared PNG exports", asyn
   assert.notDeepEqual(await pixels(p), evolved, "the default menu sprite remains available");
 });
 
+test("Emerald themes export native fronts and PC cells, including the fallen, and share artwork with the timeline", async (t) => {
+  const f = await fixture(t);
+  const p = await f.page();
+  const { default: pack } = await import("../src/assets/emerald-art.json", { with: { type: "json" } });
+  const data = key => "data:image/png;base64," + pack[key];
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, starter: "Treecko" });
+    api.command({ action: "add", species: "Lombre", name: "Lake", destination: "0",
+      details: { met: "Unknown", ball: "Great Ball" } });
+    api.command({ action: "log", entry: { kind: "note", step: "Route 101", note: "First day" } });
+    const id = api.command({ action: "add", species: "Zigzagoon" }).id;
+    api.command({ action: "log", entry: { kind: "win", step: "Roxanne", deaths: [] } });
+    api.command({ action: "log", entry: { kind: "win", step: "Maxie & Tabitha", deaths: [id] } });
+    api.setTheme("League");
+    // Put the three original cells side by side at native resolution for a pixel comparison.
+    api.setTheme({ ...api.themes().current, art: "Sprites", fields: [], sections: ["boxes", "fallen"],
+      timelineTrainers: true, timelineSprites: true, timelineNotes: true, css: `
+        .result * { display:contents }
+        .sprite, .bench-sprite { display:block; position:absolute; inset:0 auto auto 0; background:white; z-index:1 }
+        .sprite { content:var(--emerald-sprite, normal); width:64px; height:64px }
+        .boxed .bench-sprite { left:64px }
+        .fallen .bench-sprite { left:96px }
+      ` });
+  });
+  await synced(p);
+  const matches = await p.evaluate(async (sources) => {
+    const png = await createImageBitmap(await window.nuzlocke.v1.png());
+    const c = new OffscreenCanvas(128, 64).getContext("2d");
+    c.drawImage(png, 0, 0);
+    return Promise.all(sources.map(async ([url, x]) => {
+      const sprite = new Image();
+      sprite.src = url;
+      await sprite.decode();
+      const n = sprite.width;
+      const actual = c.getImageData(x, 0, n, n).data;
+      c.fillStyle = "white";
+      c.fillRect(x, 0, n, n);
+      c.drawImage(sprite, x, 0);
+      const expected = c.getImageData(x, 0, n, n).data;
+      return actual.every((v, i) => v === expected[i]);
+    }));
+  }, [[data("normal/252"), 0], [data("icon/271"), 64], [data("icon/263"), 96]]);
+  assert.deepEqual(matches, [true, true, true]);
+  await p.evaluate(() => window.nuzlocke.v1.resultView("timeline"));
+  await p.locator("#event-sheet .battle .partner").waitFor();
+  const sources = await p.locator("#event-sheet img").evaluateAll(imgs => imgs.map(img => img.src));
+  for (const key of ["normal/252", "normal/263", "trainer/roxanne", "trainer/maxie", "trainer/tabitha", "item/letter"])
+    assert.ok(sources.includes(data(key)), key);
+  assert.equal(await p.locator("#event-sheet .met .marker img").getAttribute("src"), data("item/greatball"));
+});
+
 test("the CSS editor syncs a full 256,000 characters without truncating", async (t) => {
   const f = await fixture(t);
   const p = await f.page();

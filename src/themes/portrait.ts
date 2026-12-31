@@ -19,6 +19,11 @@ import reportStyles from "./report.css?raw";
 import styles from "./portrait.css?raw";
 import duoStyles from "./soul-link.css?raw";
 
+// Keep the Emerald pack out of the default render path and the shared style.
+export type EmeraldArt = typeof import("./emerald-art.ts");
+export const emeraldArt = (theme?: Theme) =>
+  theme?.css.includes("--emerald-sprite") ? import("./emerald-art.ts") : undefined;
+
 const cache = new Map<string, Promise<string>>();
 export async function embed(url: string, limit = 480) {
   if (url.startsWith("data:")) return url;
@@ -102,7 +107,7 @@ async function battleArt(member: Member, types: string) {
   return css;
 }
 
-async function card(run: Run, m: Member, t: Theme) {
+async function card(run: Run, m: Member, t: Theme, emerald?: EmeraldArt) {
   const art = artFor(m.species, m.details);
   const url =
     t.art === "Sprites"
@@ -110,13 +115,17 @@ async function card(run: Run, m: Member, t: Theme) {
       : t.art === "Portraits"
         ? art.portrait
         : art.illustration;
-  const src = (url && (await embed(url))) || (await embed(art.icon));
+  // In Sprites mode skip loading the regular menu icon underneath the CSS artwork.
+  const native = t.art === "Sprites" && emerald?.battleSprite(m);
+  const src = native || (url && (await embed(url))) || (await embed(art.icon));
   const kind =
     src === art.icon || !url ? "pixel" : t.art === "Portraits" ? "photo" : "illustration";
   const show = (key: CardField) => t.fields.includes(key);
   const data = cardData(run, m, t.detail, t.fields);
   const { dex, types, line, headline } = data;
-  const artVars = t.css.includes("--bw-") ? await battleArt(m, show("types") ? types : "") : "";
+  const selectedTypes = show("types") ? types : "";
+  const artVars = (emerald?.cardArt(m, selectedTypes) ?? "") +
+    (t.css.includes("--bw-") ? await battleArt(m, selectedTypes) : "");
   const columns = t.layout === "Rows" || upright(t) ? 2 : 3;
   const index = m.slot - 1;
   const name = (show("mvp") && m.details?.mvp ? "★ " : "") + data.name;
@@ -129,7 +138,9 @@ async function card(run: Run, m: Member, t: Theme) {
   const palette = isRetro(t) || (listed && t.moves === "Colors") ? typesFor(run) : undefined;
   const moves = listed ? moveValues(run, m, t.moves === "Colors" ? palette : undefined) : "";
   if (isRetro(t)) {
-    const markup = await reportCard(m, t, data, { src, kind, name, moves, artVars, icon: art.icon, palette: palette! }, embed, facts);
+    const markup = await reportCard(m, t, data, {
+      src, kind, name, moves, artVars, icon: emerald?.boxSprite(m) ?? art.icon, palette: palette!,
+    }, embed, facts, emerald);
     return { markup, expanded: true };
   }
   const extra = facts(
@@ -205,16 +216,17 @@ async function resultImage(run: Run, theme: Theme) {
   const t = { ...classic, ...theme };
   const face = t.font === "Pixel" ? await pixelFont() : "";
   const party = partyMembers(run.members).filter((m) => !m.details?.hidden);
-  const cards = await Promise.all(party.map((m) => card(run, m, t)));
+  const emerald = await emeraldArt(t);
+  const cards = await Promise.all(party.map((m) => card(run, m, t, emerald)));
   if (isRetro(t)) {
-    const { content, columns } = await report(run, t, cards.map((c) => c.markup).join(""), embed);
+    const { content, columns } = await report(run, t, cards.map((c) => c.markup).join(""), embed, emerald);
     const preset = `@layer preset { .result{${variables(t)};--columns:${columns}} ${reportStyles} }`;
     return fittedImage(content, preset, face, t, ".result");
   }
   // Champs, boxed and fallen Pokémon: one quiet line of sprites under the team.
   const groups = await Promise.all(
     benchGroups(run, { boxes: t.sections?.includes("boxes"), fallen: t.sections?.includes("fallen") }).map(async ({ kind, name, gray, members, more }) => {
-      const icons = await benchIcons(members, gray);
+      const icons = await benchIcons(members, gray, 48, emerald?.boxSprite);
       return `<div class="bench-group" data-group="${kind}"><span class="bench-label">${xml(name)}</span>${icons
         .map(
           ({ member, src, width, height }) =>
@@ -226,7 +238,7 @@ async function resultImage(run: Run, theme: Theme) {
   const strip = groups.length ? `<div class="bench">${groups.join("")}</div>` : "";
   const game = gameName(run);
   const heading = `<div class="heading"><span class="title">${xml(run.title)}</span>${game === run.title || gameTitle(run.game, run.customGame) === run.title ? "" : `<span class="game">${xml(game)}</span>`}</div>`;
-  const { about, above, below } = await sectionMarkup(run, t, embed);
+  const { about, above, below } = await sectionMarkup(run, t, embed, emerald);
   const aside = !!about && beside(t);
   const framed = !!(about || above || below) || (party.at(-1)?.slot ?? 0) > 6;
   const expanded = cards.some((c) => c.expanded);
@@ -299,7 +311,7 @@ export async function reportBanner(run: Run) {
   const t = { ...classic, ...run.style };
   if (!isRetro(t) || t.aside !== "Top" || !t.title) return;
   t.sections = t.sections?.filter((section) => section === "trainer" || section === "badges");
-  const { content, columns } = await report(run, t, "", embed, true);
+  const { content, columns } = await report(run, t, "", embed, await emeraldArt(t), true);
   const preset = `@layer preset { .result{${variables(t)};--columns:${columns}} ${reportStyles} }`;
   const face = t.font === "Pixel" ? await pixelFont() : "";
   const width = t.width!;

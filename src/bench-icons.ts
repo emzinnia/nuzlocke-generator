@@ -52,16 +52,20 @@ export function prepareIcon(src: string, gray: boolean, target: number) {
   return result;
 }
 
-export async function benchIcons(members: Member[], fallen: boolean, size = 48): Promise<BenchIcon[]> {
+export async function benchIcons(
+  members: Member[], fallen: boolean, size = 48, nativeIcon?: (member: Member) => string | undefined,
+): Promise<BenchIcon[]> {
   const icons: BenchIcon[] = [];
   // Browsers refuse to decode hundreds of images at once.
   for (let i = 0; i < members.length; i += 32)
     icons.push(
       ...(await Promise.all(
-        members.slice(i, i + 32).map(async (member) => ({
-          member,
-          ...(await prepareIcon(artFor(member.species, member.details).icon, fallen, size)),
-        })),
+        members.slice(i, i + 32).map(async (member) => {
+          const src = nativeIcon?.(member);
+          // Native 32×32 PC cells share a baseline. Keep the whole cell, including the margins.
+          if (src) return { member, src, width: 32, height: 32 };
+          return { member, ...await prepareIcon(artFor(member.species, member.details).icon, fallen, size) };
+        }),
       )),
     );
   return icons;

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.190",
+    notes: [
+      "Custom themes can use Pokémon Emerald’s original battle sprites, PC icons, type labels, items, badges and trainers. Use --emerald-sprite in result CSS to bring the same artwork to your timeline.",
+    ],
+  },
+  {
     version: "2.0.0-beta.189",
     notes: [
       "In Randomize → Options → Rules, drag the two handles to choose how many extra rules to roll. Set both to the same number for a fixed count.",

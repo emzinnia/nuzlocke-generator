@@ -6,14 +6,15 @@ import { activeRules, record } from "../record.ts";
 import type { Member, Run } from "../run.ts";
 import { trainerPortrait } from "../trainer-portraits.ts";
 import type { Section, Theme } from "./theme.ts";
+import type { EmeraldArt } from "./portrait.ts";
 import { xml } from "./xml.ts";
 
 type Embed = (url: string) => Promise<string>;
 
-export async function trainer(run: Run, embed: Embed) {
+export async function trainer(run: Run, embed: Embed, emerald?: EmeraldArt) {
   const t = run.trainer ?? {};
   // Only bundled portraits. An image on the web would tell its host who's looking.
-  const local = trainerPortrait(t.image ?? "");
+  const local = emerald?.trainer(t.image ?? "") ?? trainerPortrait(t.image ?? "");
   const src = local && (await embed(local));
   const facts = [
     ["ID", t.id],
@@ -28,11 +29,11 @@ export async function trainer(run: Run, embed: Embed) {
     ${facts.length ? `<div class="trainer-facts">${facts.map(([label, value]) => `<div><span>${label}</span> ${xml(value!)}</div>`).join("")}</div>` : ""}</div></div>`;
 }
 
-export async function badges(run: Run, embed: Embed) {
+export async function badges(run: Run, embed: Embed, emerald?: EmeraldArt) {
   const marks = await Promise.all(
     checkpointsFor(run).map(async ({ badge, earned, icon, name: label }) => {
       const name = xml(label);
-      const src = await embed(badge ? awardIcon(run.game, badge) : checkpointIcon(icon, run.trainer));
+      const src = await embed(badge ? emerald?.badge(badge) ?? awardIcon(run.game, badge) : checkpointIcon(icon, run.trainer));
       return `<img class="badge${earned ? "" : " unearned"}" data-badge="${name}" alt="${name}" src="${src}"/>`;
     }),
   );
@@ -49,19 +50,19 @@ export function rules(run: Run) {
 const numbers = (run: Run) =>
   `<div class="record">${record(run).map(([label, n]) => `<div><b>${xml(String(n))}</b> <span>${xml(label)}</span></div>`).join("")}</div>`;
 
-async function boxes(run: Run) {
+async function boxes(run: Run, emerald?: EmeraldArt) {
   const all = storedBoxes(run);
-  const icons = await benchIcons(all.flatMap((b) => b.members), false, 68);
+  const icons = await benchIcons(all.flatMap((b) => b.members), false, 68, emerald?.boxSprite);
   const list = all.map(({ name, members }) => {
     const mine = icons.splice(0, members.length);
     return `<div class="box" data-box="${xml(name)}"><div class="section-title">${xml(name)} <span>${members.length}</span></div><div class="stored">${mine.map((icon) => stored(icon, `<span>Lv. ${icon.member.level}</span>`)).join("")}</div></div>`;
   });
   return list.length ? `<div class="boxes">${list.join("")}</div>` : "";
 }
-async function fallen(run: Run) {
+async function fallen(run: Run, emerald?: EmeraldArt) {
   const lost = lostMembers(run);
   if (!lost.length) return "";
-  const icons = await benchIcons(lost.map((l) => l.member), true, 68);
+  const icons = await benchIcons(lost.map((l) => l.member), true, 68, emerald?.boxSprite);
   const rows = lost.map(({ step, cause }, i) =>
     stored(icons[i], [`Lv. ${icons[i].member.level}`, step, cause].filter(Boolean).map((text) => `<span>${xml(text!)}</span>`).join("")),
   );
@@ -78,14 +79,14 @@ const stored = ({ member, src, width, height }: BenchIcon, facts: string) =>
 
 // Trainer and badges share a line above the team, or a column beside it. The rest goes below,
 // except rules, which can go above the team or with the trainer.
-export async function sectionMarkup(run: Run, t: Theme, embed: Embed) {
+export async function sectionMarkup(run: Run, t: Theme, embed: Embed, emerald?: EmeraldArt) {
   const chosen = t.sections ?? [];
   const has = (name: Section) => chosen.includes(name);
   const list = has("rules") ? rules(run) : "";
-  const about = (has("trainer") ? await trainer(run, embed) : "") + (has("badges") ? await badges(run, embed) : "") + (t.rules === "Trainer" ? list : "");
+  const about = (has("trainer") ? await trainer(run, embed, emerald) : "") + (has("badges") ? await badges(run, embed, emerald) : "") + (t.rules === "Trainer" ? list : "");
   return {
     about: about && `<div class="about">${about}</div>`,
     above: t.rules === "Above" ? list : "",
-    below: (has("boxes") ? await boxes(run) : "") + (has("fallen") ? await fallen(run) : "") + (has("record") ? numbers(run) : "") + (t.rules === "Trainer" || t.rules === "Above" ? "" : list),
+    below: (has("boxes") ? await boxes(run, emerald) : "") + (has("fallen") ? await fallen(run, emerald) : "") + (has("record") ? numbers(run) : "") + (t.rules === "Trainer" || t.rules === "Above" ? "" : list),
   };
 }

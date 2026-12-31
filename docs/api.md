@@ -1279,6 +1279,23 @@ An image more than 1.15 times as tall as it is wide has two columns. In custom C
 
 **Custom CSS.** The style's `css` accepts up to 256,000 UTF-16 code units (JavaScript `css.length`). The editor and shared style API use the same limit. Larger values return HTTP 422 without changing the style. The 4 MiB request limit still applies. Like other result settings, CSS stays with the shared run and is omitted from portable `.nuz` exports.
 
+<a id="emerald-artwork"></a>**Emerald artwork.** Reference `--emerald-sprite` in result `css` to load the original [Pokémon Emerald graphics](https://github.com/pret/pokeemerald/tree/d2e25d26edb99e4341377c8c42af1c41e452a635/graphics) for that theme. The standard, Generations, League and Journey layouts support these images. Set `art` to `"Sprites"` to use the native front as the image source. The theme travels as CSS through the existing `style` command. The app supplies the artwork at render time, including in PNGs and checkpoints.
+
+```js
+const editor = window.nuzlocke.v1;
+const theme = editor.themes().current;
+editor.setTheme({ ...theme, art: "Sprites", css: theme.css + `
+  .sprite { content: var(--emerald-sprite, normal); image-rendering: pixelated }
+  .bench-sprite { image-rendering: pixelated }` });
+const team = await editor.png();
+const timeline = await editor.timelinePng();
+```
+
+- The front sprite uses the original 64×64 frame for species through #386, including shiny colors, supported forms and Eggs. With Types visible, `--emerald-type-1` and `--emerald-type-2` provide the 32×16 labels when all the types are available.
+- Boxed, fallen and champion Pokémon use full-color 32×32 PC icons. The game uses the same icon for both shiny and ordinary Pokémon.
+- Reports use matching ball and held item icons. The trainer profile and badges use Emerald artwork where available. The timeline uses front sprites for encounters and battle teams, plus trainer portraits for supported Emerald fights. If the evolution stage at an encounter is unknown, the timeline uses the recorded ball when available. Notes use the Letter icon. The usual theme visibility settings still apply.
+- Unsupported species, forms and graphics keep the usual fallback. The offline worker caches the pack with the other app assets. Other themes keep their current artwork. To rebuild it from the linked revision, run `node tools/pack-emerald-art.mjs /path/to/pokeemerald`.
+
 **Black and White artwork.** Referencing `--bw-` in result CSS enables Black and White artwork on party cards in the standard and Generations, League and Journey layouts. The renderer supplies `--bw-sprite` and `--bw-scale` for supported Pokémon through #649, including shiny colors and available forms. Eggs and unsupported species retain their regular artwork with this fallback. With the Types field selected, `--bw-type-1` and (for dual types) `--bw-type-2` hold badge images if all types are among the original 17. The shared style stores just the CSS.
 
 ```js

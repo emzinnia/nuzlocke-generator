@@ -227,6 +227,8 @@ The timing check alternates 60 level clicks between two Chromium profiles on one
 
 Artwork and fonts live in `src/img` and `src/assets`.
 
+The optional Emerald theme artwork comes from [pret/pokeemerald at d2e25d2](https://github.com/pret/pokeemerald/tree/d2e25d26edb99e4341377c8c42af1c41e452a635/graphics). [The packer](tools/pack-emerald-art.mjs) reads the original graphics and palettes, selects their static frames and applies transparency at color index zero. The renderer imports this pack only for [themes using `--emerald-sprite`](docs/api.md#emerald-artwork).
+
 The Pokémon icons include all 330 PNGs from [bamq/pokemon-sprites at c1958e7](https://github.com/bamq/pokemon-sprites/tree/c1958e7260a4bce93bd104e79966a27fb333c7aa/pokemon), copied unchanged into `src/assets/icons/pokemon` with their original paths. The [National Pokédex Version Delta Icon Dex](https://www.deviantart.com/mbcmechachu/art/National-Pokedex-Icon-Dex-824897934) and its [contributors](https://docs.google.com/spreadsheets/d/1kI_PDXnbghxjN2LBvxA6Pz-QqMYlVGN3Z1EivXOYwNY/edit?gid=0#gid=0) created the artwork. Earlier icons remain in use for species outside this set. The 128 replaced originals are in `reference/legacy-pokemon-icons`.
 
 The 60 × 60 Tera icons include two custom composites. Shadow combines facets from Dark, Ghost and Dragon around a violet eye. Stellar uses Electric, Grass, Ice, Water, Dragon and Psychic around a four-point sparkle. Both are bundled for offline use.

@@ -1752,9 +1752,12 @@ test("the shared image accepts a bounded photo and retries the same preset once"
   assert.equal(removed.run.style.photo, "");
 });
 
-test("a Black and White sprite theme syncs as CSS without embedding the artwork in the run", async (t) => {
+for (const css of [
+  ".sprite{content:var(--bw-sprite,normal);transform:scale(var(--bw-scale,1))}",
+  ".sprite{content:var(--emerald-sprite,normal)}",
+]) test("sprite themes sync without embedding artwork in the run: " + css, async (t) => {
   const { get, post } = await fixture(t);
-  const style = { art: "Sprites", css: ".sprite{content:var(--bw-sprite,normal);transform:scale(var(--bw-scale,1))}" };
+  const style = { art: "Sprites", css };
   const saved = await post("/runs/red/commands", { action: "style", revision: 0, style });
   assert.equal(saved.run.style.css, style.css);
   const current = await get("/runs/red");
