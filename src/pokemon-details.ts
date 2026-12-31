@@ -1,4 +1,5 @@
-import { derived, displayMember, schemaFor } from "./game-schema.ts";
+import { derived, displayMember, fixedGender, schemaFor } from "./game-schema.ts";
+import { selectGender } from "./gender-options.ts";
 import { isHiddenStat, showHiddenStats } from "./hidden-stats.ts";
 import { moveInput } from "./move-input.ts";
 import type { Client } from "./sync.ts";
@@ -285,10 +286,9 @@ export function pokemonDetails(client: () => Client, setGender: (value: string) 
     }
     moves.show(run, member);
     const { species, details = {} } = displayMember(run, member);
-    const value = details.gender ?? "";
-    for (const option of options) option.checked = option.value === value;
+    selectGender(options, fixedGender(schema, species), details.gender);
     // Preserve earlier free-form entries until the user explicitly replaces or clears them.
-    legacy.textContent = options.some((option) => option.checked) ? "" : " · " + value;
+    legacy.textContent = options.some((option) => option.checked) ? "" : " · " + details.gender;
     dex.textContent = dexNumber(species, run, details.form);
     dex.hidden = !dex.textContent;
     const [first, second] = typesIn(run, species, rosterGen(run), details.form);

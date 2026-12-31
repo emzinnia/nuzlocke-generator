@@ -89,6 +89,13 @@ export function bulkGrid(dialog: HTMLDialogElement, changed: () => void, message
     el.oninput = () => {
       const text = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
       draft.write(m, key, text);
+      if (key === "species") {
+        const gender = el.closest("tr")?.querySelector<HTMLSelectElement>('[data-key="gender"]');
+        if (gender) {
+          gender.value = draft.read(m, "gender");
+          gender.classList.toggle("edited", !!draft.changes.get(m.id)?.has("gender"));
+        }
+      }
       el.classList.toggle("edited", !!draft.changes.get(m.id)?.has(key));
       changed();
     };

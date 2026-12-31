@@ -2,7 +2,8 @@ import "./catch-dialog.css";
 import natures from "../data/core/natures.json" with { type: "json" };
 import { find } from "./editor-dom.ts";
 import { gameName } from "./games.ts";
-import { catchAbilities, detailIssues, schemaFor, schemaMoves } from "./game-schema.ts";
+import { catchAbilities, detailIssues, fixedGender, schemaFor, schemaMoves } from "./game-schema.ts";
+import { selectGender } from "./gender-options.ts";
 import { catchMoves } from "./level-moves.ts";
 import { movePatch } from "./moves.ts";
 import { type Details, limit, validDetails } from "./profile.ts";
@@ -63,6 +64,7 @@ export function askCatch({ run, species, form, level, levels, trade, skip, save 
   const gender = sheet.querySelector<HTMLFieldSetElement>(".gender")!;
   const selectedGender = () => (sheet.elements.namedItem("gender") as RadioNodeList).value;
   gender.disabled = gender.hidden = !!schema && !schema.fields.includes("gender");
+  selectGender(gender.querySelectorAll("input"), fixedGender(schema, species));
   const keys = ["nature", "ball", "shiny"] as const;
   for (const key of keys) {
     const input = field(key);

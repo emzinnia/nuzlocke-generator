@@ -43,6 +43,7 @@ function describe(edit: Change) {
     case "removeMany":
       return edit.boxId ? "clear box" : "delete " + edit.members.length + " Pokémon";
     case "update":
+      if (edit.speciesEdit) return "species";
       return edit.bulk !== undefined ? "edit " + edit.members!.length + " Pokémon" : "update from a save";
     case "duplicate":
       return "copy Pokémon";

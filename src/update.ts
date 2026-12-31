@@ -1,7 +1,7 @@
 import { evolutionLine } from "./evolutions.ts";
 import { areasFor } from "./areas.ts";
 import { isDead, type Box } from "./box.ts";
-import { detailIssues, schemaFor, strictIssue } from "./game-schema.ts";
+import { detailIssues, fixedGender, schemaFor, strictIssue } from "./game-schema.ts";
 import { isCarriedDeath, isGuided, journeyFor, splitForm, validEntry, validJournal, validTeam, type Winner, type Entry } from "./journey.ts";
 import { copyInOrder, memberById, memberPosition } from "./positions.ts";
 import { isDetail, validDetails, type DetailKey, type Details } from "./profile.ts";
@@ -28,7 +28,7 @@ export type UpdateParts = {
   catches?: { skip: string; member: string; species: string; method: string; level: number }[];
   trainer?: { key: TrainerKey; value: string; base: string }[];
 };
-export type Update = { action: "update"; id: string; runId: string; bulk?: string; tracking?: string } & UpdateParts;
+export type Update = { action: "update"; id: string; runId: string; bulk?: string; tracking?: string; speciesEdit?: true } & UpdateParts;
 
 // Server revisions change when offline edits are acknowledged. Compare the versions
 // the player actually reviewed instead. Keep the marker small even for a full PC.
@@ -76,6 +76,12 @@ export function validUpdate(change: Update) {
   if (!lists.every((key) => change[key] === undefined || (Array.isArray(change[key]) && change[key].every((item) => !!item && typeof item === "object")))) return false;
   const { boxes = [], members = [], added = [], entries = [], trainer = [] } = change;
   if (!lists.some((key) => change[key]?.length) || added.length > maxRoster || members.length > maxRoster) return false;
+  if (change.speciesEdit !== undefined) {
+    const values = members[0]?.values;
+    if (change.speciesEdit !== true || change.tracking !== undefined || change.bulk !== undefined ||
+        members.length !== 1 || lists.some((key) => key !== "members" && change[key] !== undefined) ||
+        !values || Object.keys(values).length !== 2 || !Object.hasOwn(values, "species") || !Object.hasOwn(values, "gender")) return false;
+  }
   if (change.tracking !== undefined && (typeof change.tracking !== "string" || change.tracking.length > 100 ||
     change.bulk !== undefined || change.catches !== undefined)) return false;
   if (change.bulk !== undefined && (typeof change.bulk !== "string" || !members.length ||
@@ -187,6 +193,7 @@ export function applyUpdate(current: Run, change: Update): Run {
     }
     if (!Object.keys(run.trainer).length) delete run.trainer;
   }
+  if (change.speciesEdit) return run; // The species edit already recorded the evolution.
   run.activity = current.activity.slice();
   const parts = [members.length && `${members.length} updated`, added.length && `${added.length} added`].filter(Boolean);
   record(run, version, parts.length ? "Pokémon: " + parts.join(", ") : "Updated the run");
@@ -253,6 +260,13 @@ export function updateConflicts(run: Run, change: Update) {
 // What a strict run's game doesn't allow, checked on each Pokémon as it would end up.
 export function updateIssue(run: Run, change: Update): string | undefined {
   const schema = schemaFor(run);
+  // An evolution can change the available abilities. Only check the two
+  // edited fields, just as for an ordinary change of species.
+  if (change.speciesEdit) {
+    const { id, values } = change.members![0];
+    if (fixedGender(schema, values.species!) !== values.gender) return "Check the new species and its gender.";
+    return strictIssue(run, { id: change.id, runId: run.id, member: id, field: "species", value: values.species!, base: "" });
+  }
   if (!schema) return;
   if (change.bulk !== undefined) {
     // Check the edited fields against the final row. Swapping moves or EVs can

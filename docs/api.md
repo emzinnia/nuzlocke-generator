@@ -762,7 +762,7 @@ console.log(restored.run.members.map(({ name, level }) => [name, level]));
 
 **Apply one change** with `members` (a nonempty list of distinct member IDs) and `values`, `destination` or both. **Edit individual rows** with `rows: [{id, values?, destination?}]` instead. The app turns pasted cells into these rows. Use each ID only once. Omitted fields stay unchanged. Identical values are skipped.
 
-- `GET /catalog` lists `bulkFields`. The run's `roster().schema` further restricts fields in Strict mode. Names and species are nonempty strings of up to 32 characters. Changing species updates a default nickname unless you supply a nickname.
+- `GET /catalog` lists `bulkFields`. The run's `roster().schema` further restricts fields in Strict mode. Names and species are nonempty strings of up to 32 characters. Changing species updates a default nickname unless you supply a nickname. In Strict mode it also selects the new species’ fixed gender unless you supply `gender`.
 - `level` accepts an integer from 1–255 (1–100 in Strict mode) or a signed integer string such as `"+2"` or `"-1"` relative to each Pokémon. An out-of-range result rejects the entire edit. Detail values are strings. Send `"1"` for true flags and `""` to clear a flag or optional detail. Gender accepts `Male`, `Female`, `Genderless` or `""`.
 - `destination` accepts `"party"`, `"0"` for the first box, or a box UUID. Members already there keep their places. The command frees outgoing party slots first, then fills open positions in request order. All incoming Pokémon must fit. Use [partySize](#party-size) to make room.
 - `removeMany` takes either `members` or one `boxId`, including `"0"`. It removes the selected Pokémon or everyone in that box, preserving the box. Their catches and losses leave the journal. Existing victory snapshots remain. To delete a box and keep its occupants, use `remove` with `boxId`.
@@ -1730,6 +1730,17 @@ The browser equivalents are `window.nuzlocke.v1.create(input)`, `command(input)`
 - `game` and `gen` identify the schema. `ivLabel` and `evLabel` name what the game stores in `IV` and `EV` fields. `maxIV` and `maxEV` are their limits, and `maxTotalEV` is present where a total applies. `maxDV` and `maxStatExperience` are only present in Gens I–II.
 - `learnsets` has an entry for every species, plus one such as `Vulpix (Alolan)` for each form with its own moves. The member’s `form` picks the entry, or `gender` for species such as Meowstic. A species only found in a regional form lists that form’s moves. `Hidden Power` also accepts typed names such as `Hidden Power Fire`.
 - `abilities` is keyed the same way. A form without an entry has its species’ abilities. `items` lists known held items. A value outside the editor’s item catalog is accepted, and an item known only from other games is rejected.
+- `fixedGenders` maps species with one possible gender to `"Female"`, `"Male"` or `"Genderless"` (Neutral in the editor). Gen I omits the map. Species with more than one gender, including those with separate male and female forms, have no entry.
+
+In Strict mode, `add`, `log` with a catch and guided starters fill a missing `details.gender` in the same edit. This works with the catch prompt turned off. Explicit values on a catch are preserved. When `set` or `evolve` changes the species to one with a fixed gender, the two fields change and undo together. Older catches with a blank field show the default in Info without changing the saved run. Free edit leaves the choice open.
+
+```js
+const { run: black } = await api.create({ game: "black", guided: true, strict: true });
+const roster = await api.roster(black.id);
+console.log(roster.schema.fixedGenders.Vullaby); // "Female"
+const caught = await api.command(black, { action: "add", species: "Vullaby" });
+console.log(caught.run.members[0].details.gender); // "Female"
+```
 
 The response is large in later games, up to about 700 KB of JSON for `schema`, so fetch it once per game.
 

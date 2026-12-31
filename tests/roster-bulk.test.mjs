@@ -118,6 +118,23 @@ test("clear keeps box settings and restores original rows, catches, battle death
   assert.throws(() => command(empty, { action: "removeMany", boxId: "0" }), /empty/);
 });
 
+test("strict bulk gender defaults follow the draft species while respecting explicit cells", () => {
+  const empty = createRun(newRun({ game: "black", guided: true, strict: true }));
+  const run = edit(empty, { action: "add", species: "Rufflet" });
+  const [bird] = run.members;
+  const draft = new Draft(run);
+  const apply = () => roundTrip(run, { action: "bulk", rows: draft.rows() }).after.members[0].details.gender;
+  draft.fill([bird], "species", "Vullaby");
+  assert.equal(draft.read(bird, "gender"), "Female");
+  assert.equal(apply(), "Female");
+  draft.paste([bird], ["species", "gender"], 0, 0, "Vullaby\tMale");
+  assert.equal(draft.read(bird, "gender"), "Male");
+  assert.equal(apply(), "Male");
+  draft.write(bird, "species", "Rufflet");
+  assert.deepEqual(draft.rows(), []);
+  assert.equal(bird.species, "Rufflet");
+});
+
 test("relative levels, column groups and rectangular paste share validation without applying partial drafts", () => {
   const run = initial();
   const draft = new Draft(run);

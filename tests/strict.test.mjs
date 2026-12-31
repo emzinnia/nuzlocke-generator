@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import { moveTypeIn } from "../src/hacks.ts";
 import assert from "node:assert/strict";
-import { derived, displayMember, schemaFor, strictIssue } from "../src/game-schema.ts";
+import { command, newRun } from "../src/api.ts";
+import { changedRun, conflicts, createRun, validChange } from "../src/library.ts";
+import { derived, displayMember, fixedGender, schemaFor, strictIssue } from "../src/game-schema.ts";
 import { games } from "../src/games.ts";
 import { journeyFor, splitForm } from "../src/journey.ts";
 import { moveID } from "../src/move-catalog.ts";
@@ -45,6 +47,55 @@ test("every game has a complete schema that fits its own guide", () => {
       }
     }
   }
+});
+
+test("fixed genders use the game's roster and leave Pokémon with male and female forms open", () => {
+  const black = strict("black");
+  for (const [species, gender] of [
+    ["Vullaby", "Female"], ["Mandibuzz", "Female"], ["Rufflet", "Male"], ["Braviary", "Male"],
+    ["Nidoran♀", "Female"], ["Nidoran♂", "Male"], ["Magnemite", "Genderless"], ["Ditto", "Genderless"],
+  ]) assert.equal(fixedGender(black, species), gender, species);
+  for (const [game, species] of [
+    ["black", "Oshawott"], ["black", "Pikachu"], ["x", "Meowstic"], ["sword", "Indeedee"],
+    ["scarlet", "Oinkologne"], ["legends-arceus", "Basculegion"],
+  ]) {
+    assert.ok(strict(game).species.includes(species));
+    assert.equal(fixedGender(strict(game), species), undefined, species);
+  }
+  assert.equal(fixedGender(strict("x"), "Flabébé"), "Female");
+  assert.equal(fixedGender(strict("crystal"), "Magnemite"), "Genderless");
+  assert.equal(fixedGender(strict("crystal"), "Vullaby"), undefined);
+  assert.equal(fixedGender(strict("red"), "Nidoran♀"), undefined);
+  assert.equal(fixedGender(undefined, "Vullaby"), undefined);
+  assert.equal(fixedGender(black, "constructor"), undefined);
+});
+
+test("edits with a fixed gender check both field versions and only apply to the new species", () => {
+  const empty = createRun(newRun({ game: "black", strict: true, guided: true }));
+  const run = changedRun(empty, command(empty, { action: "add", species: "Pikachu" }));
+  const member = run.members[0].id;
+  const edit = command(run, { action: "set", member, field: "species", value: "Vullaby" });
+  assert.ok(validChange(edit));
+  assert.ok(!conflicts(run, edit));
+  for (const [field, value] of [["species", "Rufflet"], ["gender", "Male"]]) {
+    const newer = changedRun(run, command(run, { action: "set", member, field, value }));
+    assert.ok(conflicts(newer, edit));
+  }
+  const withValues = values => ({ ...edit, members: [{ ...edit.members[0], values }] });
+  assert.ok(conflicts(run, withValues({ species: "Vullaby", gender: "Male" })));
+  assert.ok(!validChange(withValues({ species: "Vullaby", level: 55 })));
+  assert.ok(!validChange({ ...edit, boxes: [] }));
+});
+
+test("Strict mode can show an older catch's fixed gender without rewriting its save", () => {
+  const run = runWith("black", "Vullaby");
+  const member = run.members[0];
+  delete member.details;
+  assert.equal(displayMember(run, member).details.gender, "Female");
+  assert.equal(member.details, undefined);
+  assert.equal(displayMember({ ...run, strict: false }, member).details, undefined);
+  member.details = { gender: "Custom" };
+  assert.equal(displayMember(run, member).details.gender, "Custom");
 });
 
 test("learnsets follow the version, form, earlier stages, tutors, eggs and gifts", () => {

@@ -861,6 +861,104 @@ test("Skip for now keeps Nacrene fossils open across reloads and a later catch",
   assert.ok(await skip.isHidden());
 });
 
+test("strict catches select a sole gender and reset for mixed species and free edit", async (t) => {
+  const p = await (await fixture(t)).page();
+  const dialog = p.locator("#catch-dialog");
+  const options = dialog.locator(".gender");
+  const selected = () => options.locator("input:checked").inputValue();
+  const add = async (species) => {
+    await p.locator("#add-pokemon").click();
+    await p.getByRole("searchbox", { name: "Search Pokémon" }).fill(species);
+    await p.locator("#pokemon-results").getByRole("button", { name: species, exact: true }).click();
+  };
+  const save = async (expected) => {
+    await dialog.locator("[type=submit]").click();
+    await synced(p);
+    assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.at(-1).details.gender), expected);
+    assert.equal(await p.locator("#gender input:checked").inputValue(), expected);
+  };
+  await p.setViewportSize({ width: 360, height: 720 });
+  const defaults = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", strict: true, guided: true, starter: "Oshawott" });
+    return api.roster().schema.fixedGenders;
+  });
+  await synced(p);
+  assert.equal(defaults.Vullaby, "Female");
+  await p.locator("#stop").selectOption("Route 10");
+  await p.getByLabel("Encounter method").selectOption("Dark Grass");
+  const catchBird = p.getByRole("button", { name: "Catch Vullaby", exact: true });
+  await catchBird.click();
+  assert.equal(await selected(), "Female");
+  assert.equal(await options.locator("input:enabled").count(), 1);
+  await dialog.locator("#catch-cancel").click();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members.length), 1);
+  await catchBird.click();
+  await dialog.locator("[name=level]").selectOption("41");
+  assert.equal(await selected(), "Female");
+  await save("Female");
+  for (const [species, value] of [["Rufflet", "Male"], ["Magnemite", "Genderless"]]) {
+    await add(species);
+    assert.equal(await selected(), value);
+    assert.equal(await options.locator("input:enabled").count(), 1);
+    await save(value);
+  }
+  await add("Oshawott");
+  assert.equal(await selected(), "");
+  assert.equal(await options.locator("input:enabled").count(), 4);
+  await options.getByRole("radio", { name: "Male", exact: true }).check();
+  await save("Male");
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "game", game: "black", strict: false }));
+  await add("Vullaby");
+  assert.equal(await selected(), "");
+  assert.equal(await options.locator("input:enabled").count(), 4);
+  await options.getByRole("radio", { name: "Male", exact: true }).check();
+  await save("Male");
+});
+
+test("quick strict catches keep their gender offline, through undo, reload and sync", async (t) => {
+  const f = await fixture(t, { quickCatch: true });
+  const p = await f.page(), other = await f.page();
+  const id = await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, strict: true }).run.id);
+  await synced(p);
+  await other.waitForFunction((id) => window.nuzlocke.v1.list().some(r => r.id === id), id);
+  await other.evaluate((id) => window.nuzlocke.v1.open(id), id);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.locator("#stop").selectOption("Route 10");
+  await p.getByLabel("Encounter method").selectOption("Dark Grass");
+  await p.getByRole("button", { name: "Catch Vullaby", exact: true }).click();
+  const genders = (page) => page.evaluate(() => window.nuzlocke.v1.get().members.map(m => m.details?.gender));
+  assert.deepEqual(await genders(p), ["Female"]);
+  await p.evaluate(() => window.nuzlocke.v1.undo());
+  assert.deepEqual(await genders(p), []);
+  await p.evaluate(() => window.nuzlocke.v1.redo());
+  await p.locator("#add-pokemon").click();
+  await p.getByRole("searchbox", { name: "Search Pokémon" }).fill("Rufflet");
+  await p.locator("#pokemon-results").getByRole("button", { name: "Rufflet", exact: true }).click();
+  await p.getByText("Offline · saved here").waitFor();
+  await p.reload();
+  await p.locator("#picker [data-species=Rufflet]").waitFor();
+  assert.deepEqual(await genders(p), ["Female", "Male"]);
+  await p.context().setOffline(false);
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members.length === 2);
+  assert.deepEqual(await genders(other), ["Female", "Male"]);
+  await p.locator("#picker [data-species=Rufflet]").click();
+  const species = p.locator("#profile [name=species]");
+  await species.fill("Magnemite");
+  await species.press("Enter");
+  await synced(p);
+  assert.equal(await p.locator("#gender input:checked").inputValue(), "Genderless");
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members[1].species === "Magnemite");
+  assert.deepEqual(await genders(other), ["Female", "Genderless"]);
+  await p.evaluate(() => window.nuzlocke.v1.undo());
+  await synced(p);
+  await other.waitForFunction(() => window.nuzlocke.v1.get().members[1].species === "Rufflet");
+  assert.deepEqual(await genders(other), ["Female", "Male"]);
+});
+
 test("catch abilities fill Mummy, preserve strict choices and allow free edits", async (t) => {
   const p = await (await fixture(t)).page();
   const dialog = p.locator("#catch-dialog");

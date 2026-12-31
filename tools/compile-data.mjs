@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Generations } from "@smogon/calc";
 import { games, hackOf } from "../src/games.ts";
 import { tradesFor } from "../src/trades.ts";
+import { searchKey } from "../src/utils/pokemon.ts";
 
 const read = path => JSON.parse(readFileSync(`data/${path}.json`, "utf8"));
 const types = read("battle/types");
@@ -10,10 +11,18 @@ const matchups = read("battle/matchups");
 const species = read("core/species");
 const natures = new Set(read("core/natures").filter((nature) => nature !== "None"));
 const red = read("games/red/battle-data");
+const dex = Generations.get(9).species;
+const genders = { M: "Male", F: "Female", N: "Genderless" };
+const fixedGenders = {};
 for (const name of read("core/pokemon")) {
   assert(Object.hasOwn(species, name), `Missing species: ${name}`);
   for (const type of species[name].types) assert(types.includes(type), `${name}: ${type}`);
+  // The calculator lists some female forms separately, with a male base (e.g. Indeedee).
+  const entry = dex.get(searchKey(name));
+  if (entry?.gender && !entry.otherFormes?.some(form => dex.get(searchKey(form))?.gender !== entry.gender))
+    fixedGenders[name] = genders[entry.gender];
 }
+writeFileSync("data/generated/fixed-genders.json", JSON.stringify(fixedGenders, null, 2) + "\n");
 function checkMember(name, level) {
   assert(Object.hasOwn(red.species, name), `Unknown Red species: ${name}`);
   assert(Number.isInteger(level) && level >= 1 && level <= 100, `${name}: ${level}`);

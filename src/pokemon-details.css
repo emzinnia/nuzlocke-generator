@@ -175,7 +175,13 @@
   opacity: 0;
   cursor: pointer;
 }
-:is(#details, #catch-dialog) .segments label:hover {
+:is(#details, #catch-dialog) .gender label:has(input[disabled]:not(:checked)) {
+  opacity: 0.45;
+}
+:is(#details, #catch-dialog) .gender input[disabled] {
+  cursor: default;
+}
+:is(#details, #catch-dialog) .segments label:hover:not(:has(input[disabled])) {
   background: var(--hover);
 }
 :is(#details, #catch-dialog) .segments label:has(:checked) {

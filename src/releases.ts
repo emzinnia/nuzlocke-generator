@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.194",
+    notes: [
+      "Strict mode now selects Female for Vullaby, Male for Rufflet and Neutral for genderless Pokémon like Magnemite. This works for every species with just one possible gender, even when you skip the catch form, evolve a Pokémon or change its species in Bulk Edit.",
+    ],
+  },
+  {
     version: "2.0.0-beta.193",
     notes: [
       "Dragon Tail, Circle Throw, Roar and Whirlwind now show who can come in after any earlier switches. Leave it random to see one possible outcome and simulate the others, or choose a Pokémon to plan around.",

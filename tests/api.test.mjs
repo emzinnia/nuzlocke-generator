@@ -1858,6 +1858,76 @@ test("journal events filter routine battles and skips without changing entries o
   assert.deepEqual(events.map((e) => e.step), ["Starter", "Lenora"]);
 });
 
+test("strict catches store the roster's fixed gender once, with the original catch", async (t) => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott", strict: true });
+  const { schema } = await client.roster(run.id);
+  assert.equal(schema.fixedGenders.Vullaby, "Female");
+  assert.equal(schema.fixedGenders.Rufflet, "Male");
+  assert.equal(schema.fixedGenders.Magnemite, "Genderless");
+  assert.ok(!Object.hasOwn(schema.fixedGenders, "Oshawott"));
+  const input = {
+    action: "log", details: { nature: "Jolly" },
+    entry: { kind: "catch", step: "Route 10", method: "Dark Grass", species: "Vullaby", level: 39 },
+  };
+  const key = crypto.randomUUID();
+  const caught = await client.command(run, input, key);
+  assert.deepEqual(caught.run.members.at(-1).details, { nature: "Jolly", gender: "Female" });
+  assert.equal((await client.command(run, input, key)).id, caught.id);
+  await assert.rejects(client.command(run, { action: "add", species: "Rufflet" }), { status: 409 });
+  const { run: undone } = await client.command(caught.run, { action: "reverse", ref: caught.id });
+  assert.deepEqual(undone.members, run.members);
+  assert.deepEqual(undone.journal, run.journal);
+  let current = undone;
+  for (const [species, value] of [["Rufflet", "Male"], ["Magnemite", "Genderless"], ["Pikachu", undefined]]) {
+    ({ run: current } = await client.command(current, { action: "add", species }));
+    assert.equal(current.members.at(-1).details?.gender, value);
+  }
+  for (const [game, strict] of [["red", true], ["black", false]]) {
+    const { run: other } = await client.create({ game, guided: true, strict });
+    const { run: added } = await client.command(other, { action: "add", species: "Magnemite" });
+    assert.equal(added.members[0].details?.gender, undefined);
+  }
+});
+
+test("strict species corrections and evolutions set a fixed gender and undo together", async (t) => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ game: "black", guided: true, strict: true });
+  ({ run } = await client.command(run, { action: "add", species: "Rufflet" }));
+  const corrected = await client.command(run, { action: "set", member: run.members[0].id, field: "species", value: "Vullaby" });
+  assert.equal(corrected.run.members[0].species, "Vullaby");
+  assert.equal(corrected.run.members[0].details.gender, "Female");
+  const undone = await client.command(corrected.run, { action: "reverse", ref: corrected.id });
+  assert.deepEqual(undone.run.members, run.members);
+  ({ run } = await client.command(undone.run, { action: "add", species: "Kirlia", details: { ability: "Synchronize" } }));
+  const evolved = await client.command(run, { action: "evolve", member: run.members[1].id, species: "Gallade" });
+  assert.equal(evolved.run.members[1].species, "Gallade");
+  assert.equal(evolved.run.members[1].details.gender, "Male");
+  const original = await client.command(evolved.run, { action: "reverse", ref: evolved.id });
+  assert.deepEqual(original.run.members, run.members);
+  const bulk = await client.command(original.run, { action: "bulk", rows: [
+    { id: run.members[0].id, values: { species: "Magnemite" } },
+    { id: run.members[1].id, values: { gender: "Female" } },
+  ] });
+  assert.deepEqual(bulk.run.members.map(m => m.details.gender), ["Genderless", "Female"]);
+  const restored = await client.command(bulk.run, { action: "reverse", ref: bulk.id });
+  assert.deepEqual(restored.run.members, run.members);
+});
+
+test("strict starter genders respect a custom game's Pokédex and supplied values", async (t) => {
+  const { client } = await fixture(t);
+  const { gameDefinitions: { dexExample } } = await client.catalog();
+  dexExample.dex.species.push({ name: "Magnemite", number: 6 });
+  dexExample.starters.push({ species: "Magnemite", level: 5 });
+  const { choice } = await client.previewGameDefinition(dexExample);
+  const input = { ...choice, strict: true, starter: "Magnemite" };
+  const { run } = await client.create(input);
+  assert.equal(run.members[0].details.gender, "Genderless");
+  assert.deepEqual((await client.roster(run.id)).schema.fixedGenders, { Magnemite: "Genderless" });
+  const { run: custom } = await client.create({ ...input, starterProfile: { details: { gender: "Female" } } });
+  assert.equal(custom.members[0].details.gender, "Female");
+});
+
 test("catch abilities use the run's game, form and gender without guessing between options", async (t) => {
   const { client, request } = await fixture(t);
   const { run } = await client.create({ game: "black", strict: true, guided: true, starter: "Oshawott" });

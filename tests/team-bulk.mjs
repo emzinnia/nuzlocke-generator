@@ -229,6 +229,33 @@ test("selection spans pages on a narrow screen, pasting crosses a page, and a fu
   assert.equal(await p.evaluate(() => nuzlocke.v1.csv()), csv);
 });
 
+test("strict bulk edits preview the fixed gender and undo it with the species", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", guided: true, strict: true }));
+  const id = await command(p, { action: "add", species: "Rufflet" });
+  await synced(p);
+  await p.locator("#bulk-edit").click();
+  const gender = cell(p, id, "gender");
+  const species = cell(p, id, "species");
+  assert.equal(await gender.inputValue(), "Male");
+  await species.fill("Magnemite");
+  assert.equal(await gender.inputValue(), "Genderless");
+  await species.fill("Rufflet");
+  assert.equal(await gender.inputValue(), "Male");
+  await species.fill("Vullaby");
+  assert.equal(await gender.inputValue(), "Female");
+  await p.locator("#bulk-summary").click();
+  assert.match(await p.locator("#bulk-review").innerText(), /Gender · Male → Female/);
+  await p.locator("#bulk-save").click();
+  await synced(p);
+  assert.equal((await snapshot(p)).members[0].details.gender, "Female");
+  await p.locator("#undo").click();
+  await synced(p);
+  const [bird] = (await snapshot(p)).members;
+  assert.equal(bird.species, "Rufflet");
+  assert.equal(bird.details.gender, "Male");
+});
+
 test("strict columns, a rejected fill and automatic species names agree with the preview", async (t) => {
   const p = await (await fixture(t)).page();
   await command(p, { action: "game", game: "red", strict: true });

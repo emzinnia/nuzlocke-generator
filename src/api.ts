@@ -7,7 +7,7 @@ import { asFallen, carried, deathsOf, nextBoxes, travelers } from "./next-game.t
 import { trainerIdentity } from "./trainer.ts";
 import { applyPackage, packages } from "./rulesets.ts";
 import { withWinningTeam, encounterStep, journeyFor, maxEntries, splitForm, type Entry } from "./journey.ts";
-import { availableEvolutions, detailIssues, strictIssue } from "./game-schema.ts";
+import { availableEvolutions, detailIssues, fixedGender, schemaFor, strictIssue, withGenderDefault } from "./game-schema.ts";
 import { decodeSave, encodeSave, maxBytes, type Save } from "./save.ts";
 import type { Place } from "./game-save.ts";
 import { saveSummary, sourceBoxes } from "./save-summary.ts";
@@ -265,6 +265,13 @@ export function newRun(input: unknown) {
       if (issue) throw new ApiError(issue, 422);
     }
   }
+  if (change.strict && change.copy?.members.length) {
+    const schema = schemaFor({ ...choice, strict: true });
+    for (const member of change.copy.members) {
+      const gender = fixedGender(schema, member.species!);
+      if (gender && !member.details?.gender) (member.details ??= {}).gender = gender;
+    }
+  }
   return checked(change);
 }
 
@@ -331,7 +338,7 @@ export function command(
     if (!m) throw new ApiError("Unknown Pokémon.", 404);
     return m;
   }
-  const submit = (data: object) => checked({ ...input, id, runId, ...data } as Change, run);
+  const submit = (data: object) => withGenderDefault(run, checked({ ...input, id, runId, ...data } as Change, run));
   switch (kind) {
     case "copy":
       return checked(
@@ -423,7 +430,7 @@ export function command(
         base: m.versions[field as keyof typeof m.versions] ?? "",
         ...(input.link !== undefined && { link: input.link }),
       };
-      return checked(edit as Change, run);
+      return withGenderDefault(run, checked(edit as Change, run));
     }
     case "bulk":
       return checkedBatch(run, bulkEdit(run, input, id));

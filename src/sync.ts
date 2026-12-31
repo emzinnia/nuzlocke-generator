@@ -2,7 +2,7 @@ import { canRemoveMany } from "./roster-actions.ts";
 import { updateConflicts } from "./update.ts";
 import { canResize } from "./party.ts";
 import { splitForm } from "./journey.ts";
-import { strictIssue } from "./game-schema.ts";
+import { strictIssue, withGenderDefault } from "./game-schema.ts";
 import { memberById } from "./positions.ts";
 import { initial, occupied, type Run } from "./run.ts";
 import { changedRun, createRun, target, validChange, type Change } from "./library.ts";
@@ -388,6 +388,7 @@ export async function session(
       if (!saved.has(id)) return false;
       const before = rendered.get(id)?.run;
       if (before && strictIssue(before, edit)) return false;
+      if (before) edit = withGenderDefault(before, edit);
       writing.push(edit);
       render();
       record(before, rendered.get(id)!.run, edit);

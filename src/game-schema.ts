@@ -14,6 +14,7 @@ import { updateIssue } from "./update.ts";
 import { gameAbilities, gameItems, gameLearnsets, itemKeys, speciesOf } from "./compatibility.ts";
 import { searchKey } from "./utils/pokemon.ts";
 import pokemon from "../data/core/pokemon.json" with { type: "json" };
+import fixedGenders from "../data/generated/fixed-genders.json" with { type: "json" };
 import natures from "../data/core/natures.json" with { type: "json" };
 import places from "../data/core/locations.json" with { type: "json" };
 import movesByType from "../data/core/moves.json" with { type: "json" };
@@ -131,6 +132,10 @@ function locationsFor(game: Game) {
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 }
 
+function gendersFor(present: Set<string>) {
+  return Object.fromEntries(Object.entries(fixedGenders).filter(([name]) => present.has(name)));
+}
+
 // Sketch copies nearly any move the game has.
 const unsketchable = new Set(
   ["Struggle", "Chatter", "Dark Void", "Hyperspace Fury", "Revival Blessing", "Tera Starstorm"].map(moveID),
@@ -186,6 +191,7 @@ function build(game: Game) {
       species.map((name) => [name, evolutionOptions(name, game).filter((next) => present.has(next))]),
     ),
     learnsets,
+    ...(fields.includes("gender") && { fixedGenders: gendersFor(present) }),
     ...(fields.includes("ability") && {
       abilities: Object.fromEntries(
         [...gameAbilities(gen, game)].filter(([key]) => present.has(speciesOf(key)) && (key === speciesOf(key) || lists.has(key))),
@@ -244,6 +250,7 @@ function definedSchema(def: GameDefinition, choice: GameChoice) {
   const { encounters } = journeyFor(choice);
   const schema = {
     ...base, species, learnsets, evolutions,
+    ...(base.fixedGenders && { fixedGenders: gendersFor(present) }),
     ...(base.abilities && { abilities }),
     ...(base.items && { items: [...new Set([...base.items, ...(dex.items ?? [])])].sort() }),
     methods: [...new Set([...Object.values(encounters).flatMap((m) => Object.keys(m)), ...base.methods])],
@@ -280,6 +287,34 @@ function learnKey(schema: Schema, species: string, details?: Details) {
 }
 const listed = <T,>(table: Record<string, T> | undefined, key: string) =>
   table && Object.hasOwn(table, key) ? table[key] : undefined;
+export function fixedGender(schema: Schema | undefined, species: string) {
+  return listed(schema?.fixedGenders, species);
+}
+
+// Capture the default when making an edit, never while replaying old edits or imports.
+export function withGenderDefault(run: Run, change: Change): Change {
+  if (!run.strict) return change;
+  if (!("action" in change)) {
+    if (change.field !== "species") return change;
+    const species = String(change.value);
+    const gender = fixedGender(schemaFor(run), species);
+    const member = memberById(run, change.member);
+    if (!gender || !member || member.species === species || member.details?.gender === gender) return change;
+    // Keep both field versions in the same order as the values, including
+    // the species version from when the user started editing.
+    const base = [change.base, member.versions.gender ?? ""].join(",");
+    return {
+      action: "update", id: change.id, runId: run.id, speciesEdit: true,
+      members: [{ id: member.id, values: { species, gender }, base }],
+    };
+  }
+  if (change.action !== "add" && change.action !== "log") return change;
+  if (change.details?.gender || (change.action === "log" && change.entry.kind !== "catch")) return change;
+  const species = change.action === "add" ? change.species : splitForm(change.entry.species!).species;
+  const gender = fixedGender(schemaFor(run), species);
+  return gender ? { ...change, details: { ...change.details, gender } } : change;
+}
+
 export function memberAbilities(schema: Schema, member: Pick<Member, "species" | "details">) {
   const key = learnKey(schema, member.species, member.details);
   return listed(schema.abilities, key) ?? listed(schema.abilities, member.species) ?? [];
@@ -299,12 +334,15 @@ export function derived(schema: Schema, key: string, d: Details = {}) {
 // Use this projection for sprites and output, never for writing the save.
 export function displayMember(run: Run, member: Member): Member {
   const schema = schemaFor(run);
-  if (!schema || !member.details) return member;
+  if (!schema) return member;
+  const gender = fixedGender(schema, member.species);
+  if (!member.details && !gender) return member;
   const details: Details = {};
   for (const key of schema.fields) {
-    const value = member.details[key];
+    const value = member.details?.[key];
     if (value) details[key] = value;
   }
+  if (gender && !details.gender) details.gender = gender;
   for (const key of derivedFields[schema.gen] ?? []) {
     const value = derived(schema, key, details);
     if (value) details[key] = value;

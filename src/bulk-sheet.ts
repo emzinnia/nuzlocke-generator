@@ -1,4 +1,4 @@
-import { bulkFields, bulkLevel, type BulkField, type BulkRow } from "./api-bulk.ts";
+import { bulkFields, bulkGender, bulkLevel, type BulkField, type BulkRow } from "./api-bulk.ts";
 import { schemaFor } from "./game-schema.ts";
 import { isHiddenStat } from "./hidden-stats.ts";
 import { flags, isDetail, labels, stats } from "./profile.ts";
@@ -47,13 +47,18 @@ export class Draft {
   constructor(run: Run) {
     this.run = run;
   }
+  private defaultValue(m: Member, key: Column) {
+    if (key === "gender") return bulkGender(this.run, m, this.changes.get(m.id)?.get("species")?.trim());
+    return savedValue(this.run, m, key);
+  }
   read(m: Member, key: Column) {
-    return this.changes.get(m.id)?.get(key) ?? savedValue(this.run, m, key);
+    return this.changes.get(m.id)?.get(key) ?? this.defaultValue(m, key);
   }
   write(m: Member, key: Column, value: string) {
     const row = this.changes.get(m.id) ?? new Map<Column, string>();
-    if (value === savedValue(this.run, m, key)) row.delete(key);
+    if (value === this.defaultValue(m, key)) row.delete(key);
     else row.set(key, value);
+    if (key === "species" && !row.has("species") && row.get("gender") === bulkGender(this.run, m)) row.delete("gender");
     if (row.size) this.changes.set(m.id, row);
     else this.changes.delete(m.id);
   }

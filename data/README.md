@@ -21,6 +21,8 @@ Edit the catalogs here, not the archived `reference/` snapshot.
 - `nuzlocke/`: preserve package names and clause positions used by saves.
 - `generated/`: commit outputs, never edit directly. `npm run data:compile` validates species and every game's encounters and parties, and compiles matchups and `journeys.json` before production builds. Run it manually during development. `tools/generation-data.mjs` produces move and species changes; `tools/learnsets.mjs` produces level-up learnsets for battle estimates; `tools/compatibility.mjs` produces every legal move, ability and held item per game for Strict mode. In that file, each species has one entry per game group listing only the moves that change from the group before, at two characters per move, and omitting moves its earlier stages already have. `0` means it isn’t in those games.
 
+`npm run data:compile` also builds `generated/fixed-genders.json` from the species in the installed `@smogon/calc` catalog. A species gets a default only when its base and every listed form agree. The keys use the editor’s species names, including both Nidoran symbols. Strict mode filters these defaults to the game’s roster and omits them in Gen I.
+
 ### Area trainers
 
 - `node tools/area-trainers.mjs [area-cache.json]` reads public location and Gym tables from [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Unova_Route_7#Trainers). The optional local cache keeps the downloaded wikitext for repeat runs. [Source revisions](area-trainer-sources.json) lists each article used and its revision ID. To inspect a revision, open `https://bulbapedia.bulbagarden.net/w/index.php?oldid=<id>`. Only names, species, levels and the starter condition are imported.

@@ -1,4 +1,5 @@
 import { ApiError, object } from "./api-input.ts";
+import { fixedGender, schemaFor } from "./game-schema.ts";
 import { memberById } from "./positions.ts";
 import { isDetail, labels, validDetail, type DetailKey } from "./profile.ts";
 import { fieldValue, locationOf, type Member, type Run } from "./run.ts";
@@ -37,6 +38,13 @@ export function bulkLevel(run: Run, m: Member, value: unknown, current = m.level
   return level;
 }
 
+// Use the same default in the draft and the edit that goes up for review.
+export function bulkGender(run: Run, member: Member, species = member.species) {
+  const saved = member.details?.gender ?? "";
+  if (saved && species === member.species) return saved;
+  return fixedGender(schemaFor(run), species) ?? saved;
+}
+
 function changedValues(run: Run, member: Member, input: unknown): Values {
   if (input === undefined) return {};
   object(input, bulkFields);
@@ -47,6 +55,8 @@ function changedValues(run: Run, member: Member, input: unknown): Values {
     if (input.species !== member.species) {
       values.species = input.species;
       if (member.species === member.name) values.name = input.species;
+      const gender = bulkGender(run, member, input.species);
+      if (gender && gender !== member.details?.gender && !Object.hasOwn(input, "gender")) values.gender = gender;
     }
   }
   if (Object.hasOwn(input, "name")) {
