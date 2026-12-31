@@ -198,6 +198,15 @@ Browser storage keeps the confirmed run, up to 127 later edits and a separate qu
 
 Click the version in the top right to read the latest notes or select a previous beta. For each new beta, prepend its version and notes to [src/releases.ts](src/releases.ts) and update the package version with `npm version --no-git-tag-version prerelease --preid=beta`. The browser test checks that the latest entry matches the package.
 
+### Sharing localhost across worktrees
+
+`npm start` and `npm run dev` share one localhost address across worktrees. Two builds can show the same beta and still include different features.
+
+- Match the running Vite process’s working directory to `git worktree list`. Check `git status --short` in that checkout for edits and new files.
+- If the shared preview uses a branch such as `local/v2-preview`, run `git log --oneline HEAD..local/v2-preview` from a proposed replacement to see which commits it would leave out. Merge releases into the preview branch to keep local work separate from production.
+- One server owns the database. Back up `.local/red.sqlite` and stop the old server before switching. A dedicated preview checkout can use a symlink from its `.local` to the original directory. Use a separate temporary `RUN_DB` for tests.
+- Compare the header version with `release` from [the local API](https://v2.nuzlocke-generator.localhost/api/v1). Verify the expected features and check for **Synced** after a reload.
+
 ## Component library
 
 [Preview both themes, native selects and tooltips](https://v2.nuzlocke-generator.localhost/ui/) independently of the editor. The preview uses the same [UI stylesheet](src/ui/index.css). It does not connect to a run or change saved settings.
