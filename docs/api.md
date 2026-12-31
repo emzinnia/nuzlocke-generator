@@ -632,13 +632,34 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
 - **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, `to` picks who U-turn or Roar brings in, and `calls` picks the move that Metronome, Assist or Sleep Talk uses.
 - **`hits`** on a named move overrides the matchup count for that turn. If you supply `calls`, the count belongs to the called move. An invalid count or a missing move returns 422. Abilities and items can change mid-fight, so their limits apply when the move is used. The step reports the count used. A target’s `strikes` entry totals the damage from that use.
-- **`result`** fixes how it goes: `low`, `average`, `high`, `crit`, `miss`, `works` or `stopped`. `stopped` is what can keep it from moving: paralysis, confusion or being in love. `works` is the unlikely thing: a 10% burn, waking up, thawing, or Protect twice in a row. `extra` in a step names the effect and its chance.
+- **`result`** fixes an outcome for one move. Use a string for one choice or an array of one to three distinct choices in any order. Pick at most one roll (`low`, `average`, `high`), optionally with `crit` and/or `works`. The roll uses the critical damage range when `crit` is set. `works` triggers the extra effect when possible. It can also mean waking up, thawing or using Protect twice in a row. The step’s `extra` gives the effect and its usual chance.
+- `miss` and `stopped` each stand alone. `stopped` covers paralysis, confusion or infatuation. Empty arrays, duplicates, conflicting rolls, unknown values, a miss or stop paired with another choice, and arrays on a switch, item or `move: null` return 422.
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
 - **`before` and `after`** hold the `field`, the turns left of anything that runs out in `clocks`, who’s `out`, both teams, and `coming`, attacks such as Future Sight that are still to land. A Pokémon’s `marks` are lasting effects such as `CONFUSION`, `TAUNT` or `MEAN_LOOK`, with the turns `left` where they run out. `sight` is its accuracy (`acc`) and evasion (`eva`) stages. `going` is a move that goes on by itself, such as Thrash or Rollout, with the turns `left`. `rage` is there while Rage builds.
 - **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits, forced switches and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
 - **`ai: true`** has opponents choose as their game’s trainers do, wherever the plan doesn’t say. It covers story fights in Gen I to IV, except in Green, and returns 422 anywhere else. They attack, switch, use the items they carry, and pick who comes in next. Such a step has `options`, a list of `{ act, share }` with the likeliest first. They stay there when the plan sets something else. The plan goes with the likeliest, and `odds` draws a new one each time. It’s off unless you ask, because it gives away what a trainer is likely to do.
-- The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon, an unknown result, or two things at once returns 422.
+- The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon or multiple actions for one Pokémon in a turn return 422.
+
+For example, force Crunch’s highest critical roll and its Defense drop against Cynthia. In Generations II and III, Crunch lowers Special Defense (`SpD`). The same choices apply to the simulated fights in `odds` and to plans saved with `keepFightPlans`.
+
+```js
+const { fight: crunch } = await api.analysis(run.id, {
+  step: "Cynthia",
+  fight: {
+    leads: { party: [garchomp.id] },
+    turns: [{
+      party: { [garchomp.id]: { move: "Crunch", result: ["high", "crit", "works"] } },
+      opponents: { 0: { move: null } },
+    }],
+    tries: 200,
+  },
+});
+const hit = crunch.turns[0].steps.find((s) => s.side === "party").strikes[0];
+hit.crit; // true
+hit.dealt; // highest critical damage, capped by remaining HP
+crunch.turns[0].after.opponents[0].boosts.Def; // -1 if Spiritomb survives
+```
 
 **Forced switches.** Dragon Tail, Circle Throw, Roar and Whirlwind draw from the living Pokémon off the field when the move takes effect. A Pokémon that just switched out can come right back in. Set `to` on the attacker's action to plan for a particular replacement. Use a party member ID when your Pokémon gets dragged out, or a zero-based opponent place when theirs does. Omit `to` to return to random selection.
 

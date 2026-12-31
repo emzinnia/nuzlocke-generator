@@ -1,15 +1,16 @@
 import { ApiError, object } from "../api.ts";
 import { moveID } from "../move-catalog.ts";
 import { calling } from "./calls.ts";
-import type { Act, FightPlan, Luck, Result, TurnPlan } from "./fight.ts";
+import type { Act, FightPlan, Luck, TurnPlan } from "./fight.ts";
+import { compatible, results, type Result } from "./results.ts";
 import { hitLimits, validHits, type Rules } from "./generations.ts";
 import { endings, mostEndings, type Branch } from "./forks.ts";
 import type { Who } from "./turn.ts";
 
 // Plans from outside: the API, and ones this browser kept. Both teams go by key, which is a
 // member ID for the party and a place for opponents. A place can be a number or a string.
+export { results } from "./results.ts";
 export const lucks: Luck[] = ["worst", "average", "best"];
-export const results: Result[] = ["low", "average", "high", "crit", "miss", "works", "stopped"];
 export const longest = 50;
 type Known = { party: string[]; opponents: number; rules: Rules };
 
@@ -38,17 +39,26 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
       opponents = read("opponents");
     return { ...(party && { party }), ...(opponents && { opponents }) };
   }
+  function readResult(value: unknown): Act["result"] {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) return results.includes(value as Result) ? (value as Result) : bad("Unknown result.");
+    if (!value.length || value.length > 3) bad("Expected one to three move results.");
+    for (const part of value) if (!results.includes(part)) bad("Unknown result.");
+    if (!compatible(value)) bad("Choose each result once and at most one roll. A miss or a stopped move must stand alone.");
+    return [...value];
+  }
   function acts(side: Who, value: unknown) {
     object(value, Object.keys(Object(value)));
     const foes: Who = side === "party" ? "opponents" : "party";
     return Object.fromEntries(
       Object.entries(value).map(([who, asked]): [string, Act] => {
         object(asked, ["move", "switch", "item", "target", "result", "to", "calls", "hits"]);
-        const { move, item, result, calls, hits } = asked;
+        const { move, item, calls, hits } = asked;
         for (const text of [move, item, calls]) if (text != null && !(typeof text === "string" && text && text.length <= 120)) bad("Invalid move or item.");
         if (item === null || calls === null) bad("Invalid move or item.");
         if ([move, asked.switch, item].filter((x) => x !== undefined).length > 1) bad("A Pokémon does one thing each turn: a move, a switch or an item.");
-        if (result !== undefined && !results.includes(result as Result)) bad("Unknown result.");
+        const result = readResult(asked.result);
+        if (Array.isArray(result) && (move === null || item || asked.switch !== undefined)) bad("Combined results need a move.");
         if (hits !== undefined) {
           // The ability and item can change during the fight. Apply those limits when playing the turn.
           const name = calls ?? move;
@@ -65,7 +75,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
             ...(asked.switch !== undefined && { switch: key(side, asked.switch) }),
             ...(item !== undefined && { item: item as string }),
             ...(asked.target !== undefined && { target: key(foes, asked.target) }),
-            ...(result !== undefined && { result: result as Result }),
+            ...(result !== undefined && { result }),
             ...(to !== undefined && { to }),
             ...(calls !== undefined && { calls: calls as string }),
             ...(hits !== undefined && { hits: hits as number }),

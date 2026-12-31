@@ -57,6 +57,62 @@ test("each turn starts from where the last one ended", () => {
   assert.deepEqual(play(party, foe, [mine({ move: "Swords Dance" })]).turns, fight.turns.slice(0, 1));
 });
 
+test("Crunch can crit, take a particular damage roll and lower Defense on the same hit", () => {
+  const move = "Crunch";
+  const a = mon("platinum", "Garchomp", move, {}, { level: 52 });
+  const b = mon("platinum", "Spiritomb", "Splash", {}, { level: 58 });
+  const { min, max } = hitRange(a, b, move, { crit: true });
+  const hit = (result) => mine({ move, result });
+  const fight = play(a, b, [hit(["works", "high", "crit"]), hit("average")], { luck: "worst" });
+  const [first, next] = fight.turns;
+  const strike = first.steps.find((s) => s.side === "party").strikes[0];
+  assert.deepEqual([strike.crit, strike.min, strike.max, strike.dealt], [true, min, max, max]);
+  assert.equal(next.before.opponents[0].boosts.Def, -1);
+  const second = next.steps.find((s) => s.side === "party").strikes[0];
+  assert.equal(second.crit, false);
+  assert.ok(second.dealt > hitRange(a, b, move).max);
+  // Even the randomized runs honor all three choices, on either side.
+  const theirHit = { party: { 0: wait }, opponents: { 0: { move, result: ["crit", "works", "low"] } } };
+  const teams = { party: [b], opponents: [a] };
+  const simulated = playFight(teams, {}, { turns: [theirHit] }, { random: () => 0.99 });
+  const theirs = simulated.turns[0].steps.find((s) => s.side === "opponents").strikes[0];
+  assert.deepEqual([theirs.crit, theirs.dealt, last(simulated).party[0].boosts.Def], [true, min, -1]);
+  const average = play(a, b, [hit(["average", "crit"])], { luck: "best" });
+  assert.equal(last(average).opponents[0].hp, last(play(a, b, [hit("crit")])).opponents[0].hp);
+  assert.equal(last(average).opponents[0].boosts.Def, undefined);
+
+  // At 90% HP the second hit only finishes Spiritomb if the first dropped Defense.
+  const wins = (result) => oddsOf({ party: [a], opponents: [standing(b, { hp: 90 })] }, {}, { turns: [hit(result), hit("average")] }, 100).won;
+  const chance = wins(["high", "crit"]);
+  assert.ok(chance > 0 && chance < 1);
+  assert.equal(wins(["high", "crit", "works"]), 1);
+});
+
+test("the extra effect offered for a critical Crunch lowers the right defense for the game", () => {
+  for (const game of ["crystal", "emerald", "platinum", "black", "black-2"]) {
+    const special = game === "crystal" || game === "emerald";
+    const stat = special ? "SpD" : "Def";
+    const attacker = mon(game, "Houndoom", "Crunch", {}, { level: 30 });
+    const target = mon(game, "Snorlax", "Splash");
+    const fight = play(attacker, target, [mine({ move: "Crunch", result: ["high", "crit", "works"] })]);
+    const step = fight.turns[0].steps.find((s) => s.side === "party");
+    assert.equal(step.strikes[0].crit, true, game);
+    assert.deepEqual(step.extra, { text: "−1 " + stat + " to foe", chance: 20 }, game);
+    assert.deepEqual(last(fight).opponents[0].boosts, { [stat]: -1 }, game);
+  }
+});
+
+test("combined results keep a called move’s hit count and respect protection from secondary effects", () => {
+  const a = mon("scarlet", "Cloyster", ["Rock Blast", "Crunch"], { ability: "Shell Armor" }, { level: 25 });
+  const b = mon("scarlet", "Snorlax", "Splash", { item: "Covert Cloak" });
+  const first = { move: "Metronome", calls: "Rock Blast", hits: 4, result: ["high", "crit"] };
+  const fight = play(a, b, [mine(first), mine({ move: "Crunch", result: ["high", "works"] })]);
+  const step = fight.turns[0].steps.find((s) => s.side === "party");
+  assert.equal(step.hits, 4);
+  assert.equal(step.strikes[0].dealt, hitRange(a, b, "Rock Blast", { hits: 4, crit: true }).max);
+  assert.equal(last(fight).opponents[0].boosts.Def, undefined);
+});
+
 test("the plan's luck sets every roll, and one action can differ", () => {
   const [a, b] = [mon("platinum", "Garchomp", "Dragon Claw"), mon("platinum", "Lucario", "Aura Sphere")];
   const [deal, take] = [hitRange(a, b, "Dragon Claw"), hitRange(b, a, "Aura Sphere")];

@@ -4,10 +4,11 @@ import { signed } from "./stages.ts";
 import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
 import { effectOf, guards, names, pivots } from "./effects.ts";
-import { itemOptions, memberOption, moveOption, picker } from "./picker.ts";
+import { itemOptions, memberOption, moveOption, picker, resultPicker } from "./picker.ts";
+import { resultsOf, type Result } from "./results.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
-import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
+import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Scene, type Step, type TurnPlan } from "./fight.ts";
 import { keepPlans, keptPlans, planRoster, type KeptPlan } from "./kept-plans.ts";
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
@@ -23,6 +24,7 @@ const sides = ["party", "opponents"] as const;
 const tries = 500;
 // A fight from the story, which its game's AI may know how to play.
 type Trainer = { game: Game; step: string; choice?: string };
+const damageResults: [Result, string][] = [["low", "Lowest roll"], ["average", "Average roll"], ["high", "Highest roll"], ["crit", "Critical hit"]];
 const luckNames = { worst: "Worst", average: "Average", best: "Best" };
 const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : share < 1 && share > 0.99 ? ">99%" : Math.round(share * 100) + "%");
 
@@ -247,7 +249,7 @@ export function planner() {
     const draws = step?.kind === "move" && step.name && !can.held ? drawable(step.name, teams, scene, side, i) : [];
     if (draws.length)
       controls.append(picker(`Turn ${n + 1}: what ${step!.name} uses`, control("calls"), [["", [["", !asked.calls && step!.calls ? `Uses ${step!.calls}` : "Uses a random move"]]], ["Uses", draws.map((m): [string, string] => [m, [m, damage(m)].filter(Boolean).join(" · ")])]], draws.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ?? "", (v) => {
-        const { calls: _, hits: _hits, ...rest } = asked;
+        const { calls: _, hits: _hits, result: _result, ...rest } = asked;
         give(v ? { ...rest, ...(asked.move === undefined && { move: step!.name }), calls: v } : rest);
       }));
     const name = step?.kind === "move" ? (step.calls ?? step.name) : null;
@@ -264,9 +266,9 @@ export function planner() {
     }
     if (name) {
       const id = moveID(name),
-        effect = effectOf(name),
+        effect = effectOf(name, rules.gen),
         info = moveInfo(name, rules),
-        damaging = !!info && info.kind !== "Status";
+        damaging = info?.kind === "Physical" || info?.kind === "Special";
       if (slots.length > 1 && !can.held && moveReach(name, rules).reach === "one" && !effect.at) {
         const row = el("div", "", "aim");
         for (const j of slots.map((s) => scene.out[foes][s]!)) {
@@ -287,18 +289,23 @@ export function planner() {
         status === "slp" ? "Wakes up" : status === "frz" ? "Thaws out" : guards.includes(id) && scene[side][i].guarded ? "Works again" : info?.kind === "OHKO" ? "Hits (30%)" : step!.extra ? `${step!.extra.text} (${step!.extra.chance}%)` : "";
       const marks = scene[side][i].marks ?? {};
       const stops = marks.CONFUSION ? `Hurts itself (${rules.gen > 6 ? 33 : 50}%)` : status === "par" ? "Can’t move (25%)" : marks.ATTRACT ? "Can’t move (50%)" : "";
-      const results: [string, string][] = [
-        ["", damaging ? `${luckNames[plan().luck ?? "average"]} roll` : "Goes as usual"],
-        ...(damaging ? ([["low", "Lowest roll"], ["average", "Average roll"], ["high", "Highest roll"], ["crit", "Critical hit"]] as [string, string][]) : []),
-        ...(effect.at === "self" ? [] : ([["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]] as [string, string][])),
-        ...(stops || asked.result === "stopped" ? ([["stopped", stops || "Can’t move"]] as [string, string][]) : []),
-        ...(unlikely || asked.result === "works" ? ([["works", unlikely || "Works"]] as [string, string][]) : []),
-      ];
-      if (results.length > 1)
-        controls.append(picker(`Turn ${n + 1}: how ${who(side, i)}’s move goes`, control("result"), [["", results]], asked.result ?? "", (v) => {
+      const selected = resultsOf(asked.result);
+      // A different AI choice or an earlier edit can change the move. Keep old picks removable.
+      const outcomes = damageResults.filter(([r]) => damaging || selected.includes(r));
+      if (effect.at !== "self" || selected.includes("miss")) outcomes.push(["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]);
+      if (stops || selected.includes("stopped")) outcomes.push(["stopped", stops || "Can’t move"]);
+      if (unlikely || selected.includes("works")) outcomes.push(["works", unlikely || "Works"]);
+      if (outcomes.length) {
+        const luck = plan().luck ?? "average";
+        const roll = luck === "average" ? "average" : (luck === "best") === (side === "party") ? "high" : "low";
+        const fallback = damaging ? `Plan (${roll})` : "Goes as usual";
+        controls.append(...resultPicker(n + 1, who(side, i), control, fallback, outcomes, selected, (result) => {
           const { result: _, ...rest } = asked;
-          give(v ? { ...rest, result: v as Result } : rest);
+          // A forced second turn can supersede a previously planned switch, item or pass.
+          const act = can.held && (rest.switch || rest.item || rest.move === null) ? {} : rest;
+          give(result ? { ...act, result } : rest);
         }));
+      }
       const replacementLabel = `Turn ${n + 1}: who ${name} brings in` + (field.double ? ` (${who(side, i)})` : "");
       if (step?.forcedSwitch) {
         const { side: team, eligible, incoming, mode } = step.forcedSwitch;
@@ -485,7 +492,8 @@ export function planner() {
         : s.name + (s.calls ? " → " + s.calls : "") + (s.hits ? " · " + hitText(s.hits) : "");
       const swap = s.forcedSwitch;
       const into = swap ? " → " + (swap.mode === "random" ? "Random" : called(mon(swap.side, swap.incoming))) : "";
-      return `${called(mon(side, s.mon))}: ${action}${into}${result ? ` (${ends[result]})` : ""}`;
+      const outcome = resultsOf(result).map((r) => r === "works" && s.extra ? s.extra.text : ends[r]).join(" + ");
+      return `${called(mon(side, s.mon))}: ${action}${into}${outcome ? ` (${outcome})` : ""}`;
     });
     return does.join(", ") || "Nothing";
   }

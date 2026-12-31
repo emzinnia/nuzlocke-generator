@@ -71,7 +71,9 @@ A turn assumes every move lands, and leaves out hazards, damage at the end of th
 
 [`src/battle/fight.ts`](../src/battle/fight.ts) plays a whole fight from a plan. The plan says what each Pokémon does in each turn. HP, status, stat stages, used items, weather, screens and hazards carry over. It starts from whatever is set under Matchups.
 
-The plan has one luck for the whole fight: worst, average or best rolls for the player. Nothing unlikely happens by itself. One action can have its own result, such as a critical hit, a miss or a burn. Sleep lasts its shortest or longest with worst or best luck, and a Speed tie goes against the player only with the worst.
+**Your rolls** sets the player’s luck for the whole fight. Choosing **Worst** gives the player low damage rolls and the opponent high ones. **Best** reverses those rolls. The default is **Average**. Luck also affects sleep duration and Speed ties.
+
+Choose an outcome beside a move, then use **+** to add another. For example, choose **Highest roll** for Crunch, add **Critical hit**, then add **−1 Def to foe (20%)**. In Generations II and III, Crunch offers **−1 SpD** instead, as in [Crystal](https://github.com/pret/pokecrystal/blob/master/data/moves/moves.asm#L256) and [Emerald](https://github.com/pret/pokeemerald/blob/master/src/data/battle_moves.h#L2906-L2917). The damage comes from the top of the critical range. If the target survives and the drop succeeds, the next turn starts with its lower Defense. Change the roll in the first menu or remove an extra choice with **×**. A miss or an inability to move replaces all hit outcomes. **Plan** follows the fight’s roll setting, while **Average roll** fixes that one attack to the average.
 
 The odds play the same plan many times with random rolls, accuracy, critical hits, full paralysis, sleep and extra effects. Results set in the plan stay fixed. A Pokémon that wasn't meant to be there uses its strongest attack.
 

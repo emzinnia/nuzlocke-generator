@@ -11,23 +11,23 @@ import { across, drawnTo, supported, type Out, type Place, type Who } from "./tu
 import { boostFactor, boostStats, facing, statuses, type BoostStat, type FieldState, type Side, type Status } from "./conditions.ts";
 import { landed, signed, staged, stagesOf, type Stages } from "./stages.ts";
 import type { Branch } from "./forks.ts";
+import { isRoll, resultsOf, type Result } from "./results.ts";
 import * as fx from "./effects.ts";
 
 // A whole fight, played from a plan: what each Pokémon does in each turn, and how the dice fall.
 // Every turn starts from where the one before it ended. It is all plain data. Party Pokémon go by
 // member ID in a plan and opponents by their place in the team, from "0".
+export type { Result } from "./results.ts";
 export type Luck = "worst" | "average" | "best";
-// How one action turns out. "works" is the unlikely thing: a 10% burn, waking up, thawing, a
-// second Protect in a row. "stopped" is what can keep it from moving: paralysis, confusion or
-// being in love. Leave it out to follow the plan's luck.
-export type Result = "low" | "average" | "high" | "crit" | "miss" | "works" | "stopped";
 export type Act = {
   // Left out, its strongest attack. Null does nothing.
   move?: string | null;
   switch?: string;
   item?: string;
   target?: string;
-  result?: Result;
+  // "works" forces an extra effect, waking up, thawing or a repeat Protect.
+  // "stopped" means paralysis, confusion or infatuation. Omit to follow the plan's luck.
+  result?: Result | Result[];
   // Override this move's matchup count for this turn only.
   hits?: number;
   // Who comes in when the move brings someone out, for U-turn or Roar.
@@ -147,7 +147,7 @@ type Blow = { min: number; max: number; mean: number; once: boolean; odds: [dama
 type Facts = ReturnType<typeof readFacts>;
 function readFacts(name: string, rules: Combatant["rules"]) {
   const info = moveInfo(name, rules);
-  return { id: moveID(name), info, effect: fx.effectOf(name), traits: laterTraits(name, rules), ...moveReach(name, rules), damaging: !!info && info.kind !== "Status" };
+  return { id: moveID(name), info, effect: fx.effectOf(name, rules.gen), traits: laterTraits(name, rules), ...moveReach(name, rules), damaging: !!info && info.kind !== "Status" };
 }
 // A Pokémon with the health, status, stages and item it has at some point in a fight.
 export function posed(mon: Combatant, b: Body): Combatant {
@@ -974,7 +974,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const from = { side, slot: slotOf(side, i) };
     const { id, info, effect, reach, damaging, traits, type } = factsOf(name);
     const { result } = asked;
-    const works = result === "works";
+    const fixed = resultsOf(result);
+    const works = fixed.includes("works");
+    const roll = fixed.find(isRoll);
     const memory = memos[side][i];
     delete memory.last;
     step.kind = "move";
@@ -1011,7 +1013,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       if (TAUNT && info?.kind === "Status") return halt(`can’t use ${name} after the taunt`);
       if (TORMENT && !b.going && b.last && moveID(b.last) === id && id !== "struggle") return stop(`can’t use ${name} twice in a row`);
       // In a plan these only happen when it asks for them.
-      const halted = (percent: number) => result === "stopped" || (!!random && !result && chance(percent));
+      const halted = (percent: number) => fixed.includes("stopped") || (!!random && !result && chance(percent));
       if (CONFUSION && --CONFUSION.left! <= 0) {
         wipe(side, i, "CONFUSION");
         say("snaps out of its confusion", side, i);
@@ -1235,7 +1237,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       }
       if (settled !== undefined) {
         // Nothing about it is left to chance.
-      } else if (result === "miss" || (info.kind === "OHKO" && !works && !chance(30)) || (random && !result && !chance(chancy(name, i, side, to.side, j)))) {
+      } else if (fixed.includes("miss") || (info.kind === "OHKO" && !works && !chance(30)) || (random && !result && !chance(chancy(name, i, side, to.side, j)))) {
         say("isn’t hit", to.side, j);
         continue;
       }
@@ -1265,7 +1267,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         continue;
       }
       const alone = all !== "one" && places.length === 1;
-      const crit = settled === undefined && (result === "crit" || (!!random && !result && chance(critical(name, side, i))));
+      const crit = settled === undefined && (fixed.includes("crit") || (!!random && !result && chance(critical(name, side, i))));
       const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
       const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
       const hits = traits.multihit ? moveHits(look(side, i), name, override)?.count : undefined;
@@ -1277,7 +1279,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const before = target.hp;
       const seen = look(to.side, j);
       const pierces = (traits.sound && gen > 5) || (abilityOf(side, i) === "Infiltrator" && gen > 5);
-      let dealt = amount(blow, to.side, result);
+      let dealt = amount(blow, to.side, roll);
       touched = true;
       if (!blow.max) {
         if (abilityOf(to.side, j) in fx.absorbers || abilityOf(to.side, j) === "Levitate") theirs.ability = multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) !== 0 || theirs.ability;

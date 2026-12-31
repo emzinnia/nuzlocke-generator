@@ -22,7 +22,12 @@ export type MoveEffect = {
   powder?: 1;
 };
 const effects = list as unknown as Record<string, MoveEffect>;
-export const effectOf = (name: string): MoveEffect => effects[moveID(name)] ?? {};
+export function effectOf(name: string, gen?: number): MoveEffect {
+  const id = moveID(name);
+  // Before the physical/special split, Crunch could lower Special Defense.
+  if (id === "crunch" && (gen === 2 || gen === 3)) return { foe: [20, { SpD: -1 }] };
+  return effects[id] ?? {};
+}
 
 export const weatherMoves: Record<string, string> = { sunnyday: "Sun", raindance: "Rain", sandstorm: "Sand", hail: "Hail", snowscape: "Snow", chillyreception: "Snow" };
 export const weatherAbilities: Record<string, string> = { Drought: "Sun", "Orichalcum Pulse": "Sun", Drizzle: "Rain", "Sand Stream": "Sand", "Snow Warning": "Hail", "Desolate Land": "Harsh Sunshine", "Primordial Sea": "Heavy Rain", "Delta Stream": "Strong Winds" };

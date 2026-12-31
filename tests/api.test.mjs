@@ -530,6 +530,30 @@ test("analysis uses individual summary stats for hits and planned turns without 
   assert.deepEqual(await client.get(run.id), run);
 });
 
+test("analysis accepts compatible move results and rejects contradictory combinations", async (t) => {
+  const { client, post } = await fixture(t);
+  const made = await client.create({ game: "platinum" });
+  const { run } = await client.command(made.run, { action: "add", species: "Garchomp", level: 52, details: { move1: "Crunch" } });
+  const id = run.members.at(-1).id;
+  const plan = (result, action = { move: "Crunch" }) => ({
+    party: [id], opponents: [{ species: "Spiritomb", level: 58 }],
+    fight: { luck: "worst", turns: [{ party: { [id]: { ...action, result } }, opponents: { 0: { move: null } } }], tries: 10 },
+  });
+  const { fight } = await client.analysis(run.id, plan(["high", "crit", "works"]));
+  const [{ steps, after }] = fight.turns;
+  const { strikes: [hit] } = steps.find((s) => s.side === "party");
+  assert.deepEqual([hit.crit, hit.dealt, after.opponents[0].boosts.Def], [true, hit.max, -1]);
+  assert.equal(fight.odds.tries, 10);
+  const single = await client.analysis(run.id, plan("crit"));
+  assert.equal(single.fight.turns[0].after.opponents[0].hp, hit.before - hit.min);
+  for (const invalid of [[], [null], ["crit", "bogus"], ["high", "low"], ["average", "high"], ["crit", "crit"],
+    ["works", "works"], ["miss", "crit"], ["high", "stopped"], ["stopped", "miss"], ["miss", "works"], ["low", "crit", "works", "high"]])
+    await post("/runs/" + run.id + "/analysis", plan(invalid), 422);
+  for (const action of [{ item: "Potion" }, { move: null }, { switch: id }])
+    await post("/runs/" + run.id + "/analysis", plan(["crit", "works"], action), 422);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis reports eligible forced switches and accepts an incoming member ID or opponent place", async (t) => {
   const { client, post } = await fixture(t);
   let { run } = await client.create({ game: "black", guided: true });

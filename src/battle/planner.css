@@ -217,10 +217,49 @@
   flex: 1 1 110px;
 }
 #match-analysis .plan-controls > select:first-child {
-  flex: 2 1 220px;
+  flex: 2 1 200px;
 }
 #match-analysis .plan-controls select.hit-count {
   flex: 0 0 72px;
+}
+.plan-result {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 6px;
+  min-width: 0;
+}
+#match-analysis .plan-controls select.plan-add-result {
+  flex: 0 0 30px;
+  justify-content: center;
+  padding: 0;
+  background-image: none;
+  text-align: center;
+  text-align-last: center;
+  font-size: 18px;
+}
+.plan-add-result::picker-icon {
+  display: none;
+}
+.plan-extras {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px;
+}
+#match-analysis .plan-extras button {
+  max-width: 100%;
+  height: auto;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--selected-line);
+  border-radius: 7px;
+  background: var(--selected);
+  font-size: 12px;
+  white-space: normal;
+}
+#match-analysis .plan-extras button:hover {
+  background: var(--hover);
 }
 .plan-forced {
   display: flex;
@@ -248,6 +287,19 @@
     .planner select::picker(select) {
       max-inline-size: calc(100dvw - 24px);
       scrollbar-width: thin;
+    }
+    /* Leave room for the dialog inset when a long effect opens from the + at either edge. */
+    #match-analysis .plan-result select::picker(select) {
+      inline-size: max-content;
+      min-inline-size: anchor-size(width);
+      max-inline-size: min(280px, 100dvw - 80px);
+      font-size: 12px;
+    }
+    #match-analysis .plan-result select option {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: start;
+      text-align-last: auto;
     }
     .planner .plan-picker::picker(select) {
       min-inline-size: min(320px, 100dvw - 24px);

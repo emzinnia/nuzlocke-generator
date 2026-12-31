@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.196",
+    notes: [
+      "In Battle analysis → Turn by turn, choose an outcome and use + to add another. Crunch can now land a critical hit for maximum damage and lower Defense on the same turn. In Generations II and III it lowers Special Defense. Change the roll in the menu or use × to remove an extra outcome.",
+    ],
+  },
+  {
     version: "2.0.0-beta.195",
     notes: [
       "You can import a save or update your run even if the editor has been open through several releases. Older tabs could report that a valid save was unreadable.",

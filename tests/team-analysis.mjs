@@ -878,6 +878,89 @@ test("Dragon Tail can drag back the Pokémon that just switched out, or follow a
   assert.ok(await panel.getByLabel("Turn 2: what Madison does").isVisible());
 });
 
+test("Turn outcomes combine a roll, critical hit and Defense drop, survive reload and fork independently", async (t) => {
+  const p = await (await fixture(t)).page();
+  const id = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum" });
+    return api.command({ action: "add", species: "Garchomp", level: 52, details: { move1: "Crunch", move2: "Dragon Claw", move3: "Ancient Power" } }).id;
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Cynthia");
+    await p.locator("#analysis").click();
+    await panel.getByRole("button", { name: "Turn by turn" }).click();
+  };
+  await open();
+  const move = panel.getByLabel("Turn 1: what Garchomp does");
+  await move.selectOption("m:Crunch");
+  await panel.getByLabel("Turn 1: what Their Spiritomb does").selectOption("none");
+  const main = panel.getByLabel("Turn 1: how Garchomp’s move goes");
+  const add = panel.getByLabel("Turn 1: add an outcome for Garchomp");
+  const saved = () => p.evaluate(async (id) => (await window.nuzlocke.v1.fightPlans("Cynthia"))[0].turns[0].party[id].result, id);
+  const available = () => add.evaluate((select) => [...select.options].filter((o) => !o.hidden).map((o) => o.value));
+  const story = panel.locator(".plan-story").first();
+  assert.equal(await main.locator("option:checked").textContent(), "Plan (average)");
+  assert.equal(await main.getByRole("option", { name: "Average roll", exact: true }).count(), 1);
+  await main.selectOption("crit");
+  assert.deepEqual(await available(), ["low", "average", "high", "works"]);
+  await add.click();
+  assert.ok(await add.locator('option[value="high"]').isVisible());
+  await p.keyboard.press("Escape");
+  await add.selectOption("high");
+  assert.deepEqual(await available(), ["works"]);
+  await add.selectOption("works");
+  assert.deepEqual(await saved(), ["high", "crit", "works"]);
+  assert.equal(await add.count(), 0);
+  assert.ok(await main.evaluate((el) => el === document.activeElement));
+  assert.match(await story.innerText(), /critical[\s\S]*Spiritomb gets −1 Def/);
+  const high = await story.innerText();
+  await main.selectOption("low");
+  assert.notEqual(await story.innerText(), high);
+  assert.deepEqual(await saved(), ["low", "crit", "works"]);
+  await panel.getByRole("button", { name: "Add turn 2" }).click();
+  assert.match(await panel.locator(".plan-turn:not(.plan-leads)").nth(1).innerText(), /−1 Def/);
+
+  await p.reload();
+  await synced(p);
+  await open();
+  assert.equal(await main.inputValue(), "low");
+  await p.setViewportSize({ width: 320, height: 740 });
+  const extras = panel.locator(".plan-extras").first();
+  assert.deepEqual(await extras.locator("button").allTextContents(), ["Critical hit ×", "−1 Def to foe (20%) ×"]);
+  assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await panel.getByRole("button", { name: /remove Critical hit from Garchomp/ }).click();
+  assert.deepEqual(await saved(), ["low", "works"]);
+  await main.selectOption("");
+  assert.equal(await saved(), "works");
+  for (const width of [1280, 320]) {
+    await p.setViewportSize({ width, height: 740 });
+    assert.ok(await main.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await add.selectOption("crit");
+  await add.selectOption("high");
+  await panel.getByRole("button", { name: "Fork turn 1", exact: true }).click();
+  await main.selectOption("miss");
+  assert.equal(await add.count(), 0);
+  assert.equal(await extras.count(), 0);
+  assert.match(await story.innerText(), /isn’t hit/);
+  const forks = panel.getByRole("group", { name: "Forks of turn 1" });
+  assert.match(await forks.innerText(), /Crunch \(highest roll \+ critical hit \+ −1 Def to foe\)[\s\S]*Crunch \(misses\)/);
+  await main.selectOption("high");
+  await add.selectOption("works");
+  await move.selectOption("m:Dragon Claw");
+  assert.equal(await main.inputValue(), "");
+  assert.equal(await extras.count(), 0);
+  // Even a five-stat boost must fit when the plus is against the screen edge.
+  await move.selectOption(await move.locator('option[value^="m:Ancient"]').getAttribute("value"));
+  await main.selectOption("crit");
+  await add.click();
+  const bounds = await add.locator('option[value="works"]').boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= p.viewportSize().width);
+  await p.keyboard.press("Escape");
+});
+
 test("A fight is planned turn by turn, with odds, and kept for next time", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {
