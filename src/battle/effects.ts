@@ -22,11 +22,59 @@ export type MoveEffect = {
   powder?: 1;
 };
 const effects = list as unknown as Record<string, MoveEffect>;
-export function effectOf(name: string, gen?: number): MoveEffect {
+
+// The generated table describes recent games. Override just the fields that changed, so e.g.
+// Sky Attack still charges even in games where it can't flinch. See docs/battle-analysis.md.
+const drop = 100 * 85 / 256; // Red and Blue's stat-lowering side effect
+const first: Record<string, MoveEffect> = {
+  acid: { foe: [drop, { Def: -1 }] },
+  aurorabeam: { foe: [drop, { Atk: -1 }] },
+  bubble: { foe: [drop, { Spe: -1 }] },
+  bubblebeam: { foe: [drop, { Spe: -1 }] },
+  constrict: { foe: [drop, { Spe: -1 }] },
+  psychic: { foe: [drop, { SpA: -1 }] }, // Special
+  bite: { flinch: 10 },
+  fireblast: { status: ["brn", 30] },
+  poisonsting: { status: ["psn", 20] },
+  rockslide: { flinch: undefined },
+  sludge: { status: ["psn", 40] },
+  thunder: { status: ["par", 10] },
+};
+function earlier(id: string, gen: number): MoveEffect | undefined {
+  if (gen === 1 && Object.hasOwn(first, id)) return first[id];
+  if (gen <= 2 && id === "lowkick") return { flinch: 30 };
+  if (gen <= 2 && id === "skyattack") return { flinch: undefined, crit: undefined };
+  if ((gen === 1 || gen === 3) && id === "razorwind") return { crit: undefined };
+  if (gen <= 3 && id === "waterfall") return { flinch: undefined };
+  if (gen <= 3 && id === "acid") return { foe: [10, { Def: -1 }] };
+  if (gen <= 3 && id === "crunch") return { foe: [20, { SpD: -1 }] };
+  if (gen === 3 && id === "volttackle") return { status: undefined };
+  if (gen <= 5 && id === "poisonfang") return { status: ["tox", 30] };
+  if (gen === 6 && id === "diamondstorm") return { self: [50, { Def: 1 }] };
+}
+export function effectOf(name: string, gen?: number, terrain?: string): MoveEffect {
   const id = moveID(name);
-  // Before the physical/special split, Crunch could lower Special Defense.
-  if (id === "crunch" && (gen === 2 || gen === 3)) return { foe: [20, { SpD: -1 }] };
-  return effects[id] ?? {};
+  // Like Nature Power, use a building for the map environment. Terrain can change mid-fight.
+  if (id === "secretpower" && gen && gen >= 3) {
+    if (gen >= 6 && terrain === "Grassy") return { status: ["slp", 30] };
+    if (gen >= 6 && terrain === "Misty") return { foe: [30, { SpA: -1 }] };
+    if (gen >= 7 && terrain === "Psychic") return { foe: [30, { Spe: -1 }] };
+    return { status: ["par", 30] };
+  }
+  if (id === "matchagotcha") return { status: ["brn", 20], thaws: 1 };
+  const base = effects[id] ?? {};
+  const changes = gen && earlier(id, gen);
+  return changes ? { ...base, ...changes } : base;
+}
+
+// Thawing the target of a hit is separate from being usable while frozen (thaws).
+export function thawsTarget(id: string, type: string, gen: number) {
+  if (type === "Fire") {
+    if (id === "firespin") return gen >= 3;
+    if (id.startsWith("hiddenpower")) return gen >= 4;
+    return true;
+  }
+  return gen >= 6 && ["scald", "steameruption", "scorchingsands", "matchagotcha"].includes(id);
 }
 
 export const weatherMoves: Record<string, string> = { sunnyday: "Sun", raindance: "Rain", sandstorm: "Sand", hail: "Hail", snowscape: "Snow", chillyreception: "Snow" };
@@ -128,10 +176,14 @@ const immune: Record<Status, { types: (gen: number) => string[]; abilities: stri
   frz: { types: () => ["Ice"], abilities: ["Magma Armor"] },
 };
 // Whether a Pokémon with this typing and ability can get the status at all.
-export function canCatch(status: Status, types: readonly string[], ability: string, gen: number) {
+export function canCatch(status: Status, types: readonly string[], ability: string, gen: number, move = "") {
   const { types: safe, abilities } = immune[status];
   if (["Comatose", "Purifying Salt"].includes(ability)) return false;
-  return !abilities.includes(ability) && !safe(gen).some((t) => types.includes(t));
+  // In Gen II the Normal-type Tri Attack bypassed type checks for both burn and freeze.
+  if (gen === 2 && move === "triattack") return true;
+  // In Gold, Silver and Crystal only, Twineedle could poison Steel types.
+  const immuneTypes = gen === 2 && move === "twineedle" && status === "psn" ? ["Poison"] : safe(gen);
+  return !abilities.includes(ability) && !immuneTypes.some((t) => types.includes(t));
 }
 export const cures: Record<string, Status[]> = {
   "Lum Berry": ["brn", "psn", "tox", "par", "slp", "frz"],

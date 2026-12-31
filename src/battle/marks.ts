@@ -53,16 +53,19 @@ export function lastsFor(mark: string, gen: number): [number, number] | undefine
 export const handed = ["CONFUSION", "FOCUS_ENERGY", "INGRAIN", "AQUA_RING", "CURSE", "MAGNET_RISE", "PERISH_SONG", "MEAN_LOOK"];
 // Marks that attacks leave, and how likely that is in percent.
 const table: Record<string, string> = {
-  CONFUSION: "Psybeam 10, Confusion 10, Signal Beam 10, Dizzy Punch 20, Dynamic Punch 100, Water Pulse 20, Hurricane 30, Rock Climb 20, Strange Steam 20, Axe Kick 30, Chatter 31",
+  CONFUSION: "Psybeam 10, Confusion 10, Signal Beam 10, Dizzy Punch 20, Dynamic Punch 100, Water Pulse 20, Hurricane 30, Rock Climb 20, Strange Steam 20, Axe Kick 30",
   BIND: "Wrap 100, Bind 100, Clamp 100, Fire Spin 100, Whirlpool 100, Sand Tomb 100, Magma Storm 100, Infestation 100, Thunder Cage 100, Snap Trap 100",
   MEAN_LOOK: "Spirit Shackle 100, Anchor Shot 100",
 };
 const left = new Map(Object.entries(table).flatMap(([mark, list]) => list.split(", ").map((entry): [string, [string, number]] => [moveID(entry.replace(/ \d+$/, "")), [mark, Number(entry.match(/\d+$/)![0])]])));
 export function markLeft(id: string, gen: number): [mark: string, chance: number] | undefined {
+  if (gen === 1 && id === "dizzypunch") return;
+  // Where the recording mattered, take the highest chance it could give.
+  if (id === "chatter") return ["CONFUSION", gen === 4 ? 31 : gen === 5 ? 10 : 100];
   const found = left.get(id);
   // Binding moves held their target still in Gen I, which isn't played out.
   if (!found || (gen === 1 && found[0] === "BIND")) return;
-  return id === "chatter" && gen > 5 ? ["CONFUSION", 100] : found;
+  return found;
 }
 
 // Accuracy and evasion, which change no damage and so stay apart from the other stages.

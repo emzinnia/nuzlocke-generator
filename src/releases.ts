@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.207",
+    notes: [
+      "Battle analysis → Turn by turn now uses your game’s move effects. In Emerald, Acid can lower Defense, Waterfall can’t flinch and Poison Fang has a 30% chance to badly poison. In Red and Blue, Psychic lowers Special. From Gen II, use + to pick which status Tri Attack inflicts alongside a roll and a critical hit.",
+    ],
+  },
+  {
     version: "2.0.0-beta.198",
     notes: [
       "Battle analysis → Turn by turn fits more turns on screen. Stat changes sit beside each Pokémon, and numbered actions show who moved first and how much HP each hit took. Select a turn number to hide its controls and keep the results in view. Select it again to edit the turn.",

@@ -2,7 +2,7 @@ import { ApiError, object } from "../api.ts";
 import { moveID } from "../move-catalog.ts";
 import { calling } from "./calls.ts";
 import type { Act, FightPlan, Luck, TurnPlan } from "./fight.ts";
-import { compatible, results, type Result } from "./results.ts";
+import { compatible, isTriStatus, results, resultsOf, type Result } from "./results.ts";
 import { hitLimits, validHits, type Rules } from "./generations.ts";
 import { endings, mostEndings, type Branch } from "./forks.ts";
 import type { Who } from "./turn.ts";
@@ -44,7 +44,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     if (!Array.isArray(value)) return results.includes(value as Result) ? (value as Result) : bad("Unknown result.");
     if (!value.length || value.length > 3) bad("Expected one to three move results.");
     for (const part of value) if (!results.includes(part)) bad("Unknown result.");
-    if (!compatible(value)) bad("Choose each result once and at most one roll. A miss or a stopped move must stand alone.");
+    if (!compatible(value)) bad("Choose each result once, with at most one roll and one extra effect. A miss or a stopped move must stand alone.");
     return [...value];
   }
   function acts(side: Who, value: unknown) {
@@ -59,6 +59,13 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
         if ([move, asked.switch, item].filter((x) => x !== undefined).length > 1) bad("A Pokémon does one thing each turn: a move, a switch or an item.");
         const result = readResult(asked.result);
         if (Array.isArray(result) && (move === null || item || asked.switch !== undefined)) bad("Combined results need a move.");
+        if (resultsOf(result).some(isTriStatus)) {
+          // An automatic choice or a called move can also resolve to Tri Attack.
+          const name = typeof move === "string" ? moveID(move) : "";
+          if (known.rules.gen === 1 || move === null || item || asked.switch !== undefined ||
+              (name && name !== "triattack" && !calling.includes(name)) || (typeof calls === "string" && moveID(calls) !== "triattack"))
+            bad("Choose a status only for Tri Attack from Gen II onward.");
+        }
         if (hits !== undefined) {
           // The ability and item can change during the fight. Apply those limits when playing the turn.
           const name = calls ?? move;

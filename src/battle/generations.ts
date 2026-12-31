@@ -375,6 +375,7 @@ export function laterTraits(name: string, rules: Rules) {
     multihit: !!move?.multihit,
     sound: !!move?.flags.sound,
     secondary: !!move?.secondaries,
+    willCrit: !!move?.willCrit,
   };
 }
 // How many hits it takes and how likely that is, with hazards, items and weather counted in.

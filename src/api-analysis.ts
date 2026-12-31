@@ -14,7 +14,7 @@ import { typeChart, battleRules, modernStats, typeList, validHits, type Gen } fr
 import { moveID } from "./move-catalog.ts";
 import { validDetails, type Details } from "./profile.ts";
 import { boostStats, facing, fieldOptions, isStatus, tweaked, type Conditions, type FieldState, type Tweak } from "./battle/conditions.ts";
-import { stagesOf } from "./battle/stages.ts";
+import { inSun, stagesOf } from "./battle/stages.ts";
 import { isDouble } from "./battle/doubles.ts";
 import { across, playTurn, type Order, type Who } from "./battle/turn.ts";
 import { playForks } from "./battle/forks.ts";
@@ -197,6 +197,7 @@ export function analysis(run: Run, input: unknown) {
   function describe(mon: Combatant) {
     const { species, level, name, stats, statNames, moves, types: typing, estimatedMoves, forme } = mon;
     const { ability, item, nature } = mon.details ?? {};
+    const sunny = inSun(field.weather, mon.model?.item, [mon.model?.ability]);
     // Only report IVs supplied by a set or a trial. The calculator fills the gaps.
     const ivs = Object.fromEntries(modernStats.flatMap((key) => {
       const value = mon.details?.[`${key} IV`];
@@ -218,7 +219,7 @@ export function analysis(run: Run, input: unknown) {
       estimatedMoves,
       moves: moves.map((name) => {
         // Against nobody in particular, so the foe's side is what the move does by itself.
-        const stages = stagesOf(name, mon, { ...mon, model: undefined });
+        const stages = stagesOf(name, mon, { ...mon, model: undefined }, sunny);
         const hits = moveHits(mon, name);
         return { ...(moveInfo(name, rules) ?? { name }), ...(hits && { hits }), ...(Object.keys(stages).length && { stages }) };
       }),

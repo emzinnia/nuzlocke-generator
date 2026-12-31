@@ -67,9 +67,16 @@ for (const line of table.trim().split("\n")) {
   }
   for (const name of names.split(", ")) effects.set(moveID(name), { [who]: stages });
 }
+// The active weather and Pokémon can change before Growth is used.
+export function inSun(weather: string | undefined, item: string | undefined, abilities: (string | undefined)[]) {
+  return /Sun/.test(weather ?? "") && item !== "Utility Umbrella" && !abilities.some((a) => a === "Cloud Nine" || a === "Air Lock");
+}
 // Moves that did something else in earlier games.
-function past(id: string, gen: number): Effect | undefined {
-  if (id === "growth") return { self: gen < 5 ? { SpA: 1 } : { Atk: 1, SpA: 1 } };
+function past(id: string, gen: number, sunny: boolean): Effect | undefined {
+  if (id === "growth") {
+    const stages = sunny ? 2 : 1;
+    return { self: gen < 5 ? { SpA: 1 } : { Atk: stages, SpA: stages } };
+  }
   if (id === "tailglow") return { self: { SpA: gen < 5 ? 2 : 3 } };
   if (id === "stringshot" && gen > 5) return { foe: { Spe: -2 } };
   // Charge only guards since Gen IV.
@@ -94,9 +101,9 @@ export function landed(stages: Stages, mon: Combatant, hostile: boolean): Stages
   return Object.keys(out).length ? out : undefined;
 }
 // What using the move would change.
-export function stagesOf(name: string, user: Combatant, foe?: Combatant): Effect {
+export function stagesOf(name: string, user: Combatant, foe?: Combatant, sunny = false): Effect {
   const id = moveID(name);
-  let effect = past(id, user.rules.gen) ?? effects.get(id) ?? {};
+  let effect = past(id, user.rules.gen, sunny) ?? effects.get(id) ?? {};
   if (id === "curse" && !user.types.includes("Ghost")) effect = { self: { Atk: 1, Def: 1, Spe: -1 } };
   const self = effect.self && landed(effect.self, user, false),
     other = effect.foe && foe && landed(effect.foe, foe, true);

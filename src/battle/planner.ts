@@ -5,7 +5,7 @@ import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
 import { effectOf, guards, names, pivots } from "./effects.ts";
 import { itemOptions, memberOption, moveOption, picker, resultPicker } from "./picker.ts";
-import { resultsOf, type Result } from "./results.ts";
+import { resultsOf, triStatuses, type Result } from "./results.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
 import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Scene, type Step, type TurnPlan } from "./fight.ts";
@@ -310,7 +310,13 @@ export function planner() {
       const outcomes = damageResults.filter(([r]) => damaging || selected.includes(r));
       if (effect.at !== "self" || selected.includes("miss")) outcomes.push(["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]);
       if (stops || selected.includes("stopped")) outcomes.push(["stopped", stops || "Can’t move"]);
-      if (unlikely || selected.includes("works")) outcomes.push(["works", unlikely || "Works"]);
+      const choices = step!.extra?.choices;
+      if ((unlikely && !choices) || selected.includes("works")) outcomes.push(["works", unlikely || "Effect unavailable"]);
+      for (const status of triStatuses) {
+        const choice = choices?.find((c) => c.result === status);
+        if (choice) outcomes.push([status, `${statuses[status]} (${choice.chance}%)`]);
+        else if (selected.includes(status)) outcomes.push([status, statuses[status] + " (unavailable)"]);
+      }
       if (outcomes.length) {
         const luck = plan().luck ?? "average";
         const roll = luck === "average" ? "average" : (luck === "best") === (side === "party") ? "high" : "low";
@@ -531,7 +537,7 @@ export function planner() {
   const letter = (i: number) => String.fromCharCode(65 + i);
   const nameOf = (through: Way) => splits(through).map(({ turn, depth }) => turn + 1 + letter(through[depth])).join(" › ");
   // What one side does in a turn, in a few words.
-  const ends: Record<Result, string> = { low: "lowest roll", average: "average roll", high: "highest roll", crit: "critical hit", miss: "misses", works: "works", stopped: "can’t move" };
+  const ends: Record<Result, string> = { low: "lowest roll", average: "average roll", high: "highest roll", crit: "critical hit", miss: "misses", works: "works", stopped: "can’t move", par: "paralysis", frz: "freeze", brn: "burn" };
   function gist(played: Played | undefined, asked: TurnPlan, side: Who) {
     const does = (played?.steps ?? []).filter((s) => s.side === side && s.kind !== "none").map((s) => {
       const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};

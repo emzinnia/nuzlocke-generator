@@ -9,9 +9,9 @@ import { laterRolls, laterTraits } from "./generations.ts";
 import { holds, speed } from "./plan.ts";
 import { across, drawnTo, supported, type Out, type Place, type Who } from "./turn.ts";
 import { boostFactor, boostStats, facing, statuses, type BoostStat, type FieldState, type Side, type Status } from "./conditions.ts";
-import { landed, signed, staged, stagesOf, type Stages } from "./stages.ts";
+import { inSun, landed, signed, staged, stagesOf, type Stages } from "./stages.ts";
 import type { Branch } from "./forks.ts";
-import { isRoll, resultsOf, type Result } from "./results.ts";
+import { isRoll, isTriStatus, resultsOf, triStatuses, type Result, type TriStatus } from "./results.ts";
 import * as fx from "./effects.ts";
 
 // A whole fight, played from a plan: what each Pokémon does in each turn, and how the dice fall.
@@ -26,6 +26,7 @@ export type Act = {
   item?: string;
   target?: string;
   // "works" forces an extra effect, waking up, thawing or a repeat Protect.
+  // Tri Attack can name which effect instead: "par", "frz" or "brn".
   // "stopped" means paralysis, confusion or infatuation. Omit to follow the plan's luck.
   result?: Result | Result[];
   // Override this move's matchup count for this turn only.
@@ -124,7 +125,7 @@ export type Step = {
   // Percent, when it can miss.
   accuracy: number | null;
   // Its extra effect and how likely that is, in percent.
-  extra: { text: string; chance: number } | null;
+  extra: { text: string; chance: number; choices?: { result: TriStatus; chance: number }[] } | null;
   strikes: Strike[];
   notes: Note[];
   // Team places at the instant a forced switch succeeds, before entry hazards.
@@ -148,6 +149,22 @@ type Facts = ReturnType<typeof readFacts>;
 function readFacts(name: string, rules: Combatant["rules"]) {
   const info = moveInfo(name, rules);
   return { id: moveID(name), info, effect: fx.effectOf(name, rules.gen), traits: laterTraits(name, rules), ...moveReach(name, rules), damaging: !!info && info.kind !== "Status" };
+}
+const percent = (n: number) => Math.round(n * 10) / 10;
+const stageName = (stat: string, gen: number) => gen === 1 && stat === "SpA" ? "Spc" : stat;
+// The choice to offer for a damaging move. Guaranteed effects happen without a choice.
+function extraOf(id: string, effect: fx.MoveEffect, gen: number): Step["extra"] {
+  const mark = markLeft(id, gen);
+  if (mark && mark[1] < 100) return { chance: mark[1], text: markNames[mark[0]] };
+  const sight = sightOf(id, gen);
+  if (sight && sight.chance < 100) return { chance: sight.chance, text: "−1 accuracy to foe" };
+  if (effect.status && effect.status[0] !== "seed" && effect.status[1] < 100)
+    return { chance: effect.status[1], text: statuses[effect.status[0]] };
+  if (effect.flinch && effect.flinch < 100) return { chance: effect.flinch, text: "Flinches" };
+  const change = effect.foe ?? effect.self;
+  if (!change) return null;
+  const words = Object.entries(change[1]).map(([s, n]) => signed(n) + " " + stageName(s, gen)).join(", ");
+  return { chance: change[0], text: words + (effect.foe ? " to foe" : "") };
 }
 // A Pokémon with the health, status, stages and item it has at some point in a fight.
 export function posed(mon: Combatant, b: Body): Combatant {
@@ -301,9 +318,11 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     Object.fromEntries(sides.map((side) => [side, scene.out[side].map((i) => (i === null ? undefined : look(side, i)))])) as unknown as Out;
   const slotOf = (side: Who, i: number) => scene.out[side].indexOf(i);
   const standingOut = (side: Who) => scene.out[side].filter((i): i is number => i !== null);
+  const sunnyFor = (side: Who, i: number) => inSun(scene.field.weather, itemOf(side, i), sides.flatMap((s) => standingOut(s).map((j) => abilityOf(s, j))));
   const factsOf = (name: string) => {
     let found = desk.facts.get(name);
     if (!found) desk.facts.set(name, (found = readFacts(name, rules)));
+    if (found.id === "secretpower" && scene.field.terrain) return { ...found, effect: fx.effectOf(name, gen, scene.field.terrain) };
     return found;
   };
 
@@ -519,7 +538,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const after = staged(b.boosts, change);
     const moved = boostStats.flatMap((s) => {
       const by = (after[s] ?? 0) - (b.boosts[s] ?? 0);
-      return by ? [signed(by) + " " + (gen === 1 && s === "SpA" ? "Spc" : s)] : [];
+      return by ? [signed(by) + " " + stageName(s, gen)] : [];
     });
     b.boosts = after;
     if (moved.length) say("gets " + moved.join(", ") + (why && " from " + why), side, i);
@@ -539,12 +558,18 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   const typesOf = (side: Who, i: number): readonly string[] => teams[side][i].types;
   // Nobody sleeps through an Uproar.
   const loud = (side: Who, i: number) => (gen > 4 || abilityOf(side, i) !== "Soundproof") && sides.some((s) => standingOut(s).some((j) => body(s, j).going?.move === "Uproar"));
-  function afflict(side: Who, i: number, status: Status, { why = "", rest = false } = {}): boolean {
+  function canAfflict(side: Who, i: number, status: Status, move: string, rest = false) {
     const b = body(side, i);
     const terrain = airborne(side, i) ? "" : scene.field.terrain;
-    if (b.hp <= 0 || (!rest && b.status) || !fx.canCatch(status, rest ? [] : typesOf(side, i), abilityOf(side, i), gen)) return false;
+    if (b.hp <= 0 || (!rest && b.status) || !fx.canCatch(status, rest ? [] : typesOf(side, i), abilityOf(side, i), gen, move)) return false;
     if (status === "slp" && loud(side, i)) return false;
+    if (status === "frz" && sunnyFor(side, i)) return false;
     if (terrain === "Misty" || (terrain === "Electric" && status === "slp")) return false;
+    return true;
+  }
+  function afflict(side: Who, i: number, status: Status, { why = "", rest = false, move = "" } = {}): boolean {
+    if (!canAfflict(side, i, status, move, rest)) return false;
+    const b = body(side, i);
     b.status = status;
     if (status === "slp") {
       const turns = rest ? 2 : between(fx.naps(gen), side);
@@ -565,6 +590,33 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     delete b.status;
     delete b.clock;
     say("is healthy again" + (why && ", with " + why), side, i);
+  }
+
+  // Tri Attack rolls one of three statuses. An immunity wastes that outcome. In Gen II
+  // the burn branch thaws an already frozen target even if the 20% check failed.
+  function triAttack(to: Place): Step["extra"] {
+    const { side, slot } = to;
+    const i = scene.out[side][slot];
+    if (gen === 1 || i === null) return null;
+    if (gen === 2 && body(side, i).status === "frz") return { text: "Thaws foe", chance: 100 / 3 };
+    if (scene.field[side]?.safeguard) return null;
+    const choices = triStatuses.filter((s) => canAfflict(side, i, s, "triattack"));
+    if (!choices.length) return null;
+    const chance = 20 / 3;
+    return { text: choices.map((s) => statuses[s]).join(" / "), chance: chance * choices.length, choices: choices.map((result) => ({ result, chance })) };
+  }
+  function shieldedFromEffects(side: Who, i: number) {
+    return abilityOf(side, i) === "Shield Dust" || itemOf(side, i) === "Covert Cloak";
+  }
+  // Reject impossible choices before offering them, even when an old plan requests "works".
+  function takesExtra({ side, slot }: Place, id: string, type: string, effect: fx.MoveEffect) {
+    const i = scene.out[side][slot];
+    if (i === null || shieldedFromEffects(side, i)) return false;
+    if (id === "triattack" && multiplier(type, [...typesOf(side, i)], gen, rules.hack) === 0) return false;
+    const status = effect.status?.[0];
+    if (!status || status === "seed" || effect.flinch) return true;
+    if (gen === 1 && status === "par" && typesOf(side, i).includes(type)) return false;
+    return !scene.field[side]?.safeguard && canAfflict(side, i, status, id);
   }
 
   // Lasting effects. False when it can't take hold.
@@ -590,7 +642,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const mark: Mark = { ...(span && { left: between(span, side) }), ...(by !== undefined && { by }), ...(move && { move }) };
     (b.marks ??= {})[name] = mark;
     if (!markNames[name]) return true;
-    say(name === "ENCORE" ? `has to keep using ${move}` : name === "DISABLE" ? `can’t use ${move} for now` : name === "BIND" ? `is trapped by ${move}` : markWords[name], side, i);
+    if (name === "FOCUS_ENERGY" && gen === 1) say("gets pumped, but lands fewer critical hits in Gen I", side, i);
+    else say(name === "ENCORE" ? `has to keep using ${move}` : name === "DISABLE" ? `can’t use ${move} for now` : name === "BIND" ? `is trapped by ${move}` : markWords[name], side, i);
     const item = itemOf(side, i);
     if ((name === "CONFUSION" && ["Persim Berry", "Lum Berry", "Bitter Berry", "Miracle Berry"].includes(item)) || (item === "Mental Herb" && (name === "ATTRACT" || (gen > 4 && ["TAUNT", "ENCORE", "TORMENT", "DISABLE"].includes(name))))) {
       b.spent = true;
@@ -882,15 +935,22 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     return Math.min(100, Math.round(odds));
   };
   function critical(name: string, side: Who, i: number) {
-    const { effect, id } = factsOf(name);
+    const { effect } = factsOf(name);
     if (scene.field[across(side)]?.luckyChant) return 0;
+    const focused = body(side, i).marks?.FOCUS_ENERGY;
     if (gen === 1) {
       const base = Number(engineFor(rules.engine).Generations.get(1).species.get(moveID(teams[side][i].species) as never)?.baseStats.spe ?? 60);
-      return Math.min(99.6, ((base * (effect.crit ? 8 : 1)) / 512) * 100);
+      // The handheld games halve this value instead of doubling it under Focus Energy.
+      const half = Math.floor(base / 2);
+      const rate = focused ? Math.floor(half / 2) : half * 2;
+      return Math.min(255, effect.crit ? rate * 4 : Math.floor(rate / 2)) * 100 / 256;
     }
-    const stage = (effect.crit ?? 0) + (["Scope Lens", "Razor Claw"].includes(itemOf(side, i)) ? 1 : 0) + (abilityOf(side, i) === "Super Luck" ? 1 : 0) + (body(side, i).marks?.FOCUS_ENERGY ? (gen === 2 ? 1 : 2) : 0);
-    if (["stormthrow", "frostbreath", "wickedblow", "surgingstrikes", "flowertrick"].includes(id)) return 100;
-    return gen < 6 ? [6.25, 12.5, 25, 33.3][Math.min(3, stage)] : [gen === 6 ? 6.25 : 100 / 24, 12.5, 50, 100][Math.min(3, stage)];
+    const move = (effect.crit ?? 0) * (gen === 2 ? 2 : 1);
+    const item = ["Scope Lens", "Razor Claw"].includes(itemOf(side, i)) ? 1 : 0;
+    const stage = move + item + (abilityOf(side, i) === "Super Luck" ? 1 : 0) + (focused ? (gen === 2 ? 1 : 2) : 0);
+    if (gen === 2) return [17, 32, 64, 85, 128][Math.min(4, stage)] * 100 / 256;
+    if (gen < 6) return 100 / [16, 8, 4, 3, 2][Math.min(4, stage)];
+    return 100 / [gen === 6 ? 16 : 24, 8, 2, 1][Math.min(3, stage)];
   }
 
   // Marks that last for one turn.
@@ -1083,7 +1143,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (effect.charge && !ready) {
       const now = scene.field.weather ?? "";
       const instant = (["solarbeam", "solarblade"].includes(id) && /Sun/.test(now)) || (id === "electroshot" && /Rain/.test(now));
-      if (id === "skullbash") shift(side, i, { Def: 1 }, false, name);
+      if (id === "skullbash" && gen > 1) shift(side, i, { Def: 1 }, false, name);
       if (["meteorbeam", "electroshot"].includes(id)) shift(side, i, { SpA: 1 }, false, name);
       if (!instant && itemOf(side, i) !== "Power Herb") {
         b.charging = { move: name, target: actor.aim, hidden: fx.hidden.includes(id) };
@@ -1163,7 +1223,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     }
 
     // Who it lands on. Curse and Howl name a target, but only change their own side.
-    const own = stagesOf(name, { ...teams[side][i], model: undefined }).self;
+    const sunny = id === "growth" && sunnyFor(side, i);
+    const own = stagesOf(name, { ...teams[side][i], model: undefined }, undefined, sunny).self;
     const inward = effect.at === "self" || (!damaging && !!own && !effect.status);
     const all = damaging ? reach : effect.at === "foes" ? "foes" : "one";
     let places: Place[];
@@ -1199,16 +1260,32 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       if (odds < 100 && info.kind !== "OHKO") step.accuracy = odds;
       if (info.kind === "OHKO") step.accuracy = 30;
     }
-    const { status, flinch } = effect;
-    const leaves = markLeft(id, gen);
-    const extra: [number, string] | undefined =
-      leaves && leaves[1] < 100 ? [leaves[1], "mark"] : damaging && sight && sight.chance < 100 ? [sight.chance, "sight"] : status && damaging && status[1] < 100 ? [status[1], status[0]] : flinch && flinch < 100 ? [flinch, "flinch"] : effect.foe ? [effect.foe[0], "foe"] : effect.self ? [effect.self[0], "self"] : undefined;
-    const words = (stages: Stages) => Object.entries(stages).map(([s, n]) => signed(n) + " " + s).join(", ");
-    if (extra && damaging)
-      step.extra = { chance: extra[0], text: extra[1] === "mark" ? markNames[leaves![0]] : extra[1] === "sight" ? "−1 accuracy to foe" : extra[1] === "flinch" ? "Flinches" : extra[1] === "foe" ? words(effect.foe![1]) + " to foe" : extra[1] === "self" ? words(effect.self![1]) : statuses[extra[1] as Status] };
-    const lucky = !!extra && (works || (!!random && chance(extra[0] * (abilityOf(side, i) === "Serene Grace" ? 2 : 1))));
+    const recordedCry = id === "chatter" && gen < 6;
+    const extra = id === "triattack" ? triAttack(places[0])
+      : !damaging || (recordedCry && teams[side][i].species !== "Chatot") ? null : extraOf(id, effect, gen);
+    const perTarget = id === "diamondstorm" && gen === 6;
+    let odds = 0;
+    if (extra && !(abilityOf(side, i) === "Sheer Force" && traits.secondary) &&
+        (effect.self || places.some((to) => takesExtra(to, id, info.type, effect)))) {
+      const grace = abilityOf(side, i) === "Serene Grace" && !(recordedCry && gen === 4) ? 2 : 1;
+      odds = Math.min(100, extra.chance * grace);
+      // In a regular handheld battle, enemy stat drops have an extra one-in-four failure check.
+      if (gen <= 2 && side === "opponents" && effect.foe) odds *= 0.75;
+      // From Gen IV either of Twineedle's two strikes can poison.
+      if (id === "twineedle" && gen >= 4) odds += (100 - odds) * odds / 100;
+      step.extra = { chance: percent(odds), text: extra.text + (perTarget && size > 1 ? " per target hit" : "") };
+      if (extra.choices) step.extra.choices = extra.choices.map(({ result, chance }) => ({ result, chance: percent(chance * grace) }));
+    }
+    const lucky = (): boolean | TriStatus => {
+      if (!odds) return false;
+      const chosen = fixed.find(isTriStatus);
+      if (chosen) return extra?.choices?.some((c) => c.result === chosen) ? chosen : false;
+      if (!works && !chance(odds)) return false;
+      if (!extra?.choices) return true;
+      return extra.choices[random ? Math.floor(random() * extra.choices.length) : 0].result;
+    };
 
-    let landedAny = false,
+    let landedCount = 0,
       blocked = false,
       touched = false,
       dealtAll = 0;
@@ -1247,7 +1324,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
           trouble(name, side, i, to.side, j);
         }
         landed();
-        landedAny = true;
+        landedCount++;
         continue;
       }
       if (info.type === "Ground" && target.marks?.MAGNET_RISE && airborne(to.side, j)) {
@@ -1260,14 +1337,14 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         else {
           const before = target.hp;
           target.hp = 0;
-          landedAny = true;
+          landedCount++;
           step.strikes.push({ side: to.side, mon: j, min: before, max: before, dealt: before, before, after: 0, hp: target.max, chance: 1, crit: false });
           settle(to.side, j);
         }
         continue;
       }
       const alone = all !== "one" && places.length === 1;
-      const crit = settled === undefined && (fixed.includes("crit") || (!!random && !result && chance(critical(name, side, i))));
+      const crit = settled === undefined && (traits.willCrit || fixed.includes("crit") || (!!random && !result && chance(critical(name, side, i))));
       const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
       const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
       const hits = traits.multihit ? moveHits(look(side, i), name, override)?.count : undefined;
@@ -1291,7 +1368,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         step.strikes.push({ side: to.side, mon: j, min: 0, max: 0, dealt: 0, before, after: before, hp: target.max, chance: 0, crit: false });
         continue;
       }
-      landedAny = true;
+      landedCount++;
       landed();
       if (hits) step.hits = hits;
       if (target.decoy && !pierces) {
@@ -1333,7 +1410,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         target.spent = true;
         say("loses its " + held, to.side, j);
       }
-      if (target.status === "frz" && info.type === "Fire") cure(to.side, j, "");
+      if (target.status === "frz" && fx.thawsTarget(id, info.type, gen)) cure(to.side, j, name);
       const fainted = target.hp <= 0;
       const bonded = !!target.marks?.DESTINY_BOND && to.side === foes;
       settle(to.side, j);
@@ -1362,8 +1439,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       }
       const reaction = fx.reactions[abilityOf(to.side, j)]?.(info.type, info.kind, gen);
       if (reaction) shift(to.side, j, reaction, false, abilityOf(to.side, j));
-      trouble(name, side, i, to.side, j, lucky);
+      trouble(name, side, i, to.side, j, !effect.self && lucky());
     }
+    const landedAny = landedCount > 0;
     // Whether it goes on from here.
     if (b.hp > 0) {
       const next = (left: number, more = {}) => (b.going = { move: name, left, target: actor.aim, ...more });
@@ -1409,7 +1487,10 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (own && b.hp > 0) shift(side, i, own, false);
     if (id === "defensecurl") put(side, i, "DEFENSE_CURL", { hostile: false });
     if (sight?.on === "self" && b.hp > 0) dim(side, i, sight.change, false);
-    if (lucky && extra?.[1] === "self" && b.hp > 0) shift(side, i, effect.self![1], false);
+    if (effect.self && b.hp > 0) {
+      const checks = perTarget ? landedCount : 1;
+      for (let n = 0; n < checks; n++) if (lucky()) shift(side, i, effect.self[1], false);
+    }
     if (effect.recharge && b.hp > 0 && !(gen === 1 && step.strikes.some((s) => !s.after))) b.resting = true;
     if (damaging) lay(id, side);
     if (fx.spinners.includes(id) && b.hp > 0) {
@@ -1437,10 +1518,14 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   const traitsCrash = (id: string) => gen > 4 && ["highjumpkick", "jumpkick", "axekick", "supercellslam"].includes(id);
 
   // Status and stat changes a move puts on what it hits.
-  function trouble(name: string, side: Who, i: number, on: Who, j: number, lucky = false) {
+  function trouble(name: string, side: Who, i: number, on: Who, j: number, lucky: boolean | TriStatus = false) {
     const { effect, damaging, info, id, traits } = factsOf(name);
     if (body(on, j).hp <= 0) return;
-    const shielded = damaging && (abilityOf(on, j) === "Shield Dust" || itemOf(on, j) === "Covert Cloak" || (abilityOf(side, i) === "Sheer Force" && traits.secondary));
+    const shielded = damaging && (shieldedFromEffects(on, j) || (abilityOf(side, i) === "Sheer Force" && traits.secondary));
+    if (id === "triattack" && lucky && !shielded) {
+      if (typeof lucky === "string") afflict(on, j, lucky, { move: id });
+      else if (gen === 2 && body(on, j).status === "frz") cure(on, j, name);
+    }
     let did = false;
     if (effect.status && !shielded) {
       const [status, percent] = effect.status;
@@ -1456,7 +1541,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         } else if (scene.field[on]?.safeguard && on !== side) {
           did = true;
           if (!damaging) say("is protected by Safeguard", on, j);
-        } else did = !powdered && !grounded && afflict(on, j, status);
+        } else did = !powdered && !grounded && afflict(on, j, status, { move: id });
         if (!did && !damaging) say("isn’t affected", on, j);
         did = true;
       }
@@ -1642,7 +1727,6 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       return true;
     }
     if (on === "self") {
-      if (gen === 1 && id === "focusenergy") return or(false);
       const did = put(side, i, mark!, { hostile: false });
       if (did && !markNames[mark!]) say(`uses ${step.name}, which the planner doesn’t play out`, side, i);
       return or(did);

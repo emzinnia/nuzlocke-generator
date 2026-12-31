@@ -632,7 +632,7 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
 - **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, `to` picks who U-turn or Roar brings in, and `calls` picks the move that Metronome, Assist or Sleep Talk uses.
 - **`hits`** on a named move overrides the matchup count for that turn. If you supply `calls`, the count belongs to the called move. An invalid count or a missing move returns 422. Abilities and items can change mid-fight, so their limits apply when the move is used. The step reports the count used. A target’s `strikes` entry totals the damage from that use.
-- **`result`** fixes an outcome for one move. Use a string for one choice or an array of one to three distinct choices in any order. Pick at most one roll (`low`, `average`, `high`), optionally with `crit` and/or `works`. The roll uses the critical damage range when `crit` is set. `works` triggers the extra effect when possible. It can also mean waking up, thawing or using Protect twice in a row. The step’s `extra` gives the effect and its usual chance.
+- **`result`** fixes an outcome for one move. Use a string for one choice or an array of one to three distinct choices in any order. Pick at most one roll (`low`, `average`, `high`), optionally with `crit` and one extra effect (`works`, or `par`, `frz` or `brn` for Tri Attack from Gen II). The roll uses the critical damage range when `crit` is set. `works` triggers the extra effect when possible. It can also mean waking up, thawing or using Protect twice in a row. The step’s `extra` gives the effect and its usual chance.
 - `miss` and `stopped` each stand alone. `stopped` covers paralysis, confusion or infatuation. Empty arrays, duplicates, conflicting rolls, unknown values, a miss or stop paired with another choice, and arrays on a switch, item or `move: null` return 422.
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
@@ -660,6 +660,47 @@ hit.crit; // true
 hit.dealt; // highest critical damage, capped by remaining HP
 crunch.turns[0].after.opponents[0].boosts.Def; // -1 if Spiritomb survives
 ```
+
+The move’s `extra` is either `null` or `{ text, chance, choices? }`. The text is the outcome label and the chance is a percentage, rounded to one decimal place when needed. It reflects the battle generation, including an explicit `gen`, and modifiers such as Serene Grace. A forced `works` cannot give a move an effect it lacks in that game. In Gen I, `boosts.SpA` stores the single Special stage shown as **Spc**. In Gen VI, Diamond Storm checks once for each target hit and `works` forces every eligible check. From Gen VII it checks once for the entire move.
+
+```js
+// Choose a lead that exists in both generations, such as Smeargle. This leaves the run unchanged.
+const leadId = run.members.find(m => m.slot).id;
+const tryHit = async (move, gen, result) => {
+  const { fight } = await api.analysis(run.id, {
+    gen, party: [leadId], opponents: [{ species: "Snorlax", level: 100 }],
+    fight: { turns: [{
+      party: { [leadId]: { move, result } },
+      opponents: { 0: { move: null } },
+    }] },
+  });
+  return fight.turns[0].steps.find(s => s.side === "party");
+};
+(await tryHit("Acid", 3, "works")).extra; // { text: "−1 Def to foe", chance: 10 }
+(await tryHit("Acid", 4, "works")).extra; // { text: "−1 SpD to foe", chance: 10 }
+(await tryHit("Waterfall", 3, "works")).extra; // null
+(await tryHit("Tri Attack", 3, ["high", "crit", "brn"])).extra.choices;
+// [{ result: "par", chance: 6.7 }, { result: "frz", chance: 6.7 }, { result: "brn", chance: 6.7 }]
+```
+
+For **Tri Attack** from Gen II, replace `works` with one of `par` (paralysis), `frz` (freeze) or `brn` (burn) to specify the status. The picker uses the same `choices` returned by the API. Immunities remove choices without redistributing their chances. For example, `conditions.field.weather` set to `"Sun"` removes `frz` unless the target is sheltered or an ability suppresses weather. If a selected status becomes impossible the hit can still deal damage. A generic `works` uses the first eligible choice in the planned turn and draws among eligible choices in simulations. In Gen II only, `works` on an already frozen target can force a thaw. A Gen I status choice, two statuses, a status plus `works`, or a status on a switch, item, pass or unrelated named move returns 422. An automatic or called move only applies the requested status when it resolves to Tri Attack.
+
+For a guaranteed stat change, the move’s `stages` describes it without a target. For instance, with a Gen V Venusaur that knows Growth, `conditions.field.weather` changes both the reported stages and the turn. The fight also accounts for active Pokémon that suppress weather.
+
+```js
+const venusaur = run.members.find(m => m.species === "Venusaur");
+const sunny = await api.analysis(run.id, {
+  gen: 5, party: [venusaur.id], opponents: [{ species: "Snorlax", level: 50 }],
+  conditions: { field: { weather: "Sun" } },
+  fight: { turns: [{
+    party: { [venusaur.id]: { move: "Growth" } }, opponents: { 0: { move: null } },
+  }] },
+});
+sunny.party[0].moves.find(m => m.name === "Growth").stages.self; // { Atk: 2, SpA: 2 }
+sunny.fight.turns[0].after.party[0].boosts; // { Atk: 2, SpA: 2 }
+```
+
+The offline equivalent is `await window.nuzlocke.v1.analysis(options)` with the same object passed as the second argument above. See [move effects by generation](battle-analysis.md#move-effects-by-generation) for the other differences.
 
 **Forced switches.** Dragon Tail, Circle Throw, Roar and Whirlwind draw from the living Pokémon off the field when the move takes effect. A Pokémon that just switched out can come right back in. Set `to` on the attacker's action to plan for a particular replacement. Use a party member ID when your Pokémon gets dragged out, or a zero-based opponent place when theirs does. Omit `to` to return to random selection.
 

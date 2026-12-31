@@ -5,7 +5,7 @@ import { lead, speed } from "../battle/plan.ts";
 import { across, playTurn, supported, type Out, type Who } from "../battle/turn.ts";
 import { boostFactor, boostStats, facing, fieldOptions, isStatus, statuses, type BoostStat, type FieldState, type Side, type Tweak } from "../battle/conditions.ts";
 import { isDouble } from "../battle/doubles.ts";
-import { signed, staged, stagesOf, type Stages } from "../battle/stages.ts";
+import { inSun, signed, staged, stagesOf, type Stages } from "../battle/stages.ts";
 import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
 import { games, hackOf, gameName } from "../games.ts";
@@ -495,6 +495,7 @@ export function analysisPanel(
       const can = fieldOptions(rules);
       const tweak = tweaks[who][key(who)] ?? {};
       const at = other ? attack(who) : facing(field, who);
+      const sunny = inSun(at.weather, self.model?.item, [self.model?.ability, other?.model?.ability, ...(at.abilities?.field ?? [])]);
       const before = recorded(who);
       const otherBefore = recorded(who === "party" ? "opponents" : "party");
       heading.replaceChildren(called(self) + " attacks");
@@ -524,7 +525,7 @@ export function analysisPanel(
         const ko = hit && other ? koChance(self, other, name, at) : undefined;
         const old = hit && before && otherBefore && before.moves.includes(name) ? hitRange(before, otherBefore, name, facing(usual(), who)) : undefined;
         // What a move does to stats can be applied, as often as it would be used.
-        const effect = name && move ? stagesOf(name, self, other) : {};
+        const effect = name && move ? stagesOf(name, self, other, sunny) : {};
         for (const [target, by] of [[who, effect.self], [across(who), effect.foe]] as const) {
           if (!by) continue;
           const words = Object.entries(by).map(([stat, n]) => signed(n) + " " + (rules.gen === 1 && stat === "SpA" ? "Spc" : stat)).join(" ");

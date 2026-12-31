@@ -530,6 +530,72 @@ test("analysis uses individual summary stats for hits and planned turns without 
   assert.deepEqual(await client.get(run.id), run);
 });
 
+test("analysis uses the run's move effects and respects a battle generation override", async (t) => {
+  const { client } = await fixture(t);
+  const made = await client.create({ game: "emerald" });
+  const { run } = await client.command(made.run, { action: "add", species: "Gloom", level: 22, details: { move1: "Acid" } });
+  const id = run.members.at(-1).id;
+  const tryMove = async (move, gen) => {
+    const { fight } = await client.analysis(run.id, {
+      gen, party: [id], opponents: [{ species: "Snorlax", level: 50 }],
+      fight: { turns: [{ party: { [id]: { move, result: ["high", "crit", "works"] } }, opponents: { 0: { move: null } } }] },
+    });
+    const { steps, after } = fight.turns[0];
+    const { strikes: [strike], extra } = steps.find((s) => s.side === "party");
+    assert.equal(strike.crit, true);
+    assert.equal(strike.dealt, strike.max);
+    return [extra, after.opponents[0].boosts];
+  };
+  assert.deepEqual(await tryMove("Acid"), [{ text: "−1 Def to foe", chance: 10 }, { Def: -1 }]);
+  assert.deepEqual(await tryMove("Acid", 4), [{ text: "−1 SpD to foe", chance: 10 }, { SpD: -1 }]);
+  assert.deepEqual(await tryMove("Psychic", 1), [{ text: "−1 Spc to foe", chance: 33.2 }, { SpA: -1 }]);
+  assert.deepEqual(await tryMove("Waterfall", 4), [{ text: "Flinches", chance: 20 }, {}]);
+  assert.deepEqual(await tryMove("Waterfall"), [null, {}]);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
+test("analysis accepts one Tri Attack status alongside a critical roll and rejects incompatible statuses", async (t) => {
+  const { client, post } = await fixture(t);
+  const { run: start } = await client.create({ game: "crystal" });
+  const { run } = await client.command(start, { action: "add", species: "Porygon", level: 20, details: { move1: "Tri Attack" } });
+  const id = run.members.at(-1).id;
+  const plan = (result, act = { move: "Tri Attack" }, gen = 2) => ({
+    gen, party: [id], opponents: [{ species: "Rapidash", level: 50 }],
+    fight: { turns: [{ party: { [id]: { ...act, result } }, opponents: { 0: { move: null } } }] },
+  });
+  const { fight } = await client.analysis(run.id, plan(["high", "crit", "brn"]));
+  const [{ steps, after }] = fight.turns;
+  const { strikes: [hit], extra } = steps.find((s) => s.side === "party");
+  assert.deepEqual(extra.choices, ["par", "frz", "brn"].map((result) => ({ result, chance: 6.7 })));
+  assert.deepEqual([hit.crit, hit.dealt, after.opponents[0].status], [true, hit.max, "brn"]);
+  const called = await client.analysis(run.id, plan("frz", { move: "Metronome", calls: "Tri Attack" }));
+  assert.equal(called.fight.turns[0].after.opponents[0].status, "frz");
+  const sunny = await client.analysis(run.id, { ...plan("frz"), conditions: { field: { weather: "Sun" } } });
+  const [turn] = sunny.fight.turns;
+  assert.deepEqual(turn.steps.find((s) => s.side === "party").extra.choices.map((c) => c.result), ["par", "brn"]);
+  assert.equal(turn.after.opponents[0].status, undefined);
+  for (const bad of [
+    plan(["par", "frz"]), plan(["works", "brn"]), plan(["frz", "miss"]), plan("par", undefined, 1),
+    plan("brn", { move: "Tackle" }), plan("par", { move: null }), plan("par", { move: "Metronome", calls: "Ice Beam" }),
+  ]) await post("/runs/" + run.id + "/analysis", bad, 422);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
+test("analysis describes and plays Growth with the generation and weather it was given", async (t) => {
+  const { client } = await fixture(t);
+  const { run: made } = await client.create({ game: "black" });
+  const { run } = await client.command(made, { action: "add", species: "Venusaur", level: 32, details: { move1: "Growth" } });
+  const id = run.members.at(-1).id;
+  for (const [gen, weather, expected] of [[4, "Sun", { SpA: 1 }], [5, "Sun", { Atk: 2, SpA: 2 }], [5, "Rain", { Atk: 1, SpA: 1 }]]) {
+    const { party, fight } = await client.analysis(run.id, {
+      gen, party: [id], opponents: [{ species: "Snorlax", level: 50 }], conditions: { field: { weather } },
+      fight: { turns: [{ party: { [id]: { move: "Growth" } }, opponents: { 0: { move: null } } }] },
+    });
+    assert.deepEqual(party[0].moves[0].stages.self, expected);
+    assert.deepEqual(fight.turns[0].after.party[0].boosts, expected);
+  }
+});
+
 test("analysis accepts compatible move results and rejects contradictory combinations", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "platinum" });

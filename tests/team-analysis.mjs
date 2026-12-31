@@ -961,6 +961,118 @@ test("Dragon Tail can drag back the Pokémon that just switched out, or follow a
   assert.ok(await panel.getByLabel("Turn 2: what Madison does").isVisible());
 });
 
+test("Emerald's turn picker and offline analysis agree on which move effects can happen", async (t) => {
+  const p = await (await fixture(t)).page();
+  const id = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Emerald" });
+    return api.command({ action: "add", species: "Gloom", level: 22, details: { move1: "Acid", move2: "Waterfall", move3: "Poison Fang" } }).id;
+  });
+  await synced(p);
+  await p.evaluate((id) => window.nuzlocke.v1.keepFightPlans("Norman", [{
+    name: "Older plan", turns: [{ party: { [id]: { move: "Waterfall", result: ["high", "works"] } } }],
+  }]), id);
+  await p.locator("#stop").selectOption("Norman");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  await panel.getByLabel("Turn 1: what Their Spinda does").selectOption("none");
+  const move = panel.getByLabel("Turn 1: what Gloom does");
+  const main = panel.getByLabel("Turn 1: how Gloom’s move goes");
+  const add = panel.getByLabel("Turn 1: add an outcome for Gloom");
+  await panel.getByRole("button", { name: /remove Effect unavailable from Gloom/ }).click();
+  assert.equal(await move.inputValue(), "m:Waterfall");
+  assert.equal(await main.locator('option[value="works"]').count(), 0);
+  await main.selectOption("crit");
+  assert.equal(await add.locator('option[value="works"]').count(), 0);
+  await move.selectOption("m:Poison Fang");
+  assert.equal(await main.locator('option[value="works"]').textContent(), "Badly poisoned (30%)");
+  await move.selectOption("m:Acid");
+  await main.selectOption("high");
+  await add.selectOption("crit");
+  assert.equal(await add.locator('option[value="works"]').textContent(), "−1 Def to foe (10%)");
+  await add.selectOption("works");
+  assert.match(await panel.locator(".plan-story").first().innerText(), /critical[\s\S]*Spinda gets −1 Def/);
+  await p.context().setOffline(true);
+  const report = await p.evaluate(async (id) => {
+    const api = window.nuzlocke.v1;
+    const plan = (await api.fightPlans("Norman"))[0];
+    const { fight } = await api.analysis({ step: "Norman", fight: { turns: plan.turns } });
+    const { steps, after } = fight.turns[0];
+    return [plan.turns[0].party[id].result, steps.find((s) => s.side === "party").extra, after.opponents[0].boosts];
+  }, id);
+  assert.deepEqual(report, [["high", "crit", "works"], { text: "−1 Def to foe", chance: 10 }, { Def: -1 }]);
+});
+
+test("Tri Attack's three outcomes are alternatives in the picker and saved plans", async (t) => {
+  const p = await (await fixture(t)).page();
+  const id = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "emerald", guided: true, title: "Status" });
+    return api.command({ action: "add", species: "Porygon", level: 17, details: { move1: "Tri Attack" } }).id;
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Norman");
+    await p.locator("#analysis").click();
+    await panel.getByRole("button", { name: "Turn by turn" }).click();
+  };
+  await open();
+  await panel.getByLabel("Turn 1: what Their Spinda does").selectOption("none");
+  await panel.getByLabel("Turn 1: what Porygon does").selectOption("m:Tri Attack");
+  const main = panel.getByLabel("Turn 1: how Porygon’s move goes");
+  const add = panel.getByLabel("Turn 1: add an outcome for Porygon");
+  await main.selectOption("crit");
+  await add.selectOption("high");
+  assert.deepEqual(await add.locator("option:not([hidden])").allTextContents(), ["Paralyzed (6.7%)", "Frozen (6.7%)", "Burned (6.7%)"]);
+  await add.selectOption("brn");
+  assert.equal(await add.count(), 0);
+  assert.match(await panel.locator(".plan-story").first().innerText(), /Spinda is burned/);
+  await p.reload();
+  await synced(p);
+  await open();
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.ok(await panel.locator(".analysis-content").evaluate((e) => e.scrollWidth <= e.clientWidth));
+  await panel.getByRole("button", { name: /remove Burned .* from Porygon/ }).click();
+  await add.selectOption("par");
+  assert.match(await panel.locator(".plan-story").first().innerText(), /Spinda is paralyzed/);
+  const saved = await p.evaluate(async (id) => (await window.nuzlocke.v1.fightPlans("Norman"))[0].turns[0].party[id].result, id);
+  assert.deepEqual(saved, ["high", "crit", "par"]);
+  await panel.getByRole("button", { name: /remove Paralyzed .* from Porygon/ }).click();
+  await add.selectOption("frz");
+  await panel.getByRole("button", { name: "Matchups" }).click();
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  await panel.getByRole("button", { name: "Sun", exact: true }).click();
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  assert.doesNotMatch(await panel.locator(".plan-story").first().innerText(), /Spinda is frozen/);
+  await panel.getByRole("button", { name: /remove Frozen \(unavailable\) from Porygon/ }).click();
+  assert.deepEqual(await add.locator("option:not([hidden])").allTextContents(), ["Paralyzed (6.7%)", "Burned (6.7%)"]);
+});
+
+test("Growth follows Sun in both the Matchups controls and a planned turn", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, title: "Unova" });
+    api.command({ action: "add", species: "Servine", level: 21, details: { move1: "Growth" } });
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Lenora");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const mine = panel.locator("[data-side=party]").first();
+  const button = (n) => mine.getByRole("button", { name: `Use Growth: +${n} Atk +${n} SpA` });
+  await button(1).waitFor();
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  await panel.getByRole("button", { name: "Sun", exact: true }).click();
+  await button(2).waitFor();
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  await panel.getByLabel("Turn 1: what Their Herdier does").selectOption("none");
+  await panel.getByLabel("Turn 1: what Servine does").selectOption("m:Growth");
+  assert.match(await panel.locator(".plan-turn:not(.plan-leads) .plan-story").first().innerText(), /Servine gets \+2 Atk, \+2 SpA/);
+});
+
 test("Turn outcomes combine a roll, critical hit and Defense drop, survive reload and fork independently", async (t) => {
   const p = await (await fixture(t)).page();
   const id = await p.evaluate(() => {
