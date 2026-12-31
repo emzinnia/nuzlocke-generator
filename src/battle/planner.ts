@@ -11,7 +11,8 @@ import { keepPlans, keptPlans, planRoster, type KeptPlan } from "./kept-plans.ts
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
 import type { Run } from "../run.ts";
-import { called, el, hitPicker, hitText, icon, range } from "./parts.ts";
+import { called, el, hitPicker, hitText, icon, range, tag, title } from "./parts.ts";
+import { tint } from "../utils/type-color.ts";
 import { markNames, sightNames } from "./marks.ts";
 import { drawable } from "./calls.ts";
 import "./planner.css";
@@ -515,33 +516,53 @@ export function planner() {
     });
     return row;
   }
+  function leadRow(side: Who, out: number[], at: number) {
+    const label = (side === "party" ? "Your lead" : "Their lead") + (out.length > 1 ? " " + (at + 1) : "");
+    const row = el("div", "", "plan-lead");
+    row.role = "radiogroup";
+    row.ariaLabel = label;
+    const lead = mon(side, out[at]);
+    const head = el("div", "", "plan-lead-head");
+    const types = el("span", "", "typing");
+    types.append(...lead.types.map(tag));
+    head.append(el("h3", label), el("span", title(lead)), types);
+    const team = el("div", "", "plan-lineup");
+    for (const [i, member] of teams[side].entries()) {
+      const choice = el("label");
+      tint(choice, member.types[0]);
+      const radio = el("input");
+      radio.type = "radio";
+      radio.name = ["lead", side, at].join();
+      radio.value = keyOf(teams, side, i);
+      radio.checked = i === out[at];
+      radio.ariaLabel = title(member);
+      radio.dataset.tooltip = "";
+      radio.dataset.control = [radio.name, radio.value].join();
+      radio.onchange = () => update((p) => {
+        const next = out.map((j) => keyOf(teams, side, j));
+        // Picking the other one out trades places.
+        const twin = next.indexOf(radio.value);
+        if (twin >= 0) next[twin] = next[at];
+        next[at] = radio.value;
+        p.leads = { ...p.leads, [side]: next };
+      });
+      choice.append(icon(member), el("span", called(member)), radio);
+      team.append(choice);
+    }
+    row.append(head, team);
+    return row;
+  }
   function paintLeads(fight: Fight) {
     const card = el("li", "", "plan-turn plan-leads");
-    const head = el("div", "", "plan-head");
-    head.append(el("h3", "Leads"));
     const pair = el("div", "", "plan-pair");
     const first = fight.turns[0]?.before.out;
     for (const side of sides) {
       const column = el("div");
       const out = (first?.[side] ?? []).filter((i): i is number => i !== null);
-      out.forEach((i, at) => {
-        const others = teams[side].map((_, j) => j);
-        const row = el("div", "", "plan-lead");
-        row.append(icon(mon(side, i)), picker((side === "party" ? "Your lead" : "Their lead") + (out.length > 1 ? " " + (at + 1) : ""), ["lead", side, at].join(), [["", listed(side, others)]], keyOf(teams, side, i), (key) =>
-          update((p) => {
-            const next = out.map((j) => keyOf(teams, side, j));
-            // Picking the other one out trades places.
-            const twin = next.indexOf(key);
-            if (twin >= 0) next[twin] = next[at];
-            next[at] = key;
-            p.leads = { ...p.leads, [side]: next };
-          }),
-        ));
-        column.append(row);
-      });
+      column.append(...out.map((_, at) => leadRow(side, out, at)));
       pair.append(column);
     }
-    card.append(head, pair);
+    card.append(pair);
     if (fight.start.length) {
       const story = el("div", "", "plan-story");
       story.append(...fight.start.map(sentence));

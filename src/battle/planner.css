@@ -147,8 +147,7 @@
 .plan-actor > img {
   grid-row: span 2;
 }
-.plan-actor > img,
-.plan-lead img {
+.plan-actor > img {
   width: 68px;
   height: 56px;
   margin: -20px -2px -4px;
@@ -274,12 +273,126 @@
   margin-top: 10px;
 }
 .plan-lead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  min-width: 0;
+  container-type: inline-size;
 }
-.plan-lead select {
-  flex: 1;
+.plan-lead-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+.plan-lead-head > span {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.plan-lead-head .typing {
+  margin-left: auto;
+}
+.plan-lineup {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.plan-lineup label {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  overflow: clip;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+  font-size: 11px;
+}
+.plan-lineup label:hover {
+  border-color: var(--border-hover);
+  background: var(--hover);
+  color: var(--text);
+}
+.plan-lineup label:has(:checked) {
+  border-color: color-mix(in srgb, var(--type) 28%, var(--primary));
+  background: color-mix(in srgb, var(--type) 18%, var(--selected));
+  color: var(--text);
+  font-weight: 600;
+}
+.plan-lineup label:has(:checked)::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 4px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  pointer-events: none;
+}
+.plan-lineup label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.plan-lineup img {
+  width: 68px;
+  height: 56px;
+  margin: -16px 0 -2px;
+  pointer-events: none;
+}
+.plan-lineup span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-lineup input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@container (max-width: 392px) {
+  .plan-lead-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 1px;
+    margin-bottom: 6px;
+  }
+  .plan-lead-head > span:not(.typing) {
+    grid-area: 2 / 1 / auto / -1;
+    font-size: 12px;
+  }
+  .plan-lineup {
+    gap: 4px;
+  }
+  .plan-lineup label {
+    padding: 2px 1px 3px;
+    font-size: 10px;
+  }
+  .plan-lineup label:has(:checked)::after {
+    top: 3px;
+    right: 4px;
+    width: 3px;
+    height: 6px;
+  }
+}
+@container (max-width: 54px) {
+  .plan-lineup img {
+    width: 54px;
+    height: 45px;
+    margin-top: -10px;
+  }
+}
+@container (max-width: 40px) {
+  .plan-lineup span {
+    display: none;
+  }
 }
 .plan-foot {
   display: flex;

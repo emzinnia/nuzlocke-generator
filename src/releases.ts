@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.191",
+    notes: [
+      "In Battle analysis → Turn by turn, pick either side’s lead from the Pokémon sprites. See the selected Pokémon’s species, level and types. In doubles, pick the other lead to swap places.",
+    ],
+  },
+  {
     version: "2.0.0-beta.190",
     notes: [
       "Custom themes can use Pokémon Emerald’s original battle sprites, PC icons, type labels, items, badges and trainers. Use --emerald-sprite in result CSS to bring the same artwork to your timeline.",

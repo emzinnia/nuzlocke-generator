@@ -721,6 +721,59 @@ test("Setup moves raise stages from the move list, and the disclaimer links to a
   assert.doesNotMatch(body, /Secret/);
 });
 
+test("Visual leads show both teams, swap doubles partners and stay with the plan", async (t) => {
+  const p = await (await fixture(t)).page();
+  const ids = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum", partySize: 8 });
+    for (const [species, name] of [["Empoleon", "Wave"], ["Luxray", "Flash"], ["Staraptor", "Gale"], ["Rapidash"], ["Lucario"], ["Starmie"], ["Crobat"], ["Leafeon"]])
+      api.command({ action: "add", species, name, level: 60, details: { move1: "Tackle" } });
+    return api.get().members.map((m) => m.id);
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Cynthia");
+    await p.locator("#analysis").click();
+    await panel.getByRole("button", { name: "Turn by turn" }).click();
+  };
+  await open();
+  const group = (name) => panel.getByRole("radiogroup", { name, exact: true });
+  const selected = (name) => group(name).getByRole("radio", { checked: true }).inputValue();
+  for (const [label, count] of [["Your lead", 8], ["Their lead", 6]]) {
+    const lineup = group(label);
+    assert.equal(await lineup.getByRole("radio").count(), count);
+    assert.equal(await lineup.locator("img:visible").count(), count);
+    await lineup.locator("img").evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+  }
+  assert.ok(await group("Your lead").getByRole("radio", { name: "Wave · Empoleon · Lv. 60" }).isChecked());
+  await group("Your lead").getByRole("radio", { name: /Flash · Luxray/ }).click();
+  await p.keyboard.press("ArrowRight");
+  assert.equal(await selected("Your lead"), ids[2]);
+  assert.ok(await group("Your lead").getByRole("radio", { checked: true }).evaluate((el) => el === document.activeElement));
+  assert.match(await group("Your lead").innerText(), /Gale · Staraptor · Lv\. 60[\s\S]*Flying/);
+  await group("Their lead").getByRole("radio", { name: /Milotic/ }).click();
+  const actors = panel.locator(".plan-actor .plan-who strong");
+  assert.deepEqual(await actors.allTextContents(), ["Gale", "Milotic"]);
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  await panel.getByRole("button", { name: "Double battle" }).click();
+  await p.setViewportSize({ width: 320, height: 740 });
+  const row = group("Your lead 1").getByRole("radio");
+  assert.ok((await row.nth(6).boundingBox()).y > (await row.first().boundingBox()).y);
+  await group("Your lead 2").getByRole("radio", { name: /Gale/ }).click();
+  assert.equal(await selected("Your lead 1"), ids[0]);
+  assert.equal(await selected("Your lead 2"), ids[2]);
+  assert.deepEqual(await actors.allTextContents(), ["Wave", "Gale", "Milotic", "Spiritomb"]);
+  assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const [plan] = await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia"));
+  assert.deepEqual(plan.leads, { party: [ids[0], ids[2]], opponents: ["4"] });
+  await p.reload();
+  await synced(p);
+  await open();
+  assert.equal(await selected("Their lead"), "4");
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().members.map((m) => m.id)), ids);
+});
+
 test("A fight is planned turn by turn, with odds, and kept for next time", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {
