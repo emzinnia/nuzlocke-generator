@@ -210,19 +210,93 @@
 #match-analysis .planner select {
   min-width: 0;
   height: 28px;
+  overflow: hidden;
   font-size: 12px;
 }
 #match-analysis .plan-controls select {
   flex: 1 1 110px;
 }
 #match-analysis .plan-controls > select:first-child {
-  flex: 2 1 170px;
-}
-#match-analysis .plan-controls > select:first-child:has(~ .hit-count) {
-  flex-basis: 220px;
+  flex: 2 1 220px;
 }
 #match-analysis .plan-controls select.hit-count {
   flex: 0 0 72px;
+}
+/* The platform picker still has optgroup labels and complete text on touch. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (pointer: fine) and (forced-colors: none) {
+    .planner select::picker(select) {
+      max-inline-size: calc(100dvw - 24px);
+      scrollbar-width: thin;
+    }
+    .planner .plan-picker::picker(select) {
+      min-inline-size: min(320px, 100dvw - 24px);
+      max-block-size: min(456px, 55dvh);
+      scroll-padding-top: 30px;
+    }
+    .planner .plan-picker selectedcontent {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .plan-picker selectedcontent .type-tag,
+    .plan-picker:not(:first-child) selectedcontent small,
+    .plan-picker option .separator {
+      display: none;
+    }
+    .plan-picker selectedcontent img {
+      width: 40px;
+      height: 33px;
+      margin: -12px -4px -3px -8px;
+      vertical-align: middle;
+    }
+    .plan-controls .plan-picker:first-child selectedcontent img + span::before {
+      content: "Switch to ";
+    }
+    .planner optgroup {
+      padding: 0;
+      margin-top: 5px;
+      font: inherit;
+    }
+    .planner optgroup:first-child,
+    .planner button + optgroup {
+      margin-top: 0;
+    }
+    .planner optgroup legend {
+      position: sticky;
+      top: -4px;
+      z-index: 1;
+      width: 100%;
+      margin-bottom: 3px;
+      padding: 6px 8px;
+      border-block: 1px solid var(--line);
+      background: var(--modal-bar);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    #match-analysis .plan-picker option {
+      gap: 7px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .plan-picker option img {
+      flex: none;
+      width: 50px;
+      height: 41px;
+      margin: -17px -7px -2px -10px;
+    }
+    .plan-picker option small {
+      margin-left: auto;
+      text-align: right;
+    }
+    #match-analysis .plan-picker option:has(small)::checkmark {
+      margin-left: 0;
+    }
+  }
 }
 .plan-story {
   display: grid;

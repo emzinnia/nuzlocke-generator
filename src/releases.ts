@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.192",
+    notes: [
+      "In Turn by turn, moves, switches and items have separate headings. See move types and damage, recognize teammates by sprite and species, and check what each item does before you use it.",
+    ],
+  },
+  {
     version: "2.0.0-beta.191",
     notes: [
       "In Battle analysis → Turn by turn, pick either side’s lead from the Pokémon sprites. See the selected Pokémon’s species, level and types. In doubles, pick the other lead to swap places.",

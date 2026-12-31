@@ -774,6 +774,51 @@ test("Visual leads show both teams, swap doubles partners and stay with the plan
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().members.map((m) => m.id)), ids);
 });
 
+test("Turn menus separate moves, switches and items and keep the selected action readable", async (t) => {
+  const p = await (await fixture(t)).page();
+  const backup = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, title: "Opelucid" });
+    api.command({ action: "add", species: "Simisear", name: "Blaze", level: 43, details: { move1: "Flame Burst", move2: "Yawn" } });
+    api.command({ action: "add", species: "Swoobat", name: "Echo", level: 43 });
+    api.command({ action: "add", species: "Krookodile", name: "Sand", level: 43 });
+    return api.get().members[1].id;
+  });
+  await p.locator("#stop").selectOption("Drayden");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  const menu = panel.getByLabel("Turn 1: what Blaze does");
+  await menu.click();
+  const heads = menu.locator("optgroup legend");
+  assert.deepEqual(await heads.allTextContents(), ["Moves", "Switch to", "Use an item"]);
+  assert.ok(await heads.first().isVisible());
+  assert.equal(await heads.first().evaluate((el) => getComputedStyle(el).position), "sticky");
+  const move = menu.locator('option[value="m:Flame Burst"]');
+  assert.equal(await move.locator(".type-tag").innerText(), "Fire");
+  assert.match(await move.locator("small").innerText(), /%/);
+  const swap = menu.locator('option[value="s:' + backup + '"]');
+  assert.equal(await swap.locator("img:visible").count(), 1);
+  assert.match(await swap.textContent(), /Echo · Swoobat · Lv\. 43/);
+  const potion = menu.locator('option[value="i:Super Potion"]');
+  await potion.scrollIntoViewIfNeeded();
+  assert.match(await potion.innerText(), /\+50 HP/);
+  await p.keyboard.press("Escape");
+  await menu.selectOption("s:" + backup);
+  assert.match(await panel.locator(".plan-story").innerText(), /Echo comes in/);
+  await menu.selectOption("i:Super Potion");
+  assert.match(await panel.locator(".plan-story").innerText(), /Super Potion/);
+  await menu.selectOption("m:Flame Burst");
+  assert.match(await menu.locator("selectedcontent").innerText(), /Flame Burst .*%/);
+  await panel.getByRole("button", { name: "Field conditions" }).click();
+  await panel.getByRole("button", { name: "Double battle" }).click();
+  await menu.selectOption("");
+  for (const width of [1270, 935, 320]) {
+    await p.setViewportSize({ width, height: 780 });
+    assert.ok(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+  }
+});
+
 test("A fight is planned turn by turn, with odds, and kept for next time", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

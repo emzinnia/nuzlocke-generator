@@ -3,7 +3,8 @@ import { moveID } from "../move-catalog.ts";
 import { signed } from "./stages.ts";
 import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
-import { bag, effectOf, guards, names, pivots, pushes } from "./effects.ts";
+import { effectOf, guards, names, pivots, pushes } from "./effects.ts";
+import { itemOptions, memberOption, moveOption, picker } from "./picker.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
 import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Result, type Scene, type Step, type TurnPlan } from "./fight.ts";
@@ -139,26 +140,8 @@ export function planner() {
     bar.append(theirs);
   }
 
-  // A select that keeps its place when the page is redrawn.
-  function picker(label: string, control: string, groups: [string, [value: string, text: string][]][], value: string, pick: (value: string) => void) {
-    const select = el("select");
-    select.ariaLabel = label;
-    select.dataset.control = control;
-    for (const [name, options] of groups) {
-      const items = options.map(([v, text]) => new Option(text, v));
-      if (!name) select.append(...items);
-      else if (items.length) {
-        const group = el("optgroup");
-        group.label = name;
-        group.append(...items);
-        select.append(group);
-      }
-    }
-    select.value = value;
-    select.onchange = () => pick(select.value);
-    return select;
-  }
-  const listed = (side: Who, places: number[]): [string, string][] => places.map((i) => [keyOf(teams, side, i), called(mon(side, i))]);
+  const listed = (side: Who, places: number[], switching = false) =>
+    places.map((i) => memberOption(keyOf(teams, side, i), mon(side, i), switching));
   function health(now: number, max: number, before = now) {
     const track = el("div", "", "hp-track");
     const share = (n: number) => (n * 100) / max + "%";
@@ -228,10 +211,11 @@ export function planner() {
       aim = slots.includes(slot) ? slot : slots[0];
     const out = Object.fromEntries(sides.map((s) => [s, scene.out[s].map((j) => (j === null ? undefined : posed(mon(s, j), scene[s][j])))])) as unknown as Out;
     const from = { side, slot: scene.out[side].indexOf(i) };
-    const label = (name: string) => {
+    const { rules } = mon(side, i);
+    const damage = (name: string) => {
       const hits = asked.hits && moveID(asked.calls ?? asked.move ?? "") === moveID(name) ? asked.hits : undefined;
       const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, { ...supported(scene.field, out, from, { side: foes, slot: aim }), hits });
-      return hit ? `${name} · ${range(hit)}` : name;
+      return hit ? range(hit) : "";
     };
     // Everything the game's AI might do here, and the one the plan goes with.
     const options = step?.options ?? [];
@@ -246,9 +230,9 @@ export function planner() {
         ? [["", [["", can.going ? "Keeps using " + can.going : can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
         : [
             ["", can.caught ? [["", `Can’t move, caught in ${can.caught}`]] : can.going ? [["", "Keeps using " + can.going]] : [["", chosen ? `Game AI (${chosen})` : "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
-            ["Moves", (can.going ? [] : [...can.moves, ...known]).map((m): [string, string] => ["m:" + m, label(m)])],
-            ["Switch to", listed(side, can.switches).map(([key, name]): [string, string] => ["s:" + key, name])],
-            ["Use an item", Object.keys(bag(mon(side, i).rules.gen)).map((name): [string, string] => ["i:" + name, name])],
+            ["Moves", (can.going ? [] : [...can.moves, ...known]).map((m) => moveOption(m, damage(m), rules))],
+            [can.trapped ? "Can’t switch: " + can.trapped : "Switch to", listed(side, can.bench, true), !!can.trapped],
+            ["Use an item", itemOptions(rules.gen)],
           ],
       value,
       (v) => {
@@ -257,22 +241,12 @@ export function planner() {
       },
     );
     what.disabled = can.held;
-    if (can.trapped && can.bench.length && !can.held) {
-      // An empty group still says why nobody can come in.
-      const group = el("optgroup");
-      group.label = `Can’t switch: ${can.trapped}`;
-      group.disabled = true;
-      group.append(...listed(side, can.bench).map(([key, name]) => new Option(name, "s:" + key)));
-      what.querySelector("optgroup")!.after(group);
-      what.value = value;
-    }
     const controls = el("div", "", "plan-controls");
     controls.append(what);
-    const { rules } = mon(side, i);
     // What Metronome and the like turn into.
     const draws = step?.kind === "move" && step.name && !can.held ? drawable(step.name, teams, scene, side, i) : [];
     if (draws.length)
-      controls.append(picker(`Turn ${n + 1}: what ${step!.name} uses`, control("calls"), [["", [["", !asked.calls && step!.calls ? `Uses ${step!.calls}` : "Uses a random move"]]], ["Uses", draws.map((m): [string, string] => [m, label(m)])]], draws.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ?? "", (v) => {
+      controls.append(picker(`Turn ${n + 1}: what ${step!.name} uses`, control("calls"), [["", [["", !asked.calls && step!.calls ? `Uses ${step!.calls}` : "Uses a random move"]]], ["Uses", draws.map((m): [string, string] => [m, [m, damage(m)].filter(Boolean).join(" · ")])]], draws.find((m) => asked.calls && moveID(m) === moveID(asked.calls)) ?? "", (v) => {
         const { calls: _, hits: _hits, ...rest } = asked;
         give(v ? { ...rest, ...(asked.move === undefined && { move: step!.name }), calls: v } : rest);
       }));
