@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.187",
+    notes: [
+      "Chrome no longer offers saved addresses when you search for a game, region or Pokémon.",
+    ],
+  },
+  {
     version: "2.0.0-beta.186",
     notes: [
       "Open a game file and choose Read a randomizer log to preview English Gen III games from Universal Pokémon Randomizer ZX 4.6.1. Pick the Pokédex changes, encounters and trainer teams to keep.",

@@ -263,19 +263,18 @@ export function gamePicker(
     search.focus();
   };
   dialog.querySelector<HTMLButtonElement>("#close-games")!.onclick = () => dialog.close();
+  search.form!.onsubmit = (e) => {
+    e.preventDefault();
+    const buttons = Array.from(list.querySelectorAll("button"));
+    const query = searchKey(search.value);
+    const exact = buttons.find((button) => searchKey(button.dataset.name!) === query);
+    if (!buttons.length && !addSearch.hidden) addSearch.click();
+    else (exact ?? buttons[0])?.click();
+  };
   search.onkeydown = (e) => {
-    if (e.isComposing) return;
-    if (e.key === "Enter" || e.key === "ArrowDown") {
-      e.preventDefault();
-      const first = list.querySelector("button");
-      if (e.key === "Enter") {
-        const exact = Array.from(list.querySelectorAll("button")).find(
-          (button) => searchKey(button.dataset.name!) === searchKey(search.value),
-        );
-        if (!first && !addSearch.hidden) addSearch.click();
-        else (exact ?? first)?.click();
-      } else first?.focus();
-    }
+    if (e.isComposing || e.key !== "ArrowDown") return;
+    e.preventDefault();
+    list.querySelector("button")?.focus();
   };
   list.onkeydown = (e) => {
     if (!e.key.startsWith("Arrow")) return;

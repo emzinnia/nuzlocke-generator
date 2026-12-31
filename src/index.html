@@ -1040,7 +1040,7 @@
         <button class="close" id="close-games" aria-label="Close" data-tooltip></button>
       </div>
       <div id="game-tools">
-        <div class="search-games">
+        <form class="search-games" role="search" autocomplete="off">
           <svg
             width="17"
             height="17"
@@ -1058,10 +1058,14 @@
             id="game-search"
             type="search"
             aria-label="Search games"
-            placeholder="Game, region or Pokémon"
+            placeholder="Try Red, Kanto or Pikachu"
             autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="search"
           />
-        </div>
+        </form>
         <select id="generation" aria-label="Filter by generation">
           <option value="">All gens</option>
         </select>

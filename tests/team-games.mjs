@@ -48,6 +48,26 @@ test("a game profile previews on mobile, exports settings and starts a clean run
   await modal.getByText("Cloudbreak", { exact: true }).waitFor();
 });
 
+test("Chrome does not classify game search as an address field", async (t) => {
+  const f = await fixture(t, { chromiumArgs: ["--enable-features=AutofillShowTypePredictions"] });
+  const p = await f.page();
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  const search = p.getByRole("searchbox", { name: "Search games" });
+  await search.click();
+  // Chrome can offer saved states even with autocomplete off. Check its actual classification.
+  await p.locator("#game-search[autofill-prediction]").waitFor();
+  assert.doesNotMatch(await search.getAttribute("autofill-prediction"), /ADDRESS/);
+  assert.equal(await search.getAttribute("autocomplete"), "off");
+  assert.equal(await search.inputValue(), "");
+  await search.fill("Kanto");
+  await p.locator('#game-results [data-game="red"]').waitFor();
+  await p.locator("#close-games").click();
+  await p.locator("#menu-button").click();
+  await p.locator("#new-run").click();
+  assert.equal(await search.inputValue(), "");
+});
+
 test("new run filters and sorts all nine generations and preserves a draft on game changes", async (t) => {
   const p = await (await fixture(t, { quickCatch: true })).page();
   await p.locator("#menu-button").click();
