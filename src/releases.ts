@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.198",
+    notes: [
+      "Battle analysis → Turn by turn fits more turns on screen. Stat changes sit beside each Pokémon, and numbered actions show who moved first and how much HP each hit took. Select a turn number to hide its controls and keep the results in view. Select it again to edit the turn.",
+    ],
+  },
+  {
     version: "2.0.0-beta.196",
     notes: [
       "In Battle analysis → Turn by turn, choose an outcome and use + to add another. Crunch can now land a critical hit for maximum damage and lower Defense on the same turn. In Generations II and III it lowers Special Defense. Change the roll in the menu or use × to remove an extra outcome.",

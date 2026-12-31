@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { chromium, firefox, webkit } from "playwright";
 import { fixture, synced } from "./browser-fixture.mjs";
 
 const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
@@ -774,6 +775,86 @@ test("Visual leads show both teams, swap doubles partners and stay with the plan
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().members.map((m) => m.id)), ids);
 });
 
+test("Turns align through stat changes and can fold to the live results without changing the plan", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.setViewportSize({ width: 1600, height: 900 });
+  await p.evaluate(() => window.nuzlocke.v1.create({ game: "black", title: "Nuvema", guided: true, starter: "Snivy" }));
+  await synced(p);
+  await p.locator("#stop").selectOption("Bianca · Nuvema Town");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  const turns = panel.locator(".plan-turn:not(.plan-leads)");
+  const second = turns.nth(1);
+  const story = panel.getByRole("list", { name: "What happens in turn 2" });
+  const toggle = second.getByRole("button", { name: "Turn 2", exact: true });
+  for (const n of [1, 2]) {
+    await panel.getByLabel(`Turn ${n}: what Their Oshawott does`).selectOption("m:Tail Whip");
+    await panel.getByRole("button", { name: `Add turn ${n + 1}` }).click();
+  }
+  assert.deepEqual(await turns.locator(".plan-who .plan-pills:visible").allTextContents(), ["−1 Def", "−2 Def"]);
+  assert.deepEqual(await story.locator(".plan-action").allTextContents(), ["Snivy uses Tackle", "Their Oshawott uses Tail Whip"]);
+  assert.equal(await story.locator(".plan-loss").innerText(), "−5 HP");
+  assert.match(await story.innerText(), /15 → 10 HP[\s\S]*Snivy gets −1 Def/);
+  for (const width of [1600, 1280, 935, 390, 320]) {
+    await p.setViewportSize({ width, height: 900 });
+    assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const [ours, theirs] = await second.locator(".plan-controls").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    if (width >= 935) assert.equal(ours, theirs);
+    else assert.ok(ours < theirs);
+    assert.ok((await second.boundingBox()).height < (width >= 1280 ? 170 : 320));
+  }
+  const saved = () => p.evaluate(() => window.nuzlocke.v1.fightPlans("Bianca · Nuvema Town"));
+  const plan = await saved();
+  await toggle.press("Enter");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.ok(await second.locator(".plan-actors").isHidden());
+  assert.ok(await story.isVisible());
+  assert.deepEqual(await saved(), plan);
+  await panel.getByLabel("Turn 1: how Snivy’s move goes").selectOption("miss");
+  assert.match(await story.innerText(), /20 → 15 HP/);
+  assert.ok(await second.locator(".plan-actors").isHidden());
+  await toggle.press("Space");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(await second.getByLabel("Turn 2: what Their Oshawott does").inputValue(), "m:Tail Whip");
+  await toggle.click();
+  await panel.getByRole("button", { name: "Add turn 4" }).click();
+  assert.ok(await second.locator(".plan-actors").isHidden());
+  await panel.getByRole("button", { name: "Fork turn 2" }).click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.ok(await second.locator(".plan-actors").isVisible());
+});
+
+// A grid inside a stacked turn used to let the menu cover the boosts in WebKit.
+const engines = process.env.TEST_ANALYSIS_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
+for (const engine of engines) test("Long names and five stat boosts clear the turn menus in " + engine.name(), async (t) => {
+  const p = await (await fixture(t, { engine })).page();
+  await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "platinum", guided: true, title: "Platinum" });
+    const { id } = api.command({ action: "add", species: "Togekiss", name: "BigSkyWithAVeryLongName", level: 54, details: { move1: "Ancient Power" } });
+    await api.keepFightPlans("Cynthia", [{ name: "Boosts", turns: [
+      { party: { [id]: { move: "Ancient Power", result: "works" } }, opponents: { 0: { move: null } } },
+      {},
+    ] }]);
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Cynthia");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  const actor = panel.locator(".plan-actor").filter({ has: p.locator(".plan-up") });
+  const marks = actor.locator(".plan-up");
+  assert.equal(await marks.count(), 5);
+  for (const width of [1280, 935, 525, 490, 390, 320]) {
+    await p.setViewportSize({ width, height: 840 });
+    assert.ok(await panel.locator(".analysis-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const last = await marks.last().boundingBox();
+    assert.equal((await marks.first().boundingBox()).y, last.y);
+    assert.ok(last.y + last.height <= (await actor.locator(".plan-controls").boundingBox()).y);
+  }
+});
+
 test("Turn menus separate moves, switches and items and keep the selected action readable", async (t) => {
   const p = await (await fixture(t)).page();
   const backup = await p.evaluate(() => {
@@ -805,7 +886,9 @@ test("Turn menus separate moves, switches and items and keep the selected action
   assert.match(await potion.innerText(), /\+50 HP/);
   await p.keyboard.press("Escape");
   await menu.selectOption("s:" + backup);
-  assert.match(await panel.locator(".plan-story").innerText(), /Echo comes in/);
+  const switched = await panel.locator(".plan-story").innerText();
+  assert.match(switched, /Blaze goes back[\s\S]*Echo comes in/);
+  assert.doesNotMatch(switched, /switches out/);
   await menu.selectOption("i:Super Potion");
   assert.match(await panel.locator(".plan-story").innerText(), /Super Potion/);
   await menu.selectOption("m:Flame Burst");
@@ -1009,7 +1092,7 @@ test("A fight is planned turn by turn, with odds, and kept for next time", async
   await panel.getByRole("button", { name: "Game AI" }).click();
   await does(1, "Their Spiritomb").selectOption("");
   assert.match(await panel.getByRole("group", { name: "What Their Spiritomb might do" }).first().innerText(), /\d+%/);
-  assert.match(await does(1, "Their Spiritomb").locator("option:checked").innerText(), /^Game AI \(.+\)$/);
+  assert.match(await does(1, "Their Spiritomb").locator("option:checked").innerText(), /^.+ \(Game AI\)$/);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Cynthia").then(([k]) => k.ai)), true);
   // Any of them can be planned for, or all of them at once.
   const might = panel.getByRole("group", { name: "What Their Spiritomb might do" }).first();

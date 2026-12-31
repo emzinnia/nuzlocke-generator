@@ -63,9 +63,17 @@ export function planner() {
     return branch.turns[at];
   };
   const blank = (name = "Plan 1"): KeptPlan => ({ name, luck: "average", turns: [{}] });
+  // Folding is local to this view. Keep it through edits and appended turns
+  // until a different plan, fork or removal changes what the turn numbers mean.
+  const folded = new Set<number>();
+  function follow(through: Way) {
+    way = through;
+    folded.clear();
+  }
   function update(change: (next: KeptPlan) => Way | void) {
     const next = structuredClone(plan());
-    way = wholeWay(next, change(next) ?? way);
+    const through = change(next);
+    if (through) follow(through);
     plans[current] = next;
     // A first turn left as it was says nothing yet.
     keepPlans(...where, plans.length === 1 && !next.ai && !next.leads && !next.forks && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
@@ -87,7 +95,7 @@ export function planner() {
     for (const [i, p] of plans.entries()) {
       const tab = button(p.name, "", () => {
         current = i;
-        way = wholeWay(plan(), []);
+        follow([]);
         paint();
       });
       tab.ariaPressed = String(i === current);
@@ -100,7 +108,7 @@ export function planner() {
       while (used.has("Plan " + n)) n++;
       plans.push({ ...structuredClone(plan()), name: "Plan " + n });
       current = plans.length - 1;
-      update(() => {});
+      update(() => way);
     });
     copy.dataset.control = "copy";
     copy.disabled = plans.length > 7;
@@ -171,7 +179,12 @@ export function planner() {
       b.spent && mon(side, i).details?.item && "Item used",
     ].filter(Boolean) as string[];
     const row = el("div", "", "plan-pills");
-    row.append(...marks.map((m) => el("small", m)));
+    for (const mark of marks) {
+      const pill = el("small", mark);
+      if (mark.startsWith("+")) pill.className = "plan-up";
+      if (mark.startsWith("−")) pill.className = "plan-down";
+      row.append(pill);
+    }
     row.hidden = !marks.length;
     return row;
   }
@@ -193,8 +206,10 @@ export function planner() {
     const card = el("div", "", "plan-actor");
     card.dataset.side = side;
     const text = el("div", "", "plan-who");
-    text.append(el("strong", called(mon(side, i))), el("small", `${hp}/${max} HP`));
-    card.append(icon(mon(side, i)), text, health(hp, max), pills(scene, side, i));
+    const identity = el("div", "", "plan-identity");
+    identity.append(el("strong", called(mon(side, i))), pills(scene, side, i));
+    text.append(icon(mon(side, i)), identity, health(hp, max), el("small", `${hp}/${max} HP`));
+    card.append(text);
 
     const give = (next: Act | undefined) =>
       update((p) => {
@@ -224,6 +239,7 @@ export function planner() {
     const chosen = options.length ? wording(options[0]) : "";
     const known = asked.move && !can.held && !can.moves.some((m) => moveID(m) === moveID(asked.move!)) ? [asked.move] : [];
     const auto = step?.kind === "move" && asked.move === undefined && !asked.switch && !asked.item ? step.name : null;
+    const automatic = chosen ? `${chosen} (Game AI)` : auto ? `${auto} (strongest)` : "Strongest attack";
     const value = can.held ? "" : asked.switch !== undefined ? "s:" + asked.switch : asked.item ? "i:" + asked.item : asked.move === null ? "none" : asked.move ? "m:" + (can.moves.find((m) => moveID(m) === moveID(asked.move!)) ?? asked.move) : "";
     const what = picker(
       `Turn ${n + 1}: what ${who(side, i)} does`,
@@ -231,7 +247,7 @@ export function planner() {
       can.held
         ? [["", [["", can.going ? "Keeps using " + can.going : can.moves[0] ? "Finishes " + can.moves[0] : "Has to recharge"]]]]
         : [
-            ["", can.caught ? [["", `Can’t move, caught in ${can.caught}`]] : can.going ? [["", "Keeps using " + can.going]] : [["", chosen ? `Game AI (${chosen})` : "Strongest attack" + (auto ? ` (${auto})` : "")], ["none", "Does nothing"]]],
+            ["", can.caught ? [["", `Can’t move, caught in ${can.caught}`]] : can.going ? [["", "Keeps using " + can.going]] : [["", automatic], ["none", "Does nothing"]]],
             ["Moves", (can.going ? [] : [...can.moves, ...known]).map((m) => moveOption(m, damage(m), rules))],
             [can.trapped ? "Can’t switch: " + can.trapped : "Switch to", listed(side, can.bench, true), !!can.trapped],
             ["Use an item", itemOptions(rules.gen)],
@@ -369,7 +385,7 @@ export function planner() {
         all.dataset.control = control("each");
         odds.append(all);
       }
-      card.append(odds);
+      controls.append(odds);
     }
     return card;
   }
@@ -383,28 +399,38 @@ export function planner() {
   function told(step: Step) {
     const line = el("li");
     line.dataset.side = step.side;
-    const head = el("div");
-    const verb = step.kind === "switch" ? "switches out"
-      : step.kind === "item" ? "gets " + step.name
+    const head = el("div", "", "plan-action");
+    const impact = el("div", "", "plan-impact");
+    const verb = step.kind === "item" ? "gets " + step.name
       : step.name ? "uses " + step.name + (step.calls ? ", which becomes " + step.calls : "") + (step.hits ? " (" + hitText(step.hits) + ")" : "")
       : step.notes.length ? "" : "does nothing";
     // One that's stopped says why in its notes.
     const stopped = step.kind !== "switch" && !step.strikes.length && step.notes.some((n) => n.side === step.side && n.mon === step.mon && /^(faints before|is asleep|is frozen|flinches|can’t|has to|uses |hurts itself|is too in love)/.test(n.text));
-    if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
+    // The first switch note already names the outgoing Pokémon.
+    if (step.kind === "switch") head.append(sentence(step.notes[0]));
+    else if (verb && !stopped) head.append(el("b", who(step.side, step.mon)), " " + verb);
     for (const s of step.strikes) {
       const hit = el("div", "", "plan-hit");
-      const took = s.max ? `${s.before} → ${s.after} HP` : "no effect";
-      hit.append(el("span", who(s.side, s.mon)), health(s.after, s.hp, s.before), el("span", took));
-      if (s.max) hit.append(el("small", [`${range(s)}`, s.crit ? "critical" : null, s.chance > 0 ? `${percent(s.chance)} to KO` : null].filter(Boolean).join(" · ")));
-      head.append(hit);
+      hit.append(el("b", who(s.side, s.mon)));
+      if (s.max) {
+        hit.append(
+          el("span", signed(s.after - s.before) + " HP", "plan-loss"),
+          health(s.after, s.hp, s.before),
+          el("span", `${s.before} → ${s.after} HP`),
+          el("small", [range(s), s.crit ? "critical" : null, s.chance > 0 ? `${percent(s.chance)} to KO` : null].filter(Boolean).join(" · ")),
+        );
+      } else hit.append(el("span", "no effect"));
+      impact.append(hit);
     }
-    line.append(head, ...step.notes.map((note) => {
+    const notes = step.kind === "switch" ? step.notes.slice(1) : step.notes;
+    for (const note of notes) {
       const text = sentence(note);
       const swap = step.forcedSwitch;
       if (swap?.mode === "random" && note.text === "is dragged out")
         text.append(el("small", `Preview · 1 in ${swap.eligible.length}`, "plan-sample"));
-      return text;
-    }));
+      impact.append(text);
+    }
+    line.append(head, impact);
     return line;
   }
   function conditionsOf({ field: f, clocks, coming }: Scene) {
@@ -424,7 +450,9 @@ export function planner() {
   function paintTurn(n: number, played: Played) {
     const card = el("li", "", "plan-turn");
     const head = el("div", "", "plan-head");
-    head.append(el("h3", "Turn " + played.turn), el("small", conditionsOf(played.before).join(" · ")));
+    const label = "Turn " + played.turn;
+    const heading = el("h3", label);
+    head.append(heading);
     const split = button("Fork", "text", () => {
       update((p) => fork(p, way, n));
       list.querySelector(`[data-split="${n}"]`)?.scrollIntoView({ block: "nearest", behavior: motion() });
@@ -438,11 +466,9 @@ export function planner() {
     drop.dataset.tooltip = "";
     drop.hidden = line().turns.length < 2 && !plan().forks;
     head.append(split, drop);
-    const pair = el("div", "", "plan-pair");
+    const pair = el("div", "", "plan-actors");
     for (const side of sides) {
-      const column = el("div");
-      column.append(...played.before.out[side].flatMap((i) => (i === null ? [] : [actor(n, played, side, i)])));
-      pair.append(column);
+      for (const i of played.before.out[side]) if (i !== null) pair.append(actor(n, played, side, i));
     }
     const story = el("ol", "", "plan-story");
     story.ariaLabel = "What happens in turn " + played.turn;
@@ -452,7 +478,28 @@ export function planner() {
       end.append(...played.end.map(sentence));
       story.append(end);
     }
-    card.append(head, pair, story);
+    card.append(head);
+    const conditions = conditionsOf(played.before);
+    if (conditions.length) card.append(el("small", conditions.join(" · "), "plan-conditions"));
+    card.append(pair);
+    if (story.childElementCount) {
+      card.append(story);
+      const toggle = button(label, "fold", () => {
+        if (folded.has(n)) folded.delete(n);
+        else folded.add(n);
+        showControls();
+      });
+      toggle.dataset.control = "fold" + n;
+      pair.id = "plan-actors-" + played.turn;
+      toggle.setAttribute("aria-controls", pair.id);
+      function showControls() {
+        pair.hidden = folded.has(n);
+        toggle.ariaExpanded = String(!pair.hidden);
+        toggle.dataset.tooltip = pair.hidden ? "Show turn controls" : "Hide controls and keep results";
+      }
+      showControls();
+      heading.replaceChildren(toggle);
+    }
     // Who came in for the fallen can be someone else.
     for (const side of sides) {
       const came = played.end.filter((x) => x.side === side && x.text === "comes in").map((x) => x.mon!);
@@ -509,7 +556,7 @@ export function planner() {
       const name = turn + 1 + letter(i);
       const card = el("div", "", "plan-fork");
       const pick = button("", "", () => {
-        way = through;
+        follow(through);
         paint();
       });
       pick.ariaPressed = String(way[depth] === i);
@@ -603,7 +650,7 @@ export function planner() {
       const name = nameOf(through),
         turns = line(through).turns.length;
       const pick = button(name, "text", () => {
-        way = through;
+        follow(through);
         paint();
       });
       pick.ariaPressed = String(here);
@@ -715,7 +762,7 @@ export function planner() {
     }
     if (!fight.over && asked.length < longest) {
       const more = button(`Add turn ${asked.length + 1}${way.length ? " to " + nameOf(way) : ""}`, "primary", () => {
-        update((p) => addTurn(p, way));
+        update((p) => void addTurn(p, way));
         list.querySelector<HTMLElement>(".plan-turn:nth-last-child(2)")?.scrollIntoView({ block: "nearest", behavior: motion() });
       });
       more.dataset.control = "more";
@@ -741,7 +788,7 @@ export function planner() {
         plans = keptPlans(run.id, fight, planRoster(run));
         if (!plans.length) plans = [blank()];
         current = 0;
-        way = [];
+        follow([]);
       }
       paint();
     },

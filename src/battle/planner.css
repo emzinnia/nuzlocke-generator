@@ -54,10 +54,8 @@
 .plan-luck + .plan-luck {
   margin-left: 0;
 }
-.plan-actor > .plan-pills.plan-options {
-  grid-column: 1/-1;
-}
 .plan-options {
+  flex: 1 1 100%;
   align-items: center;
 }
 #match-analysis .plan-options button:not(.text) {
@@ -92,9 +90,9 @@
 }
 .plan-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) clamp(238px, 24%, 300px);
   align-items: start;
-  gap: 24px;
+  gap: min(1.8cqi, 24px);
 }
 .plan-turns,
 .plan-story {
@@ -103,29 +101,84 @@
   list-style: none;
 }
 .plan-turns {
+  container-type: inline-size;
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 .plan-turn {
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+.plan-leads {
+  padding: 12px 14px;
+}
 .plan-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-height: 24px;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 3px;
 }
 .plan-head h3 {
-  flex: none;
+  color: var(--text);
 }
-.plan-head > button {
-  align-self: center;
+#match-analysis .plan-head .fold {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+}
+#match-analysis .plan-head .fold:hover {
+  background: var(--hover);
+}
+.plan-actors[hidden] ~ .plan-story {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.plan-actors[hidden] ~ .plan-next {
+  display: none;
 }
 .plan-head > .text {
   margin-left: auto;
+}
+.plan-conditions {
+  display: block;
+  margin-bottom: 5px;
+}
+/* Keep the same left edge for every move, even on a turn with no remove button. */
+@container (min-width: 740px) {
+  .plan-turn:not(.plan-leads) {
+    position: relative;
+    padding-left: 96px;
+  }
+  .plan-turn:has(.plan-actors[hidden]) {
+    display: grid;
+    align-content: center;
+    min-height: 76px;
+  }
+  .plan-head {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 82px;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 3px 0;
+    margin: 0;
+    background: var(--subtle);
+    border-right: 1px solid var(--line);
+    border-radius: 11px 0 0 11px;
+  }
+  .plan-head h3 {
+    width: 100%;
+    text-align: center;
+  }
+  .plan-head > .text {
+    margin-left: 0;
+  }
 }
 .plan-pair {
   display: grid;
@@ -138,39 +191,77 @@
   gap: 12px;
   min-width: 0;
 }
+.plan-actors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 5px 20px;
+}
+/* Share the status row across the two sides, including each pair in doubles. */
 .plan-actor {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 3px 8px;
-}
-.plan-actor > img {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
   grid-row: span 2;
+  grid-column: 1;
+  min-width: 0;
+  --side: var(--good);
 }
-.plan-actor > img {
-  width: 68px;
-  height: 56px;
-  margin: -20px -2px -4px;
-}
-.plan-actor > .plan-pills {
+.plan-actor[data-side="opponents"] {
   grid-column: 2;
-}
-.plan-actor > .plan-controls {
-  grid-column: 1/-1;
+  --side: var(--bad);
 }
 .plan-who {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 28px;
 }
-.plan-who strong {
+.plan-who > img {
+  pointer-events: none;
+  width: 60px;
+  height: 49px;
+  flex: none;
+  margin: -20px -6px -1px -6px;
+}
+.plan-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.plan-who small {
+.plan-who strong {
+  color: var(--side);
+}
+.plan-who > small {
   flex: none;
+}
+.plan-who .hp-track {
+  flex: 1 0 42px;
+  max-width: 40%;
+  margin-left: auto;
+}
+/* Give groups of effects the full row instead of squeezing them next to the name. */
+.plan-who:has(.plan-pills > :nth-child(3)) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) max(42px, 22%) auto;
+  row-gap: 3px;
+  .plan-identity {
+    display: contents;
+  }
+  .hp-track {
+    margin: 0;
+    max-width: none;
+  }
+  .plan-pills {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .plan-pills small {
+    padding-inline: 4px;
+  }
 }
 .hp-track {
   display: flex;
@@ -199,13 +290,21 @@
 .plan-pills small {
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--subtle);
+  background: var(--hover);
+}
+#match-analysis .plan-pills .plan-up {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+}
+#match-analysis .plan-pills .plan-down {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
 }
 .plan-controls {
   display: flex;
+  align-content: start;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
 }
 #match-analysis .planner select {
   min-width: 0;
@@ -215,18 +314,25 @@
 }
 #match-analysis .plan-controls select {
   flex: 1 1 110px;
+  gap: 5px;
+  padding-inline-start: 8px;
+  --select-icon-inset: 5px;
+  --select-arrow-space: 26px;
 }
 #match-analysis .plan-controls > select:first-child {
-  flex: 2 1 200px;
+  flex: 2 1 146px;
 }
 #match-analysis .plan-controls select.hit-count {
   flex: 0 0 72px;
 }
 .plan-result {
   display: flex;
-  flex: 1 1 200px;
+  flex: 1 1 120px;
   gap: 6px;
   min-width: 0;
+}
+.plan-result:has(.plan-add-result) {
+  flex-basis: 164px;
 }
 #match-analysis .plan-controls select.plan-add-result {
   flex: 0 0 30px;
@@ -372,44 +478,87 @@
 }
 .plan-story {
   display: grid;
-  gap: 7px;
-  margin-top: 12px;
-  padding-top: 10px;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 7px;
   border-top: 1px solid var(--line);
+  counter-reset: action;
+  overflow-wrap: anywhere;
 }
-.plan-story > li {
+.plan-story > li[data-side] {
   display: grid;
-  gap: 2px;
-  padding-left: 9px;
-  border-left: 3px solid var(--good);
+  grid-template-columns: 19px minmax(0, min(31%, 260px)) minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: first baseline;
+  counter-increment: action;
+  --side: var(--good);
 }
 .plan-story > li[data-side="opponents"] {
-  border-color: var(--bad);
+  --side: var(--bad);
+}
+.plan-story > li[data-side]::before {
+  content: counter(action);
+  text-align: center;
+  color: var(--side);
+  background: color-mix(in srgb, var(--side) 14%, var(--surface));
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.plan-action:empty {
+  display: none;
+}
+.plan-action:empty + .plan-impact,
+.plan-action:has(+ .plan-impact:empty) {
+  grid-column: 2/-1;
+}
+.plan-impact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.plan-impact:empty {
+  display: none;
+}
+.plan-action:not(:empty) + .plan-impact {
+  position: relative;
+  padding-left: 20px;
+}
+.plan-action:not(:empty) + .plan-impact::before {
+  content: "→";
+  position: absolute;
+  color: var(--muted);
 }
 .plan-story > .plan-end {
-  border-color: var(--line);
+  padding-left: 27px;
 }
 .plan-story b {
   font-weight: 600;
+  color: var(--text);
 }
 .plan-note {
   display: block;
   color: var(--muted);
 }
-.plan-note b {
-  color: var(--text);
-}
 .plan-hit {
-  display: grid;
-  grid-template-columns: minmax(70px, 130px) minmax(50px, 150px) auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
-  margin-top: 2px;
+  gap: 2px 8px;
 }
-.plan-hit > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.plan-hit b {
+  flex-basis: 125px;
+}
+.plan-loss {
+  min-width: 47px;
+  text-align: right;
+  color: var(--bad);
+  font-weight: 600;
+}
+.plan-hit .hp-track {
+  flex: 1 0 42px;
+  max-width: 130px;
 }
 .plan-next {
   display: flex;
@@ -690,9 +839,45 @@
     position: static;
   }
 }
+@container (max-width: 739px) {
+  .plan-hit {
+    gap: 2px 6px;
+  }
+  .plan-hit b, .plan-loss {
+    flex-basis: auto;
+    min-width: 0;
+  }
+  .plan-story > li[data-side] {
+    grid-template-columns: 19px minmax(0, 34%) minmax(0, 1fr);
+  }
+}
+@container (max-width: 600px) {
+  .plan-story > li[data-side] {
+    grid-template-columns: 19px minmax(0, 1fr);
+  }
+  .plan-impact {
+    grid-column: 2;
+  }
+  .plan-action:not(:empty) + .plan-impact {
+    padding-left: 0;
+  }
+  .plan-action:not(:empty) + .plan-impact::before {
+    display: none;
+  }
+}
 @container (max-width: 520px) {
   .plan-turn {
-    padding: 10px;
+    padding: 7px 8px;
+  }
+  .plan-actors, .plan-actor {
+    display: flex;
+    flex-direction: column;
+  }
+  .plan-actors {
+    gap: 9px;
+  }
+  .plan-actor {
+    gap: 4px;
   }
   .plan-pair {
     grid-template-columns: minmax(0, 1fr);
@@ -700,11 +885,27 @@
   .plan-luck {
     margin-left: 0;
   }
-  .plan-hit {
-    grid-template-columns: minmax(0, 1fr) auto;
+}
+@container (max-width: 400px) {
+  .plan-hit .hp-track {
+    display: none;
   }
-  .plan-hit > small {
-    text-align: right;
+  .plan-controls {
+    gap: 4px;
+  }
+  #match-analysis .plan-controls > select:first-child {
+    flex-basis: 130px;
+  }
+}
+@container (max-width: 310px) {
+  #match-analysis .plan-controls select:not(.plan-add-result) {
+    gap: 2px;
+    padding-inline-start: 6px;
+    --select-icon-inset: 3px;
+    --select-arrow-space: 20px;
+  }
+  .plan-result {
+    flex-basis: 114px;
   }
 }
 @media (max-width: 650px) {
