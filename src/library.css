@@ -1,0 +1,238 @@
+/* Each Nuzlocke is a banner in its game's color, with the mascot behind the party. */
+.run-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color 0.15s;
+}
+.run-card:hover {
+  border-color: var(--border-hover);
+}
+.run-card:has([aria-current]) {
+  border-color: var(--selected-line);
+}
+.open-run {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 0 0 12px;
+  border: 0;
+  border-radius: 11px 11px 0 0;
+  text-align: left;
+}
+.open-run .banner {
+  position: relative;
+  display: block;
+  height: 124px;
+  overflow: hidden;
+  border-radius: 11px 11px 0 0;
+  color: var(--game-ink);
+  background:
+    linear-gradient(118deg, transparent 58%, #ffffff1f 58% 74%, transparent 74% 79%, #ffffff14 79% 84%, transparent 84%),
+    linear-gradient(transparent 55%, #0000004d),
+    var(--game);
+}
+.banner-mascot {
+  position: absolute;
+  right: -18px;
+  top: -34px;
+  width: 204px;
+  opacity: 0.4;
+  image-rendering: pixelated;
+  transition: transform 0.35s ease-out;
+}
+.current-run {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: #fff;
+  background: #000000b3;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Sprites keep their own size, so every pixel stays square. They overlap when space is short. */
+.lineup {
+  position: absolute;
+  inset: auto 10px 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 54px);
+  align-items: end;
+  justify-content: center;
+  text-align: center;
+}
+.lineup img {
+  justify-self: center;
+  max-width: none;
+  image-rendering: pixelated;
+  filter: url(#sprite-outline);
+}
+.lineup:not(:has(img)) {
+  display: block;
+  padding-left: 4px;
+  font-size: 12px;
+  text-align: left;
+}
+.open-run strong,
+.open-run small {
+  display: block;
+  padding: 0 14px;
+  overflow-wrap: anywhere;
+}
+.open-run strong {
+  margin: 12px 0 2px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.open-run small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.run-badges {
+  display: flex;
+  gap: 5px;
+  margin: 10px 14px 0;
+}
+.run-badges img {
+  flex: 0 1 22px;
+  min-width: 0;
+  height: 22px;
+  object-fit: contain;
+}
+.run-badges img:not([data-earned]) {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.35;
+}
+/* Small cards for long lists. */
+#cards[data-compact] {
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 50% - 5px), 1fr));
+  gap: 10px;
+}
+[data-compact] .run-card {
+  position: relative;
+}
+[data-compact] .open-run {
+  padding-bottom: 8px;
+  border-radius: 11px;
+}
+[data-compact] .banner {
+  height: 60px;
+}
+[data-compact] .banner-mascot {
+  top: -24px;
+  right: -14px;
+  width: 136px;
+}
+[data-compact] .current-run {
+  top: 5px;
+  left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+}
+[data-compact] .lineup {
+  inset: auto 6px 5px;
+  grid-auto-columns: minmax(0, 32px);
+}
+/* Half size is one sprite pixel per screen pixel on high-density displays. */
+[data-compact] .lineup img {
+  zoom: 0.5;
+  image-rendering: auto;
+}
+[data-compact] .open-run :is(strong, small) {
+  padding: 0 36px 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-compact] .open-run strong {
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+.badge-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ffd257 calc(var(--earned) * 100%), #0006 0);
+}
+.run-card .more {
+  position: absolute;
+  right: 4px;
+  bottom: 7px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+#library .more svg {
+  stroke-width: 3;
+}
+.actions[popover] {
+  position: fixed;
+  inset: auto;
+  height: auto;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--popup-radius);
+  background: var(--surface);
+  box-shadow: var(--popup-shadow);
+}
+.actions:popover-open {
+  display: grid;
+  grid-auto-rows: max-content;
+}
+#library .actions[popover] button {
+  width: 132px;
+  padding-inline: 10px;
+  text-align: left;
+}
+.actions[popover]:not(:popover-open) {
+  display: none;
+}
+#cards[data-deleted] .banner {
+  filter: grayscale(0.85);
+}
+.folder-games {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+.folder-games img {
+  width: 34px;
+  image-rendering: pixelated;
+}
+.folder-games img + img {
+  margin-left: -12px;
+}
+.folder-card .folder-games + small {
+  margin-left: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .open-run:is(:hover, :focus-visible) .banner-mascot {
+    transform: translateX(-8px) scale(1.06);
+  }
+  .open-run:is(:hover, :focus-visible) .lineup img {
+    animation: party-hop 0.36s ease-out;
+  }
+  .open-run:is(:hover, :focus-visible) .lineup img:nth-child(2) { animation-delay: 0.04s; }
+  .open-run:is(:hover, :focus-visible) .lineup img:nth-child(3) { animation-delay: 0.08s; }
+  .open-run:is(:hover, :focus-visible) .lineup img:nth-child(4) { animation-delay: 0.12s; }
+  .open-run:is(:hover, :focus-visible) .lineup img:nth-child(5) { animation-delay: 0.16s; }
+  .open-run:is(:hover, :focus-visible) .lineup img:nth-child(6) { animation-delay: 0.2s; }
+}
+@keyframes party-hop {
+  40% { transform: translateY(-7px); }
+}

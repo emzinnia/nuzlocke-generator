@@ -1,5 +1,6 @@
 import "./v1-import.css";
 import "./game-save.css";
+import "./library.css";
 import { savePreview } from "./save-preview.ts";
 import { hasHiddenStats, showHiddenStats, statsOption } from "./hidden-stats.ts";
 import { prepareIcon } from "./bench-icons.ts";
@@ -16,6 +17,11 @@ import { journeyFor, isGuided, splitForm } from "./journey.ts";
 import { travelers } from "./next-game.ts";
 import type { Details } from "./profile.ts";
 import { artFor } from "./appearance.ts";
+import { bench } from "./bench.ts";
+import { checkpointsFor } from "./checkpoints.ts";
+import { mascots } from "./mascots.ts";
+import { awardIcon } from "./red/icons.ts";
+import { controlColors } from "./utils/color.ts";
 import { cut, memberLabel, partyMembers } from "./utils/pokemon.ts";
 import { games, isGame, hackOf, sameGame, gameName, gameTitle, type Game, type GameChoice } from "./games.ts";
 import { gamePicker, showGame, customGameEditor } from "./game-picker.ts";
@@ -29,6 +35,8 @@ import type { Client, View } from "./sync.ts";
 const get = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 const key = "active-nuzlocke";
+// Longer lists use small cards, with the actions in a menu.
+const maxLargeCards = 8;
 
 export function manager(client: () => Client, display: (view: View) => void, record: LocalEdit) {
   const library = get<HTMLDialogElement>("#library");
@@ -149,7 +157,50 @@ export function manager(client: () => Client, display: (view: View) => void, rec
     return image;
   }
 
+  let menuTop = 0;
+  function actionMenu(button: HTMLButtonElement, actions: HTMLElement, name: string) {
+    button.ariaLabel = "Actions for " + name;
+    actions.popover = "auto";
+    button.popoverTargetElement = actions;
+    // Position the open menu before the next frame.
+    button.onclick = (event) => {
+      event.preventDefault();
+      actions.togglePopover();
+      if (!actions.matches(":popover-open")) return;
+      const at = button.getBoundingClientRect();
+      menuTop = at.top;
+      const { width, height } = actions.getBoundingClientRect();
+      const below = at.bottom + 4;
+      actions.style.left = Math.max(8, at.right - width) + "px";
+      const top = below + height > innerHeight - 8 ? at.top - height - 4 : below;
+      actions.style.top = Math.max(8, top) + "px";
+      actions.querySelector("button")!.focus({ preventScroll: true });
+    };
+    // In WebKit the same Escape can also dismiss the enclosing dialog.
+    actions.onkeydown = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      actions.hidePopover();
+      button.focus({ preventScroll: true });
+    };
+    // Catch up on edits that arrived while it was open.
+    actions.ontoggle = (event) => {
+      if ((event as ToggleEvent).newState === "closed" && library.open) paint();
+    };
+    // Focus goes back to the menu's button, so a dialog can return it there.
+    actions.addEventListener("click", () => actions.hidePopover(), { capture: true });
+  }
+  const openMenu = () => cards.querySelector<HTMLElement>(".actions:popover-open");
+  // The menu doesn't move with its card, so it closes once the card does.
+  get("#library-content").addEventListener("scroll", () => {
+    const open = openMenu();
+    const top = open?.parentElement!.querySelector(".more")!.getBoundingClientRect().top;
+    if (open && Math.abs(top! - menuTop) > 1) open.hidePopover();
+  });
+
   function paint() {
+    // Redrawing the cards would close a menu someone is using.
+    if (openMenu()) return;
     const all = [...views.values()].sort((a, b) => b.run.revision - a.run.revision);
     const count = all.filter((v) => v.run.deleted).length;
     if (!count) deleted = false;
@@ -166,15 +217,18 @@ export function manager(client: () => Client, display: (view: View) => void, rec
       count,
       folders.all,
       folder?.id,
-      all.map((v) => [v.run.id, v.run.deleted]),
+      all.map((v) => [v.run.id, v.run.deleted, v.run.game]),
       shown.map((v) => [v.run, v.conflict]),
     ]);
     if (signature === lastCards) return;
     lastCards = signature;
-    panel.render(folder, deleted, new Set(all.filter((v) => !v.run.deleted).map((v) => v.run.id)));
+    panel.render(folder, deleted, new Map(all.filter((v) => !v.run.deleted).map((v) => [v.run.id, v.run])));
     trash.hidden = !count;
     trash.textContent = deleted ? "Back to Nuzlockes" : "Trash (" + count + ")";
     cards.replaceChildren();
+    cards.toggleAttribute("data-deleted", deleted);
+    const compact = shown.length > maxLargeCards;
+    cards.toggleAttribute("data-compact", compact);
     if (!shown.length && (folder || !folders.all.length))
       cards.textContent = folder ? "This folder is empty." : "No Nuzlockes yet.";
     for (const { run, conflict } of shown) {
@@ -190,18 +244,36 @@ export function manager(client: () => Client, display: (view: View) => void, rec
         lineup.append(image);
       }
       if (!party.length) lineup.textContent = "Empty party";
-      const hue = Array.from(run.id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
-      card.style.setProperty("--hue", String(hue));
+      const { sprite: mascot, color } = games[run.game];
+      card.style.setProperty("--game", color);
+      card.style.setProperty("--game-ink", controlColors(color).ink);
+      card.querySelector<HTMLImageElement>(".banner-mascot")!.src = mascots[mascot];
+      const badges = checkpointsFor(run).filter((c) => c.badge);
+      const earned = badges.filter((c) => c.earned).length;
+      const strip = card.querySelector<HTMLElement>(".run-badges")!;
+      strip.hidden = compact || !badges.length;
+      const bar = card.querySelector<HTMLElement>(".badge-bar")!;
+      bar.hidden = !compact || !badges.length;
+      bar.style.setProperty("--earned", String(earned / (badges.length || 1)));
+      for (const { badge, earned } of compact ? [] : badges) {
+        const image = new Image();
+        image.src = awardIcon(run.game, badge!);
+        image.alt = "";
+        image.toggleAttribute("data-earned", earned);
+        strip.append(image);
+      }
+      const fallen = bench(run).fallen.length;
       card.querySelector("strong")!.textContent = run.title;
       card.querySelector("small")!.textContent = deleted
         ? "Restore"
         : conflict
           ? "Review edit"
-          : (active === run.id ? "Current · " : "") +
-            gameName(run) +
-            " · " +
-            party.length +
-            " in party";
+          : gameName(run) +
+            (compact ? "" : " · " + party.length + " in party") +
+            (fallen ? " · " + fallen + " dead" : "");
+      card.querySelector<HTMLElement>(".current-run")!.hidden = deleted || active !== run.id;
+      if (badges.length)
+        open.setAttribute("aria-description", earned + " of " + badges.length + " badges earned");
       open.ariaLabel = (deleted ? "Restore " : "Open ") + run.title;
       if (!deleted && active === run.id) open.ariaCurrent = "true";
       open.onclick = () => {
@@ -212,8 +284,12 @@ export function manager(client: () => Client, display: (view: View) => void, rec
           return;
         choose(run.id);
       };
-      if (deleted) card.querySelector(".actions")!.remove();
+      const actions = card.querySelector<HTMLElement>(".actions")!;
+      const more = card.querySelector<HTMLButtonElement>(".more")!;
+      if (deleted || !compact) more.remove();
+      if (deleted) actions.remove();
       else {
+        if (compact) actionMenu(more, actions, run.title);
         card.querySelector<HTMLButtonElement>(".move")!.onclick = () => panel.move(run);
         for (const mode of ["rename", "copy", "delete"] as const) {
           const button = card.querySelector<HTMLButtonElement>("." + mode)!;

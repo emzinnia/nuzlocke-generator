@@ -1,4 +1,6 @@
 import type { Folder, runFolders } from "./folders.ts";
+import { games } from "./games.ts";
+import { mascots } from "./mascots.ts";
 import type { Run } from "./run.ts";
 
 export function folderPanel(folders: ReturnType<typeof runFolders>, paint: () => void) {
@@ -83,7 +85,7 @@ export function folderPanel(folders: ReturnType<typeof runFolders>, paint: () =>
   get("delete-folder").onclick = () => edit("delete");
   get("cancel-folder").onclick = () => dialog.close();
 
-  function render(folder: Folder | undefined, deleted: boolean, visible: Set<string>) {
+  function render(folder: Folder | undefined, deleted: boolean, visible: Map<string, Run>) {
     if (!folder) selected = undefined;
     const inside = !!folder && !deleted;
     back.hidden = get<HTMLElement>("folder-actions").hidden = !inside;
@@ -98,7 +100,14 @@ export function folderPanel(folders: ReturnType<typeof runFolders>, paint: () =>
         true,
       ) as HTMLButtonElement;
       button.querySelector("span")!.textContent = f.name;
-      button.querySelector("small")!.textContent = String(f.runs.filter((id) => visible.has(id)).length);
+      const inFolder = f.runs.flatMap((id) => visible.get(id) ?? []);
+      button.querySelector("small")!.textContent = String(inFolder.length);
+      for (const game of [...new Set(inFolder.map((run) => run.game))].slice(0, 3)) {
+        const image = new Image();
+        image.src = mascots[games[game].sprite];
+        image.alt = "";
+        button.querySelector(".folder-games")!.append(image);
+      }
       button.ariaLabel = "Open folder " + f.name;
       button.dataset.tooltip = f.name;
       button.onclick = () => open(f.id);

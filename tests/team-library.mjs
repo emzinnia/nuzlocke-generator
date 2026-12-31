@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { chromium, firefox, webkit } from "playwright";
 import { fixture, synced } from "./browser-fixture.mjs";
 import { level, rename, named, openLibrary, card, titleRun } from "./team-helpers.mjs";
 
@@ -326,4 +327,116 @@ test("Start next game carries the winning team to a new Nuzlocke as Champs, offl
   await p.locator("#new-run").click();
   await p.locator('#game-results [data-game="x"]').click();
   assert.ok(await p.locator("#champs-field").isHidden());
+});
+
+test("run cards show the game, party and badges", async (t) => {
+  const { page } = await fixture(t);
+  const p = await page();
+  await openLibrary(p);
+  const red = card(p, "Pokémon Red");
+  const badges = red.locator(".run-badges img");
+  assert.equal(await badges.count(), 8);
+  const earned = await red.locator(".run-badges [data-earned]").count();
+  assert.equal(await red.locator(".open-run").getAttribute("aria-description"), earned + " of 8 badges earned");
+  assert.ok(await red.locator(".current-run").isVisible());
+  assert.ok(await red.locator(".banner img").evaluateAll((all) =>
+    Promise.all(all.map((img) => img.decode())).then(() => all.length > 1 && all.every((img) => img.naturalWidth)),
+  ));
+  await p.evaluate(() => {
+    const id = window.nuzlocke.v1.createFolder("Kanto");
+    window.nuzlocke.v1.moveRun("red", id);
+  });
+  const mascot = p.locator(".folder-games img");
+  assert.equal(await mascot.count(), 1);
+  const previous = await mascot.getAttribute("src");
+  await p.evaluate(() => window.nuzlocke.v1.command({ action: "game", game: "blue", strict: false }));
+  assert.notEqual(await mascot.getAttribute("src"), previous);
+  await p.setViewportSize({ width: 320, height: 680 });
+  assert.ok(await p.locator("#library").evaluate((el) => el.scrollWidth <= el.clientWidth));
+});
+
+test("a Generations folder keeps all three game banners, parties and progress on reload", async (t) => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    const folder = api.createFolder("Generations Locke");
+    for (const [game, title, species] of [
+      ["white", "Pokémon White", ["Snivy"]],
+      ["soulsilver", "SoulSilver Nuzlocke", ["Raikou", "Venomoth", "Persian", "Mamoswine", "Dunsparce", "Lanturn"]],
+      ["black", "Pokémon Black", ["Samurott", "Cofagrigus", "Simisear", "Conkeldurr", "Excadrill", "Liepard"]],
+    ]) {
+      const { run } = api.create({ game, title, guided: true });
+      if (game === "black") {
+        const lost = api.command({ action: "add", species: "Cottonee" }).id;
+        api.command({ action: "log", entry: { kind: "win", step: "Lenora", deaths: [lost] } });
+      }
+      for (const name of species) api.command({ action: "add", species: name });
+      api.moveRun(run.id, folder);
+    }
+  });
+  await synced(p);
+  await p.reload();
+  await synced(p);
+  await openLibrary(p);
+  assert.equal(await p.locator("#library-heading").innerText(), "Generations Locke");
+  const banners = p.locator("#cards .banner-mascot");
+  await banners.first().waitFor();
+  assert.equal(await banners.evaluateAll((imgs) => new Set(imgs.map((i) => i.src)).size), 3);
+  const black = card(p, "Pokémon Black");
+  assert.ok(await black.locator(".current-run").isVisible());
+  assert.equal(await black.locator(".lineup img").count(), 6);
+  assert.equal(await black.locator(".run-badges [data-earned]").count(), 1);
+  assert.match(await black.locator("small").innerText(), /6 in party · 1 dead/);
+  assert.equal(await card(p, "Pokémon White").locator(".lineup img").count(), 1);
+  assert.equal(await card(p, "SoulSilver Nuzlocke").locator(".run-badges img").count(), 16);
+  await p.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await p.locator("#library-content").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.locator("#folder-back").click();
+  assert.equal(await p.locator(".folder-games img").count(), 3);
+});
+
+const browsers = process.env.TEST_LIBRARY_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
+for (const engine of browsers) test("long lists use small cards with their actions in a menu in " + engine.name(), async (t) => {
+  const { page } = await fixture(t, { engine });
+  const p = await page();
+  const add = (count) => p.evaluate((count) => {
+    for (let i = 0; i < count; i++) window.nuzlocke.v1.create({ title: "Run " + i, starter: "Squirtle" });
+  }, count);
+  await add(7);
+  await openLibrary(p);
+  await p.waitForFunction(() => document.querySelectorAll(".run-card").length === 8);
+  assert.equal(await p.locator(".more").count(), 0);
+  await add(1);
+  if (!(await p.locator("#library").isVisible())) await openLibrary(p);
+  await p.waitForFunction(() => document.querySelectorAll(".run-card").length === 9);
+  assert.ok(await p.locator("#cards[data-compact]").isVisible());
+  const red = card(p, "Pokémon Red");
+  assert.ok(!(await red.locator(".rename").isVisible()));
+  for (const width of [900, 320]) {
+    await p.setViewportSize({ width, height: 680 });
+    assert.ok(await p.locator("#library").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await red.locator(".more").click();
+    const box = await red.locator(".actions").boundingBox();
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= 680);
+    const last = await red.locator(".delete").boundingBox();
+    assert.ok(box.height <= last.height * 5, "The menu should fit its four actions");
+    await red.locator(".more").click();
+    assert.ok(!(await red.locator(".actions").isVisible()));
+    await red.locator(".more").click();
+    await p.keyboard.press("Escape");
+    assert.ok(!(await red.locator(".actions").isVisible()));
+    assert.ok(await p.locator("#library").isVisible());
+    assert.ok(await red.locator(".more").evaluate((b) => b === document.activeElement));
+  }
+  // An edit from elsewhere waits for the menu to close.
+  const other = await page();
+  await red.locator(".more").click();
+  await other.evaluate(() => window.nuzlocke.v1.open("red"));
+  await rename(other, "Elsewhere");
+  await synced(other);
+  await p.waitForFunction(() => window.nuzlocke.v1.get("red").members.some((m) => m.name === "Elsewhere"));
+  assert.ok(await red.locator(".actions").isVisible());
+  await red.locator(".rename").click();
+  await titleRun(p, "Renamed");
+  await card(p, "Renamed").waitFor();
 });

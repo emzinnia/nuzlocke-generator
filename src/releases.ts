@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.217",
+    notes: [
+      "The Nuzlockes screen has a new look. Each run gets a banner in its game’s color with the mascot behind your party, plus your badges and how many Pokémon you’ve lost. Folders show the mascots of the games inside.",
+      "Lists with more than eight Nuzlockes use smaller cards, so big collections are easier to scan. Rename, Move, Copy and Delete are in each card’s menu.",
+    ],
+  },
+  {
     version: "2.0.0-beta.207",
     notes: [
       "Battle analysis → Turn by turn now uses your game’s move effects. In Emerald, Acid can lower Defense, Waterfall can’t flinch and Poison Fang has a 30% chance to badly poison. In Red and Blue, Psychic lowers Special. From Gen II, use + to pick which status Tri Attack inflicts alongside a roll and a critical hit.",

@@ -14,6 +14,8 @@ Click the centered run title to open the library. Click the link beside the Pok�
 
 Choose one of the game’s starters, or start empty and pick later in **Timeline**. Existing rosters stay intact.
 
+The Nuzlockes screen shows your party against each game’s mascot, with earned badges in color and a count of fallen Pokémon. Folders show up to three game mascots. A list with more than eight runs switches to compact cards with a badge progress bar. Use **…** on a compact card to rename, move, copy or delete it.
+
 ### Randomize a Nuzlocke
 
 Choose **New Nuzlocke → Randomize** to preview a game and rules together. Search for a region, mascot or game, or choose a generation first to narrow the draw. For example, search for **Johto** to roll among games set there. The default draw includes all 41 original games. To include ROM hacks, pick individual modes in **Options → Games** or search for a hack by name before rolling.

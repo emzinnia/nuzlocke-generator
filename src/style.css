@@ -601,7 +601,7 @@ main[hidden],
   padding-top: 32vh;
 }
 #library {
-  width: min(658px, 100% - 24px);
+  width: min(720px, 100% - 24px);
   padding: var(--pad);
 }
 #library[open] {
@@ -683,7 +683,7 @@ main[hidden],
 #folders {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(min(186px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   margin-bottom: 14px;
 }
 .folder-card {
@@ -721,55 +721,6 @@ main[hidden],
 }
 #library .actions button {
   padding-inline: 4px;
-}
-.run-card {
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.run-card:has([aria-current]) {
-  border-color: var(--selected-line);
-}
-.open-run {
-  border: 0;
-  display: block;
-  width: 100%;
-  height: auto;
-  text-align: left;
-  padding: 0 0 12px;
-  border-radius: 11px 11px 0 0;
-}
-.lineup {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 88px;
-  background: linear-gradient(
-    130deg,
-    light-dark(hsl(var(--hue) 54% 96%), hsl(var(--hue) 20% 19%)),
-    light-dark(hsl(var(--hue) 46% 90%), hsl(var(--hue) 23% 26%))
-  );
-  border-radius: 11px 11px 0 0;
-  color: var(--muted);
-}
-.lineup img {
-  width: min(16%, 52px);
-  image-rendering: pixelated;
-}
-.open-run strong,
-.open-run small {
-  display: block;
-  padding: 0 14px;
-  overflow-wrap: anywhere;
-}
-.open-run strong {
-  font-size: 15px;
-  font-weight: 600;
-  margin: 12px 0 2px;
-}
-.open-run small {
-  font-size: 12px;
-  color: var(--muted);
 }
 .actions {
   border-top: 1px solid var(--line);
