@@ -819,6 +819,65 @@ test("Turn menus separate moves, switches and items and keep the selected action
   }
 });
 
+test("Dragon Tail can drag back the Pokémon that just switched out, or follow a planned choice", async (t) => {
+  const p = await (await fixture(t)).page();
+  const [madison, lincoln, jefferson] = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true, title: "Opelucid" });
+    for (const [species, name] of [["Simisear", "Madison"], ["Krookodile", "Lincoln"], ["Swoobat", "Jefferson"]])
+      api.command({ action: "add", species, name, level: 43, details: { move1: "Flame Burst" } });
+    return api.get().members.map((m) => m.id);
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Drayden");
+    await p.locator("#analysis").click();
+    await panel.getByRole("button", { name: "Turn by turn" }).click();
+  };
+  await open();
+  await panel.getByRole("radiogroup", { name: "Their lead" }).getByRole("radio", { name: /Druddigon/ }).click();
+  const action = panel.getByLabel("Turn 1: what Madison does");
+  await action.selectOption("s:" + jefferson);
+  const incoming = panel.getByLabel("Turn 1: who Dragon Tail brings in");
+  const story = panel.getByRole("list", { name: "What happens in turn 1" });
+  assert.equal(await incoming.inputValue(), "");
+  assert.deepEqual(await incoming.locator("option").evaluateAll((options) => options.map((o) => o.value)), ["", madison, lincoln]);
+  assert.match(await story.innerText(), /Jefferson comes in[\s\S]*Madison is dragged out[\s\S]*Preview · 1 in 2/);
+  await panel.getByRole("button", { name: "Add turn 2" }).click();
+  await incoming.focus();
+  await incoming.selectOption(lincoln);
+  assert.ok(await incoming.evaluate((el) => el === document.activeElement));
+  assert.match(await story.innerText(), /Lincoln is dragged out/);
+  assert.equal(await story.locator(".plan-sample").count(), 0);
+  assert.ok(await panel.getByLabel("Turn 2: what Lincoln does").isVisible());
+  const kept = () => p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const [{ name, ...fight }] = await api.fightPlans("Drayden");
+    const result = await api.analysis({ step: "Drayden", fight });
+    return [fight.turns[0].opponents?.[1]?.to ?? null, result.fight.turns[0].steps[1].forcedSwitch];
+  });
+  assert.deepEqual(await kept(), [lincoln, { side: "party", eligible: [0, 1], incoming: 1, mode: "chosen" }]);
+  await p.reload();
+  await synced(p);
+  await open();
+  assert.equal(await incoming.inputValue(), lincoln);
+  const result = panel.getByLabel("Turn 1: how Their Druddigon’s move goes");
+  await result.selectOption("miss");
+  assert.equal(await incoming.count(), 0);
+  assert.doesNotMatch(await story.innerText(), /dragged out/);
+  await result.selectOption("");
+  await action.selectOption("s:" + lincoln);
+  assert.equal(await incoming.inputValue(), "");
+  assert.equal(await incoming.locator('option[value="' + lincoln + '"]').count(), 0);
+  await panel.getByRole("button", { name: "Clear unavailable choice" }).click();
+  await action.selectOption("s:" + jefferson);
+  await incoming.selectOption(madison);
+  await incoming.selectOption("");
+  assert.deepEqual(await kept(), [null, { side: "party", eligible: [0, 1], incoming: 0, mode: "random" }]);
+  assert.ok(await panel.getByLabel("Turn 2: what Madison does").isVisible());
+});
+
 test("A fight is planned turn by turn, with odds, and kept for next time", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

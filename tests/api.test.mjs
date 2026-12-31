@@ -530,6 +530,30 @@ test("analysis uses individual summary stats for hits and planned turns without 
   assert.deepEqual(await client.get(run.id), run);
 });
 
+test("analysis reports eligible forced switches and accepts an incoming member ID or opponent place", async (t) => {
+  const { client, post } = await fixture(t);
+  let { run } = await client.create({ game: "black", guided: true });
+  for (const species of ["Simisear", "Krookodile", "Swoobat"])
+    ({ run } = await client.command(run, { action: "add", species, level: 45 }));
+  const [first, bench, sent] = run.members.map((m) => m.id);
+  const opponents = ["Druddigon", "Fraxure", "Haxorus"].map((species) => ({ species, level: 40, details: { move1: "Dragon Tail" } }));
+  const path = "/runs/" + run.id + "/analysis";
+  const plan = (to) => ({
+    opponents,
+    fight: { turns: [{ party: { [first]: { switch: sent } }, opponents: { 0: { move: "Dragon Tail", to } } }, {}], tries: 10 },
+  });
+  const { fight } = await client.analysis(run.id, plan());
+  assert.deepEqual(fight.turns[0].steps[1].forcedSwitch, { side: "party", eligible: [0, 1], incoming: 0, mode: "random" });
+  const chosen = await post(path, plan(bench));
+  assert.deepEqual(chosen.fight.turns[0].steps[1].forcedSwitch, { side: "party", eligible: [0, 1], incoming: 1, mode: "chosen" });
+  assert.deepEqual(chosen.fight.turns[1].before.out.party, [1]);
+  const reverse = await post(path, { opponents, fight: { turns: [{ party: { [first]: { move: "Roar", to: 2 } }, opponents: { 0: { move: null } } }] } });
+  const push = reverse.fight.turns[0].steps.find((s) => s.side === "party");
+  assert.deepEqual(push.forcedSwitch, { side: "opponents", eligible: [1, 2], incoming: 2, mode: "chosen" });
+  await post(path, plan("unknown"), 422);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis accepts per-move counts on either side and a separate count for a planned turn", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "scarlet" });

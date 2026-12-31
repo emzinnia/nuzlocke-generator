@@ -127,6 +127,8 @@ export type Step = {
   extra: { text: string; chance: number } | null;
   strikes: Strike[];
   notes: Note[];
+  // Team places at the instant a forced switch succeeds, before entry hazards.
+  forcedSwitch?: { side: Who; eligible: number[]; incoming: number; mode: "random" | "chosen" | "only" };
   // What the game’s AI might have done here, the likeliest first. The plan takes that one.
   options?: Option[];
 };
@@ -743,6 +745,30 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const asked = place(side, key);
     return able.includes(asked) ? asked : able[0];
   };
+  function forceSwitch(step: Step, id: string, slot: number, to?: string) {
+    const side = across(step.side);
+    const target = scene.out[side][slot];
+    if (target == null || !body(step.side, step.mon).hp) return;
+    if (gen === 1) return say("fails in a Trainer battle", step.side, step.mon);
+    const ability = abilityOf(side, target);
+    const ignores = ["Mold Breaker", "Teravolt", "Turboblaze"].includes(abilityOf(step.side, step.mon)) && itemOf(side, target) !== "Ability Shield";
+    const resists = ability === "Suction Cups" || ability === "Guard Dog" || (id === "roar" && ability === "Soundproof");
+    if (!ignores && resists) return say("stays in thanks to " + ability, side, target);
+    if (body(side, target).marks?.INGRAIN) return say("stays in thanks to Ingrain", side, target);
+
+    // Switches earlier in this turn can change both the target and its bench.
+    const eligible = waitingFor(side);
+    if (!eligible.length) return say("has no teammate to switch to", side, target);
+    const wanted = place(side, to);
+    const mode = eligible.includes(wanted) ? "chosen" : eligible.length === 1 ? "only" : "random";
+    // Show one stable line in the plan. Each simulation draws its own replacement.
+    const incoming = mode === "chosen" ? wanted
+      : mode === "random" && random ? eligible[Math.floor(random() * eligible.length)]
+      : eligible[0];
+    step.forcedSwitch = { side, eligible, incoming, mode };
+    leave(side, target);
+    enter(side, slot, incoming, "is dragged out");
+  }
   const byPace = (list: { side: Who; mon: number }[]) =>
     list.sort((a, b) => (speed(look(b.side, b.mon), scene.field, scene.field[b.side]) ?? 0) - (speed(look(a.side, a.mon), scene.field, scene.field[a.side]) ?? 0));
 
@@ -1195,7 +1221,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       delete theirs.struck;
       const landed = () => void (to.side === foes && (theirs.struck = { move: name, by: from.slot }));
       const guard = guarding.get(at(to.side, j));
-      if (guard && guard !== "endure" && (damaging || effect.protect)) {
+      if (guard && guard !== "endure" && (damaging || effect.protect || (gen < 6 && fx.pushes.includes(id)))) {
         if (["feint", "shadowforce", "phantomforce", "hyperspacefury"].includes(id)) guarding.delete(at(to.side, j));
         else {
           say("is protected", to.side, j);
@@ -1401,15 +1427,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         enter(side, slot, next);
       }
     }
-    if (fx.pushes.includes(id) && places[0]) {
-      const slot = places[0].slot,
-        j = scene.out[foes][slot];
-      const next = pick(foes, asked.to);
-      if (j !== null && next !== undefined && !guarding.has(at(foes, j)) && !(damaging && body(foes, j).decoy)) {
-        leave(foes, j);
-        enter(foes, slot, next, "is dragged out");
-      }
-    }
+    // Even a Substitute that breaks took the hit in its owner's place.
+    if (fx.pushes.includes(id) && places[0]?.side === foes && (!damaging || step.strikes.length))
+      forceSwitch(step, id, places[0].slot, asked.to);
     return step;
   }
   const traitsCrash = (id: string) => gen > 4 && ["highjumpkick", "jumpkick", "axekick", "supercellslam"].includes(id);

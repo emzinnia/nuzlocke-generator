@@ -217,6 +217,75 @@ test("U-turn and Roar bring out who the plan names", () => {
   assert.deepEqual(out({ move: "Roar", to: "2" }), { party: [0], opponents: [2] });
 });
 
+test("Dragon Tail draws from the bench at impact and a chosen replacement stays fixed", () => {
+  const party = ["Simisear", "Krookodile", "Swoobat"].map((s) => mon("black", s));
+  const opponents = [mon("black", "Druddigon", "Dragon Tail", {}, { level: 35 })];
+  const playTurn = (to, random) => {
+    const turn = { party: { 0: { switch: "2" } }, opponents: { 0: { move: "Dragon Tail", result: "average", to } } };
+    return playFight({ party, opponents }, {}, { turns: [turn, still] }, { random }).turns;
+  };
+  const [first, next] = playTurn();
+  const push = first.steps[1];
+  assert.equal(push.target, 2);
+  assert.deepEqual(push.forcedSwitch, { side: "party", eligible: [0, 1], incoming: 0, mode: "random" });
+  assert.deepEqual(next.before.out.party, [0]);
+  for (const draw of [0.1, 0.9]) {
+    assert.deepEqual(playTurn(undefined, () => draw)[0].after.out.party, [draw < 0.5 ? 0 : 1]);
+    const [chosen, second] = playTurn("1", () => draw);
+    assert.equal(chosen.steps[1].forcedSwitch.mode, "chosen");
+    assert.deepEqual(second.before.out.party, [1]);
+  }
+  // A pick made before editing the switch is no longer eligible.
+  assert.equal(playTurn("2", () => 0.9)[0].steps[1].forcedSwitch.mode, "random");
+  assert.deepEqual(playTurn("2", () => 0.9)[0].after.out.party, [1]);
+});
+
+test("forced switch odds sample every eligible Pokémon and respect entry hazards", () => {
+  const party = [mon("black", "Druddigon", "Dragon Tail", {}, { level: 25 })];
+  const opponents = [mon("black", "Snorlax"), mon("black", "Pidgey", "Splash", {}, { hp: 1 }), mon("black", "Starmie")];
+  const field = { opponents: { stealthRock: true } };
+  const odds = (to) => oddsOf({ party, opponents }, field, { turns: [mine({ move: "Dragon Tail", result: "average", to })] }, 200);
+  const random = odds();
+  assert.ok(random.opponents[1] > 0.35 && random.opponents[1] < 0.65);
+  assert.deepEqual(odds(), random);
+  assert.equal(odds("1").opponents[1], 1);
+  assert.equal(odds("2").opponents[1], 0);
+});
+
+test("forced switches exclude both active slots in doubles and stop when no switch occurs", () => {
+  const allies = ["Snorlax", "Starmie", "Skarmory"].map((s) => mon("black", s));
+  for (const move of ["Dragon Tail", "Circle Throw", "Roar", "Whirlwind"]) {
+    const fight = play(mon("black", "Druddigon", move, {}, { level: 25 }), allies,
+      [mine({ move, target: "1" })], { field: { double: true } });
+    const step = fight.turns[0].steps.find((s) => s.side === "party");
+    assert.deepEqual(step.forcedSwitch, { side: "opponents", eligible: [2], incoming: 2, mode: "only" }, move);
+    assert.deepEqual(last(fight).out.opponents, [0, 2]);
+  }
+  const dragon = mon("black", "Druddigon", "Dragon Tail");
+  const stopped = (target, act, user = dragon) => {
+    const turn = { party: { 0: { move: "Dragon Tail", ...act } }, opponents: { 0: { move: target.moves[0] } } };
+    const fight = play(user, [target, allies[1]], [turn]);
+    const step = fight.turns[0].steps.find((s) => s.side === "party");
+    assert.equal(step.forcedSwitch, undefined);
+    assert.doesNotMatch(said(step.notes), /dragged/);
+    return step;
+  };
+  stopped(allies[0], { result: "miss" });
+  stopped(mon("black", "Snorlax", "Protect"));
+  stopped(mon("black", "Snorlax", "Ingrain"));
+  stopped(mon("black", "Octillery", "Splash", { ability: "Suction Cups" }));
+  stopped(mon("black", "Pidgey", "Splash", {}, { level: 1 }));
+  stopped(mon("black", "Snorlax", "Splash", { item: "Rocky Helmet" }), {}, mon("black", "Druddigon", "Dragon Tail", {}, { hp: 1 }));
+  assert.match(said(stopped(mon("black", "Pidgey", "Substitute", {}, { level: 20 })).notes), /loses its Substitute/);
+  assert.deepEqual(last(play(dragon, allies[0], [mine({ move: "Dragon Tail" })])).out.opponents, [0]);
+  const fight = play([mon("black", "Pidgey", "Splash", {}, { level: 1 }), ...allies], dragon, [
+    { opponents: { 0: { move: "Dragon Tail" } } },
+    { opponents: { 0: { move: "Dragon Tail" } } },
+  ]);
+  assert.equal(fight.turns[1].before.party[0].hp, 0);
+  assert.deepEqual(fight.turns[1].steps.find((s) => s.side === "opponents").forcedSwitch.eligible, [2, 3]);
+});
+
 test("field moves last their time and hit those who come in later", () => {
   const party = mon("platinum", "Bronzong", ["Trick Room", "Stealth Rock", "Reflect"]);
   const foes = [mon("platinum", "Crobat", "Air Slash"), mon("platinum", "Charizard")];

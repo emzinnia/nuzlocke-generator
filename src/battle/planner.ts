@@ -3,7 +3,7 @@ import { moveID } from "../move-catalog.ts";
 import { signed } from "./stages.ts";
 import { boostStats, statuses, type FieldState } from "./conditions.ts";
 import { across, supported, type Out, type Who } from "./turn.ts";
-import { effectOf, guards, names, pivots, pushes } from "./effects.ts";
+import { effectOf, guards, names, pivots } from "./effects.ts";
 import { itemOptions, memberOption, moveOption, picker } from "./picker.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
@@ -299,10 +299,32 @@ export function planner() {
           const { result: _, ...rest } = asked;
           give(v ? { ...rest, result: v as Result } : rest);
         }));
-      const swaps = pivots.includes(id) ? side : pushes.includes(id) ? foes : undefined;
-      if (swaps) {
-        const able = choices(teams, scene, swaps, scene.out[swaps].find((x) => x !== null)!).bench;
-        if (able.length) controls.append(picker(`Turn ${n + 1}: who ${name} brings in`, control("to"), [["Brings in", listed(swaps, able)]], able.some((j) => keyOf(teams, swaps, j) === asked.to) ? asked.to! : keyOf(teams, swaps, able[0]), (to) => give({ ...asked, to })));
+      const replacementLabel = `Turn ${n + 1}: who ${name} brings in` + (field.double ? ` (${who(side, i)})` : "");
+      if (step?.forcedSwitch) {
+        const { side: team, eligible, incoming, mode } = step.forcedSwitch;
+        const { to, ...rest } = asked;
+        const row = el("div", "", "plan-forced");
+        row.append(el("span", name + " brings in"));
+        if (mode === "only" && to === undefined) {
+          row.append(el("strong", called(mon(team, incoming)) + " (only choice)"));
+        } else {
+          const fallback = eligible.length === 1 ? "Only " + called(mon(team, incoming)) : `Random · ${eligible.length} possible`;
+          row.append(picker(replacementLabel, control("to"), [
+            ["", [["", fallback]]],
+            ["Choose a Pokémon", listed(team, eligible)],
+          ], mode === "chosen" ? keyOf(teams, team, incoming) : "", (value) => give(value ? { ...rest, to: value } : rest)));
+          // An earlier edit may have taken a saved choice off the bench.
+          if (to !== undefined && mode !== "chosen") {
+            row.append(button("Clear unavailable choice", "text", () => {
+              give(rest);
+              refocus(control(mode === "only" ? "act" : "to"));
+            }));
+          }
+        }
+        controls.append(row);
+      } else if (pivots.includes(id) && can.bench.length) {
+        const key = can.bench.includes(placeOf(teams, side, asked.to)) ? asked.to! : keyOf(teams, side, can.bench[0]);
+        controls.append(picker(replacementLabel, control("to"), [["Brings in", listed(side, can.bench)]], key, (to) => give({ ...asked, to })));
       }
     }
     card.append(controls);
@@ -369,7 +391,13 @@ export function planner() {
       if (s.max) hit.append(el("small", [`${range(s)}`, s.crit ? "critical" : null, s.chance > 0 ? `${percent(s.chance)} to KO` : null].filter(Boolean).join(" · ")));
       head.append(hit);
     }
-    line.append(head, ...step.notes.map(sentence));
+    line.append(head, ...step.notes.map((note) => {
+      const text = sentence(note);
+      const swap = step.forcedSwitch;
+      if (swap?.mode === "random" && note.text === "is dragged out")
+        text.append(el("small", `Preview · 1 in ${swap.eligible.length}`, "plan-sample"));
+      return text;
+    }));
     return line;
   }
   function conditionsOf({ field: f, clocks, coming }: Scene) {
@@ -455,7 +483,9 @@ export function planner() {
       const { result } = asked[side]?.[keyOf(teams, side, s.mon)] ?? {};
       const action = s.kind === "switch" ? "switch to " + called(mon(side, s.target!))
         : s.name + (s.calls ? " → " + s.calls : "") + (s.hits ? " · " + hitText(s.hits) : "");
-      return `${called(mon(side, s.mon))}: ${action}${result ? ` (${ends[result]})` : ""}`;
+      const swap = s.forcedSwitch;
+      const into = swap ? " → " + (swap.mode === "random" ? "Random" : called(mon(swap.side, swap.incoming))) : "";
+      return `${called(mon(side, s.mon))}: ${action}${into}${result ? ` (${ends[result]})` : ""}`;
     });
     return does.join(", ") || "Nothing";
   }
@@ -611,7 +641,7 @@ export function planner() {
       });
       aside.append(group);
     }
-    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${tries} times with random rolls, misses, critical hits and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there ${mind() ? "acts for itself" : "uses its strongest attack"}.${mind() ? " Opponents choose as the game’s trainers do, from what they’ve seen so far. The plan goes with their likeliest choice, and the random plays draw a new one each time." : ""}`, "plan-fine"));
+    aside.append(el("small", `HP is from the plan. Percentages are from playing it ${tries} times with random rolls, misses, critical hits, forced switches and extra effects. A result you set stays as you set it. If a Pokémon in the plan has fainted by its turn, whoever is there ${mind() ? "acts for itself" : "uses its strongest attack"}.${mind() ? " Opponents choose as the game’s trainers do, from what they’ve seen so far. The plan goes with their likeliest choice, and the random plays draw a new one each time." : ""}`, "plan-fine"));
   }
   // Counted in short bursts, so typing and scrolling never wait for it.
   function count(fight: Fight) {

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.193",
+    notes: [
+      "Dragon Tail, Circle Throw, Roar and Whirlwind now show who can come in after any earlier switches. Leave it random to see one possible outcome and simulate the others, or choose a Pokémon to plan around.",
+    ],
+  },
+  {
     version: "2.0.0-beta.192",
     notes: [
       "In Turn by turn, moves, switches and items have separate headings. See move types and damage, recognize teammates by sprite and species, and check what each item does before you use it.",

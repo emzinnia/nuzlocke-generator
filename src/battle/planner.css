@@ -222,6 +222,26 @@
 #match-analysis .plan-controls select.hit-count {
   flex: 0 0 72px;
 }
+.plan-forced {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#match-analysis .plan-forced select {
+  flex-basis: 170px;
+}
+.plan-sample {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--hover);
+}
 /* The platform picker still has optgroup labels and complete text on touch. */
 @supports (appearance: base-select) and selector(select::picker(select)) {
   @media (pointer: fine) and (forced-colors: none) {

@@ -621,7 +621,7 @@ const { fight } = await api.analysis(run.id, {
     tries: 200,
   },
 });
-fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, calls?, hits?, options? }
+fight.turns[0].steps[0]; // In order: { side, mon, kind, name, target, speed, accuracy, extra, strikes, notes, calls?, hits?, options?, forcedSwitch? }
 fight.turns[0].after.party[0]; // { hp, max, status?, boosts, turns, spent?, … }
 fight.over; // "party" or "opponents" for whoever won, "nobody", or null while it goes on
 fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, …] }
@@ -634,9 +634,30 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
 - **`before` and `after`** hold the `field`, the turns left of anything that runs out in `clocks`, who’s `out`, both teams, and `coming`, attacks such as Future Sight that are still to land. A Pokémon’s `marks` are lasting effects such as `CONFUSION`, `TAUNT` or `MEAN_LOOK`, with the turns `left` where they run out. `sight` is its accuracy (`acc`) and evasion (`eva`) stages. `going` is a move that goes on by itself, such as Thrash or Rollout, with the turns `left`. `rage` is there while Rage builds.
-- **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
+- **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits, forced switches and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
 - **`ai: true`** has opponents choose as their game’s trainers do, wherever the plan doesn’t say. It covers story fights in Gen I to IV, except in Green, and returns 422 anywhere else. They attack, switch, use the items they carry, and pick who comes in next. Such a step has `options`, a list of `{ act, share }` with the likeliest first. They stay there when the plan sets something else. The plan goes with the likeliest, and `odds` draws a new one each time. It’s off unless you ask, because it gives away what a trainer is likely to do.
 - The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon, an unknown result, or two things at once returns 422.
+
+**Forced switches.** Dragon Tail, Circle Throw, Roar and Whirlwind draw from the living Pokémon off the field when the move takes effect. A Pokémon that just switched out can come right back in. Set `to` on the attacker's action to plan for a particular replacement. Use a party member ID when your Pokémon gets dragged out, or a zero-based opponent place when theirs does. Omit `to` to return to random selection.
+
+```js
+// A Black run with three party members. The second one switches in before Dragon Tail.
+const [lead, sent, reserve] = run.members.filter(m => m.slot).sort((a, b) => a.slot - b.slot);
+const { fight } = await api.analysis(run.id, {
+  opponents: [{ species: "Druddigon", level: 35, details: { move1: "Dragon Tail" } }],
+  fight: {
+    turns: [{
+      party: { [lead.id]: { switch: sent.id } },
+      opponents: { 0: { move: "Dragon Tail", to: reserve.id } },
+    }],
+    tries: 200,
+  },
+});
+fight.turns[0].steps.find(s => s.side === "opponents").forcedSwitch;
+// On success, { side: "party", eligible: [0, 2], incoming: 2, mode: "chosen" }
+```
+
+The step includes `forcedSwitch` only if a switch happened. `eligible` and `incoming` are places on `side` before entry hazards. With no eligible pick in the plan, `mode` is `"only"` for a single replacement or `"random"` for several. The preview shows the first eligible Pokémon so later turns stay stable. Each simulation draws uniformly from its own eligible bench. A known pick that becomes active or faints falls back to the same behavior. An unknown ID or place returns 422.
 
 **Forks.** A plan can split after its last turn. `forks` lists two or more ways on, each with its own `turns` and maybe its own `forks`:
 
