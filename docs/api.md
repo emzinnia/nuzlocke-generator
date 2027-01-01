@@ -883,6 +883,8 @@ if (result.hasChanges || confirmed.length) {
 
 Send the returned `track` command with the original revision and a unique idempotency key. Keep its opaque `base` and add `deaths: [{ member, cause?, step? }]`. The cause takes 1–120 trimmed characters. A step must name a win or loss in this update. Without a step, the loss belongs to the optional `battle` or stands on its own. An accepted update is one history entry and one undo, including the Dead box if it needed creating. Reuse the same key and body for a retry. A different trainer ID, previously recorded death or stale review returns 409. Review again against the current run. Invalid saves, unsupported games and invalid choices return 422. Oversized writes return 413.
 
+Eggs occupy party slots without an HP reading or loss candidate, including at 0 HP and in a PC box mapped to `Dead`. A tracking command that lists an unhatched egg in `deaths` returns 422. A later reading can show `"hatched"` in the matched member’s `changes` and clear its `egg` flag in the same edit. Check `identities` before accepting, especially if the run has several members of that species.
+
 ### Watch a save in this tab
 
 ```js

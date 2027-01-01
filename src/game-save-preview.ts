@@ -107,6 +107,7 @@ export function changePreview(run: Run, { changed, missing, parts, excluded }: S
     const row = element("li", "save-change");
     const info = element("div", "save-difference");
     info.append(element("strong", "save-who", name));
+    if (old.details?.egg && values.egg === "") info.append(" hatched");
     if (values.species) info.append((name === old.species ? "" : " · " + old.species) + " → " + values.species);
     if (values.level) info.append(` · Lv. ${old.level} → ${values.level}`);
     if (old.slot && typeof values.slot === "number" && values.slot && values.slot !== old.slot)

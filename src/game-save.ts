@@ -32,7 +32,7 @@ const formatOf = (game: Game) => (Object.keys(formats) as Format[]).find((f) => 
 export const places = ["Boxed", "Dead", "Champs", "own", "skip"] as const;
 export type Place = (typeof places)[number];
 export type SavedBox = { number: number; count: number; names: string[] };
-export type SaveSignal = { id: string; box?: number; key?: string; hp?: number; maxHp?: number };
+export type SaveSignal = { id: string; box?: number; key?: string; hp?: number; maxHp?: number; egg?: boolean };
 export type GameSave = {
   game: Game;
   trainer: string;
@@ -85,6 +85,24 @@ function endNames(b: Uint8Array, format: Format) {
   const at = format === "RBY" ? 0x2598 : 0x200b;
   const end = b.subarray(at, at + 11).indexOf(0x50);
   if (end >= 0) b[at + end] = 0xff;
+}
+
+// Gold, Silver and Crystal store $fd in the species list for an egg. The
+// Pokémon's own structure has the hatchling species. "EGG" can be a nickname.
+function johtoEgg(b: Uint8Array, crystal: boolean, p: Record<string, unknown>) {
+  const box = Number(/^PC (\d+)$/.exec(String(p.status))?.[1] ?? 0);
+  // The reader multiplies the one-based slot by the box number. The first
+  // byte of each list is the count. The active box has a newer working copy.
+  const slot = Number(p.position) / (box || 1);
+  const current = b[crystal ? 0x2700 : 0x2724] & 15;
+  const bank = box - 1;
+  const start = !box ? (crystal ? 0x2865 : 0x288a)
+    : bank === current ? (crystal ? 0x2d10 : 0x2d6c)
+    : (bank < 7 ? 0x4000 : 0x6000) + (bank % 7) * 0x450;
+  const marker = b[start + slot];
+  if (marker === 0xfd) return true;
+  if (marker >= 1 && marker <= 251) return false;
+  return p.egg;
 }
 
 // Five big-endian stat experience values precede the two bytes of DVs.
@@ -220,6 +238,7 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
         : undefined;
     return {
       ...p,
+      ...(gen === 2 && { egg: johtoEgg(bytes, actual === "Crystal", p) }),
       ...(small && { extraData: { ...extra, ...smallStats(bytes, actual, p) } }),
       position,
       gameOfOrigin: origin(p),
@@ -287,7 +306,8 @@ export async function openGameSave(source: Uint8Array, { game, fileName = "" }: 
         const id = rows[index].id!;
         const key = gen >= 3 && typeof p.id === "string" ? p.id : undefined;
         signals.push({ id, ...(box && { box }), ...(key && { key }),
-          ...(!box && typeof maxHp === "number" && maxHp > 0 && typeof hp === "number" && hp >= 0 && hp <= maxHp && { hp, maxHp }),
+          ...(gen >= 2 && typeof p.egg === "boolean" && { egg: p.egg }),
+          ...(!box && !p.egg && typeof maxHp === "number" && maxHp > 0 && typeof hp === "number" && hp >= 0 && hp <= maxHp && { hp, maxHp }),
         });
       });
     }

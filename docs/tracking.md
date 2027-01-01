@@ -4,6 +4,8 @@ Open your run, select **Game → Connect game** and choose one source. Check the
 
 The game and the tracker can follow different rules. A faint is evidence. You decide when a loss counts. A missed encounter, a switch, a release, a move to an ordinary box or a missing Pokémon never counts as a death by itself.
 
+Unhatched eggs keep their party slots. Save tracking ignores their HP and leaves them out of death reviews, including in PC boxes mapped to **Review as Dead**. Gold, Silver and Crystal use the [egg marker in the species list](https://github.com/pret/pokecrystal/blob/master/engine/pokemon/breeding.asm#L168-L177), so a Pokémon nicknamed EGG can still battle. When a later save shows a hatch, check the match before applying it. That Pokémon can now join Analysis.
+
 If you confirm a death by mistake, use **Undo**. You can stay connected. The Dead label and death count follow your run even while tracking is paused. The tracker can still show 0 HP until the Pokémon recovers in the game. **Redo** restores the decision. A new faint after recovery can be reviewed again.
 
 ## Use tracked HP in Battle analysis

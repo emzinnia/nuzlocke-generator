@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fixture, synced } from "./browser-fixture.mjs";
+import { goldEggSave } from "./gym-save.mjs";
 
 const bytes = gunzipSync(readFileSync(new URL("./game-saves/yellow.sav.gz", import.meta.url)));
 async function prepare(p) {
@@ -29,6 +30,40 @@ async function prepare(p) {
   await synced(p);
   return run;
 }
+
+test("the 0 HP egg in a Gold save has no death checkbox and joins the forecast on hatching", async t => {
+  const p = await (await fixture(t)).page();
+  const id = await p.evaluate(async data => {
+    const a = window.nuzlocke.v1;
+    const bytes = Uint8Array.from(data);
+    const { file } = await a.readGameSave(bytes, { game: "gold" });
+    const { run } = a.importRun(file, "Gold");
+    await a.tracking.connect(bytes);
+    return run.members.find(m => m.slot === 5).id;
+  }, [...goldEggSave()]);
+  await synced(p);
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const panel = p.locator("#tracking");
+  const button = name => panel.getByRole("button", { name, exact: true });
+  await button("Done").waitFor();
+  assert.equal(await panel.locator(".tracking-loss").count(), 0);
+  assert.equal(await panel.locator(".tracking-hp").count(), 5);
+  await button("Done").click();
+  const stats = () => p.evaluate(async id => {
+    const a = window.nuzlocke.v1;
+    const snapshot = a.tracking.analysisHP();
+    const data = await a.analysis({ step: "Falkner", ...snapshot });
+    return [data.party.length, snapshot.conditions.party[id]?.hp, a.get().members.find(m => m.id === id).details.egg, a.tracking.state().losses];
+  }, id);
+  assert.deepEqual(await stats(), [5, undefined, "1", 0]);
+  await p.evaluate(data => window.nuzlocke.v1.tracking.connect(Uint8Array.from(data)), [...goldEggSave({ hatched: true, nickname: "FIN", hp: 17 })]);
+  await panel.locator(".tracking-changes .save-difference", { hasText: "FIN hatched" }).waitFor();
+  await button("Apply changes").click();
+  await synced(p);
+  assert.equal(await panel.locator(".tracking-hp").count(), 6);
+  assert.deepEqual(await stats(), [6, 100, undefined, 0]);
+});
 
 test("a skipped save must be reviewed again before copying HP, and a faint never becomes 1 HP", async t => {
   const p = await (await fixture(t)).page();

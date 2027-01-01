@@ -161,6 +161,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
       let next: Details = { ...have };
       if (have.egg && options?.hatched?.has(s.id)) {
         next.egg = "";
+        if (m.name === "EGG") values.name = s.name || s.species;
         if (got.met && (!have.met || have.met === "Mystery Zone")) next.met = got.met;
         changes.push("hatched");
       }

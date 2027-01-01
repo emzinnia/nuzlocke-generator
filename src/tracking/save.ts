@@ -41,7 +41,8 @@ export function reviewSave(run: Run, save: GameSave, boxes: Record<number, Place
   const { change, signals } = save.observe(safe);
   if (!change.copy?.members.some((m) => m.slot)) throw new ApiError("No party found. Try again after saving with a Pokémon in your party.", 422);
   const result = review(run, { change, badgesUnknown: save.badgesRead === false, signals: signals.map((s) => ({
-    ...s, reason: s.box && boxes[s.box] === "Dead" ? "In PC Box " + s.box + " · mapped to Dead" : s.hp === 0 ? "Saved at 0 HP" : undefined,
+    ...s, hatched: s.egg === false,
+    reason: s.egg ? undefined : s.box && boxes[s.box] === "Dead" ? "In PC Box " + s.box + " · mapped to Dead" : s.hp === 0 ? "Saved at 0 HP" : undefined,
   })) }, links, choices);
   if (save.warnings) result.preview.warnings.push(...save.warnings);
   return { ...result, change };

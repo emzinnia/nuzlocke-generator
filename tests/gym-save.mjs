@@ -3,6 +3,22 @@ import { gunzipSync } from "node:zlib";
 
 export const gameFile = (name) => gunzipSync(readFileSync(new URL(`./game-saves/${name}.sav.gz`, import.meta.url)));
 
+// The Gold fixture has an unhatched Magikarp in party slot five. Exercise
+// both the species marker and the independent nickname and HP fields.
+export function goldEggSave({ hatched = false, nickname, hp = 0, boxed = false } = {}) {
+  const bytes = gameFile("gold");
+  const party = 0x288a;
+  bytes[party + 5] = hatched ? 129 : 0xfd;
+  bytes.writeUInt16BE(hp, party + 8 + 4 * 48 + 0x22);
+  if (nickname) bytes.set([...nickname].map(c => 0x80 + c.charCodeAt(0) - 65).concat(0x50), party + 8 + 6 * 48 + 10 * 11);
+  if (boxed) {
+    bytes[0x2d6c + 1] = 0xfd; // First Pokémon in the open box.
+    bytes[0x6000 + 2] = 0xfd; // Second Pokémon in box eight.
+  }
+  bytes.writeUInt16LE(bytes.subarray(0x2009, 0x2d69).reduce((s, b) => s + b, 0) & 0xffff, 0x2d69);
+  return bytes;
+}
+
 export function crc16(bytes) {
   let crc = 0xffff;
   for (const byte of bytes) {

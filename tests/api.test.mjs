@@ -17,7 +17,7 @@ import { odysseyFixture, redFixture, sectorAt } from "./cfru-fixture.mjs";
 import { zxLog } from "./randomizer-fixture.mjs";
 import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
-import { unovaSave } from "./gym-save.mjs";
+import { goldEggSave, unovaSave } from "./gym-save.mjs";
 
 test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
   const { client } = await fixture(t);
@@ -2211,6 +2211,25 @@ test("team screen text and reviewed rows preview one reversible, retryable chang
   const { run: restored } = await client.command(saved.run, { action: "reverse", ref: saved.id });
   assert.deepEqual(restored.members, run.members);
   assert.deepEqual(restored.journal, run.journal);
+});
+
+test("tracking a Gold egg rejects losses at zero HP, then admits the same member into Analysis on hatching", async t => {
+  const { client } = await fixture(t);
+  const bytes = goldEggSave();
+  const { file } = await client.readGameSave(bytes, { game: "gold" });
+  const { run } = await client.importRun(file);
+  const egg = run.members.find(m => m.slot === 5);
+  const preview = await client.readTrackedSave(run.id, bytes);
+  assert.equal(preview.party[4].hp, undefined);
+  assert.deepEqual(preview.candidates, []);
+  await assert.rejects(client.command(run, { ...preview.command, deaths: [{ member: egg.id }] }), { status: 422 });
+  assert.equal((await client.analysis(run.id, { step: "Falkner" })).party.length, 5);
+  const hatch = await client.readTrackedSave(run.id, goldEggSave({ hatched: true, hp: 17, nickname: "FIN" }));
+  const changed = await client.command(run, hatch.command);
+  assert.equal(changed.run.members.find(m => m.id === egg.id).details.egg, undefined);
+  assert.equal((await client.analysis(run.id, { step: "Falkner" })).party.length, 6);
+  const faint = await client.readTrackedSave(run.id, goldEggSave({ hatched: true, nickname: "FIN" }));
+  assert.deepEqual(faint.candidates.map(c => c.member), [egg.id]);
 });
 
 test("a tracked HP percentage starts the turn at the exact HP, including below one percent", async t => {

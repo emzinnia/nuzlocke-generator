@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.228",
+    notes: [
+      "Save tracking keeps unhatched eggs out of death reviews, even at 0 HP or in a box marked Dead. Gold, Silver and Crystal read the egg marker so a Pokémon nicknamed EGG can still battle. Review a hatch to bring it into Analysis.",
+    ],
+  },
+  {
     version: "2.0.0-beta.227",
     notes: [
       "Use tracked HP in Battle analysis to start matchups and turn plans with your party’s actual health. Copy a reviewed reading when you want it. Further hits and healing in the game leave the forecast alone.",

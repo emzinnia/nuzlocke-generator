@@ -67,6 +67,8 @@ export function trackedEdit(run: Run, id: string, input: Record<string, unknown>
     const current = run.members.find((m) => m.id === member);
     const added = update.added?.find((m) => m.id === member);
     if (!current && !added) throw new ApiError("Unknown Pokémon.", 404);
+    const egg = update.members?.find(m => m.id === member)?.values.egg ?? current?.details?.egg ?? added?.details?.egg;
+    if (egg) throw new ApiError("An unhatched egg can’t be recorded as a tracking loss.", 422);
     if (deathFor(run, member) || (current && run.boxes.some((b) => b.id === locationOf(current) && isDead(b))))
       throw new ApiError("This death has already been recorded.", 409);
     let box = run.boxes.find(isDead) ?? update.boxes?.find(isDead);

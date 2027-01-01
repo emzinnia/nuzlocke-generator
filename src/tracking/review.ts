@@ -60,12 +60,13 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown, bo
     const species = row.species!;
     const level = row.level;
     const buried = old && (fallen.has(locationOf(old)) || !!deathFor(run, member));
-    if (signal.reason) evidence.add(member);
+    const egg = row.details?.egg || (old?.details?.egg && !signal.hatched);
+    if (signal.reason && !egg) evidence.add(member);
     if (row.slot) {
-      party.push({ member, name, species, level, slot: row.slot, hp: signal.hp, maxHp: signal.maxHp, fallen: !!buried });
+      party.push({ member, name, species, level, slot: row.slot, hp: egg ? undefined : signal.hp, maxHp: egg ? undefined : signal.maxHp, fallen: !!buried });
       if (buried && !signal.reason) warnings.add(name + " is already recorded as dead. The game can’t revive them here.");
     }
-    if (buried) continue;
+    if (buried || egg) continue;
     if (old && old.level > level) warnings.add("Some levels went down. This may be an older save.");
     if (signal.reason) candidates.push({
       member, name, species, level, reason: signal.reason, confirmed: !!signal.confirmed, ...(signal.cause && { cause: signal.cause }),

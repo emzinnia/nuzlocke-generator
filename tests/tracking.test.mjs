@@ -7,7 +7,7 @@ import { inverse, reversed } from "../src/reverse.ts";
 import { decodeSave, encodeSave } from "../src/save.ts";
 import { readTrackedSave, reviewSave } from "../src/tracking/save.ts";
 import { trackCommand } from "../src/tracking/command.ts";
-import { gameFile, unovaSave } from "./gym-save.mjs";
+import { gameFile, goldEggSave, unovaSave } from "./gym-save.mjs";
 
 const file = (name) => new Uint8Array(gameFile(name));
 const read = async (name) => createRun((await openGameSave(file(name))).read().change);
@@ -26,6 +26,67 @@ test("save tracking reads real HP from the party across five generations, with n
     assert.equal(p.party[0].hp, hp);
     assert.deepEqual(p.candidates, []);
     assert.equal(p.hasChanges, false);
+  }
+});
+
+test("a 0 HP Gold egg and eggs in both PC banks stay out of losses until they hatch", async () => {
+  const bytes = goldEggSave({ boxed: true });
+  const save = await openGameSave(bytes);
+  const run = createRun(save.read().change);
+  const shells = run.members.filter(m => m.details.egg);
+  assert.equal(shells.length, 3);
+  const egg = shells.find(m => m.slot);
+  const checked = await readTrackedSave(run, bytes, { boxes: { 1: "Dead", 8: "Dead" } });
+  assert.equal(checked.party[4].member, egg.id);
+  assert.equal(checked.party[4].hp, undefined);
+  assert.equal(checked.party[4].maxHp, undefined);
+  assert.equal(checked.candidates.length, 13 + 14 - 2);
+  for (const { id } of shells) {
+    assert(!checked.candidates.some(c => c.member === id));
+    assert.throws(() => command(run, { ...checked.command, deaths: [{ member: id }] }), /unhatched egg/);
+  }
+  const hatch = await readTrackedSave(run, goldEggSave({ boxed: true, hatched: true, nickname: "FIN", hp: 17 }));
+  assert.equal(hatch.party[4].member, egg.id);
+  assert.equal(hatch.party[4].hp, 17);
+  assert.deepEqual(hatch.candidates, []);
+  assert.ok(hatch.changed.find(m => m.id === egg.id).changes.includes("hatched"));
+  const edit = command(run, hatch.command);
+  const after = changedRun(run, edit);
+  const m = after.members.find(m => m.id === egg.id);
+  assert.deepEqual([m.details.egg, m.name, m.species], [undefined, "FIN", "Magikarp"]);
+  assert.equal(reversed(after, inverse(run, after, edit)).members.find(m => m.id === egg.id).details.egg, "1");
+});
+
+test("the Gen II egg marker also applies to Silver and Crystal, including the active box", async () => {
+  for (const [game, party, active, end, checksum] of [
+    ["silver", 0x288a, 0x2d6c, 0x2d69, 0x2d69],
+    ["crystal", 0x2865, 0x2d10, 0x2b83, 0x2d0d],
+  ]) {
+    const bytes = gameFile(game === "silver" ? "gold" : game);
+    bytes[party + 1] = 0xfd;
+    bytes[active + 2] = 0xfd;
+    bytes.writeUInt16LE(bytes.subarray(0x2009, end).reduce((s, b) => s + b, 0) & 0xffff, checksum);
+    const save = await openGameSave(bytes, { game });
+    const { change, signals } = save.observe();
+    assert.equal(change.copy.members[0].details.egg, "1");
+    const box = signals.filter(s => s.box === 1);
+    assert.equal(box[0].egg, false);
+    assert.equal(box[1].egg, true);
+    const run = createRun(change);
+    const preview = await readTrackedSave(run, bytes, { boxes: { 1: "Dead" } });
+    assert.equal(preview.candidates.length, box.length - 1);
+  }
+});
+
+test("an actual Pokémon named EGG can faint and an egg with a different name cannot", async () => {
+  for (const [hatched, nickname] of [[false, "FIN"], [true, undefined]]) {
+    const bytes = goldEggSave({ hatched, nickname });
+    const run = createRun((await openGameSave(bytes)).read().change);
+    const mon = run.members.find(m => m.slot === 5);
+    assert.equal(mon.name, nickname ?? "EGG");
+    assert.equal(!!mon.details.egg, !hatched);
+    const preview = await readTrackedSave(run, bytes);
+    assert.deepEqual(preview.candidates.map(c => c.member), hatched ? [mon.id] : []);
   }
 });
 
