@@ -93,7 +93,9 @@ export type Scene = {
   party: Body[];
   opponents: Body[];
   coming: Coming[];
+  faintedLastTurn?: Partial<Record<Who, true>>;
 };
+export const retaliates = (scene: Scene, side: Who, id: string) => id === "retaliate" && !!scene.faintedLastTurn?.[side];
 // Something that happened. Without a Pokémon, it's about the field.
 export type Note = { side?: Who; mon?: number; text: string };
 export type Strike = {
@@ -279,6 +281,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   const memos: Record<Who, Memo[]> = { party: teams.party.map(memo), opponents: teams.opponents.map(memo) };
   // Who was last in each slot.
   const lately: Record<Who, number[]> = { party: [], opponents: [] };
+  // A second faint this turn mustn't erase last turn's boost in doubles.
+  let faints: Scene["faintedLastTurn"];
   let now = 0;
   let acted = 0;
 
@@ -329,10 +333,11 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   const byOwnHealth = ["eruption", "waterspout", "dragonenergy", "flail", "reversal", "endeavor", "finalgambit"];
   const byTheirHealth = ["wringout", "crushgrip", "hardpress", "superfang", "naturesmadness", "ruination", "guardianofalola", "endeavor"];
   function blowOf(from: Place, to: Place, name: string, options: { crit?: boolean; alone?: boolean; power?: number; hits?: number } = {}): Blow | null {
-    const { crit = false, alone = false, power = 1, hits } = options;
+    const { crit = false, alone = false, hits } = options;
     const i = scene.out[from.side][from.slot]!,
       j = scene.out[to.side][to.slot]!;
     const { id } = factsOf(name);
+    const power = retaliates(scene, from.side, id) ? 2 : (options.power ?? 1);
     const share = (b: Body, exact: boolean) => (exact ? b.hp : b.hp === b.max ? "f" : b.hp * 3 <= b.max ? "t" : b.hp * 2 <= b.max ? "h" : "");
     const mine = scene.field.party,
       theirs = scene.field.opponents;
@@ -507,6 +512,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   function settle(side: Who, i: number) {
     const b = body(side, i);
     if (b.hp <= 0) {
+      if (gen >= 5) (faints ??= {})[side] = true;
       b.hp = 0;
       const slot = slotOf(side, i);
       if (slot >= 0) scene.out[side][slot] = null;
@@ -1205,6 +1211,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       b.going = { move: name };
       b.rage ??= 0;
     }
+    if (retaliates(scene, side, id)) say("gets double power because a teammate fainted last turn", side, i);
     const doubled = fx.rolling.includes(id) ? (ongoing?.times ?? 0) + (b.marks?.DEFENSE_CURL ? 1 : 0) : id === "furycutter" ? Math.min(4, memory.run ?? 0) : 0;
     const power = id === "rage" && gen === 2 ? (b.rage ?? 0) + 1 : id === "furycutter" && gen > 4 ? Math.min(2 ** doubled, 160 / info.power) : 2 ** doubled;
 
@@ -2005,6 +2012,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     notes = [];
     const end = notes;
     if (!winner()) endTurn(turn);
+    if (faints) scene.faintedLastTurn = faints;
+    else if (scene.faintedLastTurn) delete scene.faintedLastTurn;
+    faints = undefined;
     fight.turns.push({ turn: n + 1, before, steps, end, after: copy() });
     fight.over = winner();
   }

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.224",
+    notes: [
+      "Turn by turn now doubles Retaliate’s power for the turn after a teammate faints. Watch for Lenora’s Watchog after her Herdier goes down.",
+    ],
+  },
+  {
     version: "2.0.0-beta.223",
     notes: [
       "When a Pokémon levels up mid-battle, melonDS can keep following its HP and show the new stats before the battle ends. Download a fresh reader for Gen V.",

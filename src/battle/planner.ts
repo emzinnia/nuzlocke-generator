@@ -8,7 +8,7 @@ import { itemOptions, memberOption, moveOption, picker, resultPicker } from "./p
 import { resultsOf, triStatuses, type Result } from "./results.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
-import { bench, choices, keyOf, placeOf, playFight, posed, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Scene, type Step, type TurnPlan } from "./fight.ts";
+import { bench, choices, keyOf, placeOf, playFight, posed, retaliates, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Scene, type Step, type TurnPlan } from "./fight.ts";
 import { keepPlans, keptPlans, planRoster, type KeptPlan } from "./kept-plans.ts";
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
@@ -231,7 +231,8 @@ export function planner() {
     const { rules } = mon(side, i);
     const damage = (name: string) => {
       const hits = asked.hits && moveID(asked.calls ?? asked.move ?? "") === moveID(name) ? asked.hits : undefined;
-      const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, { ...supported(scene.field, out, from, { side: foes, slot: aim }), hits });
+      const power = retaliates(scene, side, moveID(name)) ? 2 : undefined;
+      const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, { ...supported(scene.field, out, from, { side: foes, slot: aim }), hits, power });
       return hit ? range(hit) : "";
     };
     // Everything the game's AI might do here, and the one the plan goes with.

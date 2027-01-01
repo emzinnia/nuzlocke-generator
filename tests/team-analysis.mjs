@@ -1116,6 +1116,42 @@ test("Tri Attack's three outcomes are alternatives in the picker and saved plans
   assert.deepEqual(await add.locator("option:not([hidden])").allTextContents(), ["Paralyzed (6.7%)", "Burned (6.7%)"]);
 });
 
+test("Turn by turn explains Watchog’s boosted Retaliate and agrees with the browser API", async t => {
+  const p = await (await fixture(t)).page();
+  const ranges = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "white", guided: true });
+    api.command({ action: "add", species: "Herdier", level: 18, details: { "HP Stat": "55", "Def Stat": "29", move1: "Tackle" } });
+    const id = api.get().members[0].id;
+    const first = { party: { [id]: { move: "Tackle" } }, opponents: { 0: { move: null } } };
+    const reply = { party: { [id]: { move: null } }, opponents: { 1: { move: "Retaliate" } } };
+    const { fight } = await api.analysis({ step: "Lenora", conditions: { opponents: { 0: { hp: 1 } } },
+      fight: { turns: [first, reply, reply] } });
+    return fight.turns.slice(1).map(t => {
+      const { min, max } = t.steps.find(s => s.name === "Retaliate").strikes[0];
+      return [min, max];
+    });
+  });
+  assert.deepEqual(ranges, [[45, 54], [24, 28]]);
+  await synced(p);
+  await p.locator("#stop").selectOption("Lenora");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.locator(".corner").last().locator(".health input").press("Home");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  await panel.getByLabel("Turn 1: what Their Herdier does").selectOption("none");
+  await panel.getByRole("button", { name: "Add turn 2" }).click();
+  const move = panel.getByLabel("Turn 2: what Their Watchog does");
+  assert.match(await move.locator('option[value="m:Retaliate"]').textContent(), /81\.8–98\.1%/);
+  await move.selectOption("m:Retaliate");
+  const story = panel.locator(".plan-turn:not(.plan-leads) .plan-story").nth(1);
+  assert.match(await story.innerText(), /double power because a teammate fainted last turn/);
+  assert.match(await story.innerText(), /55 → 6 HP/);
+  await panel.getByRole("button", { name: "Add turn 3" }).click();
+  const next = panel.getByLabel("Turn 3: what Their Watchog does");
+  assert.match(await next.locator('option[value="m:Retaliate"]').textContent(), /43\.6–50\.9%/);
+});
+
 test("Growth follows Sun in both the Matchups controls and a planned turn", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

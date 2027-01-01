@@ -450,6 +450,28 @@ test("analysis and types skip eggs until they hatch, preserving explicit what-if
   assert.deepEqual((await client.analysis(run.id, { opponents })).party.map(m => m.species), ["Turtwig", "Riolu"]);
 });
 
+test("Lenora's Watchog gets one boosted Retaliate after Herdier falls, leaving the matchup unchanged", async t => {
+  const { client } = await fixture(t);
+  const created = await client.create({ game: "white", guided: true });
+  const { run } = await client.command(created.run, { action: "add", species: "Herdier", level: 18,
+    details: { "HP Stat": "55", "Def Stat": "29", move1: "Tackle" } });
+  const id = run.members[0].id;
+  const ret = { party: { [id]: { move: null } }, opponents: { 1: { move: "Retaliate" } } };
+  const first = { party: { [id]: { move: "Tackle" } }, opponents: { 0: { move: null } } };
+  const data = await client.analysis(run.id, {
+    step: "Lenora", conditions: { opponents: { 0: { hp: 1 } } },
+    fight: { turns: [first, ret, ret], tries: 200 },
+  });
+  const range = ({ min, max }) => [min, max];
+  assert.deepEqual(range(data.matchups[1].take.find(m => m.name === "Retaliate").damage), [24, 28]);
+  const replies = data.fight.turns.slice(1).map(t => t.steps.find(s => s.name === "Retaliate"));
+  assert.deepEqual(replies.map(s => range(s.strikes[0])), [[45, 54], [24, 28]]);
+  assert.deepEqual(data.fight.turns[1].before.faintedLastTurn, { opponents: true });
+  assert.equal(data.fight.turns[2].before.faintedLastTurn, undefined);
+  assert.equal(data.fight.odds.tries, 200);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("Will's party matches all five HeartGold battle records in game order", async t => {
   const { client } = await fixture(t);
   for (const game of ["heartgold", "soulsilver"]) {

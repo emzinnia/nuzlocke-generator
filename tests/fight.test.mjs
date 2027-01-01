@@ -33,6 +33,33 @@ test("a turn can override the matchup count without changing the next attack or 
   assert.equal(miss.turns[0].steps.find((s) => s.side === "party").hits, undefined);
 });
 
+test("Retaliate looks back just one turn on its own side, even with consecutive faints in doubles", () => {
+  const ret = mon("black", "Watchog", "Retaliate", {}, { level: 25 });
+  const fast = mon("black", "Garchomp", ["Dragon Claw", "Retaliate"], {}, { level: 100 });
+  const ally = mon("black", "Patrat", "Splash", {}, { level: 1 });
+  const other = mon("black", "Snorlax", "Splash", {}, { level: 100 });
+  const turns = ["0", "2", null, null].map(target => ({
+    party: { 0: wait, 1: { move: "Retaliate", target: "0" }, 2: wait },
+    opponents: { 0: target ? { move: "Dragon Claw", target } : wait, 1: wait },
+  }));
+  const fight = play([ally, ret, ally], [fast, other], turns, { field: { double: true } });
+  const range = ({ min, max }) => [min, max];
+  const normal = range(hitRange(ret, fast, "Retaliate"));
+  const boosted = range(hitRange(ret, fast, "Retaliate", { power: 2 }));
+  assert.ok(boosted[0] > normal[1]);
+  assert.deepEqual(fight.turns.map(t => range(t.steps.find(s => s.name === "Retaliate").strikes[0])), [normal, boosted, boosted, normal]);
+  const answer = play(fast, [ally, other], [mine({ move: "Dragon Claw" }), mine({ move: "Retaliate" })]);
+  assert.deepEqual(range(answer.turns[1].steps.find(s => s.name === "Retaliate").strikes[0]), range(hitRange(fast, other, "Retaliate")));
+});
+
+test("Strongest accounts for Retaliate after a recoil KO when picking the next attack", () => {
+  const lead = mon("black", "Herdier", "Take Down", {}, { hp: 1 });
+  const next = mon("black", "Watchog", ["Body Slam", "Retaliate"], {}, { level: 30 });
+  const waitForIt = { party: { 0: wait } };
+  const fight = play(mon("black", "Snorlax"), [lead, next], [waitForIt, waitForIt, waitForIt]);
+  assert.deepEqual(fight.turns.map(t => t.steps.find(s => s.side === "opponents").name), ["Take Down", "Retaliate", "Body Slam"]);
+});
+
 test("a Focus Sash saves the target from one strike but a second can KO", () => {
   const move = "Population Bomb";
   const a = mon("scarlet", "Maushold", move);
