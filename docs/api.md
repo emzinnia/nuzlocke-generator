@@ -1089,7 +1089,8 @@ if (response.ok) {
 The reader accepts only paired `GET /v1/party` requests and CORS preflights from the issuing origin, at the exact loopback host and port. Wrong credentials, origin, host, method or path return 403. A 503 response carries `{ waiting }` with `"emulator"`, `"game"` or `"party"`. A 200 response is a local packet for `await t.readMelonDS(packet)`.
 
 - Required fields are `game` (run game ID), `count` (1–6), `trainerId` (0–65535), `badges` (8-bit flag mask, 16 bits for Johto), `time` (`H:MM:SS`) and `data` (hex party records, 472 characters each for Gen IV, 440 for Gen V).
-- Optional `battle` supplies the matching battle party as Gen IV hex or a Gen V array of `{ pid, level, hp, maxHp }` in field slot order. Only HP comes from these records. A field reading can miss a faint. The reader does not report PC contents or infer a cause.
+- Optional `battle` supplies the matching battle party as Gen IV hex or a Gen V array of `{ pid, level, hp, maxHp, record? }` in field slot order. In Gen V, `record` is a 440-character hex party record when the battle copy differs. Earlier readers can omit it when level and maximum HP still match.
+- Battle HP follows a level increase only when a complete matching record verifies the new level and stats. Field moves and held items remain until the game writes them back. A field reading can miss a faint. The reader does not report PC contents or infer a cause.
 - Gen IV packets can also carry `repeat` or `battleRepeat`, a second hex reading of `data` or `battle` respectively. The decoder accepts a second copy only for a matching slot header and validates each whole record. Omit both in Gen V.
 - The result is `{ frame, player, run, label }`. The player is the five-digit public trainer ID and `run` is the game ID. Unsupported games, ports, corrupt records and inconsistent fields fail with 400 or 422. A game or trainer mismatch fails with 409. If the source changes, reconnect explicitly.
 

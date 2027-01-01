@@ -41,6 +41,20 @@ function decode(data: unknown, count: number, game: DSGame, repeat?: unknown) {
   });
 }
 
+type Row = ReturnType<typeof decode>[number];
+
+// A level can rise before the field party is written back. Preserve the
+// field moves and held item until the end of the battle.
+function followLevel(field: Row, raised: Row) {
+  const { mon, maxHp, pid } = raised;
+  stable(pid === field.pid && mon.species === field.mon.species && !mon.egg && !field.mon.egg);
+  stable(isLevel(mon.level) && isLevel(field.mon.level) && mon.level > field.mon.level && maxHp >= field.maxHp);
+  const { stats, evs, exp } = mon.extraData as Record<string, unknown>;
+  field.mon.level = mon.level;
+  field.mon.extraData = { ...field.mon.extraData as object, stats, evs, exp };
+  field.maxHp = maxHp;
+}
+
 export function decodeMelonDS(input: unknown) {
   object(input, ["game", "count", "data", "trainerId", "badges", "time", "battle", "repeat", "battleRepeat"]);
   const { count, data, trainerId, badges, time, battle, repeat, battleRepeat } = input;
@@ -60,15 +74,20 @@ export function decodeMelonDS(input: unknown) {
         const field = rows[i];
         stable(pid === field.pid && mon.species === field.mon.species && mon.egg === field.mon.egg);
         if (mon.egg) return;
-        // Keep stats and moves from the permanent party. Only HP is live in a fight.
+        if (Number(mon.level) > Number(field.mon.level)) followLevel(field, copy[i]);
         if (maxHp === field.maxHp && mon.level === field.mon.level) field.hp = hp;
       });
     } else {
       stable(Array.isArray(battle) && battle.length === count);
       rows.forEach((field, i) => {
         const live = battle[i];
-        object(live, ["pid", "hp", "maxHp", "level"]);
+        object(live, ["pid", "hp", "maxHp", "level", "record"]);
         stable(live.pid === field.pid);
+        if (live.record !== undefined) {
+          const [copy] = decode(live.record, 1, game);
+          stable(copy.pid === field.pid && copy.mon.species === field.mon.species && copy.mon.egg === field.mon.egg);
+          if (!field.mon.egg && live.level !== field.mon.level) followLevel(field, copy);
+        }
         if (field.mon.egg) return;
         stable(live.maxHp === field.maxHp && live.level === field.mon.level && number(live.hp, field.maxHp));
         field.hp = live.hp;

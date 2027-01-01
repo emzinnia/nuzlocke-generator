@@ -7,6 +7,7 @@ import { readMelonDS, supportsMelonDS } from "../src/tracking/melonds.ts";
 import { linkOptions } from "../src/tracking/connection.ts";
 import { validateFrame } from "../src/tracking/frame.ts";
 import { dsGames, memory, stub, unovaBattle } from "./melonds-fixture.mjs";
+import { gameFile } from "./gym-save.mjs";
 
 test("the nine English DS layouts share the save reader and preserve sparse badge flags", async () => {
   for (const game of dsGames) {
@@ -107,6 +108,49 @@ test("Gen V checks the running play timer against the trainer record before trus
     assert.equal((await readParty(read)).time, "42:03:07");
     ram[timer + 4] ^= 1;
     assert.equal((await readParty(read)).time, saved);
+  }
+});
+
+test("a level-up during a fight needs a matching party record before the field updates", async () => {
+  // The existing fixture saves each have the same individual at two different
+  // levels in their backup slots. Use real records without patching stats.
+  for (const [game, low, high, species] of [
+    ["black-2", 0x26000 + 0x18e08 + 3 * 220, 0x18e08 + 3 * 220, "Watchog"],
+    ["heartgold", 0x98 + 4 * 236, 0x40000 + 0x98 + 2 * 236, "Gyarados"],
+  ]) {
+    const m = await memory(game);
+    const { read, party, stride, ram } = m;
+    const input = gameFile(game);
+    ram.writeUInt32LE(1, party - 4);
+    const field = async offset => {
+      input.copy(ram, party, offset, offset + stride);
+      return (await readMelonDS({ game }, await readParty(read))).frame.party[0];
+    };
+    const raised = await field(high);
+    const old = await field(low);
+    assert.equal(raised.species, species);
+    assert.equal(old.key, raised.key);
+    assert.ok(raised.level > old.level && raised.maxHp > old.maxHp);
+    const packet = await readParty(read);
+    if (game === "black-2") {
+      const at = unovaBattle(m, game).add(0, { ...raised, hp: 0 });
+      const slot = ram.readUInt32LE(at) - 0x02000000;
+      await assert.rejects(readMelonDS({ game }, await readParty(read)), e => e.status === 422);
+      input.copy(ram, slot, high, high + stride);
+      Object.assign(packet, await readParty(read));
+      assert.equal(packet.battle[0].record.length, 440);
+      for (const record of ["", packet.data, input.subarray(0x18e08, 0x18e08 + stride).toString("hex")]) {
+        const invalid = structuredClone(packet);
+        invalid.battle[0].record = record;
+        await assert.rejects(readMelonDS({ game }, invalid), e => e.status === 422);
+      }
+    } else packet.battle = input.subarray(high, high + stride).toString("hex");
+    const mon = (await readMelonDS({ game }, packet)).frame.party[0];
+    assert.equal(mon.hp, game === "black-2" ? 0 : raised.hp);
+    assert.equal(mon.maxHp, raised.maxHp);
+    assert.equal(mon.level, raised.level);
+    assert.equal(mon.summary["Atk Stat"], raised.summary["Atk Stat"]);
+    assert.deepEqual(mon.moves, old.moves);
   }
 });
 

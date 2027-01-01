@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.223",
+    notes: [
+      "When a Pokémon levels up mid-battle, melonDS can keep following its HP and show the new stats before the battle ends. Download a fresh reader for Gen V.",
+    ],
+  },
+  {
     version: "2.0.0-beta.222",
     notes: [
       "The melonDS reader now follows battle HP when a Gen V trainer battle reorders your party after a switch. Download the reader again to get this fix.",

@@ -137,6 +137,7 @@ async function battleParty(read, code, header, party, count) {
   if (team.readUInt32LE() !== main || team[0x1c] !== count) return;
   const own = team.readUInt32LE(0x74);
   if (!pointer(own) || !(await read(own, 8)).equals(header)) return;
+  const { bytes: source } = await records(read, own + 8, count, 220);
   const hp = [];
   const seen = new Set();
   for (let i = 0; i < count; i++) {
@@ -150,9 +151,14 @@ async function battleParty(read, code, header, party, count) {
     const offset = slot - (own + 8);
     if (index >= count || hp[index] || offset < 0 || offset >= count * 220 || offset % 220 || seen.has(slot)) return;
     seen.add(slot);
-    const pid = (await read(slot, 4)).readUInt32LE();
+    const record = source.subarray(offset, offset + 220);
+    const pid = record.readUInt32LE();
     if (pid !== party.readUInt32LE(index * 220)) return;
-    hp[index] = { pid, level: core[0x18], maxHp: core.readUInt16LE(0xe), hp: core.readUInt16LE(0x10) };
+    const changed = !record.equals(party.subarray(index * 220, (index + 1) * 220));
+    hp[index] = {
+      pid, level: core[0x18], maxHp: core.readUInt16LE(0xe), hp: core.readUInt16LE(0x10),
+      ...(changed && { record: record.toString("hex") }),
+    };
   }
   return { battle: hp };
 }
