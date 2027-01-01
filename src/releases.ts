@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.227",
+    notes: [
+      "Use tracked HP in Battle analysis to start matchups and turn plans with your party’s actual health. Copy a reviewed reading when you want it. Further hits and healing in the game leave the forecast alone.",
+    ],
+  },
+  {
     version: "2.0.0-beta.226",
     notes: [
       "From Gen II, trials check each strike of a multi-hit move for a critical hit. Gen V and VI also count the extra damage on later critical strikes. Choose All hits critical to force every strike to crit.",

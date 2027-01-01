@@ -3,6 +3,7 @@ import { type AreaTrainer, trainersAt } from "../area-trainers.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { displayMember } from "../game-schema.ts";
 import type { analysisPanel } from "./analysis.ts";
+import type { Tracker } from "../tracking/controller.ts";
 import type { Details } from "../profile.ts";
 import {
   withWinningTeam,
@@ -78,6 +79,7 @@ export function journeyGuide(
   linked: (member: Run["members"][number]) => { name: string; owner: string; species: string; details?: Details } | undefined,
   // What that partner has in an area, for one still open here.
   area: (step: string) => ReturnType<SoulLinks["area"]>,
+  tracker: () => Tracker | undefined,
 ) {
   const root = get("guide");
   const stop = get<HTMLSelectElement>("stop");
@@ -96,7 +98,7 @@ export function journeyGuide(
     const { id, gameVersion } = run;
     const [{ analysisPanel }] = await Promise.all([import("./analysis.ts"), calculator()]);
     if (id !== run.id || gameVersion !== run.gameVersion || run.deleted || panel.open) return;
-    compare ??= analysisPanel(panel, (at) => trainerSprite(run.game, at));
+    compare ??= analysisPanel(panel, (at) => trainerSprite(run.game, at), tracker());
     const { steps, fights, bosses } = journey;
     const upcoming = steps.slice(steps.indexOf(step)).find((s) => fights[s] && !done.has(s));
     compare.show(run, fights[step] ? step : (upcoming ?? bosses.at(-1) ?? Object.keys(fights)[0] ?? ""), starter, preview);

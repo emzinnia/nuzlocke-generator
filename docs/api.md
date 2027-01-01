@@ -907,6 +907,24 @@ t.disconnect();
 - `t.configure({ automatic?, deaths? })` sets tab preferences. Automatic progress defaults on after the first review. Warnings or potential losses hold the whole update for review. Use `deaths: "manual"` to keep logging losses yourself or `"review"` (default) to see suggestions. `await t.refresh(boxes?, remember = false)` recomputes the current review, optionally changing box choices. Passing true remembers the supplied choices for this trainer on this device.
 - `t.apply(id, deaths = [])` takes the current review ID and only accepts listed candidates. Unchecked suggestions stay dismissed for this connection until the evidence clears. `t.skip(id)` skips this snapshot. `await t.check()` requests an immediate read of a watched file. Reading waits during a review or pause. `t.pause(boolean = true)` and `t.disconnect()` control the session. These operations return the new state. Applying an edit also returns its `id`. Guest connections are rejected with 403. Missing or stale reviews and file permission failures return 409.
 
+### Copy tracked HP into a forecast
+
+The **Use tracked HP** button takes a snapshot from the local connection. Call `tracking.analysisHP()` after accepting a save or live review. It returns `undefined` with no source or battlers, `{ reason }` if copying is unavailable, or a detached `{ conditions: { party } }` for battle analysis. You can reuse a snapshot without reconnecting or changing the run.
+
+```js
+const editor = window.nuzlocke.v1;
+const snapshot = editor.tracking.analysisHP();
+if (snapshot?.conditions) {
+  const input = { ...snapshot, step: "Lenora", fight: { turns: [{}] } };
+  const forecast = await editor.analysis(input);
+  console.table(forecast.fight.turns[0].before.party);
+  // A synced client can reuse the same values over POST /runs/:id/analysis.
+  // await api.analysis(editor.get().id, input);
+}
+```
+
+Each `conditions.party[memberId].hp` is the percentage `100 * currentHp / maxHp`, including fractions. Keep that precision to preserve, for example, 1 HP out of 305. The browser checks the entire non-egg party against the reviewed reading. A paused, offline, skipped, unmatched or pending reading, a missing max HP stat, a 0 HP party member or a conflicting edit prevents copying. The editor also checks the levels and maximum HP being tried. The snapshot covers health only. New samples leave existing forecasts alone. Closing the dialog ends the temporary override. The browser keeps current HP out of run data.
+
 ### Custom party layouts
 
 `GET /catalog` includes `partyLayouts` with the format, schema, size limits and a synthetic example. Get the dependency-free ES module with `GET /layout-reader.js` or `await api.layoutReader()`. Save the reviewed module as `layout-reader.mjs` and run it on the device with the file. The server accepts no binary layout uploads. See the [complete schema and worked example](party-layouts.md).

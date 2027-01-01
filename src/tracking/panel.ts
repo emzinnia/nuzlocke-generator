@@ -320,10 +320,10 @@ export function trackingPanel(tracker: Tracker) {
           ? (s.live.preset ? "Party only" : "Custom layout") + " · Review progress · " + (s.options.deaths === "manual" ? mode.manual : mode.review)
           : (s.options.automatic ? "Automatic progress" : "Review progress") + " · " + mode[s.options.deaths]));
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
-        if (reading && !s.paused) actions.append(button("Review party", () => api.refresh()));
       } else if (s.layout) {
         body.append(element("p", "tracking-help", "Use the same layout to review another sample. Disconnect to edit or change layouts."));
       } else body.append(settings(s));
+      if (reading && !s.paused && !s.busy) actions.append(button("Review party", () => api.refresh()));
       if (s.watching) {
         actions.append(button(s.paused ? "Resume" : "Pause", () => api.pause(!s.paused)));
         if (!s.paused) {

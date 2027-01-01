@@ -82,8 +82,18 @@ test("download the private melonDS reader and review one in-battle faint from a 
   const battle = unovaBattle(layout);
   const at = frame.party.map((mon, i) => battle.add(i, mon));
   battle.swapLeads();
+  layout.ram.writeUInt16LE(1, at[0] + 16);
+  await p.waitForFunction(() => window.nuzlocke.v1.tracking.state().party[0].hp === 1);
+  const before = await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    const snapshot = a.tracking.analysisHP();
+    const plan = await a.analysis({ ...snapshot, step: "Lenora", fight: { turns: [{}] } });
+    return [snapshot?.reason, plan.fight.turns[0].before.party[0].hp];
+  });
+  assert.deepEqual(before, [undefined, 1]);
   layout.ram.writeUInt16LE(0, at[0] + 16);
-  await d.getByText(/Fainted · 305 → 0 HP/).waitFor();
+  await d.getByText(/Fainted · 1 → 0 HP/).waitFor();
+  assert.ok(await p.evaluate(() => window.nuzlocke.v1.tracking.analysisHP().reason));
   await d.getByText(/Battle HP/).waitFor();
   assert.ok(await d.evaluate(el => el.scrollWidth <= el.clientWidth));
   await d.locator(".tracking-loss input[type=checkbox]").check();

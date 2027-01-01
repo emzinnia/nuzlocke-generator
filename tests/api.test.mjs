@@ -2213,6 +2213,25 @@ test("team screen text and reviewed rows preview one reversible, retryable chang
   assert.deepEqual(restored.journal, run.journal);
 });
 
+test("a tracked HP percentage starts the turn at the exact HP, including below one percent", async t => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "white", guided: true });
+  const frame = { party: [
+    { key: "lead", species: "Pignite", level: 17, hp: 59, maxHp: 61, summary: { "HP Stat": "61" } },
+    { key: "hurt", species: "Samurott", level: 90, hp: 1, maxHp: 305, summary: { "HP Stat": "305" } },
+  ] };
+  const read = await client.readLive(run.id, { frame });
+  const { run: saved } = await client.command(run, read.command);
+  const party = Object.fromEntries(read.party.map(p => [p.member, { hp: p.hp * 100 / p.maxHp }]));
+  const input = { step: "Lenora", fight: { turns: [{}] } };
+  const start = forecast => forecast.fight.turns[0].before.party.map(m => m.hp);
+  assert.deepEqual(start(await client.analysis(run.id, { ...input, conditions: { party } })), [59, 1]);
+  assert.deepEqual(start(await client.analysis(run.id, input)), [61, 305]);
+  party[read.party[0].member].hp = 0;
+  await assert.rejects(client.analysis(run.id, { ...input, conditions: { party } }), { status: 422 });
+  assert.deepEqual(await client.get(run.id), saved);
+});
+
 test("DS frames preserve Analysis stats and egg slots without claiming a transferred catch", async t => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "pearl", guided: true });

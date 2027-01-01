@@ -9,7 +9,8 @@ import { inSun, signed, staged, stagesOf, type Stages } from "../battle/stages.t
 import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
 import { games, hackOf, gameName } from "../games.ts";
-import { hitRange, koChance, moveInfo, multiplier, opponentTeam, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
+import { hitRange, koChance, moveInfo, multiplier, opponentTeam, standing, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
+import type { Tracker } from "../tracking/controller.ts";
 import { defaultVariant, isGuided, journeyFor, usesLinkedStarter, variants } from "../journey.ts";
 import { moveChoices, moveID } from "../move-catalog.ts";
 import { fieldSprite, typeSymbol } from "../profile-sprites.ts";
@@ -88,6 +89,7 @@ function tidy<T extends object>(value: T): T {
 export function analysisPanel(
   dialog: HTMLDialogElement,
   trainerSprite: (step: string) => HTMLImageElement | undefined,
+  tracker?: Tracker,
 ) {
   const opponent = dialog.querySelector<HTMLSelectElement>("#analysis-opponent")!;
   const starter = dialog.querySelector<HTMLSelectElement>("#analysis-starter")!;
@@ -101,6 +103,10 @@ export function analysisPanel(
   let basis: Record<Who, Combatant[]> = { party: [], opponents: [] };
   let field: FieldState = {};
   let tweaks: Record<Who, Record<string, Tweak>> = { party: {}, opponents: {} };
+  // Copy only on request. Later readings never move the sliders under the
+  // player, and closing the dialog restores their previous manual settings.
+  let copied: Record<string, { hp: number }> = {};
+  let copiedTeam = "";
   // The other one out on each side of a double battle, and what each Pokémon does this turn. Both
   // go by key, so they stay with a Pokémon as others swap in and out.
   let partner: Record<Who, string> = { party: "", opponents: "" };
@@ -157,7 +163,10 @@ export function analysisPanel(
     if (dialog.open) render();
   });
   dialog.querySelector<HTMLButtonElement>("#close-analysis")!.onclick = () => dialog.close();
-  dialog.addEventListener("close", () => plans.stop());
+  dialog.addEventListener("close", () => {
+    copied = {};
+    plans.stop();
+  });
   dialog.addEventListener("click", (e) => {
     if (e.target !== dialog) return;
     const r = dialog.getBoundingClientRect();
@@ -244,7 +253,35 @@ export function analysisPanel(
   }
   fieldPanel.append(...Object.values(fieldChips));
   const bar = el("div", "", "field-bar");
-  bar.append(fold, active);
+  const useHP = el("button", "Use tracked HP", "tracked-hp");
+  useHP.type = "button";
+  const hpNote = el("small");
+  hpNote.role = "status";
+  const teamKey = () => JSON.stringify(party.map(m => [m.id, m.level, m.stats[0].value]));
+  function paintHP() {
+    const data = tracker?.api.analysisHP();
+    const count = Object.keys(copied).length;
+    const changed = data && party.some((m, i) => m.level !== basis.party[i].level ||
+      Number(m.stats[0].value) !== Number(run.members.find(p => p.id === m.id)?.details?.["HP Stat"]));
+    const conditions = !changed && data?.conditions;
+    useHP.hidden = !data;
+    useHP.disabled = !conditions;
+    const message = data?.reason ?? (data && changed ? "Restore party levels and max HP to copy." : "");
+    const newer = conditions && Object.entries(copied).some(([id, value]) => conditions.party[id]?.hp !== value.hp);
+    const text = [count ? "HP snapshot · " + count + " Pokémon" : "", newer ? "New HP available" : message].filter(Boolean).join(" · ");
+    if (hpNote.textContent !== text) hpNote.textContent = text;
+    hpNote.hidden = !text;
+    return conditions;
+  }
+  useHP.onclick = () => {
+    const conditions = paintHP();
+    if (!conditions) return;
+    copied = conditions.party;
+    copiedTeam = teamKey();
+    render();
+  };
+  tracker?.updates.addEventListener("change", () => { if (dialog.open) paintHP(); });
+  bar.append(fold, active, useHP, hpNote);
   conditions.append(bar, fieldPanel);
   const turn = el("section", "", "turn");
   const corners = el("div", "", "corners");
@@ -346,7 +383,10 @@ export function analysisPanel(
     const healthLabel = labeled("HP", health, "health");
     const healthText = el("output");
     healthLabel.append(healthText);
-    health.oninput = () => change(who, (t) => ({ ...t, hp: health.valueAsNumber === 100 ? undefined : health.valueAsNumber }));
+    health.oninput = () => {
+      if (who === "party") delete copied[selected];
+      change(who, (t) => ({ ...t, hp: health.valueAsNumber === 100 ? undefined : health.valueAsNumber }));
+    };
     const text = (name: "item" | "ability", label: string) => {
       const input = el("input");
       input.name = name;
@@ -572,11 +612,13 @@ export function analysisPanel(
         down.disabled = n <= -6;
         up.disabled = n >= 6;
       }
-      set(health, String(tweak.hp ?? 100));
+      const hp = self.standing?.hp ?? 100;
+      set(health, String(hp));
       const full = Number(self.stats[0].value) || 0;
-      healthText.textContent = `${Math.max(1, Math.round((full * (tweak.hp ?? 100)) / 100))}/${full}`;
-      health.style.setProperty("--fill", (tweak.hp ?? 100) + "%");
-      healthLabel.dataset.changed = String(tweak.hp !== undefined);
+      healthText.textContent = `${Math.max(1, Math.round((full * hp) / 100))}/${full}`;
+      health.ariaValueText = healthText.textContent + " HP";
+      health.style.setProperty("--fill", hp + "%");
+      healthLabel.dataset.changed = String(hp !== 100);
       for (const [name, { holder, input, image }, on] of [["item", item, can.items], ["ability", ability, can.abilities]] as const) {
         holder.hidden = !on;
         const value = self.details?.[name] ?? "";
@@ -772,14 +814,16 @@ export function analysisPanel(
     fold.ariaExpanded = String(unfolded);
     const reset = el("button", "Reset", "reset");
     reset.type = "button";
-    reset.disabled = JSON.stringify(field) === JSON.stringify(usual()) && ![tweaks, orders].some((o) => Object.keys(o.party).length || Object.keys(o.opponents).length);
+    reset.disabled = !Object.keys(copied).length && JSON.stringify(field) === JSON.stringify(usual()) && ![tweaks, orders].some((o) => Object.keys(o.party).length || Object.keys(o.opponents).length);
     reset.onclick = () => {
+      copied = {};
       field = usual();
       tweaks = { party: {}, opponents: {} };
       orders = { party: {}, opponents: {} };
       render();
     };
     keepFocus(active, unfolded ? [reset] : [...on, reset]);
+    paintHP();
   }
   // Everyone out, what each one does, and what it adds up to.
   function paintTurn() {
@@ -958,6 +1002,10 @@ export function analysisPanel(
     const enemy = (changes?: Record<string, Tweak>) =>
       guided ? opponentTeam(step, known ? fixedStarter! : starter.value, run, changes) : scout.team(changes);
     party = allies(run, scout.rules, tweaks.party);
+    if (Object.keys(copied).length) {
+      if (copiedTeam !== teamKey()) copied = {};
+      else party = party.map(m => copied[m.id] ? { ...standing(m, { ...m.standing, ...copied[m.id] }), id: m.id } : m);
+    }
     foes = enemy(tweaks.opponents);
     basis = { party: allies(run, scout.rules), opponents: enemy() };
     if (target >= foes.length) target = 0;

@@ -30,6 +30,38 @@ async function prepare(p) {
   return run;
 }
 
+test("a skipped save must be reviewed again before copying HP, and a faint never becomes 1 HP", async t => {
+  const p = await (await fixture(t)).page();
+  await prepare(p);
+  const before = await p.evaluate(() => window.nuzlocke.v1.get());
+  await p.click("#game-tab");
+  await p.click("#connect-game");
+  const panel = p.locator("#tracking");
+  const button = name => panel.getByRole("button", { name, exact: true });
+  const snapshot = () => p.evaluate(() => window.nuzlocke.v1.tracking.analysisHP());
+  await p.evaluate(async () => {
+    const t = window.nuzlocke.v1.tracking;
+    await window.writeSave(11);
+    await t.connect(new Uint8Array(await (await window.handle.getFile()).arrayBuffer()));
+  });
+  await button("Skip").click();
+  assert.match((await snapshot()).reason, /Review/);
+  await button("Review party").click();
+  await button("Done").click();
+  const id = before.members.find(m => m.slot === 1).id;
+  const { party } = (await snapshot()).conditions;
+  assert.equal(party[id].hp, 1100 / 24);
+  assert.equal(Object.keys(party).length, 6);
+  await p.evaluate(async () => {
+    await window.writeSave(0);
+    await window.nuzlocke.v1.tracking.connect(new Uint8Array(await (await window.handle.getFile()).arrayBuffer()));
+  });
+  assert.match((await snapshot()).reason, /Review/);
+  await button("Keep alive").click();
+  assert.match((await snapshot()).reason, /0 HP/);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get()), before);
+});
+
 test("PC box loss matches can be split or reset without touching the cartridge run", async (t) => {
   const p = await (await fixture(t)).page();
   const r = await prepare(p);

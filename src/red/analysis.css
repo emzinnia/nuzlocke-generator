@@ -365,9 +365,13 @@
 .condition[aria-pressed="true"] i {
   background: var(--type);
 }
-.conditions .reset {
+.conditions .reset, .field-bar .tracked-hp {
   height: 28px;
   font-size: 12px;
+}
+.field-bar .tracked-hp:enabled {
+  color: var(--good);
+  font-weight: 600;
 }
 .conditions .reset:disabled {
   display: none;

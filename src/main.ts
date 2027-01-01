@@ -16,7 +16,7 @@ import { streamPanel } from "./stream-panel.ts";
 import { streamWindow } from "./stream-window.ts";
 import { eventPanel } from "./tracking/event-panel.ts";
 import { gameProfiles } from "./game-profiles/panel.ts";
-import { gameTracker } from "./tracking/controller.ts";
+import { gameTracker, type Tracker } from "./tracking/controller.ts";
 import { trackingPanel } from "./tracking/panel.ts";
 import { editorApi } from "./editor-api.ts";
 import { editHistory } from "./edit-history.ts";
@@ -150,12 +150,13 @@ pokemonSuggestions(fields, () => ({
 const roster = rosterController(() => client, selectMember);
 const { picker } = roster;
 const editor = gamePanel(() => client);
+let tracker: Tracker | undefined;
 const showGuide = journeyGuide(() => client, selectMember, (member) => {
   const other = links.current;
   const partner = links.of(view.run, member);
   if (!other || !partner || fallen(other.run, partner)) return;
   return { ...partner, owner: other.name };
-}, (step) => links.area(view.run, step));
+}, (step) => links.area(view.run, step), () => tracker);
 const showAdd = addPokemon(
   () => view.run,
   () => view.run.members[selected],
@@ -543,7 +544,7 @@ session(
       () => (view?.run.deleted ? undefined : view?.run.id),
     );
     if (view) display(view);
-    const tracker = gameTracker(() => view, client, changes, !!secret);
+    tracker = gameTracker(() => view, client, changes, !!secret);
     const capture = hosted && !secret ? streamWindow(() => view, changes) : undefined;
     if (!secret) trackingPanel(tracker);
     window.nuzlocke = {

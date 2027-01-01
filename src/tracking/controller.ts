@@ -5,6 +5,7 @@ import { gameSaveBoxes } from "../game-save-boxes.ts";
 import { deathFor, locationOf } from "../run.ts";
 import type { Client, View } from "../sync.ts";
 import { trackingBase } from "../update.ts";
+import { partyMembers } from "../utils/pokemon.ts";
 import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { preset, readMGBA, supportsMGBA } from "./mgba.ts";
@@ -33,7 +34,7 @@ type Source = {
   run: string; game: string; version: string; handle?: FileSource; file: string;
   bytes?: Uint8Array; writing?: Uint8Array; save?: GameSave; reading?: Reading;
   boxes: Record<number, Place>; links: Links; ignored: Set<string>;
-  lastBase?: string; lastRead?: number; applied: number;
+  lastBase?: string; lastRead?: number; hpBase?: string; applied: number;
   losses: Map<string, { entry: string; active: boolean }>;
 };
 const equal = (a: Uint8Array, b?: Uint8Array) => b && a.length === b.length && !a.some((x, i) => x !== b[i]);
@@ -90,6 +91,35 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   function compatible(s: Source) {
     const run = current()?.run;
     return run && !run.deleted && run.id === s.run && run.game === s.game && run.gameVersion === s.version;
+  }
+  // A one-time forecast starts with the whole reviewed party. Silently
+  // defaulting a missing or fainted member to full HP can change a switch.
+  function analysisHP() {
+    const s = source;
+    if (!s || !compatible(s) || guest) return;
+    const { run, conflict } = view();
+    const live = s.live;
+    if (paused) return { reason: "Resume tracking to copy HP." };
+    if (error || live?.network || live?.resumed || live?.active?.offline || !s.reading)
+      return { reason: "Waiting for a game reading." };
+    if (pending || live?.queued.length || conflict || !s.hpBase || s.hpBase !== trackingBase(run))
+      return { reason: "Review the party in Connect game first." };
+    const { party, identities } = s.reading.preview;
+    if (identities.some(m => m.slot && m.check)) return { reason: "Check the party matches in Connect game." };
+    const members = partyMembers(run.members).filter(m => !m.details?.egg);
+    if (!members.length) return;
+    const health: Record<string, { hp: number }> = {};
+    for (const m of members) {
+      const row = party.find(p => p.member === m.id);
+      if (!row || row.fallen || row.species !== m.species || row.level !== m.level)
+        return { reason: "The tracked party doesn’t match this run." };
+      const { hp, maxHp } = row;
+      if (hp === 0) return { reason: "A party member has 0 HP. Check the party first." };
+      if (!hp || !maxHp || maxHp !== Number(m.details?.["HP Stat"]))
+        return { reason: "The game and run need matching HP stats." };
+      health[m.id] = { hp: hp * 100 / maxHp };
+    }
+    return { conditions: { party: health } };
   }
   changes.addEventListener("change", () => {
     if (!source) return;
@@ -148,6 +178,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       for (const m of preview.party) if (deaths.some((loss) => loss.member === m.member)) m.fallen = true;
     }
     s.lastBase = trackingBase(view().run);
+    s.hpBase = s.lastBase;
+    if (s.live) s.live.skipped = undefined;
     s.links = links;
     pending = undefined;
     error = "";
@@ -162,6 +194,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     preview.candidates = options.deaths === "manual" ? [] : preview.candidates.filter((c) => !s.ignored.has(c.member));
     s.reading = reading;
     if (!force && !preview.hasChanges && !preview.candidates.length && !preview.identities.some((r) => r.check)) {
+      s.hpBase = preview.command.base;
       s.links = reading.links;
       return;
     }
@@ -469,7 +502,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   return {
     current, updates, reading: () => source?.reading,
     api: {
-      state, connect, configure, startLive, push,
+      state, connect, configure, startLive, push, analysisHP,
       checkLayout, exampleLayout, exampleMemoryLayout, exampleSample, connectLayout,
       currentLayout: () => structuredClone(source?.layout?.layout ?? source?.live?.settings.layout),
       readLayout: (bytes: Uint8Array, layout: unknown) => readLayout(view().run, bytes, layout),
@@ -510,6 +543,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         const s = needSource();
         if (!pending || id !== pending) throw new ApiError("Review the current update.", 409);
         if (s.live?.active) s.live.skipped = fingerprint(s.live.active.frame);
+        s.hpBase = undefined;
         pending = undefined;
         drain(s);
         error = "";

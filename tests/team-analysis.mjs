@@ -688,6 +688,88 @@ test("Analysis shares hit counts with doubles and keeps a turn override across r
   assert.equal(await count.inputValue(), "3");
 });
 
+test("copy reviewed HP once for matchups and turns, then restore manual HP on close", async t => {
+  const p = await (await fixture(t)).page();
+  const [waiting, snapshot] = await p.evaluate(() => {
+    const a = window.nuzlocke.v1, t = a.tracking;
+    a.create({ game: "white", guided: true });
+    t.startLive({ source: "custom" });
+    const frame = { party: [
+      { key: "lead", species: "Pignite", level: 17, hp: 59, maxHp: 61, summary: { "HP Stat": "61" }, moves: ["Arm Thrust"] },
+      { key: "egg", species: "Scraggy", level: 1, egg: true },
+    ] };
+    const { pending } = t.push(frame);
+    const waiting = t.analysisHP();
+    t.apply(pending.id);
+    const snapshot = t.analysisHP();
+    window.sendHP = hp => t.push({ party: [{ ...frame.party[0], hp }, frame.party[1]] });
+    return [waiting, snapshot];
+  });
+  await synced(p);
+  const run = await p.evaluate(() => window.nuzlocke.v1.get());
+  const id = run.members.find(m => m.slot === 1).id;
+  assert.match(waiting.reason, /Review/);
+  assert.deepEqual(snapshot, { conditions: { party: { [id]: { hp: 5900 / 61 } } } });
+  const input = { step: "Lenora", fight: { turns: [{}] }, ...snapshot };
+  assert.equal(await p.evaluate(async input => (await window.nuzlocke.v1.analysis(input)).fight.turns[0].before.party[0].hp, input), 59);
+  const panel = p.locator("#match-analysis");
+  const copy = panel.getByRole("button", { name: "Use tracked HP" });
+  const hp = panel.locator(".corner .health").first();
+  const reading = () => hp.locator("output").textContent();
+  await p.locator("#stop").selectOption("Lenora");
+  await p.locator("#analysis").click();
+  await hp.locator("input").fill("50");
+  assert.equal(await reading(), "31/61");
+  await copy.click();
+  assert.equal(await reading(), "59/61");
+  await p.evaluate(() => {
+    const t = window.nuzlocke.v1.tracking;
+    Object.values(t.analysisHP().conditions.party)[0].hp = 100;
+  });
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.tracking.analysisHP()), snapshot);
+  // Reopen a skipped review. Ordinary HP changes must resume even if the
+  // game is still showing the same party and battle.
+  await p.evaluate(async () => {
+    const t = window.nuzlocke.v1.tracking;
+    t.skip((await t.refresh()).pending.id);
+    t.apply((await t.refresh()).pending.id);
+  });
+  await p.evaluate(() => window.sendHP(7));
+  await panel.getByText(/New HP available/).waitFor();
+  assert.equal(await reading(), "59/61");
+  await panel.getByRole("button", { name: "Turn by turn" }).click();
+  await panel.getByText("59/61 HP", { exact: true }).first().waitFor();
+  await copy.click();
+  await panel.getByText("7/61 HP", { exact: true }).first().waitFor();
+  await p.setViewportSize({ width: 360, height: 800 });
+  assert.ok(await panel.locator(".analysis-content").evaluate(el => el.scrollWidth === el.clientWidth));
+  await panel.getByRole("button", { name: "Matchups" }).click();
+  assert.equal(await reading(), "7/61");
+  await p.locator("#close-analysis").click();
+  await p.locator("#analysis").click();
+  await copy.waitFor();
+  assert.equal(await reading(), "31/61");
+  await copy.click();
+  await panel.getByRole("button", { name: "Reset", exact: true }).click();
+  assert.equal(await reading(), "61/61");
+  await p.evaluate(() => window.nuzlocke.v1.tracking.pause());
+  assert.ok(await copy.isDisabled());
+  await p.evaluate(() => {
+    const t = window.nuzlocke.v1.tracking;
+    t.pause(false);
+    window.sendHP(0);
+  });
+  assert.ok(await copy.isDisabled());
+  await p.evaluate(() => {
+    const t = window.nuzlocke.v1.tracking;
+    t.skip(t.state().pending.id);
+  });
+  assert.ok(await copy.isDisabled());
+  await p.evaluate(() => window.nuzlocke.v1.tracking.disconnect());
+  assert.ok(await copy.isHidden());
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get()), run);
+});
+
 test("Arm Thrust rolls hits in trials without changing the matchup or a fixed turn", async t => {
   const p = await (await fixture(t)).page();
   const original = await p.evaluate(() => {

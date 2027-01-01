@@ -6,6 +6,12 @@ The game and the tracker can follow different rules. A faint is evidence. You de
 
 If you confirm a death by mistake, use **Undo**. You can stay connected. The Dead label and death count follow your run even while tracking is paused. The tracker can still show 0 HP until the Pokémon recovers in the game. **Redo** restores the decision. A new faint after recovery can be reviewed again.
 
+## Use tracked HP in Battle analysis
+
+Once you’ve reviewed a save or live party, open **Battle analysis** and choose **Use tracked HP** beside **Field conditions**. Matchups and Turn by turn now use the last reading for every hatched party member. The snapshot stays fixed while you compare plans. Press the button again to copy a newer reading, or adjust one Pokémon with its HP slider. Closing Analysis drops the snapshot and restores your manual HP settings. Reset clears all field changes.
+
+The game and the run need matching Pokémon, levels and maximum HP. To revisit a skipped or uncertain match, use **Connect game → Review party → Match Pokémon**. If a party member has 0 HP, check the loss before planning. The button uses only HP. Set status, stat changes and other battle conditions yourself. A field reading may still show the HP from before a battle.
+
 ## Save file
 
 For [Odyssey 4.1.1](game-saves.md#odyssey), set the run to Normal, Hard or Picnic. Review your party, PC and possible losses from an English 128 KiB save. Set gender and story progress manually. If you see a recovery warning, finish saving in the game before connecting again.
