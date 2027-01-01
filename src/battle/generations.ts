@@ -170,6 +170,16 @@ export function validHits(count: unknown, limits: ReturnType<typeof hitLimits>):
   return !!limits && typeof count === "number" && Number.isInteger(count) && count >= limits.min && count <= limits.max;
 }
 
+// A single count roll, unlike the separate accuracy checks of moves such as Triple Axel.
+export function canRollHits({ min, max }: NonNullable<ReturnType<typeof hitLimits>>) {
+  return max === 5 && (min === 2 || min === 4);
+}
+export function rollHits(gen: number, min: number, roll: number) {
+  if (min === 4) return roll < 0.5 ? 4 : 5; // Loaded Dice
+  const [two, three, four] = gen < 5 ? [3 / 8, 6 / 8, 7 / 8] : [0.35, 0.7, 0.85];
+  return roll < two ? 2 : roll < three ? 3 : roll < four ? 4 : 5;
+}
+
 // The Mega Evolution a held stone brings about, if any.
 export function megaForme(species: string, item: string | undefined, rules: Rules): string | undefined {
   const stone = item && Generations.get(rules.gen).items.get(toID(item))?.megaStone;

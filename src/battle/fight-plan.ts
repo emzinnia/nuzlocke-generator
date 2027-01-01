@@ -3,7 +3,7 @@ import { moveID } from "../move-catalog.ts";
 import { calling } from "./calls.ts";
 import type { Act, FightPlan, Luck, TurnPlan } from "./fight.ts";
 import { compatible, isTriStatus, results, resultsOf, type Result } from "./results.ts";
-import { hitLimits, validHits, type Rules } from "./generations.ts";
+import { canRollHits, hitLimits, validHits, type Rules } from "./generations.ts";
 import { endings, mostEndings, type Branch } from "./forks.ts";
 import type { Who } from "./turn.ts";
 
@@ -74,7 +74,8 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
           const name = calls ?? move;
           if (typeof move !== "string" || (calls && !calling.includes(moveID(move)))) bad("A hit count needs a named move.");
           const limits = typeof name === "string" ? hitLimits(name, known.rules) : undefined;
-          if (!limits || limits.min === limits.max || !validHits(hits, limits)) bad("Invalid hit count for the planned move.");
+          if (!limits || limits.min === limits.max || !(hits === "roll" ? canRollHits(limits) : validHits(hits, limits)))
+            bad("Invalid hit count for the planned move.");
         }
         // Whoever the move brings in can be on either side: its own for U-turn, the other for Roar.
         const to = asked.to === undefined ? undefined : key(known.party.includes(asked.to as string) ? "party" : "opponents", asked.to);
@@ -88,7 +89,7 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
             ...(result !== undefined && { result }),
             ...(to !== undefined && { to }),
             ...(calls !== undefined && { calls: calls as string }),
-            ...(hits !== undefined && { hits: hits as number }),
+            ...(hits !== undefined && { hits: hits as Act["hits"] }),
           },
         ];
       }),

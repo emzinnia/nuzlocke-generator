@@ -5,7 +5,7 @@ import { bagsOf, decide, memo, replacement, type Board, type Choice, type Memo, 
 import { damageOdds, hitRange, moveHits, moveInfo, moveReach, multiplier, type Combatant } from "../red/battle.ts";
 import { moveID } from "../move-catalog.ts";
 import { engineFor } from "./engine.ts";
-import { laterRolls, laterTraits } from "./generations.ts";
+import { canRollHits, laterRolls, laterTraits, rollHits } from "./generations.ts";
 import { holds, speed } from "./plan.ts";
 import { across, drawnTo, supported, type Out, type Place, type Who } from "./turn.ts";
 import { boostFactor, boostStats, facing, statuses, type BoostStat, type FieldState, type Side, type Status } from "./conditions.ts";
@@ -29,8 +29,8 @@ export type Act = {
   // Tri Attack can name which effect instead: "par", "frz" or "brn".
   // "stopped" means paralysis, confusion or infatuation. Omit to follow the plan's luck.
   result?: Result | Result[];
-  // Override this move's matchup count for this turn only.
-  hits?: number;
+  // A number overrides the matchup count. "roll" varies it only during trials.
+  hits?: number | "roll";
   // Who comes in when the move brings someone out, for U-turn or Roar.
   to?: string;
   // Which move Metronome, Assist or Sleep Talk comes up with.
@@ -1354,7 +1354,12 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       const crit = settled === undefined && (traits.willCrit || fixed.includes("crit") || (!!random && !result && chance(critical(name, side, i))));
       const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
       const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
-      const hits = traits.multihit ? moveHits(look(side, i), name, override)?.count : undefined;
+      const limits = traits.multihit ? moveHits(look(side, i), name, typeof override === "number" ? override : undefined) : undefined;
+      let hits = limits?.count;
+      if (override === "roll" && limits && canRollHits(limits)) {
+        if (random) hits = rollHits(gen, limits.min, random());
+        else say(`rolls ${limits.min}–${limits.max} hits in each trial`, side, i);
+      }
       const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, alone, power, hits }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
       if (!blow) {
         say("takes damage that can’t be worked out", to.side, j);

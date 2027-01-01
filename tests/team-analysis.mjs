@@ -688,6 +688,58 @@ test("Analysis shares hit counts with doubles and keeps a turn override across r
   assert.equal(await count.inputValue(), "3");
 });
 
+test("Arm Thrust rolls hits in trials without changing the matchup or a fixed turn", async t => {
+  const p = await (await fixture(t)).page();
+  const original = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "white", guided: true });
+    api.command({ action: "add", species: "Pignite", level: 17, details: { move1: "Arm Thrust",
+      "HP Stat": "61", "Atk Stat": "36", "Def Stat": "25", "Spe Stat": "28" } });
+    return api.get().members[0];
+  });
+  await synced(p);
+  const panel = p.locator("#match-analysis");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Lenora");
+    await p.locator("#analysis").click();
+    await panel.getByRole("button", { name: "Turn by turn" }).click();
+  };
+  await open();
+  const count = n => panel.getByLabel(`Turn ${n}: Pignite’s Arm Thrust hits`);
+  await panel.getByLabel("Turn 1: what Pignite does").selectOption("m:Arm Thrust");
+  await count(1).selectOption({ label: "Roll 2–5" });
+  await panel.getByLabel("Turn 1: what Their Herdier does").selectOption("m:Leer");
+  await panel.getByRole("button", { name: "Add turn 2" }).click();
+  await panel.getByLabel("Turn 2: what Pignite does").selectOption("m:Arm Thrust");
+  await count(2).selectOption("5");
+  await p.reload();
+  await synced(p);
+  await open();
+  assert.equal(await count(1).inputValue(), "roll");
+  assert.equal(await count(2).inputValue(), "5");
+  const story = panel.locator(".plan-turn:not(.plan-leads) .plan-story");
+  assert.match(await story.first().innerText(), /Arm Thrust \(3 hits\)[\s\S]*rolls 2–5 hits in each trial/);
+  assert.match(await story.last().innerText(), /Arm Thrust \(5 hits\)/);
+  const check = await p.evaluate(async id => {
+    const api = window.nuzlocke.v1;
+    const [{ name, ...fight }] = await api.fightPlans("Lenora");
+    const odds = async turns => (await api.analysis({ step: "Lenora", fight: { ...fight, turns, tries: 500 } })).fight.odds;
+    const rolled = await odds(fight.turns);
+    const fixed = structuredClone(fight.turns);
+    fixed[0].party[id].hits = 3;
+    return [rolled, await odds(fixed), await odds(fight.turns), api.get().members[0]];
+  }, original.id);
+  assert.notEqual(check[0].opponents[0], check[1].opponents[0]);
+  assert.deepEqual(check[0], check[2]);
+  assert.deepEqual(check[3], original);
+  await p.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await panel.locator(".analysis-content").evaluate(el => el.scrollWidth === el.clientWidth));
+  await panel.getByRole("button", { name: "Matchups" }).click();
+  const regular = panel.getByLabel("Your Arm Thrust hits", { exact: true });
+  assert.equal(await regular.inputValue(), "3");
+  assert.equal(await regular.locator('option[value="roll"]').count(), 0);
+});
+
 test("Double battles start as doubles, and any fight can be one", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

@@ -598,6 +598,18 @@ result.fight.turns[0].steps.find(s => s.side === "party").hits; // 2
 
 For multi-hit moves, `min` and `max` reflect the generation, ability and held item. If they are equal the count is fixed. Omit the entry to use `usual`. The damage range covers all `count` strikes. An unknown or repeated move, a move outside the trial moveset, a fixed count, a fraction or a value outside the range returns 422. The existing `turn.moves[].hits` array still lists targets.
 
+In Turn by turn, choose **Roll 2–5** to vary the count in each trial for that use of a move like Arm Thrust. The displayed plan and its `step.hits` keep the matchup count. Trials with a numeric count or no override keep using the selected count. This also works in saved plans, forks and called moves.
+
+```js
+// Use the Rock Blast example above.
+input.fight.turns[0].party[member.id].hits = "roll";
+input.fight.tries = 500;
+const trial = await api.analysis(run.id, input);
+trial.fight.odds.opponents[0]; // Fraction of trials in which the target fainted
+```
+
+The [two-to-five hit distribution](https://bulbapedia.bulbagarden.net/wiki/Multistrike_move) is 37.5%, 37.5%, 12.5%, 12.5% through Gen IV and 35%, 35%, 15%, 15% from Gen V. Skill Link fixes the count at five. [Loaded Dice](https://github.com/smogon/pokemon-showdown/blob/master/sim/battle-actions.ts#L880-L891) gives four or five with equal chances. The `"roll"` option is only for a named two-to-five hit move in a fight. Matchup settings, fixed-count moves and moves with separate accuracy checks like Triple Axel reject it with 422.
+
 <a id="battle-turn"></a>**A double battle’s turn.** Send `turn` to play one turn with two out on each side. `{}` sends out the first two of each team. Party Pokémon go by member ID and opponents by their place.
 
 ```js
@@ -641,7 +653,7 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 
 - **Who.** In a plan, party Pokémon go by member ID and opponents by their place. In the answer, `mon` and `target` are places in `party` and `opponents`.
 - **An action** has one of `move`, `switch` or `item`. Leave them all out for its strongest attack. `move: null` does nothing. `item` is a Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Full Heal or X item. `target` picks a foe in a double battle, `to` picks who U-turn or Roar brings in, and `calls` picks the move that Metronome, Assist or Sleep Talk uses.
-- **`hits`** on a named move overrides the matchup count for that turn. If you supply `calls`, the count belongs to the called move. An invalid count or a missing move returns 422. Abilities and items can change mid-fight, so their limits apply when the move is used. The step reports the count used. A target’s `strikes` entry totals the damage from that use.
+- **`hits`** on a named move takes a number to override the matchup count for that turn, or `"roll"` to vary two-to-five hit moves in trials. If you supply `calls`, the count belongs to the called move. An invalid count or a missing move returns 422. Abilities and items can change mid-fight, so their limits apply when the move is used. The step reports the count used. A target’s `strikes` entry totals the damage from that use.
 - **`result`** fixes an outcome for one move. Use a string for one choice or an array of one to three distinct choices in any order. Pick at most one roll (`low`, `average`, `high`), optionally with `crit` and one extra effect (`works`, or `par`, `frz` or `brn` for Tri Attack from Gen II). The roll uses the critical damage range when `crit` is set. `works` triggers the extra effect when possible. It can also mean waking up, thawing or using Protect twice in a row. The step’s `extra` gives the effect and its usual chance.
 - `miss` and `stopped` each stand alone. `stopped` covers paralysis, confusion or infatuation. Empty arrays, duplicates, conflicting rolls, unknown values, a miss or stop paired with another choice, and arrays on a switch, item or `move: null` return 422.
 - **`next`** lists who replaces the fainted at the end of that turn. Otherwise it’s the next in the team.

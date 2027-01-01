@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadEngine } from "../src/battle/engine.ts";
-import { battleRules } from "../src/battle/generations.ts";
+import { battleRules, rollHits } from "../src/battle/generations.ts";
 import { combatant, damageOdds, hitRange, standing } from "../src/red/battle.ts";
 import { analysis } from "../src/api-analysis.ts";
 import { newRun } from "../src/api.ts";
 import { createRun } from "../src/library.ts";
-import { choices, oddsOf, playFight } from "../src/battle/fight.ts";
+import { choices, oddsOf, playFight, seeded } from "../src/battle/fight.ts";
 
 await Promise.all(["red", "emerald", "platinum", "black", "sword", "scarlet", "radical-red"].map(loadEngine));
 const mon = (game, species, moves = "Splash", details = {}, { level = 50, ...tweak } = {}) =>
@@ -31,6 +31,34 @@ test("a turn can override the matchup count without changing the next attack or 
   assert.equal(called.turns[0].steps.find((s) => s.side === "party").hits, 5);
   const miss = play(a, b, [mine({ move, hits: 5, result: "miss" })]);
   assert.equal(miss.turns[0].steps.find((s) => s.side === "party").hits, undefined);
+});
+
+test("two-to-five hit rolls use the generation’s distribution, including Loaded Dice", () => {
+  const counts = (gen, min) => {
+    const hits = Array.from({ length: 40 }, (_, i) => rollHits(gen, min, i / 40));
+    return [2, 3, 4, 5].map(n => hits.filter(x => x === n).length);
+  };
+  assert.deepEqual(counts(4, 2), [15, 15, 5, 5]);
+  assert.deepEqual(counts(5, 2), [14, 14, 6, 6]);
+  assert.deepEqual(counts(9, 4), [0, 0, 20, 20]);
+});
+
+test("rolling hits changes trials only, honors the user’s current ability and item and stays local to the turn", () => {
+  const move = "Arm Thrust";
+  const act = { move, hits: "roll" };
+  const plan = { turns: [mine(act), mine({ move, hits: 3 })] };
+  const target = mon("scarlet", "Snorlax", "Splash", {}, { level: 100 });
+  const sample = (details = {}) => {
+    const user = mon("scarlet", "Pignite", move, details, { level: 18, hits: { [move]: 4 } });
+    const teams = { party: [user], opponents: [target] };
+    const hits = fight => fight.turns.map(t => t.steps.find(s => s.side === "party").hits);
+    const random = seeded();
+    const tried = Array.from({ length: 60 }, () => hits(playFight(teams, {}, plan, { random })));
+    return [hits(playFight(teams, {}, plan)), ...[0, 1].map(i => [...new Set(tried.map(t => t[i]))].sort())];
+  };
+  assert.deepEqual(sample(), [[4, 3], [2, 3, 4, 5], [3]]);
+  assert.deepEqual(sample({ item: "Loaded Dice" }), [[4, 4], [4, 5], [4]]);
+  assert.deepEqual(sample({ ability: "Skill Link" }), [[5, 5], [5], [5]]);
 });
 
 test("Retaliate looks back just one turn on its own side, even with consecutive faints in doubles", () => {

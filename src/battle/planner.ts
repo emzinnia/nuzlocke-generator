@@ -230,7 +230,7 @@ export function planner() {
     const from = { side, slot: scene.out[side].indexOf(i) };
     const { rules } = mon(side, i);
     const damage = (name: string) => {
-      const hits = asked.hits && moveID(asked.calls ?? asked.move ?? "") === moveID(name) ? asked.hits : undefined;
+      const hits = typeof asked.hits === "number" && moveID(asked.calls ?? asked.move ?? "") === moveID(name) ? asked.hits : undefined;
       const power = retaliates(scene, side, moveID(name)) ? 2 : undefined;
       const hit = aim === undefined ? undefined : hitRange(out[side][from.slot], out[foes][aim], name, { ...supported(scene.field, out, from, { side: foes, slot: aim }), hits, power });
       return hit ? range(hit) : "";
@@ -272,10 +272,13 @@ export function planner() {
     const name = step?.kind === "move" ? (step.calls ?? step.name) : null;
     const chosenMove = !can.held && (name || asked.calls || asked.move);
     if (chosenMove) {
-      const picker = hitPicker(out[side][from.slot], chosenMove, `Turn ${n + 1}: ${who(side, i)}’s ${chosenMove} hits`, (hits) => {
+      const setCount = (hits?: Act["hits"]) => {
         const { hits: _, ...rest } = asked;
         give({ ...rest, move: step?.name ?? asked.move, ...(step?.calls && { calls: step.calls }), ...(hits && { hits }) });
-      }, { turn: asked });
+      };
+      const picker = hitPicker(out[side][from.slot], chosenMove, `Turn ${n + 1}: ${who(side, i)}’s ${chosenMove} hits`, setCount, {
+        turn: asked, roll: () => setCount("roll"),
+      });
       if (picker) {
         picker.dataset.control = control("hits");
         controls.append(picker);

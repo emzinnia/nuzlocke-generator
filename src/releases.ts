@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.225",
+    notes: [
+      "In Turn by turn, choose Roll 2–5 for moves like Arm Thrust. Trials vary the number of hits while the plan still shows your chosen matchup count. A fixed count works as before.",
+    ],
+  },
+  {
     version: "2.0.0-beta.224",
     notes: [
       "Turn by turn now doubles Retaliate’s power for the turn after a teammate faints. Watch for Lenora’s Watchog after her Herdier goes down.",

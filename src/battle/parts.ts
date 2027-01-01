@@ -1,7 +1,7 @@
 import { tint } from "../utils/type-color.ts";
 import { artFor } from "../appearance.ts";
 import { moveHits, type Combatant, type hitRange } from "../red/battle.ts";
-import { validHits } from "./generations.ts";
+import { canRollHits, validHits } from "./generations.ts";
 
 // Small pieces shared by the views in battle analysis.
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, label = "", className = "") {
@@ -26,19 +26,23 @@ export function hitPicker(
   name: string | undefined,
   label: string,
   pick: (hits?: number) => void,
-  { turn, control }: { turn?: { hits?: number }; control?: HTMLSelectElement } = {},
+  { turn, control, roll }: { turn?: { hits?: number | "roll" }; control?: HTMLSelectElement; roll?: () => void } = {},
 ) {
   const hits = name && moveHits(mon, name);
   if (!hits || hits.min === hits.max) return;
   const select = control ?? el("select", "", "hit-count");
   const { min, max, usual, count } = hits;
   const base = turn ? count : usual;
+  const vary = canRollHits(hits) && roll;
   select.ariaLabel = label;
-  if (select.options[0]?.value !== String(min) || select.options.length !== max - min + 1)
+  if (select.options[0]?.value !== String(min) || select.options.length !== max - min + 1 + (vary ? 1 : 0)) {
     select.replaceChildren(...Array.from({ length: max - min + 1 }, (_, i) => new Option(hitText(min + i), String(min + i))));
-  select.value = String(validHits(turn?.hits, hits) ? turn.hits : count);
+    if (vary) select.add(new Option(`Roll ${min}–${max}`, "roll"));
+  }
+  select.classList.toggle("can-roll", !!vary);
+  select.value = vary && turn?.hits === "roll" ? "roll" : String(validHits(turn?.hits, hits) ? turn.hits : count);
   select.dataset.changed = String(Number(select.value) !== base);
-  select.onchange = () => pick(Number(select.value) === base ? undefined : Number(select.value));
+  select.onchange = () => vary && select.value === "roll" ? vary() : pick(Number(select.value) === base ? undefined : Number(select.value));
   return select;
 }
 

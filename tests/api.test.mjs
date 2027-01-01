@@ -737,12 +737,19 @@ test("analysis accepts per-move counts on either side and a separate count for a
   const step = data.fight.turns[0].steps.find((s) => s.side === "party");
   assert.equal(step.hits, 2);
   assert.equal(step.strikes[0].max * 5, deal[0].damage.max * 2);
-  for (const hits of [2, [], null, { [move]: "2" }, { [move]: 1 }, { [move]: 6 }, { [move]: 2.5 },
+  const varying = { ...fight({ move, hits: "roll" }), tries: 100 };
+  const result = await client.analysis(run.id, { opponents, conditions, fight: varying });
+  const rolled = result.fight.turns[0].steps.find(s => s.side === "party");
+  assert.equal(rolled.hits, 5);
+  assert.ok(rolled.notes.some(n => n.text.includes("2–5 hits")));
+  assert.equal(result.fight.odds.tries, 100);
+  for (const hits of [2, [], null, { [move]: "roll" }, { [move]: "2" }, { [move]: 1 }, { [move]: 6 }, { [move]: 2.5 },
     { [move]: 2, rockblast: 4 }, { Surf: 1 }, { "Double Kick": 2 }, { "Bullet Seed": 5 }])
     await post(path, { opponents, conditions: { party: party(hits) } }, 422);
   for (const details of [{ ability: "Skill Link" }, { item: "Loaded Dice" }])
     await post(path, { opponents, conditions: { party: party({ [move]: 3 }, details) } }, 422);
   for (const act of [{ hits: 3 }, { move, hits: null }, { move, hits: 1 }, { move: "Surf", hits: 2 },
+    { move: "Triple Axel", hits: "roll" }, { move: "Double Kick", hits: "roll" }, { move, hits: "random" }, { hits: "roll" },
     { move: "Double Kick", hits: 2 }, { move: "Metronome", calls: move, hits: 6 }, { move: "Surf", calls: move, hits: 2 }])
     await post(path, { opponents, conditions, fight: fight(act) }, 422);
   assert.deepEqual(await client.get(run.id), run);

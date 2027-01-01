@@ -325,6 +325,9 @@
 #match-analysis .plan-controls select.hit-count {
   flex: 0 0 72px;
 }
+#match-analysis .plan-controls select.hit-count.can-roll {
+  flex-basis: 98px;
+}
 .plan-result {
   display: flex;
   flex: 1 1 120px;
