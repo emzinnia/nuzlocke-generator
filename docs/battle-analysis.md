@@ -197,6 +197,22 @@ The editor and portrait use the selected game’s generation. Custom games use t
 
 Run `node tools/generation-data.mjs` to rebuild the offline move index and Pokémon type changes from the installed calculator and local reference tables. English move names and the Legends Z-A exception for Growth follow [Bulbapedia’s move change history](https://bulbapedia.bulbagarden.net/wiki/List_of_modified_moves#Name_changes). The index tracks type changes, not individual cartridge learnability.
 
+## Checking Analysis with real saves
+
+Run `node --test tests/save-analysis.test.mjs` for the nine existing Gen I–V saves in the repository. To check your own retail saves locally with Node 24, pass one or more `game=path` arguments directly to the script. Use the game IDs from [the game list](../src/games.ts).
+
+```sh
+node tests/save-analysis.test.mjs "heartgold=/path/to/league.sav" "white=/path/to/gym.sav"
+```
+
+Use in-game saves with at least one hatched party member. The script reads the supplied files into memory without starting a server or saving a run. Keep personal saves outside the repository. Failure messages can include file paths or details of the party.
+
+Each case uses the next unearned badge fight if available, with the last listed fight as a fallback. It checks stats, move order, Team types, HP, Matchups, turn plans, seeded trials, branches, damage rolls and custom opponents. The script exercises doubles and trainer AI where supported. A battle that ends before a split must keep its winner on both branches.
+
+The test previews every PC box as Dead to check that eggs stay out of loss suggestions. It never applies a loss. A party with a fainted member gets a review and skips the HP forecast.
+
+For Gen IV and V, the test also replays the party and trainer records through the [melonDS reader](tracking.md#melonds). This compares saved data with the importer. Checking live battle HP, trainer choices or actual damage still takes gameplay in the emulator.
+
 ## Offline data
 
 Strict mode uses `data/generated/compatibility.json`, which records every move a Pokémon can have in each game across all levels. Run `node tools/compatibility.mjs` to rebuild it from the same [PokeAPI CSV data](https://github.com/PokeAPI/pokeapi/tree/b5b860c21d16c158c53cf5a26bc576fac17ea1e9/data/v2/csv), with abilities by generation and held items by game. From Gen VIII, [PKHeX’s item lists](https://github.com/kwsch/PKHeX/tree/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Items) decide the held items, because those games still describe ones they no longer have. `tools/special-moves.json` adds moves that only in-game gifts, trades and Shadow Pokémon know, checked against [PKHeX’s scripted encounters](https://github.com/kwsch/PKHeX/tree/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Legality/Encounters/Data). The battle estimator still predicts unrecorded moves from level alone.
