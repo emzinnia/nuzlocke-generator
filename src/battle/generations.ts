@@ -198,8 +198,8 @@ export function laterPokemon(input: Input, rules: Rules, trainer = false) {
   const typing = [d?.type1 || entry?.types[0], d?.type2 || entry?.types[1]];
   const types = [...new Set(typing.filter((t): t is string => !!t && t !== "None"))];
   let model: Pokemon | undefined;
-  // Both Unova pairs supply every trainer IV and nature and use zero EVs.
-  let exact = trainer && (rules.group === groups.black || rules.group === groups["black-2"]);
+  // These trainer tables supply the in-game IVs and nature and use zero EVs.
+  let exact = trainer && [groups.heartgold, groups.black, groups["black-2"]].includes(rules.group);
   if (entry && types.every((t) => gen.types.get(toID(t))?.name === t)) {
     const ivs: Partial<StatsTable> = {},
       evs: Partial<StatsTable> = {};

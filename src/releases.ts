@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.218",
+    notes: [
+      "HeartGold and SoulSilver trainers now use their in-game natures and stats. Will’s first Xatu has 83 Speed, for example.",
+      "Corrected team order, moves and abilities in Johto battles. Saved plans keep their targets when a trainer’s team changes order.",
+    ],
+  },
+  {
     version: "2.0.0-beta.217",
     notes: [
       "The Nuzlockes screen has a new look. Each run gets a banner in its game’s color with the mascot behind your party, plus your badges and how many Pokémon you’ve lost. Folders show the mascots of the games inside.",

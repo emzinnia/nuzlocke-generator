@@ -147,7 +147,7 @@ for (const game of Object.keys(games)) {
       assert.equal(row.length, party?.length, `${game}: ${name} ${key} IVs`);
       row.forEach((entry, i) => {
         if (entry === null) return;
-        // Gen V supplies [IV, nature] and, in Challenge Mode, the level before the boost.
+        // HGSS and Gen V supply [IV, nature] and, in Challenge Mode, the level before the boost.
         const [iv, knownNature, statLevel] = Array.isArray(entry) ? entry : [entry];
         if (Array.isArray(entry)) {
           const challenge = name.includes(" · Challenge Mode") && (game === "black-2" || game === "white-2");

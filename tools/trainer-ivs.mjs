@@ -1,6 +1,7 @@
 // Rebuild trainers' IVs with node tools/trainer-ivs.mjs <directory>.
 // The directory keeps downloaded files, so a second run is offline and repeatable.
-// Gens II–IV come from the pret disassemblies. For Black and White see black-white-trainers.mjs.
+// Gens II–IV come from the pret disassemblies. See johto-trainers.mjs for HGSS,
+// black-white-trainers.mjs and black-white-2-trainers.mjs for Gen V.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { searchKey } from "../src/utils/pokemon.ts";
@@ -50,7 +51,6 @@ const sources = {
   "firered leafgreen": () => gen3("firered.h", "pokefirered"),
   "diamond pearl": async () => gen4(JSON.parse(await fetched("diamond.json", raw("pokediamond", "master", "files/poketool/trainer/trdata.json"))).trdata),
   platinum,
-  "heartgold soulsilver": async () => gen4(JSON.parse(await fetched("heartgold.json", raw("pokeheartgold", "master", "files/poketool/trainer/trainers.json"))).trainers),
 };
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x)) && b.every((x) => a.includes(x));
 const missing = [];

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 // Nature IDs in the games, in contrast to the alphabetized editor menu.
-const natures = [
+export const natures = [
   "Hardy", "Lonely", "Brave", "Adamant", "Naughty",
   "Bold", "Docile", "Relaxed", "Impish", "Lax",
   "Timid", "Hasty", "Serious", "Jolly", "Naive",

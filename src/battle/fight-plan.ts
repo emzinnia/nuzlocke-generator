@@ -12,7 +12,7 @@ import type { Who } from "./turn.ts";
 export { results } from "./results.ts";
 export const lucks: Luck[] = ["worst", "average", "best"];
 export const longest = 50;
-type Known = { party: string[]; opponents: number; rules: Rules };
+type Known = { party: string[]; opponents: number; rules: Rules; formerSlots?: string };
 
 export function readFightPlan(input: unknown, known: Known): FightPlan {
   object(input, ["luck", "ai", "leads", "turns", "forks"]);
@@ -23,7 +23,10 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
   const key = (side: Who, value: unknown): string => {
     const text = typeof value === "number" ? String(value) : value;
     const found = typeof text === "string" && (side === "party" ? known.party.includes(text) : /^\d$/.test(text) && Number(text) < known.opponents);
-    return found ? (text as string) : bad(side === "party" ? "Unknown party member in the plan." : "Unknown opponent in the plan.");
+    if (!found) return bad(side === "party" ? "Unknown party member in the plan." : "Unknown opponent in the plan.");
+    // Apply a saved plan's old order to leads, switches, targets and every branch alike.
+    if (side === "opponents" && known.formerSlots) return known.formerSlots[Number(text)] ?? String(text);
+    return text as string;
   };
   function lists(value: unknown, most: number) {
     if (value === undefined) return;

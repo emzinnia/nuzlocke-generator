@@ -2,7 +2,21 @@
 
 The selected game determines the battle generation and version group. A generation override uses the corresponding generation’s first main-series pair for estimated moves. Missing moves come from level-up tables for the current species, without assuming TMs or earlier evolutions. Recorded moves take precedence.
 
-Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. In Gens II–IV, `node tools/trainer-ivs.mjs <cache folder>` builds `data/games/*/ivs.json` from the [pret](https://github.com/pret) disassemblies. A few of Platinum's trainers have IVs the game rolls at random. Analysis uses 31 where trainer IVs are unknown and says when it does so. A missing nature counts as neutral.
+Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. For Gens II–IV except HeartGold and SoulSilver, `node tools/trainer-ivs.mjs <cache folder>` builds `data/games/*/ivs.json` from the [pret](https://github.com/pret) disassemblies. A few of Platinum's trainers have IVs the game rolls at random. Analysis uses 31 where trainer IVs are unknown and says when it does so. A missing nature counts as neutral.
+
+## HeartGold and SoulSilver
+
+Each game has 74 guided team variants, including starter choices and rematches. The [game's party routine](https://github.com/pret/pokeheartgold/blob/29190e5fb7238c424ea97075e711f58cde55c5d8/src/trainer_data.c#L271-L455) derives each Pokémon's nature from the trainer ID, class, species, level, difficulty and the current gender and ability settings. A forced ability can carry over to the next party member. Each IV is `floor(difficulty × 31 / 255)` and all EVs are zero. The first rival battle uses [Passerby Boy](https://github.com/pret/pokeheartgold/blob/29190e5fb7238c424ea97075e711f58cde55c5d8/files/fielddata/script/scr_seq/scr_seq_0850_T21.s#L551-L561).
+
+In a live HeartGold battle against Will, all five opponents matched Analysis in party order, nature and all six stats. His first Xatu has a Relaxed nature and 30 IVs. At level 40 it has 80 Defense and 83 Speed. The game sent it out first, followed in the party list by Jynx, Exeggutor, Slowbro and the level 42 Xatu. The order of replacements during a fight can vary.
+
+After rebuilding the trainer lists, run the following using [pret/pokeheartgold at 29190e5](https://github.com/pret/pokeheartgold/tree/29190e5fb7238c424ea97075e711f58cde55c5d8). This updates both games' party order, specified moves, abilities, IVs and natures. It retains the listed moves when the trainer file leaves moves to the game's level-up routine.
+
+```sh
+node tools/johto-trainers.mjs /path/to/pokeheartgold
+npm run data:compile
+node --test tests/johto-trainers.test.mjs
+```
 
 ## Black and White
 

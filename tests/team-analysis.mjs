@@ -5,6 +5,36 @@ import { fixture, synced } from "./browser-fixture.mjs";
 
 const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
 
+test("Johto shows Will’s battle stats and keeps former plans on the right opponents", async t => {
+  const p = await (await fixture(t)).page();
+  const result = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "heartgold", title: "Johto", guided: true, starter: "Chikorita" });
+    const { id, members: [lead] } = api.get();
+    const former = { name: "Slowbro", leads: { opponents: ["2"] }, turns: [{
+      party: { [lead.id]: { target: "2", move: "Tackle" } },
+      opponents: { 2: { switch: "3" } }, next: { opponents: ["3"] },
+    }], forks: [{ turns: [{ opponents: { 3: { move: "Psychic" } } }] }, { turns: [{}] }] };
+    localStorage.setItem("fight-plans:" + id, JSON.stringify({ Will: [former] }));
+    const [plan] = await api.fightPlans("Will");
+    await api.keepFightPlans("Will", [plan]);
+    const [again] = await api.fightPlans("Will");
+    const { opponents } = await api.analysis({ step: "Will" });
+    return [plan.leads.opponents[0], plan.turns[0].party[lead.id].target, plan.turns[0].opponents[3].switch,
+      plan.turns[0].next.opponents[0], plan.forks[0].turns[0].opponents[2].move, again.leads.opponents[0],
+      opponents[3].species, opponents[0].nature];
+  });
+  assert.deepEqual(result, ["3", "3", "2", "2", "Psychic", "3", "Slowbro", "Relaxed"]);
+  await p.locator("#stop").selectOption("Will");
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  await panel.locator(".match-cell").first().click();
+  const corner = panel.locator(".corner").last();
+  assert.equal(await corner.locator(".stat-reading:visible").last().innerText(), "83");
+  await panel.locator(".match-cell").nth(2).click();
+  assert.deepEqual(await attacks(corner), ["Reflect", "Hypnosis", "Egg Bomb", "Psychic"]);
+});
+
 test("Battle analysis compares both teams in a modal without changing the timeline", async (t) => {
   const f = await fixture(t);
   const p = await f.page();

@@ -10,6 +10,18 @@ export type KeptPlan = FightPlan & { name: string };
 const most = 8;
 const place = (run: string) => "fight-plans:" + run;
 
+// Old local plans refer to the former HGSS lineup by index. Each digit gives
+// that slot's new place. Starter variants share the same permutation.
+const johtoSlots: Record<string, string> = {
+  Bugsy: "021", "Silver · Burned Tower": "0213", "Petrel · Team Rocket HQ": "021",
+  "Petrel · Goldenrod Radio Tower": "012435", "Silver · Victory Road": "012435",
+  Clair: "0213", Will: "01324", Koga: "02314", Giovanni: "0231", Karen: "01324",
+  Janine: "01324", "Silver · Mt. Moon": "012435", "Lt. Surge": "01324", Brock: "01243",
+  "Silver · Indigo Plateau rematch": "023145", "Brock · Fighting Dojo rematch": "012435",
+  "Koga · Indigo Plateau rematch": "012543", "Bruno · Indigo Plateau rematch": "012354",
+  "Karen · Indigo Plateau rematch": "021435",
+};
+
 function readAll(run: string): Record<string, unknown> {
   try {
     const found: unknown = JSON.parse(localStorage.getItem(place(run)) ?? "{}");
@@ -18,11 +30,15 @@ function readAll(run: string): Record<string, unknown> {
     return {};
   }
 }
-type Known = Parameters<typeof readFightPlan>[1];
+type Known = Parameters<typeof readFightPlan>[1] & { johto?: boolean };
 // Custom games can switch battle generations. Keep their plans readable
 // with the full move catalog, then use the selected rules when playing them.
 export function planRoster({ members, game, customGame }: Run): Known {
-  return { party: members.map((m) => m.id), opponents: 6, rules: battleRules({ game, customGame }, customGame && !customGame.definition ? 9 : undefined) };
+  return {
+    party: members.map((m) => m.id), opponents: 6,
+    rules: battleRules({ game, customGame }, customGame && !customGame.definition ? 9 : undefined),
+    johto: !customGame && (game === "heartgold" || game === "soulsilver"),
+  };
 }
 export function checkPlans(list: unknown, known: Known): KeptPlan[] {
   if (!Array.isArray(list) || list.length > most) throw new ApiError(`Expected up to ${most} plans.`, 422);
@@ -35,7 +51,10 @@ export function checkPlans(list: unknown, known: Known): KeptPlan[] {
 }
 // One plan that no longer fits, such as after a Pokémon is deleted, doesn't take the rest along.
 export function keptPlans(run: string, fight: string, known: Known): KeptPlan[] {
-  const list = readAll(run)[fight];
+  const entry = readAll(run)[fight];
+  const list = entry && typeof entry === "object" && "plans" in entry ? entry.plans : entry;
+  if (Array.isArray(entry) && known.johto && Object.hasOwn(johtoSlots, fight))
+    known = { ...known, formerSlots: johtoSlots[fight] };
   return (Array.isArray(list) ? list : []).flatMap((plan) => {
     try {
       return checkPlans([plan], known);
@@ -47,7 +66,8 @@ export function keptPlans(run: string, fight: string, known: Known): KeptPlan[] 
 export function keepPlans(run: string, fight: string, plans: KeptPlan[]) {
   const all = readAll(run);
   // An untouched plan isn't worth keeping.
-  if (plans.some((p) => p.turns.length || p.leads || p.forks || p.ai)) all[fight] = plans;
+  if (plans.some((p) => p.turns.length || p.leads || p.forks || p.ai))
+    all[fight] = Object.hasOwn(johtoSlots, fight) ? { plans } : plans;
   else delete all[fight];
   try {
     if (Object.keys(all).length) localStorage.setItem(place(run), JSON.stringify(all));

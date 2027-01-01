@@ -528,7 +528,15 @@ matchups[0].deal[0]; // { name, damage: { min, max, hp, … }, ko: { n: 2, chanc
 - `double` in the response says which rules it used.
 - `nature` and `ivs` report known values, including any trial changes. `ivs` maps stat names to numbers and omits unknown values. `assumedIVs: true` marks an opponent whose IVs aren’t known, so they count as 31.
 
-In guided [Black and White](battle-analysis.md#black-and-white) and [Black 2 and White 2](battle-analysis.md#black-2-and-white-2) runs, both APIs return the trainer's own IVs and nature. The resulting stats have `estimate: false`.
+In guided [HeartGold and SoulSilver](battle-analysis.md#heartgold-and-soulsilver), [Black and White](battle-analysis.md#black-and-white) and [Black 2 and White 2](battle-analysis.md#black-2-and-white-2) runs, both APIs return the trainer's own IVs and nature. The resulting stats have `estimate: false`.
+
+Use the current party order when supplying opponent indices. The editor remaps older HeartGold and SoulSilver plans saved in this browser, including switches and targets in branches. External plans should check the returned lineup before replay.
+
+```js
+const will = await api.analysis(run.id, { step: "Will" });
+console.log(will.opponents.map(m => [m.species, m.nature]));
+// Xatu (Relaxed), Jynx (Impish), Exeggutor (Naive), Slowbro (Brave), Xatu (Quirky)
+```
 
 ```js
 const { opponents } = await api.analysis(run.id, { step: "Lenora" });

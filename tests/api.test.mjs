@@ -430,6 +430,27 @@ test("game profiles travel over HTTP without private fields and start an indepen
   assert.equal((await client.checkpoints(run.id)).checkpoints[0].earned, false);
 });
 
+test("Will's party matches all five HeartGold battle records in game order", async t => {
+  const { client } = await fixture(t);
+  for (const game of ["heartgold", "soulsilver"]) {
+    const { run } = await client.create({ game, guided: true, starter: "Chikorita" });
+    const { opponents } = await client.analysis(run.id, { step: "Will" });
+    assert.deepEqual(opponents.map(m => [m.species, m.nature, ...m.stats.map(s => Number(s.value))]), [
+      ["Xatu", "Relaxed", 114, 77, 80, 83, 93, 73],
+      ["Jynx", "Impish", 116, 58, 50, 95, 99, 95],
+      ["Exeggutor", "Naive", 141, 95, 87, 68, 119, 63],
+      ["Slowbro", "Brave", 141, 85, 107, 36, 99, 82],
+      ["Xatu", "Quirky", 119, 80, 76, 97, 97, 76],
+    ]);
+    assert.ok(opponents.every(m => m.ivs.HP === 30 && m.stats.every(s => !s.estimate)));
+    assert.deepEqual(opponents[1].moves.map(m => m.name.replaceAll(" ", "")), ["DoubleSlap", "LovelyKiss", "IcePunch", "Psychic"]);
+    assert.equal((await client.analysis(run.id, { step: "Will", conditions: {
+      opponents: { 0: { details: { nature: "Hardy" } } },
+    } })).opponents[0].stats[3].value, "93");
+    assert.deepEqual(await client.get(run.id), run);
+  }
+});
+
 test("Black analysis reports known trainer IVs and natures and applies trials to that one slot", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });
