@@ -106,9 +106,14 @@ test("Game tracking reviews a cartridge dump, records a confirmed loss offline a
   await p.context().setOffline(false);
   await synced(p);
   await other.waitForFunction((id) => window.nuzlocke.v1.get().journal.at(-1).causes?.[id] === "Poison", member);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.tracking.state().losses), 1);
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.undo()), true);
   await synced(p);
   await other.waitForFunction((id) => !window.nuzlocke.v1.get().journal.some((e) => e.deaths?.includes(id)), member);
+  assert.deepEqual(await p.evaluate(async () => {
+    const t = window.nuzlocke.v1.tracking;
+    return [t.state().losses, (await t.refresh()).pending.candidates.length];
+  }), [0, 0]);
 });
 
 test("watching a file waits for stable saves, pauses, refuses stale reviews and disconnects on run switch", async (t) => {

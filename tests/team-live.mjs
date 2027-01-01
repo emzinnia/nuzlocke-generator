@@ -169,6 +169,39 @@ test("PokéLink classic socket selects a player, handles slot deltas, and dedupl
   assert.deepEqual(result, [1, 1]);
 });
 
+test("undo dismisses the current faint, then a recovery allows the next drop", async t => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    a.create({ game: "black", guided: true });
+    const tracker = a.tracking;
+    tracker.startLive({ source: "custom" });
+    tracker.configure({ deaths: "automatic" });
+    window.observe = (hp, time) => tracker.push({ time, party: [
+      { key: "a", species: "Oshawott", level: 15, hp: 40, maxHp: 40 },
+      { key: "b", species: "Pidove", level: 12, hp, maxHp: 30 },
+    ] });
+    tracker.apply(window.observe(30, "1:00:00").pending.id);
+    window.observe(0, "1:00:01");
+  });
+  await synced(p);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.tracking.state().losses), 1);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.undo()), true);
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const a = window.nuzlocke.v1;
+    const still = window.observe(0, "1:00:02");
+    return [still.party[1].fallen, still.losses, !!still.pending, a.get().journal.flatMap(e => e.deaths ?? [])];
+  }), [false, 0, false, []]);
+  const next = await p.evaluate(() => {
+    window.observe(30, "1:00:03");
+    return window.observe(0, "1:00:04").pending;
+  });
+  assert.equal(next.candidates.length, 1);
+  assert.equal(next.candidates[0].reason, "Fainted · 30 → 0 HP");
+  assert.ok(next.warnings.some(w => w.includes("edited since the last sync")));
+});
+
 test("waiting frames and a pause keep the live loss form intact, including focus and the cause", async (t) => {
   const p = await (await fixture(t)).page();
   await p.evaluate(() => {

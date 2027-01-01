@@ -44,6 +44,9 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown, bo
   const { parts, ...summary } = plan;
   if (plan.excluded) warnings.add("Strict mode excluded details for " + plan.excluded.length + " Pokémon. Check the list before applying.");
   const candidates: Candidate[] = [];
+  // Keep the current signal even for a death already in the journal. Undo
+  // should dismiss that same observation until we see the Pokémon recover.
+  const evidence = new Set<string>();
   const party = [];
   const source = new Map(signals.map((s) => [s.id, s]));
   const fallen = new Set(run.boxes.filter(isDead).map((b) => b.id));
@@ -57,6 +60,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown, bo
     const species = row.species!;
     const level = row.level;
     const buried = old && (fallen.has(locationOf(old)) || !!deathFor(run, member));
+    if (signal.reason) evidence.add(member);
     if (row.slot) {
       party.push({ member, name, species, level, slot: row.slot, hp: signal.hp, maxHp: signal.maxHp, fallen: !!buried });
       if (buried && !signal.reason) warnings.add(name + " is already recorded as dead. The game can’t revive them here.");
@@ -92,7 +96,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown, bo
     hasChanges: !!parts,
     command: trackCommand(run, parts),
   };
-  return { preview, plan, links: next };
+  return { preview, plan, links: next, evidence };
 }
 export type Review = ReturnType<typeof review>;
 export type Preview = Review["preview"];

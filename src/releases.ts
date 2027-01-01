@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.221",
+    notes: [
+      "Undo or redo a death while connected and the tracker updates the party and death count right away. Undo keeps the same faint dismissed until the Pokémon recovers.",
+    ],
+  },
+  {
     version: "2.0.0-beta.220",
     notes: [
       "Connect English Gen IV and V games from Game → Connect game → melonDS. Follow your party, stats, moves and badges, and review possible deaths as you play. Check the debugger precautions before pairing.",

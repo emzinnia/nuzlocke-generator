@@ -96,6 +96,19 @@ test("download the private melonDS reader and review one in-battle faint from a 
     return [state.losses, state.paused, run.journal.flatMap(e => e.deaths ?? []), stored.includes(token), stored.includes(data)];
   }, [token, packet.data]);
   assert.deepEqual(result, [1, true, [lead.id], false, false]);
+  // No fresh sample while paused. History alone must update the card.
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.undo()), true);
+  await synced(p);
+  await d.getByText(/2 updates · 0 deaths/).waitFor();
+  assert.equal(await d.locator(".tracking-fallen").count(), 0);
+  assert.deepEqual(await p.evaluate(() => {
+    const s = window.nuzlocke.v1.tracking.state();
+    return [s.connected, s.paused, s.losses, s.party[0].hp, s.party[0].fallen];
+  }), [true, true, 0, 0, false]);
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.redo()), true);
+  await synced(p);
+  await d.getByText(/2 updates · 1 death/).waitFor();
+  assert.equal(await d.locator(".tracking-fallen").count(), 1);
   emulator.disconnect();
   await button("Resume").click();
   await p.waitForFunction(() => !window.nuzlocke.v1.tracking.state().live.network);

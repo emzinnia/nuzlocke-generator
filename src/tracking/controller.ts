@@ -1,6 +1,8 @@
 import { ApiError, command, object } from "../api.ts";
+import { isDead } from "../box.ts";
 import type { GameSave, Place } from "../game-save.ts";
 import { gameSaveBoxes } from "../game-save-boxes.ts";
+import { deathFor, locationOf } from "../run.ts";
 import type { Client, View } from "../sync.ts";
 import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
@@ -31,7 +33,8 @@ type Source = {
   run: string; game: string; version: string; handle?: FileSource; file: string;
   bytes?: Uint8Array; writing?: Uint8Array; save?: GameSave; reading?: Reading;
   boxes: Record<number, Place>; links: Links; ignored: Set<string>;
-  lastBase?: string; lastRead?: number; applied: number; losses: number;
+  lastBase?: string; lastRead?: number; applied: number;
+  losses: Map<string, { entry: string; active: boolean }>;
 };
 const equal = (a: Uint8Array, b?: Uint8Array) => b && a.length === b.length && !a.some((x, i) => x !== b[i]);
 const errorText = (e: unknown) => e instanceof ApiError ? e.message : "Can’t read the save. Check file access or reconnect it.";
@@ -60,7 +63,8 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       connected: !!s, watching: !!s?.handle, paused, busy, error, options,
       ...(s && {
         run: s.run, file: s.file, trainer: s.save?.trainer, trainerId: s.save?.trainerId ?? s.layout?.trainerId, ...(s.layout && { layout: true }), lastRead: s.lastRead,
-        applied: s.applied, losses: s.losses, boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
+        applied: s.applied, losses: [...s.losses.values()].filter(d => d.active).length,
+        boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
       }),
       ...(s?.live && { live: {
         ...(s.live.settings.layout && { layout: true }),
@@ -90,7 +94,25 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   changes.addEventListener("change", () => {
     if (!source) return;
     if (!compatible(source)) return stop();
-    if (pending && source.reading?.preview.command.base !== trackingBase(view().run)) notify();
+    const { run } = view();
+    let changed = false;
+    // A different tab, Undo or Redo can change the journal while the
+    // source is paused or sending the very same party over and over.
+    for (const [member, loss] of source.losses) {
+      const active = deathFor(run, member)?.id === loss.entry;
+      if (loss.active === active) continue;
+      loss.active = active;
+      if (!active && source.reading?.evidence.has(member)) source.ignored.add(member);
+      changed = true;
+    }
+    for (const slot of source.reading?.preview.party ?? []) {
+      const old = run.members.find(m => m.id === slot.member);
+      const fallen = !!old && (!!deathFor(run, slot.member) || run.boxes.some(b => b.id === locationOf(old) && isDead(b)));
+      if (fallen === slot.fallen) continue;
+      slot.fallen = fallen;
+      changed = true;
+    }
+    if (changed || (pending && source.reading?.preview.command.base !== trackingBase(run))) notify();
   });
   function configure(input: Partial<Options>) {
     object(input, ["automatic", "deaths"]);
@@ -119,7 +141,10 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       if (!client.change(edit)) throw new ApiError("Couldn’t queue this update.", 409);
       editId = edit.id;
       s.applied++;
-      s.losses += deaths.length;
+      for (const { member } of deaths) {
+        const entry = deathFor(view().run, member);
+        if (entry) s.losses.set(member, { entry: entry.id, active: true });
+      }
       for (const m of preview.party) if (deaths.some((loss) => loss.member === m.member)) m.fallen = true;
     }
     s.lastBase = trackingBase(view().run);
@@ -133,8 +158,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   function offer(s: Source, reading: Reading, force: boolean) {
     const { preview } = reading;
     force ||= !s.lastBase;
-    const evidence = new Set(preview.candidates.map((c) => c.member));
-    for (const id of s.ignored) if (!evidence.has(id)) s.ignored.delete(id);
+    for (const id of s.ignored) if (!reading.evidence.has(id)) s.ignored.delete(id);
     preview.candidates = options.deaths === "manual" ? [] : preview.candidates.filter((c) => !s.ignored.has(c.member));
     s.reading = reading;
     if (!force && !preview.hasChanges && !preview.candidates.length && !preview.identities.some((r) => r.check)) {
@@ -248,7 +272,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     if (source && pending) throw new ApiError("Finish or skip the current review before connecting another save.", 409);
     const last = bytes && !source?.handle && !source?.live && !source?.layout && source && compatible(source) ? source : undefined;
     stop();
-    source = last ?? { run: run.id, game: run.game, version: run.gameVersion, boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0, file: fileName };
+    source = last ?? { run: run.id, game: run.game, version: run.gameVersion, boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: new Map(), file: fileName };
     if (bytes) source.file = fileName;
     else {
       source.handle = input as FileSource;
@@ -272,7 +296,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const sample = { frame, trainerId, layout: decoded.layout };
     const s: Source = last ?? {
       run: run.id, game: run.game, version: run.gameVersion, file: sample.layout.name + " · " + sample.layout.version,
-      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0,
+      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: new Map(),
     };
     const reading = layoutReview(run, sample, s.links);
     // Keep the last good observation intact on a bad address or a stale file.
@@ -425,7 +449,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     stop();
     source = {
       run: run.id, game: run.game, version: run.gameVersion, file: labels[settings.source],
-      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: 0,
+      boxes: {}, links: new Map(), ignored: new Set(), applied: 0, losses: new Map(),
       live: {
         settings, resumed: false, queued: [], network: "",
         ...(settings.source === "mgba" && !settings.layout && { preset: preset(run)?.adapter }),

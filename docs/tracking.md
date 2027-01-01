@@ -4,6 +4,8 @@ Open your run, select **Game → Connect game** and choose one source. Check the
 
 The game and the tracker can follow different rules. A faint is evidence. You decide when a loss counts. A missed encounter, a switch, a release, a move to an ordinary box or a missing Pokémon never counts as a death by itself.
 
+If you confirm a death by mistake, use **Undo**. You can stay connected. The Dead label and death count follow your run even while tracking is paused. The tracker can still show 0 HP until the Pokémon recovers in the game. **Redo** restores the decision. A new faint after recovery can be reviewed again.
+
 ## Save file
 
 For [Odyssey 4.1.1](game-saves.md#odyssey), set the run to Normal, Hard or Picnic. Review your party, PC and possible losses from an English 128 KiB save. Set gender and story progress manually. If you see a recovery warning, finish saving in the game before connecting again.
