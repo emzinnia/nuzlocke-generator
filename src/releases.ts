@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.219",
+    notes: [
+      "Battle analysis and Team types now wait for eggs to hatch before showing them in matchups or suggesting them as replacements. Team swaps keep eggs in their party slots.",
+    ],
+  },
+  {
     version: "2.0.0-beta.218",
     notes: [
       "HeartGold and SoulSilver trainers now use their in-game natures and stats. Will’s first Xatu has 83 Speed, for example.",

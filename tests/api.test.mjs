@@ -430,6 +430,26 @@ test("game profiles travel over HTTP without private fields and start an indepen
   assert.equal((await client.checkpoints(run.id)).checkpoints[0].earned, false);
 });
 
+test("analysis and types skip eggs until they hatch, preserving explicit what-if teams", async t => {
+  const { client } = await fixture(t);
+  let { run } = await client.create({ game: "pearl", guided: true, starter: "Turtwig" });
+  for (const [species, destination] of [["Riolu", "party"], ["Happiny", "0"]])
+    ({ run } = await client.command(run, { action: "add", species, destination, details: { egg: "1" } }));
+  const [, egg] = run.members;
+  const opponents = [{ species: "Geodude", level: 12 }];
+  const result = await client.analysis(run.id, { opponents });
+  assert.deepEqual(result.party.map(m => m.species), ["Turtwig"]);
+  assert.equal(result.matchups.length, 1);
+  assert.deepEqual(result.plan.bench, []);
+  assert.deepEqual((await client.types(run.id)).members.map(m => m.species), ["Turtwig"]);
+  const party = [egg.id];
+  assert.equal((await client.analysis(run.id, { opponents, party })).party[0].species, "Riolu");
+  assert.equal((await client.types(run.id, { party })).members[0].species, "Riolu");
+  assert.deepEqual(await client.get(run.id), run);
+  ({ run } = await client.command(run, { action: "set", member: egg.id, field: "egg", value: "" }));
+  assert.deepEqual((await client.analysis(run.id, { opponents })).party.map(m => m.species), ["Turtwig", "Riolu"]);
+});
+
 test("Will's party matches all five HeartGold battle records in game order", async t => {
   const { client } = await fixture(t);
   for (const game of ["heartgold", "soulsilver"]) {

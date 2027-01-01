@@ -5,6 +5,41 @@ import { fixture, synced } from "./browser-fixture.mjs";
 
 const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
 
+test("eggs reserve party slots but stay out of battle matchups and team swaps until hatching", async t => {
+  const p = await (await fixture(t)).page();
+  const egg = await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "pearl", guided: true, starter: "Turtwig", partySize: 2 });
+    api.command({ action: "add", species: "Riolu", details: { egg: "1" } });
+    api.command({ action: "add", species: "Happiny", details: { egg: "1" }, destination: "0" });
+    api.command({ action: "add", species: "Bidoof", destination: "0" });
+    return api.get().members[1].id;
+  });
+  const types = p.locator("#team-types-dialog");
+  await p.locator("#team-types").click();
+  assert.equal(await types.locator("[data-member]").count(), 2);
+  assert.match(await types.innerText(), /Eggs keep their party slots/);
+  const add = types.getByRole("button", { name: "Bring in Bidoof" });
+  assert.ok(await add.isDisabled());
+  await types.getByRole("button", { name: "Take out Turtwig" }).click();
+  await add.click();
+  await types.locator(".primary").click();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    return api.get().members.filter(m => m.slot).sort((a,b) => a.slot - b.slot).map(m => [m.species, m.slot]);
+  }), [["Bidoof", 1], ["Riolu", 2]]);
+  await p.locator("#stop").selectOption("Roark");
+  await p.locator("#analysis").click();
+  const cells = p.locator("#match-analysis .match-cell");
+  await cells.first().waitFor();
+  assert.equal(await cells.count(), 3);
+  await p.evaluate(member => window.nuzlocke.v1.command({ action: "set", member, field: "egg", value: "" }), egg);
+  await cells.nth(5).waitFor();
+  assert.equal(await cells.count(), 6);
+  assert.match(await cells.last().getAttribute("aria-label"), /Riolu/);
+});
+
 test("Johto shows Will’s battle stats and keeps former plans on the right opponents", async t => {
   const p = await (await fixture(t)).page();
   const result = await p.evaluate(async () => {

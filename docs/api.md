@@ -481,6 +481,8 @@ rows.filter((r) => r.weak > r.resist + r.immune).map((r) => r.type);
 
 The browser API has `await types(options)`.
 
+Both `types` and `analysis` skip unhatched eggs in the current party. Matchup indices follow the remaining members in slot order. Eggs keep their slots in the run, and bench suggestions skip them too. An explicit `party` array still lets you model a future lineup, including an egg’s species. For example, `await api.types(run.id, { party: [egg.id] })` previews that species without hatching it.
+
 <a id="search"></a>**Search.** Words match the start of any word in a name or species. `field:value` looks in one field:
 
 | Kind | Fields |

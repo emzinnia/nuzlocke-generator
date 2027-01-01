@@ -1,5 +1,7 @@
 # Battle estimates
 
+Eggs keep their party slots. Battle analysis and Team types leave them out of matchups, available switches and box recommendations until they hatch. Swapping teammates in Team types keeps eggs in place.
+
 The selected game determines the battle generation and version group. A generation override uses the corresponding generation’s first main-series pair for estimated moves. Missing moves come from level-up tables for the current species, without assuming TMs or earlier evolutions. Recorded moves take precedence.
 
 Trainers use the moves, abilities and held items they have in the game, from `data/games/*/sets.json`. A held Mega Stone puts the Mega Evolution in the fight. For Gens II–IV except HeartGold and SoulSilver, `node tools/trainer-ivs.mjs <cache folder>` builds `data/games/*/ivs.json` from the [pret](https://github.com/pret) disassemblies. A few of Platinum's trainers have IVs the game rolls at random. Analysis uses 31 where trainer IVs are unknown and says when it does so. A missing nature counts as neutral.

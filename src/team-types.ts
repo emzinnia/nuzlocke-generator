@@ -1,10 +1,9 @@
 import { battleRules, typeList } from "./battle/generations.ts";
-import { ally } from "./battle/team.ts";
+import { ally, battleParty } from "./battle/team.ts";
 import { isDead } from "./box.ts";
 import { moveInfo, multiplier } from "./red/battle.ts";
 import { rosterGen } from "./games.ts";
 import { deathFor, type Member, type Run } from "./run.ts";
-import { partyMembers } from "./utils/pokemon.ts";
 
 // Abilities that change how much damage a type does, and the generation they began to.
 const abilities: Record<string, { from: number; types: Record<string, number> }> = {
@@ -35,7 +34,7 @@ export function abilityFactor(ability: string | undefined, type: string, factor:
 // Pokémon that could join the party: in a box, alive, and not in a box for the dead.
 export function candidates(run: Run) {
   const dead = new Set(run.boxes.filter(isDead).map((b) => b.id));
-  return run.members.filter((m) => !m.slot && !dead.has(m.box ?? "0") && !deathFor(run, m.id));
+  return run.members.filter((m) => !m.slot && !m.details?.egg && !dead.has(m.box ?? "0") && !deathFor(run, m.id));
 }
 
 export type Row = {
@@ -49,7 +48,7 @@ export type Row = {
   best: { member: string; move: string; factor: number } | null;
 };
 // How a party takes and deals each type. For the current party unless given other members.
-export function teamTypes(run: Run, team: Member[] = partyMembers(run.members), withAbilities = true) {
+export function teamTypes(run: Run, team: Member[] = battleParty(run), withAbilities = true) {
   const gen = rosterGen(run);
   const rules = battleRules(run, gen as Parameters<typeof battleRules>[1]);
   const mons = team.map((m) => ally(run, m, rules));
@@ -88,9 +87,9 @@ export function weakSpots({ rows }: TeamTypes) {
 
 // The moves that turn the party into a proposed one. Each newcomer trades places with someone leaving.
 export function swapMoves(run: Run, proposed: string[]) {
-  const party = partyMembers(run.members);
+  const party = battleParty(run);
   const leaving = party.filter((m) => !proposed.includes(m.id));
-  const joining = proposed.flatMap((id) => run.members.filter((m) => m.id === id && !m.slot));
+  const joining = proposed.flatMap((id) => run.members.filter((m) => m.id === id && !m.slot && !m.details?.egg));
   const home = (m?: Member) => (!m?.box || m.box === "0" ? 0 : m.box);
   return [
     ...leaving.map((m, i) => ({ member: m.id, value: home(joining[i]), base: m.versions.slot })),

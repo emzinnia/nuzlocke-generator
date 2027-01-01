@@ -3,7 +3,8 @@ import { tweaked, type Tweak } from "./conditions.ts";
 import { battleRules, type Gen } from "./generations.ts";
 import { games, genName, generations } from "../games.ts";
 import { autocomplete } from "../ui/autocomplete.ts";
-import { boxedMembers, partyMembers, partySize, searchKey } from "../utils/pokemon.ts";
+import { boxedMembers, partySize, searchKey } from "../utils/pokemon.ts";
+import { battleParty } from "./team.ts";
 import { artFor } from "../appearance.ts";
 import { combatant, standing } from "../red/battle.ts";
 import type { Run } from "../run.ts";
@@ -73,7 +74,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
       if (key !== nextKey) {
         key = nextKey;
         species.value = "Pikachu";
-        level.value = String(partyMembers(run.members)[0]?.level ?? 5);
+        level.value = String(battleParty(run)[0]?.level ?? 5);
         source.value = "";
       }
       generation.hidden = isGuided(run) || !!run.customGame?.definition;
@@ -95,7 +96,7 @@ export function scoutControls(dialog: HTMLDialogElement, refresh: () => void) {
     if (guided) source.prepend(new Option("Story fight", story));
     const stored = boxedMembers(run.members);
     for (const box of run.boxes) {
-      const team = stored.get(box.id);
+      const team = stored.get(box.id)?.filter((m) => !m.details?.egg);
       if (!team?.length || team.length > partySize) continue;
       boxTeams.set(box.id, team);
       source.add(new Option(box.name, box.id));

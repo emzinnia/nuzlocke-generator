@@ -21,8 +21,8 @@ import { playForks } from "./battle/forks.ts";
 import { loadMinds, mindFor, type Mind } from "./battle/ai.ts";
 import { loadEngine } from "./battle/engine.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
-import { ally, planFor } from "./battle/team.ts";
-import { partyLimit, partyMembers, validName, isLevel } from "./utils/pokemon.ts";
+import { ally, battleParty, planFor } from "./battle/team.ts";
+import { partyLimit, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
 import type { Run } from "./run.ts";
 import { ApiError, object } from "./api.ts";
@@ -176,7 +176,7 @@ export function analysis(run: Run, input: unknown) {
     throw new ApiError(`Expected up to ${partyLimit(run)} unique member IDs.`);
   const team = (
     party === undefined
-      ? partyMembers(run.members)
+      ? battleParty(run)
       : party.map((id) => run.members.find((m) => m.id === id))
   ).map((m) => {
     if (!m) throw new ApiError("Unknown party member.", 404);

@@ -2,6 +2,7 @@ import { artFor } from "./appearance.ts";
 import type { Member, Run } from "./run.ts";
 import { typeChart, type Gen } from "./battle/generations.ts";
 import { localChart } from "./battle/local-generation.ts";
+import { battleParty } from "./battle/team.ts";
 import { gameName, rosterGen } from "./games.ts";
 import type { Client } from "./sync.ts";
 import { partyLimit, partyMembers } from "./utils/pokemon.ts";
@@ -24,7 +25,8 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
   const [reset, save] = teamView.querySelectorAll<HTMLButtonElement>(".form-actions button");
   let run: Run;
   let proposed: string[] = [];
-  const find = (id: string) => run.members.find((m) => m.id === id);
+  const find = (id: string) => run.members.find((m) => m.id === id && !m.details?.egg);
+  const lineup = () => battleParty(run).map((m) => m.id);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, label = "") => {
     const node = document.createElement(tag);
     node.textContent = label;
@@ -49,7 +51,8 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
     return button;
   }
   function paint() {
-    const now = partyMembers(run.members);
+    const now = battleParty(run);
+    const eggs = partyMembers(run.members).length - now.length;
     const current = teamTypes(run, now, useAbilities.checked);
     const team = proposed.flatMap((id) => find(id) ?? []);
     const changes = swapMoves(run, proposed);
@@ -60,16 +63,17 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
     const rest = [...now, ...candidates(run)].filter((m) => !proposed.includes(m.id));
     boxes.replaceChildren(...rest.map((m) => chip(m, "Bring in", false)));
     if (!rest.length) boxes.append(el("small", "No one else is available."));
-    for (const button of boxes.querySelectorAll("button")) button.disabled = proposed.length >= partyLimit(run);
+    for (const button of boxes.querySelectorAll("button")) button.disabled = proposed.length + eggs >= partyLimit(run);
 
     const spots = weakSpots(next).slice(0, 3);
     summary.textContent = !team.length
-      ? "Your party is empty."
+      ? eggs ? "No hatched Pokémon selected." : "Your party is empty."
       : spots.length
         ? "Watch out for " + spots.map((r) => `${r.type} (${r.weak} weak, ${r.resist + r.immune} safe)`).join(", ") + "."
         : "No type hits more of this team than can take it.";
     const guessed = next.members.filter((m) => m.estimatedMoves).map((m) => m.name);
     note.textContent = guessed.length ? `No moves are recorded for ${guessed.join(", ")}, so their likely level-up moves are used.` : "";
+    if (eggs) note.prepend("Eggs keep their party slots and stay out of type matchups. ");
 
     const head = el("tr");
     const heading = (label: string) => {
@@ -179,7 +183,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
   views.forEach((button, i) => (button.onclick = () => view(!!i)));
   useAbilities.onchange = paint;
   reset.onclick = () => {
-    proposed = partyMembers(run.members).map((m) => m.id);
+    proposed = lineup();
     paint();
   };
   save.onclick = () => {
@@ -191,7 +195,7 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
   return {
     open(next: Run) {
       run = next;
-      proposed = partyMembers(run.members).map((m) => m.id);
+      proposed = lineup();
       paint();
       era.querySelector('option[value="game"]')?.remove();
       if (localChart(run.game)) era.prepend(new Option(gameName(run), "game"));
@@ -203,10 +207,10 @@ export function teamTypesDialog(dialog: HTMLDialogElement, client: () => Client)
     show(next: Run) {
       if (!dialog.open || next === run) return;
       if (next.id !== run.id || next.deleted || next.game !== run.game) return dialog.close();
-      const ids = (r: Run) => partyMembers(r.members).map((m) => m.id).join();
+      const ids = (r: Run) => partyMembers(r.members).map((m) => [m.id, !!m.details?.egg]).join();
       const moved = ids(run) !== ids(next) || run.partySize !== next.partySize;
       run = next;
-      if (moved) proposed = partyMembers(run.members).map((m) => m.id);
+      if (moved) proposed = lineup();
       else proposed = proposed.filter((id) => find(id));
       paint();
     },
