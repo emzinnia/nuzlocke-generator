@@ -50,6 +50,28 @@ The reader uses the [mGBA scripting interface](https://github.com/mgba-emu/mgba/
 
 The experimental reader was checked with synthetic party records running in mGBA 0.10.5. A real patched game remains unverified. If a reading fails, check that the game is running with at least one hatched Pokémon, the version matches and your trainer ID is correct. Your last accepted party stays in the run.
 
+## melonDS
+
+**Experimental, desktop only.** Pair a matching English Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 or White 2 run. Use an unmodified game. Start with **Save file** if you also want the PC boxes. The live reader needs [melonDS 1.1](https://github.com/melonDS-emu/melonDS/tree/1.1) with debugger support and Node.js 24 on the same computer as the browser.
+
+**Protect both debugger ports first.** The stock [melonDS GDB listener](https://github.com/melonDS-emu/melonDS/blob/1.1/src/debug/GdbStub.cpp#L118-L139) can accept connections from other devices. A debugger can control the emulator. Block inbound access from other devices to both TCP ports in your firewall, including ARM7. The [defaults](https://github.com/melonDS-emu/melonDS/blob/1.1/src/frontend/qt_sdl/Config.cpp#L71-L72) are ARM9 **3333** and ARM7 **3334**. The pairing code protects only the reader. If you cannot restrict the debugger, keep it off and choose **Save file** instead.
+
+1. In **Config → Emu settings → CPU emulation**, turn off **Enable JIT recompiler**. In **Devtools**, enable the GDB stub and leave both **Break on startup** boxes unchecked. Restart the game, load your save and resume play. Keep other debuggers disconnected.
+2. In **Game → Connect game → melonDS** use **Change ports** only if needed. The local port defaults to **47392**. The ARM9 port must match melonDS. Choose **Download melonDS reader**. Each download fills in a new code for this tab. Keep the file, terminal and pairing code private.
+3. Open a terminal in the download folder and run `node nuzlocke-melonds.mjs`. Leave it open. No extra Node packages are needed.
+4. Choose **Review each possible loss** while testing. Click **Connect melonDS** and allow local network access if asked. Check the trainer, party and badges, then start tracking or apply the first review. Close the dialog to play. Open the tracking status under **Timeline** to return.
+5. **Pause** or **Disconnect** stops browser reads. To reconnect, use the same site and local port, then paste the pairing code from the terminal. When done, press **Ctrl+C** there, disable the GDB stub and restart melonDS. You can turn JIT back on.
+
+**What to expect**
+
+- Two matching observations are needed. The reader checks party identity, HP, level, held item, moves, stats, met data, badges and play time. The clock helps detect rewinds. It does not continuously overwrite the editor's play time. Accepted stats are available to Analysis. Eggs occupy slots and cannot supply a faint. A transferred Pokémon does not claim a local encounter.
+- **Battle HP** means the reader found the player's matching battle records. This is designed for ordinary singles in Platinum, HeartGold, SoulSilver and Gen V. **Field party** means HP may update only after the fight. Diamond and Pearl always use the field party. Formats such as doubles, link battles and facilities may fall back to field HP. Check losses manually after a blackout, reset, rewind, disconnect or fast-forward. A faint followed by healing between reads can be missed.
+- Only the party is read. The tracker cannot infer a missed encounter, the move that caused a death, the opposing trainer or every story win. Add that context in the review. Use a save to reconcile the boxes. If a screen says it is waiting, resume the game, verify the ARM9 port, confirm the build has Devtools and check that JIT is off.
+
+The [reader](../src/tracking/melonds-bridge.mjs) connects only to loopback. It releases [the initial pause on attach](https://github.com/melonDS-emu/melonDS/blob/1.1/src/debug/GdbStub.cpp#L498-L537) once at the current instruction, then makes bounded reads. It never writes game memory or saves and exposes no debugger command interface. The editor validates the party using the same record decoders as save imports. See the [API and packet format](api.md#local-melonds-reader).
+
+**Validation and references.** The reader was checked with real save copies running on a headless melonDS 1.1 core restricted to loopback in Platinum, HeartGold, Black, White and Black 2. Diamond, Pearl, SoulSilver and White 2 have save-record and layout tests. Their live sessions still need verification. The stock desktop UI and other builds can differ. Address references include [PokéStreamer Tools](https://github.com/EverOddish/PokeStreamer-Tools/blob/master/gen_4_5/auto_layout_gen4_gen5.lua), [Gen IV party records](https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_data_structure_(Generation_IV)#Technical_Details), [HeartGold battle data](https://github.com/pret/pokeheartgold/blob/29190e5fb7238c424ea97075e711f58cde55c5d8/include/battle/battle.h), [Black 2 battle data](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/include/battle/battle_main.h) and [its play timer](https://github.com/fuddlesworth/pokebw2/blob/0d9be105b563c48dbff260a1e8d2e127f91ae35b/src/system/game/game_data.c).
+
 ## souldew
 
 [souldew](https://github.com/souldewapp/souldew) is a separate Pokémon tracker. Its read-only [stream API v1](https://github.com/souldewapp/souldew/blob/main/docs/STREAM_API.md) sends the current party and reports changes while you play.
@@ -150,4 +172,4 @@ Open **Menu → Stream**. Choose the party layout and the progress you want your
 
 ## What leaves this device
 
-In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew or mGBA port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.
+In the browser the file, handle, connection settings and token stay local. A token goes only to the selected local souldew, mGBA or melonDS reader port, in a request header. Only accepted run edits enter the usual shared history and offline queue. A source can still supply incorrect data. Use review mode for a new setup. The [tracking API](api.md#game-tracking) can also compare files and live frames directly. If you call the HTTP API yourself, the server receives the bytes or JSON you send.

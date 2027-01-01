@@ -9,14 +9,14 @@ import { searchKey } from "../utils/pokemon.ts";
 import { trackCommand } from "./command.ts";
 import { matchPlan, type Choices } from "./matches.ts";
 
-export type Signal = SaveSignal & { reason?: string; cause?: string; confirmed?: boolean };
+export type Signal = SaveSignal & { reason?: string; cause?: string; confirmed?: boolean; hatched?: boolean };
 export type Candidate = {
   member: string; species: string; name: string; level: number; reason: string; cause?: string; confirmed: boolean;
 };
 export type Links = Map<string, string>;
 export type Observation = { change: Create; signals: Signal[]; partyOnly?: boolean; badgesUnknown?: boolean; boxesUnknown?: boolean };
 
-function seconds(value = "") {
+export function seconds(value = "") {
   if (!/^\d+:\d\d(:\d\d)?$/.test(value)) return NaN;
   const [h, m, s = 0] = value.split(":").map(Number);
   return h * 3600 + m * 60 + s;
@@ -33,6 +33,7 @@ export function review(run: Run, { change, signals, partyOnly, badgesUnknown, bo
   const ambiguous = new Set<string>();
   const plan = planUpdate(run, change, {
     known, partyOnly, mayMatch,
+    hatched: new Set(signals.filter(s => s.hatched).map(s => s.id)),
     matched(saved, member, tied) {
       matches.set(saved, member);
       // The last Pokémon in a tie can look unique only because another

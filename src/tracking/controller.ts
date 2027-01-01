@@ -6,12 +6,13 @@ import { trackingBase } from "../update.ts";
 import { connection, linkOptions } from "./connection.ts";
 import { createScript } from "./mgba-script.ts";
 import { preset, readMGBA, supportsMGBA } from "./mgba.ts";
+import { melonDSBridge, readMelonDS, supportsMelonDS } from "./melonds.ts";
 import { checkPlayer, layoutReview, readLayout, type Sample as LayoutSample } from "./layout-source.ts";
 import { checkLayout, exampleLayout, exampleMemoryLayout, exampleSample } from "../rom/layout.mjs";
 import { readScreen } from "./screen.ts";
 import { matchChoices, type Choices } from "./matches.ts";
 import { labels, type LinkSettings, type LiveInfo } from "./sources.ts";
-import { liveReview, readLive, validateFrame, type Frame } from "./frame.ts";
+import { liveReview, possibleWipe, readLive, rewound, validateFrame, type Frame } from "./frame.ts";
 import type { Battle, Loss } from "./command.ts";
 import type { Links } from "./review.ts";
 import { boxChoices, readTrackedSave, reviewSave, trackedSave } from "./save.ts";
@@ -152,6 +153,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       throw new ApiError("Review the current update.", 409);
     if (s.reading.preview.command.base !== trackingBase(view().run))
       throw new ApiError("The run changed. Refresh the review first.", 409);
+    if (s.live?.settings.source === "melonds") checkPlayer(view().run, s.live.active?.player);
   }
   async function reviewAgain(boxes?: Record<number, Place>, remember = false, matches?: { id: string; choices: Choices }) {
     const s = needSource();
@@ -298,10 +300,25 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const changed = !!live.network || !!error;
     live.network = "";
     error = "";
+    // Keep second-level precision for detecting rewinds, without treating
+    // the DS clock alone as another edit waiting behind the current review.
+    const latest = live.queued.at(-1) ?? live.active;
+    if (live.settings.source === "melonds" && latest && !sample.resumed && !changed &&
+        latest.label === sample.label && !rewound(latest.frame, sample.frame) &&
+        JSON.stringify({ ...latest.frame, time: sample.frame.time }) === JSON.stringify(sample.frame)) {
+      const minute = latest.frame.time?.slice(0, -3);
+      latest.frame.time = sample.frame.time;
+      if (latest === live.active) {
+        s.lastRead = Date.now();
+        if (minute !== sample.frame.time?.slice(0, -3)) notify();
+      }
+      return;
+    }
     if (pending || live.queued.length) {
       const queue = live.queued;
       const last = queue.at(-1);
-      if (last && !sample.resumed && last.offline === sample.offline && fingerprint(last.frame) === fingerprint(sample.frame)) {
+      if (last && !sample.resumed && last.offline === sample.offline && !rewound(last.frame, sample.frame) &&
+          fingerprint(last.frame) === fingerprint(sample.frame)) {
         sample.resumed = last.resumed;
         queue[queue.length - 1] = sample;
         if (changed) notify();
@@ -319,6 +336,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     present(s, sample);
   }
   function previewLive(s: Source, info: Sample, previous?: Frame, choices?: Choices) {
+    if (s.live?.settings.source === "melonds") checkPlayer(view().run, info.player);
     const layout = s.live?.settings.layout;
     const reading = layout
       ? layoutReview(view().run, { frame: info.frame, trainerId: layout.trainer ? info.player : undefined, layout }, s.links, choices)
@@ -336,7 +354,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const live = s.live!;
     const first = !live.active;
     if (live.settings.layout?.trainer) checkPlayer(view().run, info.player);
-    if (live.preset) checkPlayer(view().run, info.player);
+    if (live.preset || live.settings.source === "melonds") checkPlayer(view().run, info.player);
     // Keep a Pokémon’s key as a live party row acquires an encounter record
     // or moves into a box with only the area left to identify it.
     if (live.settings.source === "souldew" && live.active) {
@@ -361,8 +379,9 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const reading = previewLive(s, info, previous);
     if (!info.resumed && live.skipped && live.skipped === fingerprint(info.frame)) { notify(); return; }
     live.skipped = undefined;
-    const wipe = (f?: Frame) => f && (f.wipe || f.party.every((m) => m.hp === 0));
-    offer(s, reading, first || (info.resumed && !!reading.preview.candidates.length) || (!!wipe(info.frame) && !wipe(previous)));
+    offer(s, reading, first || rewound(previous, info.frame) ||
+      (info.resumed && !!reading.preview.candidates.length) ||
+      (possibleWipe(info.frame) && (!previous || !possibleWipe(previous))));
     notify();
   }
   function drain(s: Source) {
@@ -402,6 +421,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     const settings = linkOptions(input);
     if (pending) throw new ApiError("Finish the current review first.", 409);
     if (settings.source === "mgba" && !settings.layout && !supportsMGBA(run)) throw new ApiError("Choose a supported GB, GBC or GBA game.", 422);
+    if (settings.source === "melonds" && !supportsMelonDS(run)) throw new ApiError("Choose a supported Nintendo DS game.", 422);
     stop();
     source = {
       run: run.id, game: run.game, version: run.gameVersion, file: labels[settings.source],
@@ -432,6 +452,12 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       refresh: (boxes?: Record<number, Place>, remember = false) => reviewAgain(boxes, remember),
       rematch: async (id: string, choices: Choices) => reviewAgain(undefined, false, { id, choices: matchChoices(choices) }),
       mgbaScript: (port?: number, layout?: unknown) => createScript(location.origin, port, layout, preset(current()?.run)?.adapter),
+      melonDSBridge: (port?: number, arm9Port?: number) => melonDSBridge(view().run, port, arm9Port),
+      readMelonDS: async (packet: unknown) => {
+        const run = view().run;
+        const info = await readMelonDS(run, structuredClone(packet));
+        return { ...info, frame: validateFrame(run, info.frame) };
+      },
       readMGBA: async (packet: unknown, layout?: unknown) => {
         const run = view().run;
         const info = await readMGBA(run, structuredClone(packet), layout);

@@ -9,7 +9,7 @@ import { stats, type DetailKey, type Details } from "./profile.ts";
 import { locationOf, type Member, type Run } from "./run.ts";
 import { trainerFields, type TrainerKey } from "./trainer.ts";
 import { valuesBase, type Added, type Update, type UpdateParts } from "./update.ts";
-import { partyLimit, searchKey } from "./utils/pokemon.ts";
+import { partyLimit, partyMembers, searchKey } from "./utils/pokemon.ts";
 
 // Works out what a newer save changes in a run that's already here. Pokémon are matched by what
 // stays the same as they grow, so a run made by hand or from an older save works too.
@@ -50,6 +50,7 @@ export type Matching = {
   mayMatch?: (saved: string, member: string) => boolean;
   matched?: (saved: string, member: string, tied?: Member[]) => void;
   partyOnly?: boolean;
+  hatched?: Set<string>;
 };
 function match(members: Member[], saved: Saved[], game: Run, options?: Matching) {
   const pairs = new Map<string, Member>();
@@ -114,8 +115,13 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
 
   const party = saved.filter((s) => s.slot).sort((a, b) => a.slot - b.slot).filter((s) => !pairs.has(s.id) || !buried(pairs.get(s.id)!)).slice(0, partyLimit(run));
   const slots = new Map(party.map((s, i) => [s.id, i + 1]));
-  const inParty = new Set(party.map((s) => pairs.get(s.id)?.id));
-  const samePlaces = party.every((s) => pairs.get(s.id)?.slot) && run.members.filter((m) => m.slot).every((m) => inParty.has(m.id));
+  const current = partyMembers(run.members);
+  // Live parties follow switches, but a confirmed death can leave a gap in
+  // the editor. Compacting the same lineup would put a second edit over Undo.
+  const samePlaces = party.length === current.length && party.every((s, i) => {
+    const m = pairs.get(s.id);
+    return options?.partyOnly ? m?.id === current[i].id : !!m?.slot;
+  });
   const updates: NonNullable<UpdateParts["members"]> = [];
   const changed: SaveUpdate["changed"] = [];
   const excluded: NonNullable<SaveUpdate["excluded"]> = [];
@@ -153,6 +159,11 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
       // A nickname someone gave here stays.
       if (!nickname(m) && nickname(s)) values.name = s.name;
       let next: Details = { ...have };
+      if (have.egg && options?.hatched?.has(s.id)) {
+        next.egg = "";
+        if (got.met && (!have.met || have.met === "Mystery Zone")) next.met = got.met;
+        changes.push("hatched");
+      }
       if (moveList(got).length) Object.assign(next, movePatch(have, moveList(got)));
       for (const key of growing) if (got[key] !== undefined) next[key] = got[key];
       if (have.item && !got.item && (got.friendship || got.ability)) next.item = "";
@@ -172,7 +183,7 @@ export function planUpdate(run: Run, save: Create, options?: Matching): SaveUpda
     }
     const slot = s && slots.get(s.id);
     if (slot) {
-      if ((!samePlaces || options?.partyOnly) && m.slot !== slot) {
+      if (!samePlaces && m.slot !== slot) {
         values.slot = slot;
         if (m.slot && options?.partyOnly) changes.push("party slot " + slot);
       }

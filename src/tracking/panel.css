@@ -133,10 +133,12 @@
   border-radius: 9px;
   padding: 3px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
 }
+.tracking-tabs button { grid-column: span 3; }
+.tracking-tabs button:nth-child(-n+3) { grid-column: span 4; }
 @media (max-width: 530px) {
-  .tracking-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tracking-tabs button { grid-column: span 6; }
 }
 .tracking-tabs button {
   background: transparent;
@@ -168,6 +170,30 @@
 }
 .tracking-field { display: grid; gap: 4px; }
 .tracking-field > * { width: 100%; }
+.tracking-ds-warning {
+  border-left: 3px solid var(--pending);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.tracking-ds { list-style: decimal; padding-left: 22px; margin: 0; }
+.tracking-ds li { padding: 5px 0 6px 4px; }
+.tracking-ds li::marker { font-weight: bold; color: var(--accent); }
+.tracking-ds code {
+  display: block;
+  background: var(--surface);
+  padding: 8px;
+  margin-top: 5px;
+  border-radius: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.tracking-ds .tracking-field, .tracking-ports { margin-top: 6px; }
+.tracking-ports { margin-bottom: 8px; }
+.tracking-ports summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.tracking-ports .tracking-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tracking-live-summary {
   display: flex;
   flex-wrap: wrap;

@@ -997,7 +997,7 @@ stop(); // stop listening for snapshots
 t.disconnect(); // stop reading the game
 ```
 
-`startLive` takes one of the three loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For mGBA use a [paired reader](#local-mgba-reader) with an optional [custom layout](#custom-mgba-windows). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
+`startLive` takes one of the four loopback sources or `{ source: "custom" }` for an app sending its own frames. Ports are 1024–65535. souldew accepts `run` (an eight-character ID or `"current"`), `player` (`p1`–`p4`), and a private token when required. PokéLink accepts a username as `player`. For melonDS use the [private DS reader](#local-melonds-reader). For mGBA use a [paired reader](#local-mgba-reader) with an optional [custom layout](#custom-mgba-windows). The result is the initial tracking state. The first snapshot arrives asynchronously. `subscribe` returns an unsubscribe function. The state's `live` object includes the source, player, label, source run, location, opponent, badges, time, wipe and offline signals where available, a waiting count in `queued` and connection text in `network`. Use `pause()`, `pause(false)`, `refresh()`, `apply`, `skip` and `disconnect` as for a save. The extra death mode `"automatic"` only handles confirmed live losses with automatic progress enabled.
 
 Subscriptions publish waiting counts even while a review is pending. Frames that arrived before a pause keep their place. The first reading after a pause, reconnect or offline party starts a new HP comparison. Losses on that reading need confirmation. Refreshing the review preserves the reconnect warning.
 
@@ -1028,6 +1028,8 @@ if (review.hasChanges && !review.candidates.length && !review.warnings.length) {
 
 - A frame requires the complete nonempty `party` in slot order, up to this run's party size. Optional fields are `game` (run game ID), `bench` (up to 1,024 known boxed Pokémon), `location`, `opponent`, `badges` (count or array of one-based badge positions), `time` (hours:minutes with optional seconds), `wipe` (boolean) and `missed` (area names).
 - Every Pokémon needs a unique stable `key` (1–128 characters), `species` and `level`. Optional fields are `name` (nickname), `form` (form label), `hp` and `maxHp` together, `shiny`, `item`, `moves` (up to four names), `area`, `metLevel`, `dead` and `cause`. Supplying a known area and met level can fill an open catch. Supplying a current location alone cannot.
+- Optional `egg: true` reserves a slot without HP or death data. `egg: false` explicitly reports a hatch for a matched egg. Omit it if unknown. Eggs do not count toward a wipe. A clock going backwards starts a fresh HP comparison and warns about a possible rewind.
+- Optional `summary` contains string-valued profile details. Accepted keys are `ability`, `nature`, `gender`, `ball`, `origin`, `friendship` (0–255) and each of `HP`, `Atk`, `Def`, `SpA`, `SpD`, `Spe` with a space and `Stat` (1–999), `IV` (0–31) or `EV` (0–255). Use decimal strings such as `{ "HP Stat": "92", "Def IV": "0" }`. The HP stat must match `maxHp` if present. Strict mode still filters incoming details. A supplied game of origin marks a transfer for encounter matching. Eggs and transfers cannot fill an open catch.
 - Bad input returns 400 or 422. A different source, a paused connection or a pending review can block an operation with 409. An offline client can push its own frames. External connections require a running source. Reading a frame never contacts a URL from its data.
 
 ### Review a battle
@@ -1046,6 +1048,49 @@ t.apply(p.id, deaths, battle);
 ```
 
 A wipe appears in `journal` as `kind: "loss", wipe: true`. Unchecked Pokémon stay alive. Reported wipes can supply unconfirmed candidates even after healing. Manual death mode leaves the list empty. A single newly earned badge flag with a consistent live party can supply a team automatically. A badge count cannot. The browser can reopen the current party for a battle review with `await t.refresh()`. Portable files with wipe flags or teams on extra fights or losses use [schema 18](save-format.md).
+
+### Local melonDS reader
+
+For an English Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 or White 2 run, follow [the debugger precautions and setup](tracking.md#melonds) first. Only an owner can pair. Keep the downloaded file and code private.
+
+```js
+const t = window.nuzlocke.v1.tracking;
+const reader = await t.melonDSBridge(); // local port 47392, ARM9 port 3333
+const link = document.createElement("a");
+link.download = reader.fileName;
+link.href = URL.createObjectURL(new Blob([reader.script], { type: "text/javascript" }));
+link.click();
+setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+// In the download folder, run node nuzlocke-melonds.mjs with Node.js 24.
+// Back in the same tab, after the reader starts
+t.configure({ automatic: true, deaths: "review" });
+t.startLive({ source: "melonds", port: reader.port, token: reader.token });
+```
+
+`await t.melonDSBridge(port?, arm9Port?)` returns `{ script, fileName, token, port, arm9Port }` with a fresh 32-character lowercase hex token and the current page origin embedded in the script. Supply different integer ports from 1024 to 65535. Only the script uses `arm9Port`. `t.startLive` takes the local reader port and token. The browser waits for two matching observations, ignoring clock ticks. Inspect `t.state().live`, `party` and `pending`. The source label distinguishes battle and field HP. Confirm or skip the first reading before relying on automatic progress. `t.disconnect()` stops polling. Stop the reader separately and disable GDB.
+
+For a single local observation, use the reader directly. Call this in place of `startLive` with the same reader running.
+
+```js
+const response = await fetch("http://127.0.0.1:" + reader.port + "/v1/party", {
+  headers: { Authorization: "Bearer " + reader.token },
+  redirect: "error", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"
+});
+if (response.ok) {
+  const { frame, player, label } = await t.readMelonDS(await response.json());
+  const review = t.readLive({ frame });
+  console.log(label, player, review.candidates);
+}
+```
+
+The reader accepts only paired `GET /v1/party` requests and CORS preflights from the issuing origin, at the exact loopback host and port. Wrong credentials, origin, host, method or path return 403. A 503 response carries `{ waiting }` with `"emulator"`, `"game"` or `"party"`. A 200 response is a local packet for `await t.readMelonDS(packet)`.
+
+- Required fields are `game` (run game ID), `count` (1–6), `trainerId` (0–65535), `badges` (8-bit flag mask, 16 bits for Johto), `time` (`H:MM:SS`) and `data` (hex party records, 472 characters each for Gen IV, 440 for Gen V).
+- Optional `battle` supplies the matching battle party as Gen IV hex or a Gen V array of `{ pid, level, hp, maxHp }` in field slot order. Only HP comes from these records. A field reading can miss a faint. The reader does not report PC contents or infer a cause.
+- Gen IV packets can also carry `repeat` or `battleRepeat`, a second hex reading of `data` or `battle` respectively. The decoder accepts a second copy only for a matching slot header and validates each whole record. Omit both in Gen V.
+- The result is `{ frame, player, run, label }`. The player is the five-digit public trainer ID and `run` is the game ID. Unsupported games, ports, corrupt records and inconsistent fields fail with 400 or 422. A game or trainer mismatch fails with 409. If the source changes, reconnect explicitly.
+
+Pairing and packet decoding stay in the browser and local process. For an HTTP client, use the normalized `frame` with `POST /runs/:id/live` and the regular `track` command as above. Never include the reader token, script, GDB connection or raw packet in a server request.
 
 ### Local mGBA reader
 

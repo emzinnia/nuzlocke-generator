@@ -10,7 +10,19 @@ mkdirSync(out, { recursive: true });
 const find = (path) => ["", ".ts", ".tsx", "/index.ts"].map((end) => path + end).find((file) => /\.tsx?$/.test(file) && existsSync(file));
 const entry = `
 import ${JSON.stringify(root + "/src/parsers/worker.ts")};
+import { Buffer } from "buffer";
+import { gen4 } from ${JSON.stringify(root + "/src/parsers/gen4.ts")};
+import { gen5 } from ${JSON.stringify(root + "/src/parsers/gen5.ts")};
 export { getGen5LevelFromExp as levelFor } from ${JSON.stringify(root + "/src/parsers/gen5.ts")};
+// The DS keeps the same party records in RAM as in a save. Parse each
+// independently so duplicate personality IDs are visible to the caller.
+export function dsPartyMember(bytes, game) {
+  const fourth = ["DP", "Platinum", "HGSS"].includes(game);
+  if ((!fourth && !["BW", "B2W2"].includes(game)) || bytes.length !== (fourth ? 236 : 220)) return null;
+  return (fourth ? gen4 : gen5)(Buffer.from(bytes), {
+    game, status: "Team", position: 1, isParty: true, slotIndex: 0, pidTracker: new Map()
+  });
+}
 // The parsers answer as a web worker would, one save at a time.
 let last = Promise.resolve();
 export function parseSave(save, game = "Auto", fileName, boxMappings = []) {
@@ -48,7 +60,8 @@ const bundle = await rolldown({
         const party = "pokemon: [...party, ...boxed],";
         if (code.split(party).length !== 2) throw Error("Check the save slot in " + id);
         const source = code.replace(party, party + "\n        activeBase: " + base + ",");
-        return parser === "gen5" ? source + "\nexport { getGen5LevelFromExp };" : source;
+        if (parser === "gen4") return source + "\nexport { decodePokemon as gen4 };";
+        return parser === "gen5" ? source + "\nexport { getGen5LevelFromExp, decodePokemon as gen5 };" : source;
       },
     },
   ],

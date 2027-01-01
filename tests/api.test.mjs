@@ -2164,6 +2164,53 @@ test("team screen text and reviewed rows preview one reversible, retryable chang
   assert.deepEqual(restored.journal, run.journal);
 });
 
+test("DS frames preserve Analysis stats and egg slots without claiming a transferred catch", async t => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "pearl", guided: true });
+  const summary = { nature: "Relaxed", ability: "Swift Swim", gender: "Male", ball: "Great Ball", origin: "Platinum",
+    friendship: "123", "HP IV": "31", "Atk EV": "255", "HP Stat": "92", "Spe Stat": "51" };
+  const mon = { key: "private-pid", species: "Floatzel", level: 30, area: "Valley Windworks", metLevel: 11,
+    hp: 52, maxHp: 92, summary, moves: ["Water Gun"], egg: false };
+  const egg = { key: "unhatched", species: "Rhyhorn", level: 1, egg: true, area: "Mystery Zone" };
+  const frame = { game: "pearl", time: "17:39:34", party: [mon, egg] };
+  const first = await client.readLive(run.id, { frame });
+  assert.equal(first.command.entries, undefined);
+  const saved = await client.command(run, first.command, "ds-summary");
+  assert.equal((await client.command(run, first.command, "ds-summary")).id, saved.id);
+  const [lead, shell] = saved.run.members;
+  for (const [k, v] of Object.entries(summary)) assert.equal(lead.details[k], v);
+  assert.equal(shell.slot, 2);
+  assert.equal(shell.details.egg, "1");
+  assert.doesNotMatch(JSON.stringify(saved.run), /private-pid|unhatched|maxHp|17:39:34/);
+  const forecast = await client.analysis(run.id, { step: "Roark" });
+  assert.equal(forecast.party.length, 1);
+  assert.deepEqual(forecast.party[0].stats[3], { value: "51", estimate: false });
+  const later = async (party, time = "17:39:36") => client.readLive(run.id, {
+    previous: frame, bindings: first.bindings, frame: { ...frame, party, time },
+  });
+  assert.equal((await later(frame.party)).hasChanges, false);
+  const fainted = [{ ...mon, hp: 0 }, egg];
+  const wipe = await later(fainted);
+  assert.equal(wipe.candidates.length, 1);
+  assert.equal(wipe.candidates[0].confirmed, true);
+  assert.ok(wipe.warnings.some(line => line.includes("wipe")));
+  const reset = await later(fainted, "17:39:32");
+  assert.equal(reset.candidates[0].confirmed, false);
+  assert.ok(reset.warnings.some(line => line.includes("rewind")));
+  for (const invalid of [{ "HP Stat": "90" }, { "HP IV": "32" }, { "Def EV": "-1" }, { "Spe Stat": "0" },
+    { friendship: "256" }, { notes: "no" }, { linkedTo: "other" }, { move1: "Pound" }, { "Atk EV": 20 }])
+    await assert.rejects(later([{ ...mon, summary: invalid }, egg]), { status: 422 });
+  await assert.rejects(later([mon, { ...egg, dead: true }]), { status: 422 });
+  const hatched = await later([mon, { ...egg, egg: false, area: "Route 201", metLevel: 1, hp: 12, maxHp: 12 }]);
+  const edit = await client.command(saved.run, hatched.command);
+  assert.equal(edit.run.members.length, 2);
+  assert.equal(edit.run.members[1].details.egg, undefined);
+  assert.equal(edit.run.members[1].details.met, "Route 201");
+  await assert.rejects(client.command(saved.run, hatched.command), { status: 409 });
+  const undone = await client.command(edit.run, { action: "reverse", ref: edit.id });
+  assert.deepEqual(undone.run.members, saved.run.members);
+});
+
 test("live frames plan roster, encounter and HP changes, with a retryable loss and no private source data", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", starter: "Oshawott", guided: true });

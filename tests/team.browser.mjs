@@ -43,6 +43,7 @@ import "./team-party-layout.mjs";
 import "./team-screen.mjs";
 import "./team-live.mjs";
 import "./team-mgba.mjs";
+import "./team-melonds.mjs";
 import "./team-checkpoints.mjs";
 import "./team-rules.mjs";
 import "./team-v1-text.mjs";

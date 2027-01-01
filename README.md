@@ -40,6 +40,8 @@ Use **Game** for play time, total time, money and Exp. Share. Times are entered 
 
 ### Game and rules
 
+Use **Game → Connect game → [melonDS](docs/tracking.md#melonds)** to follow party changes, badges and possible deaths in English Gen IV and V games. Read the debugger precautions first. The save file option also works with the debugger off.
+
 Open **Game** in the left sidebar to set up a run. Use **+ Custom game** here or in the new-run picker. Enter a name, choose a base game for the region, color and mascot, then choose the roster generation independently. For [supported ROM hacks](docs/rom-hacks.md) like Radical Red, Renegade Platinum and Odyssey, choose the exact version under **ROM hacks** to get its own encounters and battle rules. Use **Open game file… → [Match a ROM or patch](docs/rom-data.md#match-a-rom-or-patch)** to check an exact file locally or remember your own choice. For another hack, choose **Open game file…** to import or edit a [community definition](docs/game-definitions.md). Choose **Build a game** to create starters, encounters, trainer teams, maps and a Pokédex without writing JSON. You can also [read species and moves from a local GBA file](docs/rom-data.md) for compatible English hacks. The picker lists these under **ROM hacks** and lists simple custom games under their roster generation. Editing a game affects only the current run.
 
 For a randomized Gen III game, use **Open game file… → [Read a randomizer log](docs/randomizer-logs.md)**. Choose whether to include wild encounters and Pokédex changes, then pick battles from a ZX 4.6.1 log. Review the order and set any caps before you start.

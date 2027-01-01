@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.220",
+    notes: [
+      "Connect English Gen IV and V games from Game → Connect game → melonDS. Follow your party, stats, moves and badges, and review possible deaths as you play. Check the debugger precautions before pairing.",
+      "The tracker shows when it can see battle HP. Diamond and Pearl use field HP, so check losses after a blackout. Repeated readings of the surviving party leave a confirmed loss reversible in one Undo.",
+    ],
+  },
+  {
     version: "2.0.0-beta.219",
     notes: [
       "Battle analysis and Team types now wait for eggs to hatch before showing them in matchups or suggesting them as replacements. Team swaps keep eggs in their party slots.",

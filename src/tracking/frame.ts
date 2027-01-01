@@ -4,10 +4,10 @@ import { familyRoot } from "../evolutions.ts";
 import { gameName, type Game } from "../games.ts";
 import { encounterStep, isGuided, journeyFor, progress, splitForm, validCause, withBattleTeam, type Entry } from "../journey.ts";
 import type { Create } from "../library.ts";
-import { validDetail, type Details } from "../profile.ts";
+import { columns, stats, validDetail, validDetails, type Details } from "../profile.ts";
 import type { Run } from "../run.ts";
 import { isLevel, partyLimit, searchKey, validName } from "../utils/pokemon.ts";
-import { review, type Links, type Signal } from "./review.ts";
+import { review, seconds, type Links, type Signal } from "./review.ts";
 import { matchChoices, type Choices } from "./matches.ts";
 
 // Only data that the game exposes. Keys identify individual Pokémon, not party positions.
@@ -15,7 +15,7 @@ import { matchChoices, type Choices } from "./matches.ts";
 export type LiveMon = {
   key: string; species: string; form?: string; name?: string; level: number;
   hp?: number; maxHp?: number; shiny?: boolean; item?: string; moves?: string[];
-  area?: string; metLevel?: number; dead?: boolean; cause?: string;
+  area?: string; metLevel?: number; dead?: boolean; cause?: string; summary?: Details; egg?: boolean;
 };
 export type Frame = {
   game?: Game; party: LiveMon[]; bench?: LiveMon[]; badges?: number | number[];
@@ -25,6 +25,26 @@ const clean = (s: unknown, max = 80): s is string =>
   typeof s === "string" && s.length > 0 && s.length <= max && s === s.trim() && !/[\u0000-\u001f]/.test(s);
 const small = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) < 10000;
 const invalid = (message: string): never => { throw new ApiError(message, 422); };
+
+// Only the permanent summary fields a game can report. Keep user notes,
+// images, links and transient battle conditions outside this channel.
+const summaryKeys = new Set(["ability", "nature", "gender", "ball", "origin", "friendship",
+  ...stats.flatMap(s => columns.map(c => s + " " + c))]);
+export function liveSummary(details: Details): Details {
+  return Object.fromEntries(Object.entries(details).filter(([key]) => summaryKeys.has(key)));
+}
+function validSummary(details: unknown, maxHp?: number) {
+  if (!validDetails(details)) return false;
+  return Object.entries(details).every(([key, value]) => {
+    if (!summaryKeys.has(key)) return false;
+    const stat = key.endsWith(" Stat");
+    if (!stat && !key.endsWith(" IV") && !key.endsWith(" EV") && key !== "friendship") return true;
+    const n = Number(value);
+    return /^(0|[1-9]\d{0,2})$/.test(value) && n >= (stat ? 1 : 0) &&
+      n <= (stat ? 999 : key.endsWith(" IV") ? 31 : 255) &&
+      (key !== "HP Stat" || maxHp === undefined || maxHp === n);
+  });
+}
 
 export function validateFrame(run: Run, data: unknown): Frame {
   object(data, ["game", "party", "bench", "location", "opponent", "badges", "missed", "wipe", "time"]);
@@ -43,11 +63,13 @@ export function validateFrame(run: Run, data: unknown): Frame {
   const frame = data as Frame;
   const keys = new Set<string>();
   for (const m of [...frame.party, ...(frame.bench ?? [])]) {
-    object(m, ["key", "species", "form", "name", "level", "hp", "maxHp", "shiny", "item", "moves", "area", "metLevel", "dead", "cause"]);
+    object(m, ["key", "species", "form", "name", "level", "hp", "maxHp", "shiny", "item", "moves", "area", "metLevel", "dead", "cause", "summary", "egg"]);
     if (!clean(m.key, 128) || keys.has(m.key) || !validName(m.species) || !isLevel(m.level) ||
       (m.name !== undefined && !validName(m.name)) || (m.form !== undefined && !validDetail("form", m.form)) ||
       (m.hp !== undefined && (!small(m.hp) || !small(m.maxHp) || !m.maxHp || m.hp > m.maxHp)) ||
       (m.maxHp !== undefined && m.hp === undefined) || (m.shiny !== undefined && typeof m.shiny !== "boolean") ||
+      (m.summary !== undefined && !validSummary(m.summary, m.maxHp)) ||
+      (m.egg !== undefined && typeof m.egg !== "boolean") || (m.egg && (m.hp !== undefined || m.dead || m.cause)) ||
       (m.dead !== undefined && typeof m.dead !== "boolean") || (m.cause !== undefined && !validCause(m.cause)) ||
       (m.item !== undefined && !validDetail("item", m.item)) || (m.area !== undefined && !validDetail("met", m.area)) ||
       (m.metLevel !== undefined && !isLevel(m.metLevel)) ||
@@ -59,7 +81,7 @@ export function validateFrame(run: Run, data: unknown): Frame {
 }
 
 function catchAt(run: Run, m: LiveMon, id: string, places: Map<string, string>): Entry | undefined {
-  if (!m.area || !m.metLevel) return;
+  if (m.egg || m.summary?.origin || !m.area || !m.metLevel) return;
   const custom = places.get(searchKey(m.area));
   if (custom) return { id, kind: "catch", step: custom, level: m.metLevel, species: m.species, method: "Other" };
   if (!isGuided(run)) return;
@@ -77,10 +99,23 @@ function catchAt(run: Run, m: LiveMon, id: string, places: Map<string, string>):
   return { id, step, kind: "catch", level, species: match?.species ?? species, method: match?.method ?? "Other" };
 }
 
+export function rewound(previous: Frame | undefined, frame: Frame) {
+  const before = previous?.time, after = frame.time;
+  if (!before || !after) return false;
+  const precision = before.split(":").length === 3 && after.split(":").length === 3 ? 1 : 60;
+  return Math.floor(seconds(before) / precision) > Math.floor(seconds(after) / precision);
+}
+
+export function possibleWipe(frame: Frame) {
+  const team = frame.party.filter(m => !m.egg);
+  return !!frame.wipe || (team.length > 0 && team.every(m => m.hp === 0));
+}
+
 export function liveReview(run: Run, frame: Frame, links: Links, previous?: Frame, choices?: Choices) {
   const signals: Signal[] = [];
   const journal: Entry[] = [];
-  const old = new Map(previous?.party.map((m) => [m.key, m]));
+  const back = rewound(previous, frame);
+  const old = new Map((back ? undefined : previous)?.party.map((m) => [m.key, m]));
   const mons = [...frame.party, ...(frame.bench ?? [])];
   const places = new Map<string, string>();
   if (!isGuided(run) || run.trainer?.areas)
@@ -94,9 +129,11 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
     const before = old.get(key);
     const dropped = hp === 0 && before?.hp !== undefined && before.hp > 0 && familyRoot(before.species, run) === familyRoot(species, run);
     const reason = m.dead ? "Death reported by the game tracker" : dropped ? "Fainted · " + before!.hp + " → 0 HP" :
-      hp === 0 ? "Observed at 0 HP" : frame.wipe && i < frame.party.length ? "Wipe reported · check this Pokémon" : undefined;
-    signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause });
+      hp === 0 ? "Observed at 0 HP" : !m.egg && frame.wipe && i < frame.party.length ? "Wipe reported · check this Pokémon" : undefined;
+    signals.push({ id, key, hp, maxHp, reason, confirmed: !!m.dead || dropped, cause: m.cause, hatched: m.egg === false });
     const details: Details = {
+      ...m.summary,
+      ...(m.egg && { egg: "1" }),
       ...(m.form && { form: m.form }),
       ...(m.area && { met: m.area }), ...(m.metLevel && { metLevel: String(m.metLevel) }),
       ...(m.item && { item: m.item }), ...(m.shiny && { shiny: "1" }),
@@ -137,14 +174,11 @@ export function liveReview(run: Run, frame: Frame, links: Links, previous?: Fram
   // Include already earned badges on the live party card without changing the edit.
   change.copy!.journal = [...(run.journal ?? []).filter((e) => e.kind === "win"), ...(result.plan.parts?.entries ?? [])];
   const { warnings, battles } = result.preview;
-  if (previous?.time && frame.time) {
-    const elapsed = (time: string) => time.split(":").slice(0, 2).reduce((v, n) => v * 60 + Number(n), 0);
-    if (elapsed(previous.time) > elapsed(frame.time)) warnings.push("Play time went backwards. Check for a reset or rewind.");
-  }
+  if (back) warnings.push("Play time went backwards. Check for a reset or rewind.");
   if (battles.length && typeof badges === "number") warnings.push("Only a badge count was reported. Check the proposed wins in guide order.");
   if (isGuided(run) && badges !== undefined && (Array.isArray(badges) ? badges.length : badges) < awards.filter((a) => a.earned).length)
     warnings.push("Fewer badges than before. Check for a reset or rewind.");
-  if (frame.wipe || frame.party.every((m) => m.hp === 0)) warnings.push("Possible wipe. Confirm individual losses before continuing.");
+  if (possibleWipe(frame)) warnings.push("Possible wipe. Confirm individual losses before continuing.");
   return { ...result, change };
 }
 

@@ -242,7 +242,7 @@ export function trackingPanel(tracker: Tracker) {
   let draft: string | undefined;
   function heading(s: State) {
     return s.paused ? "Paused" : s.busy ? "Reading…" : s.pending ? "Review changes" :
-      (s.live?.layout || s.live?.preset) && s.live.network && s.lastRead ? "Last good party" :
+      (s.live?.layout || s.live?.preset || s.live?.source === "melonds") && s.live.network && s.lastRead ? "Last good party" :
       s.live ? (s.live.network ? "Connecting" : "Live") : s.watching ? "Watching" : "Save checked";
   }
   function connection(s: State) {
