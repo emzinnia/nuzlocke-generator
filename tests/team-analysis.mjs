@@ -17,6 +17,7 @@ test("eggs reserve party slots but stay out of battle matchups and team swaps un
   });
   const types = p.locator("#team-types-dialog");
   await p.locator("#team-types").click();
+  await types.locator("[data-member]").first().waitFor();
   assert.equal(await types.locator("[data-member]").count(), 2);
   assert.match(await types.innerText(), /Eggs keep their party slots/);
   const add = types.getByRole("button", { name: "Bring in Bidoof" });
