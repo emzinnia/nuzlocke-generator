@@ -4,6 +4,7 @@ import { definitionDex } from "../definition-dex.ts";
 import { games, hackOf, baseGame, type Game, type GameInput } from "../games.ts";
 import { hackData } from "../hacks.ts";
 import { Generations, toID as calcID, type Pokemon, type StatsTable, type StatID } from "@smogon/calc";
+import { checkMultihitBoost } from "@smogon/calc/dist/mechanics/util.js";
 import type { Chance, Side, Situation } from "./conditions.ts";
 import { engineFor, type Calculator, type EngineName } from "./engine.ts";
 import { searchKey } from "../utils/pokemon.ts";
@@ -323,14 +324,26 @@ function laterResult(
     defenderSide: sideFor(theirs, abilities?.defender),
   });
   const result = calculate(gen, attacker, defender, move, field);
-  // In Gens III–VI the calculator repeats the first kick's 10 BP. Give each
-  // later kick its own power, retaining that strike's item and ability effects.
-  if (data.name === "Triple Kick" && rules.gen >= 3 && rules.gen <= 6 && Array.isArray(result.damage)) {
+  // calc 0.12 skips the critical multiplier after the first hit in Gen V–VI.
+  // Recalculate those hits individually, carrying forward effects such as Weak Armor.
+  const critical = rules.engine === "standard" && (rules.gen === 5 || rules.gen === 6) && result.rawDesc.isCritical;
+  // In Gens III–VI the calculator also repeats the first kick's 10 BP.
+  const kicks = data.name === "Triple Kick" && rules.gen >= 3 && rules.gen <= 6;
+  if ((critical || kicks) && move.hits > 1 && Array.isArray(result.damage) && Array.isArray(result.damage[0])) {
     const { name: _, ...kick } = data;
+    const a = attacker.clone(), b = defender.clone();
+    let used: boolean[] = [];
     for (let i = 1; i < move.hits; i++) {
-      const next = new Move(gen, "Triple Kick " + (i + 1), { ...options, overrides: { ...kick, basePower: 10 * (i + 1) } });
-      const { damage } = calculate(gen, attacker, defender, next, field);
-      if (Array.isArray(damage) && Array.isArray(damage[i])) result.damage[i] = damage[i];
+      const next = kicks ? new Move(gen, "Triple Kick " + (i + 1), { ...options, overrides: { ...kick, basePower: 10 * (i + 1) } }) : move;
+      if (critical) {
+        used = checkMultihitBoost(gen, a, b, next, field, result.rawDesc, used[0], used[1]);
+        if (b.hasAbility("Multiscale") && b.curHP() === b.maxHP()) b.originalCurHP--;
+        const berry = result.rawDesc.defenderItem === b.item && b.item?.endsWith(" Berry");
+        if (used[1] || berry) b.item = undefined;
+      }
+      const { damage } = calculate(gen, a, b, next, field);
+      const rolls = Array.isArray(damage) && damage[critical ? 0 : i];
+      if (Array.isArray(rolls)) result.damage[i] = rolls;
     }
   }
   const [min, max] = result.range();

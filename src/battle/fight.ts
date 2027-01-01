@@ -332,8 +332,8 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
 
   const byOwnHealth = ["eruption", "waterspout", "dragonenergy", "flail", "reversal", "endeavor", "finalgambit"];
   const byTheirHealth = ["wringout", "crushgrip", "hardpress", "superfang", "naturesmadness", "ruination", "guardianofalola", "endeavor"];
-  function blowOf(from: Place, to: Place, name: string, options: { crit?: boolean; alone?: boolean; power?: number; hits?: number } = {}): Blow | null {
-    const { crit = false, alone = false, hits } = options;
+  function blowOf(from: Place, to: Place, name: string, options: { crit?: boolean; criticals?: boolean[]; alone?: boolean; power?: number; hits?: number } = {}): Blow | null {
+    const { crit = false, criticals, alone = false, hits } = options;
     const i = scene.out[from.side][from.slot]!,
       j = scene.out[to.side][to.slot]!;
     const { id } = factsOf(name);
@@ -343,7 +343,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       theirs = scene.field.opponents;
     const f = scene.field;
     const key = [
-      name, crit, alone, power, hits, lookKey(from.side, i), share(body(from.side, i), byOwnHealth.includes(id)), lookKey(to.side, j), share(body(to.side, j), byTheirHealth.includes(id)),
+      name, criticals ?? crit, alone, power, hits, lookKey(from.side, i), share(body(from.side, i), byOwnHealth.includes(id)), lookKey(to.side, j), share(body(to.side, j), byTheirHealth.includes(id)),
       !!body(to.side, j).marks?.FORESIGHT, rushed === at(from.side, i),
       f.weather, f.terrain, f.gravity, f.crit, f.double, scene.out.party, scene.out.opponents,
       ...[mine, theirs].map((s) => [s?.reflect, s?.lightScreen, s?.auroraVeil, s?.tailwind, s?.helpingHand].join()),
@@ -359,11 +359,12 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     const a = out[from.side][from.slot],
       b = out[to.side][to.slot];
     const hit = hitRange(a, b, name, situation);
-    const roll = hit && damageOdds(a, b, name, situation);
+    const roll = hit && damageOdds(a, b, name, situation, criticals);
     let blow: Blow | null = null;
     if (hit && roll) {
       const odds = [...roll.odds].sort((x, y) => x[0] - y[0]);
-      blow = { min: hit.min, max: hit.max, mean: Math.round(odds.reduce((n, [d, p]) => n + d * p, 0)), once: roll.once, odds };
+      const min = criticals ? odds[0][0] : hit.min, max = criticals ? odds[odds.length - 1][0] : hit.max;
+      blow = { min, max, mean: Math.round(odds.reduce((n, [d, p]) => n + d * p, 0)), once: roll.once, odds };
       if (gen === 2 && power > 1 && blow.max) {
         const rolls = Array.from({ length: 39 }, (_, n) => Math.floor((Math.min(65535, blow!.max * power) * (217 + n)) / 255));
         blow = { min: rolls[0], max: rolls[38], mean: Math.round(rolls.reduce((n, d) => n + d, 0) / 39), once: true, odds: rolls.map((d) => [d, 1 / 39]) };
@@ -1351,7 +1352,9 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         continue;
       }
       const alone = all !== "one" && places.length === 1;
-      const crit = settled === undefined && (traits.willCrit || fixed.includes("crit") || (!!random && !result && chance(critical(name, side, i))));
+      const forced = traits.willCrit || fixed.includes("crit") || !!scene.field.crit;
+      const rate = settled === undefined && random && !result && !forced ? critical(name, side, i) : 0;
+      const crit = settled === undefined && (forced || (rate > 0 && chance(rate)));
       const sent = settled !== undefined ? (gen > 1 && multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : settled) : answer && (multiplier(info.type, [...typesOf(to.side, j)], gen, rules.hack) === 0 ? 0 : Math.max(1, Math.floor(answer.dealt * back![0])));
       const override = asked.hits && moveID(asked.calls ?? asked.move ?? "") === id ? asked.hits : undefined;
       const limits = traits.multihit ? moveHits(look(side, i), name, typeof override === "number" ? override : undefined) : undefined;
@@ -1360,7 +1363,13 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
         if (random) hits = rollHits(gen, limits.min, random());
         else say(`rolls ${limits.min}–${limits.max} hits in each trial`, side, i);
       }
-      const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, alone, power, hits }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
+      // Gen I reuses the first strike. Later games check criticals independently.
+      let criticals: boolean[] | undefined;
+      if (gen > 1 && hits && hits > 1 && rate > 0 && rate < 100) {
+        const checks = Array.from({ length: hits }, (_, n) => n ? chance(rate) : crit);
+        if (checks.some(c => c !== crit)) criticals = checks;
+      }
+      const blow: Blow | null = sent === undefined ? blowOf(from, to, name, { crit, criticals, alone, power, hits }) : { min: sent, max: sent, mean: sent, once: true, odds: [[sent, 1]] };
       if (!blow) {
         say("takes damage that can’t be worked out", to.side, j);
         continue;
@@ -1406,7 +1415,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
       dealt = Math.min(before, dealt);
       target.hp = before - dealt;
       dealtAll += dealt;
-      step.strikes.push({ side: to.side, mon: j, min: blow.min, max: blow.max, dealt, before, after: target.hp, hp: target.max, chance: ko > 1 - 1e-9 ? 1 : ko, crit });
+      step.strikes.push({ side: to.side, mon: j, min: blow.min, max: blow.max, dealt, before, after: target.hp, hp: target.max, chance: ko > 1 - 1e-9 ? 1 : ko, crit: crit || !!criticals });
       if (to.side === foes) wounds.set(at(to.side, j), { side, mon: i, kind: info.kind, dealt });
       if (moveID(target.going?.move ?? "") === "bide") {
         target.going!.dealt! += dealt;

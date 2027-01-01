@@ -6,7 +6,7 @@ import { combatant, damageOdds, hitRange, standing } from "../src/red/battle.ts"
 import { analysis } from "../src/api-analysis.ts";
 import { newRun } from "../src/api.ts";
 import { createRun } from "../src/library.ts";
-import { choices, oddsOf, playFight, seeded } from "../src/battle/fight.ts";
+import { bench, choices, oddsOf, playFight, seeded } from "../src/battle/fight.ts";
 
 await Promise.all(["red", "emerald", "platinum", "black", "sword", "scarlet", "radical-red"].map(loadEngine));
 const mon = (game, species, moves = "Splash", details = {}, { level = 50, ...tweak } = {}) =>
@@ -59,6 +59,46 @@ test("rolling hits changes trials only, honors the user’s current ability and 
   assert.deepEqual(sample(), [[4, 3], [2, 3, 4, 5], [3]]);
   assert.deepEqual(sample({ item: "Loaded Dice" }), [[4, 4], [4, 5], [4]]);
   assert.deepEqual(sample({ ability: "Skill Link" }), [[5, 5], [5], [5]]);
+});
+
+test("Fury Attack repeats one critical check in Gen I and can mix criticals from Gen II", () => {
+  for (const game of ["red", "gold"]) {
+    const move = "Fury Attack";
+    const teams = { party: [mon(game, "Fearow", move)], opponents: [mon(game, "Snorlax")] };
+    const plan = { turns: [mine({ move, hits: 4 })] };
+    const random = seeded(), desk = bench(), ranges = new Set();
+    for (let n = 0; n < 150; n++) {
+      const attack = playFight(teams, {}, plan, { random, desk }).turns[0].steps.find(s => s.name === move);
+      if (attack.strikes.length) ranges.add(attack.strikes[0].min);
+    }
+    if (game === "red") assert.equal(ranges.size, 2);
+    else assert.ok(ranges.size > 2);
+  }
+});
+
+test("four Arm Thrust strikes against Lenora can mix critical and ordinary damage in any order", () => {
+  const move = "Arm Thrust";
+  const user = mon("black", "Pignite", move, { "Atk Stat": "36" }, { level: 17, boosts: { Atk: -1 } });
+  const foe = mon("black", "Herdier", "Leer", { "HP Stat": "52", "Def Stat": "29" }, { level: 18 });
+  const range = checks => {
+    const { odds } = damageOdds(user, foe, move, { hits: 4, crit: checks[0] }, checks);
+    return [Math.min(...odds.keys()), Math.max(...odds.keys())];
+  };
+  // White dealt 18 + 6 + 6 + 6, then 6 + 20 + 6 + 20 in another opening.
+  assert.deepEqual(range([true, false, false, false]), [36, 48]);
+  assert.deepEqual(range([false, false, false, true]), [36, 48]);
+  assert.deepEqual(range([false, true, false, true]), [48, 64]);
+  const plan = { turns: [mine({ move, hits: 4 })] };
+  const random = seeded(), desk = bench(), seen = new Set();
+  for (let n = 0; n < 200; n++) {
+    const f = playFight({ party: [user], opponents: [foe] }, {}, plan, { random, desk });
+    const strike = f.turns[0].steps.find(s => s.side === "party").strikes[0];
+    seen.add(strike.min);
+    assert.equal(strike.crit, strike.min > 24);
+  }
+  assert.ok(seen.has(24) && seen.has(36) && seen.has(48));
+  const fixed = play(user, foe, [mine({ move, hits: 4, result: "crit" })]);
+  assert.equal(fixed.turns[0].steps.find(s => s.side === "party").strikes[0].min, 72);
 });
 
 test("Retaliate looks back just one turn on its own side, even with consecutive faints in doubles", () => {

@@ -268,7 +268,7 @@ const firstRolls = ({ min, max, hits = 1 }: { min: number; max: number; hits?: n
     ? Array.from({ length: 39 }, (_, i) => Math.floor(((max / hits) * (217 + i)) / 255) * hits)
     : Array.from({ length: max - min + 1 }, (_, i) => min + i);
 // How likely one use of a move is to do each amount of damage.
-export function damageOdds(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
+export function damageOdds(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}, criticals?: boolean[]) {
   let strikes: number[][] | undefined;
   let once: boolean;
   if (attacker.rules.gen === 1) {
@@ -278,6 +278,13 @@ export function damageOdds(attacker: Combatant, defender: Combatant, name: strin
   } else {
     const use = forMove(attacker, name, at);
     strikes = laterRolls(attacker.model, defender.model, name, attacker.rules, use);
+    // Each strike can have its own power, stat boosts and item effects. Select the
+    // matching row for each critical before combining the rolls for this attack.
+    if (criticals && strikes?.length === criticals.length) {
+      const other = laterRolls(attacker.model, defender.model, name, attacker.rules, { ...use, crit: !use.crit });
+      if (other?.length === strikes.length)
+        strikes = strikes.map((row, i) => criticals[i] === !!use.crit ? row : other[i]);
+    }
     // A hack's calculator can already have combined several strikes into one roll.
     once = strikes?.length === 1 && (use.hits ?? 1) === 1;
   }

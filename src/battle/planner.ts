@@ -311,7 +311,8 @@ export function planner() {
       const stops = marks.CONFUSION ? `Hurts itself (${rules.gen > 6 ? 33 : 50}%)` : status === "par" ? "Can’t move (25%)" : marks.ATTRACT ? "Can’t move (50%)" : "";
       const selected = resultsOf(asked.result);
       // A different AI choice or an earlier edit can change the move. Keep old picks removable.
-      const outcomes = damageResults.filter(([r]) => damaging || selected.includes(r));
+      const outcomes = damageResults.filter(([r]) => damaging || selected.includes(r))
+        .map(([r, label]): [Result, string] => [r, r === "crit" && (step?.hits ?? 0) > 1 ? "All hits critical" : label]);
       if (effect.at !== "self" || selected.includes("miss")) outcomes.push(["miss", "Misses" + (step!.accuracy ? ` (${100 - step!.accuracy}%)` : "")]);
       if (stops || selected.includes("stopped")) outcomes.push(["stopped", stops || "Can’t move"]);
       const choices = step!.extra?.choices;

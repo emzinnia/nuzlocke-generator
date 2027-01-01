@@ -450,6 +450,26 @@ test("analysis and types skip eggs until they hatch, preserving explicit what-if
   assert.deepEqual((await client.analysis(run.id, { opponents })).party.map(m => m.species), ["Turtwig", "Riolu"]);
 });
 
+test("Lenora’s Herdier can take mixed criticals in trials while a forced critical applies to every hit", async t => {
+  const { client } = await fixture(t);
+  const { run: original } = await client.create({ game: "white", guided: true });
+  const { run } = await client.command(original, { action: "add", species: "Pignite", level: 17,
+    details: { "Atk Stat": "36", move1: "Arm Thrust" } });
+  const id = run.members[0].id;
+  const plan = async result => {
+    const turn = { party: { [id]: { move: "Arm Thrust", hits: 3, result } }, opponents: { 0: { move: "Leer" } } };
+    const { fight } = await client.analysis(run.id, { step: "Lenora", fight: { turns: [turn], tries: 500 } });
+    const { min, max } = fight.turns[0].steps.find(s => s.side === "party").strikes[0];
+    return [min, max, fight.odds.opponents[0]];
+  };
+  const [min, max, chance] = await plan();
+  assert.deepEqual([min, max], [18, 24]);
+  // Two or three hits must crit to even have a chance of reaching 52 HP.
+  assert.ok(chance < 0.03);
+  assert.deepEqual(await plan("crit"), [54, 72, 1]);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("Lenora's Watchog gets one boosted Retaliate after Herdier falls, leaving the matchup unchanged", async t => {
   const { client } = await fixture(t);
   const created = await client.create({ game: "white", guided: true });

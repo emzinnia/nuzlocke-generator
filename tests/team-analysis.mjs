@@ -732,6 +732,11 @@ test("Arm Thrust rolls hits in trials without changing the matchup or a fixed tu
   assert.notEqual(check[0].opponents[0], check[1].opponents[0]);
   assert.deepEqual(check[0], check[2]);
   assert.deepEqual(check[3], original);
+  const outcome = panel.getByLabel("Turn 1: how Pignite’s move goes");
+  await outcome.selectOption({ label: "All hits critical" });
+  assert.match(await story.first().innerText(), /52 → 0 HP/);
+  assert.match(await story.first().innerText(), /103\.8–138\.4%/);
+  await outcome.selectOption("");
   await p.setViewportSize({ width: 390, height: 844 });
   assert.ok(await panel.locator(".analysis-content").evaluate(el => el.scrollWidth === el.clientWidth));
   await panel.getByRole("button", { name: "Matchups" }).click();

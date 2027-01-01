@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.226",
+    notes: [
+      "From Gen II, trials check each strike of a multi-hit move for a critical hit. Gen V and VI also count the extra damage on later critical strikes. Choose All hits critical to force every strike to crit.",
+    ],
+  },
+  {
     version: "2.0.0-beta.225",
     notes: [
       "In Turn by turn, choose Roll 2–5 for moves like Arm Thrust. Trials vary the number of hits while the plan still shows your chosen matchup count. A fixed count works as before.",

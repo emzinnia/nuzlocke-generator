@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadEngine } from "../src/battle/engine.ts";
-import { battleRules } from "../src/battle/generations.ts";
+import { battleRules, laterRolls } from "../src/battle/generations.ts";
 import { fieldOptions, tweaked } from "../src/battle/conditions.ts";
 import { staged, stagesOf } from "../src/battle/stages.ts";
 import { isDouble } from "../src/battle/doubles.ts";
@@ -15,6 +15,27 @@ const mon = (game, species, tweak = {}, details = {}) =>
   standing(combatant(tweaked({ species, level: 50, details }, tweak), false, battleRules(game)), tweak);
 const max = (a, b, move, at) => hitRange(a, b, move, at).max;
 const near = (value, target) => assert.ok(Math.abs(value - target) < 0.05, `${value} is not about ${target}`);
+
+test("Gen V and VI criticals apply to later hits without reusing a resist berry or Multiscale", () => {
+  for (const game of ["black", "x"]) {
+    const user = mon(game, "Pignite");
+    const rolls = details => {
+      const target = mon(game, "Snorlax", {}, details);
+      return laterRolls(user.model, target.model, "Arm Thrust", user.rules, { crit: true, hits: 4 });
+    };
+    const all = rolls({});
+    assert.deepEqual(all, [all[0], all[0], all[0], all[0]]);
+    for (const details of [{ item: "Chople Berry" }, { ability: "Multiscale" }]) {
+      const shield = rolls(details);
+      assert.ok(Math.max(...shield[0]) < Math.min(...all[0]));
+      assert.deepEqual(shield.slice(1), all.slice(1));
+    }
+    const weak = rolls({ ability: "Weak Armor" });
+    assert.ok(Math.max(...weak[0]) < Math.max(...weak[1]));
+    assert.ok(Math.max(...weak[1]) < Math.max(...weak[2]));
+    assert.deepEqual(rolls({}), all);
+  }
+});
 
 test("counts follow the move, generation, ability and held item", () => {
   const user = mon("scarlet", "Cloyster", { hits: { "Rock Blast": 5, "Triple Axel": 2 } });
