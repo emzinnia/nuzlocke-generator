@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.222",
+    notes: [
+      "The melonDS reader now follows battle HP when a Gen V trainer battle reorders your party after a switch. Download the reader again to get this fix.",
+    ],
+  },
+  {
     version: "2.0.0-beta.221",
     notes: [
       "Undo or redo a death while connected and the tracker updates the party and death count right away. Undo keeps the same faint dismissed until the Pokémon recovers.",

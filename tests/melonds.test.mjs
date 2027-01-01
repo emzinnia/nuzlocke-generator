@@ -110,6 +110,34 @@ test("Gen V checks the running play timer against the trainer record before trus
   }
 });
 
+test("Gen V trainer switches can also reorder the player's underlying battle party", async () => {
+  for (const game of ["black", "white", "black-2", "white-2"]) {
+    const m = await memory(game);
+    const { ram, read } = m;
+    const { frame } = await readMelonDS({ game }, await readParty(read));
+    const team = unovaBattle(m, game);
+    const at = frame.party.map((mon, i) => team.add(i, mon));
+    const first = ram.readUInt32LE(at[0]), second = ram.readUInt32LE(at[1]);
+    const start = first - 0x02000000;
+    team.swapLeads();
+    ram.writeUInt16LE(0, at[1] + 0x10);
+    const packet = await readParty(read);
+    assert.equal(packet.battle?.[1].hp, 0);
+    const current = (await readMelonDS({ game }, packet)).frame;
+    assert.deepEqual(current.party, frame.party.map((mon, i) => i === 1 ? { ...mon, hp: 0 } : mon));
+    // A valid party pointer with the wrong personality is still unsafe.
+    ram[start] ^= 1;
+    assert.equal((await readParty(read)).battle, undefined);
+    ram[start] ^= 1;
+    for (const bad of [first - 220, first + 1, second, first + frame.party.length * 220]) {
+      ram.writeUInt32LE(bad, at[1]);
+      const fallback = await readParty(read);
+      assert.equal(fallback.battle, undefined);
+      assert.deepEqual((await readMelonDS({ game }, fallback)).frame, frame);
+    }
+  }
+});
+
 test("Gen V follows a faint across a switch and drops stale battle pointers", async () => {
   for (const game of ["black", "white", "black-2", "white-2"]) {
     const m = await memory(game);

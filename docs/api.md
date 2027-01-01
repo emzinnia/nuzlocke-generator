@@ -1070,6 +1070,8 @@ t.startLive({ source: "melonds", port: reader.port, token: reader.token });
 
 `await t.melonDSBridge(port?, arm9Port?)` returns `{ script, fileName, token, port, arm9Port }` with a fresh 32-character lowercase hex token and the current page origin embedded in the script. Supply different integer ports from 1024 to 65535. Only the script uses `arm9Port`. `t.startLive` takes the local reader port and token. The browser waits for two matching observations, ignoring clock ticks. Inspect `t.state().live`, `party` and `pending`. The source label distinguishes battle and field HP. Confirm or skip the first reading before relying on automatic progress. `t.disconnect()` stops polling. Stop the reader separately and disable GDB.
 
+For Gen V, the reader returns battle HP in the original field party order even after a switch. Each source record must occupy a distinct slot in the player's battle party and match the corresponding field Pokémon's personality value. A mismatch falls back to field HP.
+
 For a single local observation, use the reader directly. Call this in place of `startLive` with the same reader running.
 
 ```js

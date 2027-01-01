@@ -45,7 +45,22 @@ export function unovaBattle({ ram, party }, game = "black") {
   pointer(con + 0x74, source);
   const count = ram[con + 0x1c] = ram[party - 4];
   ram.copy(ram, source, party - 8, party + count * 220);
-  return { con, globals, add(i, { hp, maxHp, level }) {
+  function swapLeads() {
+    // White trainer battle. The source records move with the battlers.
+    // The indices inside BattleMonCore continue to name field slots.
+    ram.writeUInt32LE(1, 0x25975c);
+    const a = ram.readUInt32LE(con + 4) - 0x02000000;
+    const b = ram.readUInt32LE(con + 8) - 0x02000000;
+    const first = source + 8;
+    const original = Buffer.from(ram.subarray(first, first + 220));
+    ram.copy(ram, first, first + 220, first + 440);
+    original.copy(ram, first + 220);
+    pointer(a, first + 220);
+    pointer(b, first);
+    pointer(con + 4, b);
+    pointer(con + 8, a);
+  }
+  return { con, globals, swapLeads, add(i, { hp, maxHp, level }) {
     const at = start + i * 0x224;
     pointer(con + 4 + 4 * i, at);
     pointer(at, source + 8 + i * 220);

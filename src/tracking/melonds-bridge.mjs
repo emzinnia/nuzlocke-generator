@@ -138,15 +138,18 @@ async function battleParty(read, code, header, party, count) {
   const own = team.readUInt32LE(0x74);
   if (!pointer(own) || !(await read(own, 8)).equals(header)) return;
   const hp = [];
+  const seen = new Set();
   for (let i = 0; i < count; i++) {
     const at = team.readUInt32LE(4 + i * 4);
     if (!pointer(at)) return;
     const core = await read(at, 28);
-    // The active battler moves to the front of this list after a switch.
-    // Its party index and source record remain fixed.
+    // A switch can reorder both lists. The core retains its original
+    // field index, but its source can move inside the player's battle party.
     const index = core[0x19];
-    const slot = own + 8 + index * 220;
-    if (index >= count || hp[index] || core.readUInt32LE() !== slot) return;
+    const slot = core.readUInt32LE();
+    const offset = slot - (own + 8);
+    if (index >= count || hp[index] || offset < 0 || offset >= count * 220 || offset % 220 || seen.has(slot)) return;
+    seen.add(slot);
     const pid = (await read(slot, 4)).readUInt32LE();
     if (pid !== party.readUInt32LE(index * 220)) return;
     hp[index] = { pid, level: core[0x18], maxHp: core.readUInt16LE(0xe), hp: core.readUInt16LE(0x10) };

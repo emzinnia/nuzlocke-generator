@@ -81,6 +81,7 @@ test("download the private melonDS reader and review one in-battle faint from a 
   assert.equal(lead.details["Def IV"], frame.party[0].summary["Def IV"]);
   const battle = unovaBattle(layout);
   const at = frame.party.map((mon, i) => battle.add(i, mon));
+  battle.swapLeads();
   layout.ram.writeUInt16LE(0, at[0] + 16);
   await d.getByText(/Fainted · 305 → 0 HP/).waitFor();
   await d.getByText(/Battle HP/).waitFor();
