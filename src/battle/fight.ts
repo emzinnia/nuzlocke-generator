@@ -196,7 +196,8 @@ export function posed(mon: Combatant, b: Body): Combatant {
     ...mon,
     model,
     ...((b.spent || b.marks?.EMBARGO) && { details: { ...mon.details, item: undefined } }),
-    standing: { ...mon.standing, hp: (Math.max(1, b.hp) * 100) / b.max, status: b.status, boosts: { ...b.boosts } },
+    // A Matchups comparison never forces the outcome of a simulated turn.
+    standing: { ...mon.standing, crits: undefined, hp: (Math.max(1, b.hp) * 100) / b.max, status: b.status, boosts: { ...b.boosts } },
   } as Combatant;
 }
 // Work that doesn't change between plays of the same teams. Share one between plays.

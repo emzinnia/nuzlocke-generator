@@ -589,6 +589,27 @@ mine.stats[mine.statNames.indexOf("Atk")]; // { value: "125", estimate: false }
 
 Supplied values take precedence over IVs, EVs and nature for that calculation. Omit a stat to use its saved value or estimate. A numeric JSON value instead of a string returns 422. These trials leave the run unchanged.
 
+**Critical-hit previews.** Set `crits` on a party member or opponent to preview individual attacks. For example, compare a critical Volt Switch with an ordinary Quick Attack.
+
+```js
+const trial = await api.analysis(run.id, {
+  gen: 5,
+  party: [member.id],
+  opponents: [{ species: "Emolga", level: 25, details: { move1: "Quick Attack", move2: "Volt Switch" } }],
+  conditions: {
+    party: { [member.id]: { moves: ["Tackle", "Rock Blast"], crits: ["Rock Blast"] } },
+    opponents: { 0: { crits: ["Volt Switch"] } },
+  },
+});
+trial.opponents[0].moves[1].crit; // true
+trial.matchups[0].take[1].damage; // critical range
+trial.matchups[0].take[0].damage; // normal range
+```
+
+The same input works with `window.nuzlocke.v1.analysis(input)`. Use up to 12 distinct move names (up to 120 characters each) from that Pokémon’s current moveset. Unknown moves, duplicates, invalid lists and moves ineligible for a critical preview return 422. An empty list or omitted field clears the selection. The move description includes `crit: true` only for individually selected moves.
+
+Selections affect damage ranges and knockout odds against each target, including the doubles `turn`. All strikes of a selected multi-hit attack use the critical setting. Defenses that prevent critical damage still apply. The separate `conditions.field.crit` switch applies to everyone. Individual previews leave `fight` and `strategy` outcomes alone. Use `result: "crit"` on a planned action to force a critical hit there.
+
 **Multi-hit moves.** On either side, `hits` maps move names to whole numbers. Each entry applies to one Pokémon across matchups, doubles and planned turns. Use the same input with `window.nuzlocke.v1.analysis(input)` in the editor.
 
 ```js

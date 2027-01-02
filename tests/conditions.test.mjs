@@ -37,6 +37,35 @@ test("Gen V and VI criticals apply to later hits without reusing a resist berry 
   }
 });
 
+test("a critical preview affects only the selected Pokémon and attack, including rolls and KOs", () => {
+  for (const game of ["red", "gold", "emerald", "platinum", "black", "x", "scarlet"]) {
+    const target = mon(game, "Snorlax");
+    const plain = mon(game, "Blastoise");
+    const selected = mon(game, "Blastoise", { crits: ["SURF"] });
+    const forced = { crit: true };
+    assert.ok(max(selected, target, "Surf") > max(plain, target, "Surf"), game);
+    for (const calc of [hitRange, damageOdds, koChance]) {
+      assert.deepEqual(calc(selected, target, "Surf"), calc(plain, target, "Surf", forced), game);
+      assert.deepEqual(calc(selected, target, "Tackle"), calc(plain, target, "Tackle"), game);
+      assert.deepEqual(calc(selected, target, "Tackle", forced), calc(plain, target, "Tackle", forced), game);
+      assert.deepEqual(calc(target, selected, "Surf"), calc(target, plain, "Surf"), game);
+    }
+  }
+  for (const game of ["black", "x", "scarlet"]) {
+    const defender = mon(game, "Snorlax");
+    const selected = mon(game, "Cloyster", { crits: ["Rock Blast"], hits: { rockblast: 5 } });
+    const hit = hitRange(selected, defender, "Rock Blast");
+    assert.equal(hit.hits, 5);
+    assert.equal(hit.max, max(selected, defender, "Rock Blast", { hits: 2 }) * 5 / 2);
+    assert.equal(hit.max, Math.max(...damageOdds(selected, defender, "Rock Blast").odds.keys()));
+    assert.deepEqual(hit, hitRange(mon(game, "Cloyster"), defender, "Rock Blast", { crit: true, hits: 5 }));
+  }
+  const emolga = mon("white", "Emolga", { crits: ["Volt Switch"] });
+  const palpitoad = mon("white", "Palpitoad");
+  assert.equal(max(emolga, palpitoad, "Volt Switch"), 0, "a critical hit still respects type immunity");
+  assert.equal(koChance(emolga, palpitoad, "Volt Switch"), undefined);
+});
+
 test("counts follow the move, generation, ability and held item", () => {
   const user = mon("scarlet", "Cloyster", { hits: { "Rock Blast": 5, "Triple Axel": 2 } });
   const defender = mon("scarlet", "Snorlax");

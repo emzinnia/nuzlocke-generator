@@ -818,6 +818,42 @@ test("analysis reports eligible forced switches and accepts an incoming member I
   assert.deepEqual(await client.get(run.id), run);
 });
 
+test("per-move critical previews are local to matchups and do not fix the outcome of fights or strategy trials", async t => {
+  const { client } = await fixture(t);
+  const made = await client.create({ game: "black", guided: true });
+  const { run } = await client.command(made.run, { action: "add", species: "Herdier", level: 25,
+    details: { move1: "Tackle", move2: "Rock Blast", move3: "Growl", move4: "Seismic Toss" } });
+  const id = run.members[0].id;
+  const move = "Volt Switch";
+  const input = {
+    opponents: [{ species: "Emolga", level: 25, details: { move1: "Quick Attack", move2: move } }],
+    fight: { turns: [{ party: { [id]: { move: "Tackle" } }, opponents: { 0: { move } } }], tries: 20 },
+    strategy: { tries: 20, maxTurns: 2 },
+  };
+  const analyze = conditions => client.analysis(run.id, { ...input, conditions });
+  const before = await analyze({});
+  const party = { [id]: { crits: ["Tackle", "rockblast"], hits: { "Rock Blast": 4 } } };
+  const opponents = { 0: { crits: ["volt-switch"] } };
+  const checked = await analyze({ party, opponents });
+  const { deal, take } = checked.matchups[0];
+  assert.deepEqual(take[0], before.matchups[0].take[0]);
+  assert.ok(take[1].damage.max > before.matchups[0].take[1].damage.max);
+  assert.ok(deal[0].damage.max > before.matchups[0].deal[0].damage.max);
+  assert.equal(deal[1].damage.hits, 4);
+  assert.deepEqual(checked.party[0].moves.map(m => !!m.crit), [true, true, false, false]);
+  assert.deepEqual(checked.opponents[0].moves.map(m => !!m.crit), [false, true]);
+  assert.deepEqual(checked.fight, before.fight);
+  const sameHits = await analyze({ party: { [id]: { hits: party[id].hits } } });
+  assert.deepEqual(checked.strategy, sameHits.strategy);
+  const double = await client.analysis(run.id, { opponents: input.opponents, conditions: { field: { double: true }, opponents },
+    turn: { party: [{ member: id, move: null }], opponents: [{ opponent: 0, move }] } });
+  assert.equal(double.turn.party[0].max, take[1].damage.max);
+  for (const crits of [null, true, move, [null], [""], ["Tackle", "tackle"], ["Growl"], ["Seismic Toss"], ["Thunder"]])
+    await assert.rejects(analyze({ party: { [id]: { crits } } }), { status: 422 });
+  await assert.rejects(analyze({ opponents: { 0: { crits: ["Tackle"] } } }), { status: 422 });
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("analysis accepts per-move counts on either side and a separate count for a planned turn", async (t) => {
   const { client, post } = await fixture(t);
   const made = await client.create({ game: "scarlet" });

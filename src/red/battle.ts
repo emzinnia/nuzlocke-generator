@@ -6,6 +6,7 @@ import {
   hitLimits,
   validHits,
   laterMove,
+  laterTraits,
   laterPokemon,
   megaForme,
   levelMoves,
@@ -124,8 +125,8 @@ export function combatant(input: Input, trainer = false, rules: Rules = battleRu
 }
 export type Combatant = ReturnType<typeof combatant> & { standing?: Standing };
 // Give a Pokémon its health, status and stat changes for the damage that follows.
-export function standing(mon: Combatant, { hp, status, boosts, tera, hits }: Standing = {}): Combatant {
-  if (hp === undefined && !status && !boosts && !tera && !hits) return mon;
+export function standing(mon: Combatant, { hp, status, boosts, tera, hits, crits }: Standing = {}): Combatant {
+  if (hp === undefined && !status && !boosts && !tera && !hits && !crits?.length) return mon;
   const { model } = mon;
   if (model) {
     if (hp !== undefined) model.originalCurHP = Math.max(1, Math.round((model.rawStats.hp * hp) / 100));
@@ -136,7 +137,20 @@ export function standing(mon: Combatant, { hp, status, boosts, tera, hits }: Sta
   }
   // Stellar changes attacks alone.
   const counts = hits && Object.fromEntries(Object.entries(hits).map(([name, count]) => [moveID(name), count]));
-  return { ...mon, ...(tera && tera !== "Stellar" && { types: [tera] }), standing: { hp, status, boosts, tera, ...(counts && { hits: counts }) } };
+  return { ...mon, ...(tera && tera !== "Stellar" && { types: [tera] }), standing: {
+    hp, status, boosts, tera, ...(counts && { hits: counts }), ...(crits?.length && { crits: crits.map(moveID) }),
+  } };
+}
+
+// Only attacks whose damage can depend on a critical hit have a switch.
+export function canPreviewCrit(name: string, rules: Rules, move = moveInfo(name, rules)) {
+  if (!move || (move.kind !== "Physical" && move.kind !== "Special")) return false;
+  const id = moveID(name);
+  if (Object.hasOwn(fixedDamage, id) ||
+      ["superfang", "naturesmadness", "ruination", "guardianofalola", "endeavor", "finalgambit",
+        "bide", "counter", "mirrorcoat", "metalburst", "comeuppance"].includes(id)) return false;
+  if (id === "spitup" && rules.gen === 3) return false;
+  return rules.gen === 1 || !laterTraits(name, rules).willCrit;
 }
 
 // Recheck at the moment of the attack. For example, a Pokémon can lose Skill Link in a plan.
@@ -149,6 +163,7 @@ export function moveHits(mon: Combatant, name: string, override?: number) {
 }
 function forMove(mon: Combatant, name: string, at: Situation) {
   const hits = moveHits(mon, name, at.hits)?.count;
+  if (mon.standing?.crits?.includes(moveID(name))) at = { ...at, crit: true };
   return hits === at.hits ? at : { ...at, hits };
 }
 // Whether the opponent's IVs are a stand-in, because nothing lists the real ones.
@@ -226,6 +241,7 @@ const fixedDamage: Record<string, (level: number) => [number, number]> = {
 export function hitRange(attacker: Combatant, defender: Combatant, name: string, at: Situation = {}) {
   if (attacker.rules.gen !== defender.rules.gen) return;
   if (attacker.rules.gen !== 1) return laterHit(attacker.model, defender.model, name, attacker.rules, forMove(attacker, name, at));
+  if (attacker.standing?.crits?.includes(moveID(name))) at = { ...at, crit: true };
   const move = moveInfo(name, attacker.rules);
   const fixed = move && fixedDamage[moveID(move.name)]?.(attacker.level);
   const health = Number(defender.stats[0].value);

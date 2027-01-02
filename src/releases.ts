@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.234",
+    notes: [
+      "In Matchups, select Crit beside a move or choose individual attacks in Field conditions to see critical damage and knockout odds. Turn plans and strategy simulations keep their own rolls.",
+    ],
+  },
+  {
     version: "2.0.0-beta.233",
     notes: [
       "Turn on Find Optimal Strategy in Settings to compare battle plans in Analysis. It tests your party’s leads, moves and switches, ranking deathless wins first. Add the bag items you have if your rules allow them.",

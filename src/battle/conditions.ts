@@ -48,6 +48,8 @@ export type Standing = {
   tera?: string;
   // Number of strikes per use, keyed by move ID so a change of slot cannot transfer it.
   hits?: Record<string, number>;
+  // Critical-hit previews in Matchups, keyed by the move, not the slot.
+  crits?: string[];
 };
 // A standing, and details to try in place of the recorded ones. "" takes one away.
 export type Tweak = Standing & { level?: number; moves?: string[]; details?: Details };

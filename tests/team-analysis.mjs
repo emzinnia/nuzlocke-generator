@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import { fixture, synced } from "./browser-fixture.mjs";
 
-test("Find Optimal Strategy is opt-in, works offline, and can revise a turn without replacing local plans", async t => {
-  const p = await (await fixture(t)).page();
+const engines = process.env.TEST_ANALYSIS_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
+
+for (const engine of engines) test("Find Optimal Strategy is opt-in, works offline, and can revise a turn without replacing local plans in " + engine.name(), async t => {
+  const app = await fixture(t, { engine });
+  const p = await app.page();
   const errors = [];
   p.on("pageerror", e => errors.push(e.message));
   const lead = await p.evaluate(async () => {
@@ -39,7 +42,11 @@ test("Find Optimal Strategy is opt-in, works offline, and can revise a turn with
   await p.reload();
   await synced(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-  await p.context().setOffline(true);
+  await p.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+  // WebKit's simulated offline mode also blocks reads from the active
+  // service worker. Stop the isolated server to verify cached assets there.
+  if (engine === webkit) await app.stop();
+  else await p.context().setOffline(true);
   await p.getByText("Offline", { exact: true }).waitFor();
   const snapshot = await p.evaluate(() => window.nuzlocke.v1.get());
   await open();
@@ -60,6 +67,11 @@ test("Find Optimal Strategy is opt-in, works offline, and can revise a turn with
   await strategies.getByLabel("Trials per finalist").selectOption("100");
   await play.click();
   await strategies.locator(".strategy-turns li").first().waitFor({ timeout: 15000 });
+  const recommendation = await strategies.locator(".strategy-report").innerText();
+  await dialog.getByRole("button", { name: "Matchups", exact: true }).click();
+  await dialog.getByRole("button", { name: "Your Fire Blast critical hit" }).click();
+  await tab.click();
+  assert.equal(await strategies.locator(".strategy-report").innerText(), recommendation);
   const apiSearch = await p.evaluate(() => window.nuzlocke.v1.analysis({
     step: "Lenora", strategy: { ai: false, tries: 100, bag: { Potion: 1 } },
   }));
@@ -193,6 +205,84 @@ test("Find Optimal Strategy respects no-bag rules and the local plan limit", asy
   await view.getByText("Open in Turn by turn").click({ timeout: 15000 });
   await view.getByText(/already has 8 plans/).waitFor();
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Lenora")), plans);
+});
+
+for (const engine of engines) test("Matchups previews individual critical hits from a row or Field conditions without changing the run in " + engine.name(), async t => {
+  const p = await (await fixture(t, { engine })).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", guided: true });
+    api.command({ action: "add", species: "Herdier", level: 25,
+      details: { move1: "Tackle", move2: "Growl", move3: "Rock Blast", move4: "Seismic Toss" } });
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Elesa");
+  const original = await p.evaluate(() => window.nuzlocke.v1.get());
+  await p.locator("#analysis").click();
+  const panel = p.locator("#match-analysis");
+  const us = panel.locator(".corner").first(), them = panel.locator(".corner").last();
+  const toggle = them.getByRole("button", { name: "Their Volt Switch critical hit" });
+  const fold = panel.getByRole("button", { name: "Field conditions" });
+  const cells = panel.locator(".match-cell");
+  const range = side => side.locator(".move-impact strong").allInnerTexts();
+  await toggle.waitFor();
+  assert.equal(await us.locator(".move-crit:visible").count(), 2, "Growl and Seismic Toss cannot crit");
+  assert.equal(await them.locator(".move-crit:visible").count(), 4);
+  const before = await range(them), mine = await range(us);
+  const all = await cells.allInnerTexts();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  await toggle.press("Space");
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  const after = await range(them);
+  assert.deepEqual(after.slice(0, 3), before.slice(0, 3));
+  assert.ok(parseFloat(after[3]) > parseFloat(before[3]));
+  assert.deepEqual(await range(us), mine);
+  assert.notEqual(await cells.first().innerText(), all[0]);
+  assert.deepEqual((await cells.allInnerTexts()).slice(1), all.slice(1));
+  const data = await p.evaluate(async () => window.nuzlocke.v1.analysis({
+    step: "Elesa", conditions: { opponents: { 0: { crits: ["Volt Switch"] } } },
+  }));
+  const { min, hp } = data.matchups[0].take[3].damage;
+  assert.ok(Math.abs(parseFloat(after[3]) - min * 100 / hp) < 0.11);
+  await cells.nth(1).click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false", "Elesa's other Emolga stays independent");
+  await cells.first().click();
+  await fold.click();
+  const theirGroup = panel.getByRole("group", { name: "Their critical hits" });
+  const theirs = theirGroup.getByRole("button", { name: "Volt Switch" });
+  const rock = panel.getByRole("group", { name: "Your critical hits" }).getByRole("button", { name: "Rock Blast" });
+  assert.equal(await theirs.getAttribute("aria-pressed"), "true");
+  await rock.click();
+  assert.equal(await us.getByRole("button", { name: "Your Rock Blast critical hit" }).getAttribute("aria-pressed"), "true");
+  assert.ok(parseFloat((await range(us))[1]) > parseFloat(mine[1]));
+  await theirs.click();
+  assert.deepEqual(await range(them), before);
+  const global = panel.getByRole("button", { name: "Critical hits", exact: true });
+  await global.click();
+  assert.ok(await toggle.isDisabled());
+  assert.ok(await theirGroup.isHidden());
+  assert.equal((await range(them))[3], after[3]);
+  await global.click();
+  assert.deepEqual(await range(them), before);
+  assert.equal(await rock.getAttribute("aria-pressed"), "true");
+  await fold.click();
+  await panel.locator(".field-bar .condition").filter({ hasText: "Rock Blast" }).click();
+  assert.deepEqual(await range(us), mine);
+  await toggle.click();
+  const move = them.locator(".move-row input").nth(3);
+  for (const name of ["Thunderbolt", "Volt Switch"]) {
+    await move.fill(name);
+    await move.press("Enter");
+    assert.equal(await them.locator(".move-crit").nth(3).getAttribute("aria-pressed"), "false");
+  }
+  await toggle.click();
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.ok(await panel.locator(".corner, .move-row, .field-bar").evaluateAll(rows =>
+    rows.every(row => row.scrollWidth <= row.clientWidth + 1)));
+  await panel.getByRole("button", { name: "Reset", exact: true }).click();
+  assert.deepEqual(await range(them), before);
+  assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get()), original);
 });
 
 const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
@@ -1223,7 +1313,6 @@ test("Turns align through stat changes and can fold to the live results without 
 });
 
 // A grid inside a stacked turn used to let the menu cover the boosts in WebKit.
-const engines = process.env.TEST_ANALYSIS_BROWSERS === "all" ? [chromium, firefox, webkit] : [chromium];
 for (const engine of engines) test("Long names and five stat boosts clear the turn menus in " + engine.name(), async (t) => {
   const p = await (await fixture(t, { engine })).page();
   await p.evaluate(async () => {

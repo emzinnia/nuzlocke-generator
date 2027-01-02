@@ -9,7 +9,7 @@ import { inSun, signed, staged, stagesOf, type Stages } from "../battle/stages.t
 import { modernStats, typeList } from "../battle/generations.ts";
 import { engineFor } from "../battle/engine.ts";
 import { games, hackOf, gameName } from "../games.ts";
-import { hitRange, koChance, moveInfo, multiplier, opponentTeam, standing, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
+import { canPreviewCrit, hitRange, koChance, moveInfo, multiplier, opponentTeam, standing, strongestHit, unlistedIVs, type Combatant } from "./battle.ts";
 import type { Tracker } from "../tracking/controller.ts";
 import { defaultVariant, isGuided, journeyFor, usesLinkedStarter, variants } from "../journey.ts";
 import { moveChoices, moveID } from "../move-catalog.ts";
@@ -210,6 +210,15 @@ export function analysisPanel(
     tidy(tweaks[who]);
     render();
   }
+  function toggleCrit(who: Who, name: string) {
+    const id = moveID(name);
+    change(who, t => {
+      const crits = new Set(t.crits);
+      if (crits.has(id)) crits.delete(id);
+      else crits.add(id);
+      return { ...t, crits: crits.size ? [...crits] : undefined };
+    });
+  }
   function setHits(who: Who, name: string, count?: number, id = key(who)) {
     change(who, (t) => {
       const hits = { ...t.hits };
@@ -255,6 +264,13 @@ export function analysisPanel(
     row.ariaLabel = name;
   }
   fieldPanel.append(...Object.values(fieldChips));
+  const critChips = { party: el("div", "", "conditions"), opponents: el("div", "", "conditions") };
+  for (const who of ["party", "opponents"] as const) {
+    const row = critChips[who];
+    row.role = "group";
+    row.ariaLabel = who === "party" ? "Your critical hits" : "Their critical hits";
+    fieldPanel.append(row);
+  }
   const bar = el("div", "", "field-bar");
   const useHP = el("button", "Use tracked HP", "tracked-hp");
   useHP.type = "button";
@@ -359,8 +375,10 @@ export function analysisPanel(
       const info = el("small", "", "move-facts");
       const impact = el("div", "", "move-impact");
       const hits = el("select", "", "hit-count");
+      const crit = el("button", "Crit", "move-crit");
+      crit.type = "button";
       const track = el("div", "", "damage-track");
-      row.append(type, input, impact, info, track);
+      row.append(type, input, impact, crit, info, track);
       moves.append(row);
       const commit = () => {
         const now = mon(who)?.moves ?? [];
@@ -372,6 +390,8 @@ export function analysisPanel(
         const original = recorded(who)?.moves ?? [];
         change(who, (t) => {
           const kept = list.map(moveID);
+          const crits = t.crits?.filter(id => kept.includes(id));
+          t.crits = crits?.length ? crits : undefined;
           if (t.hits) for (const id of Object.keys(t.hits)) if (!kept.includes(id)) delete t.hits[id];
           return { ...t, moves: list.join() === original.join() ? undefined : list };
         });
@@ -380,7 +400,7 @@ export function analysisPanel(
       input.onkeydown = (e) => {
         if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) input.blur();
       };
-      return { row, type, input, info, impact, hits, track };
+      return { row, type, input, info, impact, hits, crit, track };
     });
 
     const setup = el("div", "", "setup");
@@ -554,13 +574,23 @@ export function analysisPanel(
       const otherBefore = recorded(who === "party" ? "opponents" : "party");
       heading.replaceChildren(called(self) + " attacks");
       if (self.estimatedMoves) heading.append(el("small", "Level-up moves"));
-      for (const [i, { row, type, input, info, impact, hits, track }] of rows.entries()) {
+      for (const [i, { row, type, input, info, impact, hits, crit, track }] of rows.entries()) {
         const name = self.moves[i];
         // One empty slot is enough to add to.
         row.hidden = i > self.moves.length;
         set(input, name ?? "");
         const move = name ? moveInfo(name, rules) : undefined;
         type.replaceChildren(...(move ? [tag(move.type)] : []));
+        crit.hidden = !other || !name || !canPreviewCrit(name, rules, move);
+        if (!crit.hidden) {
+          const selected = !!self.standing?.crits?.includes(moveID(name));
+          crit.ariaLabel = (who === "party" ? "Your " : "Their ") + name + " critical hit";
+          crit.ariaPressed = String(!!field.crit || selected);
+          crit.disabled = !!field.crit;
+          crit.dataset.tooltip = field.crit ? "Critical hits are on for everyone in Field conditions" :
+            (selected ? "Show normal damage for " : "Preview critical damage for ") + name;
+          crit.onclick = () => toggleCrit(who, name);
+        }
         const damaging = !!move && move.kind !== "Status";
         const factor = damaging && other && move.power > 1 ? multiplier(move.type, other.types, rules.gen, rules.hack) : undefined;
         info.textContent = !name
@@ -809,6 +839,19 @@ export function analysisPanel(
       [fieldChips.party, "Your side", sided("party")],
       [fieldChips.opponents, "Their side", sided("opponents")],
     ];
+    // Keep the field-wide switch, and let either fighter preview specific
+    // moves. The fight planner has its own outcome controls for each turn.
+    for (const who of ["party", "opponents"] as const) {
+      const self = mon(who);
+      const moves = view === "matchups" && self && mon(across(who)) && !field.crit
+        ? [...new Set(self.moves)].flatMap(name => {
+          const move = moveInfo(name, self.rules);
+          if (!move || !canPreviewCrit(name, self.rules, move)) return [];
+          return [chip(name, move.type, !!self.standing?.crits?.includes(moveID(name)), () => toggleCrit(who, name))];
+        }) : [];
+      critChips[who].hidden = !moves.length;
+      if (moves.length) rows.push([critChips[who], who === "party" ? "Your crits" : "Their crits", moves]);
+    }
     const on = rows.flatMap(([, label, chips]) =>
       chips.filter((c) => c.ariaPressed === "true").map((c) => {
         const copy = c.cloneNode(true) as HTMLButtonElement;

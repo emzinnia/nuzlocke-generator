@@ -245,7 +245,11 @@ export function strategyView(open: (fight: string, plan: FightPlan) => boolean) 
       inventory.clear();
     },
     show(teams: StrategyTeams, conditions: FieldState, run: Run, fight: string, trainer?: Trainer) {
-      const plain = ({ model: _, rules, ...mon }: Combatant) => mon;
+      // Checking one attack in Matchups must not discard a finished search.
+      const plain = ({ model: _, rules, standing, ...mon }: Combatant) => {
+        const { crits, ...start } = standing ?? {};
+        return { ...mon, standing: start };
+      };
       const key = JSON.stringify([run.id, run.game, fight, trainer, conditions, run.rules?.enabled.includes("items"),
         teams.party[0]?.rules, teams.party.map(plain), teams.opponents.map(plain)]);
       if (key === identity) return;

@@ -1,5 +1,6 @@
 import {
   combatant,
+  canPreviewCrit,
   hitRange,
   koChance,
   standing,
@@ -85,7 +86,11 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
     if (list === undefined) return {};
     object(list, Object.keys(Object(list)));
     for (const tweak of Object.values(list)) {
-      object(tweak, ["hp", "status", "boosts", "tera", "level", "moves", "details", "hits"]);
+      object(tweak, ["hp", "status", "boosts", "tera", "level", "moves", "details", "hits", "crits"]);
+      const { crits } = tweak;
+      if (crits !== undefined && (!Array.isArray(crits) || crits.length > 12 ||
+          !crits.every(name => typeof name === "string" && name.length <= 120 && moveID(name)) ||
+          new Set(crits.map(moveID)).size !== crits.length)) bad("crits");
       const { hp, status, boosts, tera, level, moves, details, hits } = tweak;
       if (hp !== undefined && !(typeof hp === "number" && hp > 0 && hp <= 100)) bad("hp");
       if (status !== undefined && !isStatus(status)) bad("status");
@@ -189,6 +194,10 @@ export function analysis(run: Run, input: unknown, signal?: AbortSignal) {
   for (const at of Object.keys(theirs)) if (!targets[Number(at)]) throw new ApiError("Unknown opponent.", 404);
   // Check the actual set, including any trial moves, ability or held item.
   for (const mon of [...team, ...targets]) {
+    for (const id of mon.standing?.crits ?? []) {
+      const name = mon.moves.find(move => moveID(move) === id);
+      if (!name || !canPreviewCrit(name, rules)) throw new ApiError("Invalid critical hit for " + (name ?? id) + ".", 422);
+    }
     for (const [id, count] of Object.entries(mon.standing?.hits ?? {})) {
       const name = mon.moves.find((move) => moveID(move) === id);
       const limits = name ? moveHits(mon, name) : undefined;
@@ -223,7 +232,8 @@ export function analysis(run: Run, input: unknown, signal?: AbortSignal) {
         // Against nobody in particular, so the foe's side is what the move does by itself.
         const stages = stagesOf(name, mon, { ...mon, model: undefined }, sunny);
         const hits = moveHits(mon, name);
-        return { ...(moveInfo(name, rules) ?? { name }), ...(hits && { hits }), ...(Object.keys(stages).length && { stages }) };
+        return { ...(moveInfo(name, rules) ?? { name }), ...(hits && { hits }),
+          ...(mon.standing?.crits?.includes(moveID(name)) && { crit: true }), ...(Object.keys(stages).length && { stages }) };
       }),
       defense: Object.fromEntries(types.map((t) => [t, multiplier(t, typing, rules.gen, rules.hack)])),
     };
