@@ -38,6 +38,7 @@ import { sharePanel } from "./share-panel.ts";
 import { peoplePanel } from "./people.ts";
 import { cursors } from "./cursors.ts";
 import { backupPanel } from "./backup-panel.ts";
+import { gameSaveArchive } from "./game-save-backups.ts";
 import { isSoulLink, linkedSecret, soulSecret } from "./share-client.ts";
 import { soulLink } from "./partner.ts";
 import { joinPanel } from "./join-panel.ts";
@@ -503,9 +504,11 @@ find("#open-shortcuts").onclick = () => {
 };
 find("#retry").onclick = () => (client ? client.retry() : location.reload());
 find("main").inert = true;
-const library = manager(() => client, display, edits.local);
+const gameFiles = gameSaveArchive(!!secret);
+const library = manager(() => client, display, edits.local, gameFiles);
 // Independent of the editor's own storage, so backups open even when that fails.
 const backup = backupPanel({
+  gameFiles,
   client: () => client,
   library: () => library,
   current: () => view,
@@ -544,7 +547,7 @@ session(
       () => (view?.run.deleted ? undefined : view?.run.id),
     );
     if (view) display(view);
-    tracker = gameTracker(() => view, client, changes, !!secret);
+    tracker = gameTracker(() => view, client, changes, !!secret, gameFiles);
     const capture = hosted && !secret ? streamWindow(() => view, changes) : undefined;
     if (!secret) trackingPanel(tracker);
     window.nuzlocke = {

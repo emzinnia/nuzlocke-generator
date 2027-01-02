@@ -1,5 +1,6 @@
 import { action, el, field, group, hint } from "../creator/fields.ts";
 import { gameName } from "../games.ts";
+import { backupFailure, backupSuccess } from "../game-save-backups.ts";
 import { downloadFile } from "../result.ts";
 import { hexAddress, layoutPair } from "./layout-pair.ts";
 import { checkLayout, decodeLayout, exampleLayout, exampleMemoryLayout, exampleSample, layoutFormat, type ByteField, type PartyLayout, type SlotField } from "../rom/layout.mjs";
@@ -162,6 +163,9 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
   const form = el("div", "", "layout-form");
   const status = el("div", "", "layout-status");
   status.setAttribute("role", "status");
+  const backup = el("p", "", "tracking-help");
+  backup.hidden = true;
+  let backupId: string | null | undefined;
   const preview = el("div", "", "layout-preview");
   const pairing = el("div", "", "layout-pair");
   const setup = action("Set up mGBA", () => guard(() => layoutPair(pairing, read(), tracker)));
@@ -178,7 +182,7 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
   let checked: PartyLayout | undefined;
   const refresh = action("Preview bytes", () => guard(inspect));
   const review = action("Review changes", () => guard(() => {
-    if (checked && bytes && !demo) api.connectLayout(bytes, checked);
+    if (checked && bytes && !demo) tracker.connectLayout(bytes, checked, backupId);
   }));
   review.className = "primary";
   function clear() {
@@ -238,6 +242,8 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
     preview.scrollIntoView({ block: "nearest" });
   }
   function load(layout: PartyLayout, blank = false) {
+    backup.hidden = true;
+    backupId = undefined;
     bytes = undefined;
     demo = false;
     clear();
@@ -260,6 +266,8 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
       const file = input.files?.[0];
       input.value = "";
       if (!file) return;
+      backup.hidden = true;
+      backupId = undefined;
       bytes = undefined;
       demo = false;
       clear();
@@ -269,7 +277,14 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
         if (file.size > (profile ? layoutFormat.maxBytes : layoutFormat.maxSample))
           throw Error(profile ? "Choose a layout up to 512 KiB." : "Choose a file up to 16 MiB.");
         const b = new Uint8Array(await file.arrayBuffer());
+        const id = profile ? undefined : await tracker.keepSample(b, file.name);
         if (!active()) return;
+        if (id !== undefined) {
+          backupId = id;
+          backup.hidden = false;
+          backup.role = id ? "status" : "alert";
+          backup.textContent = id ? backupSuccess : backupFailure;
+        }
         guard(() => {
           if (profile) load(checkLayout(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(b))));
           else { bytes = b; inspect(); }
@@ -294,7 +309,7 @@ export function layoutPanel(dialog: HTMLDialogElement, body: HTMLElement, action
   const readTools = group(action("Choose sample…", () => sample.click()), refresh, setup);
   tools.classList.add("layout-tools");
   readTools.classList.add("layout-tools");
-  host.append(tools, form, open, sample, readTools, status, preview, pairing);
+  host.append(tools, form, open, sample, readTools, backup, status, preview, pairing);
   body.append(title, host);
   actions.append(review);
   if (restored) load(restored);

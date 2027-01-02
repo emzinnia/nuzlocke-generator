@@ -83,8 +83,14 @@ test("an owner shares one run, guests edit or watch it live, and revoking ends a
   await editor.locator("canvas").waitFor();
   assert.equal(await editor.locator("body").getAttribute("data-guest"), "editor");
   // Guests get no owner tools.
-  for (const id of ["#share-button", "#open-stream", "#browse", "#new-run"])
+  for (const id of ["#share-button", "#open-stream", "#browse", "#new-run", "#open-backups"])
     assert.equal(await editor.locator(id).isVisible(), false, id);
+  assert.deepEqual(await editor.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    return Promise.all([api.gameSaveBackups(), api.readGameSaveBackup("private"),
+      api.deleteGameSaveBackup("private"), api.backupGameSave(Uint8Array.of(1), "private.sav")]
+      .map(job => job.then(() => 200, error => error.status)));
+  }), [403, 403, 403, 403]);
   // A guest names themself; nobody names them for it.
   await editor.evaluate(() => window.nuzlocke.v1.identity({ name: "Sam", icon: "eevee", shiny: false }));
 

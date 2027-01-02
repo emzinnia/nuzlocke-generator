@@ -71,6 +71,9 @@ test("a custom save layout can be cloned, repaired and shared without sample byt
     return [preview.frame.party[0].level, t.state().connected, window.nuzlocke.v1.get().members.length];
   }, [[...bytes], saved]);
   assert.deepEqual(check, [8, false, 0]);
+  // Two explicit selections, even with identical bytes. Layout JSON and previews never count.
+  assert.deepEqual(await p.evaluate(async () => (await window.nuzlocke.v1.gameSaveBackups()).map(s => s.fileName)),
+    ["private-records.sav", "private-records.sav"]);
   await button("Review changes").click();
   await button("Apply changes").click();
   await button("Choose next sample…").waitFor();
@@ -93,13 +96,22 @@ test("a bad custom sample leaves the party unchanged and an HP drop is always re
   await button("Review changes").click();
   await button("Apply changes").click();
   const next = d.getByLabel("Next sample");
+  await next.setInputFiles(file(bytes.slice(1), "memory.bin"));
+  await d.getByText(/Expected exactly 72 bytes/).waitFor();
+  assert.equal(await p.evaluate(async () => (await window.nuzlocke.v1.gameSaveBackups()).length), 1);
   await next.setInputFiles(file(bytes.slice(1)));
+  await p.waitForFunction(async () => (await window.nuzlocke.v1.gameSaveBackups()).length === 2);
   await d.getByText(/Expected exactly 72 bytes/).waitFor();
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.get().members[0].level), 8);
   bytes[11] = 11;
   bytes[12] = 0;
   await next.setInputFiles(file(bytes));
   await d.getByText(/Observed at 0 HP/).waitFor();
+  assert.deepEqual(await p.evaluate(async () => {
+    const a = window.nuzlocke.v1;
+    const files = await a.gameSaveBackups();
+    return [files.map(s => s.size), [...await a.readGameSaveBackup(a.tracking.state().backupId)]];
+  }), [[72, 71, 72], [...bytes]]);
   assert.equal(await d.locator(".tracking-loss input[type=checkbox]").isChecked(), false);
   await button("Apply changes").click();
   await synced(p);

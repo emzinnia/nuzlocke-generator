@@ -2,6 +2,7 @@ import { chooseEdition, EditionRequired, gbaEditions } from "./rom/cfru.ts";
 import { editionNote, platinumHacks } from "./hack-save.ts";
 import { openGameSave, saveGames, type GameSave, type Place } from "./game-save.ts";
 import { gameSaveBoxes } from "./game-save-boxes.ts";
+import { backupFailure, backupSuccess, gameSaveLimit, type GameSaveArchive } from "./game-save-backups.ts";
 import { boxContents, changePreview } from "./game-save-preview.ts";
 import { element, savePreview, totals } from "./save-preview.ts";
 import { sourceBoxes } from "./save-summary.ts";
@@ -17,7 +18,7 @@ const labels: Record<Place, string> = { Boxed: "Boxed", Dead: "Dead", Champs: "C
 const option = (value: string, text: string) => new Option(text, value);
 
 // Shows what a save from the games holds, and where each PC box should go, before adding a run.
-export async function importGame(bytes: Uint8Array, fileName: string, host: Host, warn: (message: string) => void) {
+export async function importGame(bytes: Uint8Array, fileName: string, host: Host, warn: (message: string) => void, archive: GameSaveArchive) {
   const dialog = document.querySelector<HTMLDialogElement>("#game-save")!;
   const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>("#game-save-" + id)!;
   const [game, title, folder] = [part<HTMLSelectElement>("game"), part<HTMLInputElement>("name"), part<HTMLSelectElement>("folder")];
@@ -25,6 +26,8 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
   const [review, cancel, submit] = dialog.querySelectorAll<HTMLButtonElement>(".form-actions button");
   let save: GameSave | undefined;
   let found: Converted | undefined;
+  let backupId: string | undefined;
+  const backup = part("backup");
   const memory = part("memory"), remember = part<HTMLInputElement>("remember");
   remember.checked = true;
   const optionArea = part("stats-option");
@@ -117,6 +120,7 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     error.textContent = summary.textContent = title.placeholder = "";
     let next: GameSave | undefined;
     try {
+      if (bytes.length > gameSaveLimit) throw Error("This file is too large for automatic import. The game reader accepts up to 1 MiB.");
       next = await openGameSave(bytes, { game: choice, fileName });
     } catch (problem) {
       if (turn !== reading) return;
@@ -166,7 +170,16 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     chosen = true;
     show();
   };
-  game.onchange = () => open(game.value as Game);
+  game.onchange = async () => {
+    await open(game.value as Game);
+    if (backupId && save && found) {
+      try {
+        await archive.label(backupId, save, found.change);
+      } catch {
+        backup.textContent = "Couldn’t update the game label. Check Backups → Game saves.";
+      }
+    }
+  };
   remember.onchange = actions;
   stats.input.onchange = () => {
     actions();
@@ -177,7 +190,17 @@ export async function importGame(bytes: Uint8Array, fileName: string, host: Host
     for (const select of list.querySelectorAll("select")) select.value = all.value;
     show();
   };
-  await open();
+  // Save the original even if the player cancels, the run already matches, or the
+  // editor needs help recognizing a game. Only a new file selection adds a copy.
+  try {
+    await open();
+  } finally {
+    // A preview failure must not cost a recovery point. A storage failure
+    // still lets the player import the save.
+    backupId = await archive.add(bytes, fileName, save, found?.change).then(point => point.id, () => undefined);
+  }
+  backup.classList.toggle("failed", !backupId);
+  backup.textContent = backupId ? backupSuccess : backupFailure;
   host.folder.select(folder);
   cancel.onclick = dialog.querySelector<HTMLButtonElement>(".close")!.onclick = () => dialog.close();
   function finish() {

@@ -11,6 +11,7 @@ import { maxCause } from "../journey.ts";
 import { createRun } from "../library.ts";
 import { element, previewIcon, savePreview } from "../save-preview.ts";
 import type { Place } from "../game-save.ts";
+import { archiveLimit, backupSuccess, backupFailure } from "../game-save-backups.ts";
 import type { Tracker } from "./controller.ts";
 import type { Loss } from "./command.ts";
 import "./panel.css";
@@ -58,7 +59,7 @@ export function trackingPanel(tracker: Tracker) {
     input.onchange = () => void perform(async () => {
       const file = input.files?.[0];
       if (!file) return;
-      if (file.size > 0x80000 + 4095) throw Error("This file is too large for a game save.");
+      if (file.size > archiveLimit) throw Error("Choose a game save up to 16 MiB.");
       await api.connect(new Uint8Array(await file.arrayBuffer()), file.name);
     });
     input.click();
@@ -126,7 +127,7 @@ export function trackingPanel(tracker: Tracker) {
       element("p", "", "Choose a .sav, .srm or .dsv each time you want to compare progress." + (picker ? "" : " Use desktop Chrome or Edge to watch a file automatically.")),
       button("Choose one save…", pickFile, picker ? "" : "primary"));
     body.append(card, settings(s), element("p", "tracking-help",
-      "Read-only on this device. Only accepted changes sync with the run. A missing or boxed Pokémon is never assumed dead."));
+      "Original save files stay in Backups → Game saves in this browser. Only accepted changes sync with the run. A missing or boxed Pokémon is never assumed dead."));
   }
   let expanded = false;
   function mappings(s: State) {
@@ -284,6 +285,11 @@ export function trackingPanel(tracker: Tracker) {
       finally { restored = undefined; }
     }));
     body.append(head);
+    if (s.backupId !== undefined) {
+      const note = element("p", "tracking-help", s.backupId ? backupSuccess : backupFailure);
+      if (!s.backupId) note.role = "alert";
+      body.append(note);
+    }
     if (s.live) body.append(connection(s));
     const reading = tracker.reading();
     if (reading) {
@@ -342,7 +348,8 @@ export function trackingPanel(tracker: Tracker) {
           if (!file) return;
           if (file.size > layoutFormat.maxSample) throw Error("Choose a file up to 16 MiB.");
           const data = new Uint8Array(await file.arrayBuffer());
-          if (input.isConnected && dialog.open) api.connectLayout(data);
+          const id = await tracker.keepSample(data, file.name);
+          if (input.isConnected && dialog.open) tracker.connectLayout(data, undefined, id);
         });
         actions.append(input, button("Choose next sample…", () => input.click(), "primary"));
       } else if (!s.live) actions.append(button("Choose next save…", pickFile, "primary"));
@@ -366,9 +373,9 @@ export function trackingPanel(tracker: Tracker) {
     badge.hidden = !s.connected;
     const live = s.live && (s.live.network ? s.live.network.startsWith("Waiting") ? "Connecting…" : "Check connection"
       : "Live · " + (s.live.location ?? s.file));
-    const label = s.error ? "Check connection" : s.pending ? "Review changes" : s.paused ? "Tracking paused"
+    const label = s.error ? "Check connection" : s.backupId === null ? "Backup failed" : s.pending ? "Review changes" : s.paused ? "Tracking paused"
       : live ?? (s.watching ? "Watching save" : "Save checked");
-    badge.dataset.state = s.error || s.live?.network ? "error" : s.pending || s.paused ? "pending" : "connected";
+    badge.dataset.state = s.error || s.backupId === null || s.live?.network ? "error" : s.pending || s.paused ? "pending" : "connected";
     const count = s.pending?.candidates.length;
     badge.textContent = label + (count ? " · " + count + (count === 1 ? " possible loss" : " possible losses") : "");
     open.querySelector("span")!.textContent = s.connected ? label : "Connect game";

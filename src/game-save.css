@@ -66,6 +66,15 @@ dialog .hidden-stats input {
 #game-save-summary:not(:empty) {
   margin-bottom: 18px;
 }
+#game-save-backup {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+#game-save-backup.failed {
+  color: var(--danger);
+}
 #game-save-error {
   margin: 14px 0 0;
   color: var(--danger);

@@ -1,3 +1,4 @@
+import { backupDatabase, request } from "./backup-database.ts";
 import { budgetFor, expired, lowOn } from "./backup-policy.ts";
 import type { Details } from "./profile.ts";
 import type { Run } from "./run.ts";
@@ -23,56 +24,12 @@ const gap = 10 * 60 * 1000;
 const leaving = 2 * 60 * 1000;
 const settle = 2500;
 
-function request<T>(query: IDBRequest<T>) {
-  return new Promise<T>((resolve, reject) => {
-    query.onsuccess = () => resolve(query.result);
-    query.onerror = () => reject(query.error);
-  });
-}
-function open() {
-  const query = indexedDB.open("nuzlocke-backups", 1);
-  query.onupgradeneeded = () => {
-    query.result.createObjectStore("points", { keyPath: "id" }).createIndex("run", "run");
-    query.result.createObjectStore("files");
-  };
-  return request(query);
-}
 const sameBytes = (a: Uint8Array | undefined, b: Uint8Array) =>
   !!a && a.length === b.length && a.every((n, i) => n === b[i]);
 
 type Source = { run: Run; confirmed: Run };
 export function backups(enabled: boolean, changed: () => void) {
-  let database: Promise<IDBDatabase> | undefined;
-  async function transact<T>(
-    mode: IDBTransactionMode,
-    job: (points: IDBObjectStore, files: IDBObjectStore) => Promise<T>,
-  ) {
-    database ??= open().then((db) => {
-      const forget = () => (database = undefined);
-      db.onversionchange = () => (db.close(), forget());
-      db.onclose = forget;
-      return db;
-    });
-    database.catch(() => (database = undefined));
-    const tx = (await database).transaction(["points", "files"], mode);
-    const done = new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new Error("Backup aborted."));
-    });
-    try {
-      const result = await job(tx.objectStore("points"), tx.objectStore("files"));
-      await done;
-      return result;
-    } catch (error) {
-      try {
-        tx.abort();
-      } catch {
-        /* Already finished. */
-      }
-      await done.catch(() => {});
-      throw error;
-    }
-  }
+  const transact = backupDatabase("nuzlocke-backups", (points) => points.createIndex("run", "run"));
   const newestOf = (list: Backup[]) =>
     list.reduce<Backup | undefined>((a, b) => (a && a.at >= b.at ? a : b), undefined);
 

@@ -3,6 +3,9 @@ import "./backups.css";
 import { artFor } from "./appearance.ts";
 import { backups, keepStorage, storageState, type Backup } from "./backups.ts";
 import { find } from "./editor-dom.ts";
+import type { GameSaveArchive } from "./game-save-backups.ts";
+import { gameSaveHistory } from "./game-save-history.ts";
+import { downloadFile } from "./result.ts";
 import { isGame } from "./games.ts";
 import { validChange, validTitle, type Change } from "./library.ts";
 import type { manager } from "./manager.ts";
@@ -26,6 +29,7 @@ function shortDate(at: number) {
 }
 
 export function backupPanel(options: {
+  gameFiles: GameSaveArchive;
   client: () => Client | undefined;
   library: () => ReturnType<typeof manager>;
   current: () => View | undefined;
@@ -38,9 +42,13 @@ export function backupPanel(options: {
   const now = find<HTMLButtonElement>("#backup-now");
   const keep = find<HTMLButtonElement>("#keep-storage");
   const warning = find("#storage-warning");
+  const runs = find("#run-backups");
+  const files = find("#game-backups");
+  const showRuns = find("#show-run-backups");
+  const showFiles = find("#show-game-backups");
   let dismissed = false;
   const store = backups(!options.guest, () => {
-    if (dialog.open) void paint();
+    if (dialog.open && !runs.hidden) void attempt(paint)();
     void check();
   });
 
@@ -89,15 +97,9 @@ export function backupPanel(options: {
   async function download(id: string) {
     const found = await store.read(id);
     if (!found) throw new ApiError("Unknown backup.", 404);
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(
-      new Blob([found.bytes as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }),
-    );
     const stamp = new Date(found.point.at).toLocaleString("sv").slice(0, 16).replace(":", ".");
-    link.href = url;
-    link.download = (found.point.title + " " + stamp).replace(/[\\/:*?"<>|]/g, "-") + ".nuz";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    const name = (found.point.title + " " + stamp).replace(/[\\/:*?"<>|]/g, "-") + ".nuz";
+    downloadFile(new Blob([found.bytes as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), name);
   }
   const attempt = (job: () => Promise<unknown>) => async () => {
     error.hidden = true;
@@ -146,7 +148,7 @@ export function backupPanel(options: {
     return item;
   }
 
-  async function paint() {
+  async function paintRuns() {
     const points = await store.list();
     const views = options.library().views;
     const names = new Map<string, string>();
@@ -163,16 +165,43 @@ export function backupPanel(options: {
     find("#backup-none").hidden = !!shown.length;
     const run = views?.get(picker.value)?.run;
     now.disabled = !run || run.deleted;
+  }
+  const history = gameSaveHistory(options.gameFiles, attempt);
+  async function paint() {
+    if (files.hidden) await paintRuns();
+    else await history.load();
     const { persisted } = await check();
     keep.hidden = persisted;
     find("#backup-storage").textContent = persisted
-      ? "This browser won’t clear them to free up space."
-      : "This browser may clear them if your device runs low on space.";
+      ? "This browser keeps backups even when space runs low."
+      : "This browser may clear backups when space runs low.";
   }
+  function select(game: boolean) {
+    runs.hidden = game;
+    files.hidden = !game;
+    showRuns.ariaPressed = String(!game);
+    showFiles.ariaPressed = String(game);
+    find("#backup-about").textContent = game
+      ? "Originals stay in this browser, even if you cancel an import."
+      : "Backups live in this browser. Restoring opens a copy.";
+    return paint();
+  }
+  showRuns.onclick = attempt(() => select(false));
+  showFiles.onclick = attempt(() => select(true));
+  options.gameFiles.changes.addEventListener("change", () => {
+    if (dialog.open && !files.hidden && !history.adding) void attempt(paint)();
+  });
   const show = attempt(async () => {
+    if (options.guest) return;
     picker.value = "";
-    if (!dialog.open) dialog.showModal();
-    await paint();
+    history.reset();
+    // Open with the current run selected, even on a slow first database read.
+    // If run backups fail, the other tab must still be reachable.
+    try {
+      await select(false);
+    } finally {
+      if (!dialog.open) dialog.showModal();
+    }
   });
   find("#open-backups").onclick = () => {
     find("#menu").hidePopover();
@@ -197,7 +226,7 @@ export function backupPanel(options: {
 
   let asked = false;
   return {
-    store, restore,
+    store, restore, gameFiles: options.gameFiles,
     watch(views: Map<string, View>) {
       store.watch(views.values());
       if (asked || options.guest || !views.size) return;

@@ -1318,6 +1318,7 @@
           <h2 id="game-save-heading" tabindex="-1" autofocus>Import a game save</h2>
           <button class="close" type="button" aria-label="Close" data-tooltip></button>
         </div>
+        <p id="game-save-backup" role="status"></p>
         <div id="game-save-summary"></div>
         <div class="save-options">
           <div class="save-settings">
@@ -1375,16 +1376,33 @@
         <h2 id="backups-heading">Backups</h2>
         <button class="close" aria-label="Close" autofocus data-tooltip></button>
       </form>
-      <div class="backup-tools">
-        <select id="backup-run" aria-label="Nuzlocke"></select>
-        <button id="backup-now">Back up now</button>
+      <div class="backup-switch" role="group" aria-label="Backup type">
+        <button id="show-run-backups" aria-pressed="true" aria-controls="run-backups">Nuzlockes</button>
+        <button id="show-game-backups" aria-pressed="false" aria-controls="game-backups">Game saves</button>
       </div>
       <p id="backup-error" role="alert" hidden></p>
-      <ul id="backup-list" aria-label="Restore points"></ul>
-      <p id="backup-none" hidden>No backups yet. The first one is made a few seconds after a change.</p>
-      <p class="backup-note">Restoring opens a copy, so nothing is overwritten. Backups live in this browser.
+      <div id="run-backups">
+        <div class="backup-tools">
+          <select id="backup-run" aria-label="Nuzlocke"></select>
+          <button id="backup-now">Back up now</button>
+        </div>
+        <ul id="backup-list" aria-label="Restore points"></ul>
+        <p id="backup-none" hidden>No backups yet. The first one is made a few seconds after a change.</p>
+      </div>
+      <div id="game-backups" hidden>
+        <div class="backup-tools">
+          <input id="game-backup-search" type="search" aria-label="Search game saves" placeholder="File, game or trainer" />
+          <small id="game-backup-total" role="status"></small>
+          <button id="game-backup-add">Add files…</button>
+          <input id="game-backup-files" type="file" multiple accept=".sav,.dsv,.srm,.sa1" hidden />
+        </div>
+        <p id="game-backup-feedback" role="status" hidden></p>
+        <ul id="game-backup-list" aria-label="Original game saves"></ul>
+        <p id="game-backup-none" hidden></p>
+      </div>
+      <p class="backup-note"><span id="backup-about">Restoring opens a copy, so nothing is overwritten.</span>
         <span id="backup-storage"></span>
-        Clearing its site data deletes them, so download one to keep it somewhere else.</p>
+        Clearing site data deletes them. Download important files to keep them elsewhere.</p>
       <button id="keep-storage" hidden>Ask the browser to keep them</button>
     </dialog>
     <div id="storage-warning" role="alert" hidden>

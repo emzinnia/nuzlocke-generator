@@ -1963,6 +1963,10 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `resolve(id, "mine" \| "theirs")`, `retry()` | Use the current conflict ID. Mine is available only when `canKeep` is true. For a contested catch, mine keeps it in a box. Retry resumes after local storage failure. |
 | `catalog()`, `roster()`, `guide()`, `journal()`, `await analysis(input)` | Same lookup and battle data as HTTP, using local state. |
 | `spreadsheet(options?)` | Read or set the local [spreadsheet order](#spreadsheet-order) and return grouped rows. |
+| `await gameSaveBackups()` | List [original game saves](#original-game-saves) in this browser, newest first. |
+| `await backupGameSave(bytes, fileName, game?)` | Keep the original file and return its entry. |
+| `await readGameSaveBackup(id)` | Return the original file as a fresh `Uint8Array`. |
+| `await deleteGameSaveBackup(id)` | Permanently remove one local game save backup. |
 | `await backups(runId?)` | Automatic restore points in this browser, newest first: `{id, run, title, at, revision, size, total, party, style?}`. `at` is in milliseconds. Omit the ID for every run, including deleted ones. |
 | `await backup(runId?)` | Back up a run now. Returns the new restore point, or `null` if nothing changed since the last one. |
 | `await readBackup(id)` | The restore point as `.nuz` bytes. |
@@ -2000,6 +2004,44 @@ The browser API returns copies of run data. Use explicit methods to change it. `
 ### Automatic backups
 
 The editor saves a restore point a few seconds after a change, at most every 10 minutes per run, and when you leave the page. It keeps the latest 10 for each run, then one a day for two weeks, then one a week for 12 weeks, within 50 MB. Backups live in their own database in this browser and aren't sent to the server, so the HTTP API has no equivalent. To back up from a script, save the bytes from `GET /runs/:id/export`. Guests on a share link don't get backups.
+
+### Original game saves
+
+**Backups → Game saves** keeps one file for each selection in Import save, New Nuzlocke or Connect game, including a cancelled preview or a file the editor cannot interpret. Reusing a name or selecting the same file twice leaves both entries available. Changing a preview’s game updates its label. Choose **Download** to get the original bytes and file name, including any emulator footer. Search the list by file name, game, trainer or trainer ID.
+
+These originals belong to this site and browser profile. They stay available offline, independently of any run or automatic restore point. They never enter a shared run, HTTP request, checkpoint or `.nuz` export. The editor leaves them in place until you delete them. Clearing site data, losing the browser profile or browser eviction can still remove them. Use `keepStorage()` to request persistent storage and keep important downloads separately. Earlier imports cannot be recovered from a tracker snapshot.
+
+```js
+const editor = window.nuzlocke.v1;
+const saves = await editor.gameSaveBackups();
+const older = saves.filter(s => s.fileName === "white.sav")[1];
+if (older) {
+  const bytes = await editor.readGameSaveBackup(older.id);
+  const link = document.createElement("a");
+  link.download = older.fileName;
+  link.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+// Keep older files without opening or updating a run, just like Add files.
+async function keepOriginals(files) {
+  for (const file of files) {
+    try {
+      if (file.size > 16 * 1024 * 1024) throw Error("File exceeds 16 MiB.");
+      await editor.backupGameSave(new Uint8Array(await file.arrayBuffer()), file.name);
+    } catch (error) {
+      console.warn("Keep the original", file.name, error.message);
+    }
+  }
+}
+```
+
+`backupGameSave(bytes, fileName, game?)` accepts a nonempty `Uint8Array` up to 16 MiB and a bare filename ending in `.sav`, `.dsv`, `.srm` or `.sa1` (case insensitive). The automatic game reader supports files up to 1 MiB. Larger files are kept without automatic identification. The optional game ID guides detection of paired versions and hacks. Success resolves after the file and its metadata commit together. Each call creates a new ID. The returned entry has `{ id, fileName, size, at, game?, trainer?, trainerId?, time?, badges? }`. Size is in bytes and `at` is the local capture time in Unix milliseconds. The game, trainer, trainer ID, play time and badge count depend on what the reader can identify. Failed recognition still keeps the original. Listing and reading return detached data.
+
+`tracking.connect` keeps manually selected saves and each changed, readable version of a watched file. The custom layout picker also stores samples with one of the game save extensions. Layout definitions, generic memory samples, polling unchanged bytes, reviewing boxes and receiving live party frames add no copies. `tracking.state().backupId` is the last capture ID, `null` after a storage failure, or absent before a capture. The preview helpers `readGameSave`, `readSaveUpdate` and `tracking.readSave` remain read-only. Deleting an entry with `await editor.deleteGameSaveBackup(id)` resolves to `undefined` and removes just that local copy. The UI asks for confirmation first.
+
+Guests receive 403. Unknown or already deleted IDs give 404. Invalid inputs and damaged stored bytes give 422. Unavailable or full storage gives 507. Import and tracking can continue after a storage warning. Check that you still have the original file.
 
 ### Personal run folders
 

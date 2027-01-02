@@ -297,6 +297,10 @@ export function editorApi({
     nextCheckpointName: () => nextCheckpointName(run().id),
     checkpointZip: (name: string) => checkpointZip(name, run(), shown(), style.current, links.duo(run())),
     // Restore points kept in this browser, newest first.
+    backupGameSave: backup.gameFiles.backup,
+    gameSaveBackups: backup.gameFiles.list,
+    readGameSaveBackup: backup.gameFiles.read,
+    deleteGameSaveBackup: backup.gameFiles.remove,
     backups: (id?: string) => backup.store.list(id),
     backup: async (id = run().id) => structuredClone((await backup.store.now(lookup(id))) ?? null),
     async readBackup(id: string) {

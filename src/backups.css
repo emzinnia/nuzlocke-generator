@@ -115,6 +115,10 @@
   background: none;
 }
 @media (max-width: 480px) {
+  #backups {
+    --pad: 12px;
+    max-height: calc(100dvh - 20px);
+  }
   #backup-list li {
     flex-wrap: wrap;
   }
@@ -125,5 +129,118 @@
   #backup-list .backup-team {
     order: 1;
     flex-basis: 100%;
+  }
+}
+
+.backup-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 14px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.backup-switch button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.backup-switch button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--selected-line);
+  background: var(--surface);
+}
+#game-backups .backup-tools {
+  align-items: center;
+  flex-wrap: wrap;
+}
+#game-backup-search {
+  flex: 1 1 164px;
+  min-width: 0;
+}
+#game-backup-add {
+  margin-left: auto;
+}
+#game-backup-feedback {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#game-backup-feedback.failed {
+  color: var(--danger);
+}
+#game-backup-none {
+  color: var(--muted);
+  line-height: 1.5;
+}
+#game-backup-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: min(350px, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#game-backup-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+}
+#game-backup-list img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.game-backup-info {
+  grid-column: 1 / 3;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#game-backup-list img + .game-backup-info {
+  grid-column: 2;
+}
+.game-backup-info strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.game-backup-actions {
+  display: grid;
+  gap: 2px;
+}
+.game-backup-actions button {
+  font-size: 13px;
+}
+.game-backup-actions button:last-child {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.game-backup-actions button:last-child:hover {
+  color: var(--danger);
+}
+@media (max-width: 480px) {
+  #game-backup-search {
+    flex-basis: 100%;
+  }
+  #game-backup-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .game-backup-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  #game-backup-list img ~ .game-backup-actions {
+    grid-column: 2;
   }
 }

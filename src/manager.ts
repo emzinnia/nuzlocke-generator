@@ -8,6 +8,7 @@ import { prepareIcon } from "./bench-icons.ts";
 // Keep the import dialogs with the editor so choosing a file needs no download.
 import { importV1, type Host } from "./v1-import.ts";
 import { importGame } from "./game-save-dialog.ts";
+import { archiveLimit, gameSaveName, type GameSaveArchive } from "./game-save-backups.ts";
 import { runFolders } from "./folders.ts";
 import { folderPanel } from "./folder-panel.ts";
 import type { LocalEdit } from "./edit-history.ts";
@@ -38,7 +39,7 @@ const key = "active-nuzlocke";
 // Longer lists use small cards, with the actions in a menu.
 const maxLargeCards = 8;
 
-export function manager(client: () => Client, display: (view: View) => void, record: LocalEdit) {
+export function manager(client: () => Client, display: (view: View) => void, record: LocalEdit, gameFiles: GameSaveArchive) {
   const library = get<HTMLDialogElement>("#library");
   const form = get<HTMLDialogElement>("#run-form");
   const title = get<HTMLInputElement>("#run-title");
@@ -638,10 +639,10 @@ export function manager(client: () => Client, display: (view: View) => void, rec
   // doesn't offer to update the open run.
   async function openSave(source: File, fresh = false) {
     try {
-      if (/\.(sav|dsv|srm|sa1)$/i.test(source.name)) {
-        if (source.size > 0x100000) throw Error("This file is too large to be a game save.");
+      if (gameSaveName.test(source.name)) {
+        if (source.size > archiveLimit) throw Error("Choose a game save up to 16 MiB.");
         const target = fresh ? { ...host(), current: () => undefined } : host();
-        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, target, showError);
+        await importGame(new Uint8Array(await source.arrayBuffer()), source.name, target, showError, gameFiles);
         return true;
       }
       // A renamed v1 save still starts like the JSON it is.

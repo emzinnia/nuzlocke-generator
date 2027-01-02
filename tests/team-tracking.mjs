@@ -149,6 +149,13 @@ test("Game tracking reviews a cartridge dump, records a confirmed loss offline a
   assert.equal(await p.evaluate(() => window.nuzlocke.v1.showHiddenStats()), false);
   const [input] = await Promise.all([p.waitForEvent("filechooser"), dialog.getByText("Choose one save…").click()]);
   await input.setFiles({ name: "yellow.sav", mimeType: "application/octet-stream", buffer: bytes });
+  await dialog.getByText(/Original saved in this browser/).waitFor();
+  assert.deepEqual(await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    const originals = await api.gameSaveBackups();
+    const bytes = await api.readGameSaveBackup(api.tracking.state().backupId);
+    return [originals.map(b => b.fileName), bytes.length === window.source.length && bytes.every((b, i) => b === window.source[i])];
+  }), [["yellow.sav"], true]);
   await dialog.locator(".tracking-maps summary").click();
   await dialog.getByLabel("PC Box 12", { exact: true }).selectOption("Dead");
   await dialog.getByText("Possible deaths · 1").waitFor();
@@ -222,4 +229,6 @@ test("watching a file waits for stable saves, pauses, refuses stale reviews and 
   });
   await p.waitForFunction(() => !window.nuzlocke.v1.tracking.state().connected);
   assert.equal(await p.locator("#tracking-status").isVisible(), false);
+  assert.deepEqual(await p.evaluate(async () => (await window.nuzlocke.v1.gameSaveBackups()).map(f => f.time)),
+    ["6:49:54", "6:48:54", "6:47:54", "6:46:54"], "watching keeps each stable version and skips unchanged checks");
 });

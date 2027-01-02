@@ -1,6 +1,7 @@
 import { ApiError, command, object } from "../api.ts";
 import { isDead } from "../box.ts";
 import type { GameSave, Place } from "../game-save.ts";
+import { archiveLimit, gameSaveName, type GameSaveArchive } from "../game-save-backups.ts";
 import { gameSaveBoxes } from "../game-save-boxes.ts";
 import { deathFor, locationOf } from "../run.ts";
 import type { Client, View } from "../sync.ts";
@@ -33,6 +34,7 @@ type Source = {
   layout?: LayoutSample;
   run: string; game: string; version: string; handle?: FileSource; file: string;
   bytes?: Uint8Array; writing?: Uint8Array; save?: GameSave; reading?: Reading;
+  backupId?: string | null;
   boxes: Record<number, Place>; links: Links; ignored: Set<string>;
   lastBase?: string; lastRead?: number; hpBase?: string; applied: number;
   losses: Map<string, { entry: string; active: boolean }>;
@@ -40,7 +42,7 @@ type Source = {
 const equal = (a: Uint8Array, b?: Uint8Array) => b && a.length === b.length && !a.some((x, i) => x !== b[i]);
 const errorText = (e: unknown) => e instanceof ApiError ? e.message : "Can’t read the save. Check file access or reconnect it.";
 const maxSize = 0x80000 + 4095;
-export function gameTracker(current: () => View | undefined, client: Client, changes: EventTarget, guest: boolean) {
+export function gameTracker(current: () => View | undefined, client: Client, changes: EventTarget, guest: boolean, archive?: GameSaveArchive) {
   let source: Source | undefined;
   let options: Options = { automatic: true, deaths: "review" };
   let timer: number | undefined;
@@ -65,6 +67,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
       ...(s && {
         run: s.run, file: s.file, trainer: s.save?.trainer, trainerId: s.save?.trainerId ?? s.layout?.trainerId, ...(s.layout && { layout: true }), lastRead: s.lastRead,
         applied: s.applied, losses: [...s.losses.values()].filter(d => d.active).length,
+        ...(s.backupId !== undefined && { backupId: s.backupId }),
         boxes: s.boxes, pc: s.save?.boxes, party: s.reading?.preview.party,
       }),
       ...(s?.live && { live: {
@@ -240,6 +243,18 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     notify();
     return state();
   }
+  async function keepFile(s: Source, bytes: Uint8Array, save?: GameSave, reading?: Reading) {
+    if (!archive) return;
+    try {
+      const name = s.file === "Game save" ? "Game save.sav" : s.file;
+      const point = save && reading
+        ? await archive.add(bytes, name, save, reading.change)
+        : await archive.backup(bytes, name);
+      s.backupId = point.id;
+    } catch {
+      s.backupId = null;
+    }
+  }
   async function check(provided?: Uint8Array, manual = true) {
     const s = needSource();
     if (s.live) throw new ApiError("This source sends live updates.", 409);
@@ -256,12 +271,16 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         if (!s.handle) throw new ApiError("Choose a newer save to check again.", 409);
         const file = await s.handle.getFile();
         if (!valid()) return;
-        if (file.size > maxSize) throw new ApiError("This file is too large for a game save.", 422);
+        const selecting = manual && !s.save;
+        if (file.size > (selecting ? archiveLimit : maxSize)) throw new ApiError("This file is too large for a game save.", 422);
         s.file = file.name;
         bytes = new Uint8Array(await file.arrayBuffer());
       }
       if (!valid()) return;
       if (equal(bytes, s.bytes)) {
+        // An explicit repeat selection is a new upload. Polling an unchanged file isn't.
+        if (provided) await keepFile(s, bytes, s.save, s.reading);
+        if (!valid()) return;
         s.writing = undefined;
         if (error) { error = ""; notify(); }
         return;
@@ -272,13 +291,23 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
         s.writing = bytes;
         return;
       }
-      const save = await trackedSave(view().run, bytes);
-      if (!valid()) return;
-      if (s.save && (save.trainerId !== s.save.trainerId || save.trainer !== s.save.trainer))
-        throw new ApiError("The trainer changed. Disconnect before switching saves.", 409);
-      const boxes = { ...gameSaveBoxes(save), ...s.boxes };
+      let save: GameSave, boxes: Record<number, Place>, reading: Reading;
+      try {
+        save = await trackedSave(view().run, bytes);
+        if (!valid()) return;
+        if (s.save && (save.trainerId !== s.save.trainerId || save.trainer !== s.save.trainer))
+          throw new ApiError("The trainer changed. Disconnect before switching saves.", 409);
+        boxes = { ...gameSaveBoxes(save), ...s.boxes };
+        reading = reviewSave(view().run, save, boxes, s.links);
+      } catch (problem) {
+        // Preserve a manually selected file even if the game or trainer doesn't match.
+        // Never collect partial writes while watching an emulator.
+        if (valid() && (provided || (manual && !s.save))) await keepFile(s, bytes);
+        throw problem;
+      }
       const first = !s.save;
-      const reading = reviewSave(view().run, save, boxes, s.links);
+      await keepFile(s, bytes, save, reading);
+      if (!valid()) return;
       Object.assign(s, { save, bytes, boxes, writing: undefined, lastRead: Date.now() });
       error = "";
       offer(s, reading, first || !s.handle);
@@ -298,7 +327,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
   }
   async function connect(input: FileSource | Uint8Array, fileName = "Game save") {
     const { run } = view();
-    if (input instanceof Uint8Array && input.length > maxSize) throw new ApiError("This file is too large for a game save.", 422);
+    if (input instanceof Uint8Array && input.length > archiveLimit) throw new ApiError("This file is too large for a game save.", 422);
     const bytes = input instanceof Uint8Array ? new Uint8Array(input) : undefined;
     if (!bytes && typeof (input as FileSource)?.getFile !== "function") throw new ApiError("Choose a file or a read-only file handle.", 422);
     if (typeof fileName !== "string") throw new ApiError("Choose a valid game save.", 422);
@@ -316,7 +345,12 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     await check(bytes);
     return state();
   }
-  function connectLayout(bytes: Uint8Array, layout?: unknown) {
+  // Layouts also accept generic memory samples. Only keep actual save file selections.
+  async function keepSample(bytes: Uint8Array, name: string) {
+    if (!archive || !gameSaveName.test(name)) return;
+    return archive.backup(bytes, name).then(point => point.id, () => null);
+  }
+  function connectLayout(bytes: Uint8Array, layout?: unknown, backupId?: string | null) {
     const { run } = view();
     if (pending || paused || busy) throw new ApiError("Finish the current review and resume tracking first.", 409);
     const last = source;
@@ -335,6 +369,7 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     // Keep the last good observation intact on a bad address or a stale file.
     source = s;
     s.layout = sample;
+    s.backupId = backupId;
     s.lastRead = Date.now();
     error = "";
     offer(s, reading, !last);
@@ -500,10 +535,11 @@ export function gameTracker(current: () => View | undefined, client: Client, cha
     return state();
   }
   return {
-    current, updates, reading: () => source?.reading,
+    current, updates, reading: () => source?.reading, keepSample, connectLayout,
     api: {
       state, connect, configure, startLive, push, analysisHP,
-      checkLayout, exampleLayout, exampleMemoryLayout, exampleSample, connectLayout,
+      checkLayout, exampleLayout, exampleMemoryLayout, exampleSample,
+      connectLayout: (bytes: Uint8Array, layout?: unknown) => connectLayout(bytes, layout),
       currentLayout: () => structuredClone(source?.layout?.layout ?? source?.live?.settings.layout),
       readLayout: (bytes: Uint8Array, layout: unknown) => readLayout(view().run, bytes, layout),
       refresh: (boxes?: Record<number, Place>, remember = false) => reviewAgain(boxes, remember),

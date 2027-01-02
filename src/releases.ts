@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.230",
+    notes: [
+      "Find your original .sav, .dsv, .srm and .sa1 files under Backups → Game saves. Each upload gets its own copy in this browser, even if you reuse the filename or cancel the import. Search by game, trainer or filename and download any version.",
+      "Use Add files to back up older game saves together without changing your run.",
+    ],
+  },
+  {
     version: "2.0.0-beta.229",
     notes: [
       "In a Generationlocke, Pokémon lost in earlier runs no longer trigger the dupes clause, even when you count Champs. Pokémon lost in the current run still count.",
