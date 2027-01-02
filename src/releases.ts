@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.231",
+    notes: [
+      "In Backups → Game saves, use the download arrow or trash can beside a file. Both buttons stay on the same row on phones.",
+    ],
+  },
+  {
     version: "2.0.0-beta.230",
     notes: [
       "Find your original .sav, .dsv, .srm and .sa1 files under Backups → Game saves. Each upload gets its own copy in this browser, even if you reuse the filename or cancel the import. Search by game, trainer or filename and download any version.",

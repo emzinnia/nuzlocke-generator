@@ -42,7 +42,8 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
       item.append(mascot);
     }
     const actions = element("div", "game-backup-actions");
-    const download = element("button", "", "Download");
+    const download = element("button", "download");
+    download.dataset.tooltip = "Download";
     // Reused names can even have the same upload time to the second.
     const label = file.fileName + " from " + stamp + (progress ? " (" + progress + ")" : "");
     download.ariaLabel = "Download " + label;
@@ -50,7 +51,8 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
       const bytes = await archive.read(file.id);
       downloadFile(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), file.fileName);
     });
-    const remove = element("button", "", "Delete");
+    const remove = element("button", "delete");
+    remove.dataset.tooltip = "Delete";
     remove.ariaLabel = "Delete " + label;
     remove.onclick = attempt(async () => {
       if (!confirm("Delete the backup of " + label + "? This removes only this copy from this browser.")) return;

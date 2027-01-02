@@ -58,18 +58,22 @@
   object-position: 50% 100%;
   image-rendering: pixelated;
 }
-#backup-list .download {
+#backup-list .download,
+.game-backup-actions button {
   display: grid;
   flex: none;
   place-items: center;
   width: 34px;
   padding: 0;
 }
-#backup-list .download::before {
+#backups .download::before,
+.game-backup-actions .delete::before {
   content: "";
   width: 16px;
   height: 16px;
   background: currentColor;
+}
+#backups .download::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
@@ -213,34 +217,33 @@
   font-weight: 600;
 }
 .game-backup-actions {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  gap: 6px;
 }
 .game-backup-actions button {
-  font-size: 13px;
+  height: 34px;
 }
-.game-backup-actions button:last-child {
-  border-color: transparent;
-  background: transparent;
+.game-backup-actions .delete {
   color: var(--muted);
 }
-.game-backup-actions button:last-child:hover {
+.game-backup-actions .delete::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M9 6V3h6v3m4 0-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6m5 4v7m4-7v7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.game-backup-actions .delete:is(:hover, :focus-visible) {
   color: var(--danger);
+}
+@media (pointer: coarse) {
+  .game-backup-actions button {
+    width: 40px;
+    height: 40px;
+  }
 }
 @media (max-width: 480px) {
   #game-backup-search {
     flex-basis: 100%;
   }
   #game-backup-list li {
-    grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
-  }
-  .game-backup-actions {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-  }
-  #game-backup-list img ~ .game-backup-actions {
-    grid-column: 2;
   }
 }

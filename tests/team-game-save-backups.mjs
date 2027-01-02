@@ -59,6 +59,10 @@ test("game backups keep each upload under the same name, including cancelled pre
   assert.match(await rows(p).first().innerText(), /3 badges/);
   assert.equal(await p.getByRole("button", {name: /^Download .*3 badges/}).count(), 1);
   assert.equal(await p.getByRole("button", {name: /^Delete .*2 badges/}).count(), 1);
+  const actions = rows(p).first().getByRole("button");
+  assert.deepEqual(await actions.evaluateAll(all => all.map(b =>
+    [b.textContent, b.dataset.tooltip, getComputedStyle(b, "::before").maskImage !== "none"])),
+    [["", "Download", true], ["", "Delete", true]]);
   const search = p.getByRole("searchbox", { name: "Search game saves" });
   await search.fill("unknown");
   await p.getByText("No game saves match your search.").waitFor();
@@ -68,6 +72,8 @@ test("game backups keep each upload under the same name, including cancelled pre
   }
   for (const width of [1280, 375, 320]) {
     await p.setViewportSize({ width, height: 658 });
+    assert.ok(await actions.evaluateAll(([download, remove]) =>
+      download.offsetTop === remove.offsetTop && download.offsetLeft + download.offsetWidth < remove.offsetLeft));
     assert.ok(await p.locator("#backups, #game-backup-list").evaluateAll(items =>
       items.every(item => item.scrollWidth <= item.clientWidth)));
   }
