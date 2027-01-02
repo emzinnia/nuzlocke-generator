@@ -1,0 +1,385 @@
+/* The extra view only changes the header when the preference is on. */
+#match-analysis .analysis-toolbar:has(.strategy-tab:not([hidden])) {
+  flex-wrap: wrap;
+}
+@media (max-width: 1150px) {
+  #match-analysis .views:has(.strategy-tab:not([hidden])) {
+    order: 2;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  #match-analysis .analysis-toolbar:has(.strategy-tab:not([hidden])) #close-analysis {
+    margin-left: auto;
+  }
+}
+@media (max-width: 650px) {
+  #match-analysis .views:has(.strategy-tab:not([hidden])) {
+    width: 100%;
+  }
+  #match-analysis .views:has(.strategy-tab:not([hidden])) button {
+    flex: auto;
+    height: 30px;
+    padding: 0 5px;
+  }
+}
+#match-analysis :is(.strategy-view, .strategy-turns) {
+  padding: 0;
+}
+.strategy-compact {
+  display: none;
+}
+.strategy-view {
+  container-type: inline-size;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.strategy-view :is(fieldset, ol, p) {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.strategy-view :is(fieldset, .strategy-report) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.strategy-setup {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.strategy-view summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.strategy-setup > summary small {
+  margin-inline-start: 10px;
+}
+.strategy-setup[open] > summary small {
+  display: none;
+}
+.strategy-setup form {
+  margin-top: 6px;
+}
+.strategy-rosters {
+  display: grid;
+  gap: 4px;
+  padding-block: 6px;
+  border-block: 1px solid var(--line);
+}
+.strategy-team,
+.strategy-team > span,
+.strategy-summary,
+.strategy-status,
+.strategy-name,
+.strategy-risk,
+.strategy-trail,
+.plan-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.strategy-team > small {
+  width: 68px;
+}
+.strategy-team > span, .strategy-name {
+  gap: 5px;
+  min-width: 0;
+}
+.strategy-view .sprite {
+  width: 42px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+}
+.strategy-team > span {
+  font-weight: 500;
+  font-size: 12px;
+}
+.strategy-controls {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr .6fr .8fr auto;
+  gap: 10px;
+  align-items: end;
+}
+.strategy-view :is(label, input, select, selectedcontent) {
+  min-width: 0;
+}
+.strategy-view :is(input, select) {
+  font-size: 13px;
+  width: 100%;
+}
+.strategy-view selectedcontent {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strategy-bag summary,
+.strategy-banned,
+.plan-history {
+  color: var(--muted);
+  font-size: 12px;
+}
+.strategy-inventory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 5px 16px;
+  margin-top: 8px;
+}
+.strategy-inventory label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text);
+}
+.strategy-inventory input {
+  flex: 0 0 72px;
+  margin: 0;
+}
+.strategy-status, .strategy-report {
+  margin-top: 12px;
+}
+.strategy-status progress {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--focus);
+}
+.strategy-summary {
+  justify-content: space-between;
+}
+.strategy-trail {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.strategy-picks, .strategy-stats {
+  display: grid;
+  gap: 8px;
+}
+.strategy-picks {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+#match-analysis .strategy-picks button {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  height: auto;
+  padding: 10px 12px;
+  text-align: start;
+  white-space: normal;
+  color: var(--text);
+}
+.strategy-picks button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--selected-line);
+}
+.strategy-picks span, .strategy-risk, .strategy-help {
+  color: var(--muted);
+  font-size: 12px;
+}
+.strategy-odds {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.strategy-stats {
+  min-width: min(100%, 420px);
+  grid-template-columns: repeat(4, 1fr);
+  font-size: 12px;
+  color: var(--muted);
+}
+.strategy-stats strong {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  color: var(--text);
+}
+.strategy-stats div:first-child strong {
+  color: var(--good);
+}
+.strategy-risk .strategy-name {
+  color: var(--text);
+}
+#match-analysis .strategy-ko, .strategy-warning {
+  color: var(--bad);
+}
+.strategy-turns {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.strategy-heading, .strategy-turns li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) minmax(182px, 22%);
+  gap: 12px;
+  padding: 7px 12px;
+}
+.strategy-heading {
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--subtle);
+  border-radius: 10px 10px 0 0;
+}
+.strategy-turns li {
+  border-top: 1px solid var(--line);
+}
+.strategy-number {
+  justify-self: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.strategy-past {
+  background: var(--subtle);
+}
+.strategy-actor {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: 6px;
+  font-size: 12px;
+}
+.strategy-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+}
+.strategy-move .type-tag {
+  font-size: 10px;
+}
+.strategy-change {
+  display: flex;
+  gap: 6px;
+}
+.strategy-change select {
+  font-size: 12px;
+}
+.strategy-change button {
+  flex: none;
+}
+.strategy-fine {
+  display: block;
+  max-width: 110ch;
+}
+
+@container (max-width: 1080px) {
+  .strategy-actor {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 1px;
+  }
+  .strategy-move {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 780px) {
+  .strategy-controls, .strategy-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategy-stats {
+    flex: 1 1 100%;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .strategy-team > small, .strategy-run {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .strategy-heading {
+    display: none;
+  }
+  .strategy-turns li {
+    grid-template-columns: 26px repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+    align-items: start;
+  }
+  .strategy-turns li:first-child {
+    border: 0;
+  }
+  .strategy-number {
+    margin-top: 7px;
+    font-weight: 600;
+  }
+  .strategy-side::before {
+    content: "Your action";
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .strategy-side[data-side="opponents"]::before {
+    content: "Expected response";
+  }
+  .strategy-change, .strategy-turns li > small {
+    grid-column: 2 / -1;
+  }
+  .strategy-change:empty {
+    display: none;
+  }
+}
+@container (max-width: 500px) {
+  .strategy-team {
+    gap: 3px 8px;
+  }
+  .strategy-team > span > small, .strategy-move .type-tag {
+    display: none;
+  }
+  .strategy-actor {
+    display: flex;
+    align-items: start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .strategy-name .sprite, .strategy-team .sprite {
+    width: 34px;
+    height: 28px;
+  }
+  .strategy-stats, .strategy-risk {
+    font-size: 11px;
+  }
+  .strategy-stats strong {
+    font-size: 16px;
+  }
+  .strategy-controls > label:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .strategy-picks {
+    grid-template-columns: repeat(auto-fit, minmax(30%, 1fr));
+    gap: 5px;
+  }
+  .strategy-picks :is(small span, strong, button > span) {
+    display: none;
+  }
+  .strategy-compact {
+    display: block;
+  }
+  .strategy-picks::before {
+    content: "Deathless wins by plan";
+    grid-column: 1 / -1;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  #match-analysis .strategy-picks button {
+    padding: 7px 10px;
+  }
+  .strategy-setup > summary small {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+@container (max-width: 310px) {
+  .strategy-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategy-stats > div {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+}

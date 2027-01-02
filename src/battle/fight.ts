@@ -42,7 +42,18 @@ export type TurnPlan = Partial<Record<Who, Record<string, Act>>> & {
 };
 // Forks are other ways on from the last turn. Playing a plan ignores them: see forks.ts.
 // With `ai`, opponents without an act of their own choose one the way their game’s trainers do.
-export type FightPlan = { luck?: Luck; ai?: boolean; leads?: Partial<Record<Who, string[]>>; turns: TurnPlan[]; forks?: Branch[] };
+export type FightPlan = {
+  luck?: Luck;
+  ai?: boolean;
+  leads?: Partial<Record<Who, string[]>>;
+  // Already played turns follow the preview exactly, even in random trials.
+  observed?: number;
+  // A strategy can finish a longer-than-expected battle with automatic
+  // attacks. Only trials need the fallback, never the displayed preview.
+  finishBy?: number;
+  turns: TurnPlan[];
+  forks?: Branch[];
+};
 
 // One Pokémon, as it stands.
 export type Body = {
@@ -130,6 +141,8 @@ export type Step = {
   extra: { text: string; chance: number; choices?: { result: TriStatus; chance: number }[] } | null;
   strikes: Strike[];
   notes: Note[];
+  // A pivot can send in a Pokémon that faints before the turn ends.
+  pivot?: { incoming: number; completed: boolean };
   // Team places at the instant a forced switch succeeds, before entry hazards.
   forcedSwitch?: { side: Who; eligible: number[]; incoming: number; mode: "random" | "chosen" | "only" };
   // What the game’s AI might have done here, the likeliest first. The plan takes that one.
@@ -187,8 +200,17 @@ export function posed(mon: Combatant, b: Body): Combatant {
   } as Combatant;
 }
 // Work that doesn't change between plays of the same teams. Share one between plays.
-export type Bench = { blows: Map<string, Blow | null>; looks: Map<string, Combatant>; facts: Map<string, Facts>; strikes: Map<string, number>; thoughts: Map<string, Choice & { options: Option[] }> };
-export const bench = (): Bench => ({ blows: new Map(), looks: new Map(), facts: new Map(), strikes: new Map(), thoughts: new Map() });
+export type Bench = {
+  blows: Map<string, Blow | null>;
+  looks: Map<string, Combatant>;
+  facts: Map<string, Facts>;
+  strikes: Map<string, number>;
+  thoughts: Map<string, Choice & { options: Option[] }>;
+  replacements: Map<string, number | undefined>;
+};
+export const bench = (): Bench => ({
+  blows: new Map(), looks: new Map(), facts: new Map(), strikes: new Map(), thoughts: new Map(), replacements: new Map(),
+});
 // How often to ask a trainer the same thing, to find what it usually does.
 const asks = 300;
 // Abilities the games’ AI forgets about when it works out damage.
@@ -235,10 +257,19 @@ export function choices(teams: Teams, scene: Scene, side: Who, i: number) {
 }
 
 // `mind` is the trainer to play when the plan has `ai`.
-export type PlayOptions = { random?: () => number; desk?: Bench; mind?: Mind };
+export type PlayOptions = {
+  random?: () => number;
+  desk?: Bench;
+  mind?: Mind;
+  // Like a random trial, a search node only inspects the final scene.
+  // Skip the per-turn snapshot copies when earlier states won't be read.
+  finalOnly?: boolean;
+};
 // With `random`, rolls, misses, critical hits and chances are drawn from it, and `luck` is only
 // used for ties. A result set in the plan always holds.
-export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { random, desk = bench(), mind: trainer }: PlayOptions = {}): Fight {
+export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { random, desk = bench(), mind: trainer, finalOnly }: PlayOptions = {}): Fight {
+  const trial = random;
+  if (plan.observed) random = undefined;
   const { rules } = teams.party[0] ?? teams.opponents[0];
   const { gen } = rules;
   const luck = plan.luck ?? "average";
@@ -489,7 +520,12 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
   function sends(slot: number, taken: number[] = []) {
     const last = lately.opponents[slot];
     const ask = (chances: () => number) => (mind!.gen ? earlyReplacement(mind as EarlyMind, board(chances), last!) : replacement(mind!, board(chances), last, taken, slot));
-    return random ? ask(random) : usually(ask, String)[0].answer;
+    if (random) return ask(random);
+    // A strategy search replays the same KO for many follow-ups. As with
+    // trainer moves, reuse only deterministic previews of the same position.
+    const key = JSON.stringify([slot, last, now, acted, taken, scene, bags, memos]);
+    if (!desk.replacements.has(key)) desk.replacements.set(key, usually(ask, String)[0].answer);
+    return desk.replacements.get(key);
   }
 
   // Health, status and stages, with what they set off.
@@ -1524,6 +1560,7 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     if (fx.pivots.includes(id) && (id !== "teleport" || gen > 7) && b.hp > 0) {
       const next = mind && side === "opponents" && asked.to === undefined ? sends(slotOf(side, i)) : pick(side, asked.to);
       if (next !== undefined) {
+        step.pivot = { incoming: next, completed: true };
         const slot = slotOf(side, i);
         const boosts = { ...b.boosts };
         const passed = leave(side, i, false);
@@ -1970,10 +2007,13 @@ export function playFight(teams: Teams, field: FieldState, plan: FightPlan, { ra
     return mine && theirs ? null : mine ? "party" : theirs ? "opponents" : "nobody";
   };
   // Copies are only for looking at, and take longer than the turn itself.
-  const copy = () => (random ? scene : structuredClone(scene));
+  const copy = () => (trial || finalOnly ? scene : structuredClone(scene));
   fight.over = winner();
-  for (const [n, turn] of plan.turns.entries()) {
+  const horizon = trial ? Math.max(plan.turns.length, plan.finishBy ?? 0) : plan.turns.length;
+  for (let n = 0; n < horizon; n++) {
     if (fight.over) break;
+    const turn = plan.turns[n] ?? {};
+    if (n === plan.observed) random = trial;
     now = n;
     const before = copy();
     guarding = new Map();

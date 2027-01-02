@@ -296,7 +296,16 @@ export function apiMiddleware(
       const { analysis, types, ready } = await import("./src/api-analysis.ts");
       const current = run();
       await ready(current, data);
-      return reply(res, resource === "types" ? types(current, data) : analysis(current, data));
+      if (resource === "types") return reply(res, types(current, data));
+      if (data.strategy === undefined) return reply(res, analysis(current, data));
+      const controller = new AbortController();
+      res.once("close", () => controller.abort());
+      try {
+        return reply(res, await analysis(current, data, controller.signal));
+      } catch (error) {
+        if (!controller.signal.aborted) throw error;
+        return;
+      }
     }
     if (resource === "access") return reply(res, ...(await changeAccess(req, path, bytes, data, can)));
     // The store rechecks the revision when it commits, since a shared database

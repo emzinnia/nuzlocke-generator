@@ -1,5 +1,6 @@
 import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
+import { initStrategySetting, showOptimalStrategy, strategyVisibility } from "./strategy-setting.ts";
 import { decorateFlag } from "./pokemon-flag.ts";
 import { find } from "./editor-dom.ts";
 import credits from "../data/credits.json";
@@ -13,10 +14,16 @@ export function editorDialogs() {
 
   const prompt = find<HTMLInputElement>("#catch-prompt");
   const stats = find<HTMLInputElement>("#show-hidden-stats");
+  const strategy = find<HTMLInputElement>("#show-optimal-strategy");
+  initStrategySetting();
+  strategyVisibility.addEventListener("change", () => {
+    strategy.checked = showOptimalStrategy();
+  });
   find("#settings form").addEventListener("submit", (event) => {
     if ((event.submitter as HTMLButtonElement)?.value === "save") {
       catchPrompt(prompt.checked);
       showHiddenStats(stats.checked);
+      showOptimalStrategy(strategy.checked);
     }
   });
   for (const id of ["settings", "credits"]) {
@@ -24,6 +31,7 @@ export function editorDialogs() {
       if (id === "settings") {
         prompt.checked = catchPrompt();
         stats.checked = showHiddenStats();
+        strategy.checked = showOptimalStrategy();
       }
       find("#menu").hidePopover();
       find("#menu-button").focus();

@@ -1,5 +1,12 @@
 export const releases = [
   {
+    version: "2.0.0-beta.233",
+    notes: [
+      "Turn on Find Optimal Strategy in Settings to compare battle plans in Analysis. It tests your party’s leads, moves and switches, ranking deathless wins first. Add the bag items you have if your rules allow them.",
+      "If a move misses or a trainer surprises you, choose what changed to replan from the next turn. Open a suggestion in Turn by turn to keep or edit it on this device.",
+    ],
+  },
+  {
     version: "2.0.0-beta.232",
     notes: [
       "Backups → Game saves now shows the party in each readable save, including files you already backed up. Find an earlier team by searching for a Pokémon’s species or nickname.",

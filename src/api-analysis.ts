@@ -21,6 +21,7 @@ import { playForks } from "./battle/forks.ts";
 import { loadMinds, mindFor, type Mind } from "./battle/ai.ts";
 import { loadEngine } from "./battle/engine.ts";
 import { readFightPlan } from "./battle/fight-plan.ts";
+import { runSearch, searchStrategies } from "./battle/strategy.ts";
 import { ally, battleParty, planFor } from "./battle/team.ts";
 import { partyLimit, validName, isLevel } from "./utils/pokemon.ts";
 import { defaultVariant, isGuided, journeyFor, progress, usesLinkedStarter, variants } from "./journey.ts";
@@ -112,11 +113,12 @@ function readConditions(input: unknown, rules: ReturnType<typeof battleRules>): 
 
 // Load what an analysis needs first: the game's calculator, and its trainers' AI if a fight asks for it.
 export async function ready(run: Run, input?: unknown) {
-  const { fight } = Object(input) as { fight?: { ai?: unknown } | null };
-  await Promise.all([loadEngine(run.game), fight?.ai === true && loadMinds(run.game)]);
+  const { fight, strategy, step } = Object(input);
+  const needsTrainer = fight?.ai === true || (step !== undefined && strategy && strategy.ai !== false);
+  await Promise.all([loadEngine(run.game), needsTrainer && loadMinds(run.game)]);
 }
-export function analysis(run: Run, input: unknown) {
-  object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn", "fight"]);
+export function analysis(run: Run, input: unknown, signal?: AbortSignal) {
+  object(input, ["step", "starter", "opponents", "gen", "party", "conditions", "turn", "fight", "strategy"]);
   const { step, opponents, party, gen = games[run.game].gen } = input;
   if (typeof gen !== "number" || !Number.isInteger(gen) || gen < 1 || gen > 9)
     throw new ApiError("Expected generation 1–9.");
@@ -282,7 +284,7 @@ export function analysis(run: Run, input: unknown) {
   }
   // A whole fight, turn by turn. Places in the answer are indices into party and opponents.
   function fight(asked: unknown) {
-    object(asked, ["luck", "ai", "leads", "turns", "forks", "tries"]);
+    object(asked, ["luck", "ai", "leads", "turns", "forks", "observed", "finishBy", "tries"]);
     const { tries = 0, ...rest } = asked;
     if (typeof tries !== "number" || !Number.isInteger(tries) || tries < 0 || tries > 500) throw new ApiError("Tries is a whole number up to 500.", 422);
     if (!team.length) throw new ApiError("A fight needs someone in the party.", 422);
@@ -295,7 +297,7 @@ export function analysis(run: Run, input: unknown) {
   const { races, ...summary } = plan;
   const hack = typeof rules.hack === "string" ? hackOf(rules.hack) : undefined;
   const definition = typeof rules.hack === "object" ? rules.hack.customGame?.definition : undefined;
-  return {
+  const report = {
     rules: definition ? { gen: rules.gen, za: rules.za, group: rules.group, engine: rules.engine,
       definition: { id: definition.id, version: definition.version } } : rules,
     ...(run.customGame?.definition && { approximation: "Estimates use the base game’s battle mechanics." }),
@@ -322,4 +324,7 @@ export function analysis(run: Run, input: unknown) {
       }),
     },
   };
+  if (input.strategy === undefined) return report;
+  const search = searchStrategies({ party: team, opponents: targets }, field, input.strategy, { mind, rules: run.rules });
+  return runSearch(search, undefined, signal).then(strategy => ({ ...report, strategy }));
 }

@@ -83,6 +83,27 @@ Double battles weaken screens and moves that hit both foes, by half in Gen III a
 
 A turn assumes every move lands, and leaves out hazards, damage at the end of the turn, Protect, Follow Me, Wide Guard and berries used up between hits. Use stat stages for Intimidate. A move aimed at a foe that has already fainted isn't turned on the other one, and spread moves keep their reduced damage.
 
+## Find Optimal Strategy
+
+In **Settings**, turn on **Show Find Optimal Strategy** and save. This adds a view in **Battle analysis** for this browser. The default is off. Opening the view does no simulations until you click **Run simulations**.
+
+1. Check moves, HP, stats, held items and field conditions in **Matchups**. If moves are missing, Analysis can use estimated level-up moves. Correct those before trusting a plan.
+2. Leave **Best lead** or **Best pair** selected to compare openings. You can also fix a lead. In doubles the search then chooses its partner. Story battles use the game's trainer AI when available. The fallback picks the strongest damaging attack. Check the label above the results.
+3. Your **Bag** starts empty. Add the quantities you can use for this fight. Both partners draw from the same supply. Enabling **No bag items in battle** removes this choice and leaves held items in play. Custom rules written in notes are for you to interpret.
+4. Run the search. Plans rank first by the fraction of trials that end in a win with **zero party deaths**, then by the fraction won with any survivors. A team that stalls through the last turn hasn't won. You can compare the chance of each Pokémon fainting and see the expected actions and HP for each turn.
+5. If a move misses, Rock Blast hits twice instead of three times, a foe gets a critical hit or a trainer picks a different move, use **What changed?** on that turn and **Replan**. The planner fixes the previous turns including that change and tests new follow-ups. Everything else in those turns follows the displayed prediction. **Previous plan** returns to the earlier suggestion.
+6. **Open in Turn by turn** keeps an editable plan in this browser. It preserves the earlier turns and the simulation limit. You can reroll from the first turn or stop trials at the last listed action. No party, bag, run history or save file is edited.
+
+### How to read the odds
+
+The [search](../src/battle/strategy.ts) compares possible leads, moves, targets, switches, replacement Pokémon and allowed item uses. It uses the normal fight simulator to expand promising plans. At each depth it retains up to eight plans, including several different openings. It stops expanding after the turn limit or two turns past the first predicted deathless win. If those plans do not predict a deathless win and at least three turns remain to search, it also tests direct attacks from up to six openings. This helps when repeated switches keep everyone alive but run out the clock. It screens up to sixteen candidate plans on a small sample and checks up to five finalists with fresh, repeatable rolls. The three highest ranked finalists are shown when available.
+
+When a trainer brings two of the same Pokémon, the plan numbers them in team order. For example, **Emolga 1 · Volt Switch → Emolga 2** shows who made the attack and who came in. The HP beside that switch belongs to the incoming Pokémon. If that Pokémon faints on the same turn, **Next up** names its replacement. Slower plans include their follow-up attacks through the expected finish or the turn limit.
+
+Every finalist gets the same simulation horizon. The defaults are 250 trials per finalist and 16 turns. If a miss or a low roll leaves the battle going after the listed actions, the trials use the player's strongest available attacks for the remaining turns. A double knockout of both teams counts as a loss. Unfinished battles count separately. The displayed HP follows the average preview, while the rates come from the trials. A 0% faint rate only means that no faint occurred in the sample.
+
+This is a bounded search. It can miss better sequences, especially in doubles or fights involving long setup. All of the game's normal Analysis approximations apply. More trials reduce sampling noise for the finalists. They do not test every possible strategy.
+
 ## Turn by turn
 
 [`src/battle/fight.ts`](../src/battle/fight.ts) plays a whole fight from a plan. The plan says what each Pokémon does in each turn. HP, status, stat stages, used items, weather, screens and hazards carry over. It starts from whatever is set under Matchups.

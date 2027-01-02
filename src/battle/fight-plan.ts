@@ -15,7 +15,7 @@ export const longest = 50;
 type Known = { party: string[]; opponents: number; rules: Rules; formerSlots?: string };
 
 export function readFightPlan(input: unknown, known: Known): FightPlan {
-  object(input, ["luck", "ai", "leads", "turns", "forks"]);
+  object(input, ["luck", "ai", "leads", "turns", "forks", "observed", "finishBy"]);
   const { luck, ai, leads } = input;
   const bad = (text: string): never => {
     throw new ApiError(text, 422);
@@ -123,6 +123,12 @@ export function readFightPlan(input: unknown, known: Known): FightPlan {
     };
   }
   const plan = branch(input.turns ?? [], input.forks);
+  const { observed, finishBy } = input;
+  if (finishBy !== undefined && (typeof finishBy !== "number" || !Number.isInteger(finishBy) || finishBy < 1 || finishBy > longest))
+    throw new ApiError("Choose a final simulation turn from 1 to " + longest + ".", 422);
+  if (observed !== undefined && (typeof observed !== "number" || !Number.isInteger(observed) || observed < 0 || observed > plan.turns.length))
+    throw new ApiError("Observed turns must fit before the first fork.", 422);
   if (endings(plan).length > mostEndings) bad(`A plan can end in up to ${mostEndings} ways.`);
-  return { ...(luck !== undefined && { luck: luck as Luck }), ...(ai === true && { ai: true }), ...(order && { leads: order }), ...plan };
+  return { ...(luck !== undefined && { luck: luck as Luck }), ...(ai === true && { ai: true }), ...(order && { leads: order }),
+    ...(observed && { observed }), ...(finishBy && { finishBy }), ...plan };
 }

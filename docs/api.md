@@ -246,7 +246,7 @@ await writeFile(run.id + ".nuz", new Uint8Array(await file.arrayBuffer()), {flag
 | GET /runs/:id/guide | Guided progress for any built-in game or community route, including next step, earned badges, cap, encounters by method, [trade requests](#trades), [local trainers](#area-trainers) and opponent teams. Preview assumes the first starter until one is recorded. A step can include `variants`, every party a fight can have keyed by the choice that decides it, and `alternatives`, steps it replaces such as the other rival. Custom games without a route return 422. |
 | GET /runs/:id/journal | The timeline’s log as `{markdown, entries, events}`. [Result events](#result-events) drive the timeline image. `markdown` is the same text as **Copy log**, oldest first. `entries` are the raw log entries. |
 | POST /runs/:id/types | [Team types](#types): how the party takes and deals each type. Reads only. |
-| POST /runs/:id/analysis | Read-only battle comparison. Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
+| POST /runs/:id/analysis | Read-only battle comparison with optional [strategy search](#battle-strategy). Send `{"step":"Brock"}` for a fight from the run’s own guide, with an optional `starter` naming one of its `variants`, or `{"gen":9,"opponents":[{"species":"Pikachu","level":20}]}`. Optional `party` accepts distinct member IDs up to the run’s party size, including boxed members. Each custom opponent can include Pokémon `details`. Default mechanics follow the base game. Returns stats, types, moves, defenses, and per-move damage both ways, plus a [plan](#fight-plan). Matchup indices start at zero. Missing damage means unavailable. Optional [conditions](#conditions) change the fight, `turn` plays [a double battle’s turn](#battle-turn), and `fight` plays [a whole fight](#battle-fight). Estimates follow the same limitations as the editor. |
 | GET, POST /runs/:id/showdown | [Read or write a team](#showdown) in Pokémon Showdown’s text format. |
 | GET, POST /runs/:id/stream | [Read or control the local OBS output](#obs-party-source). |
 | GET /runs/:id/game-profile | [Share the setup](#game-profiles) without the playthrough. |
@@ -640,6 +640,58 @@ turn.opponents[0]; // { opponent: 0, hp, left, min, max, chance } from everythin
 - `stopped` means it’s certain to faint before it moves. `chance` is the chance to faint, from 0 to 1.
 - A fight that isn’t a double battle returns 422, unless `conditions.field.double` is true.
 
+<a id="battle-strategy"></a>**Find Optimal Strategy.** Pass `strategy: {}` to `POST /runs/:id/analysis`, `api.analysis(run.id, input)` or `window.nuzlocke.v1.analysis(input)`. Omitting the field skips the search. The UI setting only controls visibility. A search reads the same party, opponents and [battle conditions](#conditions) as Matchups. It changes no run, bag or saved plan.
+
+```js
+// From the browser console with a run and at least one battling party member.
+const editor = window.nuzlocke.v1;
+editor.showOptimalStrategy(true);
+const battle = { opponents: [{ species: "Raticate", level: 20, details: { move1: "Quick Attack" } }] };
+const options = { tries: 250, maxTurns: 16 };
+const { strategy } = await editor.analysis({ ...battle, strategy: options });
+const [best] = strategy.strategies;
+console.log(best.deathless, best.won, best.faints);
+const { fight } = await editor.analysis({
+  ...battle, fight: { ...best.plan, tries: strategy.options.tries },
+});
+console.log(fight.turns, fight.odds);
+
+// Supply quantities explicitly. Omit bag for an empty inventory.
+if (strategy.bagItems.includes("Potion")) {
+  const alternate = await editor.analysis({ ...battle, strategy: { ...options, bag: { Potion: 2 } } });
+  console.log(alternate.strategy.strategies);
+}
+```
+
+| `strategy` field | Accepted values |
+| --- | --- |
+| `leads` | Optional list of one party ID or two distinct IDs in doubles. One fixed lead in doubles leaves the second open. Omit to compare leads. |
+| `bag` | Object mapping available item names to integer quantities from 1 to 999. Defaults to `{}`. The **No bag items in battle** rule forbids all entries. Both partners use the same bag. Held items come from the teams. |
+| `ai` | Optional boolean. By default supported story encounters use trainer AI. Others use strongest attacks. `true` requires trainer AI and `false` selects strongest attacks. |
+| `maxTurns` | Whole number from 1 to 30, default 16. Counts new turns, capped at 50 turns including the observed ones. |
+| `tries` | Whole number from 1 to 500 per finalist, default 250. |
+| `after` | Optional `{leads: {party: [...]}, turns: [...]}` from a [fight plan](#battle-fight). Supply all party leads and 1–49 played turns, including the active party actions. Omit the top-level `leads`. The starting bag must cover the played turns and all new uses. |
+
+The extra `strategy` response has normalized `options`, `bagItems` available in this generation under the current rules, `explored` actions, `simulations` across screening and final trials, and up to three ranked `strategies`. Each has a replayable `plan` and fractions from 0 to 1. `deathless` counts wins with zero party deaths, `won` includes all wins, `lost` includes simultaneous wipes and `unfinished` counts battles still going at the limit. `faints` follows party order. `expectedDeaths` is the mean number of party members lost per trial. `meanTurns` includes played turns. Plans rank by `deathless` first and `won` second. See [how the search works](battle-analysis.md#find-optimal-strategy) for the limits of these estimates.
+
+The returned `plan.turns` includes the expected follow-up attacks until the battle ends or the turn limit is reached. Reuse a turn with `after` to correct what happened. For example, set `opening.party[leadId].hits = 2` on Rock Blast to replay a two-hit result. Later uses can still roll independently. A pivot such as Volt Switch can report `step.pivot` with the incoming team index (`incoming`) and whether the switch `completed`. The end-of-turn team can differ if that Pokémon then faints.
+
+```js
+// Try the same battle after the first attack missed. Keep the original
+// opponent choice and other assumptions unless you also specify changes.
+const { leads, turns } = best.plan;
+const opening = structuredClone(turns[0]);
+const move = Object.values(opening.party).find(action => action.move);
+if (move && fight.turns[0].steps.some(s => s.side === "party" && s.accuracy < 100 && s.accuracy != null)) {
+  move.result = "miss";
+  const after = { leads, turns: [opening] };
+  const revised = await editor.analysis({ ...battle, strategy: { ...options, after } });
+  console.log(revised.strategy.strategies[0].plan);
+}
+```
+
+The search returns 400 for an invalid object or unknown field and 422 for unavailable AI, invalid leads, illegal quantities, prohibited items, unsupported teams or an impossible continuation, including a battle that has already ended. Normal Analysis errors for the selected teams and conditions still apply.
+
 <a id="battle-fight"></a>**A whole fight.** Send `fight` to play a plan turn by turn, in single or double battles. Each turn starts from where the last one ended.
 
 ```js
@@ -671,7 +723,9 @@ fight.odds; // { tries, won, lost, unhurt, party: [0.12, …], opponents: [1, �
 - **Retaliate** uses 140 base power instead of 70 if a Pokémon on the user’s side fainted on the previous turn, including from recoil. From Gen V, `before.faintedLastTurn` marks those sides with `party: true` or `opponents: true`. It’s absent after a turn without faints. This applies to planned turns, Strongest and trials. A standalone matchup uses 70 because it has no previous turn.
 - **A strike** has `min`, `max` and `dealt`, `before` and `after` HP, and `chance`, how likely that hit was to knock it out if it lands.
 - **`before` and `after`** hold the `field`, the turns left of anything that runs out in `clocks`, who’s `out`, both teams, and `coming`, attacks such as Future Sight that are still to land. A Pokémon’s `marks` are lasting effects such as `CONFUSION`, `TAUNT` or `MEAN_LOOK`, with the turns `left` where they run out. `sight` is its accuracy (`acc`) and evasion (`eva`) stages. `going` is a move that goes on by itself, such as Thrash or Rollout, with the turns `left`. `rage` is there while Rage builds.
-- **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits, forced switches and effects. `won` and `lost` are by the plan’s last turn, and `unhurt` means nobody in your party fainted. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
+- **`odds`** needs `tries`, up to 500. It plays the plan with random rolls, misses, critical hits, forced switches and effects. `won` and `lost` count outcomes through the last simulated turn. By default that is the last planned turn. `unhurt` means nobody in your party fainted, even if the battle is unfinished. The two teams’ lists are how often each one fainted. The same plan always gives the same odds.
+- **`observed`** fixes the first N turns to the displayed preview in every trial. It accepts whole numbers from zero through the number of turns before the first fork. The default is zero. A strategy replanned with `after` sets this to the number of turns already played.
+- **`finishBy`** optionally continues trials with automatic actions through the specified turn if the plan runs out. It accepts a whole number from 1 to 50. It never cuts off planned turns or adds rows to the preview. Invalid `observed` or `finishBy` values return 422.
 - **Multi-hit criticals.** [Gen I repeats the first strike and Gen II onward checks each strike separately](https://bulbapedia.bulbagarden.net/wiki/Multistrike_move#Generation_II). Trials apply those checks to both fixed counts and `hits: "roll"` when the calculator provides individual strikes. To force every strike to be critical, set `result: "crit"` or turn on field criticals. A fixed damage roll without `"crit"` skips random criticals.
 - **`ai: true`** has opponents choose as their game’s trainers do, wherever the plan doesn’t say. It covers story fights in Gen I to IV, except in Green, and returns 422 anywhere else. They attack, switch, use the items they carry, and pick who comes in next. Such a step has `options`, a list of `{ act, share }` with the likeliest first. They stay there when the plan sets something else. The plan goes with the likeliest, and `odds` draws a new one each time. It’s off unless you ask, because it gives away what a trainer is likely to do.
 - The fight starts from `conditions`. Up to 50 turns. An unknown Pokémon or multiple actions for one Pokémon in a turn return 422.
@@ -1990,6 +2044,7 @@ A successful `await editor.save()` covers the local queue, including changes fro
 | `identity(next?)` | Read or change how you appear to others on a shared run: `{name, icon, shiny}`. Pass any of the keys. `icon` must be a species name and is stored in its catalog spelling. Saved in this browser and sent on every connection. An invalid identity throws 422. |
 | `catchPrompt(enabled?)` | Get or set the local **Ask for details on catch** boolean. Other values throw 422. |
 | `showHiddenStats(enabled?)` | Get or set **Show hidden stats** for this browser. Returns the current boolean (default `true`). Other values throw 422 without changing it. |
+| `showOptimalStrategy(enabled?)` | Get or set **Show Find Optimal Strategy** in this browser, including offline. Defaults to `false`. Returns the current boolean. Other values throw 422. [Strategy searches](#battle-strategy) are always available by explicit API request. |
 | `learnedMoves({ member, from })` | Same move choices as HTTP for the open run, including offline. |
 | `catchAbilities({ species, form?, gender? })` | Same ability choices and default as HTTP, using the open run even while offline. |
 | `catchMoves({ species, level, form?, gender? })` | Same suggestions as HTTP, using the open run even while offline. |

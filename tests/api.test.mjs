@@ -19,6 +19,73 @@ import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { goldEggSave, unovaSave } from "./gym-save.mjs";
 
+test("analysis finds a strategy without writes, honors bag limits, and replays and revises the same plan", async t => {
+  const { client } = await fixture(t);
+  const { run: original } = await client.create({ game: "black", guided: true });
+  const { run } = await client.command(original, { action: "add", species: "Blastoise", level: 50, details: { move1: "Surf" } });
+  const id = run.members[0].id;
+  const input = {
+    opponents: [{ species: "Raticate", level: 40, details: { move1: "Quick Attack" } }],
+    conditions: { party: { [id]: { hp: 1 } } },
+  };
+  const options = { tries: 50, maxTurns: 4 };
+  const analyze = strategy => client.analysis(run.id, { ...input, strategy });
+  assert.equal((await analyze(undefined)).strategy, undefined);
+  const empty = (await analyze(options)).strategy;
+  assert.equal(empty.options.ai, false);
+  assert.ok(empty.bagItems.includes("Hyper Potion"));
+  assert.deepEqual(empty.options.bag, {});
+  assert.equal(empty.strategies[0].lost, 1);
+  const supplied = { ...options, bag: { "Hyper Potion": 1 } };
+  const { strategy } = await analyze(supplied);
+  const best = strategy.strategies[0];
+  assert.equal(best.deathless, 1);
+  assert.equal(best.plan.turns[0].party[id].item, "Hyper Potion");
+  const after = { leads: best.plan.leads, turns: best.plan.turns.slice(0, 1) };
+  const revised = (await analyze({ ...supplied, after })).strategy.strategies[0];
+  assert.equal(revised.plan.observed, 1);
+  const { fight } = await client.analysis(run.id, { ...input, fight: { ...revised.plan, tries: options.tries } });
+  assert.equal(fight.odds.won, revised.won);
+  assert.deepEqual(fight.odds.party, revised.faints);
+  assert.equal(fight.turns[0].steps[0].name, "Hyper Potion");
+  for (const bad of [{ tries: 0 }, { maxTurns: 99 }, { ai: true }, { leads: ["missing"] }, { after },
+    { bag: { Potion: 0 } }, { bag: { Revive: 1 } }, { bag: { Potion: "1" } }])
+    await assert.rejects(analyze(bad), { status: 422 });
+  await assert.rejects(analyze({ unknown: 1 }), { status: 400 });
+  await assert.rejects(analyze(null), { status: 400 });
+  assert.deepEqual(await client.get(run.id), run);
+  await client.command(run, { action: "rules", rules: { enabled: ["items"], notes: "" } });
+  assert.deepEqual((await analyze(options)).strategy.bagItems, []);
+  await assert.rejects(analyze(supplied), { status: 422 });
+});
+
+test("a strategy replay identifies a Volt Switch replacement even when it faints on entry turn", async t => {
+  const { client } = await fixture(t);
+  const { run: original } = await client.create({ game: "white", guided: true });
+  const { run } = await client.command(original, { action: "add", species: "Boldore", level: 27, details: { move1: "Rock Blast" } });
+  const step = "Elesa";
+  const { strategy } = await client.analysis(run.id, { step, strategy: { ai: false, maxTurns: 2, tries: 10 } });
+  const { fight } = await client.analysis(run.id, { step, fight: strategy.strategies[0].plan });
+  const [turn] = fight.turns;
+  assert.deepEqual(turn.steps[0].pivot, { incoming: 1, completed: true });
+  assert.equal(turn.steps[1].target, 1);
+  assert.equal(turn.after.opponents[1].hp, 0);
+  assert.equal(turn.after.out.opponents[0], 0);
+});
+
+test("a strategy for a supported story fight loads game AI even without a manual fight", async t => {
+  const { client } = await fixture(t);
+  const { run } = await client.create({ game: "emerald", guided: true, starter: "Mudkip" });
+  const ask = { step: "Roxanne", strategy: { tries: 10, maxTurns: 1 } };
+  const { strategy } = await client.analysis(run.id, ask);
+  assert.equal(strategy.options.ai, true);
+  assert.equal(strategy.strategies[0].plan.ai, true);
+  assert.equal(strategy.options.maxTurns, 1);
+  const manual = await client.analysis(run.id, { ...ask, strategy: { ...ask.strategy, ai: false } });
+  assert.equal(manual.strategy.options.ai, false);
+  assert.deepEqual(await client.get(run.id), run);
+});
+
 test("guide dupes distinguish prior deaths from Champs and current losses across runs of the same game", async (t) => {
   const { client } = await fixture(t);
   const rules = { enabled: ["dupes", "dupeChamps"], notes: "" };

@@ -9,7 +9,8 @@ import { resultsOf, triStatuses, type Result } from "./results.ts";
 import { hasMinds, loadMinds, mindFor } from "./ai.ts";
 import type { Game } from "../games.ts";
 import { bench, choices, keyOf, placeOf, playFight, posed, retaliates, tally, type Act, type Fight, type Note, type Odds, type Option as Choice, type Played, type Scene, type Step, type TurnPlan } from "./fight.ts";
-import { keepPlans, keptPlans, planRoster, type KeptPlan } from "./kept-plans.ts";
+import { checkPlans, keepPlans, keptPlans, planLimit, planRoster, type KeptPlan } from "./kept-plans.ts";
+import type { FightPlan } from "./fight.ts";
 import { longest, lucks } from "./fight-plan.ts";
 import { addTurn, branchesOf, cutFrom, endings, fork, lineOf, mostEndings, removeFork, removeTurn, turnAt, wholeWay, type Way } from "./forks.ts";
 import type { Run } from "../run.ts";
@@ -23,7 +24,7 @@ type Teams = Record<Who, Combatant[]>;
 const sides = ["party", "opponents"] as const;
 const tries = 500;
 // A fight from the story, which its game's AI may know how to play.
-type Trainer = { game: Game; step: string; choice?: string };
+export type Trainer = { game: Game; step: string; choice?: string };
 const damageResults: [Result, string][] = [["low", "Lowest roll"], ["average", "Average roll"], ["high", "Highest roll"], ["crit", "Critical hit"]];
 const luckNames = { worst: "Worst", average: "Average", best: "Best" };
 const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : share < 1 && share > 0.99 ? ">99%" : Math.round(share * 100) + "%");
@@ -74,6 +75,7 @@ export function planner() {
     const next = structuredClone(plan());
     const through = change(next);
     if (through) follow(through);
+    if (next.observed && next.observed > next.turns.length) next.observed = next.turns.length || undefined;
     plans[current] = next;
     // A first turn left as it was says nothing yet.
     keepPlans(...where, plans.length === 1 && !next.ai && !next.leads && !next.forks && next.turns.length === 1 && !Object.keys(next.turns[0]).length ? [] : plans);
@@ -111,7 +113,7 @@ export function planner() {
       update(() => way);
     });
     copy.dataset.control = "copy";
-    copy.disabled = plans.length > 7;
+    copy.disabled = plans.length >= planLimit;
     const remove = button(plans.length > 1 ? "Delete plan" : "Clear plan", "text", () => {
       plans.splice(current, 1);
       if (!plans.length) plans.push(blank());
@@ -130,6 +132,18 @@ export function planner() {
       rolls.append(pick);
     }
     bar.replaceChildren(tabs, copy, remove, rolls);
+    if (plan().observed) {
+      const observed = el("div", "", "plan-history");
+      observed.append(`Simulations start after turn ${plan().observed}. `,
+        button("Reroll from turn 1", "text", () => update(p => { delete p.observed; })));
+      bar.append(observed);
+    }
+    if ((plan().finishBy ?? 0) > line().turns.length) {
+      const extra = el("div", "", "plan-history");
+      extra.append(`If still fighting, trials use automatic attacks through turn ${plan().finishBy}. `,
+        button("Stop at last planned turn", "text", () => update(p => { delete p.finishBy; })));
+      bar.append(extra);
+    }
     if (!trainer || !hasMinds(trainer.game)) return;
     const theirs = el("div", "", "plan-luck");
     theirs.role = "group";
@@ -786,6 +800,26 @@ export function planner() {
   }
   return {
     root,
+    // A search is read-only until the user picks a plan. Append it to the
+    // latest local list, or reopen the same strategy if it is already there.
+    openStrategy(run: Run, fight: string, strategy: FightPlan) {
+      const known = planRoster(run);
+      const saved = keptPlans(run.id, fight, known);
+      const [result] = checkPlans([{ name: "Strategy", ...strategy }], known);
+      const same = saved.findIndex(p => JSON.stringify({ ...p, name: result.name }) === JSON.stringify(result));
+      if (same < 0) {
+        if (saved.length >= planLimit) return false;
+        let n = 1;
+        while (saved.some(p => p.name === "Strategy " + n)) n++;
+        saved.push({ ...result, name: "Strategy " + n });
+        keepPlans(run.id, fight, saved);
+      }
+      where = [run.id, fight];
+      plans = saved;
+      current = same >= 0 ? same : plans.length - 1;
+      follow([]);
+      return true;
+    },
     // Draw the fight between these teams. Each fight has its own plans.
     show(next: Teams, conditions: FieldState, run: Run, fight: string, story?: Trainer) {
       teams = next;

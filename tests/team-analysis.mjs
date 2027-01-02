@@ -3,6 +3,198 @@ import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import { fixture, synced } from "./browser-fixture.mjs";
 
+test("Find Optimal Strategy is opt-in, works offline, and can revise a turn without replacing local plans", async t => {
+  const p = await (await fixture(t)).page();
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  const lead = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "black", title: "Strategy test", guided: true });
+    const { id } = api.command({ action: "add", species: "Charizard", level: 60, name: "Olympia", details: { move1: "Fire Blast" } });
+    await api.keepFightPlans("Lenora", [{ name: "Mine", turns: [{ party: { [id]: { move: "Fire Blast" } } }] }]);
+    return id;
+  });
+  await synced(p);
+  const dialog = p.locator("#match-analysis");
+  const tab = dialog.getByRole("button", { name: "Find Optimal Strategy" });
+  const strategies = dialog.locator(".strategy-view");
+  const open = async () => {
+    await p.locator("#stop").selectOption("Lenora");
+    await p.locator("#analysis").click();
+    await dialog.getByRole("button", { name: "Turn by turn" }).waitFor();
+  };
+  await open();
+  assert.equal(await tab.count(), 0);
+  await dialog.getByLabel("Close analysis").click();
+  assert.equal(await p.evaluate(() => window.nuzlocke.v1.showOptimalStrategy()), false);
+  await assert.rejects(p.evaluate(() => window.nuzlocke.v1.showOptimalStrategy(1)), /boolean/);
+  for (const action of ["close", "save"]) {
+    await p.locator("#menu-button").click();
+    await p.locator("#open-settings").click();
+    assert.ok(!await p.locator("#show-optimal-strategy").isChecked());
+    await p.locator("#show-optimal-strategy").check();
+    await p.locator("#settings [value=" + action + "]").click();
+    assert.equal(await p.evaluate(() => window.nuzlocke.v1.showOptimalStrategy()), action === "save");
+  }
+  await p.reload();
+  await synced(p);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.getByText("Offline", { exact: true }).waitFor();
+  const snapshot = await p.evaluate(() => window.nuzlocke.v1.get());
+  await open();
+  await tab.click();
+  assert.ok(await strategies.isVisible());
+  assert.equal(await strategies.locator(".strategy-report").count(), 0);
+  await strategies.locator(".strategy-bag summary").click();
+  await strategies.getByLabel("Potion", { exact: true }).fill("1");
+  await strategies.locator(".strategy-bag summary").click();
+  const enemy = strategies.getByLabel("Opponent actions");
+  if (await enemy.isEnabled()) await enemy.selectOption("power");
+  await strategies.evaluate(el => {
+    el.querySelector(".strategy-run").click();
+    el.querySelector(".strategy-status button").click();
+  });
+  await strategies.getByText("Search canceled.").waitFor();
+  const play = strategies.getByRole("button", { name: "Run simulations" });
+  await strategies.getByLabel("Trials per finalist").selectOption("100");
+  await play.click();
+  await strategies.locator(".strategy-turns li").first().waitFor({ timeout: 15000 });
+  const apiSearch = await p.evaluate(() => window.nuzlocke.v1.analysis({
+    step: "Lenora", strategy: { ai: false, tries: 100, bag: { Potion: 1 } },
+  }));
+  const main = apiSearch.strategy.strategies[0];
+  assert.equal(await strategies.locator(".strategy-stats strong").first().innerText(), main.deathless * 100 + "%");
+  assert.deepEqual(main.plan.leads.party, [lead]);
+  const read = () => p.evaluate(() => window.nuzlocke.v1.fightPlans("Lenora"));
+  const original = await read();
+  assert.equal(original.length, 1);
+  for (const width of [320, 390, 720, 1240]) {
+    await p.setViewportSize({ width, height: 780 });
+    assert.ok(await dialog.evaluate(el => [el, el.querySelector(".analysis-content"), el.querySelector(".strategy-view")]
+      .every(box => box.scrollWidth <= box.clientWidth + 1)), "strategy should fit at " + width);
+  }
+  const change = async () => {
+    await strategies.getByLabel("What changed on turn 1?").selectOption({ label: "Olympia · Fire Blast misses" });
+    await strategies.getByRole("button", { name: "Replan after turn 1" }).click();
+    await strategies.getByText("Replanned from turn 2").waitFor({ timeout: 15000 });
+    assert.equal(await strategies.locator(".strategy-past").count(), 1);
+    assert.match(await strategies.locator(".strategy-past").innerText(), /Miss/);
+  };
+  await change();
+  await strategies.getByText("← Previous plan").click();
+  assert.equal(await strategies.locator(".strategy-past").count(), 0);
+  await change();
+  const save = strategies.getByRole("button", { name: "Open in Turn by turn" });
+  await save.click();
+  await dialog.getByText("Strategy 1", { exact: true }).waitFor();
+  const saved = await read();
+  assert.equal(saved.length, 2);
+  assert.deepEqual(saved[0], original[0]);
+  assert.equal(saved[1].observed, 1);
+  assert.equal(saved[1].turns[0].party[lead].result, "miss");
+  await tab.click();
+  await save.click();
+  assert.deepEqual(await read(), saved);
+  await tab.click();
+  await dialog.locator("#analysis-opponent").selectOption("Clay");
+  assert.equal(await strategies.locator(".strategy-report").count(), 0);
+  assert.ok(await play.isVisible());
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get()), snapshot);
+  await p.evaluate(() => window.nuzlocke.v1.showOptimalStrategy(false));
+  assert.equal(await tab.count(), 0);
+  assert.ok(await strategies.isHidden());
+  assert.deepEqual(await read(), saved);
+  assert.deepEqual(errors, []);
+});
+
+test("Find Optimal Strategy distinguishes identical Pokémon and follows Volt Switch into the next turn", async t => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "white", guided: true });
+    api.command({ action: "add", species: "Herdier", level: 25, details: { move1: "Growl" } });
+    api.showOptimalStrategy(true);
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Elesa");
+  await p.locator("#analysis").click();
+  await p.getByRole("button", { name: "Find Optimal Strategy" }).click();
+  const view = p.locator(".strategy-view");
+  const enemy = view.getByLabel("Opponent actions");
+  if (await enemy.isEnabled()) await enemy.selectOption("power");
+  await view.getByLabel("Turn limit").fill("2");
+  await view.getByLabel("Trials per finalist").selectOption("100");
+  await view.getByRole("button", { name: "Run simulations" }).click();
+  const rows = view.locator(".strategy-turns li");
+  await rows.nth(1).waitFor();
+  const incoming = rows.first().locator('[data-side="opponents"]');
+  assert.match(await incoming.innerText(), /Emolga 1[\s\S]*Volt Switch[\s\S]*→ Emolga 2/);
+  assert.match(await rows.nth(1).locator('[data-side="opponents"]').innerText(), /Emolga 2/);
+  assert.match(await view.getByLabel("What changed on turn 1?").textContent(), /Emolga 1 uses Quick Attack/);
+  assert.match(await view.innerText(), /No wins in these trials/);
+  await view.getByLabel("What changed on turn 1?").selectOption({ label: "Emolga 1 uses Quick Attack" });
+  await view.getByRole("button", { name: "Replan after turn 1" }).click();
+  await view.getByText("Replanned from turn 2").waitFor();
+  assert.match(await rows.nth(1).locator('[data-side="opponents"]').innerText(), /Emolga 1/);
+});
+
+test("Find Optimal Strategy shows the knockout between Volt Switch and the same Emolga returning", async t => {
+  const p = await (await fixture(t)).page();
+  await p.evaluate(() => {
+    const api = window.nuzlocke.v1;
+    api.create({ game: "white", guided: true });
+    api.command({ action: "add", species: "Boldore", level: 27, details: { move1: "Rock Blast" } });
+    api.showOptimalStrategy(true);
+  });
+  await synced(p);
+  await p.locator("#stop").selectOption("Elesa");
+  await p.locator("#analysis").click();
+  await p.getByRole("button", { name: "Find Optimal Strategy" }).click();
+  const view = p.locator(".strategy-view");
+  const enemy = view.getByLabel("Opponent actions");
+  if (await enemy.isEnabled()) await enemy.selectOption("power");
+  await view.getByLabel("Turn limit").fill("2");
+  await view.getByRole("button", { name: "Run simulations" }).click();
+  const theirs = view.locator('.strategy-turns [data-side="opponents"]');
+  await theirs.nth(1).waitFor();
+  assert.match(await theirs.first().innerText(), /Volt Switch[\s\S]*→ Emolga 2[\s\S]*Next up · Emolga 1[\s\S]*Fainted/);
+  assert.match(await theirs.nth(1).innerText(), /Emolga 1/);
+  assert.match(await view.locator(".strategy-turns li").first().innerText(), /Rock Blast[\s\S]*3 hits/);
+  const changes = view.getByLabel("What changed on turn 1?");
+  await changes.selectOption({ label: "Boldore · Rock Blast · 2 hits" });
+  await view.getByRole("button", { name: "Replan after turn 1" }).click();
+  await view.getByText("Replanned from turn 2").waitFor();
+  assert.match(await view.locator(".strategy-past").innerText(), /Rock Blast[\s\S]*2 hits/);
+  await view.getByText("Open in Turn by turn").click();
+  const [saved] = await p.evaluate(() => window.nuzlocke.v1.fightPlans("Elesa"));
+  assert.equal(Object.values(saved.turns[0].party)[0].hits, 2);
+});
+
+test("Find Optimal Strategy respects no-bag rules and the local plan limit", async t => {
+  const p = await (await fixture(t)).page();
+  const plans = await p.evaluate(async () => {
+    const api = window.nuzlocke.v1;
+    api.showOptimalStrategy(true);
+    api.create({ game: "black", guided: true, rules: { enabled: ["items"], notes: "" } });
+    const { id } = api.command({ action: "add", species: "Lucario", level: 49, details: { move1: "Close Combat" } });
+    await api.keepFightPlans("Lenora", Array.from({ length: 8 }, (_, i) => ({
+      name: "Keep " + i, turns: [{ party: { [id]: { move: "Close Combat" } } }],
+    })));
+    return api.fightPlans("Lenora");
+  });
+  await p.locator("#stop").selectOption("Lenora");
+  await p.locator("#analysis").click();
+  await p.locator(".strategy-tab").click();
+  const view = p.locator(".strategy-view");
+  await view.getByText("Your rules prohibit bag items in battle.").waitFor();
+  assert.equal(await view.locator(".strategy-inventory input").count(), 0);
+  await view.getByRole("button", { name: "Run simulations" }).click();
+  await view.getByText("Open in Turn by turn").click({ timeout: 15000 });
+  await view.getByText(/already has 8 plans/).waitFor();
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.fightPlans("Lenora")), plans);
+});
+
 const attacks = (corner) => corner.locator(".move-row input").evaluateAll((all) => all.map((i) => i.value).filter(Boolean));
 
 test("eggs reserve party slots but stay out of battle matchups and team swaps until hatching", async t => {

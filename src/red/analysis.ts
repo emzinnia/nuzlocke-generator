@@ -21,6 +21,8 @@ import type { Run } from "../run.ts";
 import { releases } from "../releases.ts";
 import { called, el, factorText, formeName, hitPicker, hitText, icon, range, tag, title, type Hit } from "../battle/parts.ts";
 import { planner } from "../battle/planner.ts";
+import { strategyView } from "../battle/strategy-view.ts";
+import { showOptimalStrategy, strategyVisibility } from "../strategy-setting.ts";
 import natures from "../../data/core/natures.json" with { type: "json" };
 import "./analysis.css";
 
@@ -166,6 +168,7 @@ export function analysisPanel(
   dialog.addEventListener("close", () => {
     copied = {};
     plans.stop();
+    strategy.stop();
   });
   dialog.addEventListener("click", (e) => {
     if (e.target !== dialog) return;
@@ -306,17 +309,28 @@ export function analysisPanel(
     const body = `**What I expected**\n\n\n**What the calculator shows**\n\n\n---\nVersion: ${releases[0].version}\nGame: ${gameName(run)}, Gen ${scout.rules.gen} rules${scout.story && isGuided(run) ? "\nFight: " + opponent.value : ""}\nMine: ${side("party")}\nTheirs: ${side("opponents")}\nField: ${JSON.stringify(field)}`;
     return "https://github.com/emzinnia/nuzlocke-generator/issues/new?" + new URLSearchParams({ title: "Battle analysis: ", body });
   }
-  // Two ways to look at a fight: one matchup at a time, or turn by turn.
   const plans = planner();
-  let planning = false;
+  let view: "matchups" | "planner" | "strategy" = "matchups";
+  const strategy = strategyView((fight, plan) => {
+    if (!plans.openStrategy(run, fight, plan)) return false;
+    view = "planner";
+    render();
+    content.scrollTop = 0;
+    views.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    return true;
+  });
   const views = el("div", "", "views");
   views.role = "group";
   views.ariaLabel = "View";
-  const viewButtons = ([["Matchups", false], ["Turn by turn", true]] as const).map(([label, on]) => {
+  const viewButtons = ([["Matchups", "matchups"], ["Turn by turn", "planner"], ["Find Optimal Strategy", "strategy"]] as const).map(([label, on]) => {
     const button = el("button", label);
     button.type = "button";
+    if (on === "strategy") {
+      button.className = "strategy-tab";
+      button.hidden = !showOptimalStrategy();
+    }
     button.onclick = () => {
-      planning = on;
+      view = on;
       render();
       content.scrollTop = 0;
     };
@@ -1015,11 +1029,20 @@ export function analysisPanel(
       if (!all.includes(partner[who]) || partner[who] === key(who)) partner[who] = all.find((k) => k !== key(who)) ?? "";
     }
     content.classList.toggle("scouting", !party.length);
-    content.classList.toggle("planning", planning);
-    for (const { button, on } of viewButtons) button.ariaPressed = String(on === planning);
-    plans.root.hidden = !planning;
-    if (planning) plans.show({ party, opponents: foes }, field, run, guided ? step : "scout:" + scout.opponent, guided && !run.customGame ? { game: run.game, step, choice: known ? fixedStarter! : starter.value } : undefined);
+    const fight = guided ? step : "scout:" + scout.opponent;
+    const trainer = guided && !run.customGame ? { game: run.game, step, choice: known ? fixedStarter! : starter.value } : undefined;
+    content.classList.toggle("planning", view !== "matchups");
+    for (const { button, on } of viewButtons) button.ariaPressed = String(on === view);
+    plans.root.hidden = view !== "planner";
+    if (view === "planner") plans.show({ party, opponents: foes }, field, run, fight, trainer);
     else plans.stop();
+    if (view === "strategy") {
+      if (!strategy.root.parentNode) plans.root.after(strategy.root);
+      strategy.show({ party, opponents: foes }, field, run, fight, trainer);
+    } else {
+      strategy.stop();
+      strategy.root.remove();
+    }
     paintTeams();
     const a = mon("party"),
       b = mon("opponents")!;
@@ -1059,10 +1082,19 @@ export function analysisPanel(
     }
     selected = "";
     plans.forget();
+    strategy.forget();
     update(next, knownStarter);
     dialog.showModal();
     content.scrollTop = 0;
   }
+  strategyVisibility.addEventListener("change", () => {
+    viewButtons[2].button.hidden = !showOptimalStrategy();
+    if (!showOptimalStrategy()) {
+      if (view === "strategy") view = "matchups";
+      strategy.forget();
+    }
+    if (dialog.open) render();
+  });
   statsVisibility.addEventListener("change", () => {
     if (dialog.open) render();
   });

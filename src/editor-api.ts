@@ -2,6 +2,7 @@ import { matchGameBuild, rememberGameBuild, rememberedGameBuilds, forgetGameBuil
 import { inspectGameRom, scanLog, inspectRandomizer } from "./rom/integration.ts";
 import { catchPrompt } from "./catch-dialog.ts";
 import { showHiddenStats } from "./hidden-stats.ts";
+import { showOptimalStrategy } from "./strategy-setting.ts";
 import { runStats } from "./run-stats.ts";
 import { runReport } from "./report/history.ts";
 import { compareAttempts, otherAttempts } from "./report/attempts.ts";
@@ -332,6 +333,10 @@ export function editorApi({
       if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);
       return showHiddenStats(enabled);
     },
+    showOptimalStrategy(enabled?: boolean) {
+      if (enabled !== undefined && typeof enabled !== "boolean") throw new ApiError("Expected a boolean.", 422);
+      return showOptimalStrategy(enabled);
+    },
     roster: () => structuredClone(roster(run())),
     spreadsheet(options?: unknown) {
       if (options !== undefined) picker.sheet.setSort(readSheetSort(options));
@@ -354,7 +359,7 @@ export function editorApi({
       const snapshot = run();
       const { analysis, ready } = await import("./api-analysis.ts");
       await ready(snapshot, input);
-      return structuredClone(analysis(snapshot, input));
+      return structuredClone(await analysis(snapshot, input));
     },
     // Fight plans kept in this browser, by step. They aren't part of the run.
     async fightPlans(step: string) {

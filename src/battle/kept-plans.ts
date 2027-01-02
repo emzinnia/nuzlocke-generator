@@ -7,7 +7,7 @@ import { ApiError, object } from "../api.ts";
 // Fight plans kept in this browser, by Nuzlocke and then by fight. They're notes on a calculator,
 // so they stay out of the run, its history and its exports.
 export type KeptPlan = FightPlan & { name: string };
-const most = 8;
+export const planLimit = 8;
 const place = (run: string) => "fight-plans:" + run;
 
 // Old local plans refer to the former HGSS lineup by index. Each digit gives
@@ -41,9 +41,9 @@ export function planRoster({ members, game, customGame }: Run): Known {
   };
 }
 export function checkPlans(list: unknown, known: Known): KeptPlan[] {
-  if (!Array.isArray(list) || list.length > most) throw new ApiError(`Expected up to ${most} plans.`, 422);
+  if (!Array.isArray(list) || list.length > planLimit) throw new ApiError(`Expected up to ${planLimit} plans.`, 422);
   return list.map((entry: unknown) => {
-    object(entry, ["name", "luck", "ai", "leads", "turns", "forks"]);
+    object(entry, ["name", "luck", "ai", "leads", "turns", "forks", "observed", "finishBy"]);
     const { name, ...plan } = entry;
     if (typeof name !== "string" || !name.trim() || name.length > 40) throw new ApiError("A plan needs a name of up to 40 characters.", 422);
     return { name: name.trim(), ...readFightPlan(plan, known) };
