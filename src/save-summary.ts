@@ -13,8 +13,12 @@ function identity({ name, species, level, details }: Member) {
   return { name, species, level, details: art };
 }
 
+export function saveParty(run: Run) {
+  return partyMembers(run.members).map((m) => ({ ...identity(m), types: memberTypes(run, m) }));
+}
+
 export function saveSummary(run: Run, badgesRead = true) {
-  const party = partyMembers(run.members).map((m) => ({ ...identity(m), types: memberTypes(run, m) }));
+  const party = saveParty(run);
   const { name, time } = run.trainer ?? {};
   return {
     title: run.title, game: run.game, gameName: gameName(run), trainer: { ...(name && { name }), ...(time && { time }) },

@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.232",
+    notes: [
+      "Backups → Game saves now shows the party in each readable save, including files you already backed up. Find an earlier team by searching for a Pokémon’s species or nickname.",
+    ],
+  },
+  {
     version: "2.0.0-beta.231",
     notes: [
       "In Backups → Game saves, use the download arrow or trash can beside a file. Both buttons stay on the same row on phones.",

@@ -2007,13 +2007,15 @@ The editor saves a restore point a few seconds after a change, at most every 10 
 
 ### Original game saves
 
-**Backups → Game saves** keeps one file for each selection in Import save, New Nuzlocke or Connect game, including a cancelled preview or a file the editor cannot interpret. Reusing a name or selecting the same file twice leaves both entries available. Changing a preview’s game updates its label. Choose **Download** to get the original bytes and file name, including any emulator footer. Search the list by file name, game, trainer or trainer ID.
+**Backups → Game saves** keeps one file for each selection in Import save, New Nuzlocke or Connect game, including a cancelled preview or a file the editor cannot interpret. Reusing a name or selecting the same file twice leaves both entries available. Changing a preview’s game updates its label. Choose **Download** to get the original bytes and file name, including any emulator footer. Each readable file shows its own party in slot order. Search the list by file name, game, trainer, trainer ID, Pokémon species or nickname.
 
 These originals belong to this site and browser profile. They stay available offline, independently of any run or automatic restore point. They never enter a shared run, HTTP request, checkpoint or `.nuz` export. The editor leaves them in place until you delete them. Clearing site data, losing the browser profile or browser eviction can still remove them. Use `keepStorage()` to request persistent storage and keep important downloads separately. Earlier imports cannot be recovered from a tracker snapshot.
 
 ```js
 const editor = window.nuzlocke.v1;
 const saves = await editor.gameSaveBackups();
+const team = saves[0]?.party ?? [];
+console.table(team.map(({ name, species, level }) => ({ name, species, level })));
 const older = saves.filter(s => s.fileName === "white.sav")[1];
 if (older) {
   const bytes = await editor.readGameSaveBackup(older.id);
@@ -2037,7 +2039,9 @@ async function keepOriginals(files) {
 }
 ```
 
-`backupGameSave(bytes, fileName, game?)` accepts a nonempty `Uint8Array` up to 16 MiB and a bare filename ending in `.sav`, `.dsv`, `.srm` or `.sa1` (case insensitive). The automatic game reader supports files up to 1 MiB. Larger files are kept without automatic identification. The optional game ID guides detection of paired versions and hacks. Success resolves after the file and its metadata commit together. Each call creates a new ID. The returned entry has `{ id, fileName, size, at, game?, trainer?, trainerId?, time?, badges? }`. Size is in bytes and `at` is the local capture time in Unix milliseconds. The game, trainer, trainer ID, play time and badge count depend on what the reader can identify. Failed recognition still keeps the original. Listing and reading return detached data.
+`backupGameSave(bytes, fileName, game?)` accepts a nonempty `Uint8Array` up to 16 MiB and a bare filename ending in `.sav`, `.dsv`, `.srm` or `.sa1` (case insensitive). The automatic game reader supports files up to 1 MiB. Larger files are kept without automatic identification. The optional game ID guides detection of paired versions and hacks. Success resolves after the file and its metadata commit together. Each call creates a new ID. The returned entry has `{ id, fileName, size, at, game?, trainer?, trainerId?, time?, badges?, party? }`. Size is in bytes and `at` is the local capture time in Unix milliseconds. The game, trainer, trainer ID, play time and badge count depend on what the reader can identify. Failed recognition still keeps the original. Listing and reading return detached data.
+
+When available, `party` is an array of `{ name, species, level, types, details }` from the game file. It excludes boxed Pokémon. The `details` object contains only the optional appearance fields `form`, `shiny`, `egg`, `sprite` and `gender`. A recognized save with no party has an empty array. Files without a readable team remain downloadable. The first listing of an older recognized backup reads the original locally and caches its party without changing the bytes, upload time, ID or order. Team previews never use the open run.
 
 `tracking.connect` keeps manually selected saves and each changed, readable version of a watched file. The custom layout picker also stores samples with one of the game save extensions. Layout definitions, generic memory samples, polling unchanged bytes, reviewing boxes and receiving live party frames add no copies. `tracking.state().backupId` is the last capture ID, `null` after a storage failure, or absent before a capture. The preview helpers `readGameSave`, `readSaveUpdate` and `tracking.readSave` remain read-only. Deleting an entry with `await editor.deleteGameSaveBackup(id)` resolves to `undefined` and removes just that local copy. The UI asks for confirmation first.
 

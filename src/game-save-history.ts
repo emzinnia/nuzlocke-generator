@@ -1,9 +1,10 @@
 import { find } from "./editor-dom.ts";
 import { archiveLimit, gameSaveName, type GameSaveArchive, type GameSaveBackup } from "./game-save-backups.ts";
-import { games } from "./games.ts";
+import { games, hackOf } from "./games.ts";
 import { mascots } from "./mascots.ts";
 import { downloadFile } from "./result.ts";
-import { element } from "./save-preview.ts";
+import { element, partyPreview } from "./save-preview.ts";
+import { typeColors } from "./utils/type-color.ts";
 
 // File names can include punctuation or scripts outside the Latin alphabet.
 const key = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -23,6 +24,7 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
   const picker = find<HTMLInputElement>("#game-backup-files");
   const feedback = find("#game-backup-feedback");
   let entries: GameSaveBackup[] = [];
+  let generation = 0;
 
   function row(file: GameSaveBackup) {
     const item = element("li", "");
@@ -61,13 +63,20 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
     });
     actions.append(download, remove);
     item.append(info, actions);
+    if (file.game && file.party?.length) {
+      const team = element("div", "game-backup-party save-preview compact");
+      team.style.setProperty("--slots", String(file.party.length));
+      team.append(partyPreview(file.party, { ...typeColors, ...hackOf(file.game)?.typeColors }));
+      item.append(team);
+    }
     return item;
   }
 
   function render() {
     const query = key(search.value);
     const shown = query ? entries.filter((file) =>
-      key([file.fileName, file.game && games[file.game].name, file.trainer, file.trainerId].join(" ")).includes(query),
+      key([file.fileName, file.game && games[file.game].name, file.trainer, file.trainerId,
+        ...(file.party?.flatMap(m => [m.name, m.species]) ?? [])].join(" ")).includes(query),
     ) : entries;
     const count = shown.length;
     total.textContent = count + (count === 1 ? " file" : " files") + " · " + size(shown.reduce((sum, f) => sum + f.size, 0));
@@ -81,7 +90,10 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
     render();
   };
   async function load() {
-    entries = await archive.list();
+    const token = ++generation;
+    const files = await archive.list();
+    if (token !== generation) return;
+    entries = files;
     render();
   }
   add.onclick = () => picker.click();
@@ -120,6 +132,7 @@ export function gameSaveHistory(archive: GameSaveArchive, attempt: (job: () => P
   return {
     get adding() { return add.disabled; },
     reset() {
+      generation++;
       search.value = "";
       entries = [];
       list.replaceChildren();

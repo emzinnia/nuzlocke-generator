@@ -5,7 +5,7 @@ import { games } from "./games.ts";
 import { mascots } from "./mascots.ts";
 import { awardIcon, checkpointIcon, spriteSource } from "./red/icons.ts";
 import type { Member, Run } from "./run.ts";
-import { saveSummary } from "./save-summary.ts";
+import { type saveParty, saveSummary } from "./save-summary.ts";
 import { memberLabel } from "./utils/pokemon.ts";
 import "./save-preview.css";
 
@@ -45,6 +45,23 @@ function awards(run: Run, marks: Checkpoint[]) {
 
 export const totals = (party: number, boxed: number) => `${party} in party · ${boxed} in boxes`;
 
+export function partyPreview(party: ReturnType<typeof saveParty>, colors: Record<string, string>) {
+  const line = element("ol", "save-party");
+  line.ariaLabel = "Party in the save";
+  for (const member of party) {
+    const { name, level, species } = member;
+    const tile = element("li", "save-slot");
+    const [type] = member.types;
+    tile.style.setProperty("--type", colors[type] ?? "#888888");
+    tile.dataset.tooltip = memberLabel(member);
+    const image = previewIcon(member, false);
+    image.alt = name === species ? "" : species;
+    tile.append(image, element("strong", "save-nickname", name), element("span", "save-level", "Lv. " + level));
+    line.append(tile);
+  }
+  return line;
+}
+
 // The preview always describes the file, even when the open run is a different game.
 export function savePreview(run: Run, compact = false, badgesRead = true, boxesRead = true) {
   const { gameName, party, boxed, trainer, checkpoints } = saveSummary(run);
@@ -68,21 +85,6 @@ export function savePreview(run: Run, compact = false, badgesRead = true, boxesR
   heading.append(emblem, facts, badgesRead ? awards(run, checkpoints) : element("span", "save-progress", "Badge progress unknown"));
   card.append(heading);
   card.classList.toggle("compact", compact);
-  if (party.length) {
-    const line = element("ol", "save-party");
-    line.ariaLabel = "Party in the save";
-    for (const member of party) {
-      const { name, level, species } = member;
-      const tile = element("li", "save-slot");
-      const [type] = member.types;
-      tile.style.setProperty("--type", colors[type] ?? "#888888");
-      tile.dataset.tooltip = memberLabel(member);
-      const image = previewIcon(member, false);
-      image.alt = name === species ? "" : species;
-      tile.append(image, element("strong", "save-nickname", name), element("span", "save-level", "Lv. " + level));
-      line.append(tile);
-    }
-    card.append(line);
-  }
+  if (party.length) card.append(partyPreview(party, colors));
   return card;
 }

@@ -11,7 +11,7 @@ async function show(p) {
   await p.locator("#open-backups").click();
   await p.locator("#show-game-backups").click();
 }
-const rows = (p) => p.locator("#game-backup-list li");
+const rows = (p) => p.locator("#game-backup-list > li");
 async function download(p, row, name, bytes) {
   const [file] = await Promise.all([
     p.waitForEvent("download"),
@@ -57,6 +57,11 @@ test("game backups keep each upload under the same name, including cancelled pre
   await show(p);
   await rows(p).nth(1).waitFor();
   assert.match(await rows(p).first().innerText(), /3 badges/);
+  const party = rows(p).first().getByRole("list", { name: "Party in the save" });
+  assert.deepEqual(await party.locator(".save-nickname").allTextContents(),
+    ["Ollie", "Wilbur", "Jack", "Slinky", "Pringles", "Komodo"]);
+  assert.deepEqual(await party.locator(".save-level").allTextContents(), Array(6).fill("Lv. 100"));
+  assert.equal(await party.locator("img[alt=Floatzel]").count(), 1);
   assert.equal(await p.getByRole("button", {name: /^Download .*3 badges/}).count(), 1);
   assert.equal(await p.getByRole("button", {name: /^Delete .*2 badges/}).count(), 1);
   const actions = rows(p).first().getByRole("button");
@@ -66,7 +71,7 @@ test("game backups keep each upload under the same name, including cancelled pre
   const search = p.getByRole("searchbox", { name: "Search game saves" });
   await search.fill("unknown");
   await p.getByText("No game saves match your search.").waitFor();
-  for (const query of ["RoC", "03613", "castelia", "black"]) {
+  for (const query of ["RoC", "03613", "castelia", "black", "PRINGLES", "Samurott"]) {
     await search.fill(query);
     assert.equal(await rows(p).count(), 2);
   }
@@ -74,6 +79,8 @@ test("game backups keep each upload under the same name, including cancelled pre
     await p.setViewportSize({ width, height: 658 });
     assert.ok(await actions.evaluateAll(([download, remove]) =>
       download.offsetTop === remove.offsetTop && download.offsetLeft + download.offsetWidth < remove.offsetLeft));
+    assert.equal(await party.locator(".save-slot").evaluateAll(slots =>
+      new Set(slots.map(slot => slot.offsetLeft)).size), width > 480 ? 6 : 3);
     assert.ok(await p.locator("#backups, #game-backup-list").evaluateAll(items =>
       items.every(item => item.scrollWidth <= item.clientWidth)));
   }
@@ -129,7 +136,70 @@ test("game save backup API keeps detached bytes, rejects invalid names and never
   await p.keyboard.press("Escape");
   await show(p);
   await rows(p).nth(1).waitFor();
+  assert.equal(await rows(p).first().locator(".save-party").count(), 0);
   await download(p, rows(p).first(), "damaged.srm", Buffer.from("unreadable"));
+});
+
+test("an earlier backup gets its party from its original bytes once, even offline with a different run open", async t => {
+  const p = await (await fixture(t)).page();
+  const bytes = gameFile("gold");
+  const name = "gold.sav";
+  await p.locator("#save-file").setInputFiles(upload(name, bytes));
+  await p.locator("#game-save").getByText(/Original saved/).waitFor();
+  await p.keyboard.press("Escape");
+  const [point] = await list(p);
+  assert.deepEqual(point.party.map(m => [m.name, m.species, m.level]), [
+    ["Ho-Oh", "Ho-Oh", 100], ["Hoothoot", "Hoothoot", 15], ["TrapGawd", "Victreebel", 46],
+    ["Rattata", "Rattata", 3], ["EGG", "Magikarp", 5], ["Rager", "Gyarados", 77],
+  ]);
+  assert.ok(point.party[4].details.egg);
+  assert.ok(point.party[5].details.shiny);
+  assert.ok(point.party.every(m => !m.details.move1 && !m.details.ability && !m.details["IV HP"]));
+  const before = await p.evaluate(() => window.nuzlocke.v1.get());
+  assert.notEqual(before.game, "gold");
+  // Reproduce an older entry with the game label and original file but no party.
+  await p.evaluate(async id => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("nuzlocke-game-saves");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("points", "readwrite");
+      const points = tx.objectStore("points");
+      const request = points.get(id);
+      request.onsuccess = () => {
+        const { party, ...old } = request.result;
+        points.put(old);
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, point.id);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("Offline", { exact: true }).waitFor();
+  await p.evaluate(() => {
+    window.reads = 0;
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (...args) {
+      if (this.transaction.db.name === "nuzlocke-game-saves" && this.name === "files") window.reads++;
+      return get.apply(this, args);
+    };
+  });
+  await show(p);
+  const row = rows(p).first();
+  await row.getByText("TrapGawd").waitFor();
+  await p.waitForFunction(() => {
+    const sprites = document.querySelectorAll("#game-backup-list .save-slot img");
+    return sprites.length === 6 && [...sprites].every(image => image.naturalWidth > 0);
+  });
+  assert.deepEqual(await list(p), [point]);
+  assert.equal(await p.evaluate(() => window.reads), 1);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get()), before);
+  await download(p, row, name, bytes);
 });
 
 test("Add files backs up older files without importing and reports partial failures by name", async t => {
@@ -145,6 +215,10 @@ test("Add files backs up older files without importing and reports partial failu
   await p.getByText(/Saved 2 of 3.*empty.sav/).waitFor();
   await rows(p).nth(1).waitFor();
   assert.deepEqual((await list(p)).map(f => f.fileName), ["other.srm", "old.sav"]);
+  assert.equal(await rows(p).first().getByText("LilBertha").count(), 1);
+  await p.locator("#game-backup-search").fill("milotic");
+  assert.equal(await rows(p).count(), 1);
+  await p.locator("#game-backup-search").fill("");
   await download(p, rows(p).last(), first.name, first.buffer);
   await download(p, rows(p).first(), second.name, second.buffer);
   await p.locator("#game-backup-files").setInputFiles(first);
@@ -208,6 +282,7 @@ test("a game choice relabels one copy and a failed file write keeps older entrie
   await p.keyboard.press("Escape");
   const points = await list(p);
   assert.equal(points.length, 1);
+  assert.equal(points[0].party[0].species, "Milotic");
   await p.evaluate(() => {
     const add = IDBObjectStore.prototype.add;
     IDBObjectStore.prototype.add = function (...args) {

@@ -1,4 +1,4 @@
-// Metadata and original files commit together. A listing never loads the file bodies.
+// Metadata and original files commit together, and can be read separately.
 export function request<T>(query: IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
     query.onsuccess = () => resolve(query.result);
