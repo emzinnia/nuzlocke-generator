@@ -1,5 +1,11 @@
 export const releases = [
   {
+    version: "2.0.0-beta.229",
+    notes: [
+      "In a Generationlocke, Pokémon lost in earlier runs no longer trigger the dupes clause, even when you count Champs. Pokémon lost in the current run still count.",
+    ],
+  },
+  {
     version: "2.0.0-beta.228",
     notes: [
       "Save tracking keeps unhatched eggs out of death reviews, even at 0 HP or in a box marked Dead. Gold, Silver and Crystal read the egg marker so a Pokémon nicknamed EGG can still battle. Review a hatch to bring it into Analysis.",

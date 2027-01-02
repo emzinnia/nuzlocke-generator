@@ -146,7 +146,7 @@ During review you can pause or resume live tracking. The waiting count updates w
 
 Use **Game → Log event** or the button at the bottom of **Run report**. You can record a run by hand, including in a custom game. Each entry and its effects undo together. If someone edits the run while the form is open, refresh before recording.
 
-- **Catch** or **Miss** uses an open encounter area. Choose a method, species and level from the guide. If the dupes clause is on, check the warning for an evolution family you already own. Outside strict mode, choose **Enter manually** to use your own encounter. A catch fills the first free party slot or goes to storage. Add more places in **Areas**.
+- **Catch** or **Miss** uses an open encounter area. Choose a method, species and level from the guide. The dupes clause warns about families caught this run, including Pokémon that died. In a Generationlocke, you can also count Champs. Losses from earlier runs never count. Outside strict mode, choose **Enter manually** to use your own encounter. A catch fills the first free party slot or goes to storage. Add more places in **Areas**.
 - **Battle** saves the party before losses. Choose a guide fight or enter your own opponent. In custom games, choose a visible area or the whole run. Mark only the Pokémon that died, even for a wipe. Use **Death** for losses outside a recorded battle.
 - **Checkpoint** marks a custom milestone earned and can change the level cap in the same step. **Note** records a comment for a location or the whole run.
 

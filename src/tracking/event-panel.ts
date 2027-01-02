@@ -1,11 +1,9 @@
 import { ApiError } from "../api-input.ts";
-import { areasFor, carriedOver } from "../areas.ts";
+import { areasFor, dupesClause } from "../areas.ts";
 import { checkpointsFor } from "../checkpoints.ts";
 import { rosterNames } from "../dex.ts";
-import { familyRoot } from "../evolutions.ts";
 import { schemaFor } from "../game-schema.ts";
 import { isGuided, journeyFor, splitForm } from "../journey.ts";
-import { classicRules } from "../rulesets.ts";
 import { deathFor, type Run } from "../run.ts";
 import { element, previewIcon } from "../save-preview.ts";
 import { encounterMethod, tradeLabel } from "../trades.ts";
@@ -36,10 +34,7 @@ function number(label: string, placeholder = "") {
 // and house rules, and the shared command checks strict encounters again.
 function catchFields(run: Run, where: HTMLSelectElement, fields: HTMLElement) {
   const journey = journeyFor(run);
-  const rules = (run.rules ?? classicRules).enabled;
-  const past = carriedOver(run);
-  const owned = new Map(run.members.filter((m) => rules.includes("dupeChamps") || !past(m))
-    .map((m) => [familyRoot(m.species, run), m.species]));
+  const alreadyCaught = dupesClause(run);
   const name = text("Catch nickname", 32, "Optional");
   const species = text("Caught species"), level = number("Catch level"), method = text("Encounter method", 60, "Other");
   const suggestions = element("datalist", "");
@@ -59,7 +54,7 @@ function catchFields(run: Run, where: HTMLSelectElement, fields: HTMLElement) {
     const [caught, at] = active();
     if (!caught.value.trim()) return;
     const mon = splitForm(caught.value.trim());
-    const duplicate = rules.includes("dupes") && owned.get(familyRoot(mon.species, run));
+    const duplicate = alreadyCaught(caught.value.trim());
     const offer = methods.value && encounterMethod(methods.value, journey.trades[where.value]).offers?.[caught.value];
     const rate = methods.value && journey.rates?.[where.value]?.[methods.value]?.[caught.value];
     const label = [offer && tradeLabel(offer), rate && rate + "% encounter rate",

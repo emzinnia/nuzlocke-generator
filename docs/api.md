@@ -266,6 +266,17 @@ steps.filter((s) => s.optional && !s.complete).map((s) => s.step);
 const { markdown } = await api.journal(run.id);
 ```
 
+<a id="dupes"></a>**Dupes clause.** With `dupes` enabled, `GET /runs/:id/guide` and `window.nuzlocke.v1.guide()` include a `dupes` object on steps with duplicate encounters. Each key is the encounter name, including any form. Its value is the matching species in the run. Starters and steps without matches omit the field. These are warnings and you can still log the catch. Games without a guide return 422.
+
+Pokémon lost in the current run still count for their whole evolution family. Pokémon lost in earlier runs never count, even when you play the same game again. Enabling `dupeChamps` alongside `dupes` adds families in Champs boxes.
+
+```js
+// Red with a Pidgeotto caught this run and a Raticate lost in an earlier run
+const route1 = (await api.guide(run.id)).steps.find(s => s.step === "Route 1");
+route1.dupes?.Pidgey; // "Pidgeotto"
+route1.dupes?.Rattata; // undefined
+```
+
 <a id="area-trainers"></a>**Area trainers.** When a built-in game has opponents at a location, both `guide().steps` and `areas().areas` include a `trainers` array there. Each entry has a unique display `name`, a `team` of `{ species, level }` objects and, for a guided fight, its optional `fight` step key. Teams follow the game and recorded starter. Until a choice is known the preview uses the guide’s default. Ordinary trainers show their initial teams at normal difficulty. The list is a reference and includes opponents you may have already beaten. **Log fight** shows the species beside each trainer and groups repeats with a count. The API keeps every member in team order, including repeats. Save the trainer’s `name` alone as `opponent`.
 
 ```js

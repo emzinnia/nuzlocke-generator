@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { command, newRun } from "../src/api.ts";
-import { carriedOver } from "../src/areas.ts";
+import { carriedOver, dupesClause } from "../src/areas.ts";
 import { lostMembers } from "../src/bench.ts";
 import { journalText } from "../src/journal.ts";
 import { changedRun, createRun } from "../src/library.ts";
@@ -59,6 +59,24 @@ test("the fallen rest in the next game without counting in it", () => {
   const plan = planUpdate(next, save);
   assert.deepEqual(plan.added, ["Geodude"]);
   assert.ok(!plan.missing.includes("Pidgey") && !plan.missing.includes("Geodude"));
+});
+
+test("a carried loss never supplies or masks a family match, even with Champs enabled", () => {
+  const rules = { enabled: ["dupes", "dupeChamps"], notes: "" };
+  let run = createRun(newRun({ game: "black", guided: true, rules }));
+  for (const species of ["Excadrill", "Drilbur", "Boldore"])
+    run = act(run, { action: "add", species });
+  const deaths = run.members.slice(1).map((m) => m.id);
+  run = act(run, { action: "log", entry: { kind: "win", step: "Chili", deaths } });
+  const next = createRun(command(run, { action: "next", game: "white", members: run.members.map((m) => m.id) }));
+  const match = dupesClause(next);
+  assert.equal(match("Drilbur"), "Excadrill");
+  assert.equal(match("Roggenrola"), undefined);
+  const without = dupesClause({ ...next, rules: { enabled: ["dupes"], notes: "" } });
+  assert.equal(without("Drilbur"), undefined);
+  assert.equal(without("Roggenrola"), undefined);
+  const caught = act(next, { action: "add", species: "Roggenrola" });
+  assert.equal(dupesClause(caught)("Gigalith"), "Roggenrola");
 });
 
 test("Champs and dead boxes keep their names, and later losses join them", () => {

@@ -33,9 +33,7 @@ import { encounterMethod, tradeLabel } from "../trades.ts";
 import { routeView } from "./route.ts";
 import { games, hackOf, gameName, type Game } from "../games.ts";
 import { canLog } from "../library.ts";
-import { familyRoot } from "../evolutions.ts";
-import { classicRules } from "../rulesets.ts";
-import { carriedOver } from "../areas.ts";
+import { dupesClause } from "../areas.ts";
 import { wonGame } from "../next-game.ts";
 import { memberLabel, partyMembers } from "../utils/pokemon.ts";
 import type { Run } from "../run.ts";
@@ -282,16 +280,7 @@ export function journeyGuide(
       if (note) info.append(text("small", note));
       // With the dupes clause, a family already in the run is grayed out. It
       // can still be caught after a warning, for house rules or past mistakes.
-      const dupes = step !== "Starter" && (run.rules ?? classicRules).enabled.includes("dupes");
-      // Champs come from earlier games and count only under the Champs subclause. So do the
-      // fallen brought along from those games.
-      const rules = (run.rules ?? classicRules).enabled;
-      const carried = carriedOver(run);
-      const owned = new Map(
-        run.members
-          .filter((m) => rules.includes("dupeChamps") || !carried(m))
-          .map((m) => [familyRoot(m.species, run), m.species]),
-      );
+      const duplicate = step === "Starter" ? undefined : dupesClause(run);
       for (const [species, levels] of Object.entries(options[method])) {
         const row = document.createElement("div");
         row.className = "encounter";
@@ -330,7 +319,7 @@ export function journeyGuide(
               !run.deleted && submit({ ...entry, level }, { name, details }),
           });
         };
-        const already = dupes ? owned.get(familyRoot(splitForm(species).species, run)) : undefined;
+        const already = duplicate?.(species);
         pick.onclick = catchIt;
         row.append(pick, levels.length > 1 ? level : text("small", "Lv. " + levels[0]));
         grid.append(row);
@@ -550,10 +539,10 @@ export function journeyGuide(
       run.strict,
       log,
       area(step),
-      // What the dupes clause reads: rules, species and where each one is.
+      // The dupes clause also checks each member's origin and carried death ID.
       run.rules?.enabled,
       run.trainer?.checkpoints,
-      run.members.map((m) => [m.species, m.slot, m.box]),
+      run.members.map((m) => [m.id, m.species, m.slot, m.box, m.details?.origin]),
       run.boxes.map((b) => [b.id, b.name, b.style?.inheritFrom]),
       // What the battle estimates read.
       !panel.open && !journey.fights[step]

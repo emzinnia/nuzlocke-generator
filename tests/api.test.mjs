@@ -19,6 +19,30 @@ import { cartridge } from "./gba-fixture.mjs";
 import { platinumFixture } from "./platinum-fixture.mjs";
 import { goldEggSave, unovaSave } from "./gym-save.mjs";
 
+test("guide dupes distinguish prior deaths from Champs and current losses across runs of the same game", async (t) => {
+  const { client } = await fixture(t);
+  const rules = { enabled: ["dupes", "dupeChamps"], notes: "" };
+  let { run } = await client.create({ game: "red", guided: true, starter: "Squirtle", rules });
+  const send = async (input) => { ({ run } = await client.command(run, input)); };
+  const route = async () => (await client.guide(run.id)).steps.find((s) => s.step === "Route 1");
+  await send({ action: "add", species: "Pidgeot" });
+  const lost = run.members.at(-1).id;
+  await send({ action: "add", species: "Raticate" });
+  await send({ action: "log", entry: { kind: "win", step: "Brock", deaths: [lost] } });
+  assert.deepEqual((await route()).dupes, { Pidgey: "Pidgeot", Rattata: "Raticate" });
+
+  await send({ action: "next", game: "red", members: run.members.map((m) => m.id) });
+  assert.equal(run.journal.find((e) => e.id === lost).deaths[0], lost);
+  assert.equal((await client.guide(run.id)).steps.find((s) => s.step === "Starter").dupes, undefined);
+  assert.deepEqual((await route()).dupes, { Rattata: "Raticate" });
+  await send({ action: "rules", rules: { enabled: ["dupes"], notes: "" } });
+  assert.equal((await route()).dupes, undefined);
+  await send({ action: "add", species: "Pidgeotto" });
+  assert.deepEqual((await route()).dupes, { Pidgey: "Pidgeotto" });
+  await send({ action: "rules", rules: { enabled: [], notes: "" } });
+  assert.equal((await route()).dupes, undefined);
+});
+
 test("guide and areas agree on local opponents and logging one leaves the encounter and story open", async (t) => {
   const { client } = await fixture(t);
   const { run } = await client.create({ game: "black", guided: true, starter: "Oshawott" });

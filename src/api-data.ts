@@ -31,7 +31,7 @@ import { awardAt, defaultVariant, isGuided, journeyFor, levelCap, progress, team
 import { ApiError, object } from "./api.ts";
 import { sheetFields, sheetGroups, type SheetSort } from "./spreadsheet.ts";
 import { mapOf, mapsFor } from "./area-map.ts";
-import { areaCounts, areasFor } from "./areas.ts";
+import { areaCounts, areasFor, dupesClause } from "./areas.ts";
 import { trainersAt } from "./area-trainers.ts";
 import { checkpointsFor } from "./checkpoints.ts";
 import { customTypes } from "./custom-types.ts";
@@ -208,6 +208,7 @@ export function guide(run: Run) {
   const { done, skipped, starter, next, nextBoss } = progress(journey, run.journal ?? []);
   const preview = starter ?? journey.starters[0];
   const route = routeOf(journey);
+  const duplicate = dupesClause(run);
   const stops = new Map(route.stops.flatMap((stop) => stop.steps.map((name) => [name, stop])));
   return {
     next,
@@ -227,6 +228,15 @@ export function guide(run: Run) {
       const group = journey.groupOf.get(step)!;
       const options = variants(journey, step);
       const trainers = trainersAt(run, step, preview);
+      const dupes = new Map<string, string>();
+      if (step !== "Starter") {
+        for (const method of Object.values(journey.encounters[step] ?? {})) {
+          for (const name of Object.keys(method)) {
+            const already = duplicate(name);
+            if (already) dupes.set(name, already);
+          }
+        }
+      }
       return {
         step,
         complete: done.has(step),
@@ -237,6 +247,7 @@ export function guide(run: Run) {
         ...(fork !== undefined && { fork, ...(path !== undefined && { path }) }),
         ...(group.length > 1 && { alternatives: group.filter((s) => s !== step) }),
         encounters: journey.encounters[step],
+        ...(dupes.size && { dupes: Object.fromEntries(dupes) }),
         ...(journey.rates?.[step] && { rates: journey.rates[step] }),
         ...(trainers.length && { trainers }),
         ...(journey.trades[step] && { trades: journey.trades[step] }),

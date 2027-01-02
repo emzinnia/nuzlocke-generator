@@ -505,31 +505,59 @@ test("the opponent and their whole team share one line when logging any fight", 
   }
 });
 
-test("Champs count as dupes only under their subclause", async (t) => {
+test("the Champs subclause counts champions but leaves earlier losses available in the guide and Log event", async (t) => {
   const p = await (await fixture(t)).page();
   const { encodeSave } = await import("../src/save.ts");
   const hall = crypto.randomUUID();
+  const dead = crypto.randomUUID();
   const file = encodeSave({
     title: "Second gen", game: "red", activity: [],
-    boxes: [{ id: "0", name: "Box 1" }, { id: hall, name: "Gen 1", style: { inheritFrom: "Champs", background: "route-1" } }],
-    members: [{ id: crypto.randomUUID(), species: "Beedrill", name: "Stinger", level: 60, slot: 0, box: hall }],
+    boxes: [
+      { id: "0", name: "Box 1" },
+      { id: hall, name: "Gen 1", style: { inheritFrom: "Champs", background: "route-1" } },
+      { id: dead, name: "Memorial", style: { inheritFrom: "Dead", background: "sky" } },
+    ],
+    members: [
+      { id: crypto.randomUUID(), species: "Beedrill", name: "Stinger", level: 60, slot: 0, box: hall },
+      { id: crypto.randomUUID(), species: "Pidgeot", name: "Sky", level: 40, slot: 0, box: dead, details: { origin: "Blue" } },
+      { id: crypto.randomUUID(), species: "Raticate", name: "Chip", level: 24, slot: 0, box: dead },
+    ],
   });
   await p.evaluate((data) => window.nuzlocke.v1.importRun(new Uint8Array(data)), [...file]);
   await synced(p);
   await p.locator("#stop").selectOption("Route 2");
   const weedle = p.getByRole("button", { name: "Catch Weedle", exact: true });
+  const pidgey = p.getByRole("button", { name: "Catch Pidgey", exact: true });
+  const rattata = p.getByRole("button", { name: "Catch Rattata", exact: true });
   assert.equal(await weedle.getAttribute("aria-description"), null);
+  assert.equal(await pidgey.getAttribute("aria-description"), null);
+  assert.equal(await rattata.getAttribute("aria-description"), "Already caught: Raticate");
   // The subclause shows only under the dupes clause, and bans the Champ's line.
   await p.locator("#game-tab").click();
   const sub = p.getByRole("checkbox", { name: "Count Champs' lines as dupes" });
   await sub.check();
   await synced(p);
   assert.equal(await weedle.getAttribute("aria-description"), "Already caught: Beedrill");
+  assert.equal(await pidgey.getAttribute("aria-description"), null);
+  assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.guide().steps.find(s => s.step === "Route 2").dupes),
+    { Weedle: "Beedrill", Rattata: "Raticate" });
+  await p.click("#game-event");
+  const dialog = p.locator("#manual-event");
+  await dialog.getByLabel("Event location").selectOption("Route 2");
+  const species = dialog.getByLabel("Caught species");
+  await species.selectOption("Weedle");
+  await dialog.getByText(/Already caught Beedrill/).waitFor();
+  await species.selectOption("Pidgey");
+  assert.equal(await dialog.getByText(/Already caught/).count(), 0);
+  await species.selectOption("Rattata");
+  await dialog.getByText(/Already caught Raticate/).waitFor();
+  await p.keyboard.press("Escape");
   await p.getByRole("checkbox", { name: "Skip duplicate species" }).uncheck();
   assert.ok(await sub.isHidden());
   await synced(p);
   assert.deepEqual(await p.evaluate(() => window.nuzlocke.v1.get().rules.enabled.filter((k) => k.startsWith("dupe"))), []);
   assert.equal(await weedle.getAttribute("aria-description"), null);
+  assert.equal(await rattata.getAttribute("aria-description"), null);
 });
 
 test("other games guide their own encounters, badges and fights offline", async (t) => {

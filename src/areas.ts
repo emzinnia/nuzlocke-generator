@@ -1,6 +1,8 @@
 import { isChamps, isDead } from "./box.ts";
+import { familyRoot } from "./evolutions.ts";
 import { gameName } from "./games.ts";
-import { encounterStep, guideLog, journeyFor, type Entry } from "./journey.ts";
+import { encounterStep, guideLog, isCarriedDeath, journeyFor, splitForm, type Entry } from "./journey.ts";
+import { classicRules } from "./rulesets.ts";
 import type { Member, Run } from "./run.ts";
 import { searchKey } from "./utils/pokemon.ts";
 
@@ -38,12 +40,28 @@ export function isVisitor(run: Run, m: Member) {
   return !!m.details?.origin && searchKey(m.details.origin) !== searchKey(gameName(run));
 }
 // Whether a Pokémon is only here from an earlier game: a Champ, or one that has fallen since.
-export function carriedOver(run: Run) {
+export function carriedOver(run: Run, { exceptChamps = false } = {}) {
   const boxes = new Map(run.boxes.map((b) => [b.id, b]));
   return (m: Member) => {
     const box = m.slot ? undefined : boxes.get(m.box ?? "0");
-    return !!box && (isChamps(box) || (isDead(box) && isVisitor(run, m)));
+    return !!box && ((!exceptChamps && isChamps(box)) || (isDead(box) && isVisitor(run, m)));
   };
+}
+
+// Build the family index once per roster. A carried death belongs to the
+// previous run even when both runs use the same game. Older saves may only
+// have a Dead box and the Pokémon's game of origin.
+export function dupesClause(run: Run) {
+  const rules = (run.rules ?? classicRules).enabled;
+  if (!rules.includes("dupes")) return () => undefined;
+  const past = carriedOver(run, { exceptChamps: rules.includes("dupeChamps") });
+  const fallen = new Set(run.journal?.filter(isCarriedDeath).map((e) => e.id));
+  const owned = new Map<string, string>();
+  for (const m of run.members) {
+    if (fallen.has(m.id) || past(m)) continue;
+    owned.set(familyRoot(m.species, run), m.species);
+  }
+  return (encounter: string) => owned.get(familyRoot(splitForm(encounter).species, run));
 }
 
 export function caughtArea(run: Run, m: Member, caught?: Entry) {
